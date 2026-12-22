@@ -33,6 +33,8 @@ public partial class TileLevelIndustrial : MissionLevel
         var hazard = GD.Load<PackedScene>("res://scenes/world/ShockHazard.tscn");
         var raider = GD.Load<PackedScene>("res://scenes/enemies/Raider.tscn");
         var drone = GD.Load<PackedScene>("res://scenes/enemies/Drone.tscn");
+        var combat = GD.Load<PackedScene>("res://scenes/enemies/CombatDrone.tscn");
+        var bomb = GD.Load<PackedScene>("res://scenes/enemies/BombBot.tscn");
         var actors = GetNode<Node2D>("SpawnedActors");
         var count = 0;
         foreach (var tile in generator.ActiveTiles)
@@ -53,14 +55,15 @@ public partial class TileLevelIndustrial : MissionLevel
             }
 
             var floor = tile.GetGroundYAt(950);
-            if (floor != -1 && (tile == generator.ActiveTiles[0] || rng.Randf() < mission.EnemyDensity * 0.65f))
+            var final = tile == generator.ActiveTiles[^1];
+            if (floor != -1 && (final || tile == generator.ActiveTiles[0] || rng.Randf() < mission.EnemyDensity * 0.65f))
             {
-                var guard = raider.Instantiate<RaiderEnemy>();
-                guard.Position = tile.Position + new Vector2(950, floor);
+                var guard = (final ? bomb : raider).Instantiate<EnemyBase>();
+                guard.Position = tile.Position + new Vector2(950, floor - (final ? 12 : 0));
                 guard.DetectionRange = 0.5f;
                 actors.AddChild(guard);
             }
-            var scout = drone.Instantiate<DroneEnemy>();
+            var scout = (tile == generator.ActiveTiles[1] ? combat : drone).Instantiate<EnemyBase>();
             var ground = tile.GetGroundYAt(600);
             scout.Position = tile.Position + new Vector2(600, (ground == -1 ? tile.LeftGroundY : ground) - 100);
             scout.DetectionRange = 0.5f;

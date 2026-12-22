@@ -5,6 +5,8 @@ public partial class PlayerController : CharacterBody2D
 	private void UpdateRotationInput(float rotationInput, float deltaSeconds, bool wasOnFloor)
 	{
 		var rotationStep = Mathf.DegToRad(RotationSpeedDegrees) * rotationInput * deltaSeconds;
+		if (HoldingGrab) rotationStep /= 1 + 0.45f * Power(TrickEffect.StableFloat);
+		if (IsFlipping) rotationStep /= 1 + 0.35f * Power(TrickEffect.RotationControl);
 
 		if (_activeRail != null)
 		{
@@ -133,7 +135,8 @@ public partial class PlayerController : CharacterBody2D
 	private void UpdateFailedLandingVisual(float deltaSeconds)
 	{
 		var targetBlend = _isFailedLandingFalling ? 1.0f : 0.0f;
-		_failedLandingVisualBlend = Mathf.MoveToward(_failedLandingVisualBlend, targetBlend, FailedLandingVisualRecoverSpeed * deltaSeconds);
+		var recoverySpeed = FailedLandingVisualRecoverSpeed * (_touchdownRecovery > 0 && !_isFailedLandingFalling ? 2 : 1);
+		_failedLandingVisualBlend = Mathf.MoveToward(_failedLandingVisualBlend, targetBlend, recoverySpeed * deltaSeconds);
 
 		if (_isFailedLandingFalling == false && _failedLandingVisualBlend <= 0.0f)
 		{
@@ -141,7 +144,7 @@ public partial class PlayerController : CharacterBody2D
 		}
 
 		var balanceTilt = _activeRail != null
-			? Mathf.DegToRad(BalanceVisualTiltDegrees) * (_balanceValue / Mathf.Max(BalanceMaxOffset, 0.01f))
+			? Mathf.DegToRad(BalanceVisualTiltDegrees * GrindBalance + (Loadout?.Grind.Trick?.Technique(ModuleType.Grind).Tilt ?? 0))
 			: 0.0f;
 		_visual.Rotation = Mathf.DegToRad(FailedLandingBodyTiltDegrees) * _failedLandingDirection * _failedLandingVisualBlend + balanceTilt;
 		ApplyTrickVisual();

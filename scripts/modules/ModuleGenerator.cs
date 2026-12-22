@@ -43,18 +43,34 @@ public sealed class ModuleGenerator
             Generate(ModuleType.Grab, rarity));
     }
 
-    public static PlayerLoadout CreateStarterLoadout(int ollieLevel)
+    public static PlayerLoadout CreateStarterLoadout()
     {
-        var generator = new ModuleGenerator(new RandomNumberGenerator { Seed = 42 });
-        var launch = ModulePropertyCatalog.GetDefinition(ModuleType.Ollie, MineralType.Azure, ModuleVariantType.Utility);
-        var ollie = new ModuleInstance("starter-ollie", ModuleType.Ollie, ModuleRarity.Common,
-            new[] { new RolledModuleProperty(launch.Id, ollieLevel * 0.5f) }, "Ollie");
-        return new PlayerLoadout(ollie, generator.Generate(ModuleType.Grind, ModuleRarity.Rare),
-            generator.Generate(ModuleType.Flip, ModuleRarity.Rare), generator.Generate(ModuleType.Grab, ModuleRarity.Rare));
+        static ModuleInstance Starter(ModuleType type, string name, MineralType attack,
+            MineralType defense, MineralType movement)
+        {
+            RolledModuleProperty Roll(MineralType mineral, ModuleVariantType variant, float value = 1f)
+                => new(ModulePropertyCatalog.GetDefinition(type, mineral, variant).Id, value);
+            var module = new ModuleInstance($"starter-{type}", type, ModuleRarity.Rare, new[]
+            {
+                Roll(attack, ModuleVariantType.Offensive),
+                Roll(defense, ModuleVariantType.Defensive),
+                Roll(movement, ModuleVariantType.Utility)
+            }, name);
+            ModuleCategoryResolver.UpdateCategory(module);
+            return module;
+        }
+
+        return new PlayerLoadout(
+            Starter(ModuleType.Ollie, "Impact Ollie", MineralType.Cinder, MineralType.Cinder, MineralType.Solar),
+            Starter(ModuleType.Grind, "Spark Grind", MineralType.Cinder, MineralType.Lumen, MineralType.Solar),
+            Starter(ModuleType.Flip, "Blaze Flip", MineralType.Cinder, MineralType.Cinder, MineralType.Solar),
+            Starter(ModuleType.Grab, "Vent Grab", MineralType.Verdant, MineralType.Lumen, MineralType.Azure));
     }
 
     public ModuleInstance Generate(ModuleType moduleType, ModuleRarity rarity)
     {
+        if (moduleType == ModuleType.Ultimate)
+            return (TrickModule.Drop(moduleType, 1, new Random((int)_rng.Randi())) with { Rarity = rarity }).Build();
         var properties = rarity == ModuleRarity.Unique
             ? GenerateUniqueProperties(moduleType)
             : GenerateStandardProperties(moduleType, rarity);

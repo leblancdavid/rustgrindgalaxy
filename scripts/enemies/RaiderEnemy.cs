@@ -194,7 +194,7 @@ public partial class RaiderEnemy : EnemyBase
     {
         if (body is PlayerController player)
         {
-            player.TakeDamage(ContactDamage);
+            player.ReceiveHit(ContactDamage, this);
         }
     }
 }

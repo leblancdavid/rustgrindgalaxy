@@ -8,6 +8,7 @@ public partial class RespawnBeacon : Area2D
     private const float RespawnOffsetY = 30.0f;
 
     private bool _activated;
+    public bool Activated => _activated;
     private PlayerController _player = null!;
     private Polygon2D _visual = null!;
     private Polygon2D _beam = null!;

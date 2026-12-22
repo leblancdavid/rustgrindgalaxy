@@ -152,11 +152,11 @@ No upgrading mid-mission. The ship is the calm, planning half of the loop.
 
 ## Relationship To The Module System
 
-Modules already consume refined minerals through the per-property refinement loop in `MODULE_SYSTEM.md`. That loop is build-specific: it matters most when a mineral appears on your equipped modules.
+The [trick submodule design](TRICK_SUBMODULES.md#plasma-upgrades-and-stat-limits) uses matching mineral plasma to improve an individual submodule's active and passive effects. The investment stays with the item when transferred between tricks. This replaces the earlier per-property refinement proposal for Flip, Grab and Grind.
 
 The three player systems are the build-agnostic layer:
 
-- module refinement: mineral spend that depends on your loot
+- submodule injection: matching plasma spend that depends on your loot
 - system injection: mineral spend that every player needs at every stage
 
 Together they ensure no mineral is ever worthless.
@@ -173,7 +173,7 @@ Designed in `SHIP_SYSTEM.md`. Headline points that touch this document:
 ## Open Questions
 
 1. Module slot count: the player vision says five trick modules (ollie, grind, + three others), but `MODULE_SYSTEM.md` currently defines four types (`Ollie`, `Grind`, `Flip`, `Grab`). Is the fifth slot the ultimate, a new module type, or does the split change?
-2. Does the core capacity pool limit refinement investment per module, a separate module upgrade level, or both?
+2. Does core capacity limit injection per submodule, the combined investment in a trick's installed submodules, or both? How should a previously upgraded item behave when moved to a trick with less capacity?
 3. Where do CPU chips come from (drop source, which enemy or activity)?
 4. What are the plasma conversion rates and raw-mineral-to-plasma ratios?
 5. Should scarce third minerals have their own sink, or are they just a bonus find?

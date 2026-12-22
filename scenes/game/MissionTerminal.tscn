@@ -66,10 +66,15 @@ text = "RUST GRIND GALAXY    /    Mission Terminal"
 [node name="IntroLabel" type="Label" parent="Panel/Margin/Scroll/VBox"]
 layout_mode = 2
 autowrap_mode = 3
-text = "Arrows: ride    Space: charge / release    Shift: grind    1–4: tricks    Enter: grab"
+text = "Arrows: ride    Space: jump    Shift: grind    1–4: tricks (hold grabs)    Q: ultimate"
 
 [node name="ProbeButtons" type="HBoxContainer" parent="Panel/Margin/Scroll/VBox"]
 layout_mode = 2
+
+[node name="Gear" type="Button" parent="Panel/Margin/Scroll/VBox/ProbeButtons"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Inventory [I]"
 
 [node name="BasicButton" type="Button" parent="Panel/Margin/Scroll/VBox/ProbeButtons"]
 layout_mode = 2

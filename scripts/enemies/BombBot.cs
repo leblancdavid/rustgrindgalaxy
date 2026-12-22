@@ -12,12 +12,12 @@ public partial class BombBot : EnemyBase
     private bool _activated;
     private float _beepTimer;
     private Polygon2D? _glowVisual;
-    private bool _hasExploded;
+    public float FuseRemaining => _activated ? _activationTimer : -1;
 
     public override void _Ready()
     {
         base._Ready();
-        _glowVisual = GetNodeOrNull<Polygon2D>("Sprite/GlowVisual");
+        _glowVisual = GetNodeOrNull<Polygon2D>("VisualContainer/Sprite/GlowVisual");
         if (_glowVisual != null)
             _glowVisual.Visible = false;
     }
@@ -76,7 +76,9 @@ public partial class BombBot : EnemyBase
         _activationTimer -= delta;
         if (_activationTimer <= 0)
         {
-            Explode();
+            if (Player != null && GlobalPosition.DistanceTo(Player.GlobalPosition) <= ExplosionRadius)
+                Player.TakeDamage(ExplosionDamage);
+            base.Die();
         }
     }
 
@@ -114,11 +116,6 @@ public partial class BombBot : EnemyBase
         }
     }
 
-    protected override void Die()
-    {
-        Explode();
-    }
-
     private void UpdateBeepVisual(float delta)
     {
         _beepTimer += delta;
@@ -130,20 +127,4 @@ public partial class BombBot : EnemyBase
             _glowVisual.Color = new Color(1, 0.3f * intensity, 0.1f, intensity);
     }
 
-    private void Explode()
-    {
-        if (_hasExploded) return;
-        _hasExploded = true;
-
-        var explosion = GD.Load<PackedScene>("res://scenes/effects/ExplosionEffect.tscn");
-        if (explosion != null)
-        {
-            var instance = explosion.Instantiate<ExplosionEffect>();
-            GetParent().AddChild(instance);
-            instance.GlobalPosition = GlobalPosition;
-            instance.DamageRadius = (int)ExplosionRadius;
-            instance.DamageAmount = ExplosionDamage;
-        }
-        QueueFree();
-    }
 }

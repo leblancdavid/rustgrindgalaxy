@@ -6,6 +6,15 @@ public static class ModuleCategoryResolver
 {
     public static void UpdateCategory(ModuleInstance module)
     {
+        if (module.Trick is { Slots.Count: > 0 } host)
+        {
+            var minerals = host.Slots.Values.Select(s => s.Mineral).Distinct().ToArray();
+            module.SetCategory(minerals.Length switch
+            {
+                1 => ModuleCategoryType.Pure, 2 => ModuleCategoryType.Alloy, _ => ModuleCategoryType.Matrix
+            }, minerals);
+            return;
+        }
         if (module.Rarity == ModuleRarity.Unique)
         {
             module.SetCategory(ModuleCategoryType.Prismatic, Enum.GetValues<MineralType>());

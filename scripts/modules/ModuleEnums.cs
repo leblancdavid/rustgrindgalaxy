@@ -4,6 +4,7 @@ public enum ModuleType
     Grind,
     Flip,
     Grab,
+    Ultimate,
 }
 
 public enum ModuleRarity

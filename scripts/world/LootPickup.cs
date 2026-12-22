@@ -80,7 +80,7 @@ public partial class LootPickup : Area2D
 		{
 			case State.Launch:
 				_velocity.Y += FallGravity * dt;
-				if (_timer >= LaunchDuration)
+				if (_timer >= LaunchDuration / (1 + _player.SalvagePower))
 				{
 					_state = State.Magnetize;
 					Monitoring = true;
@@ -92,7 +92,12 @@ public partial class LootPickup : Area2D
                 {
                     var dir = (_player.GlobalPosition - GlobalPosition).Normalized();
                     var playerSpeed = _player.Velocity.Length();
-                    _velocity = dir * Mathf.Max(playerSpeed * 2f, 200f);
+                    _velocity = dir * Mathf.Max(playerSpeed * 2f, 200f + _player.SalvagePower * 150f) * (1 + _player.Stats["pickup_speed"]);
+                    if (_player.GlobalPosition.DistanceTo(GlobalPosition) <= _velocity.Length() * dt + 8)
+                    {
+                        OnBodyEntered(_player);
+                        return;
+                    }
                 }
                 else
                 {

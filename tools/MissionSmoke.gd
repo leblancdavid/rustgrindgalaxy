@@ -1,6 +1,7 @@
 extends SceneTree
 
 const SAVE := "user://mission-smoke.json"
+const RAIDER := preload("res://scenes/enemies/Raider.tscn")
 const MENU := "Panel/Margin/Scroll/VBox/"
 
 func _initialize():
@@ -22,11 +23,29 @@ func capture(label):
 		print(ProjectSettings.globalize_path("user://smoke-" + label + ".png"))
 		await physics_frame
 
+func tap(key):
+	var event = InputEventKey.new()
+	event.keycode = key
+	event.pressed = true
+	Input.parse_input_event(event)
+	await frames(2)
+	event.pressed = false
+	Input.parse_input_event(event)
+	await frames(2)
+
 func accept():
 	Input.action_press("ui_accept")
 	await frames(3)
 	Input.action_release("ui_accept")
 	await frames()
+
+func dummy(player, offset, hp := 2):
+	var mob = RAIDER.instantiate()
+	mob.MaxHealth = hp
+	mob.process_mode = Node.PROCESS_MODE_DISABLED
+	mob.position = player.position + offset
+	current_scene.get_node("LevelRoot/TileLevelIndustrial/SpawnedActors").add_child(mob)
+	return mob
 
 func run():
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
@@ -43,6 +62,96 @@ func run():
 	assert(root.get_camera_3d() != null)
 	assert(not gate.monitoring)
 	await capture("mission")
+	var health = current_scene.get_node("Hud/ModuleBar/Health")
+	assert(health.text == "5/5")
+	await tap(KEY_I)
+	assert(not player.can_process() and current_scene.has_node("Hud/Loadout"))
+	await capture("inventory")
+	await tap(KEY_ESCAPE)
+	assert(player.can_process() and not current_scene.has_node("Hud/Loadout"))
+	await tap(KEY_ENTER)
+	assert(player.JumpCharge == 0 and player.is_on_floor())
+	player.TakeDamage(2)
+	await frames()
+	assert(health.text == "3/5")
+	assert(level.has_node("SpawnedActors/CombatDrone") and level.has_node("SpawnedActors/BombBot"))
+	Input.action_press("ride_jump")
+	await frames(4)
+	Input.action_release("ride_jump")
+	await frames(48)
+	assert(player.UltimateCharge == 0)
+	var target = dummy(player, Vector2(46, 0))
+	Input.action_press("ride_jump")
+	await frames(4)
+	Input.action_release("ride_jump")
+	await frames(44)
+	assert(not is_instance_valid(target))
+	assert(player.UltimateCharge > 0)
+	await frames(36)
+	assert(current_scene.ScrapCollected >= 1)
+	for i in 6:
+		Input.action_press("ride_jump")
+		await frames(31)
+		Input.action_release("ride_jump")
+		await frames(3)
+		if i == 0:
+			var tough = dummy(player, Vector2(27, -15), 5)
+			Input.action_press("trick_flip")
+			await frames(3)
+			Input.action_release("trick_flip")
+			assert(player.IsFlipping and player.TrickArmor == 1)
+			await frames(4)
+			assert(tough.CurrentHealth == 3)
+			tough.queue_free()
+			Input.action_press("trick_grab")
+			await frames(2)
+			Input.action_release("trick_grab")
+		else:
+			Input.action_press("trick_grab")
+			await frames(10)
+			assert(player.IsGrabbing and player.TrickArmor == 1)
+			player.TakeDamage(1)
+			assert(player.CurrentHealth == 3)
+			var victim = dummy(player, Vector2(45, -25))
+			Input.action_release("trick_grab")
+			await frames(11)
+			assert(not is_instance_valid(victim))
+		for tick in 110:
+			if player.is_on_floor():
+				break
+			await frames(1)
+		assert(player.is_on_floor())
+		await frames(3)
+		if i == 0:
+			assert(is_equal_approx(player.UltimateCharge, 0.55))
+		if i == 1:
+			await capture("charging")
+		if player.UltimateCharge == 1.0:
+			break
+	assert(player.UltimateCharge == 1.0)
+	await capture("ready")
+	Input.action_press("ultimate")
+	await frames()
+	Input.action_release("ultimate")
+	assert(player.OverclockActive and player.UltimateCharge == 0.0)
+	player.TakeDamage(2)
+	await frames()
+	assert(health.text == "3/5")
+	await capture("active")
+	var drone = level.get_node("SpawnedActors/CombatDrone")
+	drone.position = player.position + Vector2(180, -70)
+	var bomb = level.get_node("SpawnedActors/BombBot")
+	bomb.SelfDestructTimer = 0.65
+	bomb.position = player.position + Vector2(90, 0)
+	await frames(20)
+	assert(drone.BurstWarning and bomb.FuseRemaining > 0)
+	await capture("warnings")
+	await frames(32)
+	assert(not is_instance_valid(bomb))
+	assert(level.get_node("SpawnedActors").get_children().any(func(n): return n.scene_file_path.ends_with("BulletProjectile.tscn")))
+	drone.queue_free()
+	await frames(190)
+	assert(not player.OverclockActive)
 	Input.action_press("ui_cancel")
 	await frames()
 	Input.action_release("ui_cancel")
@@ -52,6 +161,22 @@ func run():
 	await frames()
 	Input.action_release("ui_cancel")
 	assert(player.can_process())
+	assert(not current_scene.get_node("Hud/Notice").visible)
+	for key in [3, 4]:
+		Input.action_press("ride_jump")
+		await frames(31)
+		Input.action_release("ride_jump")
+		await frames(5)
+		var ranged = dummy(player, Vector2(130, -25), 30)
+		var action = "trick_alt_flip" if key == 3 else "trick_slot_4"
+		Input.action_press(action)
+		await frames(15)
+		assert(player.ActiveTrickKey == key and ranged.CurrentHealth < 30)
+		assert(player.IsFlipping if key == 3 else player.IsGrabbing and player.ChannelPower > 1)
+		Input.action_release(action)
+		ranged.queue_free()
+		await frames(90)
+		assert(player.is_on_floor())
 	Input.action_press("ui_right")
 	await frames(90)
 	Input.action_release("ui_right")
@@ -67,9 +192,9 @@ func run():
 	await frames(4)
 	assert(not is_instance_valid(guard))
 	Input.action_release("grind")
-	Input.action_press("ui_accept")
+	Input.action_press("ride_jump")
 	await frames(12)
-	Input.action_release("ui_accept")
+	Input.action_release("ride_jump")
 	await frames()
 	assert(player.velocity.y < 0 and not player.get_node("BalanceIndicator").visible)
 	player.position = Vector2(100, 1000)
@@ -109,6 +234,22 @@ func run():
 	var upgrade = current_scene.get_node(MENU + "Actions/Upgrade")
 	assert(not upgrade.disabled)
 	var recovered = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	assert(recovered.Inventory.size() > 0)
+	current_scene.get_node(MENU + "ProbeButtons/Gear").pressed.emit()
+	await frames()
+	var screen = current_scene.get_node("Loadout")
+	var actions = screen.find_child("Equip", true, false).get_parent()
+	var loot = screen.find_children("*", "Button", true, false).filter(func(b): return b.get_meta("id", "") == recovered.Inventory[-1].Id)
+	assert(loot.size() == 1)
+	loot[0].pressed.emit()
+	await capture("loadout")
+	actions.get_node("Equip").pressed.emit()
+	var saved = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	assert((saved.Equipped.values() + saved.TrickKeys.values()).has(recovered.Inventory[-1].Id))
+	root.get_node("GameState").LoadData()
+	assert(actions.get_node("Equip").disabled)
+	actions.get_node("Back").pressed.emit()
+	await frames()
 	assert(recovered.Scrap >= 4)
 	upgrade.pressed.emit()
 	var ollie = current_scene.get_node(MENU + "Actions/Ollie")
@@ -122,15 +263,16 @@ func run():
 	var before = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	assert(before.OllieLevel == 1)
 	await frames(40)
-	Input.action_press("ui_accept")
+	Input.action_press("ride_jump")
 	await frames(32)
-	Input.action_release("ui_accept")
+	Input.action_release("ride_jump")
 	await frames(1)
 	if player.velocity.y >= 0:
 		await frames(1)
 	print("Upgraded takeoff: ", player.velocity.y)
 	assert(player.velocity.y < player.JumpVelocity)
 	current_scene.CollectScrap(17)
+	await frames(30) # Let a rolled Evasive Lift expire.
 	player.TakeDamage(100)
 	await frames(75)
 	await accept()

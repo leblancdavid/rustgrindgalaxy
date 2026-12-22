@@ -71,9 +71,7 @@ public partial class PlayerController : CharacterBody2D
 	private const string TrickGrabAction = "trick_grab";
 	private const string TrickAltFlipAction = "trick_alt_flip";
 	private const string TrickSlot4Action = "trick_slot_4";
-	// Enter-only grab confirm. ui_accept also matches Space (the jump key), so
-	// grab must not listen to it or charging a jump would queue a grab.
-	private const string TrickGrabConfirmAction = "trick_grab_confirm";
+	private static readonly string[] TrickActions = { TrickFlipAction, TrickGrabAction, TrickAltFlipAction, TrickSlot4Action };
 	private const float FailedLandingSeparation = 2.0f;
 	private const float FailedLandingFallSpeed = 90.0f;
 	// Hard upright limit for air grind entry, independent of rail slope.
@@ -89,7 +87,7 @@ public partial class PlayerController : CharacterBody2D
 	private const float FailedLandingBodyTiltDegrees = 60.0f;
 	private const float FailedLandingBoardTiltDegrees = 22.0f;
 	private const float LandedComboDisplaySeconds = 2.0f;
-	private static readonly float GrabHoldAngleRadians = Mathf.DegToRad(15.0f);
+	private float GrabHoldAngleRadians => Mathf.DegToRad(Host(ModuleType.Grab)?.Trick?.Technique(ModuleType.Grab).Tilt ?? 15);
 
 	private enum TrickKind
 	{
@@ -133,12 +131,17 @@ public partial class PlayerController : CharacterBody2D
 		}
 	}
 
-	private static TrickDefinition GetTrickDefinition(TrickKind trick)
+	private TrickDefinition GetTrickDefinition(TrickKind trick)
 	{
+		if (Loadout?.TrickFor((int)trick).Trick is { } host)
+		{
+			var f = host.Technique(ModuleType.Flip);
+			return new TrickDefinition(f.X, f.Y, f.Z, Mathf.Max(f.X, Mathf.Max(f.Y, f.Z)) / TrickSeconds(ModuleType.Flip));
+		}
 		return trick switch
 		{
-			TrickKind.Slot1 => new TrickDefinition(6, 0, 0, 4f),
-			TrickKind.Slot2 => new TrickDefinition(0, 6, 0, 6f),
+			TrickKind.Slot1 => new TrickDefinition(6, 0, 0, 12f),
+			TrickKind.Slot2 => new TrickDefinition(0, 6, 0, 10f),
 			TrickKind.Slot3 => new TrickDefinition(0, 0, 6, 8f),
 			TrickKind.Slot4 => new TrickDefinition(0, 1, 0, 2f),
 			_ => default,
@@ -195,11 +198,8 @@ public partial class PlayerController : CharacterBody2D
 	private TrickKind _activeTrick;
 	private TrickPhase _activeTrickPhase;
 	private TrickKind _queuedTrick;
-	private bool _flipQueueReady = true;
-	private bool _grabQueueReady = true;
-	private bool _jumpGrabQueueReady = true;
-	private bool _altFlipQueueReady = true;
-	private bool _slot4QueueReady = true;
+	private readonly bool[] _queueReady = { true, true, true, true };
+	private int _grabKey;
 	private float _trickElapsed;
 	private float _trickRotationOffset;
 	private float _trickAngleX;
@@ -216,18 +216,71 @@ public partial class PlayerController : CharacterBody2D
 	public bool IsNearRail => _nearbyRail != null;
 
 	public bool IsGrinding => _activeRail != null;
-	public bool CanStrike => !IsDead && (IsGrinding || _activeTrick != TrickKind.None);
+	public bool CanStrike => !IsDead && StrikeRadius > 0;
+	public bool IsFlipping => HasActiveTrick() && _activeTrick != TrickKind.Grab;
+	public int ActiveTrickKey => IsGrabbing ? _grabKey : (int)_activeTrick;
+	public bool IsGrabbing => _activeTrick == TrickKind.Grab;
+	public float UltimateCharge { get; private set; }
+	public bool OverclockActive => _overclockRemaining > 0;
+	public float OverclockFraction => _overclockRemaining / _ultimateDuration;
+	private float _ultimateDuration = 4f, _nextFlare;
+	public event System.Action<Vector2, MineralType, SubmoduleRole, bool> UltimateFlare;
+	public bool OverclockImmune => OverclockActive && (Loadout?.Ultimate?.Trick?.Variant ?? 0) == 0;
+	private float _overclockRemaining;
+
+	private void ChargeUltimate(float amount)
+	{
+		if (!OverclockActive && !IsDead)
+			UltimateCharge = Mathf.Min(1f, UltimateCharge + amount * (1 + Stats["ultimate_charge"] + Buff("overcharger")));
+	}
+
+	private void UpdateUltimate(float delta)
+	{
+		if (!OverclockActive && !(UltimateCharge >= 1f && Input.IsActionJustPressed("ultimate")))
+		{
+			if (IsGrinding && Mathf.Abs(_railSpeed) >= MinimumRailEntrySpeed) ChargeUltimate(delta * 0.12f);
+			return;
+		}
+		_castingUltimate = true;
+		try
+		{
+			if (!OverclockActive)
+			{
+				UltimateCharge = 0;
+				_struck.Clear();
+				_nextFlare = 0;
+				_ultimateDuration = Loadout?.Ultimate?.Trick?.Duration(ModuleType.Ultimate) ?? 4f;
+				_overclockRemaining = _ultimateDuration;
+				PublishTrickStart(Loadout?.Ultimate?.DisplayName ?? "Overclock");
+				FireSlot(ModuleType.Ultimate, TrickTrigger.OnStart);
+				StartChannel(ModuleType.Ultimate);
+			}
+			else
+			{
+				_overclockRemaining = Mathf.Max(0, _overclockRemaining - delta);
+				_ultimate.Time += delta;
+				if (OverclockActive) RunChannel(delta);
+				else
+				{
+					StopChannel();
+					FireSlot(ModuleType.Ultimate, TrickTrigger.OnComplete);
+				}
+			}
+		}
+		finally { _castingUltimate = false; }
+	}
 	public Vector2 BoardFlipAngles => new(_trickAngleX, _trickAngleY);
 	public float GrindBalance => _balanceValue / Mathf.Max(BalanceMaxOffset, 0.01f);
 	public float JumpCharge => _jumpChargeTime / Mathf.Max(MaxJumpHoldTime, 0.01f);
 
 	public void ApplyHullUpgrade(int bonus)
 	{
-		MaxHealth += bonus;
-		CurrentHealth = MaxHealth;
+		_capacity = (MaxHealth + bonus) * (1 + Stats["max_life"]);
+		MaxHealth = Mathf.CeilToInt(_capacity);
+		_life = _capacity;
 	}
 
-	public bool IsDead => CurrentHealth <= 0;
+	public bool IsDead => _life <= 0;
 
 	public ResolvedModuleEffects ResolvedEffects => _resolvedEffects;
 
@@ -235,7 +288,8 @@ public partial class PlayerController : CharacterBody2D
 
 	public float InvulnerabilityTimeRemaining => _invulnerabilityTimeRemaining;
 
-	public int CurrentHealth { get; private set; }
+	private float _life, _capacity;
+	public int CurrentHealth => Mathf.CeilToInt(_life);
 
 	public uint TrickStartSequence { get; private set; }
 
@@ -253,6 +307,8 @@ public partial class PlayerController : CharacterBody2D
 	{
 		AddToGroup("player");
 		EnsureGrindInput();
+		if (!InputMap.HasAction("ultimate"))
+			EnsureActionKeyBinding("ultimate", Key.Q);
 		_boardContact = GetNode<Marker2D>("BoardContact");
 		_visualContainer = GetNode<Node2D>("VisualContainer");
 		_boardVisual = GetNode<Sprite2D>("VisualContainer/BoardSprite");
@@ -262,7 +318,7 @@ public partial class PlayerController : CharacterBody2D
 		_boardVisualBaseScale = _boardVisual.Scale;
 		_airRotation = Rotation;
 		_previousBoardContactPoint = GetRailContactPoint();
-		CurrentHealth = MaxHealth;
+		_life = _capacity = MaxHealth;
 		CreateBalanceIndicator();
 		FloorSnapLength = FloorSnapDistance;
 		FloorMaxAngle = Mathf.DegToRad(FloorMaxAngleDegrees);
@@ -271,6 +327,7 @@ public partial class PlayerController : CharacterBody2D
 	public void SetLoadout(PlayerLoadout loadout)
 	{
 		Loadout = loadout;
+		Stats.Resolve(loadout);
 		_resolvedEffects = ModuleEffectResolver.Resolve(loadout);
 	}
 
@@ -304,12 +361,15 @@ public partial class PlayerController : CharacterBody2D
 			return;
 		}
 
+		UpdateUltimate(deltaSeconds);
+		TickEffects(deltaSeconds);
+		TickSockets(deltaSeconds);
 		var velocity = Velocity;
 		var inputDirection = Input.GetAxis("ui_left", "ui_right");
 		var wasOnFloor = IsOnFloor();
 		var previousBoardContactPoint = GetRailContactPoint();
-		var gravityMultiplier = _resolvedEffects.HangTimeGravityMultiplier;
-		var gravity = (float)ProjectSettings.GetSetting("physics/2d/default_gravity") * GravityScale * gravityMultiplier;
+		var gravity = (float)ProjectSettings.GetSetting("physics/2d/default_gravity") * GravityScale;
+		_landingArmor = Mathf.Max(0, _landingArmor - deltaSeconds);
 		_railArmorTimeRemaining = Mathf.Max(0.0f, _railArmorTimeRemaining - deltaSeconds);
 		_invulnerabilityTimeRemaining = Mathf.Max(0.0f, _invulnerabilityTimeRemaining - deltaSeconds);
 		_railAttachCooldownRemaining = Mathf.Max(0.0f, _railAttachCooldownRemaining - deltaSeconds);
@@ -323,6 +383,7 @@ public partial class PlayerController : CharacterBody2D
 		UpdateJumpCharge(deltaSeconds, wasOnFloor, _activeRail != null);
 		UpdateRotationInput(inputDirection, deltaSeconds, wasOnFloor);
 		UpdateTrickState(deltaSeconds, wasOnFloor);
+		UpdateStrikes();
 
 		if (_activeRail != null)
 		{
@@ -338,7 +399,11 @@ public partial class PlayerController : CharacterBody2D
 
 		if (!wasOnFloor)
 		{
-			velocity.Y += gravity * deltaSeconds;
+			velocity.Y += gravity * deltaSeconds * (HoldingGrab && velocity.Y >= 0 ? _resolvedEffects.HangTimeGravityMultiplier : 1f)
+				* (velocity.Y >= 0 ? Mathf.Max(.15f, 1 + Stats["fall_gravity"] - Buff("lift")) : 1);
+			if (Buff("softfall") > 0) velocity.Y = Mathf.Min(velocity.Y, 240);
+			if (HoldingGrab && Power(TrickEffect.SoftfallField) > 0)
+				velocity.Y = Mathf.Min(velocity.Y, 330 / (1 + 0.5f * Power(TrickEffect.SoftfallField)));
 
 			if (_isChargingJump)
 			{
@@ -369,6 +434,7 @@ public partial class PlayerController : CharacterBody2D
 		}
 
 		ApplyHorizontalMovement(ref velocity, inputDirection, deltaSeconds, wasOnFloor, gravity);
+		_landingSpeed = velocity.Y;
 
 		Velocity = velocity;
 		MoveAndSlide();
@@ -402,9 +468,11 @@ public partial class PlayerController : CharacterBody2D
 
 	public bool GodMode { get; set; }
 
-	public void TakeDamage(int amount)
+	public void TakeDamage(int amount) => ReceiveHit(amount, null);
+
+	public void ReceiveHit(int amount, EnemyBase source, bool bullet = false, bool hazard = false)
 	{
-		if (amount <= 0 || IsDead || _invulnerabilityTimeRemaining > 0.0f)
+		if (amount <= 0 || IsDead || _evade > 0 || _invulnerabilityTimeRemaining > 0.0f)
 			return;
 
 		if (GodMode)
@@ -413,17 +481,29 @@ public partial class PlayerController : CharacterBody2D
 			return;
 		}
 
-		if (_railArmorTimeRemaining > 0.0f)
-			amount = Mathf.Max(0, amount - 1);
+		amount -= LegacyArmor;
 
 		if (amount <= 0)
 			return;
 
-		CurrentHealth = Mathf.Max(0, CurrentHealth - amount);
-		_invulnerabilityTimeRemaining = InvulnerabilityDuration;
+		float damage = Defend(amount, source, bullet, hazard);
+		if (damage <= 0 || OverclockImmune) return;
+		_life = Mathf.Max(0, _life - damage);
+		if (!IsDead && (source != null || bullet) && Buff("safety_net") == 0)
+		{
+			if (HasActiveTrick()) { CancelActiveTrick(); ClearQueuedTrick(); }
+			float direction = source == null ? -GetVisualTravelDirection() : Mathf.Sign(GlobalPosition.X - source.GlobalPosition.X);
+			float push = direction * 70 * (1 + Stats["knockback_received"]);
+			if (IsGrinding) _balanceValue += push / 280;
+			else _pendingBoostImpulse.X += push;
+		}
+		else if (source != null || bullet) Consume("safety_net");
+		if (hazard) Store("shock_slow", .25f, 1.2f * (1 + Stats["harmful_duration"]));
+		_invulnerabilityTimeRemaining = InvulnerabilityDuration * (1 + Stats["invulnerability_duration"]);
 
 		if (CurrentHealth <= 0)
 		{
+			ClearSockets();
 			Velocity = Vector2.Zero;
 			_visual.SelfModulate = new Color(0.35f, 0.35f, 0.35f, 1.0f);
 		}

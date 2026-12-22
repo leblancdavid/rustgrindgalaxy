@@ -13,7 +13,8 @@ public partial class CombatDroneEnemy : EnemyBase
     [Export] public float HoverAmplitude { get; set; } = 6.0f;
 
     private float _time;
-    private float _burstTimer;
+    private float _burstTimer = 0.65f;
+    public bool BurstWarning => CurrentState == EnemyState.Attack && (_isFiring || _burstTimer <= 0.55f);
     private int _shotsFired;
     private bool _isFiring;
     private PackedScene? _bulletScene;
@@ -178,7 +179,8 @@ public partial class CombatDroneEnemy : EnemyBase
 
         var bullet = _bulletScene.Instantiate<BulletProjectile>();
         GetParent().AddChild(bullet);
-        var dir = (Player.GlobalPosition - GlobalPosition + randomOffset).Normalized();
+        var dir = AimDirection(Player.GlobalPosition - GlobalPosition + randomOffset);
+        bullet.Shooter = this;
         bullet.Initialize(GlobalPosition, dir, BulletSpeed, ContactDamage);
 
         _firePulseTimer = 0.12f;

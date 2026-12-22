@@ -35,6 +35,8 @@ public partial class LootProp : Area2D
     private List<FragmentState> _debris;
     private float _shatterElapsed;
     private Shadow _shadow;
+    private PlayerController _rider;
+    private readonly PhysicsShapeQueryParameters2D _query = new() { CollisionMask = 2 };
 
     private const float DebrisGravity = 500f;
     private const float ShatterDuration = 1.2f;
@@ -42,6 +44,9 @@ public partial class LootProp : Area2D
 
     public override void _Ready()
     {
+        AddToGroup("breakables");
+        _rider = GetTree().GetFirstNodeInGroup("player") as PlayerController;
+        _query.Shape = new RectangleShape2D { Size = new Vector2(_width, _height) * PropVisualScale };
         if (_visual == null)
             BuildChildren();
     }
@@ -54,18 +59,15 @@ public partial class LootProp : Area2D
             return;
         }
 
+        // Only nearby crates need a physics query in the single-rider mission.
+        if (IsInstanceValid(_rider) && GlobalPosition.DistanceTo(_rider.GlobalPosition) > 96 + Mathf.Max(_width, _height))
+            return;
         if (GetWorld2D()?.DirectSpaceState is not PhysicsDirectSpaceState2D space)
             return;
 
-        var rectShape = new RectangleShape2D();
-        rectShape.Size = new Vector2(_width * PropVisualScale, _height * PropVisualScale);
-
-        var query = new PhysicsShapeQueryParameters2D();
-        query.Shape = rectShape;
-        query.Transform = new Transform2D(0, GlobalPosition);
-        query.CollisionMask = 2;
-
-        foreach (var result in space.IntersectShape(query))
+        _query.Transform = new Transform2D(0, GlobalPosition);
+        var hits = space.IntersectShape(_query);
+        foreach (var result in hits)
         {
             if (result["collider"].AsGodotObject() is PlayerController player)
             {
@@ -80,6 +82,7 @@ public partial class LootProp : Area2D
         Type = type;
         _width = width;
         _height = height;
+        if (_query.Shape is RectangleShape2D shape) shape.Size = new Vector2(width, height) * PropVisualScale;
         MinAmount = minAmount;
         MaxAmount = maxAmount;
         _groundOffset = groundOffset;
@@ -155,11 +158,14 @@ public partial class LootProp : Area2D
         return LevelColorPalette.GetMineralLight(_mineral);
     }
 
-    private void CollectAndShatter(PlayerController player)
+    public void CollectAndShatter(PlayerController player)
     {
+        if (_shattered) return;
         var rng = new RandomNumberGenerator();
         rng.Randomize();
         var totalAmount = rng.RandiRange(MinAmount, MaxAmount);
+        if (Type == LootType.Crate && player.BonusMaterial())
+            LootPickup.Spawn(GetParent(), GlobalPosition, player, LootPickupType.Mineral, _primaryMineral, 1);
 
         var count = Type switch
         {

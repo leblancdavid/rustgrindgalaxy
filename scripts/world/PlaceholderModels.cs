@@ -96,6 +96,21 @@ public sealed class PlaceholderModels
         var root = new Node3D();
         switch (source)
         {
+            case CombatDroneEnemy:
+                Box(root, default, new(24, 12, 14), Gold);
+                Box(root, new(0, 0, 8), new(16, 6, 4), Ink);
+                foreach (var side in new[] { -1, 1 })
+                {
+                    Box(root, new(side * 15, 1, 0), new(8, 19, 12), Steel, side * 0.5f);
+                    Box(root, new(side * 13, -8, 7), new(6, 5, 5), Red);
+                }
+                break;
+            case BombBot:
+                Box(root, default, new(21, 21, 18), Ink, 0.35f);
+                Box(root, default, new(18, 18, 20), Red);
+                Box(root, new(0, 0, 11), new(12, 5, 3), Ink);
+                Box(root, new(0, 13, 0), new(5, 8, 5), Gold);
+                break;
             case DroneEnemy:
                 Box(root, default, new(20, 15, 14), Steel);
                 Box(root, new(0, 0, 7), new(10, 6, 3), Red);

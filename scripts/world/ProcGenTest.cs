@@ -104,7 +104,6 @@ public partial class ProcGenTest : Node2D
 	public override void _Process(double delta)
 	{
 		_hud.UpdatePlayerState(_player);
-		_hud.UpdateTileName(GetTileLabelText());
 		_tileGenerator.UpdateStreaming();
 
 		_fogSprite.Position = new Vector2(_camera.GlobalPosition.X - 1500, FogBaseY);
@@ -266,19 +265,4 @@ public partial class ProcGenTest : Node2D
 		return float.MaxValue;
 	}
 
-	private string GetTileLabelText()
-	{
-		var px = _player.GlobalPosition.X;
-		for (var i = 0; i < _tileGenerator.ActiveTiles.Count; i++)
-		{
-			var tile = _tileGenerator.ActiveTiles[i];
-			if (px >= tile.GetTileLeftX() && px < tile.GetTileRightX())
-			{
-				var fileName = tile.SceneFilePath.GetFile().GetBaseName();
-				var typeName = fileName.EndsWith("Tile") ? fileName[..^4] : fileName;
-				return $"Tile [{i}/{_tileGenerator.GeneratedTileCount}]: {typeName}";
-			}
-		}
-		return "Tile: —";
-	}
 }

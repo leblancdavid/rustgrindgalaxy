@@ -16,6 +16,50 @@ public partial class GameState : Node
     };
 
     public GameData Data { get; private set; } = new();
+    public string SaveError { get; private set; } = "";
+    private bool _unreadable;
+    public int GearFound { get; private set; }
+
+    public PlayerLoadout Loadout()
+    {
+        var starter = ModuleGenerator.CreateStarterLoadout();
+        ModuleInstance Slot(ModuleType type) => Data.Inventory.FirstOrDefault(item =>
+            item.Type == type && item.Id == Data.Equipped.GetValueOrDefault(type))?.Build() ?? Starter(type, starter);
+        var loadout = new PlayerLoadout(Slot(ModuleType.Ollie), Slot(ModuleType.Grind), Slot(ModuleType.Flip), Slot(ModuleType.Grab), Slot(ModuleType.Ultimate));
+        loadout.BindTrick(3, FindGear("starter-Varial").Build());
+        loadout.BindTrick(4, FindGear("starter-Tail").Build());
+        foreach (var (key, id) in Data.TrickKeys)
+            if (key is >= 1 and <= 4 && FindGear(id) is { Type: ModuleType.Flip or ModuleType.Grab } gear)
+                loadout.BindTrick(key, gear.Build());
+        return loadout;
+    }
+
+    public ModuleInstance Starter(ModuleType type, PlayerLoadout fallback) =>
+        Data.StarterTricks.FirstOrDefault(g => g.Type == type)?.Build() ?? fallback.GetModule(type);
+
+    public void Equip(ModuleInstance item, int key = 1)
+    {
+        if (ActiveMission != null || _unreadable) return;
+        if (item.ModuleType is ModuleType.Flip or ModuleType.Grab)
+        {
+            if (key is < 1 or > 4 || FindGear(item.InstanceId)?.Type != item.ModuleType) return;
+            Data.TrickKeys[key] = item.InstanceId;
+        }
+        else if (Data.Inventory.Any(i => i.Id == item.InstanceId && i.Type == item.ModuleType))
+            Data.Equipped[item.ModuleType] = item.InstanceId;
+        else if (item.InstanceId == $"starter-{item.ModuleType}")
+            Data.Equipped.Remove(item.ModuleType);
+        else return;
+        SaveData();
+    }
+
+    public void AwardGear(GearItem gear)
+    {
+        if (ActiveMission == null) return;
+        Data.Inventory.Add(gear);
+        GearFound++;
+        SaveData();
+    }
 
     public MissionRunData? ActiveMission { get; private set; }
 
@@ -51,14 +95,21 @@ public partial class GameState : Node
     public bool PrepareMission(string discoveryId)
     {
         var discovery = GetDiscovery(discoveryId);
-        if (discovery == null)
+        if (discovery == null || _unreadable)
         {
             return false;
         }
 
+        GearFound = 0;
         discovery.TimesVisited += 1;
         ActiveMission = _generator.CreateMissionRun(discovery);
         SaveData();
+        if (SaveError.Length > 0)
+        {
+            ActiveMission = null;
+            discovery.TimesVisited--;
+            return false;
+        }
         return true;
     }
 
@@ -159,28 +210,39 @@ public partial class GameState : Node
         {
             using var file = FileAccess.Open(SavePath, FileAccess.ModeFlags.Read);
             var json = file.GetAsText();
-            Data = JsonSerializer.Deserialize<GameData>(json, _jsonOptions) ?? new GameData();
+            Data = JsonSerializer.Deserialize<GameData>(json, _jsonOptions) ?? throw new JsonException();
+            if (Data.Inventory == null || Data.Equipped == null || Data.Discoveries == null || Data.RecoveredMinerals == null)
+                throw new JsonException();
+            ValidateEquipment();
+            _unreadable = false;
+            SaveError = "";
         }
         catch (Exception exception)
         {
             GD.PushWarning($"Failed to load save data: {exception.Message}");
+            _unreadable = true;
+            SaveError = "Save unreadable. Original protected. Check savegame.json and restart.";
             Data = new GameData();
         }
     }
 
     private void SaveData()
     {
+        if (_unreadable) return;
         EnsureRecoveredMineralKeys();
 
         try
         {
             var json = JsonSerializer.Serialize(Data, _jsonOptions);
-            using var file = FileAccess.Open(SavePath, FileAccess.ModeFlags.Write);
-            file.StoreString(json);
+            var path = ProjectSettings.GlobalizePath(SavePath);
+            System.IO.File.WriteAllText(path + ".tmp", json);
+            System.IO.File.Move(path + ".tmp", path, true);
+            SaveError = "";
         }
         catch (Exception exception)
         {
             GD.PushWarning($"Failed to save data: {exception.Message}");
+            SaveError = "Progress in memory only. Check disk space and retry launch.";
         }
     }
 

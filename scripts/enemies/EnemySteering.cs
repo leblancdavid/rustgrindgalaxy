@@ -95,8 +95,8 @@ public static class EnemySteering
             return false;
         var space = self.GetWorld2D().DirectSpaceState;
         var dir = forwardDir.Normalized();
-        var rect = new RectangleShape2D { Size = new Vector2(distance, 16f) };
-        var query = new PhysicsShapeQueryParameters2D
+        using var rect = new RectangleShape2D { Size = new Vector2(distance, 16f) };
+        using var query = new PhysicsShapeQueryParameters2D
         {
             Shape = rect,
             Transform = new Transform2D(dir.Angle(), self.GlobalPosition + dir * (distance * 0.5f)),
@@ -104,7 +104,8 @@ public static class EnemySteering
             CollideWithBodies = true,
             CollideWithAreas = false,
         };
-        return space.IntersectShape(query, 1).Count > 0;
+        var hits = space.IntersectShape(query, 1);
+        return hits.Count > 0;
     }
 
     public static bool HasFloorAhead(Node2D self, Vector2 forwardDir, float forwardDistance, float downDistance)
@@ -113,11 +114,12 @@ public static class EnemySteering
             return false;
         var space = self.GetWorld2D().DirectSpaceState;
         var origin = self.GlobalPosition + forwardDir.Normalized() * forwardDistance;
-        var query = PhysicsRayQueryParameters2D.Create(
+        using var query = PhysicsRayQueryParameters2D.Create(
             origin,
             origin + new Vector2(0, downDistance),
             TerrainMask);
-        return space.IntersectRay(query).Count > 0;
+        using var hit = space.IntersectRay(query);
+        return hit.Count > 0;
     }
 
     public static bool CanStepUp(Node2D self, Vector2 forwardDir, float probeDistance)
@@ -131,19 +133,22 @@ public static class EnemySteering
 
         var wallOrigin = pos;
         var wallTarget = pos + dir * probeDistance;
-        var wallQuery = PhysicsRayQueryParameters2D.Create(wallOrigin, wallTarget, TerrainMask);
-        if (space.IntersectRay(wallQuery).Count == 0)
+        using var wallQuery = PhysicsRayQueryParameters2D.Create(wallOrigin, wallTarget, TerrainMask);
+        using var wall = space.IntersectRay(wallQuery);
+        if (wall.Count == 0)
             return false;
 
         var upOrigin = pos + new Vector2(0, -stepHeight);
         var upTarget = upOrigin + dir * probeDistance;
-        var upQuery = PhysicsRayQueryParameters2D.Create(upOrigin, upTarget, TerrainMask);
-        if (space.IntersectRay(upQuery).Count > 0)
+        using var upQuery = PhysicsRayQueryParameters2D.Create(upOrigin, upTarget, TerrainMask);
+        using var above = space.IntersectRay(upQuery);
+        if (above.Count > 0)
             return false;
 
         var landOrigin = pos + dir * probeDistance + new Vector2(0, -stepHeight);
         var landTarget = landOrigin + new Vector2(0, 200f);
-        var landQuery = PhysicsRayQueryParameters2D.Create(landOrigin, landTarget, TerrainMask);
-        return space.IntersectRay(landQuery).Count > 0;
+        using var landQuery = PhysicsRayQueryParameters2D.Create(landOrigin, landTarget, TerrainMask);
+        using var landing = space.IntersectRay(landQuery);
+        return landing.Count > 0;
     }
 }

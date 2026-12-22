@@ -185,14 +185,7 @@ The `Grab` module controls hang time, air safety, utility sustain, and release e
 
 ## Slice-Ready Implementation Notes
 
-For the first playable slice, not all 72 properties need to be active immediately. The important thing is to define the complete catalog now so the system has a stable structure.
-
-Recommended first activation priority:
-
-- `Azure`, `Solar`, `Cinder`, and `Lumen` properties first
-- `Verdant` and `Umbra` next, once health, shield, and enemy response loops are stable
-
-This is an implementation recommendation, not a design restriction. All six minerals remain part of the roll table design.
+The mission drop pool now includes all 72 properties. See the [playtest guide](GAMEPLAY_REVIEW.md#trick-combat-and-loot) for timing rules and test commands. Each trick has six offensive, six defensive and six utility choices.
 
 ## Future Weighting Notes
 

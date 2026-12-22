@@ -12,6 +12,7 @@ public partial class BulletProjectile : Area2D
     private Polygon2D? _trail;
     private float _totalTime;
     private bool _hasHit;
+    public EnemyBase Shooter { get; set; }
 
     public void Initialize(Vector2 position, Vector2 direction, float? speed = null, int? damage = null)
     {
@@ -23,6 +24,7 @@ public partial class BulletProjectile : Area2D
 
     public override void _Ready()
     {
+        AddToGroup("hostile_bullets");
         BodyEntered += OnHit;
         AreaEntered += OnHit;
         _visual = GetNodeOrNull<Polygon2D>("Visual");
@@ -63,7 +65,7 @@ public partial class BulletProjectile : Area2D
         if (_hasHit) return;
         _hasHit = true;
         if (body is PlayerController player)
-            player.TakeDamage(Damage);
+            player.ReceiveHit(Damage, IsInstanceValid(Shooter) ? Shooter : null, true);
         SpawnHitSpark();
         QueueFree();
     }

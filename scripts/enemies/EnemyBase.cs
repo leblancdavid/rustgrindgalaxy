@@ -31,7 +31,33 @@ public abstract partial class EnemyBase : CharacterBody2D
     [Export] public float StuckActionCooldown = 0.5f;
     [Export] public float StuckRetryDelay = 0.25f;
 
-    protected float AggroDistance => ScreenReference * DetectionRange;
+    protected float AggroDistance => ScreenReference * DetectionRange * (Player?.ThreatReduced == true ? 0.5f : 1f)
+        * (1 + (Player?.Stats["detection_range"] ?? 0));
+    internal float DamageRemainder;
+    internal float Tagged, Marked, Curse, Dread, Infected, AcidPower;
+    internal float Judgment;
+    internal float CurseStrength, DreadStrength;
+    internal void Thaw() => SlowRemaining = 0;
+    public bool AirTarget => IsHoverMover() || !IsOnFloor();
+    public float SlowRemaining { get; private set; }
+    public float WeaknessRemaining { get; private set; }
+    public float DistractionRemaining { get; private set; }
+    public int AcidTicks { get; private set; }
+    private float _acidTimer;
+    public void Chill(float seconds) => SlowRemaining = Mathf.Max(SlowRemaining, seconds);
+    public void Weaken(float seconds) => WeaknessRemaining = Mathf.Max(WeaknessRemaining, seconds);
+    public void Distract(float seconds) => DistractionRemaining = Mathf.Max(DistractionRemaining, seconds);
+    public void Corrode(int ticks)
+    {
+        if (AcidTicks == 0) _acidTimer = 0.35f;
+        AcidTicks = Mathf.Max(AcidTicks, ticks);
+    }
+
+    protected Vector2 AimDirection(Vector2 offset)
+    {
+        var aim = offset.Normalized();
+        return Player?.ThreatReduced == true ? aim.Rotated(GD.Randf() < 0.5f ? -0.35f : 0.35f) : aim;
+    }
 
     public int CurrentHealth { get; private set; }
     public EnemyState CurrentState { get; private set; } = EnemyState.Patrol;
@@ -84,8 +110,27 @@ public abstract partial class EnemyBase : CharacterBody2D
         if (CurrentState == EnemyState.Dead)
             return;
 
+        WeaknessRemaining = Mathf.Max(0, WeaknessRemaining - dt);
+        Tagged -= dt;
+        if ((Marked -= dt) <= 0) Judgment = 0;
+        Curse -= dt;
+        Dread -= dt;
+        Infected -= dt;
+        SlowRemaining = Mathf.Max(0, SlowRemaining - dt);
+        DistractionRemaining = Mathf.Max(0, DistractionRemaining - dt);
+        if (AcidTicks > 0 && (_acidTimer -= dt) <= 0)
+        {
+            AcidTicks--;
+            _acidTimer += 0.35f;
+            if (Player != null) Player.HitMob(this, AcidPower > 0 ? AcidPower : 1, MineralType.Verdant, true);
+            if (AcidTicks == 0) AcidPower = 0;
+            if (CurrentHealth <= 0) return;
+        }
         UpdateHurtFlash(dt);
+        if (DistractionRemaining > 0 && CurrentState != EnemyState.Stagger) return;
+        var before = GlobalPosition;
         UpdateState(dt);
+        if (SlowRemaining > 0) GlobalPosition = before.Lerp(GlobalPosition, 0.6f);
     }
 
     public virtual void TakeDamage(int amount, Node2D? damageSource = null)
@@ -93,7 +138,7 @@ public abstract partial class EnemyBase : CharacterBody2D
         if (amount <= 0 || CurrentHealth <= 0)
             return;
 
-        CurrentHealth = Mathf.Max(0, CurrentHealth - amount);
+        CurrentHealth = Mathf.Max(0, CurrentHealth - amount - (WeaknessRemaining > 0 ? 1 : 0));
         HurtFlashTimer = 0.15f;
 
         if (CurrentHealth <= 0)
@@ -115,6 +160,7 @@ public abstract partial class EnemyBase : CharacterBody2D
         if (_pendingDie)
             return;
         _pendingDie = true;
+        if (CurrentHealth <= 0) Player?.GetParentOrNull<World>()?.EnemyDefeated(this);
         SetState(EnemyState.Dead);
 
         var explosion = GD.Load<PackedScene>("res://scenes/effects/ExplosionEffect.tscn");
@@ -396,8 +442,8 @@ public abstract partial class EnemyBase : CharacterBody2D
         if (minDistance <= 0f) return;
 
         var spaceState = GetWorld2D().DirectSpaceState;
-        var query = PhysicsRayQueryParameters2D.Create(GlobalPosition, GlobalPosition + new Vector2(0, maxRaycastDistance), 1);
-        var result = spaceState.IntersectRay(query);
+        using var query = PhysicsRayQueryParameters2D.Create(GlobalPosition, GlobalPosition + new Vector2(0, maxRaycastDistance), 1);
+        using var result = spaceState.IntersectRay(query);
 
         if (result.Count > 0 && result.ContainsKey("position"))
         {
@@ -429,17 +475,16 @@ public abstract partial class EnemyBase : CharacterBody2D
 
     private void OnHurtAreaBodyEntered(Node2D body)
     {
-        if (ContactDamage <= 0 || CurrentHealth <= 0)
+        if (CurrentHealth <= 0)
             return;
         if (body is PlayerController player)
         {
             if (player.CanStrike)
             {
-                // Enemy death adds effects to the tree; finish the physics callback first.
-                Callable.From(() => TakeDamage(2, player)).CallDeferred();
+                player.TryStrike(this);
                 return;
             }
-            player.TakeDamage(ContactDamage);
+            player.ReceiveHit(ContactDamage, this);
         }
     }
 }

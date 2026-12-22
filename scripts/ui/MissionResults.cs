@@ -51,7 +51,7 @@ public partial class MissionResults : Control
 
 		_totalsLabel.Text =
 			$"Stored: {_gameState.GetTotalRecoveredMinerals()} minerals / {_gameState.Data.Scrap} scrap\n" +
-			"Jump to return";
+			$"Modules kept: {_gameState.GearFound}   /   Jump to return";
 	}
 
 	private void ReturnToTerminal()

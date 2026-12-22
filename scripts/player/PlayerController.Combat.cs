@@ -1,0 +1,222 @@
+using Godot;
+using System.Collections.Generic;
+using static TrickEffect;
+
+public partial class PlayerController
+{
+    private readonly HashSet<ulong> _struck = new();
+    private float _landingArmor;
+    private bool _olliePending;
+    private bool HoldingGrab => IsGrabbing && _activeTrickPhase == TrickPhase.Active;
+    public int TrickArmor => LegacyArmor + (Shielded ? 1 : 0);
+    private int LegacyArmor => HoldingGrab && _resolvedEffects.GrabShield > 0
+        ? Mathf.Max(1, Mathf.RoundToInt(_resolvedEffects.GrabShield))
+        : _landingArmor > 0 || _railArmorTimeRemaining > 0 || _guard > 0 ||
+          (IsFlipping && _trickElapsed < _resolvedEffects.FlipGuardSeconds + 0.4f * Power(GuardFrame)) ||
+          (IsGrabbing && _activeTrickPhase == TrickPhase.Recovery && Power(HeatedBrace) > 0) ? 1 : 0;
+    public float StrikeRadius => IsFlipping ? 36 + 18 * Power(ArcWidth) + 7 * Power(PrecisionArc)
+        : IsGrinding ? 25 : OverclockActive ? 27 : 0;
+    public event System.Action<Vector2, float, Color> CombatPulse;
+    public event System.Action<ulong, Vector2, int, int, int, MineralType?> DamageDealt;
+
+    private void UpdateStrikes()
+    {
+        if (!CanStrike) return;
+        var radius = StrikeRadius;
+        var mobs = GetTree().GetNodesInGroup("mobs");
+        foreach (var node in mobs)
+            if (node is EnemyBase enemy && GlobalPosition.DistanceSquaredTo(enemy.GlobalPosition) <= radius * radius)
+                TryStrike(enemy);
+    }
+
+    // The contact callback and proximity sweep can both see the same hit.
+    public void TryStrike(EnemyBase enemy)
+    {
+        if (!CanStrike || enemy.CurrentHealth <= 0 || !_struck.Add(enemy.GetInstanceId())) return;
+        var flip = IsFlipping;
+        var grind = IsGrinding;
+        var damage = flip ? Mathf.Max(1, _resolvedEffects.FlipDamage) : grind ? Mathf.Max(1, _resolvedEffects.GrindContactDamage) : 0;
+        if (flip)
+        {
+            damage += Power(ArcWidth) * 0.8f + Power(ComboCharge);
+            if (enemy.CurrentHealth * 2 <= enemy.MaxHealth) damage += 3 * Power(VoidExecution);
+        }
+        if (grind)
+        {
+            damage += Power(VoidShredLine) + _railCharge;
+            _railCharge = 0;
+        }
+        var amount = Mathf.Max(OverclockActive ? 2 : 1, Mathf.RoundToInt(damage));
+        Callable.From(() =>
+        {
+            if (!IsInstanceValid(enemy) || enemy.CurrentHealth <= 0 || enemy.IsQueuedForDeletion()) return;
+            if (!HitMob(enemy, amount)) return;
+            if (flip) FlipHit(enemy);
+            if (grind) RailHit(enemy);
+        }).CallDeferred();
+    }
+
+    internal bool HitMob(EnemyBase enemy, float amount, MineralType? mineral = null, bool periodic = false)
+    {
+        var before = enemy.CurrentHealth;
+        if (before <= 0 || enemy.IsQueuedForDeletion()) return false;
+        amount = ScaleHit(enemy, amount, mineral, periodic);
+        enemy.DamageRemainder += amount;
+        int whole = Mathf.FloorToInt(enemy.DamageRemainder + .00001f);
+        enemy.DamageRemainder -= whole;
+        if (whole < 1) return false;
+        enemy.TakeDamage(whole, this);
+        if (enemy.CurrentHealth >= before) return false;
+        ChargeUltimate(0.05f * (before - enemy.CurrentHealth));
+        int dealt = before - enemy.CurrentHealth;
+        DamageDealt?.Invoke(enemy.GetInstanceId(), AimPoint(enemy), dealt, enemy.CurrentHealth, enemy.MaxHealth, mineral);
+        float leech = Mathf.Min(_leechBudget, dealt * Buff("leech"));
+        _leechBudget -= leech;
+        Repair(dealt * ((periodic ? 0 : Stats["life_leech"]) + Consume("siphon")) + leech);
+        return true;
+    }
+
+    private void Burst(float damage, float radius, Color tint, System.Action<EnemyBase> onHit = null)
+    {
+        if (damage <= 0) return;
+        ShowAttack("burst", GlobalPosition, GlobalPosition, radius, .33f, tint: tint);
+        var mobs = GetTree().GetNodesInGroup("mobs");
+        foreach (var node in mobs)
+            if (node is EnemyBase enemy && GlobalPosition.DistanceSquaredTo(enemy.GlobalPosition) <= radius * radius)
+                if (HitMob(enemy, Mathf.Max(1, Mathf.RoundToInt(damage)))) onHit?.Invoke(enemy);
+    }
+
+    private float Power(TrickEffect effect) => _resolvedEffects[effect];
+    private float _guard, _evade, _control, _threat, _salvage, _touchdownRecovery;
+    private bool _grabPending, _flipPending;
+    private float _grabSpeed, _grabEntrySpeed, _landingSpeed;
+    private float AirControl => 1 + (_control > 0 ? 0.65f : 0)
+        + (IsFlipping ? 0.5f * Power(DriftGuard) + 0.35f * Power(RotationControl) : 0)
+        + (HoldingGrab ? 0.45f * Power(SoftfallField) + 0.4f * Power(StableFloat) : 0)
+        + (_olliePending && Velocity.Y > 0 ? 0.55f * Power(GhostDescent) : 0);
+    private float LandingBonus => (_olliePending ? 10 * Power(StabilizedTouchdown) + 5 * Power(GhostDescent) : 0)
+        + (_flipPending ? 9 * Power(PrecisionArc) : 0)
+        + (_grabPending ? 10 * Power(MomentumCushion) : 0);
+    public bool ThreatReduced => _threat > 0 || Buff("threat_fade") > 0;
+    public bool Evading => _evade > 0;
+    public float SalvagePower => Mathf.Max(Buff("magnet") + Stats["pickup_radius"], Mathf.Max(_salvage > 0 ? 1 : 0,
+        Mathf.Max(IsGrinding ? Power(SalvageSweep) : 0, HoldingGrab ? Power(ScavengerHold) : 0)));
+    private void Guard(float duration) => _guard = Mathf.Max(_guard, duration);
+    private void ControlFor(float duration) => _control = Mathf.Max(_control, duration);
+
+    private void Repair(float amount)
+    {
+        if (amount <= 0 || _life >= _capacity || IsDead) return;
+        _life = Mathf.Min(_capacity, _life + amount * (1 + Stats["healing_received"]));
+    }
+
+    private bool MobNearby(float radius)
+    {
+        foreach (var node in GetTree().GetNodesInGroup("mobs"))
+            if (node is EnemyBase enemy && enemy.CurrentHealth > 0 && GlobalPosition.DistanceTo(enemy.GlobalPosition) <= radius)
+                return true;
+        return false;
+    }
+
+    private void BreakNearby(float power)
+    {
+        if (power <= 0) return;
+        var radius = (40 + power * 30) * (1 + Stats["break_radius"]);
+        CombatPulse?.Invoke(GlobalPosition, radius, Colors.Orange);
+        foreach (var node in GetTree().GetNodesInGroup("breakables"))
+        {
+            if (node is not Node2D item || GlobalPosition.DistanceTo(item.GlobalPosition) > radius) continue;
+            if (item is ShockHazard) item.QueueFree();
+            if (item is LootProp loot) loot.CollectAndShatter(this);
+        }
+    }
+
+    private void TickEffects(float dt)
+    {
+        _guard = Mathf.Max(0, _guard - dt);
+        _control = Mathf.Max(0, _control - dt);
+        _evade = Mathf.Max(0, _evade - dt);
+        _threat = Mathf.Max(0, _threat - dt);
+        _salvage = Mathf.Max(0, _salvage - dt);
+        _touchdownRecovery = Mathf.Max(0, _touchdownRecovery - dt);
+        if (HoldingGrab && Power(DarkSiphonHold) > 0 && MobNearby(65)) Guard(0.25f * Power(DarkSiphonHold));
+        if (SalvagePower > 0)
+        {
+            foreach (var node in GetTree().GetNodesInGroup("salvage"))
+                if (node is MineralPickup item && item.GlobalPosition.DistanceTo(GlobalPosition) < 75 + 45 * SalvagePower)
+                    item.GlobalPosition = item.GlobalPosition.MoveToward(GlobalPosition, 450 * dt * (1 + Stats["pickup_speed"]));
+        }
+        TickRailEffects(dt);
+    }
+
+    private void BeginOllie()
+    {
+        _olliePending = true;
+        _evade = Mathf.Max(_evade, 0.24f * Power(EvasiveLift));
+        ControlFor(0.45f * Power(AirCorrectionWindow));
+        Burst(Power(FrostLaunchEdge), 48, Colors.SkyBlue);
+    }
+
+    private void LandingEffects()
+    {
+        if (_olliePending)
+        {
+            _landingArmor = _resolvedEffects.LandingArmorSeconds + 0.38f * Power(SafeLandingPlating);
+            _touchdownRecovery = 0.35f * Power(StabilizedTouchdown);
+            if (Power(SiphonImpactGuard) > 0 && MobNearby(72)) Guard(0.7f * Power(SiphonImpactGuard));
+            if (_landingSpeed >= 260) BreakNearby(Power(BreachKick));
+            Repair(Power(RecoveryPulse));
+            _salvage = Mathf.Max(_salvage, 1.5f * Power(SalvageStep));
+            Burst(_resolvedEffects.LandingDamage, 56, Colors.Orange);
+            Burst(Power(SporeKickback), 64, Colors.YellowGreen, e => e.Distract(0.55f * Power(SporeKickback)));
+            Burst(Power(MomentumDischarge) * (1 + Mathf.Min(3, Mathf.Abs(Velocity.X) / 130)), 60, Colors.Gold);
+            Burst(Power(PrecisionLandingPulse) * 2, 68, Colors.LightYellow);
+            Burst(Power(VoidDrop) * (CurrentHealth * 2 <= MaxHealth ? 4 : 2), 56, Colors.Violet);
+        }
+        if (!_grabPending) return;
+        Guard(0.35f * Power(HeatedBrace));
+        BreakNearby(Power(BurnthroughDrop));
+        Burst(2 * Power(ImpactRelease), 52, Colors.Orange);
+        Burst(2 * Power(RadiantFlareRelease), 70, Colors.LightYellow);
+        if (_grabSpeed >= 120) Burst(3 * Power(ShockSnapRelease), 74, Colors.Gold);
+    }
+
+    private void ReleaseGrab()
+    {
+        _grabPending = true;
+        _grabSpeed = Velocity.Length();
+        if (Velocity.X * _grabEntrySpeed >= 0 && Mathf.Abs(Velocity.X) < Mathf.Abs(_grabEntrySpeed))
+            _pendingBoostImpulse.X += (_grabEntrySpeed - Velocity.X) * Mathf.Min(1, Power(MomentumPreserve));
+        Guard(0.24f * Power(HeatedBrace));
+        ControlFor(0.45f * Power(MomentumCushion));
+        _salvage = Mathf.Max(_salvage, 1.2f * Power(ScavengerHold));
+        _threat = Mathf.Max(_threat, 1.5f * Power(ThreatFade));
+        if (MobNearby(65)) Guard(0.6f * Power(DarkSiphonHold));
+        Repair(Power(RepairGrip));
+        Burst(_resolvedEffects.GrabReleaseDamage, 64, new Color("57edb6"));
+        Burst(Power(ColdWakeRelease), 72, Colors.SkyBlue, e => e.Chill(1.5f * Power(ColdWakeRelease)));
+        Burst(Power(VoidDropField) * (MobNearby(34) ? 4 : 2), 56, Colors.Violet);
+    }
+
+    private void FlipHit(EnemyBase enemy)
+    {
+        Repair(Power(RepairOnHit));
+        Guard(0.45f * Power(SiphonVeil));
+        ChargeUltimate(0.12f * Power(ComboCharge));
+        enemy.Distract(1.1f * Power(ThreatCut));
+        if (Power(CausticSlice) > 0) enemy.Corrode(Mathf.Max(1, Mathf.RoundToInt(3 * Power(CausticSlice))));
+        if (GD.Randf() < Power(ScrapShear) * 0.6f)
+            LootPickup.Spawn(enemy.GetParent(), enemy.GlobalPosition, this, LootPickupType.Scrap, MineralType.Cinder, 1);
+        _pendingBoostImpulse.X += Mathf.Sign(Velocity.X) * 40 * Power(AggroFlipCarry);
+        if (Power(RadiantCutline) <= 0) return;
+        var direction = Mathf.Sign(enemy.GlobalPosition.X - GlobalPosition.X);
+        if (direction == 0) direction = _facing;
+        foreach (var node in GetTree().GetNodesInGroup("mobs"))
+        {
+            if (node is not EnemyBase other || other == enemy) continue;
+            var offset = other.GlobalPosition - enemy.GlobalPosition;
+            if (offset.X * direction is >= 0 and <= 100 && Mathf.Abs(offset.Y) <= 18)
+                HitMob(other, Mathf.Max(1, Mathf.RoundToInt(2 * Power(RadiantCutline))));
+        }
+    }
+}

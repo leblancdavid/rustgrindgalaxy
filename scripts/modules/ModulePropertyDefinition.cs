@@ -12,6 +12,7 @@ public sealed class ModulePropertyDefinition
     {
         Id = id;
         DisplayName = displayName;
+        Effect = System.Enum.Parse<TrickEffect>(displayName.Replace(" ", ""));
         ModuleType = moduleType;
         Mineral = mineral;
         Variant = variant;
@@ -21,6 +22,7 @@ public sealed class ModulePropertyDefinition
     }
 
     public string Id { get; }
+    public TrickEffect Effect { get; }
 
     public string DisplayName { get; }
 

@@ -37,15 +37,19 @@ public partial class PlayerController : CharacterBody2D
 		{
 			if (onFloor)
 			{
-				velocity.X = Mathf.MoveToward(velocity.X, 0.0f, CoastDeceleration * deltaSeconds);
+				velocity.X = Mathf.MoveToward(velocity.X, 0.0f, CoastDeceleration * deltaSeconds * FrictionScale);
 			}
 
 			return;
 		}
 
 		var effectiveSpeed = HasSpeedBoost ? MoveSpeed * _boostMultiplier : MoveSpeed;
+		effectiveSpeed *= 1 + Buff("afterburner") + (onFloor ? Stats["ground_speed"] : velocity.Y > 0 ? Stats["descent_speed"] : 0);
+		effectiveSpeed *= 1 - Buff("shock_slow");
 		var targetSpeed = inputDirection * effectiveSpeed;
-		var acceleration = onFloor ? GetBoostAcceleration(GroundAcceleration) : GetBoostAcceleration(AirAcceleration);
+		var acceleration = onFloor ? GetBoostAcceleration(GroundAcceleration) : GetBoostAcceleration(AirAcceleration) * AirControl;
+		acceleration *= 1 + (onFloor ? Stats["ground_acceleration"] : Stats["air_acceleration"] + Buff("jets"));
+		if (inputDirection * velocity.X < 0) acceleration *= 1 + Buff("quickshift");
 
 		if (Mathf.Abs(velocity.X) > Mathf.Abs(targetSpeed) && Mathf.Sign(velocity.X) == Mathf.Sign(inputDirection))
 		{
@@ -54,7 +58,7 @@ public partial class PlayerController : CharacterBody2D
 				return;
 			}
 
-			acceleration = CoastDeceleration * 0.5f;
+			acceleration = CoastDeceleration * 0.5f * FrictionScale * (slopeAcceleration * inputDirection < 0 ? 1 - Stats["uphill_retention"] : 1);
 		}
 
 		velocity.X = Mathf.MoveToward(velocity.X, targetSpeed, acceleration * deltaSeconds);
@@ -68,7 +72,7 @@ public partial class PlayerController : CharacterBody2D
 			return;
 		}
 
-		if (Input.IsActionJustPressed("ui_accept") && (onFloor || onRail))
+		if (Input.IsActionJustPressed("ride_jump") && (onFloor || onRail))
 		{
 			ClearQueuedTrick();
 			_grindIntentTimeRemaining = 0.0f;
@@ -92,12 +96,13 @@ public partial class PlayerController : CharacterBody2D
 
 	private bool TryReleaseJump(ref Vector2 velocity, float inputDirection, bool onFloor, bool onRail)
 	{
-		if (_isChargingJump == false || Input.IsActionJustReleased("ui_accept") == false)
+		// Space may have been released while the inventory paused physics.
+		if (!_isChargingJump || Input.IsActionPressed("ride_jump"))
 		{
 			return false;
 		}
 
-		var chargedJumpVelocity = GetChargedJumpVelocity();
+		var chargedJumpVelocity = GetChargedJumpVelocity() * Mathf.Sqrt(1 + Stats["launch_height"]);
 		CancelJumpCharge();
 
 		if (onRail)
@@ -106,13 +111,15 @@ public partial class PlayerController : CharacterBody2D
 			var railSpeed = _railSpeed;
 			var tangent = rail?.Tangent ?? new Vector2(_grindDirection, 0.0f);
 			RegisterCompletedTrickName(GetInstalledTrickName(ModuleType.Ollie));
+			BeginOllie();
 			velocity.Y = chargedJumpVelocity - _resolvedEffects.LaunchHeightBonus;
 			var launchVelocity = tangent * railSpeed;
 			launchVelocity += tangent * (_grindDirection * _resolvedEffects.BurstTakeoffSpeedBonus);
 			velocity.X = launchVelocity.X;
 			velocity.Y += launchVelocity.Y;
 			StartOllieTakeoffTilt(Mathf.Sign(launchVelocity.X));
-			ExitRail();
+			ExitRail(true);
+			velocity.Y *= 1 + Consume("launch");
 			return true;
 		}
 
@@ -122,7 +129,8 @@ public partial class PlayerController : CharacterBody2D
 		}
 
 		RegisterCompletedTrickName(GetInstalledTrickName(ModuleType.Ollie));
-		velocity.Y = chargedJumpVelocity - _resolvedEffects.LaunchHeightBonus;
+		BeginOllie();
+		velocity.Y = chargedJumpVelocity * (1 + Consume("launch")) - _resolvedEffects.LaunchHeightBonus;
 		velocity.X = ApplyTakeoffBonus(velocity.X, inputDirection);
 		StartOllieTakeoffTilt(GetRequestedDirection(inputDirection, velocity.X));
 		// Ground takeoff only: rail ollies use the onRail branch above.
@@ -185,6 +193,9 @@ public partial class PlayerController : CharacterBody2D
 			return false;
 		}
 
+		if (IsFlipping && Power(TrickEffect.QuickReset) > 0 &&
+			GetTrickDefinition(_activeTrick).DurationSeconds - _trickElapsed <= 0.075f * Power(TrickEffect.QuickReset))
+			CompleteActiveTrick();
 		if (HasActiveTrick())
 		{
 			CancelActiveTrick();
@@ -199,6 +210,11 @@ public partial class PlayerController : CharacterBody2D
 		{
 			FinalizeSuccessfulLandingCombo();
 			ClearFailedLandingState();
+			velocity.X += (_approachSpeed - velocity.X) * Stats["landing_retention"];
+			float bounce = Consume("bounce");
+			if (bounce > 0 && Input.IsActionPressed("ride_jump"))
+				velocity.Y = JumpVelocity * Mathf.Min(1.3f, bounce * (1 + Stats["rebound_height"]));
+			Velocity = velocity;
 			return false;
 		}
 
@@ -212,7 +228,8 @@ public partial class PlayerController : CharacterBody2D
 		var floorNormal = GetFloorNormal();
 		var floorTangent = GetSlopeTangent(floorNormal);
 		var tangentialSpeed = Velocity.Dot(floorTangent);
-		var fallSpeed = Mathf.Max(Velocity.Dot(-floorNormal), FailedLandingFallSpeed);
+		var fallSpeed = Mathf.Max(Velocity.Dot(-floorNormal), FailedLandingFallSpeed)
+			* (1 + Stats["landing_recovery"]) * (Consume("softfall") > 0 ? .5f : 1);
 		var failureDirection = Mathf.Sign(landingAngleDifference);
 
 		if (Mathf.IsZeroApprox(failureDirection))

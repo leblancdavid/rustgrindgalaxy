@@ -1,5 +1,7 @@
 # Rust Grind Galaxy Module System
 
+> **Current design:** [Trick modules and submodules](TRICK_SUBMODULES.md) covers Flip, Grab, Grind and dedicated Ultimate equipment, power ratings, channeled grabs, plasma upgrades and terminal modification. The rest of this document describes the earlier property-based model.
+
 ## Purpose
 
 Modules are the player's core progression system. They define the robot's trick behaviors, shape build identity, and connect loot progression to mineral refinement.

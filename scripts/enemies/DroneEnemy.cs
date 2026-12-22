@@ -162,7 +162,8 @@ public partial class DroneEnemy : EnemyBase
         var bullet = _bulletScene.Instantiate<BulletProjectile>();
         GetParent().AddChild(bullet);
 
-        var dir = (Player.GlobalPosition - GlobalPosition).Normalized();
+        var dir = AimDirection(Player.GlobalPosition - GlobalPosition);
+        bullet.Shooter = this;
         bullet.Initialize(GlobalPosition, dir, 240.0f, ContactDamage);
 
         // Visual feedback

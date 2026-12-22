@@ -1,0 +1,143 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+
+public partial class GameState
+{
+    private readonly Random _loot = new();
+    public GearItem FindGear(string id) => Data.Inventory.Concat(Data.StarterTricks).FirstOrDefault(g => g.Id == id);
+
+    private void ValidateEquipment()
+    {
+        var ids = new HashSet<string>();
+        foreach (var starter in TrickModule.Starters())
+            if (!Data.StarterTricks.Any(g => g.Id == starter.Id)) Data.StarterTricks.Add(starter);
+        // Keep explicit numbered bindings when migrating the old separate grab slot.
+        foreach (var (key, id) in Data.FlipKeys)
+            if (key is >= 1 and <= 4) Data.TrickKeys.TryAdd(key, id);
+        Data.FlipKeys.Clear();
+        if (Data.Equipped.Remove(ModuleType.Flip, out var flip)) Data.TrickKeys.TryAdd(1, flip);
+        if (Data.Equipped.Remove(ModuleType.Grab, out var grab))
+            for (int key = 2; key <= 4; key++)
+                if (Data.TrickKeys.TryAdd(key, grab)) break;
+        void Validate(SubmoduleItem sub)
+        {
+            if (!ids.Add(sub.InstanceId) || sub.Rank is < 0 or > SubmoduleItem.MaxRank ||
+                sub.Passives.Length != SubmoduleCatalog.PassiveCount(sub.Quality) ||
+                sub.Passives.DistinctBy(p => p.Id).Count() != sub.Passives.Length ||
+                sub.Passives.Any(p =>
+                {
+                    var stat = SubmoduleCatalog.Passive(p.Id);
+                    return stat.Mineral != sub.Mineral || p.Value < stat.Minimum || p.Value > stat.Maximum ||
+                        (p.Value - stat.Minimum) % stat.Step != 0;
+                }))
+                throw new JsonException("Invalid submodule.");
+        }
+        foreach (var gear in Data.Inventory.Concat(Data.StarterTricks))
+        {
+            if (!ids.Add(gear.Id)) throw new JsonException("Repeated equipment ID.");
+            // Pre-socket gear retains its original rolls as intrinsic bonuses.
+            if (SubmoduleCatalog.Supports(gear.Type))
+            {
+                gear.Trick ??= new TrickModule();
+                var t = gear.Trick;
+                _ = t.Technique(gear.Type);
+                if (t.Level < 1 || Math.Abs(t.Tune) > 2 || t.Slots.Keys.Any(k => !Enum.IsDefined(k)))
+                    throw new JsonException("Invalid trick.");
+                foreach (var sub in t.Slots.Values) Validate(sub);
+            }
+            gear.Build();
+        }
+        foreach (var sub in Data.Loose) Validate(sub);
+    }
+
+    public string DropEquipment(int tier)
+    {
+        if (ActiveMission == null) return "";
+        bool first = GearFound == 0;
+        var rewards = new List<string>();
+        if (first || _loot.NextDouble() < .35)
+        {
+            var type = _loot.NextDouble() < .1 ? ModuleType.Ultimate : (ModuleType)_loot.Next(4);
+            var item = type == ModuleType.Ollie ? GearItem.Roll(type) : TrickModule.Drop(type, tier, _loot);
+            Data.Inventory.Add(item);
+            GearFound++;
+            rewards.Add(item.Trick == null ? item.Name : $"{item.Name} Lv {item.Trick.Level}");
+        }
+        if (first || _loot.NextDouble() < .3)
+        {
+            var sub = SubmoduleCatalog.Roll(TrickModule.Quality(_loot), _loot);
+            Data.Loose.Add(sub);
+            rewards.Add(sub.Active.Name);
+        }
+        if (_loot.NextDouble() < .05)
+        {
+            Data.Tuners++;
+            rewards.Add("Tuner");
+        }
+        if (rewards.Count == 0) return "";
+        SaveData();
+        return SaveError.Length > 0 ? SaveError : "Recovered: " + string.Join(" · ", rewards);
+    }
+
+    public enum Work { Unlock, Refine, BuyExtractor, BuyInstaller, Extract, Install, Salvage, Inject, Power, Speed }
+
+    public string Modify(Work action, string gearId, TrickTrigger slot, string looseId = "", bool confirmed = false)
+    {
+        if (ActiveMission != null || _unreadable) return "Workshop unavailable.";
+        if (!Enum.IsDefined(slot)) return "Invalid slot.";
+        var gear = FindGear(gearId);
+        if (gear?.Trick is not { } trick) return "Choose a trick.";
+        if (!Data.WorkshopUnlocked && action != Work.Unlock) return "Unlock workshop technology first.";
+        var sub = trick.Slots.GetValueOrDefault(slot);
+        var loose = Data.Loose.FirstOrDefault(s => s.InstanceId == looseId);
+        var before = JsonSerializer.Serialize(Data);
+        string failure = "Missing required item or resources.";
+        switch (action)
+        {
+            case Work.Unlock when !Data.WorkshopUnlocked && Data.CompletedMissionCount >= 1:
+                Data.WorkshopUnlocked = true;
+                Data.Installers += 2;
+                Data.Extractors++;
+                break;
+            case Work.Unlock: return "Complete one mission to unlock.";
+            case Work.BuyExtractor when Data.Scrap >= 3: Data.Scrap -= 3; Data.Extractors++; break;
+            case Work.BuyInstaller when Data.Scrap >= 2: Data.Scrap -= 2; Data.Installers++; break;
+            case Work.Extract when sub != null && Data.Extractors > 0:
+            case Work.Salvage when sub != null && confirmed:
+                if (trick.Slots.Count == 1) return "Keep at least one submodule installed.";
+                trick.Slots.Remove(slot);
+                if (action == Work.Extract) { Data.Extractors--; Data.Loose.Add(sub); }
+                else Data.Scrap++;
+                break;
+            case Work.Install when sub == null && loose != null && Data.Installers > 0:
+                Data.Installers--;
+                Data.Loose.Remove(loose);
+                trick.Slots.Add(slot, loose);
+                break;
+            case Work.Refine when sub != null:
+                var key = sub.Mineral.ToString();
+                if (Data.RecoveredMinerals.GetValueOrDefault(key) < 1) return $"Need 1 {key} mineral.";
+                Data.RecoveredMinerals[key]--;
+                Data.Plasma[sub.Mineral] = Data.Plasma.GetValueOrDefault(sub.Mineral) + 1;
+                break;
+            case Work.Inject when sub != null && sub.Rank < SubmoduleItem.MaxRank:
+                if (Data.Plasma.GetValueOrDefault(sub.Mineral) < sub.Cost) return $"Need {sub.Cost} {sub.Mineral} plasma.";
+                Data.Plasma[sub.Mineral] -= sub.Cost;
+                sub.Rank++;
+                break;
+            case Work.Power or Work.Speed when Data.Tuners > 0:
+                int next = trick.Tune + (action == Work.Power ? 1 : -1);
+                if (Math.Abs(next) > 2) return "Tuning limit reached.";
+                Data.Tuners--;
+                trick.Tune = next;
+                break;
+            default: return failure;
+        }
+        SaveData();
+        if (SaveError.Length == 0) return $"{action} complete.";
+        Data = JsonSerializer.Deserialize<GameData>(before);
+        return "Could not save. Modification canceled.";
+    }
+}

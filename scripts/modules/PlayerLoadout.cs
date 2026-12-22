@@ -2,28 +2,36 @@ using System.Collections.Generic;
 
 public sealed class PlayerLoadout
 {
-    public PlayerLoadout(ModuleInstance ollie, ModuleInstance grind, ModuleInstance flip, ModuleInstance grab)
+    public PlayerLoadout(ModuleInstance ollie, ModuleInstance grind, ModuleInstance flip, ModuleInstance grab, ModuleInstance ultimate = null)
     {
         Ollie = ollie;
         Grind = grind;
-        Flip = flip;
-        Grab = grab;
+        _tricks = new[] { flip, grab, flip, flip };
+        Ultimate = ultimate;
     }
 
     public ModuleInstance Ollie { get; }
 
     public ModuleInstance Grind { get; }
 
-    public ModuleInstance Flip { get; }
-
-    public ModuleInstance Grab { get; }
+    private readonly ModuleInstance[] _tricks;
+    public ModuleInstance TrickFor(int key) => _tricks[key - 1];
+    public void BindTrick(int key, ModuleInstance item)
+    {
+        if (item.ModuleType is not (ModuleType.Grab or ModuleType.Flip))
+            throw new System.ArgumentException("Numbered slots accept flips and grabs only.");
+        _tricks[key - 1] = item;
+    }
+    public ModuleInstance Ultimate { get; }
 
     public IEnumerable<ModuleInstance> GetAllModules()
     {
         yield return Ollie;
         yield return Grind;
-        yield return Flip;
-        yield return Grab;
+        var used = new HashSet<string>();
+        foreach (var item in _tricks)
+            if (used.Add(item.InstanceId)) yield return item;
+        if (Ultimate != null) yield return Ultimate;
     }
 
     public ModuleInstance GetModule(ModuleType moduleType)
@@ -32,8 +40,8 @@ public sealed class PlayerLoadout
         {
             ModuleType.Ollie => Ollie,
             ModuleType.Grind => Grind,
-            ModuleType.Flip => Flip,
-            ModuleType.Grab => Grab,
+            ModuleType.Flip or ModuleType.Grab => System.Array.Find(_tricks, item => item.ModuleType == moduleType),
+            ModuleType.Ultimate => Ultimate,
             _ => Ollie,
         };
     }

@@ -20,12 +20,12 @@ public partial class PlayerController : CharacterBody2D
 
 	private float GetLandingToleranceRadians()
 	{
-		return Mathf.DegToRad(Mathf.Max(0.0f, LandingToleranceDegrees));
+		return Mathf.DegToRad(Mathf.Max(0.0f, LandingToleranceDegrees * (1 + Stats["landing_tolerance"]) + (IsGrinding ? 0 : LandingBonus)));
 	}
 
 	private bool IsWithinGrindEntryTolerance(float surfaceAngle)
 	{
-		return Mathf.Abs(GetAngleDifference(surfaceAngle, GetBoardAngle())) <= Mathf.DegToRad(Mathf.Max(0.0f, GrindEntryToleranceDegrees));
+		return Mathf.Abs(GetAngleDifference(surfaceAngle, GetBoardAngle())) <= Mathf.DegToRad(Mathf.Max(0.0f, GrindEntryToleranceDegrees + 8 * Power(TrickEffect.GlideTransfer)));
 	}
 
 	private static float GetAngleDifference(float targetAngle, float currentAngle)
@@ -60,16 +60,7 @@ public partial class PlayerController : CharacterBody2D
 		EnsureActionKeyBinding(TrickAltFlipAction, Key.Key3);
 		EnsureActionKeyBinding(TrickSlot4Action, Key.Key4);
 
-		if (InputMap.HasAction(TrickGrabConfirmAction) == false)
-		{
-			InputMap.AddAction(TrickGrabConfirmAction);
-		}
-
-		InputMap.ActionEraseEvents(TrickGrabConfirmAction);
-		InputMap.ActionAddEvent(TrickGrabConfirmAction, new InputEventKey { Keycode = Key.Enter });
-		InputMap.ActionAddEvent(TrickGrabConfirmAction, new InputEventKey { PhysicalKeycode = Key.Enter });
-		InputMap.ActionAddEvent(TrickGrabConfirmAction, new InputEventKey { Keycode = Key.KpEnter });
-		InputMap.ActionAddEvent(TrickGrabConfirmAction, new InputEventKey { PhysicalKeycode = Key.KpEnter });
+		EnsureActionKeyBinding("ride_jump", Key.Space);
 	}
 
 	private static void EnsureActionKeyBinding(string actionName, Key key)

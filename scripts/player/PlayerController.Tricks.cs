@@ -6,7 +6,11 @@ public partial class PlayerController : CharacterBody2D
 {
 	private void UpdateTrickState(float deltaSeconds, bool wasOnFloor)
 	{
-		UpdateTrickQueueRearmer();
+		if (_comboWindow > 0 && !IsGrinding)
+		{
+			_comboWindow -= deltaSeconds * Mathf.Max(.1f, 1 - Buff("combo_keeper"));
+			if (_comboWindow <= 0) ClearCurrentCombo();
+		}
 		CaptureQueuedTrickInput(wasOnFloor);
 
 		if (HasActiveTrick())
@@ -38,27 +42,6 @@ public partial class PlayerController : CharacterBody2D
 		{
 			ApplyTrickVisual();
 			return;
-		}
-
-		if (Input.IsActionJustPressed(TrickFlipAction))
-		{
-			StartFlipTrick(TrickKind.Slot1);
-		}
-		else if (Input.IsActionJustPressed(TrickGrabAction))
-		{
-			StartFlipTrick(TrickKind.Slot2);
-		}
-		else if (Input.IsActionJustPressed(TrickAltFlipAction))
-		{
-			StartFlipTrick(TrickKind.Slot3);
-		}
-		else if (Input.IsActionJustPressed(TrickSlot4Action))
-		{
-			StartFlipTrick(TrickKind.Slot4);
-		}
-		else if (Input.IsActionJustPressed(TrickGrabConfirmAction))
-		{
-			StartGrabTrick();
 		}
 
 		ApplyTrickVisual();
@@ -98,26 +81,28 @@ public partial class PlayerController : CharacterBody2D
 				{
 					case TrickPhase.Startup:
 					{
-						var progress = Mathf.Clamp(_trickElapsed / GrabSetupDurationSeconds, 0.0f, 1.0f);
+						var progress = Mathf.Clamp(_trickElapsed / GrabPhaseTime(GrabSetupDurationSeconds), 0.0f, 1.0f);
 						_trickRotationOffset = Mathf.LerpAngle(0.0f, GrabHoldAngleRadians, progress);
 
-					if (progress >= 1.0f)
-					{
-						_activeTrickPhase = IsGrabInputHeld() ? TrickPhase.Active : TrickPhase.Recovery;
-						_trickRecoveryStartRotation = _trickRotationOffset;
-						_trickElapsed = 0.0f;
-					}
+						if (progress >= 1.0f)
+						{
+							_activeTrickPhase = IsGrabInputHeld() ? TrickPhase.Active : TrickPhase.Recovery;
+							if (HoldingGrab) StartChannel(ModuleType.Grab);
+							_trickRecoveryStartRotation = _trickRotationOffset;
+							_trickElapsed = 0.0f;
+						}
 
 						break;
 					}
 
-				case TrickPhase.Active:
-					_trickRotationOffset = GrabHoldAngleRadians;
+					case TrickPhase.Active:
+						_trickRotationOffset = GrabHoldAngleRadians;
 
-					if (IsGrabInputHeld() == false)
-					{
-						_activeTrickPhase = TrickPhase.Recovery;
-						_trickRecoveryStartRotation = _trickRotationOffset;
+						if (IsGrabInputHeld() == false)
+						{
+							StopChannel();
+							_activeTrickPhase = TrickPhase.Recovery;
+							_trickRecoveryStartRotation = _trickRotationOffset;
 							_trickElapsed = 0.0f;
 						}
 
@@ -125,7 +110,7 @@ public partial class PlayerController : CharacterBody2D
 
 					case TrickPhase.Recovery:
 					{
-						var progress = Mathf.Clamp(_trickElapsed / GrabReleaseDurationSeconds, 0.0f, 1.0f);
+						var progress = Mathf.Clamp(_trickElapsed / GrabPhaseTime(GrabReleaseDurationSeconds), 0.0f, 1.0f);
 						_trickRotationOffset = Mathf.LerpAngle(_trickRecoveryStartRotation, 0.0f, progress);
 
 						if (progress >= 1.0f)
@@ -144,8 +129,8 @@ public partial class PlayerController : CharacterBody2D
 
 	private void StartFlipTrick(TrickKind trick)
 	{
+		_struck.Clear();
 		ClearQueuedTrick();
-		ConsumeStartedTrickInput(trick);
 		_activeTrick = trick;
 		_activeTrickPhase = TrickPhase.Active;
 		_trickElapsed = 0.0f;
@@ -154,12 +139,14 @@ public partial class PlayerController : CharacterBody2D
 		_trickAngleX = 0.0f;
 		_trickAngleY = 0.0f;
 		PublishTrickStart(GetInstalledTrickName(ModuleType.Flip));
+		FireSlot(ModuleType.Flip, TrickTrigger.OnStart);
+		StartChannel(ModuleType.Flip);
 	}
 
 	private void StartGrabTrick()
 	{
+		_grabEntrySpeed = Velocity.X;
 		ClearQueuedTrick();
-		ConsumeStartedTrickInput(TrickKind.Grab);
 		_activeTrick = TrickKind.Grab;
 		_activeTrickPhase = TrickPhase.Startup;
 		_trickElapsed = 0.0f;
@@ -168,6 +155,7 @@ public partial class PlayerController : CharacterBody2D
 		_trickAngleX = 0.0f;
 		_trickAngleY = 0.0f;
 		PublishTrickStart(GetInstalledTrickName(ModuleType.Grab));
+		FireSlot(ModuleType.Grab, TrickTrigger.OnStart);
 	}
 
 	private bool HasActiveTrick()
@@ -177,6 +165,16 @@ public partial class PlayerController : CharacterBody2D
 
 	private void CompleteActiveTrick()
 	{
+		StopChannel();
+		FireSlot(IsGrabbing ? ModuleType.Grab : ModuleType.Flip, TrickTrigger.OnComplete);
+		if (IsGrabbing)
+			ReleaseGrab();
+		else if (IsFlipping)
+		{
+			_flipPending = true;
+			ControlFor(0.32f * Power(TrickEffect.DriftGuard));
+			_pendingBoostImpulse.X += Mathf.Sign(Velocity.X) * _resolvedEffects.FlipSpeedBonus;
+		}
 		RegisterCompletedTrick(_activeTrick);
 		_activeTrick = TrickKind.None;
 		_activeTrickPhase = TrickPhase.None;
@@ -190,6 +188,7 @@ public partial class PlayerController : CharacterBody2D
 
 	private void CancelActiveTrick()
 	{
+		if (HasActiveTrick()) StopChannel();
 		_activeTrick = TrickKind.None;
 		_activeTrickPhase = TrickPhase.None;
 		_trickElapsed = 0.0f;
@@ -202,109 +201,16 @@ public partial class PlayerController : CharacterBody2D
 
 	private void CaptureQueuedTrickInput(bool wasOnFloor)
 	{
-		if (_isChargingJump)
+		for (int i = 0; i < TrickActions.Length; i++)
 		{
-			if (TryQueueHeldTrickInput(TrickFlipAction, ref _flipQueueReady, TrickKind.Slot1))
-			{
-				return;
-			}
-
-			if (TryQueueHeldTrickInput(TrickGrabAction, ref _grabQueueReady, TrickKind.Slot2))
-			{
-				return;
-			}
-
-			if (TryQueueHeldTrickInput(TrickAltFlipAction, ref _altFlipQueueReady, TrickKind.Slot3))
-			{
-				return;
-			}
-
-			if (TryQueueHeldTrickInput(TrickSlot4Action, ref _slot4QueueReady, TrickKind.Slot4))
-			{
-				return;
-			}
-
-			return;
+			var action = TrickActions[i];
+			if (!Input.IsActionPressed(action)) _queueReady[i] = true;
+			if (!_isChargingJump && (wasOnFloor || _activeRail != null)) continue;
+			if (!_queueReady[i] || (!Input.IsActionJustPressed(action) &&
+				!(_isChargingJump && Input.IsActionPressed(action)))) continue;
+			_queuedTrick = (TrickKind)(i + 1);
+			_queueReady[i] = false;
 		}
-
-		if (wasOnFloor || _activeRail != null || HasActiveTrick() == false)
-		{
-			return;
-		}
-
-		if (TryQueuePressedTrickInput(TrickFlipAction, ref _flipQueueReady, TrickKind.Slot1))
-		{
-			return;
-		}
-
-		if (TryQueuePressedTrickInput(TrickAltFlipAction, ref _altFlipQueueReady, TrickKind.Slot3))
-		{
-			return;
-		}
-
-		if (TryQueuePressedTrickInput(TrickGrabAction, ref _grabQueueReady, TrickKind.Slot2))
-		{
-			return;
-		}
-
-		if (TryQueuePressedTrickInput(TrickSlot4Action, ref _slot4QueueReady, TrickKind.Slot4))
-		{
-			return;
-		}
-
-		if (TryQueuePressedTrickInput(TrickGrabConfirmAction, ref _jumpGrabQueueReady, TrickKind.Grab))
-		{
-			return;
-		}
-
-		if (TryQueueHeldTrickInput(TrickFlipAction, ref _flipQueueReady, TrickKind.Slot1))
-		{
-			return;
-		}
-
-		if (TryQueueHeldTrickInput(TrickGrabAction, ref _grabQueueReady, TrickKind.Slot2))
-		{
-			return;
-		}
-
-		if (TryQueueHeldTrickInput(TrickAltFlipAction, ref _altFlipQueueReady, TrickKind.Slot3))
-		{
-			return;
-		}
-
-		if (TryQueueHeldTrickInput(TrickSlot4Action, ref _slot4QueueReady, TrickKind.Slot4))
-		{
-			return;
-		}
-	}
-
-	private bool TryQueueHeldTrickInput(string actionName, ref bool queueReady, TrickKind trick)
-	{
-		if (queueReady == false)
-		{
-			return false;
-		}
-
-		if (Input.IsActionJustPressed(actionName) || Input.IsActionPressed(actionName))
-		{
-			_queuedTrick = trick;
-			queueReady = false;
-			return true;
-		}
-
-		return false;
-	}
-
-	private bool TryQueuePressedTrickInput(string actionName, ref bool queueReady, TrickKind trick)
-	{
-		if (queueReady == false || Input.IsActionJustPressed(actionName) == false)
-		{
-			return false;
-		}
-
-		_queuedTrick = trick;
-		queueReady = false;
-		return true;
 	}
 
 	private bool TryStartQueuedTrick(bool wasOnFloor)
@@ -314,100 +220,19 @@ public partial class PlayerController : CharacterBody2D
 			return false;
 		}
 
-		switch (_queuedTrick)
+		int key = (int)_queuedTrick;
+		if (Loadout?.TrickFor(key).ModuleType == ModuleType.Grab)
 		{
-			case TrickKind.Slot1:
-			case TrickKind.Slot2:
-			case TrickKind.Slot3:
-			case TrickKind.Slot4:
-				StartFlipTrick(_queuedTrick);
-				return true;
-
-			case TrickKind.Grab:
-				StartGrabTrick();
-				return true;
+			_grabKey = key;
+			StartGrabTrick();
 		}
-
-		return false;
+		else StartFlipTrick(_queuedTrick);
+		return true;
 	}
 
 	private bool IsGrabInputHeld()
 	{
-		return Input.IsActionPressed(TrickGrabConfirmAction);
-	}
-
-	private void ConsumeStartedTrickInput(TrickKind trick)
-	{
-		switch (trick)
-		{
-			case TrickKind.Slot1:
-				if (Input.IsActionPressed(TrickFlipAction))
-				{
-					_flipQueueReady = false;
-				}
-
-				break;
-
-			case TrickKind.Slot2:
-				if (Input.IsActionPressed(TrickGrabAction))
-				{
-					_grabQueueReady = false;
-				}
-
-				break;
-
-			case TrickKind.Grab:
-				if (Input.IsActionPressed(TrickGrabConfirmAction))
-				{
-					_jumpGrabQueueReady = false;
-				}
-
-				break;
-
-			case TrickKind.Slot3:
-				if (Input.IsActionPressed(TrickAltFlipAction))
-				{
-					_altFlipQueueReady = false;
-				}
-
-				break;
-
-			case TrickKind.Slot4:
-				if (Input.IsActionPressed(TrickSlot4Action))
-				{
-					_slot4QueueReady = false;
-				}
-
-				break;
-		}
-	}
-
-	private void UpdateTrickQueueRearmer()
-	{
-		if (Input.IsActionPressed(TrickFlipAction) == false)
-		{
-			_flipQueueReady = true;
-		}
-
-		if (Input.IsActionPressed(TrickGrabAction) == false)
-		{
-			_grabQueueReady = true;
-		}
-
-		if (Input.IsActionPressed(TrickGrabConfirmAction) == false)
-		{
-			_jumpGrabQueueReady = true;
-		}
-
-		if (Input.IsActionPressed(TrickAltFlipAction) == false)
-		{
-			_altFlipQueueReady = true;
-		}
-
-		if (Input.IsActionPressed(TrickSlot4Action) == false)
-		{
-			_slot4QueueReady = true;
-		}
+		return Input.IsActionPressed(TrickActions[_grabKey - 1]);
 	}
 
 	private void ClearQueuedTrick()
@@ -423,11 +248,12 @@ public partial class PlayerController : CharacterBody2D
 
 	private string GetInstalledTrickName(ModuleType moduleType)
 	{
-		return Loadout?.GetModule(moduleType).DisplayName ?? moduleType.ToString();
+		return Host(moduleType)?.DisplayName ?? moduleType.ToString();
 	}
 
 	private void RegisterCompletedTrick(TrickKind trick)
 	{
+		_completedAirTricks++;
 		var trickName = GetCompletedTrickName(trick);
 		RegisterCompletedTrickName(trickName);
 	}
@@ -441,6 +267,7 @@ public partial class PlayerController : CharacterBody2D
 		}
 
 		_comboTrickSequence.Add(trickName);
+		_comboWindow = Mathf.Max(_comboWindow, 2 * (1 + Stats["combo_duration"]));
 		CurrentComboSummary = BuildComboSummary(_comboTrickSequence);
 	}
 
@@ -451,6 +278,12 @@ public partial class PlayerController : CharacterBody2D
 			return;
 		}
 
+		LandingEffects();
+		if (_completedAirTricks > 0)
+		{
+			ChargeUltimate(0.15f * _completedAirTricks + 0.025f * _completedAirTricks * (_completedAirTricks - 1));
+			LandedTricks?.Invoke(_completedAirTricks);
+		}
 		LastLandedComboSummary = CurrentComboSummary;
 		LandedComboDisplayTimeRemaining = LandedComboDisplaySeconds;
 		ClearCurrentCombo();
@@ -463,8 +296,17 @@ public partial class PlayerController : CharacterBody2D
 		LandedComboDisplayTimeRemaining = 0.0f;
 	}
 
+	private int _completedAirTricks;
+	private float _comboWindow;
+	public event System.Action<int> LandedTricks;
+
 	private void ClearCurrentCombo()
 	{
+		_completedAirTricks = 0;
+		_comboExtended = false;
+		_comboWindow = 0;
+		_olliePending = false;
+		_flipPending = _grabPending = false;
 		_comboTrickSequence.Clear();
 		CurrentComboSummary = string.Empty;
 	}
@@ -502,6 +344,13 @@ public partial class PlayerController : CharacterBody2D
 
 	public void ResetTransientState()
 	{
+		ClearSockets();
+		_guard = _evade = _control = _threat = _salvage = _railCharge = _touchdownRecovery = 0;
+		_wake.Clear();
+		_pendingBoostImpulse = Vector2.Zero;
+		_activeRail = null;
+		_landingArmor = _railArmorTimeRemaining = 0;
+		_struck.Clear();
 		CancelActiveTrick();
 		ClearQueuedTrick();
 		CancelJumpCharge();

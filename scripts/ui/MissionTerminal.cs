@@ -1,5 +1,6 @@
 using Godot;
 using System.Collections.Generic;
+using System.Linq;
 
 public partial class MissionTerminal : Control
 {
@@ -35,13 +36,38 @@ public partial class MissionTerminal : Control
         _ollie.Pressed += () => Purchase(GameState.Upgrade.Ollie);
 
         RefreshCatalog();
+        GetNode<Button>($"{ContentRoot}/ProbeButtons/Gear").Pressed += OpenGear;
+        if (_gameState.SaveError.Length > 0) _statusLabel.Text = _gameState.SaveError;
         GetNode<Button>($"{ContentRoot}/ProbeButtons/BasicButton").GrabFocus();
+    }
+
+    public override void _Input(InputEvent e)
+    {
+        if (GetNode<Control>("Panel").Visible && e is InputEventKey { Keycode: Key.I, Pressed: true, Echo: false })
+        {
+            GetViewport().SetInputAsHandled();
+            OpenGear();
+        }
+    }
+
+    private void OpenGear()
+    {
+        var menu = GetNode<Control>("Panel");
+        menu.Hide();
+        var screen = new InventoryScreen { Name = "Loadout" };
+        AddChild(screen);
+        screen.Open(_gameState, null, () =>
+        {
+            RefreshStorage();
+            menu.Show();
+            GetNode<Button>($"{ContentRoot}/ProbeButtons/Gear").GrabFocus();
+        });
     }
 
     private void LaunchProbe(ProbeTier probeTier)
     {
         var discovery = _gameState.GenerateDiscovery(probeTier);
-        _statusLabel.Text = "Grind or trick through enemies. Ride through the green gate to bank cargo.";
+        _statusLabel.Text = "Collect crystals and ride through the green gate to bank cargo.";
         RefreshCatalog(discovery.Id);
     }
 
@@ -145,7 +171,7 @@ public partial class MissionTerminal : Control
         var discoveryId = _discoveryIds[index];
         if (_gameState.PrepareMission(discoveryId) == false)
         {
-            _statusLabel.Text = "Failed to prepare mission.";
+            _statusLabel.Text = _gameState.SaveError.Length > 0 ? _gameState.SaveError : "Failed to prepare mission.";
             return;
         }
 

@@ -9,17 +9,116 @@ public partial class MissionView3D : Node3D
     private readonly Node3D _skyline = new();
     private readonly PlaceholderModels _models = new();
     private readonly Dictionary<Node2D, Node3D> _moving = new();
+    private readonly Dictionary<EnemyBase, MeshInstance3D> _status = new();
+    private readonly Dictionary<EnemyBase, MeshInstance3D> _warnings = new();
     private Sprite2D _body = null!, _deck = null!;
     private Node3D _rider = null!, _board = null!, _gate = null!;
     private Node3D _balance = null!, _needle = null!;
     private Vector3 _focus;
+    private float _takeoffY;
     private float _time;
+    private readonly List<(MeshInstance3D Ring, float Radius, float Age)> _pulses = new();
+    private readonly List<(Node3D Burst, float Age, float Radius, MineralType Mineral)> _flares = new();
+
+    private void Flare(Vector2 position, MineralType mineral, SubmoduleRole role, bool sustained)
+    {
+        Color color = mineral switch
+        {
+            MineralType.Cinder => new("ff561e"), MineralType.Verdant => new("adff30"),
+            MineralType.Azure => new("4fcaff"), MineralType.Solar => new("ffca21"),
+            MineralType.Lumen => new("fffce8"), _ => new("b75cff")
+        };
+        var burst = new Node3D { Position = Point(position, 13) };
+        AddChild(burst);
+        var rim = Ring(color);
+        burst.AddChild(rim);
+        var core = Ring(color.Lerp(Colors.White, .7f));
+        core.Scale = Vector3.One * .78f;
+        burst.AddChild(core);
+        int count = sustained ? 8 : 15;
+        var shard = new CylinderMesh { TopRadius = .001f, BottomRadius = .048f, Height = .45f, RadialSegments = 5 };
+        var mote = new SphereMesh { Radius = .045f, Height = .09f, RadialSegments = 8, Rings = 4 };
+        var spark = new BoxMesh { Size = new Vector3(.029f, .26f, .02f) };
+        var glow = new StandardMaterial3D
+        {
+            AlbedoColor = color, Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            BlendMode = BaseMaterial3D.BlendModeEnum.Add, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
+        };
+        for (int i = 0; i < count; i++)
+        {
+            float angle = i * Mathf.Tau / count;
+            var axis = new Node3D { Rotation = new Vector3(0, 0, angle) };
+            burst.AddChild(axis);
+            float length = .75f + .29f * Mathf.Sin(i * 4.6f);
+            void Piece(Mesh mesh, float x, float y, float tilt, float width, float height, Material mat)
+            {
+                axis.AddChild(new MeshInstance3D
+                {
+                    Mesh = mesh, MaterialOverride = mat, Position = new Vector3(x, y, .01f),
+                    Rotation = new Vector3(0, 0, tilt), Scale = new Vector3(width, height, 1)
+                });
+            }
+            var light = core.MaterialOverride;
+            var tint = rim.MaterialOverride;
+            float slant = role == SubmoduleRole.Defense ? 1.4f : .18f;
+            switch (mineral)
+            {
+                case MineralType.Cinder:
+                    Piece(shard, 0, 1, slant, 2, length * 1.5f, tint);
+                    Piece(shard, .01f, .95f, slant, .9f, length, glow);
+                    Piece(mote, -.1f, 1 + .5f * length, 0, .45f, .65f, light);
+                    break;
+                case MineralType.Azure:
+                    Piece(shard, 0, 1, slant, 1.6f, length * 2, tint);
+                    Piece(shard, -.035f, 1, slant, .55f, length * 1.8f, light);
+                    break;
+                case MineralType.Solar:
+                    for (int j = 0; j < 3; j++)
+                        Piece(spark, 0, .72f + j * .2f, j == 1 ? -.6f : .6f, 1, 1, j == 1 ? light : tint);
+                    break;
+                case MineralType.Lumen:
+                    Piece(shard, 0, 1, 1.12f, 1.3f, 1.15f, light);
+                    Piece(shard, .07f, .94f, 1.3f, 1.6f, .85f, glow);
+                    break;
+                default:
+                    for (int j = 0; j < 3; j++)
+                    {
+                        float size = length * (1.3f - .35f * j);
+                        Piece(mote, j * .1f, .7f + .45f * length - .04f * j, 0, size, size, j == 0 ? tint : glow);
+                    }
+                    break;
+            }
+        }
+        _flares.Add((burst, 0, sustained ? 65 : 134, mineral));
+    }
+
+    private static MeshInstance3D Ring(Color color) => new()
+    {
+        Mesh = new TorusMesh { InnerRadius = 0.94f, OuterRadius = 1, RingSegments = 6, Rings = 48 },
+        RotationDegrees = new Vector3(90, 0, 0),
+        MaterialOverride = new StandardMaterial3D { AlbedoColor = color, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded }
+    };
+
+    private void Pulse(Vector2 position, float radius, Color color)
+    {
+        var ring = Ring(color);
+        AddChild(ring);
+        ring.Position = Point(position, 10);
+        ring.Scale = Vector3.One * 10;
+        _pulses.Add((ring, radius, 0));
+    }
 
     private static Vector3 Point(Vector2 p, float z = 0) => new(p.X, -p.Y, z);
 
     public void Initialize(World world, MissionRunData mission)
     {
         _world = world;
+        var attacks = new CombatFeedback { Name = "CombatFeedback", ProcessPriority = 110 };
+        world.HudLayer.AddChild(attacks);
+        world.HudLayer.MoveChild(attacks, 0);
+        attacks.Initialize(_camera, world.Player);
+        world.Player.CombatPulse += Pulse;
+        world.Player.UltimateFlare += Flare;
         ProcessPriority = 100;
         AddChild(_camera);
         _camera.Current = true;
@@ -50,6 +149,8 @@ public partial class MissionView3D : Node3D
 
     public override void _ExitTree()
     {
+        _world.Player.CombatPulse -= Pulse;
+        _world.Player.UltimateFlare -= Flare;
         GetTree().NodeAdded -= Register;
         GetTree().NodeRemoved -= Unregister;
     }
@@ -71,15 +172,27 @@ public partial class MissionView3D : Node3D
         var model = _models.For(source);
         if (model == null) return;
         AddChild(model);
+        if (source is BombBot or CombatDroneEnemy)
+        {
+            var warning = Ring(new Color("ff473d"));
+            _warnings.Add((EnemyBase)source, warning);
+            model.AddChild(warning);
+            warning.Scale = Vector3.One * (source is BombBot bomb ? bomb.ExplosionRadius : 24);
+        }
         model.Position = Point(source.GlobalPosition, model.Position.Z);
         model.Rotation = new Vector3(0, 0, -source.GlobalRotation);
-        if (source is EnemyBase or LootPickup or LootProp or MineralPickup or BulletProjectile
+        if (source is EnemyBase or LootPickup or LootProp or MineralPickup or BulletProjectile or ShockHazard
             or RespawnBeacon or ExplosionEffect or HitSpark or MuzzleFlash)
             _moving.Add(source, model);
     }
 
     private void Unregister(Node node)
     {
+        if (node is EnemyBase enemy)
+        {
+            _status.Remove(enemy);
+            _warnings.Remove(enemy);
+        }
         if (node is Node2D source && _moving.Remove(source, out var model) && IsInstanceValid(model))
             model.QueueFree();
     }
@@ -88,7 +201,39 @@ public partial class MissionView3D : Node3D
     {
         _time += (float)delta;
         var player = _world.Player;
-        var target = Point(player.Position) + new Vector3(55, 48, 0);
+        for (int i = _flares.Count - 1; i >= 0 && player.CanProcess(); i--)
+        {
+            var (burst, age, radius, mineral) = _flares[i];
+            age += (float)delta;
+            float t = age / .42f;
+            if (t >= 1) { burst.QueueFree(); _flares.RemoveAt(i); continue; }
+            float size = mineral == MineralType.Umbra ? 1 - t * t : 1 - (1 - t) * (1 - t);
+            burst.Scale = Vector3.One * Mathf.Lerp(12, radius, size);
+            burst.RotateZ((float)delta * (mineral == MineralType.Umbra ? -5 : mineral == MineralType.Lumen ? 5 : 1));
+            foreach (Node3D part in burst.GetChildren())
+            {
+                if (part is MeshInstance3D ring) ring.Transparency = t * t;
+                else part.Scale = new Vector3(1 - t * t, 1, 1);
+            }
+            _flares[i] = (burst, age, radius, mineral);
+        }
+        for (int i = _pulses.Count - 1; i >= 0 && player.CanProcess(); i--)
+        {
+            var (ring, radius, age) = _pulses[i];
+            age += (float)delta;
+            if (age >= 0.2f)
+            {
+                _pulses.RemoveAt(i);
+                ring.QueueFree();
+                continue;
+            }
+            ring.Scale = Vector3.One * Mathf.Lerp(10, radius, age / 0.2f);
+            _pulses[i] = (ring, radius, age);
+        }
+        // Leave the floor in frame on jumps. The lower 76 pixels belong to the HUD.
+        if (delta == 0 || player.IsOnFloor() || player.IsGrinding) _takeoffY = player.Position.Y;
+        float rise = Mathf.Clamp(_takeoffY - player.Position.Y, 0, 120);
+        var target = Point(player.Position) + new Vector3(55, 20 - .58f * rise, 0);
         _focus = _focus.DistanceTo(target) > 320 || delta == 0 ? target
             : _focus.Lerp(target, 1 - Mathf.Exp(-10 * (float)delta));
         _camera.Position = _focus + _camera.Basis.Z * 700;
@@ -117,9 +262,33 @@ public partial class MissionView3D : Node3D
                     model.Visible = !loot.IsShattered;
                     break;
                 case RespawnBeacon beacon:
-                    model.GetChild<Node3D>(0).Visible = beacon.GetNode<Polygon2D>("Beam").Visible;
+                    model.GetChild<Node3D>(0).Visible = beacon.Activated;
                     break;
                 case EnemyBase enemy:
+                    var status = enemy.Marked > 0 ? Colors.LightYellow : enemy.Tagged > 0 ? Colors.Orange
+                        : enemy.Curse > 0 || enemy.Dread > 0 ? Colors.Violet : enemy.AcidTicks > 0 ? Colors.YellowGreen
+                        : enemy.SlowRemaining > 0 ? Colors.SkyBlue
+                        : enemy.WeaknessRemaining > 0 ? Colors.Violet
+                        : enemy.DistractionRemaining > 0 ? Colors.Gold : Colors.Transparent;
+                    _status.TryGetValue(enemy, out var mark);
+                    if (status.A > 0 && mark == null)
+                    {
+                        mark = Ring(status);
+                        _status.Add(enemy, mark);
+                        mark.Position = new Vector3(0, 36, 8);
+                        mark.Scale = Vector3.One * 7;
+                        model.AddChild(mark);
+                    }
+                    if (mark != null)
+                    {
+                        mark.Visible = status.A > 0;
+                        if (mark.Visible) ((StandardMaterial3D)mark.MaterialOverride).AlbedoColor = status;
+                    }
+                    if (enemy is BombBot bomb)
+                        _warnings[bomb].Visible = bomb.FuseRemaining >= 0 &&
+                            (bomb.FuseRemaining < 1 || Mathf.Sin(_time * 12) > -0.5f);
+                    if (enemy is CombatDroneEnemy drone)
+                        _warnings[drone].Visible = drone.BurstWarning;
                     model.Basis = new Basis(Vector3.Up, -0.25f)
                         * Basis.FromScale(new Vector3(enemy.Velocity.X < 0 ? -1 : 1, 1, 1));
                     break;

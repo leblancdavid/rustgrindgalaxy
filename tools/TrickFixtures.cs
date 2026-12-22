@@ -1,0 +1,235 @@
+using Godot;
+using System;
+using System.Linq;
+using System.Collections.Generic;
+
+// Loaded only by TrickSmoke.gd. Exercise the same gear conversion as a saved drop.
+public partial class TrickFixtures : Node
+{
+    public bool CheckWorkshop(GameState state)
+    {
+        if (!OS.GetCmdlineUserArgs().Contains("--mission-smoke")) return false;
+        static void Check(bool ok, string message)
+        {
+            if (!ok) throw new InvalidOperationException(message);
+        }
+        var rng = new Random(201);
+        foreach (var type in new[] { ModuleType.Grind, ModuleType.Flip, ModuleType.Grab, ModuleType.Ultimate })
+        {
+            var seen = new HashSet<int>();
+            var singles = new HashSet<TrickTrigger>();
+            for (int i = 0; i < 200; i++)
+            {
+                var t = TrickModule.Drop(type, 3, rng).Trick;
+                Check(t.Level is >= 2 and <= 4 && t.Slots.Count is >= 1 and <= 3, "Drop level/slots");
+                if (t.Slots.Count == 1) singles.Add(t.Slots.Keys.Single());
+                seen.Add(t.Slots.Count);
+                Check(t.Rating(type, 1) > t.Rating(type) && t.Duration(type, 0, 1) > t.Duration(type) &&
+                    (type == ModuleType.Ultimate ? t.Duration(type, .2f) == t.Duration(type) :
+                        t.Duration(type, .2f) < t.Duration(type)), "Rating and tuning");
+            }
+            Check(seen.Count == 3 && singles.Count == 3, "Random slot coverage");
+        }
+        var data = state.Data;
+        var initial = state.Loadout();
+        var numbered = Enumerable.Range(1, 4).Select(initial.TrickFor).ToArray();
+        Check(numbered.Count(m => m.ModuleType == ModuleType.Grab) == 2 &&
+            numbered.Count(m => m.ModuleType == ModuleType.Flip) == 2, "Two flips and two grabs");
+        var sockets = numbered.SelectMany(m => m.Trick.Slots.Values).ToArray();
+        Check(sockets.DistinctBy(s => s.ActiveId).Count() == 12 &&
+            sockets.DistinctBy(s => s.Mineral).Count() == 6 &&
+            sockets.DistinctBy(s => s.Active.Role).Count() == 4 &&
+            sockets.SelectMany(s => s.Passives).DistinctBy(p => SubmoduleCatalog.Passive(p.Id).Role).Count() == 4,
+            "Starter effects cover every mineral and role");
+        var stats = new RiderStats();
+        stats.Resolve(state.Loadout());
+        Check(Mathf.IsEqualApprox(stats["target_range"], .2f) &&
+            state.Loadout().Ultimate.Trick.Rating(ModuleType.Ultimate) == 300, "Ultimate scaling");
+        var ultimate = TrickModule.Drop(ModuleType.Ultimate, 3, rng);
+        data.Inventory.Add(ultimate);
+        state.Equip(ultimate.Build());
+        Check(state.Loadout().Ultimate.InstanceId == ultimate.Id &&
+            state.Loadout().TrickFor(1).ModuleType == ModuleType.Flip, "Ultimate slot");
+        state.Equip(state.FindGear("starter-Ultimate").Build());
+        const string rail = "starter-Grind", grab = "starter-Grab";
+        const TrickTrigger slot = TrickTrigger.During;
+        string Run(GameState.Work op, string id = rail, string loose = "", bool confirm = false) =>
+            state.Modify(op, id, slot, loose, confirm);
+        var sub = state.FindGear(rail).Trick.Slots[slot];
+        Run(GameState.Work.Unlock);
+        Run(GameState.Work.Salvage, confirm: true);
+        Check(!data.WorkshopUnlocked && state.FindGear(rail).Trick.Slots.Count == 3, "Tech lock");
+        data.CompletedMissionCount = 1;
+        Run(GameState.Work.Unlock);
+        data.RecoveredMinerals["Solar"] = 1;
+        data.Plasma[MineralType.Cinder] = 10;
+        Run(GameState.Work.Inject);
+        Check(sub.Rank == 0, "Wrong plasma");
+        Run(GameState.Work.Refine);
+        Run(GameState.Work.Inject);
+        Check(sub.Rank == 1 && sub.Upgraded(sub.Passives[0]) == 6.48m && sub.Strength > 1 &&
+            data.Plasma[MineralType.Solar] == 0 && data.RecoveredMinerals["Solar"] == 0, "Injection");
+        Run(GameState.Work.Extract);
+        Run(GameState.Work.Install, grab, sub.InstanceId);
+        Run(GameState.Work.Salvage, grab);
+        Check(data.Loose.Single() == sub && data.Installers == 2 && state.FindGear(grab).Trick.Slots.Count == 3, "Occupied slot");
+        Run(GameState.Work.Salvage, grab, confirm: true);
+        Run(GameState.Work.Install, grab, sub.InstanceId);
+        Check(data.Loose.Count == 0 && data.Installers == 1 && data.Extractors == 0, "Transfer costs");
+        data.Tuners = 1;
+        Run(GameState.Work.Power);
+        Run(GameState.Work.Speed);
+        Check(state.FindGear(rail).Trick.Tune == 1 && data.Tuners == 0, "Tuner");
+        var flip = TrickModule.Drop(ModuleType.Flip, 2, rng);
+        flip.Trick.Variant = 2;
+        data.Inventory.Add(flip);
+        state.Equip(flip.Build(), 2);
+        state.Equip(flip.Build(), 3);
+        var loadout = state.Loadout();
+        Check(loadout.TrickFor(2).InstanceId == flip.Id && loadout.TrickFor(4).ModuleType == ModuleType.Grab &&
+            loadout.GetAllModules().Count() == 6, "Flip assignment counts each physical item once");
+        var old = GearItem.Roll(ModuleType.Grind);
+        data.Inventory.Add(old);
+        state.Equip(old.Build());
+        return state.SaveError == "";
+    }
+
+    public bool CheckReload(GameState state)
+    {
+        var transferred = state.FindGear("starter-Grab").Trick.Slots[TrickTrigger.During];
+        var legacy = state.Loadout().Grind;
+        return state.SaveError == "" && legacy.Properties.Count > 0 && legacy.Trick != null &&
+            transferred.Rank == 1 && transferred.InstanceId == "starter-Grind-During" &&
+            state.Loadout().TrickFor(2).Trick.Variant == 2 && state.FindGear("starter-Grind").Trick.Tune == 1;
+    }
+
+    public void EquipSocketTest(PlayerController player)
+    {
+        var loadout = new GameData().StarterTricks.DistinctBy(g => g.Type).ToDictionary(g => g.Type, g => g.Build());
+        var grind = loadout[ModuleType.Grind];
+        var flip = loadout[ModuleType.Flip];
+        var grab = loadout[ModuleType.Grab];
+        SubmoduleItem Item(string id, string stat, int value) => new(id, ModuleRarity.Common, id, new[] { new PassiveRoll(stat, value) });
+        grind.Trick.Slots[TrickTrigger.OnComplete] = Item("frost_nova", "rail_snap", 8);
+        flip.Trick.Slots[TrickTrigger.OnComplete] = Item("afterburner", "ground_acceleration", 6);
+        grab.Trick.Slots[TrickTrigger.During] = Item("mirror_coil", "trick_speed", 8);
+        player.SetLoadout(new PlayerLoadout(player.Loadout.Ollie, grind, flip, grab, loadout[ModuleType.Ultimate]));
+    }
+
+    public void EquipEffect(PlayerController player, int index)
+    {
+        var active = SubmoduleCatalog.Actives.ElementAt(index);
+        var stat = SubmoduleCatalog.PassivePool(active.Mineral)[0];
+        var flip = TrickModule.Starters().First(g => g.Type == ModuleType.Flip);
+        foreach (var slot in Enum.GetValues<TrickTrigger>())
+            flip.Trick.Slots[slot] = new($"probe-{slot}", ModuleRarity.Common, active.Id,
+                new[] { new PassiveRoll(stat.Id, stat.Minimum) });
+        var old = player.Loadout;
+        player.SetLoadout(new PlayerLoadout(old.Ollie, old.Grind, flip.Build(), old.TrickFor(2), old.Ultimate));
+    }
+
+    public bool CheckSubmodules()
+    {
+        static void Check(bool ok, string message)
+        {
+            if (!ok) throw new InvalidOperationException(message);
+        }
+
+        Check(SubmoduleCatalog.Actives.Count == 72 && SubmoduleCatalog.Passives.Count == 72, "Catalog size");
+        var random = new Random(42);
+        foreach (var active in SubmoduleCatalog.Actives)
+        {
+            foreach (var trigger in Enum.GetValues<TrickTrigger>())
+                Check(!string.IsNullOrWhiteSpace(active.Describe(trigger)), active.Id);
+            if (active.Mode == DuringMode.Pulse) Check(active.IntervalSeconds > 0, active.Id);
+            if (active.Mode == DuringMode.Distance) Check(active.DistancePixels > 0, active.Id);
+        }
+        foreach (var passive in SubmoduleCatalog.Passives)
+        {
+            Check(passive.Step > 0 && passive.Maximum >= passive.Minimum &&
+                (passive.Maximum - passive.Minimum) % passive.Step == 0, passive.Id);
+            if (passive.DamageFilter != DamageType.None)
+                Check(passive.Minimum == 4.5m && passive.Maximum == 9m && passive.Step == 1.5m, passive.Id);
+        }
+        foreach (var mineral in Enum.GetValues<MineralType>())
+        foreach (var role in Enum.GetValues<SubmoduleRole>())
+        {
+            var observed = new HashSet<string>();
+            foreach (var quality in Enum.GetValues<ModuleRarity>())
+            for (int i = 0; i < 24; i++)
+            {
+                var item = SubmoduleCatalog.Roll(quality, mineral, role, random);
+                Check(item.Mineral == mineral && item.Active.Role == role, item.ActiveId);
+                Check(item.Passives.Length == 1 + (int)quality / 2 &&
+                    item.Passives.DistinctBy(p => p.Id).Count() == item.Passives.Length, item.ActiveId);
+                foreach (var roll in item.Passives)
+                {
+                    var stat = SubmoduleCatalog.Passive(roll.Id);
+                    Check(stat.Mineral == mineral && roll.Value >= stat.Minimum && roll.Value <= stat.Maximum &&
+                        (roll.Value - stat.Minimum) % stat.Step == 0, stat.Id);
+                    observed.Add(stat.Id);
+                }
+            }
+            Check(observed.Count == 12, $"Incomplete passive pool for {mineral} {role}");
+        }
+        var flame = new SubmoduleItem("example1", ModuleRarity.Rare, "flamethrower",
+            new PassiveRoll[] { new("all_damage", 5), new("max_life", 8) });
+        var coil = new SubmoduleItem("example2", ModuleRarity.Legendary, "mirror_coil",
+            new PassiveRoll[] { new("solar_damage", 7.5m), new("dodge", 3), new("grind_speed", 7) });
+        Check(flame.Active.Mode == DuringMode.Continuous && coil.Active.Mode == DuringMode.Reactive, "Example modes");
+        var installed = flame.Passives.Concat(coil.Passives);
+        foreach (var type in Enum.GetValues<DamageType>())
+            Check(SubmoduleCatalog.BaseDamageMultiplier(installed, type) ==
+                (type == DamageType.Shock ? 1.125m : 1.05m), $"Incorrect {type} multiplier");
+        var starters = TrickModule.Starters().DistinctBy(g => g.Type).ToDictionary(g => g.Type, g => g.Build());
+        foreach (var host in starters.Values)
+            foreach (var slot in Enum.GetValues<TrickTrigger>())
+                host.Trick.Slots[slot] = coil with { InstanceId = $"{host.InstanceId}-{slot}", Rank = 10 };
+        var stats = new RiderStats();
+        stats.Resolve(new PlayerLoadout(ModuleGenerator.CreateStarterLoadout().Ollie, starters[ModuleType.Grind],
+            starters[ModuleType.Flip], starters[ModuleType.Grab], starters[ModuleType.Ultimate]));
+        Check(stats["dodge"] == .35f, "Aggregate dodge cap");
+        return true;
+    }
+
+    public int CheckCatalog()
+    {
+        var seen = new HashSet<TrickEffect>();
+        foreach (var type in Enum.GetValues<ModuleType>().Where(t => t != ModuleType.Ultimate))
+        {
+            foreach (var def in ModulePropertyCatalog.GetDefinitions(type))
+            {
+                var item = new GearItem("test", type, ModuleRarity.Common, "Test",
+                    new[] { new RolledModuleProperty(def.Id, 1f, 2) });
+                var module = item.Build();
+                var resolved = ModuleEffectResolver.ResolveModule(module);
+                if (!seen.Add(def.Effect) || !Mathf.IsEqualApprox(resolved[def.Effect], 1.1f) ||
+                    GearItem.Describe(module).Split('\n').Length != 2)
+                    throw new InvalidOperationException(def.DisplayName);
+            }
+            for (var i = 0; i < 128; i++)
+            {
+                var item = GearItem.Roll(type);
+                var defs = item.Rolls.Select(r => ModulePropertyCatalog.GetDefinition(r.PropertyId)).ToList();
+                if (defs.Any(d => d.ModuleType != type) || defs.Distinct().Count() != defs.Count ||
+                    defs.Count != (int)item.Rarity + 1 || defs.First().Variant != ModuleVariantType.Offensive ||
+                    defs.Select(d => d.Variant).Distinct().Count() != Math.Min(3, defs.Count))
+                    throw new InvalidOperationException(item.Name);
+            }
+        }
+        return seen.Count;
+    }
+
+    public void EquipFamily(PlayerController player, string family)
+    {
+        var mineral = Enum.Parse<MineralType>(family);
+        ModuleInstance Slot(ModuleType type)
+        {
+            var rolls = ModulePropertyCatalog.GetDefinitions(type).Where(d => d.Mineral == mineral)
+                .Select(d => new RolledModuleProperty(d.Id, 1f)).ToArray();
+            return new GearItem($"test-{type}", type, ModuleRarity.Rare, family, rolls).Build();
+        }
+        player.SetLoadout(new PlayerLoadout(Slot(ModuleType.Ollie), Slot(ModuleType.Grind),
+            Slot(ModuleType.Flip), Slot(ModuleType.Grab)));
+    }
+}

@@ -1,0 +1,128 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Serialization;
+
+public sealed class TrickModule
+{
+    public int Level { get; set; } = 1;
+    public int Variant { get; set; }
+    public int Tune { get; set; }
+    public Dictionary<TrickTrigger, SubmoduleItem> Slots { get; set; } = new();
+
+    public sealed record Form(string Name, float Seconds, float Difficulty,
+        int X = 0, int Y = 0, int Z = 0, float Tilt = 0);
+
+    private static readonly Form[] Flips =
+    {
+        new("Kickflip", .50f, 1, 2), new("Double flip", .68f, 1.04f, 4),
+        new("Varial", .58f, 1.05f, 2, 2), new("Corkscrew", .78f, 1.09f, 4, 2, 2),
+        new("Shove-it", .34f, .97f, 0, 1), new("Barrel roll", .55f, 1, 0, 0, 2)
+    };
+    private static readonly Form[] Grabs =
+    {
+        new("Nose grab", .22f, 1, Tilt: 15), new("Tail grab", .24f, 1, Tilt: -22),
+        new("Near edge", .17f, .98f, Tilt: 6), new("Far edge", .31f, 1.07f, Tilt: -12)
+    };
+    private static readonly Form[] Grinds =
+    {
+        new("50-50", .30f, 1), new("Nose grind", .40f, 1.05f, Tilt: -10),
+        new("Tail grind", .35f, 1.03f, Tilt: 10), new("Boardslide", .48f, 1.1f, Tilt: 0)
+    };
+    public const float UltimatePower = 3f;
+    public const decimal UltimatePassive = 2m;
+    private static readonly Form[] Ultimates =
+    {
+        new("Overclock", 4, 1), new("Supernova", 3, 1.25f), new("Event Horizon", 5, 1)
+    };
+    public static GearItem StarterUltimate()
+    {
+        var trick = new TrickModule();
+        void Put(TrickTrigger trigger, string active, string stat, decimal roll) =>
+            trick.Slots[trigger] = new($"starter-Ultimate-{trigger}", ModuleRarity.Common, active, new[] { new PassiveRoll(stat, roll) });
+        Put(TrickTrigger.OnStart, "blast_furnace", "explosion_radius", 10);
+        Put(TrickTrigger.During, "halo_blades", "target_range", 10);
+        Put(TrickTrigger.OnComplete, "frost_nova", "chill_duration", 10);
+        return new("starter-Ultimate", ModuleType.Ultimate, ModuleRarity.Legendary, "Overclock",
+            Array.Empty<RolledModuleProperty>()) { Trick = trick };
+    }
+    private static Form[] Forms(ModuleType type) => type switch
+    {
+        ModuleType.Flip => Flips, ModuleType.Grab => Grabs, ModuleType.Grind => Grinds,
+        ModuleType.Ultimate => Ultimates,
+        _ => throw new ArgumentOutOfRangeException(nameof(type))
+    };
+    public Form Technique(ModuleType type) => Forms(type)[Variant];
+    [JsonIgnore] public float BasePower => 100 + 10 * (Level - 1);
+    public float Rating(ModuleType type, int? tune = null)
+    {
+        var form = Technique(type);
+        return BasePower * form.Difficulty * form.Seconds / Forms(type)[0].Seconds * (1 + .15f * (tune ?? Tune))
+            * (type == ModuleType.Ultimate ? UltimatePower : 1);
+    }
+    public float Duration(ModuleType type, float speed = 0, int? tune = null)
+        => Technique(type).Seconds * (1 + .15f * (tune ?? Tune)) / (type == ModuleType.Ultimate ? 1 : 1 + speed);
+
+    public static GearItem Drop(ModuleType type, int tier, Random rng)
+    {
+        var trick = new TrickModule { Level = Math.Max(1, tier + rng.Next(-1, 2)), Variant = rng.Next(Forms(type).Length) };
+        var triggers = Enum.GetValues<TrickTrigger>();
+        rng.Shuffle(triggers);
+        int count = rng.Next(1, 4);
+        foreach (var slot in triggers.Take(count))
+            trick.Slots.Add(slot, SubmoduleCatalog.Roll(Quality(rng), rng));
+        return new GearItem(Guid.NewGuid().ToString("N"), type, (ModuleRarity)count,
+            trick.Technique(type).Name, Array.Empty<RolledModuleProperty>()) { Trick = trick };
+    }
+
+    public static ModuleRarity Quality(Random rng) => rng.Next(100) switch
+    {
+        < 20 => ModuleRarity.Common, < 45 => ModuleRarity.Uncommon, < 73 => ModuleRarity.Rare,
+        < 90 => ModuleRarity.Epic, < 98 => ModuleRarity.Legendary, _ => ModuleRarity.Unique
+    };
+
+    public static List<GearItem> Starters()
+    {
+        GearItem Make(ModuleType type, string start, string during, string end)
+        {
+            var trick = new TrickModule();
+            void Put(TrickTrigger slot, string id, string stat, decimal value) =>
+                trick.Slots.Add(slot, new SubmoduleItem($"starter-{type}-{slot}", ModuleRarity.Common,
+                    id, new[] { new PassiveRoll(stat, value) }));
+            Put(TrickTrigger.OnStart, start, type == ModuleType.Grind ? "balance_correction" : "break_radius", 9);
+            if (type == ModuleType.Flip) Put(TrickTrigger.During, during, "explosion_radius", 10);
+            else Put(TrickTrigger.During, during, "grind_speed", 6);
+            Put(TrickTrigger.OnComplete, end, type switch
+            {
+                ModuleType.Grab => "chill_duration", ModuleType.Flip => "forward_burst", _ => "boost_duration"
+            }, 10);
+            return new GearItem($"starter-{type}", type, ModuleRarity.Rare, trick.Technique(type).Name,
+                Array.Empty<RolledModuleProperty>()) { Trick = trick };
+        }
+        GearItem Extra(string id, ModuleType type, int variant, params (string active, string stat, decimal value)[] effects)
+        {
+            var trick = new TrickModule { Variant = variant };
+            foreach (var slot in Enum.GetValues<TrickTrigger>())
+            {
+                var (active, stat, value) = effects[(int)slot];
+                trick.Slots[slot] = new($"{id}-{slot}", ModuleRarity.Common, active,
+                    new[] { new PassiveRoll(stat, value) });
+            }
+            return new(id, type, ModuleRarity.Rare, trick.Technique(type).Name,
+                Array.Empty<RolledModuleProperty>()) { Trick = trick };
+        }
+        return new()
+        {
+            Make(ModuleType.Flip, "kiln_plating", "flamethrower", "rocket_kick"),
+            Make(ModuleType.Grab, "heat_screen", "mirror_coil", "frost_nova"),
+            Make(ModuleType.Grind, "hardlight_shield", "static_discharge", "rail_accelerator"),
+            StarterUltimate(),
+            Extra("starter-Varial", ModuleType.Flip, 2,
+                ("ice_lance", "azure_damage", 6), ("salvage_magnet", "pickup_radius", 15),
+                ("chain_lightning", "solar_damage", 6)),
+            Extra("starter-Tail", ModuleType.Grab, 1,
+                ("entropy_tag", "invulnerability_duration", 10), ("prism_beam", "landing_tolerance", 8),
+                ("acid_spit", "damage_over_time", 12))
+        };
+    }
+}

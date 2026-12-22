@@ -43,7 +43,9 @@ public partial class World : Node2D
         ExtractionZone = ActiveLevel.GetExtractionZone();
         _respawnPosition = Player.GlobalPosition;
 
-        Player.SetLoadout(ModuleGenerator.CreateStarterLoadout(_gameState.Data.OllieLevel));
+        Player.SetLoadout(_gameState.Loadout());
+        Player.ResolvedEffects.LaunchHeightBonus += 16f * _gameState.Data.OllieLevel;
+        Player.LandedTricks += count => HudLayer.Notify($"Clean landing   ×{count}", 0.8f);
         Player.ApplyHullUpgrade(_gameState.Data.HullLevel);
         Player.GravityScale = _mission.GravityScale;
         MissionMaterialTarget = _mission.MaterialTarget;
@@ -63,8 +65,28 @@ public partial class World : Node2D
         view.Initialize(this, _mission);
     }
 
+    private bool _inventoryOpen, _closedInventory;
+
+    public override void _Input(InputEvent e)
+    {
+        if (_inventoryOpen || _abortPending || Player.IsDead || _missionComplete ||
+            e is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.I }) return;
+        GetViewport().SetInputAsHandled();
+        _inventoryOpen = true;
+        SetSimulationEnabled(false);
+        var screen = new InventoryScreen { Name = "Loadout" };
+        HudLayer.AddChild(screen);
+        screen.Open(_gameState, Player.Loadout, () =>
+        {
+            _inventoryOpen = false;
+            _closedInventory = true;
+            SetSimulationEnabled(true);
+        });
+    }
+
     public override void _Process(double delta)
     {
+        if (_inventoryOpen || _closedInventory) { _closedInventory = false; return; }
         HudLayer.UpdatePlayerState(Player);
 
         if (!Player.IsDead && !_missionComplete && Input.IsActionJustPressed("ui_cancel"))
@@ -136,6 +158,16 @@ public partial class World : Node2D
     }
 
     public int ScrapCollected { get; private set; }
+
+    public void EnemyDefeated(EnemyBase enemy)
+    {
+        if (_missionComplete || Player.IsDead || _gameState.ActiveMission == null) return;
+        LootPickup.Spawn(ActiveLevel, enemy.GlobalPosition, Player, LootPickupType.Scrap, MineralType.Cinder,
+            enemy.Tagged > 0 || GD.Randf() < Player.Stats["extra_scrap"] ? 2 : 1);
+        Player.SpreadSpores(enemy);
+        var reward = _gameState.DropEquipment(_mission.DifficultyTier);
+        if (reward.Length > 0) HudLayer.Notify(reward);
+    }
 
     public void CollectMineral(MineralType mineral, int amount)
     {

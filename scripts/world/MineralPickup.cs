@@ -9,6 +9,7 @@ public partial class MineralPickup : Area2D
 
     public override void _Ready()
     {
+        AddToGroup("salvage");
         _visual = GetNode<Sprite2D>("Visual");
         var sprite = LootVisuals.PickMineral();
         _visual.Texture = sprite.Art;
@@ -26,7 +27,7 @@ public partial class MineralPickup : Area2D
 
     private void OnBodyEntered(Node2D body)
     {
-        if (body is not PlayerController player)
+        if (IsQueuedForDeletion() || body is not PlayerController player)
         {
             return;
         }

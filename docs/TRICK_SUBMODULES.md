@@ -1,0 +1,334 @@
+# Trick modules, submodules and effect catalog
+
+**Playable first pass:** Flip, Grab, Grind and Ultimate use the same three submodule slots. Ollie and pre-existing gear keep their [original properties](MODULE_PROPERTY_POOLS.md). Old trick items also gain empty sockets. Saves without Ultimate equipment receive starter Overclock.
+
+The tables below describe the design targets. The live numbers, controls and current approximations are summarized here for playtesting.
+
+## Playing and balancing the first build
+
+- **Inventory (I):** Bind any flip or grab independently to 1–4. Defaults: Kickflip, Nose Grab, Varial, Tail Grab. Hold the assigned key to channel a grab. A physical module bound to several keys contributes passives once. Space jumps, Shift grinds and Q activates the Ultimate. Enter is reserved for menus.
+- **Power:** Start at 100 and add 10 per level above one. Multiply by the technique's difficulty and its authored time relative to the family baseline (Flip 0.50 s, Grab 0.22 s, Grind 0.30 s, Ultimate 4 s). Divide power by 100 to get the active multiplier. The workshop displays this as an output rating, not HP. Repeated flip attacks split a fixed budget across their ticks.
+- **Grab:** During power grows from 1× to 2× over one second of established grip. Reach and recovery are outside the channel. **Grind:** Start on rail entry, sustain while moving, and complete on a controlled exit after the technique's minimum time. Short exits and lost balance skip completion. Linked rails preserve progress.
+- **Ground storage:** Airborne Afterburner and Lubricant Burst keep the strongest pending value through rail transitions until grounded. Their 1.5 s timers start then. Respawning or dying clears stored effects.
+- **Drops:** The first defeat awards a module and a loose submodule. Later defeats roll 35% for a module and independently 30% for a loose submodule. Each defeat also rolls 5% for a tuner. Trick levels vary by one around mission tier with a minimum of one.
+- **Workshop:** Complete a mission, then unlock the technology for one extractor and two installers. Replacements cost three and two scrap respectively. Keep at least one submodule installed. Salvage destroys a submodule for one scrap. Extracted items retain rank, identity and original rolls.
+- **Plasma:** Convert one matching mineral to one plasma. Rank `n` costs `n` plasma, up to rank 10. Each rank adds 10% of the original active strength and 8% of the original passive values. Aggregate limits include 35% dodge, 60% critical chance, 15% life leech, 50% trick speed and 50% passive damage reduction. Other stats have an 85% safety limit. Core capacity is future work.
+
+## Ultimate tricks
+
+Only a module of type **Ultimate** fits the seventh equipment slot. The submodules inside it use the ordinary inventory, extraction, installation and plasma rules. **The host grants the multiplier.** Moving a submodule out removes the Ultimate scaling and keeps its rank.
+
+| Parameter | First playtest value |
+| --- | --- |
+| Acquisition | Starter Overclock; 10% of equipment drops are Ultimates |
+| Active | 3× base rating before technique, level, tuning and injection adjustments |
+| Passive | 2× upgraded values while equipped, including while Q is charging; rider caps still apply |
+| Timing | Q at full charge fires Start, sustains During independently of normal tricks and fires Complete at expiry. Trick speed leaves the Q window intact. |
+| Forms | Overclock: 4 s, immune. Supernova: 3 s, 1.25 difficulty. Event Horizon: 5 s, 1.0 difficulty. All support contact attacks. Only Overclock grants inherent immunity. |
+| Presentation | Mineral-colored bursts on trigger, with larger attack areas for cones, novas and orbiting blades. Fire trails, ice spikes, shock arcs, radiant blades, acid motes and collapsing void spirals share the 3D placeholder renderer. |
+
+Starter Overclock opens with **Blast Furnace**, sustains **Halo Blades**, and finishes with **Frost Nova**. Releasing a grab, finishing a flip or leaving a rail does not cancel Q. The meter cannot refill during its active window. Check for weak combinations such as charge gain during Q, defense during immunity and movement effects that hit safety limits.
+
+### Catalog in code
+
+- [SubmoduleCatalog.cs](../scripts/modules/SubmoduleCatalog.cs) exposes the pools, quality rules, roll generation, trigger descriptions and mineral damage calculation. `Roll` accepts a seeded `System.Random` for repeatable effect choices and values; each physical item gets a fresh ID.
+- [Active definitions](../scripts/modules/SubmoduleCatalog.Actives.cs) have permanent IDs, a role, a mineral, one-shot and sustained descriptions, and a During mode. Pulses fire on entry and repeat at the listed interval. Reactive intervals limit how often a response can fire. Per-target effects remember affected objects until the trick ends. Distance effects measure travel in pixels.
+- [Passive definitions](../scripts/modules/SubmoduleCatalog.Passives.cs) specify signed roll ranges, steps and units. `BaseDamageMultiplier` handles generic and matching elemental bonuses only. Apply conditional stats separately when the hit context is known.
+- Keep IDs stable when editing names or tuning. [TrickModule](../scripts/modules/TrickModule.cs) stores placement, variant, level and tuning. [Workshop operations](../scripts/game/GameState.Workshop.cs) handle transfers and save validation. [Trigger timing](../scripts/player/PlayerController.Sockets.cs) and [combat handlers](../scripts/player/PlayerController.SocketCombat.cs) drive the rider.
+
+Build the .NET project, then run the catalog checks independently of the playable mission:
+
+```sh
+godot --headless --script res://tools/TrickSmoke.gd -- --mission-smoke --catalog-only
+```
+
+Expect `SUBMODULE CATALOG PASSED`. The check uses the isolated mission smoke save.
+
+## What the player equips
+
+The rider equips a **trick module** to perform a specific trick. Each trick drops with one to three **submodules**, one per occupied trigger slot. The slot sets **when** the active fires. The submodule sets **what** happens. Moving a submodule requires the [terminal technology and appropriate items](#loot-and-terminal-modification). Its rolls and upgrades travel with it.
+
+| On Start | During | On Complete |
+| --- | --- | --- |
+| Fires once when the trick actually begins. Queuing an input does nothing yet. | Runs while the trick is being performed. | Fires once on a successful finish, even if the rider is still airborne. |
+
+Each submodule has **one mineral, one active and one to three distinct passives**. Its active belongs to Offense, Defense, Movement or Utility. The three slots accept all four roles. A rider can install three attacks, three movement effects, or any mix. Each physical item occupies only one slot.
+
+**Passives apply to the whole rider** for as long as the submodule is installed in an equipped trick. They work while skating normally and while performing other tricks. Stowed equipment contributes nothing. The same active can have different results on another trick because timing, power rating and channel duration can change.
+
+### Two example items
+
+| Equipped trick | Slot | Submodule | Always-on bonuses | What happens |
+| --- | --- | --- | --- | --- |
+| Kickflip | On Start | Red Cinder · Offense · **Flamethrower** | +5% damage dealt, +8% maximum life | Starting the flip sends a short cone of fire toward the nearest enemy. The rider keeps both bonuses while grinding, grabbing and skating. |
+| Indy Grab | During | Yellow Solar · Defense · **Mirror Coil** | +7.5% Solar damage, +3 percentage points dodge, +7% grind speed | A reflective shield appears when the hold begins and vanishes on release. The Solar damage bonus also boosts Solar attacks installed on other tricks. |
+
+### Trigger boundaries
+
+| Trick | On Start | During | On Complete | Interrupted |
+| --- | --- | --- | --- | --- |
+| Flip | First frame of rotation | While rotating | Required rotation finishes | Touchdown before completion cancels the finish. |
+| Grab | Rider reaches for the board | Established hold only | Board is released and recovery finishes | A forced release or collision that cancels recovery skips the finish. A tap can finish without entering the hold. |
+| Grind | First rail attachment | While attached and traveling | Controlled rail exit, including an ollie or riding off the end in balance | A balance failure or forced detachment skips the finish. Linked rail joints continue the same grind. |
+
+Starting a queued follow-up resolves the previous trick's completion first. Death, respawn and mission exit clear pending triggers. Already-fired attacks resolve normally when a trick is interrupted. Sustained shields, auras and movement modifiers stop immediately. A triggered effect cannot start another trick or recursively trigger itself.
+
+**Optional fourth slot — On Land:** Recommend reserving this for later testing. It would use the one-shot column below on the next clean floor landing after a completed trick. Once per equipped trick per airborne chain, even if the same flip is repeated. A failed landing clears pending activations. A rail catch continues the chain. This separates a midair finish from a successful touchdown without requiring another set of effects. No fourth slot is assumed in the counts below.
+
+## Trick identity, timing and power
+
+Two tricks in the same family can be different pieces of equipment even when their submodules are identical. Compare the trick's **level, variant, execution time and power rating** alongside its installed effects.
+
+| Family | What distinguishes the trick | What to time |
+| --- | --- | --- |
+| Flip | Number of half-turns around each of the X, Y and Z axes. For example, `(2, 0, 0)` is one full X rotation; `(2, 2, 0)` adds a full Y rotation. | Time from starting the spin to completing all required rotations. Account for simultaneous axes when rating difficulty. |
+| Grab | Nose, tail, near edge and far edge. The blockout represents each grip with board tilt. | Rate the authored reach and release times separately from the player's variable hold time. |
+| Grind | 50-50, nose grind, tail grind and boardslide. | Distinguish the minimum execution time from the time the player chooses to stay on a rail. |
+
+**Level sets base power.** Apply a difficulty and execution-time modifier to get the trick's power rating. At equal level, harder, longer tricks deliver stronger individual effects. Quick tricks trade strength per use for more opportunities to act, easier timing and less exposure before completion.
+
+Power rating scales the **active** carried by each trigger. For attacks, scale damage. For defense and sustain, scale the amount absorbed, blocked or healed. For movement and utility, choose an appropriate magnitude per effect, such as impulse, range or duration. A binary effect such as clearing a status needs its own scaling decision. The host trick's power does not multiply the item's always-on passives.
+
+### Balancing fast and slow tricks
+
+Aim for roughly comparable sustained damage per second at equal level, with the same submodules and successful execution. Preserve the difference in burst damage and commitment. Compare the full repeatable cycle, including recovery. Also measure how often players miss a completion or run out of airtime.
+
+**Illustrative comparison:** with the same On Complete attack, a 0.5 s flip dealing 50 damage and a 1.0 s flip dealing 100 damage both deliver 100 DPS under ideal conditions. The shorter flip can fit a smaller gap. The longer flip can defeat a tougher enemy in one hit.
+
+Proposed starting calculation:
+
+1. `trick rating = base power at level × difficulty/time modifier`
+2. `active output = effect base magnitude × normalized trick rating × submodule upgrade multiplier`
+3. Apply relevant character bonuses and effect-specific caps. For repeated effects, budget the **total** over the expected execution window before dividing it into ticks. Giving each tick the full one-shot value would reward long tricks twice.
+
+Use authored timing for the difficulty modifier. A speed bonus lets the player perform a trick faster without reducing its base rating.
+
+### Trick speed and optional tuning item
+
+- **Required passive: +X% trick speed.** As a character-wide bonus, it shortens flip execution and grab reach/release. It should apply to timed grind actions where relevant. It does not increase travel speed, shorten the player's chosen hold, or accelerate the grab channel clock. Proposed formula: `effective time = authored time / (1 + speed bonus)`.
+- Solar Movement rolls +4–8% trick speed in place of reversal acceleration.
+- **Tuner:** move one step toward more power and slower execution or less power and faster execution. Each step changes both power and duration by 15% of base, up to two steps in either direction. Reversing a step uses another tuner.
+
+## Grabs as channeled skills
+
+A grab's **During** slot should have a greater overall impact when the rider commits to a sustained hold. The benefit grows with actual time held. A longer hold also leaves less time to release safely before landing.
+
+- Start the channel clock when the grip is established. Exclude reach, release recovery, paused time and time spent queuing the grab. Reset on release or interruption. A tap that never establishes the grip earns no channel benefit.
+- Give immediate value on entering the hold, then increase the strength of subsequent ticks or the sustained effect. On Start and On Complete remain single events. Passives stay constant throughout.
+- For a flamethrower, ramp damage per second. For healing, ramp life restored per second. For a reflective shield such as **Mirror Coil**, increase the amount it can block or return as the hold continues. A long hold should outperform a series of taps at the same total hold time.
+- **Proposed curve:** start at normal strength, ramp to a capped multiplier, then sustain it. Use elapsed seconds and integrate over time so frame rate cannot change the result. Avoid increasing both tick rate and tick strength by default. Keep the hold bonus separate from the trick's authored difficulty rating.
+- For movement and utility effects, select a useful scaling dimension per effect. Respect per-target limits and avoid unlimited rewards. Test how often players choose utility over damage, defense or movement, and whether it changes a route, prevents a hit or improves recovery.
+
+## Storing movement gains
+
+Some movement effects can fire before the rider can use them. **Store ground-only gains until a valid ground state** instead of consuming them in midair. Track the earned amount, its required surface or action and any remaining duration.
+
+Example: a flip completes in the air and earns a ground acceleration buff. The rider catches a rail, grinds and jumps off. The bonus remains pending through the rail sequence. On the next eligible ground contact, apply it once and start its usable-duration timer. A stored benefit is distinct from a potential On Land trigger: the trick already earned the benefit.
+
+Proposed safeguards: keep the strongest pending instance of the same effect, consume it once, and clear pending gains on death, respawn or mission exit. Decide whether a failed landing forfeits a stored gain, how long it can wait and how different bonuses combine. Rail-compatible impulses and vertical assists retain their own rules below.
+
+## Plasma upgrades and stat limits
+
+Inject a submodule with **plasma of its own mineral**. A Cinder submodule takes Cinder plasma even when its host trick contains Solar and Lumen items. The investment belongs to that submodule. Extraction and reinstallation preserve it.
+
+- Injection improves the item's existing passive values and increases its active's strength. Preserve the rolled identity and quality. The price curve, upgrade ceiling, scaling per injection and relationship to [core capacity](PROGRESSION_SYSTEM.md#core-capacity-model) need balancing.
+- Apply character stat limits **after** aggregating all equipped bonuses. Several items must not bypass the dodge cap. Distinguish a passive's initial roll range, its upgraded value and the final character cap. The candidate caps below remain provisional.
+- Preview the old and new passive values, active output on the current trick, plasma cost and any bonus lost to a cap. For example, with a proposed 35% dodge cap, adding 3 percentage points at 34% yields only 1 effective point.
+
+## Loot and terminal modification
+
+Trick modules normally come from loot. Each drop has its own level, trick variant, timing and resulting rating. Roll **one to three occupied slots**, choose distinct slots at random from On Start, During and On Complete, then generate one submodule per occupied slot. A single-submodule drop can occupy any slot. Mineral types roll independently, so a trick can mix minerals or specialize in one. Submodules also drop as standalone items for later installation.
+
+Players can equip a found trick with its existing contents. Unlocking modification technology at the terminal enables changes between missions:
+
+| Operation | Requires | Result |
+| --- | --- | --- |
+| Salvage | An occupied slot and explicit destruction confirmation | Destroy the installed submodule and free the slot. Recover one scrap and no plasma. |
+| Extract | An occupied slot and the required removal item | Free the slot and return the intact submodule to inventory with its rolls and plasma investment. |
+| Install | An empty slot, an inventory submodule and the required installation item | Move the item into the selected slot. Its active now uses that trigger and its passives contribute while the trick is equipped. |
+
+An occupied slot must be cleared before installation. A failed operation preserves the original equipment and materials.
+
+## Rolling and reading the catalog
+
+- **72 actives:** six minerals × four roles × three choices. Choose the mineral, then the role, then one of that role's three actives. Start with equal weights within each pool.
+- **72 passives:** six minerals × four stat categories × three bonuses. Draw from **all 12** bonuses of the item's mineral, without replacement. Active role places no restriction on passive categories. For example, a defensive item can roll three offensive bonuses.
+- **Proposed quality mapping:** Common and Uncommon roll one passive; Rare and Epic roll two; Legendary and Unique roll three. Quality belongs to the submodule. Each passive range is independent of the active. Roll uniformly in whole numbers, or tenths where a range shows decimals. If a quality has special rules later, preserve the one-to-three limit.
+- **Stacking:** Add matching bonuses across installed items. Keep fractional life and damage internally; round the final displayed total. `pp` means percentage points added to a chance. Proposed caps: 35% dodge, 60% critical chance, 50% total damage reduction, 50% cooldown reduction. Changing maximum life must not refill missing life for free.
+- **One-shot** means On Start or On Complete. Unless specified, temporary one-shot buffs last 1.5 seconds. **During** means continuous while active, or a pulse on entry and every 0.75 seconds while active. A pulse stops repeating when the trick ends. Refresh a matching temporary effect instead of stacking copies. Limit repair, extra loot and free charge from repeated activations to once per target or reward event as described below.
+- **Targeting:** In the tables, nearest means the closest living enemy within 240 px with a clear line of sight. Nearby means within 80 px. No valid target means no shot and no cost. Forward follows travel direction, falling back to facing when stationary. A marked enemy is visibly tagged for the specified effect.
+- **Movement:** Preserve steering, collision and rail attachment. Apply forward speed along the rail tangent while grinding. Vertical assists wait for the next voluntary launch if grounded or grinding, expire after two seconds, and never stack extra jumps. During vertical assists on a grind apply to the rail exit. No effect forces the rider off a rail.
+- **Damage:** Direct active damage uses the source mineral's element. Reflected damage cannot be reflected again. Percentages in the active tables are starting values for tuning. These effects need playtesting against the short duration of a flip and the much longer duration of a grind.
+
+### Mineral damage bonuses
+
+Each mineral's 12-passive pool includes a bonus to its own damage type. It rolls like any other passive. For the same roll, the mineral bonus is **50% stronger** than generic damage. Roll the generic value first and multiply by 1.5, keeping fractions.
+
+| Generic damage | +3% | +4% | +5% | +6% |
+| --- | --- | --- | --- | --- |
+| Matching mineral damage | +4.5% | +6% | +7.5% | +9% |
+
+Apply the bonus to each matching damage component across all equipped tricks. With +5% generic damage and +7.5% Solar damage, shock damage gains 12.5% and other damage gains 5%. A mixed attack gets the Solar bonus only on its shock portion.
+
+## Cinder · Red · Fire
+
+Cinder rewards closing distance, hitting hard and breaking through obstacles.
+
+| Role | Active | One-shot | During |
+| --- | --- | --- | --- |
+| Offense | Flamethrower | Spray a 0.4 s cone toward the nearest enemy. | Sustain the cone, tracking the nearest enemy as the rider moves. |
+| Offense | Blast Furnace | Detonate a fire ring around the rider, knocking nearby enemies outward. | Pulse smaller rings around the rider. |
+| Offense | Cinder Mortar | Lob an explosive ember at the nearest enemy's predicted position. | Lob one smaller ember per pulse. |
+| Defense | Kiln Plating | Reduce the next incoming hit by 60%. | Reduce incoming contact damage by 35%. |
+| Defense | Backdraft | Surround the rider with a shell that absorbs one hit and explodes. | The shell absorbs one hit, then takes 2 s to reform while the trick continues. |
+| Defense | Heat Screen | Vaporize nearby hostile bullets. | Burn one incoming bullet every 0.4 s within 45 px. |
+| Movement | Rocket Kick | Add a forward burst without changing vertical speed. | Apply sustained forward thrust up to the speed cap. |
+| Movement | Blast Lift | Fire a downward jet for a short upward impulse. | Apply upward thrust while falling, slowing descent. |
+| Movement | Afterburner | Raise top speed by 25% for 1.5 s. | Raise top speed progressively to +35% over 2 s of uninterrupted travel. |
+| Utility | Breach Charge | Break nearby crates and weak barricades, releasing their contents. | Break destructible props as the rider passes within 40 px. |
+| Utility | Smelter | Tag the nearest enemy. Its next defeat within 4 s yields one extra scrap. | Tag one untagged nearby enemy per pulse. One scrap bonus per enemy. |
+| Utility | Thermal Scan | Reveal nearby hazards and destructible objects for 4 s. | Continuously highlight hazards and breakable objects ahead. |
+
+| Passive category | Bonus 1 | Bonus 2 | Bonus 3 |
+| --- | --- | --- | --- |
+| Offense | +3–6% all damage dealt | +4.5–9% Cinder damage | +10–20% critical hit damage |
+| Defense | +5–10% maximum life | −6–12% contact damage taken | −10–20% knockback received |
+| Movement | +6–12% ground acceleration | +5–10% forward burst strength | +6–12% uphill speed retention |
+| Utility | +8–15% destructible object break radius | +5–10 pp extra scrap chance on enemy defeat | +8–15% explosion radius |
+
+## Verdant · Green · Acid
+
+Verdant rewards sustained contact, recovery and collecting resources along a route.
+
+| Role | Active | One-shot | During |
+| --- | --- | --- | --- |
+| Offense | Acid Spit | Launch a corrosive glob that damages the nearest enemy over 3 s. | Spit at the nearest enemy each pulse, refreshing corrosion. |
+| Offense | Spore Bloom | Infect a target. Its defeat spreads infection to nearby enemies once. | Infect one new nearby target each pulse. Secondary infections cannot spread. |
+| Offense | Caustic Wake | Leave an acid pool at the trigger position for 2 s. | Leave a short damaging trail along the travel path. |
+| Defense | Repair Nanites | Restore 8% of maximum life over 2 s. A 5 s cooldown prevents repeated healing. | Regenerate 3% maximum life per second while moving. |
+| Defense | Adaptive Shell | Gain a barrier worth 12% maximum life, lasting up to 3 s. | Grow a barrier at 5% maximum life per second, capped at 20%. |
+| Defense | Purge | Remove corrosion, burn and movement slows. | Suppress those conditions for the duration of the trick. |
+| Movement | Spring Tendon | Increase the next launch impulse by 25%. | Build up to +35% launch impulse over 1 s, consumed by the next launch. |
+| Movement | Lubricant Burst | Cut coasting friction by 60% for 1.5 s. | Reduce ground and rail friction by 45%. |
+| Movement | Rebound | Store one assisted bounce for the next clean landing; hold jump to use it. | Build bounce strength while traveling. Release jump before landing to decline it. |
+| Utility | Salvage Magnet | Pull loose scrap and crystals within 150 px toward the rider. | Attract loose pickups within 100 px continuously. |
+| Utility | Prospector | Highlight the nearest mineral patch and its mineral type for 5 s. | Highlight all visible patches and point toward the nearest uncollected one. |
+| Utility | Reclaimer | Mark the next crate opened within 4 s to yield one bonus material. | Each opened crate has a 30% chance of one bonus material. Roll once per crate. |
+
+| Passive category | Bonus 1 | Bonus 2 | Bonus 3 |
+| --- | --- | --- | --- |
+| Offense | +4.5–9% Verdant damage | +8–15% damage over time | +6–12% damage against corroded enemies |
+| Defense | +6–12% healing received | +0.3–0.6% maximum life regenerated per second | −10–20% harmful status duration |
+| Movement | −5–10% coasting friction | +5–10% landing speed retention | +6–12% rebound height |
+| Utility | +10–20% pickup attraction radius | +10–20% pickup travel speed | +5–10 pp extra material chance from crates |
+
+## Azure · Blue · Cold
+
+Azure rewards aerial positioning, precise corrections and controlling enemy movement.
+
+| Role | Active | One-shot | During |
+| --- | --- | --- | --- |
+| Offense | Ice Lance | Fire a piercing shard through the nearest enemy and targets behind it. | Fire smaller piercing shards on each pulse. |
+| Offense | Frost Nova | Damage and chill nearby enemies, slowing them by 40% for 2 s. | Pulse a smaller damaging chill field. |
+| Offense | Shatter | Detonate existing chill on nearby enemies for bonus damage; otherwise apply chill. | Alternate applying chill and detonating it on each affected target. |
+| Defense | Ice Aegis | Block one projectile and freeze its shooter for 0.5 s. | Block one projectile per second and briefly chill its shooter. |
+| Defense | Cold Snap | Freeze nearby melee attackers for 0.6 s. | Slow nearby enemy attack windups by 35%. |
+| Defense | Softfall | Protect against the next failed landing's damage and halve its recovery time. | Limit descent speed and reduce collision damage while falling. |
+| Movement | Updraft | Add a small vertical lift without resetting trick progress. | Reduce falling gravity by 40%. |
+| Movement | Vector Jets | Push horizontally in the held direction, preserving vertical velocity. | Double horizontal air acceleration and improve direction changes. |
+| Movement | Air Brake | Remove 40% of horizontal speed for a tight landing. | Brake gradually while the rider holds opposite the direction of travel. |
+| Utility | Rail Magnet | Widen the next rail capture window for 2 s. | Increase rail snap range and highlight compatible rails. |
+| Utility | Trajectory Lens | Show the predicted landing point for 2 s. | Continuously update the landing projection and flag unsafe ground. |
+| Utility | Cryo Lock | Disable the nearest electrical hazard for 3 s. | Suppress electrical hazards within 65 px, restoring them after the rider passes. |
+
+| Passive category | Bonus 1 | Bonus 2 | Bonus 3 |
+| --- | --- | --- | --- |
+| Offense | +4.5–9% Azure damage | +8–15% damage against chilled enemies | +8–15% damage against airborne enemies |
+| Defense | −6–12% damage taken while airborne | −10–20% failed landing recovery time | −8–16% projectile damage taken |
+| Movement | +4–8% launch height | +8–15% air acceleration | −4–8% falling gravity |
+| Utility | +8–15% rail snap distance | +10–20% chill and freeze duration | +6–12% trick input buffer duration |
+
+## Solar · Yellow · Shock
+
+Solar rewards sustained speed, evasive timing and charging the Ultimate.
+
+| Role | Active | One-shot | During |
+| --- | --- | --- | --- |
+| Offense | Chain Lightning | Strike the nearest enemy and arc to two additional targets. | Pulse lightning to the nearest enemy and one neighbor. |
+| Offense | Velocity Cannon | Fire a bolt whose damage scales with current travel speed. | Build charge from distance traveled and fire every 100 px. |
+| Offense | Static Discharge | Electrify the next enemy touched, releasing a shock burst. | Discharge on contact once per enemy per trick. |
+| Defense | Mirror Coil | For 1.5 s, block the next direct hit and reflect its damage at the attacker. | Display a reflective shield throughout the trick. Block and return one direct hit every 0.75 s. Environmental damage bypasses it. |
+| Defense | Flash Step | Evade direct hits for 0.2 s. | Gain 25 pp dodge while moving above normal riding speed. |
+| Defense | Capacitor Guard | Absorb the next hit and convert each point absorbed into 3% Ultimate charge. | Reduce damage by 25% and convert prevented damage into charge, capped at 10% per trick. |
+| Movement | Rail Accelerator | Add speed in the current travel direction; double the impulse on a rail. | Accelerate toward the speed cap, with stronger thrust on rails. |
+| Movement | Momentum Bank | Store current speed for 2 s and restore lost speed at the next surface transition. | Preserve the highest speed reached through rail joints and clean transitions. |
+| Movement | Quickshift | Immediately reverse horizontal travel if the opposite direction is held. | Reduce reversal time by 60% while steering against momentum. |
+| Utility | Overcharger | Increase earned Ultimate charge by 30% for 2 s. | Increase earned charge by 20% from hits and rail travel. |
+| Utility | Dynamo | Store the next 120 px of uninterrupted travel as 5% Ultimate charge. | Earn 2% per 100 px traveled, capped at 12% per trick. |
+| Utility | Relay | Shorten the remaining cooldown of the rider's other submodules by 0.5 s. | Other submodule cooldowns recover 25% faster. Relay never affects another Relay. |
+
+| Passive category | Bonus 1 | Bonus 2 | Bonus 3 |
+| --- | --- | --- | --- |
+| Offense | +4.5–9% Solar damage | +2–4 pp critical chance | +6–12% damage above normal riding speed |
+| Defense | +2–4 pp dodge | +8–15% reflected damage | −6–12% damage taken while grinding |
+| Movement | +5–10% grind speed | +4–8% maximum ground speed | +4–8% trick speed |
+| Utility | +5–10% Ultimate charge earned | −3–6% submodule cooldown time | +6–12% speed boost duration |
+
+## Lumen · White · Radiant
+
+Lumen rewards accuracy, shielding, landing quality and balance.
+
+| Role | Active | One-shot | During |
+| --- | --- | --- | --- |
+| Offense | Prism Beam | Fire a narrow beam at the nearest enemy, piercing aligned targets. | Sweep the beam toward the nearest target, dealing sustained damage. |
+| Offense | Judgment Mark | Mark the nearest enemy for 3 s. The next trick hit detonates the mark. | Mark one unmarked target per pulse. Each mark detonates once. |
+| Offense | Halo Blades | Send three blades outward in a fan toward the nearest enemy. | Orbit the rider with blades that strike each target at most twice per second. |
+| Defense | Hardlight Shield | Gain a barrier worth 20% maximum life for 2 s. | Maintain a barrier worth 15% maximum life. It reforms after 2 s without damage. |
+| Defense | Safety Net | Prevent the next interruption from a nonlethal hit. Damage still applies. | Resist knockback and hit interruption while the trick continues. |
+| Defense | Sanctuary | Leave a 2 s protective field that reduces incoming damage inside by 40%. | Carry a smaller field that reduces incoming damage by 20%. |
+| Movement | Gyroscope | Rotate the board partway toward the next surface's angle. | Dampen over-rotation near a safe landing angle without taking away steering. |
+| Movement | Balance Servo | Pull the balance marker halfway toward center, or store the correction for the next rail entry. | Apply gentle centering torque while grinding and reduce spin drift in the air. |
+| Movement | Guide Rails | Nudge travel toward the tangent of the next reachable rail or floor. | Smooth speed and direction changes across connected surfaces. |
+| Utility | Target Lock | Mark the nearest enemy for 3 s so aimed attacks prioritize it. | Maintain a lock while the target is visible, then acquire another. |
+| Utility | Survey Pulse | Reveal the closest safe route to the next beacon or gate for 4 s. | Highlight reachable rails, safe landing surfaces and the next objective. |
+| Utility | Combo Keeper | Extend the current combo window by 0.5 s once per chain. | Slow combo expiration by 35%. A failed landing still breaks the combo. |
+
+| Passive category | Bonus 1 | Bonus 2 | Bonus 3 |
+| --- | --- | --- | --- |
+| Offense | +4.5–9% Lumen damage | +6–12% damage against marked enemies | +6–12% damage while shielded |
+| Defense | +8–15% shield capacity | +8–15% shield recharge rate | −3–6% all damage taken |
+| Movement | −6–12% rail balance drift | +6–12% balance correction strength | +5–10% safe landing angle tolerance |
+| Utility | +8–15% target acquisition range | +8–15% mark duration | +5–10% combo window duration |
+
+## Umbra · Purple · Void
+
+Umbra rewards risky proximity, weakening enemies and finishing fights.
+
+| Role | Active | One-shot | During |
+| --- | --- | --- | --- |
+| Offense | Executioner | Strike the lowest-life visible enemy in range for double damage below 30% life. | Pulse weaker strikes against wounded enemies, prioritizing the lowest life fraction. |
+| Offense | Gravity Well | Open a short-lived vortex at the nearest enemy, pulling nearby mobs into its center and damaging them. | Maintain a smaller damaging vortex just ahead of the rider. |
+| Offense | Void Rupture | Detonate a close-range burst that grows stronger as rider life falls. | Emit a pulse on each new enemy contact, with the same missing-life scaling. |
+| Defense | Siphon Veil | Convert 20% of the next trick hit's actual damage into life. | Leech 8% of actual trick damage, capped at 10% maximum life per second. |
+| Defense | Phase Skin | Ignore enemy body contact for 0.4 s. Terrain and projectiles remain solid. | Pass through enemy bodies while performing the trick. Contact attacks still register. |
+| Defense | Dread Field | Weaken nearby enemies, reducing their outgoing damage by 30% for 2 s. | Enemies nearby deal 20% less damage while inside the field. |
+| Movement | Shadow Dash | Dash forward up to 60 px, stopping at solid terrain or the end of a rail. | Gain a burst of forward speed on passing each new enemy. |
+| Movement | Slipstream | Pull toward the nearest enemy ahead, stopping short of contact. | Gain acceleration when closing on a visible enemy ahead. |
+| Movement | Ghost Descent | Cancel downward speed once, then resume falling normally. | Reduce falling speed and allow faster lateral repositioning while descending. |
+| Utility | Threat Fade | Break enemy target locks and reduce detection range for 2 s. | Reduce detection range and enemy aim accuracy while active. |
+| Utility | Null Signal | Interrupt the nearest enemy's telegraphed attack. | Delay the next attack of each nearby enemy once per trick. |
+| Utility | Entropy Tag | Curse the nearest enemy for 3 s. It takes 20% more damage from other effects. | Nearby enemies take 12% more damage from other effects. Identical curses refresh. |
+
+| Passive category | Bonus 1 | Bonus 2 | Bonus 3 |
+| --- | --- | --- | --- |
+| Offense | +4.5–9% Umbra damage | +8–15% damage against targets below 30% life | +8–15% damage while below half life |
+| Defense | +1–3% life leech from direct trick damage | −8–15% incoming damage below half life | +6–12% invulnerability duration after taking damage |
+| Movement | +6–12% dash distance | +6–12% acceleration toward enemies | +5–10% lateral speed while descending |
+| Utility | −6–12% enemy detection range | +8–15% curse and weaken duration | +6–12% enemy attack delay from interrupts |
+
+## Playtest priorities
+
+1. **Three slots first.** Compare a Flip that shoots on start, shields during rotation and boosts on completion against the same three items rearranged. Test whether a separate landing reward adds a decision worth a fourth slot and up to three more passives.
+2. **Short versus long tricks.** A short flip must get immediate value from During. A long grind should reward sustained play without making a held trick the safest source of unlimited healing or charge. Test the pulse rates and caps before setting drop weights.
+3. **Approximations.** Targeted attacks use immediate hits and colored feedback. Survey Pulse points toward extraction and previews rails and projected ground contact; it does not solve the route. Purge currently handles shock slow and failed-landing recovery. Reflection depends on direct attacks carrying a source. Test utility value and effect readability at speed.
+4. **Legacy gear.** Compare original built-in properties plus installed submodules with newly generated items. The two sources of power may favor earlier drops.

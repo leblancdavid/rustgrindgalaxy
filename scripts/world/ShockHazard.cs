@@ -5,9 +5,12 @@ public partial class ShockHazard : Area2D
     [Export] public int ContactDamage = 1;
 
     private Polygon2D _visual = null!;
+    public float Suppressed;
+    public override void _PhysicsProcess(double delta) => Suppressed = Mathf.Max(0, Suppressed - (float)delta);
 
     public override void _Ready()
     {
+        AddToGroup("breakables");
         _visual = GetNode<Polygon2D>("Visual");
         var glow = RectGlow.CreateGlow(24f, 16f, ZIndex + 1);
         AddChild(glow);
@@ -28,9 +31,9 @@ public partial class ShockHazard : Area2D
 
     private void OnBodyEntered(Node2D body)
     {
-        if (body is PlayerController player)
+        if (!IsQueuedForDeletion() && body is PlayerController player)
         {
-            player.TakeDamage(ContactDamage);
+            if (Suppressed <= 0) player.ReceiveHit(ContactDamage, null, hazard: true);
         }
     }
 }

@@ -53,6 +53,7 @@ public partial class PlayerController : CharacterBody2D
 
 	private void EnterRail(GrindRail rail, float travelDirection, float railProgress)
 	{
+		var newGrind = _activeRail == null;
 		// Captured before the _activeRail swap so junctions score against the rail being departed.
 		var entryAngleDiff = GetAngleDifference(rail.Angle, GetBoardAngle());
 		var entryRatio = Mathf.Clamp(Mathf.Abs(entryAngleDiff) / Mathf.Max(Mathf.DegToRad(GrindEntryToleranceDegrees), 0.0001f), 0.0f, 1.0f);
@@ -74,7 +75,13 @@ public partial class PlayerController : CharacterBody2D
 
 		_activeRail = rail;
 		ClearQueuedTrick();
-		RegisterCompletedTrickName(GetInstalledTrickName(ModuleType.Grind));
+		if (newGrind)
+		{
+			_struck.Clear();
+			_olliePending = false;
+			PublishTrickStart(GetInstalledTrickName(ModuleType.Grind));
+			_grabPending = _flipPending = false;
+		}
 		_railRotationOffset = 0.0f;
 		_grindIntentTimeRemaining = 0.0f;
 		_balanceDriftWobble = 1.0f;
@@ -92,7 +99,6 @@ public partial class PlayerController : CharacterBody2D
 			_grindDirection = 1.0f;
 		}
 
-		_railArmorTimeRemaining = Mathf.Max(_railArmorTimeRemaining, _resolvedEffects.RailEntryArmorSeconds);
 		_railProgress = Mathf.Clamp(railProgress, 0.0f, 1.0f);
 		var tangentSpeed = Velocity.Dot(rail.Tangent);
 		var playerSpeed = Velocity.Length();
@@ -109,6 +115,8 @@ public partial class PlayerController : CharacterBody2D
 			_railSpeed = MinimumRailEntrySpeed;
 		}
 
+		if (newGrind && _railSpeed < MaxRailSpeed)
+			_railSpeed = Mathf.Min(MaxRailSpeed, _railSpeed + _resolvedEffects.RailSpeedBonus);
 		_railSpeed *= _grindDirection;
 		var boardRotation = GetRailBoardAngle(rail);
 		var boardOffset = _boardContact.Position.Rotated(boardRotation);
@@ -121,12 +129,34 @@ public partial class PlayerController : CharacterBody2D
 		Rotation = boardRotation;
 		_visualContainer.Rotation = _railTransitionVisualRotation;
 		Velocity = rail.Tangent * _railSpeed;
+		if (newGrind)
+		{
+			_railSpeed *= 1 + Stats["grind_speed"];
+			_balanceValue *= 1 - Mathf.Min(.9f, Consume("center"));
+			StartRailEffects();
+			FireSlot(ModuleType.Grind, TrickTrigger.OnStart);
+			StartChannel(ModuleType.Grind);
+		}
 	}
 
-	private void ExitRail()
+	private void ExitRail(bool jumping = false, bool failed = false)
 	{
+		bool completed = !failed && _channelTime >= TrickSeconds(ModuleType.Grind);
+		StopChannel();
+		BreakNearby(Power(TrickEffect.FurnaceExit));
+		ControlFor(0.55f * Power(TrickEffect.GlideTransfer));
+		if (!jumping)
+		{
+			ControlFor(0.45f * Power(TrickEffect.CoolflowRecovery));
+			Guard(0.35f * Power(TrickEffect.CoolflowRecovery));
+		}
 		_airRotation = GetBoardAngle();
 		_activeRail = null;
+		if (completed)
+		{
+			RegisterCompletedTrickName(GetInstalledTrickName(ModuleType.Grind));
+			FireSlot(ModuleType.Grind, TrickTrigger.OnComplete);
+		}
 		_railSpeed = 0.0f;
 		_railAttachCooldownRemaining = RailAttachCooldownSeconds;
 		_railRotationOffset = 0.0f;
@@ -171,17 +201,18 @@ public partial class PlayerController : CharacterBody2D
 
 			if (Mathf.Abs(_railRotationOffset) > GetLandingToleranceRadians())
 			{
-				ExitRail();
 				velocity = rail.Tangent * _railSpeed;
+				ExitRail(failed: true);
 				return;
 			}
 
 			var downhillAcceleration = rail.Tangent.Dot(Vector2.Down) * gravity * (RailGravityStrength / gravity);
 			_railSpeed += downhillAcceleration * deltaSeconds;
 			var friction = HasGrindBoost ? RailFriction / _boostAccelMultiplier : RailFriction;
-			_railSpeed = Mathf.MoveToward(_railSpeed, 0.0f, friction * deltaSeconds);
+			_railSpeed = Mathf.MoveToward(_railSpeed, 0.0f, friction * deltaSeconds * FrictionScale);
 			_railSpeed += _balanceValue * BalancePhysicsForce * deltaSeconds;
 			var maxRailSpeed = HasGrindBoost ? MaxRailSpeed * _boostMultiplier : MaxRailSpeed;
+			maxRailSpeed *= 1 + Stats["grind_speed"] + Buff("afterburner");
 			_railSpeed = Mathf.Clamp(_railSpeed, -maxRailSpeed, maxRailSpeed);
 			_railProgress += (_railSpeed * deltaSeconds) / Mathf.Max(rail.Length, 0.001f);
 
@@ -219,7 +250,7 @@ public partial class PlayerController : CharacterBody2D
 	{
 		if (Input.IsActionJustReleased(GrindAction))
 		{
-			_grindIntentTimeRemaining = GrindIntentSeconds;
+			_grindIntentTimeRemaining = GrindIntentSeconds * (1 + Stats["trick_buffer"]);
 		}
 	}
 
@@ -266,7 +297,8 @@ public partial class PlayerController : CharacterBody2D
 		rail = null;
 		railProgress = 0.0f;
 
-		if (_nearbyRail != null && _nearbyRail.TryGetSweepSnap(fromBoardContactPoint, toBoardContactPoint, out railProgress))
+		float snap = 1 + Stats["rail_snap"] + Buff("rail_magnet");
+		if (_nearbyRail != null && _nearbyRail.TryGetSweepSnap(fromBoardContactPoint, toBoardContactPoint, out railProgress, snap))
 		{
 			rail = _nearbyRail;
 			return true;
@@ -279,7 +311,7 @@ public partial class PlayerController : CharacterBody2D
 				continue;
 			}
 
-			if (candidate.TryGetSweepSnap(fromBoardContactPoint, toBoardContactPoint, out railProgress))
+			if (candidate.TryGetSweepSnap(fromBoardContactPoint, toBoardContactPoint, out railProgress, snap))
 			{
 				rail = candidate;
 				return true;

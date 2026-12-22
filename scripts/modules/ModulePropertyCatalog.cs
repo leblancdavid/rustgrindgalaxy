@@ -13,7 +13,7 @@ public static class ModulePropertyCatalog
     {
         var definitions = BuildDefinitions();
 
-        if (definitions.Count != 72)
+        if (definitions.Select(d => d.Effect).Distinct().Count() != Enum.GetValues<TrickEffect>().Length)
         {
             throw new InvalidOperationException($"Expected 72 module properties but found {definitions.Count}.");
         }

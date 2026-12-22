@@ -56,6 +56,8 @@ public partial class PlayerController : CharacterBody2D
 		var t = Mathf.Clamp((_grindElapsedTime * _resolvedEffects.BalanceDifficultyRate) / Mathf.Max(GrindTimeToMaxDifficulty, 0.01f), 0.0f, 1.0f);
 
 		var currentDriftRate = Mathf.Lerp(BalanceDriftRate, BalanceMaxDriftRate, t);
+		currentDriftRate *= 1 + Stats["balance_drift"];
+		_balanceValue = Mathf.MoveToward(_balanceValue, 0, Buff("servo") * deltaSeconds);
 		var currentWobbleInterval = Mathf.Lerp(BalanceDriftWobbleInterval, BalanceMinDriftWobbleInterval, t);
 
 		_balanceDriftWobbleTimer -= deltaSeconds;
@@ -76,7 +78,7 @@ public partial class PlayerController : CharacterBody2D
 			_balanceValue += drift;
 		}
 
-		var correction = inputDirection * BalanceCorrectionSpeed * deltaSeconds;
+		var correction = inputDirection * BalanceCorrectionSpeed * deltaSeconds * (1 + Stats["balance_correction"]);
 		_balanceValue += correction;
 
 		_balanceNoiseTimer -= deltaSeconds;
@@ -120,6 +122,6 @@ public partial class PlayerController : CharacterBody2D
 		velocity += Vector2.Down * FailedLandingFallSpeed;
 		_airRotation = Rotation;
 
-		ExitRail();
+		ExitRail(failed: true);
 	}
 }
