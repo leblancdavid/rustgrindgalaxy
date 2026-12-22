@@ -6,7 +6,8 @@ using System.Text.Json;
 
 public partial class GameState : Node
 {
-    private const string SavePath = "user://savegame.json";
+    private static readonly string SavePath = OS.GetCmdlineUserArgs().Contains("--mission-smoke")
+        ? "user://mission-smoke.json" : "user://savegame.json";
 
     private readonly DiscoveryGenerator _generator = new();
     private readonly JsonSerializerOptions _jsonOptions = new()
@@ -61,7 +62,32 @@ public partial class GameState : Node
         return true;
     }
 
-    public void CompleteActiveMission(IReadOnlyDictionary<MineralType, int> collectedMinerals)
+    public enum Upgrade { Hull, Ollie }
+    public const int MaxLevel = 5;
+    public int Level(Upgrade upgrade) => upgrade == Upgrade.Hull ? Data.HullLevel : Data.OllieLevel;
+    public int Cost(Upgrade upgrade) => 4 + Level(upgrade) * 3;
+    public bool CanUpgrade(Upgrade upgrade) => ActiveMission == null && Level(upgrade) < MaxLevel
+        && Data.Scrap + GetTotalRecoveredMinerals() >= Cost(upgrade);
+
+    public void Purchase(Upgrade upgrade)
+    {
+        if (!CanUpgrade(upgrade)) return;
+        var spent = Math.Min(Cost(upgrade), Data.Scrap);
+        Data.Scrap -= spent;
+        var remaining = Cost(upgrade) - spent;
+        foreach (var key in Data.RecoveredMinerals.Keys.OrderByDescending(k => Data.RecoveredMinerals[k]).ToArray())
+        {
+            var amount = Math.Min(remaining, Data.RecoveredMinerals[key]);
+            Data.RecoveredMinerals[key] -= amount;
+            remaining -= amount;
+            if (remaining == 0) break;
+        }
+        if (upgrade == Upgrade.Hull) Data.HullLevel++;
+        else Data.OllieLevel++;
+        SaveData();
+    }
+
+    public void CompleteActiveMission(IReadOnlyDictionary<MineralType, int> collectedMinerals, int scrap)
     {
         if (ActiveMission == null)
         {
@@ -69,6 +95,8 @@ public partial class GameState : Node
         }
 
         LastMissionResult = CreateMissionResult(true, collectedMinerals);
+        LastMissionResult.Scrap = scrap;
+        Data.Scrap += scrap;
 
         foreach (var entry in collectedMinerals)
         {

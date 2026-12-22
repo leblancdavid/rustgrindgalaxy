@@ -22,6 +22,7 @@ public partial class LootProp : Area2D
     private MineralType _primaryMineral = MineralType.Cinder;
     private MineralType _secondaryMineral = MineralType.Azure;
     private bool _shattered;
+    public bool IsShattered => _shattered;
     private float _groundOffset;
 
     private struct FragmentState
@@ -162,12 +163,12 @@ public partial class LootProp : Area2D
 
         var count = Type switch
         {
-            LootType.MineralPatch => rng.RandiRange(3, Mathf.Min(5, totalAmount)),
+            LootType.MineralPatch => rng.RandiRange(Mathf.Min(3, totalAmount), Mathf.Min(5, totalAmount)),
             LootType.Scrap => rng.RandiRange(1, Mathf.Min(3, totalAmount)),
-            _ => rng.RandiRange(2, Mathf.Min(4, totalAmount)),
+            _ => rng.RandiRange(Mathf.Min(2, totalAmount), Mathf.Min(4, totalAmount)),
         };
 
-        var amountPerPickup = Mathf.Max(1, totalAmount / count);
+        var amountPerPickup = totalAmount / count;
 
         for (var i = 0; i < count; i++)
         {
@@ -185,7 +186,8 @@ public partial class LootProp : Area2D
             if (type == LootPickupType.Mineral)
                 mineral = rng.Randf() < 0.6f ? _primaryMineral : _secondaryMineral;
 
-            LootPickup.Spawn(GetParent(), GlobalPosition + offset, player, type, mineral, amountPerPickup);
+            LootPickup.Spawn(GetParent(), GlobalPosition + offset, player, type, mineral,
+                amountPerPickup + (i < totalAmount % count ? 1 : 0));
         }
 
         PlayShatter();

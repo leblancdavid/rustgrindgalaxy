@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/enemies/RaiderEnemy.cs" id="1"]
 [ext_resource type="Script" path="res://scripts/world/Shadow.cs" id="2"]
-[ext_resource type="Texture2D" uid="uid://c3raider_east" path="res://assets/characters/raider/raider_east.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/characters/raider/raider_east.png" id="3"]
 
 [sub_resource type="RectangleShape2D" id="1"]
 size = Vector2(20, 32)

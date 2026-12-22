@@ -156,6 +156,13 @@ public partial class TileLevelGenerator : Node2D
             if (nextEntry != null)
                 AppendAndPlaceTile(nextEntry.Value, ref offsetX);
         }
+
+        if (_extractionZone != null && GeneratedTileCount >= MinLevelTiles)
+        {
+            AppendAndPlaceTile(PickEndCapEntry(), ref offsetX);
+            PlaceExtractionZone(offsetX);
+            _levelComplete = true;
+        }
     }
 
     public void UpdateStreaming()
@@ -234,16 +241,20 @@ public partial class TileLevelGenerator : Node2D
         tile.Position = new Vector2(offsetX, tileY);
 
 		tile.ClearExcludedPositions();
-		tile.SpawnInteractiveProps(_rng);
+		// Keep the mission start and extraction straightaways free of forced launches.
+		if (_extractionZone == null || (GeneratedTileCount > 0 && GeneratedTileCount < MinLevelTiles))
+			tile.SpawnInteractiveProps(_rng);
 		tile.SpawnFloorProps(_rng, _missionLevel?.GetPropPalette() ?? PropPalettes.Industrial, _colorPalette);
 		tile.SpawnLootProps(_rng, _colorPalette);
-		tile.SpawnRailSupports();
-		tile.ApplyVisualPalette(_colorPalette);
-		
-		// Build surface visuals from FloorSegments, then apply two-layer theme
-		var themePair = TileTextures.ThemePresets.TryGetValue(entry.ThemePreset, out var pair) ? pair : TileTextures.ThemePresets["Catwalk"];
-		tile.BuildSurfaceVisuals(themePair);
-		tile.ApplyTextureTheme(themePair);
+        if (_missionLevel == null)
+        {
+            // The 2D test scenes still use the original textured surfaces.
+            tile.SpawnRailSupports();
+            tile.ApplyVisualPalette(_colorPalette);
+            var themePair = TileTextures.ThemePresets.TryGetValue(entry.ThemePreset, out var pair) ? pair : TileTextures.ThemePresets["Catwalk"];
+            tile.BuildSurfaceVisuals(themePair);
+            tile.ApplyTextureTheme(themePair);
+        }
 
         if (GeneratedTileCount > 0 && GeneratedTileCount % BeaconInterval == BeaconInterval - 1)
             PlaceBeacon(tile);
@@ -301,7 +312,7 @@ public partial class TileLevelGenerator : Node2D
         {
             var lastTile = _activeTiles[^1];
             var surfaceY = lastTile.Position.Y + lastTile.RightGroundY;
-            _extractionZone.Position = new Vector2(offsetX - 20.0f, surfaceY - 84.0f);
+            _extractionZone.Position = new Vector2(offsetX - 120.0f, surfaceY - 16.0f);
         }
     }
 

@@ -1,6 +1,10 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/MissionTerminal.cs" id="1"]
+
+[sub_resource type="Theme" id="TerminalTheme"]
+default_font_size = 12
+VBoxContainer/constants/separation = 3
 
 [node name="MissionTerminal" type="Control"]
 layout_mode = 3
@@ -10,6 +14,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1")
+theme = SubResource("TerminalTheme")
 
 [node name="Backdrop" type="ColorRect" parent="."]
 layout_mode = 1
@@ -55,12 +60,13 @@ size_flags_vertical = 3
 [node name="TitleLabel" type="Label" parent="Panel/Margin/Scroll/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
-text = "Mission Terminal"
+theme_override_colors/font_color = Color(0.32, 0.92, 1, 1)
+text = "RUST GRIND GALAXY    /    Mission Terminal"
 
 [node name="IntroLabel" type="Label" parent="Panel/Margin/Scroll/VBox"]
 layout_mode = 2
 autowrap_mode = 3
-text = "Launch probes and pick a run."
+text = "Arrows: ride    Space: charge / release    Shift: grind    1–4: tricks    Enter: grab"
 
 [node name="ProbeButtons" type="HBoxContainer" parent="Panel/Margin/Scroll/VBox"]
 layout_mode = 2
@@ -86,11 +92,12 @@ autowrap_mode = 3
 text = "Recovered Minerals: 0"
 
 [node name="CatalogLabel" type="Label" parent="Panel/Margin/Scroll/VBox"]
+visible = false
 layout_mode = 2
 text = "Discovery Catalog"
 
 [node name="CatalogList" type="ItemList" parent="Panel/Margin/Scroll/VBox"]
-custom_minimum_size = Vector2(0, 108)
+custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
 
 [node name="DetailLabel" type="Label" parent="Panel/Margin/Scroll/VBox"]
@@ -108,7 +115,21 @@ size_flags_horizontal = 3
 disabled = true
 text = "Launch Mission"
 
+[node name="Upgrade" type="Button" parent="Panel/Margin/Scroll/VBox/Actions"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "Spend scrap first, then the most plentiful minerals. Adds one permanent HP."
+
+[node name="Ollie" type="Button" parent="Panel/Margin/Scroll/VBox/Actions"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "Spend scrap first, then minerals. Adds 16 px/s to ground and rail takeoff."
+
+[node name="CostLabel" type="Label" parent="Panel/Margin/Scroll/VBox"]
+layout_mode = 2
+text = "1 salvage = 1 scrap or 1 mineral. Scrap is spent first.    Esc: pause in mission."
+
 [node name="StatusLabel" type="Label" parent="Panel/Margin/Scroll/VBox"]
 layout_mode = 2
 autowrap_mode = 3
-text = "Awaiting probe launch."
+text = "Grind or trick through enemies. Collect minerals and ride through the green gate."

@@ -12,6 +12,7 @@ public sealed class MissionResultData
     public int DifficultyTier { get; set; }
 
     public int MaterialTarget { get; set; }
+    public int Scrap { get; set; }
 
     public int TotalCollected { get; set; }
 

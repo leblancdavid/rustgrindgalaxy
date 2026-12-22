@@ -11,4 +11,8 @@ public sealed class GameData
     public int FailedMissionCount { get; set; }
 
     public int ProbeLaunchCount { get; set; }
+
+    public int Scrap { get; set; }
+    public int HullLevel { get; set; }
+    public int OllieLevel { get; set; }
 }

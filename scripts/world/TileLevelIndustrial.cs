@@ -1,209 +1,88 @@
 using Godot;
 using System.Collections.Generic;
-using System.Linq;
 
 public partial class TileLevelIndustrial : MissionLevel
 {
-    private const string PickupScenePath = "res://scenes/world/MineralPickup.tscn";
-    private const string ShockHazardScenePath = "res://scenes/world/ShockHazard.tscn";
+    public TileLevelGenerator TileGenerator => GetNode<TileLevelGenerator>("TileGenerator");
+    private string _template = "";
 
-    private const float FogHalfHeight = 600f;
+    public override ExtractionZone GetExtractionZone() => GetNode<ExtractionZone>("ExtractionZone");
 
-    private ColorRect _backdrop = null!;
-    private ColorRect _upperWall = null!;
-    private ColorRect _midStripe = null!;
-    private TileLevelGenerator _tileGenerator = null!;
-    private Sprite2D _fogSprite = null!;
-    private ColorRect _darknessRect = null!;
-
-    public TileLevelGenerator TileGenerator => _tileGenerator;
-    private Node2D _spawnedActors = null!;
-    private EnemySpawner _enemySpawner = null!;
-    private PackedScene _pickupScene = null!;
-    private PackedScene _shockHazardScene = null!;
-    private readonly List<GrindRail> _rails = new();
-    private readonly List<Marker2D> _pickupSpawnMarkers = new();
-    private readonly List<Marker2D> _hazardSpawnMarkers = new();
-
-    public override void _Ready()
+    public override List<PropTemplate> GetPropPalette() => _template switch
     {
-        _backdrop = GetNode<ColorRect>("Backdrop");
-        _upperWall = GetNode<ColorRect>("UpperWall");
-        _midStripe = GetNode<ColorRect>("MidStripe");
-        _tileGenerator = GetNode<TileLevelGenerator>("TileGenerator");
-        _spawnedActors = GetNode<Node2D>("SpawnedActors");
-        _enemySpawner = new EnemySpawner();
-        AddChild(_enemySpawner);
-        _enemySpawner.Initialize(_tileGenerator, _spawnedActors);
-        _pickupScene = GD.Load<PackedScene>(PickupScenePath);
-        _shockHazardScene = GD.Load<PackedScene>(ShockHazardScenePath);
-    }
-
-    public override void _Process(double delta)
-    {
-        _tileGenerator.UpdateStreaming();
-        RefreshTileCaches();
-
-        var player = GetTree().Root.GetNodeOrNull<PlayerController>("World/Player");
-        if (player != null)
-        {
-            var camera = player.GetNodeOrNull<Camera2D>("Camera2D");
-            if (camera != null)
-                _fogSprite.Position = new Vector2(camera.GlobalPosition.X - 1500, 20);
-
-            var midY = 20 + FogHalfHeight;
-            var depth = Mathf.Clamp((player.GlobalPosition.Y - midY) / FogHalfHeight, 0f, 1f);
-            _darknessRect.Modulate = new Color(0, 0, 0, depth * 0.35f);
-
-            // Parallax background layers based on player horizontal position
-            var playerX = player.GlobalPosition.X;
-            var layer0Speed = 0.1f; // sky - almost stationary
-            var layer1Speed = 0.4f; // distant industrial
-            var layer2Speed = 0.8f; // warehouses - closer
-
-            var layer0Pos = new Vector2(playerX * layer0Speed, 20);
-            var layer1Pos = new Vector2(playerX * layer1Speed, 20);
-            var layer2Pos = new Vector2(playerX * layer2Speed, 20);
-
-            GetNode<ColorRect>("Layer0_Sky").GlobalPosition = layer0Pos;
-            GetNode<ColorRect>("Layer1_Industrial").GlobalPosition = layer1Pos;
-            GetNode<ColorRect>("Layer2_Warehouses").GlobalPosition = layer2Pos;
-        }
-    }
-
-    public override ExtractionZone GetExtractionZone()
-    {
-        return GetNode<ExtractionZone>("ExtractionZone");
-    }
+        "surface_01" => PropPalettes.Surface,
+        "derelict_01" => PropPalettes.Derelict,
+        _ => PropPalettes.Industrial
+    };
 
     public override void ApplyMission(MissionRunData mission)
     {
+        _template = mission.LevelTemplateId;
+        var generator = TileGenerator;
+        var player = GetNode<PlayerController>("../../Player");
         var palette = LevelColorPalette.FromMinerals(mission.PrimaryMineral, mission.SecondaryMineral);
+        // Finish the small route before placing encounters, objectives and the gate.
+        generator.MinLevelTiles = 3 + mission.DifficultyTier / 2;
+        generator.TilesAheadOfPlayer = generator.MinLevelTiles - 1;
+        generator.Initialize(player, this, mission.RunSeed ^ 0x51F15EED, palette);
+        generator.SetExtractionZone(GetExtractionZone());
+        generator.BuildInitial();
 
-        var rng = new RandomNumberGenerator { Seed = (ulong)(mission.RunSeed ^ 0x51F15EED) };
-        var darkenBg = rng.Randf() < 0.5f;
-        var bgDim = darkenBg ? 0.65f : 1.0f;
-        var fgPalette = darkenBg ? palette : palette.WithBrightness(0.85f);
-
-        ApplyPalette(palette, bgDim);
-
-        var player = GetTree().Root.GetNodeOrNull<PlayerController>("World/Player");
-        _tileGenerator.Initialize(player!, this, mission.RunSeed ^ 0x51F15EED, fgPalette);
-        _tileGenerator.SetExtractionZone(GetExtractionZone());
-        _tileGenerator.BuildInitial();
-
-        RefreshTileCaches();
-        ApplyModifiers(mission);
-        SpawnMissionContent(mission);
-    }
-
-    private void RefreshTileCaches()
-    {
-        _tileGenerator.CollectRails(_rails);
-        _enemySpawner.RefreshMarkers();
-        _tileGenerator.CollectSpawnMarkers("SpawnMarkers/PickupMarkers", _pickupSpawnMarkers);
-        _tileGenerator.CollectSpawnMarkers("SpawnMarkers/Hazards", _hazardSpawnMarkers);
-    }
-
-    private void ApplyPalette(LevelColorPalette palette, float bgDim = 1.0f)
-    {
-        _backdrop.Color = palette.PrimaryDark * bgDim;
-        _backdrop.Color = new Color(_backdrop.Color.R, _backdrop.Color.G, _backdrop.Color.B, 1.0f);
-        _upperWall.Color = new Color(palette.PrimaryMedium.R * bgDim, palette.PrimaryMedium.G * bgDim, palette.PrimaryMedium.B * bgDim, 1f);
-        _midStripe.Color = new Color(palette.PrimaryLight.R * bgDim, palette.PrimaryLight.G * bgDim, palette.PrimaryLight.B * bgDim, 0.35f);
-
-        _fogSprite = MistFog.CreateDoubleFog(palette, bgDim, FogHalfHeight);
-        AddChild(_fogSprite);
-        MoveChild(_fogSprite, 3);
-        _fogSprite.Position = new Vector2(-1500, 20);
-
-        var (darkLayer, darkRect) = MistFog.CreateDarknessOverlay();
-        AddChild(darkLayer);
-        _darknessRect = darkRect;
-    }
-
-    private void ApplyModifiers(MissionRunData mission)
-    {
-        var lowVisibility = mission.Modifiers.Contains(MissionModifierType.LowVisibility);
-        var signalInterference = mission.Modifiers.Contains(MissionModifierType.SignalInterference);
-        var unstableRails = mission.Modifiers.Contains(MissionModifierType.UnstableRails);
-
-        _backdrop.Modulate = lowVisibility ? new Color(0.65f, 0.65f, 0.7f, 1.0f) : Colors.White;
-        _midStripe.Visible = !signalInterference;
-
-        for (var index = 0; index < _rails.Count; index += 1)
-        {
-            var baseSpeed = 150.0f + (index * 12.0f);
-            _rails[index].BaseSpeed = unstableRails ? baseSpeed + 28.0f : baseSpeed;
-        }
-    }
-
-    private void SpawnMissionContent(MissionRunData mission)
-    {
-        _enemySpawner.ClearSpawned();
-        foreach (var child in _spawnedActors.GetChildren())
-        {
-            if (child != _enemySpawner && child is Node2D node && !node.IsQueuedForDeletion())
-                node.QueueFree();
-        }
-
-        RefreshTileCaches();
         var rng = new RandomNumberGenerator { Seed = (ulong)mission.RunSeed };
-        _enemySpawner.SpawnAll(rng, mission.EnemyDensity);
-        SpawnPickups(rng, mission.PickupDensity, mission.PrimaryMineral, mission.SecondaryMineral);
-        SpawnHazards(rng, mission.HazardDensity, mission.PaletteKey);
-    }
-
-    private void SpawnPickups(RandomNumberGenerator rng, float pickupDensity, MineralType primaryMineral, MineralType secondaryMineral)
-    {
-        var pickupCount = Mathf.Clamp(Mathf.RoundToInt(_pickupSpawnMarkers.Count * pickupDensity), 1, _pickupSpawnMarkers.Count);
-        var minerals = new[]
+        var pickup = GD.Load<PackedScene>("res://scenes/world/MineralPickup.tscn");
+        var hazard = GD.Load<PackedScene>("res://scenes/world/ShockHazard.tscn");
+        var raider = GD.Load<PackedScene>("res://scenes/enemies/Raider.tscn");
+        var drone = GD.Load<PackedScene>("res://scenes/enemies/Drone.tscn");
+        var actors = GetNode<Node2D>("SpawnedActors");
+        var count = 0;
+        foreach (var tile in generator.ActiveTiles)
         {
-            primaryMineral,
-            secondaryMineral,
-            primaryMineral,
-            secondaryMineral,
-            primaryMineral,
-        };
+            foreach (var child in tile.GetChildren())
+                if (child is LootProp loot)
+                    loot.SetMinerals(mission.PrimaryMineral, mission.SecondaryMineral);
 
-        var chosenMarkers = PickMarkers(_pickupSpawnMarkers, pickupCount, rng);
-        for (var index = 0; index < chosenMarkers.Count; index += 1)
-        {
-            var pickup = _pickupScene.Instantiate<MineralPickup>();
-            _spawnedActors.AddChild(pickup);
-            pickup.GlobalPosition = chosenMarkers[index].GlobalPosition;
-            pickup.SetMineral(minerals[index % minerals.Length]);
-            if (index == chosenMarkers.Count - 1 && chosenMarkers.Count > 2)
+            // The two flat caps alone supply at least eight reachable minerals.
+            foreach (var x in new[] { 240f, 480f, 780f, 1040f })
             {
-                pickup.Amount = 2;
+                var y = tile.GetGroundYAt(x);
+                if (y == -1) continue;
+                var item = pickup.Instantiate<MineralPickup>();
+                item.Position = tile.Position + new Vector2(x, y - 14);
+                actors.AddChild(item);
+                item.SetMineral(count++ % 2 == 0 ? mission.PrimaryMineral : mission.SecondaryMineral);
+            }
+
+            var floor = tile.GetGroundYAt(950);
+            if (floor != -1 && (tile == generator.ActiveTiles[0] || rng.Randf() < mission.EnemyDensity * 0.65f))
+            {
+                var guard = raider.Instantiate<RaiderEnemy>();
+                guard.Position = tile.Position + new Vector2(950, floor);
+                guard.DetectionRange = 0.5f;
+                actors.AddChild(guard);
+            }
+            var scout = drone.Instantiate<DroneEnemy>();
+            var ground = tile.GetGroundYAt(600);
+            scout.Position = tile.Position + new Vector2(600, (ground == -1 ? tile.LeftGroundY : ground) - 100);
+            scout.DetectionRange = 0.5f;
+            actors.AddChild(scout);
+
+            var trapY = tile.GetGroundYAt(340);
+            if (trapY != -1 && tile != generator.ActiveTiles[0] && rng.Randf() < mission.HazardDensity)
+            {
+                var trap = hazard.Instantiate<ShockHazard>();
+                trap.Position = tile.Position + new Vector2(340, trapY - 8);
+                actors.AddChild(trap);
+                trap.SetTheme(mission.PaletteKey);
             }
         }
     }
 
-    private void SpawnHazards(RandomNumberGenerator rng, float hazardDensity, string paletteKey)
+    public float FallLimit(Vector2 position, float distance)
     {
-        var hazardCount = Mathf.Clamp(Mathf.RoundToInt(_hazardSpawnMarkers.Count * hazardDensity), 0, _hazardSpawnMarkers.Count);
-        foreach (var marker in PickMarkers(_hazardSpawnMarkers, hazardCount, rng))
-        {
-            var hazard = _shockHazardScene.Instantiate<ShockHazard>();
-            _spawnedActors.AddChild(hazard);
-            hazard.GlobalPosition = marker.GlobalPosition;
-            hazard.SetTheme(paletteKey);
-        }
-    }
+        foreach (var tile in TileGenerator.ActiveTiles)
+            if (position.X >= tile.GetTileLeftX() && position.X < tile.GetTileRightX())
+                return tile.Position.Y + Mathf.Max(tile.LeftGroundY, tile.RightGroundY) + distance;
 
-    private static List<Marker2D> PickMarkers(List<Marker2D> markers, int count, RandomNumberGenerator rng)
-    {
-        var shuffled = markers
-            .OrderBy(_ => rng.Randi())
-            .ToList();
-
-        if (count < shuffled.Count)
-        {
-            shuffled.RemoveRange(count, shuffled.Count - count);
-        }
-
-        shuffled.Sort((left, right) => left.GlobalPosition.X.CompareTo(right.GlobalPosition.X));
-        return shuffled;
+        return position.X < 0 ? distance : GetExtractionZone().Position.Y + distance;
     }
 }

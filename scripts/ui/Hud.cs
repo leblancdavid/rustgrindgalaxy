@@ -63,6 +63,11 @@ public partial class Hud : CanvasLayer
         _respawnMessageTimeRemaining = RespawnMessageDuration;
     }
 
+    public void ShowPausePrompt()
+    {
+        _messageLabel.Text = "Paused  •  Esc: resume    Space: abandon and lose cargo";
+    }
+
     public void UpdatePlayerState(PlayerController player)
     {
         var world = GetParentOrNull<World>();
@@ -71,6 +76,11 @@ public partial class Hud : CanvasLayer
         var themeLabel = world?.GetMissionThemeLabel() ?? "Industrial";
         _missionLabel.Text = $"{missionTitle}\n{themeLabel}  T{world?.GetMissionDifficulty() ?? 1}";
         _statusLabel.Text = state;
+        if (world != null)
+        {
+            _tileLabel.Visible = player.IsGrinding || player.JumpCharge > 0;
+            _tileLabel.Text = player.IsGrinding ? "Balance with ← →" : $"Jump {player.JumpCharge:P0}";
+        }
 
         if (player.TrickStartSequence != _lastSeenTrickSequence && string.IsNullOrWhiteSpace(player.LastStartedTrickName) == false)
         {
@@ -94,7 +104,7 @@ public partial class Hud : CanvasLayer
         _messageLabel.Text = string.Empty;
 
         _materialsLabel.Text = world != null
-            ? $"Mat {world.GetTotalCollectedMinerals()} / {materialTarget}"
+            ? $"Minerals {world.GetTotalCollectedMinerals()} / {materialTarget}    Scrap {world.ScrapCollected}"
             : "Materials: 0";
 
         if (world != null && world.IsMissionComplete())
@@ -118,8 +128,8 @@ public partial class Hud : CanvasLayer
         var invuln = player.InvulnerabilityTimeRemaining > 0.0f ? " *" : string.Empty;
         _healthLabel.Text = $"HP {player.CurrentHealth}/{player.MaxHealth}{invuln}";
         _messageLabel.Text = world != null && world.CanExtract()
-            ? "Extract Ready"
-            : "Collect";
+            ? $"Gate {(world.ExtractionZone.Position.X >= player.Position.X ? "→" : "←")} {Mathf.RoundToInt(Mathf.Abs(world.ExtractionZone.Position.X - player.Position.X) / 32)} m"
+            : "Collect crystals  •  Grind or trick to strike";
 
         if (_respawnMessageTimeRemaining > 0.0f)
         {

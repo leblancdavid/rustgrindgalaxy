@@ -2,7 +2,9 @@
 
 ## High Concept
 
-Rust Grind Galaxy is a 2D platform action RPG where the player is a robot fugitive escaping a hostile galactic corporation. The game mixes fast traversal, movement-driven combat, mission-based progression, and gear upgrades built from scavenged materials.
+Rust Grind Galaxy is a side-scrolling action RPG with 3D graphics where the player is a robot fugitive escaping a hostile galactic corporation. The game mixes fast traversal, movement-driven combat, mission-based progression, and gear upgrades built from scavenged materials.
+
+This document describes the long-term design. See [Gameplay review](GAMEPLAY_REVIEW.md) for the playable loop and current controls.
 
 The player moves through planets and space stations using an integrated skate-like movement system. Movement abilities are not separate from combat. Ollies, grinds, flips, grabs, and special tricks are the main tools for traversing levels, surviving hostile encounters, and building momentum.
 

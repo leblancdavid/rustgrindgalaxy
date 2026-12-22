@@ -43,6 +43,16 @@ public sealed class ModuleGenerator
             Generate(ModuleType.Grab, rarity));
     }
 
+    public static PlayerLoadout CreateStarterLoadout(int ollieLevel)
+    {
+        var generator = new ModuleGenerator(new RandomNumberGenerator { Seed = 42 });
+        var launch = ModulePropertyCatalog.GetDefinition(ModuleType.Ollie, MineralType.Azure, ModuleVariantType.Utility);
+        var ollie = new ModuleInstance("starter-ollie", ModuleType.Ollie, ModuleRarity.Common,
+            new[] { new RolledModuleProperty(launch.Id, ollieLevel * 0.5f) }, "Ollie");
+        return new PlayerLoadout(ollie, generator.Generate(ModuleType.Grind, ModuleRarity.Rare),
+            generator.Generate(ModuleType.Flip, ModuleRarity.Rare), generator.Generate(ModuleType.Grab, ModuleRarity.Rare));
+    }
+
     public ModuleInstance Generate(ModuleType moduleType, ModuleRarity rarity)
     {
         var properties = rarity == ModuleRarity.Unique

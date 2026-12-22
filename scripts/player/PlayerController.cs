@@ -216,6 +216,16 @@ public partial class PlayerController : CharacterBody2D
 	public bool IsNearRail => _nearbyRail != null;
 
 	public bool IsGrinding => _activeRail != null;
+	public bool CanStrike => !IsDead && (IsGrinding || _activeTrick != TrickKind.None);
+	public Vector2 BoardFlipAngles => new(_trickAngleX, _trickAngleY);
+	public float GrindBalance => _balanceValue / Mathf.Max(BalanceMaxOffset, 0.01f);
+	public float JumpCharge => _jumpChargeTime / Mathf.Max(MaxJumpHoldTime, 0.01f);
+
+	public void ApplyHullUpgrade(int bonus)
+	{
+		MaxHealth += bonus;
+		CurrentHealth = MaxHealth;
+	}
 
 	public bool IsDead => CurrentHealth <= 0;
 

@@ -46,11 +46,11 @@ public partial class MissionResults : Control
 			$"{result.ThemeLabel} | T{result.DifficultyTier} | Hazard {GetHazardPressureText(result)}";
 
 		_detailsLabel.Text = result.Succeeded
-			? $"Recovered: {result.SummaryText}\nMods: {result.ModifierSummary}"
+			? $"Recovered: {result.SummaryText} + {result.Scrap} scrap\nMods: {result.ModifierSummary}"
 			: $"Run lost\nMods: {result.ModifierSummary}";
 
 		_totalsLabel.Text =
-			$"Stored: {_gameState.GetTotalRecoveredMinerals()}\n" +
+			$"Stored: {_gameState.GetTotalRecoveredMinerals()} minerals / {_gameState.Data.Scrap} scrap\n" +
 			"Jump to return";
 	}
 

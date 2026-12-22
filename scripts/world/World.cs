@@ -5,8 +5,6 @@ using System.Linq;
 public partial class World : Node2D
 {
     private const string IndustrialLevelScenePath = "res://scenes/world/levels/TileLevelIndustrial.tscn";
-    private const string DerelictLevelScenePath = "res://scenes/world/levels/LevelDerelict01.tscn";
-    private const string SurfaceLevelScenePath = "res://scenes/world/levels/LevelSurface01.tscn";
 
     [Export] public PackedScene? ReturnScene;
     [Export] public float RestartDelaySeconds = 0.75f;
@@ -19,9 +17,7 @@ public partial class World : Node2D
 
     public ExtractionZone ExtractionZone { get; private set; } = null!;
 
-    public MissionLevel ActiveLevel { get; private set; } = null!;
-
-    public PlayerLoadout DebugLoadout { get; private set; } = null!;
+    public TileLevelIndustrial ActiveLevel { get; private set; } = null!;
 
     public Dictionary<MineralType, int> CollectedMinerals { get; } = new();
 
@@ -32,6 +28,7 @@ public partial class World : Node2D
     private bool _restartReady;
 
     private bool _missionComplete;
+    private bool _abortPending;
 
     private Vector2 _respawnPosition;
 
@@ -41,16 +38,17 @@ public partial class World : Node2D
         _mission = _gameState.ActiveMission ?? MissionRunData.CreateFallback();
         Player = GetNode<PlayerController>("Player");
         HudLayer = GetNode<Hud>("Hud");
-        ActiveLevel = InstantiateMissionLevel(_mission.LevelTemplateId);
+        ActiveLevel = GD.Load<PackedScene>(IndustrialLevelScenePath).Instantiate<TileLevelIndustrial>();
+        GetNode("LevelRoot").AddChild(ActiveLevel);
         ExtractionZone = ActiveLevel.GetExtractionZone();
         _respawnPosition = Player.GlobalPosition;
 
-        var generator = new ModuleGenerator();
-        DebugLoadout = generator.GenerateDebugLoadout(ModuleRarity.Rare);
-        Player.SetLoadout(DebugLoadout);
+        Player.SetLoadout(ModuleGenerator.CreateStarterLoadout(_gameState.Data.OllieLevel));
+        Player.ApplyHullUpgrade(_gameState.Data.HullLevel);
         Player.GravityScale = _mission.GravityScale;
         MissionMaterialTarget = _mission.MaterialTarget;
         ApplyMissionModifiers();
+        _mission.MaterialTarget = MissionMaterialTarget;
         ActiveLevel.ApplyMission(_mission);
 
         foreach (var mineral in System.Enum.GetValues<MineralType>())
@@ -58,20 +56,30 @@ public partial class World : Node2D
             CollectedMinerals[mineral] = 0;
         }
 
-        GD.Print("Generated debug module loadout:");
-        foreach (var module in DebugLoadout.GetAllModules())
-        {
-            GD.Print($" - {module.GetDebugSummary()}");
-        }
-
         UpdateExtractionState();
+        Modulate = new Color(1, 1, 1, 0);
+        var view = new MissionView3D();
+        AddChild(view);
+        view.Initialize(this, _mission);
     }
 
     public override void _Process(double delta)
     {
         HudLayer.UpdatePlayerState(Player);
 
-        if (!Player.IsDead && !_missionComplete && Player.GlobalPosition.Y > FallRespawnThreshold)
+        if (!Player.IsDead && !_missionComplete && Input.IsActionJustPressed("ui_cancel"))
+        {
+            _abortPending = !_abortPending;
+            SetSimulationEnabled(!_abortPending);
+        }
+        if (_abortPending)
+        {
+            HudLayer.ShowPausePrompt();
+            if (Input.IsActionJustPressed("ui_accept")) ReturnToTerminal(false);
+            return;
+        }
+
+        if (!Player.IsDead && !_missionComplete && Player.GlobalPosition.Y > ActiveLevel.FallLimit(Player.Position, FallRespawnThreshold))
         {
             RespawnAtLastTile();
             return;
@@ -131,12 +139,14 @@ public partial class World : Node2D
 
     public void CollectMineral(MineralType mineral, int amount)
     {
+        if (_missionComplete || Player.IsDead) return;
         CollectedMinerals[mineral] = CollectedMinerals.GetValueOrDefault(mineral) + amount;
         UpdateExtractionState();
     }
 
     public void CollectScrap(int amount)
     {
+        if (_missionComplete || Player.IsDead) return;
         ScrapCollected += amount;
     }
 
@@ -163,6 +173,15 @@ public partial class World : Node2D
         }
 
         _missionComplete = true;
+        _gameState.CompleteActiveMission(CollectedMinerals, ScrapCollected);
+        Callable.From(() => SetSimulationEnabled(false)).CallDeferred();
+    }
+
+    private void SetSimulationEnabled(bool enabled)
+    {
+        var mode = enabled ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
+        Player.ProcessMode = mode;
+        ActiveLevel.ProcessMode = mode;
     }
 
     public string GetMissionTitle()
@@ -202,38 +221,16 @@ public partial class World : Node2D
                 case MissionModifierType.SignalInterference:
                     RestartDelaySeconds = 1.0f;
                     break;
+                case MissionModifierType.UnstableRails:
+                    Player.BalanceNoiseMagnitude *= 1.3f;
+                    break;
             }
         }
     }
 
-    private MissionLevel InstantiateMissionLevel(string levelTemplateId)
-    {
-        var levelRoot = GetNode<Node2D>("LevelRoot");
-        foreach (var child in levelRoot.GetChildren())
-        {
-            child.QueueFree();
-        }
-
-        var scenePath = levelTemplateId switch
-        {
-            "derelict_01" => DerelictLevelScenePath,
-            "surface_01" => SurfaceLevelScenePath,
-            _ => IndustrialLevelScenePath,
-        };
-
-        var packedScene = GD.Load<PackedScene>(scenePath);
-        var level = packedScene.Instantiate<MissionLevel>();
-        levelRoot.AddChild(level);
-        return level;
-    }
-
     private void ReturnToTerminal(bool missionSucceeded)
     {
-        if (missionSucceeded)
-        {
-            _gameState.CompleteActiveMission(CollectedMinerals);
-        }
-        else
+        if (!missionSucceeded)
         {
             _gameState.FailActiveMission();
         }

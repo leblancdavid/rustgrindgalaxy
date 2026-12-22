@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://liah0ixabwvd" path="res://scripts/player/PlayerController.cs" id="1"]
 [ext_resource type="Script" uid="uid://xgxn58u3e44c" path="res://scripts/world/Shadow.cs" id="2"]
-[ext_resource type="Texture2D" uid="uid://c1player_east" path="res://assets/characters/player/player_east.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/characters/player/player_east.png" id="3"]
 [ext_resource type="Texture2D" uid="uid://c2hoverboard" path="res://assets/hoverboards/player/hoverboard_snowboard.png" id="4"]
 [ext_resource type="Texture2D" uid="uid://b5mg1cring01a" path="res://assets/characters/player/beam_ring.png" id="5"]
 

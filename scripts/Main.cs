@@ -4,8 +4,6 @@ public partial class Main : Node
 {
     public override void _Ready()
     {
-        var procGenTestScene = GD.Load<PackedScene>("res://scenes/world/ProcGenTest.tscn");
-        var procGenTest = procGenTestScene.Instantiate();
-        AddChild(procGenTest);
+        Callable.From(() => GetTree().ChangeSceneToFile("res://scenes/game/MissionTerminal.tscn")).CallDeferred();
     }
 }

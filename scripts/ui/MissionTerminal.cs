@@ -11,6 +11,8 @@ public partial class MissionTerminal : Control
     private Label _detailLabel = null!;
     private Label _statusLabel = null!;
     private Button _launchButton = null!;
+    private Button _hull = null!;
+    private Button _ollie = null!;
     private readonly List<string> _discoveryIds = new();
 
     public override void _Ready()
@@ -27,14 +29,19 @@ public partial class MissionTerminal : Control
         GetNode<Button>($"{ContentRoot}/ProbeButtons/DeepScanButton").Pressed += () => LaunchProbe(ProbeTier.DeepScan);
         _catalogList.ItemSelected += OnCatalogItemSelected;
         _launchButton.Pressed += OnLaunchPressed;
+        _hull = GetNode<Button>($"{ContentRoot}/Actions/Upgrade");
+        _ollie = GetNode<Button>($"{ContentRoot}/Actions/Ollie");
+        _hull.Pressed += () => Purchase(GameState.Upgrade.Hull);
+        _ollie.Pressed += () => Purchase(GameState.Upgrade.Ollie);
 
         RefreshCatalog();
+        GetNode<Button>($"{ContentRoot}/ProbeButtons/BasicButton").GrabFocus();
     }
 
     private void LaunchProbe(ProbeTier probeTier)
     {
         var discovery = _gameState.GenerateDiscovery(probeTier);
-        _statusLabel.Text = $"Probe returned: {discovery.DisplayName}";
+        _statusLabel.Text = "Grind or trick through enemies. Ride through the green gate to bank cargo.";
         RefreshCatalog(discovery.Id);
     }
 
@@ -50,9 +57,7 @@ public partial class MissionTerminal : Control
             _discoveryIds.Add(discovery.Id);
         }
 
-        _summaryLabel.Text =
-            $"Stored: {_gameState.GetTotalRecoveredMinerals()}  Catalog: {_discoveryIds.Count}\n" +
-            $"Runs: {_gameState.Data.CompletedMissionCount} clear / {_gameState.Data.FailedMissionCount} fail";
+        RefreshStorage();
 
         if (_discoveryIds.Count == 0)
         {
@@ -72,7 +77,29 @@ public partial class MissionTerminal : Control
         }
 
         _catalogList.Select(selectedIndex);
+        _catalogList.EnsureCurrentIsVisible();
         ShowDiscoveryDetails(selectedIndex);
+    }
+
+    private void Purchase(GameState.Upgrade upgrade)
+    {
+        _gameState.Purchase(upgrade);
+        RefreshStorage();
+        _statusLabel.Text = $"{upgrade} upgraded to level {_gameState.Level(upgrade)}.";
+    }
+
+    private void RefreshStorage()
+    {
+        var data = _gameState.Data;
+        _summaryLabel.Text = $"{_gameState.GetTotalRecoveredMinerals()} minerals  /  {data.Scrap} scrap  /  Hull {data.HullLevel}  /  Ollie {data.OllieLevel}  /  {data.CompletedMissionCount} clear  /  {data.FailedMissionCount} lost";
+        SetUpgrade(_hull, GameState.Upgrade.Hull, "+1 HP");
+        SetUpgrade(_ollie, GameState.Upgrade.Ollie, "Higher ollie");
+    }
+
+    private void SetUpgrade(Button button, GameState.Upgrade upgrade, string label)
+    {
+        button.Disabled = !_gameState.CanUpgrade(upgrade);
+        button.Text = _gameState.Level(upgrade) >= GameState.MaxLevel ? $"{upgrade} maxed" : $"{label}  /  {_gameState.Cost(upgrade)} salvage";
     }
 
     private void OnCatalogItemSelected(long index)

@@ -13,7 +13,7 @@ This slice should validate feel and structure, not full content scale.
 
 ## Slice Definition
 
-The first vertical slice is one handcrafted industrial mission with:
+The [playable slice](GAMEPLAY_REVIEW.md) assembles a short route from handcrafted industrial tiles with:
 
 - one playable robot character
 - one industrial level built around traversal lines

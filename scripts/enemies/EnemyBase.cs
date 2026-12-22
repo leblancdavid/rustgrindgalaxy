@@ -433,6 +433,12 @@ public abstract partial class EnemyBase : CharacterBody2D
             return;
         if (body is PlayerController player)
         {
+            if (player.CanStrike)
+            {
+                // Enemy death adds effects to the tree; finish the physics callback first.
+                Callable.From(() => TakeDamage(2, player)).CallDeferred();
+                return;
+            }
             player.TakeDamage(ContactDamage);
         }
     }
