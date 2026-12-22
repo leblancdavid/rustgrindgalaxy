@@ -31,6 +31,12 @@ public static class RailChainGeometry
         for (var i = 0; i < jointCount; i++)
         {
             var rightIndex = startSegment + i;
+            if (rightIndex == segments.Length)
+            {
+                var last = segments[^1];
+                joints[i] = new Vector2(last.EndX, last.EndY) + UpNormal(last) * clearance;
+                continue;
+            }
             if (rightIndex == 0)
             {
                 joints[i] = new Vector2(segments[0].StartX, segments[0].StartY) + UpNormal(segments[0]) * clearance;

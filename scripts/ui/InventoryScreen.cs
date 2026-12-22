@@ -20,6 +20,8 @@ public partial class InventoryScreen : ColorRect
     private Action _close;
     private TrickWorkshop _bench;
     private Button _chosen;
+    private PlayerController _player;
+    private CharacterSheet _sheet;
 
     private T Place<T>(T node, int x, int y, int w, int h) where T : Control
     {
@@ -29,11 +31,12 @@ public partial class InventoryScreen : ColorRect
         return node;
     }
 
-    public void Open(GameState state, PlayerLoadout current, Action close)
+    public void Open(GameState state, PlayerController current, Action close, bool stats = false)
     {
         _state = state;
         _mission = current != null;
-        _loadout = current ?? state.Loadout();
+        _player = current;
+        _loadout = current?.Loadout ?? state.Loadout();
         _close = close;
         Color = new("090d16");
         Theme = new Theme { DefaultFontSize = 11 };
@@ -42,7 +45,8 @@ public partial class InventoryScreen : ColorRect
         _page.SetAnchorsAndOffsetsPreset(LayoutPreset.Center, LayoutPresetMode.KeepSize);
         Place(new Label { Text = "EQUIPPED", Modulate = Gold }, 12, 9, 140, 19);
         Place(new Label { Text = "INVENTORY   /   ALL ITEMS", Modulate = Gold }, 174, 9, 190, 19);
-        Place(new Label { Text = _mission ? "INSPECT   /   PAUSED" : "ITEM DETAILS", Modulate = Gold }, 374, 9, 180, 19);
+        Place(new Label { Text = _mission ? "PAUSED" : "DETAILS", Modulate = Gold }, 374, 9, 74, 19);
+        Place(new Button { Text = "Stats  [C]", Name = "Stats" }, 464, 5, 84, 24).Pressed += ShowStats;
         Place(new Button { Text = "Back  [I]", Name = "Back" }, 554, 5, 74, 24).Pressed += Close;
         Place(_slots, 12, 36, 151, 276);
         var bag = Place(new ScrollContainer { FollowFocus = true, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled },174,36,190,276);
@@ -64,6 +68,23 @@ public partial class InventoryScreen : ColorRect
         Place(_work, 540, 320, 88, 28);
         _work.Pressed += Workshop;
         Populate(Slot(_loadout, 2).InstanceId);
+        if (stats) ShowStats();
+    }
+
+    private void ShowStats()
+    {
+        _page.Hide();
+        _sheet = new CharacterSheet { Name = "CharacterSheet" };
+        AddChild(_sheet);
+        _sheet.Open(_player, _loadout, _state.Data, ShowItems, Close);
+    }
+
+    private void ShowItems()
+    {
+        _sheet.QueueFree();
+        _sheet = null;
+        _page.Show();
+        _chosen.GrabFocus();
     }
 
     private void Close()
@@ -75,9 +96,11 @@ public partial class InventoryScreen : ColorRect
 
     public override void _Input(InputEvent e)
     {
-        if (e is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.I or Key.Escape }) return;
+        if (e is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.I or Key.C or Key.Escape } key) return;
         GetViewport().SetInputAsHandled();
         if (_bench != null) ReturnFromWorkshop();
+        else if (_sheet != null && key.Keycode == Key.I) ShowItems();
+        else if (_sheet == null && key.Keycode == Key.C) ShowStats();
         else Close();
     }
 

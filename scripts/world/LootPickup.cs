@@ -80,7 +80,8 @@ public partial class LootPickup : Area2D
 		{
 			case State.Launch:
 				_velocity.Y += FallGravity * dt;
-				if (_timer >= LaunchDuration / (1 + _player.SalvagePower))
+				if (_timer >= LaunchDuration || _player.SalvagePower > 0 &&
+                    _player.GlobalPosition.DistanceTo(GlobalPosition) <= _player.AttractionRadius)
 				{
 					_state = State.Magnetize;
 					Monitoring = true;

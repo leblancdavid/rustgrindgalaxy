@@ -20,7 +20,7 @@ public partial class PlayerController : CharacterBody2D
 
 	private float GetLandingToleranceRadians()
 	{
-		return Mathf.DegToRad(Mathf.Max(0.0f, LandingToleranceDegrees * (1 + Stats["landing_tolerance"]) + (IsGrinding ? 0 : LandingBonus)));
+		return Mathf.DegToRad(Mathf.Max(0.0f, LandingDegrees + (IsGrinding ? 0 : LandingBonus)));
 	}
 
 	private bool IsWithinGrindEntryTolerance(float surfaceAngle)

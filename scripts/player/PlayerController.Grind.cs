@@ -118,6 +118,7 @@ public partial class PlayerController : CharacterBody2D
 		if (newGrind && _railSpeed < MaxRailSpeed)
 			_railSpeed = Mathf.Min(MaxRailSpeed, _railSpeed + _resolvedEffects.RailSpeedBonus);
 		_railSpeed *= _grindDirection;
+		_railSpeed = RestoreMomentum(_railSpeed);
 		var boardRotation = GetRailBoardAngle(rail);
 		var boardOffset = _boardContact.Position.Rotated(boardRotation);
 		GlobalPosition = rail.GetPointAtProgress(_railProgress) - boardOffset;
@@ -211,13 +212,14 @@ public partial class PlayerController : CharacterBody2D
 			var friction = HasGrindBoost ? RailFriction / _boostAccelMultiplier : RailFriction;
 			_railSpeed = Mathf.MoveToward(_railSpeed, 0.0f, friction * deltaSeconds * FrictionScale);
 			_railSpeed += _balanceValue * BalancePhysicsForce * deltaSeconds;
-			var maxRailSpeed = HasGrindBoost ? MaxRailSpeed * _boostMultiplier : MaxRailSpeed;
-			maxRailSpeed *= 1 + Stats["grind_speed"] + Buff("afterburner");
+			var maxRailSpeed = RailSpeedLimit + MaxRailSpeed * Buff("afterburner");
+			if (HasGrindBoost) maxRailSpeed *= _boostMultiplier;
 			_railSpeed = Mathf.Clamp(_railSpeed, -maxRailSpeed, maxRailSpeed);
 			_railProgress += (_railSpeed * deltaSeconds) / Mathf.Max(rail.Length, 0.001f);
 
 			if (_railProgress <= 0.0f || _railProgress >= 1.0f)
 			{
+				float overshoot = (_railProgress - Mathf.Clamp(_railProgress, 0, 1)) * rail.Length;
 				_railProgress = Mathf.Clamp(_railProgress, 0.0f, 1.0f);
 
 				float transitionDir = Mathf.Sign(_railSpeed);
@@ -226,6 +228,15 @@ public partial class PlayerController : CharacterBody2D
 				if (TryFindConnectingRail(rail, transitionDir, out var nextRail, out var nextProgress))
 				{
 					_grindElapsedTime *= BalanceComboRecovery;
+					if (nextRail == rail.NextRail || nextRail == rail.PrevRail)
+					{
+						// The frame's movement is already integrated. Carry only the distance past the joint.
+						float speed = _railSpeed;
+						EnterRail(nextRail, transitionDir, nextProgress + overshoot / nextRail.Length);
+						_railSpeed = speed;
+						Velocity = velocity = nextRail.Tangent * speed;
+						return;
+					}
 					EnterRail(nextRail, transitionDir, nextProgress);
 					continue;
 				}

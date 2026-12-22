@@ -25,38 +25,39 @@ public partial class PlayerController
                 && center.DistanceSquaredTo(e.GlobalPosition) <= range * range) yield return e;
     }
 
-    private EnemyBase Aim(bool ahead = false, bool wounded = false)
+    private EnemyBase Aim(bool ahead = false, bool wounded = false, System.Func<EnemyBase, bool> eligible = null)
     {
-        var candidates = Nearby(240 * (1 + Stats["target_range"]))
+        var candidates = Nearby(Stats.TargetRange)
+            .Where(e => eligible == null || eligible(e))
             .Where(e => !ahead || (e.GlobalPosition.X - GlobalPosition.X) * GetVisualTravelDirection() > 0)
             .OrderBy(e => wounded ? (float)e.CurrentHealth / e.MaxHealth : e == _lock && Buff("lock") > 0 ? -1 : 0)
             .ThenBy(e => GlobalPosition.DistanceSquaredTo(e.GlobalPosition));
-        foreach (var e in candidates)
-        {
-            using var ray = PhysicsRayQueryParameters2D.Create(GlobalPosition, AimPoint(e), 1);
-            using var result = GetWorld2D().DirectSpaceState.IntersectRay(ray);
-            if (result.Count == 0) return e;
-        }
-        return null;
+        return candidates.FirstOrDefault(VisibleTarget);
     }
 
-    private float ScaleHit(EnemyBase e, float damage, MineralType? mineral, bool periodic)
+    private bool VisibleTarget(EnemyBase enemy)
     {
-        float bonus = Stats["all_damage"];
-        if (mineral.HasValue) bonus += Stats[mineral.Value.ToString().ToLowerInvariant() + "_damage"];
+        using var ray = PhysicsRayQueryParameters2D.Create(GlobalPosition + Vector2.Up * 12, AimPoint(enemy), 1);
+        using var result = GetWorld2D().DirectSpaceState.IntersectRay(ray);
+        return result.Count == 0;
+    }
+
+    private float ScaleHit(EnemyBase e, float damage, float elementalBonus, bool periodic)
+    {
+        float bonus = Stats["all_damage"] + elementalBonus;
         if (periodic) bonus += Stats["damage_over_time"];
         if (e.SlowRemaining > 0) bonus += Stats["chilled_damage"];
         if (e.AcidTicks > 0) bonus += Stats["corroded_damage"];
         if (e.AirTarget) bonus += Stats["air_target_damage"];
         if (e.CurrentHealth < .3f * e.MaxHealth) bonus += Stats["execution_damage"];
-        if (CurrentHealth * 2 < MaxHealth) bonus += Stats["low_life_damage"];
+        if (_life * 2 < _capacity) bonus += Stats["low_life_damage"];
         if (Velocity.Length() > MoveSpeed) bonus += Stats["high_speed_damage"];
         if (Shielded) bonus += Stats["shielded_damage"];
         if (e.Marked > 0) bonus += Stats["marked_damage"];
         if (e.Curse > 0) bonus += e.CurseStrength;
         if (Stats["critical_chance"] > 0 && GD.Randf() < Stats["critical_chance"])
             damage *= 1.5f + Stats["critical_damage"];
-        float extra = e.Judgment * (1 + Stats["lumen_damage"] + Stats["all_damage"]);
+        float extra = e.Judgment * (1 + Stats.DamageBonus(MineralType.Lumen));
         e.Judgment = 0;
         return damage * (1 + bonus) + extra;
     }
@@ -64,7 +65,7 @@ public partial class PlayerController
     private sealed class Zone
     {
         public Vector2 Point;
-        public float Until, Next, Strength;
+        public float Until, Next, Strength, Radius;
         public MineralType Mineral;
     }
     private readonly List<Zone> _zones = new();
@@ -77,7 +78,7 @@ public partial class PlayerController
             if (_clock < z.Next) continue;
             z.Next += .2f;
             bool gravity = z.Mineral == MineralType.Umbra;
-            float radius = gravity ? 72 : 34;
+            float radius = z.Radius;
             foreach (var e in Nearby(radius, z.Point))
             {
                 if (gravity && e.CanProcess()) e.MoveAndCollide((z.Point - e.GlobalPosition).LimitLength(12 * z.Strength));
@@ -115,7 +116,7 @@ public partial class PlayerController
                 {
                     if (a.Id == "shatter" && e.SlowRemaining <= 0) { e.Chill(2 * (1 + Stats["chill_duration"])); continue; }
                     if (a.Id == "frost_nova") e.Chill(2 * (1 + Stats["chill_duration"]));
-                    Hit(e, a.Id == "shatter" ? 2 : a.Id == "void_rupture" ? 2 - (float)CurrentHealth / MaxHealth : 1);
+                    Hit(e, a.Id == "shatter" ? 2 : a.Id == "void_rupture" ? 2 - _life / _capacity : 1);
                     if (a.Id == "shatter") e.Thaw();
                 }
                 return;
@@ -125,7 +126,7 @@ public partial class PlayerController
                     if (_affected.Add(e.GetInstanceId()))
                     {
                         ShowAttack(a.Id, GlobalPosition, AimPoint(e), 32);
-                        Hit(e, a.Id == "void_rupture" ? 2 - (float)CurrentHealth / MaxHealth : 1);
+                        Hit(e, a.Id == "void_rupture" ? 2 - _life / _capacity : 1);
                     }
                 return;
             case "halo_blades" when held:
@@ -141,12 +142,18 @@ public partial class PlayerController
                     return;
                 }
                 float life = held ? .38f : well ? 1 : 2;
-                ShowAttack(a.Id, GlobalPosition, center.Value, well ? 72 : 34, life);
+                float zoneRadius = (well ? 72 : 34) * reach;
+                ShowAttack(a.Id, GlobalPosition, center.Value, zoneRadius, life);
                 _zones.Add(new Zone { Point = center.Value, Mineral = mineral, Strength = p * (held ? .55f : 1),
-                    Until = _clock + life, Next = _clock });
+                    Radius = zoneRadius, Until = _clock + life, Next = _clock });
                 return;
         }
-        var target = Aim(wounded: a.Id == "executioner");
+        var target = a.Id switch
+        {
+            "spore_bloom" when held => Aim(eligible: e => e.Infected <= 0),
+            "judgment_mark" when held => Aim(eligible: e => e.Judgment == 0),
+            _ => Aim(wounded: a.Id == "executioner")
+        };
         if (target == null)
         {
             ShowAttack(a.Id, GlobalPosition, GlobalPosition + Vector2.Right * GetVisualTravelDirection() * 43, miss: true);
@@ -161,10 +168,11 @@ public partial class PlayerController
                 if (direction == Vector2.Zero) direction = Vector2.Right * GetVisualTravelDirection();
                 float length = GlobalPosition.DistanceTo(AimPoint(target));
                 if (!held && a.Id == "flamethrower") { Store("flame", p, .4f); _flameTick = _clock + .15f; }
-                foreach (var e in Nearby(240 * (1 + Stats["target_range"])))
+                foreach (var e in Nearby(Stats.TargetRange))
                 {
                     Vector2 offset = AimPoint(e) - GlobalPosition;
                     if (offset.Dot(direction) < 0 || Mathf.Abs(offset.Cross(direction)) > reach * (narrow ? 14 : 15 + offset.Length() * .38f)) continue;
+                    if (e != target && !VisibleTarget(e)) continue;
                     length = Mathf.Max(length, offset.Dot(direction));
                     Hit(e, held && a.Mode == DuringMode.Continuous ? .5f : a.Id == "flamethrower" ? .5f : 1);
                 }
@@ -179,12 +187,10 @@ public partial class PlayerController
             case "acid_spit": case "spore_bloom":
                 if (a.Id == "spore_bloom")
                 {
-                    if (held) target = Nearby(80).FirstOrDefault(e => e.Infected <= 0);
-                    if (target == null) return;
                     target.Infected = 3;
                 }
                 target.AcidPower = .55f * p;
-                target.Corrode(8);
+                target.Corrode(9, 1f / 3);
                 ShowAttack(a.Id, GlobalPosition, AimPoint(target), life: .36f);
                 Hit(target, .5f);
                 break;
@@ -202,9 +208,7 @@ public partial class PlayerController
                 Hit(target, .6f + Mathf.Min(2, Velocity.Length() / MoveSpeed));
                 break;
             case "judgment_mark":
-                if (held) target = Nearby(240).FirstOrDefault(e => e.Judgment == 0);
-                if (target == null) return;
-                target.Marked = 3 * (1 + Stats["mark_duration"]);
+                target.Marked = Mathf.Max(target.Marked, 3 * (1 + Stats["mark_duration"]));
                 target.Judgment = 3 * p;
                 ShowAttack(a.Id, GlobalPosition, AimPoint(target), life: .48f);
                 break;
@@ -225,7 +229,7 @@ public partial class PlayerController
         {
             case "repair_nanites":
                 if (held) _held["regen"] = Velocity.Length() > 1 ? .03f * p : 0;
-                else if (_repairDelay <= 0) { Store("regen", .04f * p, 2); _repairDelay = 5 * (1 + Stats["cooldown_time"]); }
+                else if (Cooldown(id) <= 0) { Store("regen", .04f * p, 2); StartCooldown(id, 5); }
                 break;
             case "adaptive_shell": case "hardlight_shield":
                 bool hard = id == "hardlight_shield";
@@ -235,21 +239,21 @@ public partial class PlayerController
                     Store("barrier", 1, hard ? 2 : 3);
                 }
                 else if (!hard) Running.Shield = Mathf.Min(capacity * .2f, Running.Shield + capacity * .05f * dt * (1 + Stats["shield_recharge"]));
-                else if (_reactionDelay <= 0) Running.Shield = capacity * .15f;
+                else if (Cooldown(id) <= 0) Running.Shield = capacity * .15f;
                 break;
             case "heat_screen":
-                if (held && _reactionDelay > 0) return;
+                if (held && Cooldown(id) > 0) return;
                 foreach (var node in GetTree().GetNodesInGroup("hostile_bullets"))
                     if (node is BulletProjectile b && !b.IsQueuedForDeletion() && GlobalPosition.DistanceTo(b.GlobalPosition) < (held ? 45 : 80) * p)
                     {
                         b.QueueFree();
-                        if (held) { _reactionDelay = .4f; break; }
+                        if (held) { StartCooldown(id, Running.Item.Active.IntervalSeconds); break; }
                     }
                 break;
             case "cold_snap":
                 foreach (var e in Nearby(80 * p))
-                    if (held) e.Chill(.2f * (1 + Stats["chill_duration"]));
-                    else e.Distract(.6f * p * (1 + Stats["chill_duration"]));
+                    if (held) e.WindupSlow = Mathf.Max(e.WindupSlow, Mathf.Min(.85f, .35f * p));
+                    else if (e is RaiderEnemy) e.Distract(.6f * p * (1 + Stats["chill_duration"]));
                 break;
             case "dread_field":
                 foreach (var e in Nearby(80))
@@ -272,10 +276,7 @@ public partial class PlayerController
                 break;
             case "purge":
                 Consume("shock_slow");
-                _isFailedLandingFalling = false;
-                _failedLandingVisualBlend = 0;
                 if (held) _held[id] = p;
-                else Store(id, p, 1.5f * p);
                 break;
             case "safety_net":
                 if (held) _held[id] = p;
@@ -288,10 +289,10 @@ public partial class PlayerController
         }
     }
 
-    private float Defend(float raw, EnemyBase source, bool bullet, bool hazard)
+    private float Defend(float raw, EnemyBase source, bool bullet, bool hazard, bool explosion)
     {
-        bool contact = source != null && !bullet;
-        if (contact && Buff("phase_skin") > 0 || hazard && Buff("purge") > 0) return 0;
+        bool contact = source != null && !bullet && !explosion;
+        if (contact && Buff("phase_skin") > 0) return 0;
         float dodge = Stats["dodge"] + (Velocity.Length() > MoveSpeed ? Buff("flash_step") : 0);
         if (!hazard && dodge > 0 && GD.Randf() < Mathf.Min(.35f, dodge)) return 0;
         float damage = raw;
@@ -300,11 +301,12 @@ public partial class PlayerController
         {
             if (Buff(id) <= 0 || id == "ice_aegis" && !bullet || id == "mirror_coil" && hazard) continue;
             bool once = Timed(id) > 0;
-            if (!once && _reactionDelay > 0 && id != "capacitor_guard") continue;
+            if (!once && Cooldown(id) > 0) continue;
             float p = once ? Consume(id) : Buff(id);
-            var owner = _ultimate.Held.ContainsKey(id) ? _ultimate : _normal;
-            if (!once && id != "capacitor_guard") _reactionDelay = owner.Item.Active.IntervalSeconds * (1 + Stats["cooldown_time"]);
-            float blocked = Mathf.Min(damage, id == "capacitor_guard" && !once ? damage * .25f * p : 2 * p);
+            var owner = _ultimate.Held.GetValueOrDefault(id) > _normal.Held.GetValueOrDefault(id) ? _ultimate : _normal;
+            if (!once && id != "capacitor_guard") StartCooldown(id, owner.Item.Active.IntervalSeconds);
+            float blocked = once || id is "ice_aegis" or "backdraft" ? damage :
+                Mathf.Min(damage, id == "capacitor_guard" ? damage * .25f * p : 2 * p);
             damage -= blocked;
             if (id == "capacitor_guard")
             {
@@ -323,18 +325,16 @@ public partial class PlayerController
                 Callable.From(() => Attack(SubmoduleCatalog.Active("blast_furnace"), p, false)).CallDeferred();
             if (damage <= 0) return 0;
         }
-        float reduction = Stats["damage_taken"] + (IsGrinding ? Stats["grind_damage_taken"] : !IsOnFloor() ? Stats["air_damage_taken"] : 0)
-            + (bullet ? Stats["projectile_damage_taken"] : contact ? Stats["contact_damage_taken"] : 0)
-            + (CurrentHealth * 2 < MaxHealth ? Stats["low_life_damage_taken"] : 0);
-        damage *= Mathf.Max(.5f, 1 + reduction);
+        damage *= 1 - Stats.Reduction(IsGrinding, !IsOnFloor(), bullet, contact, _life * 2 < _capacity);
         float mitigation = Buff("sanctuary") + (GlobalPosition.DistanceTo(_sanctuary) < 80 ? Buff("field") : 0)
             + .6f * Consume("kiln_plating") + (contact ? .35f * Sustained("kiln_plating") : 0)
-            + (Velocity.Y > 0 ? .25f * Buff("softfall") : 0);
+            + (Velocity.Y > 0 && (contact || hazard) ? .25f * Sustained("softfall") : 0);
         damage *= Mathf.Max(.1f, 1 - mitigation);
         void Absorb(Channel c)
         {
             float absorbed = Mathf.Min(damage, c.Shield);
-            if (absorbed > 0 && c.Item?.ActiveId == "hardlight_shield") _reactionDelay = 2;
+            if (absorbed > 0 && c.Item?.ActiveId == "hardlight_shield")
+                StartCooldown("hardlight_shield", c.Item.Active.IntervalSeconds);
             c.Shield -= absorbed;
             damage -= absorbed;
         }

@@ -37,6 +37,8 @@ public abstract partial class EnemyBase : CharacterBody2D
     internal float Tagged, Marked, Curse, Dread, Infected, AcidPower;
     internal float Judgment;
     internal float CurseStrength, DreadStrength;
+    internal float WindupSlow;
+    protected float AttackRate => 1 - WindupSlow;
     internal void Thaw() => SlowRemaining = 0;
     public bool AirTarget => IsHoverMover() || !IsOnFloor();
     public float SlowRemaining { get; private set; }
@@ -47,9 +49,17 @@ public abstract partial class EnemyBase : CharacterBody2D
     public void Chill(float seconds) => SlowRemaining = Mathf.Max(SlowRemaining, seconds);
     public void Weaken(float seconds) => WeaknessRemaining = Mathf.Max(WeaknessRemaining, seconds);
     public void Distract(float seconds) => DistractionRemaining = Mathf.Max(DistractionRemaining, seconds);
-    public void Corrode(int ticks)
+    internal virtual bool Telegraphing => CurrentState == EnemyState.Attack;
+    internal virtual void Interrupt(float seconds)
     {
-        if (AcidTicks == 0) _acidTimer = 0.35f;
+        Distract(seconds);
+        if (CurrentState == EnemyState.Attack) SetState(EnemyState.Chase);
+    }
+    private float _acidInterval;
+    public void Corrode(int ticks, float interval = .35f)
+    {
+        _acidInterval = interval;
+        if (AcidTicks == 0) _acidTimer = _acidInterval;
         AcidTicks = Mathf.Max(AcidTicks, ticks);
     }
 
@@ -121,7 +131,7 @@ public abstract partial class EnemyBase : CharacterBody2D
         if (AcidTicks > 0 && (_acidTimer -= dt) <= 0)
         {
             AcidTicks--;
-            _acidTimer += 0.35f;
+            _acidTimer += _acidInterval;
             if (Player != null) Player.HitMob(this, AcidPower > 0 ? AcidPower : 1, MineralType.Verdant, true);
             if (AcidTicks == 0) AcidPower = 0;
             if (CurrentHealth <= 0) return;
@@ -130,6 +140,7 @@ public abstract partial class EnemyBase : CharacterBody2D
         if (DistractionRemaining > 0 && CurrentState != EnemyState.Stagger) return;
         var before = GlobalPosition;
         UpdateState(dt);
+        WindupSlow = 0;
         if (SlowRemaining > 0) GlobalPosition = before.Lerp(GlobalPosition, 0.6f);
     }
 
@@ -196,9 +207,6 @@ public abstract partial class EnemyBase : CharacterBody2D
         {
             case EnemyState.Dead:
                 Velocity = Vector2.Zero;
-                break;
-            case EnemyState.Stagger:
-                _stateTimer = 0.4f;
                 break;
         }
     }

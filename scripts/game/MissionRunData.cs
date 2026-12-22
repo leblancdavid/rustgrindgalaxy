@@ -2,6 +2,10 @@ using System.Collections.Generic;
 
 public sealed class MissionRunData
 {
+    public MissionGoal Goal { get; set; }
+    public MissionRoute Route { get; set; } = null!;
+    public int Reward => MissionRoute.Reward(Goal, DifficultyTier);
+    public bool HasBoss => Goal is MissionGoal.Boss or MissionGoal.Miniboss;
     public string DiscoveryId { get; set; } = string.Empty;
 
     public long RunSeed { get; set; }
@@ -39,6 +43,6 @@ public sealed class MissionRunData
 
     public static MissionRunData CreateFallback()
     {
-        return new MissionRunData();
+        return new MissionRunData { Route = new MissionRoute(new DiscoveryRecord(), 0) };
     }
 }

@@ -14,7 +14,49 @@ public partial class CombatDroneEnemy : EnemyBase
 
     private float _time;
     private float _burstTimer = 0.65f;
-    public bool BurstWarning => CurrentState == EnemyState.Attack && (_isFiring || _burstTimer <= 0.55f);
+    public bool IsGuardian { get; private set; }
+    public bool IsWarden { get; private set; }
+    private Vector2 _anchor;
+    public bool BurstWarning => (IsGuardian || CurrentState == EnemyState.Attack) && (_isFiring || _burstTimer <= 0.55f);
+    public void ConfigureBoss(bool warden, int tier)
+    {
+        IsGuardian = true;
+        IsWarden = warden;
+        _anchor = Position;
+        MaxHealth = (warden ? 54 : 24) + tier * 4;
+        KnockbackResistance = 1;
+        Scale = Vector2.One * (warden ? 2 : 1.5f);
+        BurstCooldown = warden ? 1.9f : 2.4f;
+        _burstTimer = 1.6f;
+        BulletSpeed = 170;
+    }
+
+    // Hold the arena and keep the telegraph running through chip damage.
+    protected override void UpdateState(float delta)
+    {
+        if (!IsGuardian) { base.UpdateState(delta); return; }
+        if (CurrentState == EnemyState.Stagger) SetState(EnemyState.Patrol);
+        if (DistractionRemaining > 0) return;
+        if (Player == null || Player.IsDead || Mathf.Abs(Player.Position.X - _anchor.X) > 600) return;
+        _time += delta;
+        bool enraged = IsWarden && CurrentHealth * 2 <= MaxHealth;
+        var point = _anchor + new Vector2(Mathf.Clamp(Player.Position.X-_anchor.X,-420,420) +
+            105 * Mathf.Sin(_time * 1.3f), 35 * Mathf.Cos(_time * 2));
+        Position = Position.MoveToward(point, delta * (enraged ? 165 : 115));
+        _burstTimer -= delta * AttackRate;
+        if (_burstTimer > 0 || Position.DistanceTo(Player.Position) > 330) return;
+        int spread = IsWarden ? (enraged ? 2 : 1) : 0;
+        for (int i = -spread; i <= spread; i++) FireBullet(i * .33f);
+        _burstTimer = enraged ? 1.4f : BurstCooldown;
+    }
+    internal override bool Telegraphing => BurstWarning;
+    internal override void Interrupt(float seconds)
+    {
+        _isFiring = false;
+        _shotsFired = 0;
+        _burstTimer = BurstCooldown;
+        base.Interrupt(seconds);
+    }
     private int _shotsFired;
     private bool _isFiring;
     private PackedScene? _bulletScene;
@@ -111,7 +153,7 @@ public partial class CombatDroneEnemy : EnemyBase
 
         if (!_isFiring)
         {
-            _burstTimer -= delta;
+            _burstTimer -= delta * AttackRate;
             if (_burstTimer <= 0)
             {
                 _isFiring = true;
@@ -120,7 +162,7 @@ public partial class CombatDroneEnemy : EnemyBase
         }
         else
         {
-            _burstTimer -= delta;
+            _burstTimer -= delta * AttackRate;
             if (_burstTimer <= 0 && _shotsFired < BurstCount)
             {
                 FireBullet();
@@ -168,7 +210,7 @@ public partial class CombatDroneEnemy : EnemyBase
         }
     }
 
-    private void FireBullet()
+    private void FireBullet(float angle = 0)
     {
         if (_bulletScene == null || Player == null) return;
 
@@ -181,7 +223,7 @@ public partial class CombatDroneEnemy : EnemyBase
         GetParent().AddChild(bullet);
         var dir = AimDirection(Player.GlobalPosition - GlobalPosition + randomOffset);
         bullet.Shooter = this;
-        bullet.Initialize(GlobalPosition, dir, BulletSpeed, ContactDamage);
+        bullet.Initialize(GlobalPosition, dir.Rotated(angle), BulletSpeed, ContactDamage);
 
         _firePulseTimer = 0.12f;
         var flash = new MuzzleFlash();

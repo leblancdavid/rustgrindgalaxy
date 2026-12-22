@@ -3,6 +3,10 @@ using System.Collections.Generic;
 
 public partial class LevelTile : Node2D
 {
+    public Biome Zone { get; set; }
+    public bool Transition { get; set; }
+    public bool Downhill { get; set; }
+    public string CrossingHint { get; set; } = "";
     [Export] public float TileWidth = 1280.0f;
     [Export] public float LeftGroundY = 164.0f;
     [Export] public float LeftRailY = -1.0f;
@@ -286,13 +290,20 @@ public partial class LevelTile : Node2D
 
     public void BuildRailChains(string tileKind)
     {
-        if (!_defaultRailChains.TryGetValue(tileKind, out var spec))
+        if (!_defaultRailChains.TryGetValue(tileKind, out var spec) && tileKind != "BiomeProfile")
             return;
+        if (tileKind == "BiomeProfile")
+            spec = new RailChainSpec { StartSegment = 1, EndSegment = 4, Clearance = 42, BaseSpeed = 210 };
 
         if (FloorSegments == null || spec.EndSegment >= FloorSegments.Length)
             return;
 
-        var layouts = RailChainGeometry.Build(FloorSegments, spec.StartSegment, spec.EndSegment, spec.Clearance);
+        AddRailChain(spec.StartSegment, spec.EndSegment, spec.Clearance, spec.BaseSpeed, spec.SnapDistanceBelow);
+    }
+
+    internal void AddRailChain(int first, int last, float clearance, float speed, float snapBelow)
+    {
+        var layouts = RailChainGeometry.Build(FloorSegments, first, last, clearance);
         _grindRailScene ??= GD.Load<PackedScene>(GrindRailScenePath);
 
         var created = new List<GrindRail>();
@@ -302,11 +313,11 @@ public partial class LevelTile : Node2D
                 continue;
 
             var rail = _grindRailScene.Instantiate<GrindRail>();
-            rail.Name = $"Rail{created.Count + 1}";
+            rail.Name = $"Rail{first}_{created.Count + 1}";
             rail.Width = layout.Length;
-            rail.BaseSpeed = spec.BaseSpeed;
-            if (spec.SnapDistanceBelow > 0f)
-                rail.SnapDistanceBelow = spec.SnapDistanceBelow;
+            rail.BaseSpeed = speed;
+            if (snapBelow > 0f)
+                rail.SnapDistanceBelow = snapBelow;
             rail.Position = layout.Center;
             rail.Rotation = layout.Rotation;
             AddChild(rail);

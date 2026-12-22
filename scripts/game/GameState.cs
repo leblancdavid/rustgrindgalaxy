@@ -92,7 +92,7 @@ public partial class GameState : Node
         return Data.Discoveries.FirstOrDefault(discovery => discovery.Id == discoveryId);
     }
 
-    public bool PrepareMission(string discoveryId)
+    public bool PrepareMission(string discoveryId, MissionGoal goal = MissionGoal.Extraction)
     {
         var discovery = GetDiscovery(discoveryId);
         if (discovery == null || _unreadable)
@@ -103,6 +103,7 @@ public partial class GameState : Node
         GearFound = 0;
         discovery.TimesVisited += 1;
         ActiveMission = _generator.CreateMissionRun(discovery);
+        ActiveMission.Goal = goal;
         SaveData();
         if (SaveError.Length > 0)
         {
@@ -146,8 +147,8 @@ public partial class GameState : Node
         }
 
         LastMissionResult = CreateMissionResult(true, collectedMinerals);
-        LastMissionResult.Scrap = scrap;
-        Data.Scrap += scrap;
+        LastMissionResult.Scrap = scrap + ActiveMission.Reward;
+        Data.Scrap += LastMissionResult.Scrap;
 
         foreach (var entry in collectedMinerals)
         {
@@ -266,7 +267,7 @@ public partial class GameState : Node
         return new MissionResultData
         {
             Succeeded = succeeded,
-            MissionTitle = mission.MissionTitle,
+            MissionTitle = $"{mission.MissionTitle}  /  {MissionRoute.Goals[(int)mission.Goal]}",
             ThemeLabel = mission.ThemeLabel,
             DifficultyTier = mission.DifficultyTier,
             MaterialTarget = mission.MaterialTarget,

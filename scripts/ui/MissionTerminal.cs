@@ -12,6 +12,7 @@ public partial class MissionTerminal : Control
     private Label _detailLabel = null!;
     private Label _statusLabel = null!;
     private Button _launchButton = null!;
+    private OptionButton _goal = null!;
     private Button _hull = null!;
     private Button _ollie = null!;
     private readonly List<string> _discoveryIds = new();
@@ -24,6 +25,13 @@ public partial class MissionTerminal : Control
         _detailLabel = GetNode<Label>($"{ContentRoot}/DetailLabel");
         _statusLabel = GetNode<Label>($"{ContentRoot}/StatusLabel");
         _launchButton = GetNode<Button>($"{ContentRoot}/Actions/LaunchButton");
+        _goal = GetNode<OptionButton>($"{ContentRoot}/Actions/Goal");
+        foreach (string goal in MissionRoute.Goals) _goal.AddItem(goal);
+        _goal.ItemSelected += _ =>
+        {
+            var selected = _catalogList.GetSelectedItems();
+            if (selected.Length > 0) ShowDiscoveryDetails(selected[0]);
+        };
 
         GetNode<Button>($"{ContentRoot}/ProbeButtons/BasicButton").Pressed += () => LaunchProbe(ProbeTier.Basic);
         GetNode<Button>($"{ContentRoot}/ProbeButtons/SurveyButton").Pressed += () => LaunchProbe(ProbeTier.Survey);
@@ -36,21 +44,21 @@ public partial class MissionTerminal : Control
         _ollie.Pressed += () => Purchase(GameState.Upgrade.Ollie);
 
         RefreshCatalog();
-        GetNode<Button>($"{ContentRoot}/ProbeButtons/Gear").Pressed += OpenGear;
+        GetNode<Button>($"{ContentRoot}/ProbeButtons/Gear").Pressed += () => OpenGear(false);
         if (_gameState.SaveError.Length > 0) _statusLabel.Text = _gameState.SaveError;
         GetNode<Button>($"{ContentRoot}/ProbeButtons/BasicButton").GrabFocus();
     }
 
     public override void _Input(InputEvent e)
     {
-        if (GetNode<Control>("Panel").Visible && e is InputEventKey { Keycode: Key.I, Pressed: true, Echo: false })
+        if (GetNode<Control>("Panel").Visible && e is InputEventKey { Keycode: Key.I or Key.C, Pressed: true, Echo: false } key)
         {
             GetViewport().SetInputAsHandled();
-            OpenGear();
+            OpenGear(key.Keycode == Key.C);
         }
     }
 
-    private void OpenGear()
+    private void OpenGear(bool stats)
     {
         var menu = GetNode<Control>("Panel");
         menu.Hide();
@@ -61,13 +69,13 @@ public partial class MissionTerminal : Control
             RefreshStorage();
             menu.Show();
             GetNode<Button>($"{ContentRoot}/ProbeButtons/Gear").GrabFocus();
-        });
+        }, stats);
     }
 
     private void LaunchProbe(ProbeTier probeTier)
     {
         var discovery = _gameState.GenerateDiscovery(probeTier);
-        _statusLabel.Text = "Collect crystals and ride through the green gate to bank cargo.";
+        _statusLabel.Text = "Choose a mission type. Extract to bank cargo and earn the scrap reward.";
         RefreshCatalog(discovery.Id);
     }
 
@@ -150,10 +158,11 @@ public partial class MissionTerminal : Control
             return;
         }
 
-        _detailLabel.Text =
-            $"{DiscoveryGenerator.GetThemeDisplayName(discovery.EnvironmentTheme)} | {discovery.DestinationType} | T{discovery.DifficultyTier}\n" +
-            $"Drops: {discovery.PrimaryMineral}/{discovery.SecondaryMineral}  Hazard: {EnvironmentCatalog.GetHazardPressureText(discovery.EnvironmentTheme, discovery.DifficultyTier)}\n" +
-            $"Mods: {EnvironmentCatalog.GetLikelyModifierPreview(discovery.EnvironmentTheme, discovery.DifficultyTier)}  Visits: {discovery.TimesVisited}";
+        var goal = (MissionGoal)_goal.Selected;
+        int tier = discovery.DifficultyTier;
+        _detailLabel.Text = $"{MissionRoute.Preview(discovery)}   •   5–10 min\n" +
+            $"{MissionRoute.Brief(goal,tier)}   •   +{MissionRoute.Reward(goal,tier)} scrap\n" +
+            $"{discovery.PrimaryMineral}/{discovery.SecondaryMineral}   •   Hazard: {EnvironmentCatalog.GetHazardPressureText(discovery.EnvironmentTheme,tier)}   •   Visits: {discovery.TimesVisited}";
 
         _launchButton.Disabled = false;
     }
@@ -169,7 +178,7 @@ public partial class MissionTerminal : Control
 
         var index = selectedItems[0];
         var discoveryId = _discoveryIds[index];
-        if (_gameState.PrepareMission(discoveryId) == false)
+        if (_gameState.PrepareMission(discoveryId, (MissionGoal)_goal.Selected) == false)
         {
             _statusLabel.Text = _gameState.SaveError.Length > 0 ? _gameState.SaveError : "Failed to prepare mission.";
             return;

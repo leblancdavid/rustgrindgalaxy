@@ -224,28 +224,75 @@ public partial class TileLevelGenerator : Node2D
             SetTerrainCollisionMask(child, mask);
     }
 
-    private void AppendAndPlaceTile(TileEntry entry, ref float offsetX)
+    public void BuildRoute(MissionRoute route)
     {
-        var tile = entry.Scene.Instantiate<LevelTile>();
+        float x = 0;
+        MinLevelTiles = route.Segments.Count - 1;
+        foreach (var segment in route.Segments)
+        {
+            var entry = _tilePool.Find(e => e.Name == segment.Kind);
+            AppendAndPlaceTile(entry, ref x, segment);
+        }
+        PlaceExtractionZone(x);
+        _levelComplete = true;
+    }
+
+    private static LevelTile ProfileTile(MissionRoute.Segment segment)
+    {
+        var tile = new LevelTile { Name = "BiomeProfile", FloorSegments = segment.Floor };
+        var body = new StaticBody2D();
+        tile.AddChild(body);
+        foreach (var s in segment.Floor)
+        {
+            var a = new Vector2(s.StartX, s.StartY);
+            var b = new Vector2(s.EndX, s.EndY);
+            var points = new[] { a, b, b + Vector2.Down * 18, a + Vector2.Down * 18 };
+            body.AddChild(new CollisionPolygon2D { Polygon = points });
+            tile.AddChild(new Polygon2D { Polygon = points });
+        }
+        return tile;
+    }
+
+    private void AppendAndPlaceTile(TileEntry entry, ref float offsetX, MissionRoute.Segment? segment = null)
+    {
+        var tile = segment?.Downhill == true ? DownhillRun.Build(segment) :
+            entry.Scene != null ? entry.Scene.Instantiate<LevelTile>() : ProfileTile(segment!);
+        if (segment != null)
+        {
+            tile.Zone = segment.Zone;
+            tile.Transition = segment.Transition;
+            tile.CrossingHint = segment.Traversal?.Hint ?? "";
+            tile.MinProps = 0;
+            tile.MaxProps = 2;
+        }
         AddChild(tile);
 
         SetTerrainCollisionMask(tile, 6u);
 
-        tile.FloorSegments = LevelTile.GetDefaultFloorSegments(entry.Name);
-        tile.BuildRailChains(entry.Name);
+        tile.FloorSegments = segment?.Floor ?? LevelTile.GetDefaultFloorSegments(entry.Name);
+        if (segment != null && (tile.TileWidth != MissionRoute.Width || tile.LeftGroundY != tile.FloorSegments[0].StartY ||
+            tile.RightGroundY != tile.FloorSegments[^1].EndY))
+            throw new System.InvalidOperationException($"Invalid deck connectors: {segment.Kind}");
 
         var tileY = _activeTiles.Count > 0
             ? _activeTiles[^1].Position.Y + _activeTiles[^1].RightGroundY - tile.LeftGroundY
             : 0f;
 
         tile.Position = new Vector2(offsetX, tileY);
+        if (segment?.Traversal is { } traversal)
+            traversal.Build(tile, _activeTiles[^1]);
+        else if (!tile.Downhill)
+            tile.BuildRailChains(entry.Scene == null ? "BiomeProfile" : entry.Name);
 
 		tile.ClearExcludedPositions();
 		// Keep the mission start and extraction straightaways free of forced launches.
-		if (_extractionZone == null || (GeneratedTileCount > 0 && GeneratedTileCount < MinLevelTiles))
+		if (_extractionZone == null || (GeneratedTileCount > 0 && GeneratedTileCount < MinLevelTiles &&
+            !tile.Downhill && !tile.Transition && segment?.Traversal == null && entry.Name != "GapJump"))
 			tile.SpawnInteractiveProps(_rng);
-		tile.SpawnFloorProps(_rng, _missionLevel?.GetPropPalette() ?? PropPalettes.Industrial, _colorPalette);
-		tile.SpawnLootProps(_rng, _colorPalette);
+        if (segment == null)
+            tile.SpawnFloorProps(_rng, _missionLevel?.GetPropPalette() ?? PropPalettes.Industrial, _colorPalette);
+        if (segment == null || !tile.Downhill && segment.Traversal == null && GeneratedTileCount < MinLevelTiles)
+            tile.SpawnLootProps(_rng, _colorPalette, segment == null ? .5f : .28f);
         if (_missionLevel == null)
         {
             // The 2D test scenes still use the original textured surfaces.
@@ -256,7 +303,7 @@ public partial class TileLevelGenerator : Node2D
             tile.ApplyTextureTheme(themePair);
         }
 
-        if (GeneratedTileCount > 0 && GeneratedTileCount % BeaconInterval == BeaconInterval - 1)
+        if (tile.CrossingHint.Length > 0 || GeneratedTileCount > 0 && GeneratedTileCount % BeaconInterval == BeaconInterval - 1)
             PlaceBeacon(tile);
 
         _activeTiles.Add(tile);
@@ -298,7 +345,7 @@ public partial class TileLevelGenerator : Node2D
         AddChild(beacon);
         beacon.SetPlayer(_player);
         var leftX = tile.GetTileLeftX();
-        var surfaceY = tile.Position.Y + tile.LeftGroundY;
+        var surfaceY = tile.Position.Y + (tile.Downhill ? tile.GetGroundYAt(40) : tile.LeftGroundY);
         beacon.Position = new Vector2(leftX + 40f, surfaceY);
 
         var beaconGlobal = beacon.ToGlobal(Vector2.Zero);

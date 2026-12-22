@@ -17,6 +17,9 @@ public partial class PlayerController : CharacterBody2D
 	{
 		_boostMultiplier = multiplier;
 		_speedBoostTimer = duration;
+		// Consecutive pads refresh the boost without stacking unlimited horizontal speed.
+		float headroom = GroundSpeed * multiplier - Mathf.Sign(impulse.X) * Velocity.X;
+		impulse.X = Mathf.Sign(impulse.X) * Mathf.Min(Mathf.Abs(impulse.X), Mathf.Max(0, headroom));
 		_pendingBoostImpulse = impulse;
 		_boostAccelMultiplier = accelMultiplier;
 	}

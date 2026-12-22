@@ -31,7 +31,22 @@ public partial class PlayerController
     private float _channelTime => Running.Time;
     private readonly Dictionary<string, float> _pendingGround = new();
     private float _clock, _approachSpeed;
-    private float _repairDelay, _reactionDelay, _shield, _bankedSpeed;
+    private float _shield, _bankedSpeed;
+    private readonly Dictionary<string, float> _cooldowns = new();
+    private static readonly string[] CooldownIds = { "repair_nanites", "ice_aegis", "mirror_coil", "backdraft", "heat_screen", "hardlight_shield" };
+    internal float Cooldown(string id) => _cooldowns.GetValueOrDefault(id);
+    private void StartCooldown(string id, float seconds) =>
+        _cooldowns[id] = seconds * (1 + Stats["cooldown_time"]);
+    private void AdvanceCooldowns(float dt, bool relayPulse = false)
+    {
+        foreach (var id in CooldownIds)
+        {
+            float left = Cooldown(id);
+            if (left <= 0) continue;
+            float speed = relayPulse ? 1 : 1 + Buff("relay") + (id == "hardlight_shield" ? Stats["shield_recharge"] : 0);
+            _cooldowns[id] = Mathf.Max(0, left - dt * speed);
+        }
+    }
     private Vector2 _sanctuary;
     private EnemyBase _lock;
     private float _travelLeft, _flameTick, _scanTick;
@@ -39,6 +54,19 @@ public partial class PlayerController
     private bool _comboExtended;
     public float ChannelPower => Intensity(_normal);
     public float UltimateChannelPower => Intensity(_ultimate);
+    internal IEnumerable<string> CurrentEffects()
+    {
+        foreach (var channel in new[] { _normal, _ultimate })
+            if (channel.Item != null)
+                yield return $"{channel.Item.Active.Name}   ×{Intensity(channel):0.##}   {channel.Time:0.0}s elapsed";
+        foreach (var (id, effect) in _timed)
+            if (effect.Until > _clock)
+                yield return id.Replace('_', ' ') + (float.IsInfinity(effect.Until) ? "   ready" : $"   {effect.Until-_clock:0.0}s");
+        foreach (var id in _pendingGround.Keys)
+            yield return $"{id}   stored until grounded";
+        foreach (var id in CooldownIds)
+            if (Cooldown(id) > 0) yield return $"{SubmoduleCatalog.Active(id).Name}   {Cooldown(id):0.0}s cooldown";
+    }
     public bool DischargeReady => Timed("discharge") > 0 || _normal.Item?.ActiveId == "static_discharge"
         || _ultimate.Item?.ActiveId == "static_discharge";
     private float Intensity(Channel c) => c.Item == null ? 0 : Output(c.Host, c.Item)
@@ -52,7 +80,16 @@ public partial class PlayerController
     private float Timed(string id) => _timed.TryGetValue(id, out var b) && b.Until > _clock ? b.Value : 0;
     private float Sustained(string id) => Mathf.Max(_normal.Held.GetValueOrDefault(id), _ultimate.Held.GetValueOrDefault(id));
     private float Buff(string id) => Mathf.Max(Timed(id), Sustained(id));
-    private void Store(string id, float value, float seconds = 1.5f) => _timed[id] = (Mathf.Max(Timed(id), value), _clock + seconds);
+    private void Store(string id, float value, float seconds = 1.5f)
+    {
+        float until = _clock + seconds;
+        if (_timed.TryGetValue(id, out var prior) && prior.Until > _clock)
+        {
+            value = Mathf.Max(prior.Value, value);
+            until = Mathf.Max(prior.Until, until);
+        }
+        _timed[id] = (value, until);
+    }
     private float Consume(string id)
     {
         float value = Timed(id);
@@ -68,7 +105,8 @@ public partial class PlayerController
         _timed.Clear();
         _pendingGround.Clear();
         _zones.Clear();
-        _shield = _repairDelay = _reactionDelay = _bankedSpeed = _leechReset = 0;
+        _cooldowns.Clear();
+        _shield = _bankedSpeed = _leechReset = _leechBudget = 0;
         _lock = null;
     }
 
@@ -139,8 +177,7 @@ public partial class PlayerController
                 else if (!IsFlipping || _channelTime < TrickSeconds(ModuleType.Flip) - .00001f) RunChannel(dt);
             }
         }
-        _reactionDelay -= dt * (1 + Stats["shield_recharge"] + Buff("relay"));
-        _repairDelay -= dt * (1 + Buff("relay"));
+        AdvanceCooldowns(dt);
         Repair(_capacity * dt * (Stats["life_regen"] + Buff("regen")));
         if (Timed("barrier") == 0) _shield = 0;
         if (Timed("travel") > 0)
@@ -148,15 +185,7 @@ public partial class PlayerController
             _travelLeft -= Velocity.Length() * dt;
             if (_travelLeft <= 0) ChargeUltimate(Consume("travel"));
         }
-        if (Buff("momentum") > 0)
-        {
-            if (Sustained("momentum") > 0) _bankedSpeed = Mathf.Max(_bankedSpeed, Velocity.Length());
-            if (IsGrinding || IsOnFloor())
-            {
-                Thrust(Mathf.Max(0, _bankedSpeed - Velocity.Length()) * Mathf.Min(1, Buff("momentum")));
-                Consume("momentum");
-            }
-        }
+        if (Sustained("momentum") > 0) _bankedSpeed = Mathf.Max(_bankedSpeed, Velocity.Length());
         if (Timed("flame") > 0 && _clock >= _flameTick)
         {
             _flameTick = _clock + .15f;
@@ -178,20 +207,31 @@ public partial class PlayerController
                 bool survey = Buff("survey_pulse") > 0;
                 if (survey && GetParent() is World world)
                 {
-                    Vector2 gate = world.ExtractionZone.GlobalPosition;
-                    CombatPulse?.Invoke(GlobalPosition + (gate - GlobalPosition).LimitLength(155), 20, Colors.LightYellow);
+                    Vector2 objective = world.ExtractionZone.GlobalPosition;
+                    foreach (var node in GetTree().GetNodesInGroup("route_beacons"))
+                        if (node is RespawnBeacon { Activated: false } beacon && beacon.GlobalPosition.X > GlobalPosition.X
+                            && beacon.GlobalPosition.X < objective.X) objective = beacon.GlobalPosition;
+                    CombatPulse?.Invoke(GlobalPosition + (objective - GlobalPosition).LimitLength(155), 20, Colors.LightYellow);
                 }
                 Vector2 last = GlobalPosition;
+                float gravity = (float)ProjectSettings.GetSetting("physics/2d/default_gravity") * GravityScale;
+                float fallScale = Mathf.Max(.15f, 1 + Stats["fall_gravity"] - Buff("lift"))
+                    * (HoldingGrab ? _grabEffects.HangTimeGravityMultiplier : 1);
+                float apex = gravity > 0 ? Mathf.Max(0, -Velocity.Y / gravity) : 0;
                 for (int i = 1; i <= 20; i++)
                 {
                     float t = i * .08f;
-                    Vector2 point = GlobalPosition + Velocity * t + Vector2.Down * (490 * GravityScale * t * t);
+                    float fall = Mathf.Max(0, t - apex);
+                    Vector2 point = GlobalPosition + Velocity * t + Vector2.Down * (.5f * gravity * (t*t + (fallScale-1)*fall*fall));
                     using var ray = PhysicsRayQueryParameters2D.Create(last, point, 1);
                     using var hit = GetWorld2D().DirectSpaceState.IntersectRay(ray);
                     if (hit.Count > 0)
                     {
                         Vector2 normal = (Vector2)hit["normal"];
-                        CombatPulse?.Invoke((Vector2)hit["position"], 18, IsWithinLandingTolerance(normal.Angle() + Mathf.Pi / 2) ? Colors.Cyan : Colors.Red);
+                        var landing = (Vector2)hit["position"];
+                        bool danger = GetTree().GetNodesInGroup("breakables").OfType<ShockHazard>()
+                            .Any(h => h.Suppressed < t && h.GlobalPosition.DistanceTo(landing) < 32);
+                        CombatPulse?.Invoke(landing, 18, !danger && IsWithinLandingTolerance(normal.Angle() + Mathf.Pi / 2) ? Colors.Cyan : Colors.Red);
                         break;
                     }
                     last = point;
@@ -209,16 +249,16 @@ public partial class PlayerController
             {
                 MineralPickup nearest = null;
                 foreach (var node in GetTree().GetNodesInGroup("salvage"))
-                    if (node is MineralPickup m && (nearest == null || GlobalPosition.DistanceTo(m.GlobalPosition) < GlobalPosition.DistanceTo(nearest.GlobalPosition)))
-                        nearest = m;
+                    if (node is MineralPickup m)
+                    {
+                        if (Sustained("prospector") > 0 && GlobalPosition.DistanceTo(m.GlobalPosition) < 260)
+                            CombatPulse?.Invoke(m.GlobalPosition, 14, EquipmentArt.Mineral(m.Mineral));
+                        if (nearest == null || GlobalPosition.DistanceTo(m.GlobalPosition) < GlobalPosition.DistanceTo(nearest.GlobalPosition))
+                            nearest = m;
+                    }
                 if (nearest != null)
                 {
-                    var color = nearest.Mineral switch
-                    {
-                        MineralType.Azure => Colors.SkyBlue, MineralType.Verdant => Colors.GreenYellow,
-                        MineralType.Cinder => Colors.OrangeRed, MineralType.Solar => Colors.Gold,
-                        MineralType.Lumen => Colors.White, _ => Colors.Violet
-                    };
+                    var color = EquipmentArt.Mineral(nearest.Mineral);
                     CombatPulse?.Invoke(GlobalPosition + (nearest.GlobalPosition - GlobalPosition).LimitLength(135), 24, color);
                 }
             }
@@ -249,7 +289,7 @@ public partial class PlayerController
             case "thermal_scan": case "prospector": case "trajectory_lens": case "survey_pulse":
                 Apply(id, p, p * (id == "trajectory_lens" ? 2 : id == "prospector" ? 5 : 4));
                 break;
-            case "salvage_magnet": Apply("magnet", (held ? .56f : 1.67f) * p, .55f); break;
+            case "salvage_magnet": Apply("magnet", (held ? 25 : 75) * p / 45, .55f); break;
             case "reclaimer":
                 if (held) _held[id] = .3f * p;
                 else Store("crate", p, 4 * p);
@@ -276,12 +316,12 @@ public partial class PlayerController
                 break;
             case "relay":
                 if (held) _held[id] = .25f * p;
-                else { _repairDelay -= .5f * p; _reactionDelay -= .5f * p; }
+                else AdvanceCooldowns(.5f * p, true);
                 break;
             case "target_lock":
                 _lock = Aim();
                 Apply("lock", p, 3 * p);
-                if (_lock != null) _lock.Marked = (held ? .1f : 3 * p) * (1 + Stats["mark_duration"]);
+                if (_lock != null) _lock.Marked = Mathf.Max(_lock.Marked, (held ? .1f : 3 * p) * (1 + Stats["mark_duration"]));
                 break;
             case "combo_keeper":
                 if (held) _held[id] = .35f * p;
@@ -291,20 +331,18 @@ public partial class PlayerController
                 Apply(id, p, 2 * p);
                 if (!held) foreach (var mob in Nearby(240)) mob.Distract(.4f * p);
                 break;
-            case "null_signal": case "entropy_tag":
+            case "null_signal":
+                float delay = p * (1 + Stats["interrupt_delay"]);
+                if (!held) Aim(eligible: e => e.Telegraphing)?.Interrupt(delay);
+                else foreach (var mob in Nearby(80))
+                    if (_affected.Add(mob.GetInstanceId())) mob.Distract(.45f * delay);
+                break;
+            case "entropy_tag":
                 foreach (var mob in held ? Nearby(80) : new[] { Aim() })
                 {
                     if (mob == null) break;
-                    if (id == "null_signal")
-                    {
-                        if (!held || _affected.Add(mob.GetInstanceId()))
-                            mob.Distract(p * (held ? .45f : 1) * (1 + Stats["interrupt_delay"]));
-                    }
-                    else
-                    {
-                        mob.Curse = (held ? .05f : 3) * (1 + Stats["curse_duration"]);
-                        mob.CurseStrength = (held ? .12f : .2f) * p;
-                    }
+                    mob.Curse = Mathf.Max(mob.Curse, (held ? .05f : 3) * (1 + Stats["curse_duration"]));
+                    mob.CurseStrength = (held ? .12f : .2f) * p;
                 }
                 break;
         }
@@ -330,6 +368,14 @@ public partial class PlayerController
         else _pendingBoostImpulse.X += impulse;
     }
 
+    private float RestoreMomentum(float speed)
+    {
+        float strength = Mathf.Max(Consume("momentum"), Sustained("momentum"));
+        if (strength <= 0 || Mathf.Abs(speed) >= _bankedSpeed) return speed;
+        float sign = Mathf.IsZeroApprox(speed) ? GetVisualTravelDirection() : Mathf.Sign(speed);
+        return Mathf.Lerp(speed, sign * _bankedSpeed, Mathf.Min(1, strength));
+    }
+
     private void MoveEffect(string id, float p, bool held, float dt)
     {
         p = Mathf.Min(3, p);
@@ -347,7 +393,8 @@ public partial class PlayerController
         {
             case "rocket_kick": case "rail_accelerator":
                 float extra = id == "rail_accelerator" && IsGrinding ? 2 : 1;
-                Thrust(Mathf.Min((held ? 240 * dt : 90) * burst * extra, Mathf.Max(0, MaxRailSpeed - Mathf.Abs(Velocity.X))));
+                Thrust(Mathf.Min((held ? 240 * dt : 90) * burst * extra,
+                    Mathf.Max(0, IsGrinding ? RailSpeedLimit - Mathf.Abs(_railSpeed) : MaxRailSpeed - Mathf.Abs(Velocity.X))));
                 break;
             case "blast_lift": case "updraft":
                 if (IsGrinding || IsOnFloor()) Store("launch", .2f * p, 2);
@@ -356,8 +403,8 @@ public partial class PlayerController
                 break;
             case "afterburner": Ground(id, p * (held ? .35f * Mathf.Min(1, .2f + _channelTime / 2) : .25f)); break;
             case "lubricant_burst": Ground("lubricant", p * (held ? .45f : .6f)); break;
-            case "spring_tendon": Store("launch", p * (held ? .35f * Mathf.Min(1, .2f + _channelTime) : .25f), 2); break;
-            case "rebound": Store("bounce", p * (held ? Mathf.Min(1, .3f + _channelTime) : .65f), 5); break;
+            case "spring_tendon": Store("launch", p * (held ? .35f * Mathf.Min(1, .2f + _channelTime) : .25f), float.PositiveInfinity); break;
+            case "rebound": Store("bounce", p * (held ? Mathf.Min(1, .3f + _channelTime) : .65f), float.PositiveInfinity); break;
             case "vector_jets":
                 if (held) _held["jets"] = p;
                 else if (!IsGrinding) _pendingBoostImpulse.X += input * 120 * p;
@@ -378,7 +425,7 @@ public partial class PlayerController
             case "balance_servo":
                 if (held) _held["servo"] = p;
                 else if (IsGrinding) _balanceValue *= Mathf.Max(0, 1 - .5f * p);
-                else Store("center", .5f * p, 5);
+                else Store("center", .5f * p, float.PositiveInfinity);
                 if (IsGrinding) break;
                 goto case "gyroscope";
             case "gyroscope": case "guide_rails":

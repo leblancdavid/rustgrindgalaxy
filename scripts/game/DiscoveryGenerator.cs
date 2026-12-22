@@ -88,6 +88,7 @@ public sealed class DiscoveryGenerator
 
         return new MissionRunData
         {
+            Route = new MissionRoute(discovery, runSeed),
             DiscoveryId = discovery.Id,
             RunSeed = runSeed,
             MissionTitle = discovery.DisplayName,
@@ -118,10 +119,10 @@ public sealed class DiscoveryGenerator
 
     private static DestinationType RollDestinationType(RandomNumberGenerator rng)
     {
-        return rng.RandiRange(0, 2) switch
+        return rng.RandiRange(0, 6) switch
         {
-            0 => DestinationType.Planet,
-            1 => DestinationType.AbandonedShip,
+            < 5 => DestinationType.Planet,
+            5 => DestinationType.AbandonedShip,
             _ => DestinationType.AbandonedStation,
         };
     }

@@ -13,6 +13,12 @@ public partial class BombBot : EnemyBase
     private float _beepTimer;
     private Polygon2D? _glowVisual;
     public float FuseRemaining => _activated ? _activationTimer : -1;
+    internal override bool Telegraphing => _activated;
+    internal override void Interrupt(float seconds)
+    {
+        _activated = false;
+        base.Interrupt(seconds);
+    }
 
     public override void _Ready()
     {
@@ -73,11 +79,11 @@ public partial class BombBot : EnemyBase
                 _glowVisual.Visible = true;
         }
 
-        _activationTimer -= delta;
+        _activationTimer -= delta * AttackRate;
         if (_activationTimer <= 0)
         {
             if (Player != null && GlobalPosition.DistanceTo(Player.GlobalPosition) <= ExplosionRadius)
-                Player.TakeDamage(ExplosionDamage);
+                Player.ReceiveHit(ExplosionDamage, this, explosion: true);
             base.Die();
         }
     }

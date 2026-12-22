@@ -21,14 +21,11 @@ public partial class TileLevelIndustrial : MissionLevel
         var generator = TileGenerator;
         var player = GetNode<PlayerController>("../../Player");
         var palette = LevelColorPalette.FromMinerals(mission.PrimaryMineral, mission.SecondaryMineral);
-        // Finish the small route before placing encounters, objectives and the gate.
-        generator.MinLevelTiles = 3 + mission.DifficultyTier / 2;
-        generator.TilesAheadOfPlayer = generator.MinLevelTiles - 1;
         generator.Initialize(player, this, mission.RunSeed ^ 0x51F15EED, palette);
         generator.SetExtractionZone(GetExtractionZone());
-        generator.BuildInitial();
+        generator.BuildRoute(mission.Route);
 
-        var rng = new RandomNumberGenerator { Seed = (ulong)mission.RunSeed };
+        using var rng = new RandomNumberGenerator { Seed = (ulong)mission.RunSeed };
         var pickup = GD.Load<PackedScene>("res://scenes/world/MineralPickup.tscn");
         var hazard = GD.Load<PackedScene>("res://scenes/world/ShockHazard.tscn");
         var raider = GD.Load<PackedScene>("res://scenes/enemies/Raider.tscn");
@@ -37,15 +34,29 @@ public partial class TileLevelIndustrial : MissionLevel
         var bomb = GD.Load<PackedScene>("res://scenes/enemies/BombBot.tscn");
         var actors = GetNode<Node2D>("SpawnedActors");
         var count = 0;
-        foreach (var tile in generator.ActiveTiles)
+        for (int index = 0; index < generator.ActiveTiles.Count; index++)
         {
+            var tile = generator.ActiveTiles[index];
             foreach (var child in tile.GetChildren())
                 if (child is LootProp loot)
                     loot.SetMinerals(mission.PrimaryMineral, mission.SecondaryMineral);
 
-            // The two flat caps alone supply at least eight reachable minerals.
-            foreach (var x in new[] { 240f, 480f, 780f, 1040f })
+            bool final = index == generator.ActiveTiles.Count - 1;
+            if (mission.Route.Segments[index].Traversal is { } line)
             {
+                var prize = pickup.Instantiate<MineralPickup>();
+                prize.Position = tile.Position + line.Prize;
+                actors.AddChild(prize);
+                prize.SetMineral(mission.SecondaryMineral);
+                continue;
+            }
+            int drops = index == 0 ? 4 : rng.Randf() < .7f * mission.PickupDensity ? 1 : 0;
+            if (mission.Goal == MissionGoal.Salvage && index >= 6 && count < mission.MaterialTarget)
+                drops = Mathf.Max(1, drops);
+            if (mission.Modifiers.Contains(MissionModifierType.RichVeins) && index % 4 == 2) drops++;
+            for (int j = 0; j < drops; j++)
+            {
+                float x = index == 0 ? 240 + j * 240 : 220 + j * 740 + rng.RandiRange(-80,80);
                 var y = tile.GetGroundYAt(x);
                 if (y == -1) continue;
                 var item = pickup.Instantiate<MineralPickup>();
@@ -54,29 +65,62 @@ public partial class TileLevelIndustrial : MissionLevel
                 item.SetMineral(count++ % 2 == 0 ? mission.PrimaryMineral : mission.SecondaryMineral);
             }
 
-            var floor = tile.GetGroundYAt(950);
-            var final = tile == generator.ActiveTiles[^1];
-            if (floor != -1 && (final || tile == generator.ActiveTiles[0] || rng.Randf() < mission.EnemyDensity * 0.65f))
+            if (tile.Transition || tile.Downhill) continue;
+            if (final && mission.HasBoss)
             {
-                var guard = (final ? bomb : raider).Instantiate<EnemyBase>();
-                guard.Position = tile.Position + new Vector2(950, floor - (final ? 12 : 0));
+                Boss = combat.Instantiate<CombatDroneEnemy>();
+                Boss.Name = "Guardian";
+                Boss.Position = tile.Position + new Vector2(680, 64);
+                Boss.ConfigureBoss(mission.Goal == MissionGoal.Boss, mission.DifficultyTier);
+                actors.AddChild(Boss);
+                continue;
+            }
+            var floor = tile.GetGroundYAt(950);
+            if (floor != -1 && (final || index % 3 == 0 || rng.Randf() < mission.EnemyDensity * .2f))
+            {
+                var guard = (final || index > 3 && rng.Randf() < .2f ? bomb : raider).Instantiate<EnemyBase>();
+                guard.Position = tile.Position + new Vector2(950, floor - (guard is BombBot ? 12 : 0));
                 guard.DetectionRange = 0.5f;
                 actors.AddChild(guard);
             }
-            var scout = (tile == generator.ActiveTiles[1] ? combat : drone).Instantiate<EnemyBase>();
-            var ground = tile.GetGroundYAt(600);
-            scout.Position = tile.Position + new Vector2(600, (ground == -1 ? tile.LeftGroundY : ground) - 100);
-            scout.DetectionRange = 0.5f;
-            actors.AddChild(scout);
+            if (index == 1 || index % 3 == 2 || index > 2 && rng.Randf() < mission.EnemyDensity * .18f)
+            {
+                var scout = (index == 1 || rng.Randf() < .32f ? combat : drone).Instantiate<EnemyBase>();
+                var ground = tile.GetGroundYAt(600);
+                scout.Position = tile.Position + new Vector2(600, (ground == -1 ? tile.LeftGroundY : ground) - 100);
+                scout.DetectionRange = 0.5f;
+                actors.AddChild(scout);
+            }
 
             var trapY = tile.GetGroundYAt(340);
-            if (trapY != -1 && tile != generator.ActiveTiles[0] && rng.Randf() < mission.HazardDensity)
+            if (trapY != -1 && index > 1 && !final && rng.Randf() < mission.HazardDensity * .55f)
             {
                 var trap = hazard.Instantiate<ShockHazard>();
                 trap.Position = tile.Position + new Vector2(340, trapY - 8);
                 actors.AddChild(trap);
                 trap.SetTheme(mission.PaletteKey);
             }
+        }
+        foreach (var child in actors.GetChildren())
+            if (child is EnemyBase enemy) _encounters.Add(enemy);
+        UpdateEncounters(player.Position.X);
+    }
+
+    public CombatDroneEnemy? Boss { get; private set; }
+    private readonly List<EnemyBase> _encounters = new();
+    private readonly HashSet<EnemyBase> _sleeping = new();
+    public void UpdateEncounters(float x)
+    {
+        for (int i = _encounters.Count-1; i >= 0; i--)
+        {
+            var enemy = _encounters[i];
+            if (!IsInstanceValid(enemy)) { _encounters.RemoveAt(i); _sleeping.Remove(enemy); continue; }
+            if (Mathf.Abs(enemy.Position.X-x) > 1200)
+            {
+                if (enemy.ProcessMode == ProcessModeEnum.Inherit && _sleeping.Add(enemy))
+                    enemy.ProcessMode = ProcessModeEnum.Disabled;
+            }
+            else if (_sleeping.Remove(enemy)) enemy.ProcessMode = ProcessModeEnum.Inherit;
         }
     }
 

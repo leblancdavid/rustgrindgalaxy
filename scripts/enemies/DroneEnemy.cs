@@ -95,7 +95,7 @@ public partial class DroneEnemy : EnemyBase
         MoveAndSlide();
         ClampAboveFloor(30f);
 
-        _fireTimer -= delta;
+        _fireTimer -= delta * AttackRate;
         if (_fireTimer <= 0 && GlobalPosition.DistanceTo(Player.GlobalPosition) <= AttackRange)
         {
             _fireTimer = FireCooldown;
@@ -115,7 +115,7 @@ public partial class DroneEnemy : EnemyBase
         MoveAndSlide();
         ClampAboveFloor(30f);
 
-        _fireTimer -= delta;
+        _fireTimer -= delta * AttackRate;
         if (_fireTimer <= 0)
         {
             _fireTimer = FireCooldown;

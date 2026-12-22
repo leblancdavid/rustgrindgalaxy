@@ -114,6 +114,9 @@ text = "Launch a probe to discover a new destination."
 [node name="Actions" type="HBoxContainer" parent="Panel/Margin/Scroll/VBox"]
 layout_mode = 2
 
+[node name="Goal" type="OptionButton" parent="Panel/Margin/Scroll/VBox/Actions"]
+layout_mode = 2
+
 [node name="LaunchButton" type="Button" parent="Panel/Margin/Scroll/VBox/Actions"]
 layout_mode = 2
 size_flags_horizontal = 3
@@ -137,4 +140,4 @@ text = "1 salvage = 1 scrap or 1 mineral. Scrap is spent first.    Esc: pause in
 [node name="StatusLabel" type="Label" parent="Panel/Margin/Scroll/VBox"]
 layout_mode = 2
 autowrap_mode = 3
-text = "Grind or trick through enemies. Collect minerals and ride through the green gate."
+text = "Select a mission type beside Launch Mission. Every route ends at a green gate."

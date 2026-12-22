@@ -139,8 +139,9 @@ public partial class MissionView3D : Node3D
         _gate.Position = Point(world.ExtractionZone.Position);
         _focus = Point(world.Player.Position);
 
-        foreach (var tile in world.ActiveLevel.TileGenerator.ActiveTiles)
-            _models.BuildDeck(this, tile);
+        var tiles = world.ActiveLevel.TileGenerator.ActiveTiles;
+        for (int i = 0; i < tiles.Count; i++)
+            _models.BuildDeck(this, tiles[i], tiles[Mathf.Max(0,i-1)].Zone);
         RegisterTree(world.ActiveLevel);
         GetTree().NodeAdded += Register;
         GetTree().NodeRemoved += Unregister;
@@ -238,6 +239,10 @@ public partial class MissionView3D : Node3D
             : _focus.Lerp(target, 1 - Mathf.Exp(-10 * (float)delta));
         _camera.Position = _focus + _camera.Basis.Z * 700;
         _skyline.Position = new Vector3(_focus.X * 0.78f, _focus.Y, 0);
+        var tiles = _world.ActiveLevel.TileGenerator.ActiveTiles;
+        int segment = _world.SegmentIndex;
+        _models.UpdateSky(tiles[segment], tiles[Mathf.Max(0,segment-1)].Zone,
+            (player.Position.X - tiles[segment].Position.X) / MissionRoute.Width);
 
         _rider.Position = Point(_body.GlobalPosition, 5);
         _rider.Basis = new Basis(Vector3.Back, -_body.GlobalTransform.X.Angle())
@@ -290,7 +295,8 @@ public partial class MissionView3D : Node3D
                     if (enemy is CombatDroneEnemy drone)
                         _warnings[drone].Visible = drone.BurstWarning;
                     model.Basis = new Basis(Vector3.Up, -0.25f)
-                        * Basis.FromScale(new Vector3(enemy.Velocity.X < 0 ? -1 : 1, 1, 1));
+                        * Basis.FromScale(new Vector3(enemy.Velocity.X < 0 ? -1 : 1, 1, 1) *
+                            (enemy is CombatDroneEnemy { IsGuardian: true } ? enemy.Scale.Y : 1));
                     break;
                 case ExplosionEffect fx:
                     model.Scale = Vector3.One * (1 + fx.Frame * 0.15f);

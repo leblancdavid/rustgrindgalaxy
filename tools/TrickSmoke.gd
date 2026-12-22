@@ -126,5 +126,5 @@ func run():
 		await frames(3)
 		assert(not player.IsGrinding)
 		print("Trick family passed: ", family)
-	print("TRICK SMOKE PASSED")
-	quit()
+	fixtures.queue_free()
+	await finish("TRICK SMOKE PASSED")

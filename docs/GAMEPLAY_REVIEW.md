@@ -13,6 +13,7 @@ Run the project in Godot 4.6.3 .NET. Start with **Basic Probe**, select a discov
 | Shift | Hold while descending onto a gold rail. Keep the white mark centered. Ollie to leave early. |
 | 1–4 | Tap for a flip, hold for a grab, according to the equipped technique. Level the board before landing. |
 | I | Inspect inventory. During a mission, this pauses the ride. Press I or Esc to resume. |
+| C | Open character stats at the terminal or pause to inspect the current rider. I switches to inventory; C or Esc closes the sheet. |
 | Q | Trigger the equipped Ultimate when the gold bar is full. |
 | Esc | Pause and check the mineral target and scrap. Esc resumes; Space abandons the cargo. |
 | Space after a clear or death | Open results, then press again to return to the terminal. |
@@ -24,6 +25,8 @@ The red orb shows current and maximum HP. Hover over a trick slot to see its eff
 The seventh slot holds the equipped Ultimate. A clean landing earns 15% for one completed aerial trick, 35% for two, 60% for three. A plain jump earns no combo charge. Trick damage adds 5% per HP removed and moving grinds add 12% per second. Starter Overclock grants damage immunity and contact attacks for four seconds. The bar drains in cyan during activation.
 
 ## Trick combat and loot
+
+**Character stats:** Overview shows equipment power and execution times after tuning and trick speed, plus the unconditional damage bonus by mineral. Grab times exclude the hold. Offense, Defense, Movement and Utility show all 72 possible passives with equipped sources first. Scroll to see the rest. The Defense tab combines the appropriate passive reductions for contact and projectile hits. Properties lists original module rolls and, mid-mission, current channels, timers, stored gains and cooldowns.
 
 | Starter | Attack | Protection | Movement |
 | --- | --- | --- | --- |
@@ -50,15 +53,33 @@ The [original properties](MODULE_PROPERTY_POOLS.md) remain available on Ollie an
 
 Enemy markers: green for acid, blue for chill, purple for increased incoming damage and gold for distraction. Fractional repair accumulates until it restores a whole HP. Salvage effects pull nearby crystals and accelerate magnetic loot. Break effects destroy nearby shock hazards and open loot props.
 
-Collect the mineral quota, then ride through the gate at the right end. Scrap helps pay for upgrades but does not count toward extraction. The green gate saves cargo immediately. Each terminal upgrade costs 4, 7, 10, 13, then 16 salvage, spending scrap first and the most abundant minerals next. Hull adds one HP per level. The ollie module adds 16 px/s per level to ground and rail takeoffs. These are initial tuning values.
+## Mission selection
+
+Choose a scenario beside **Launch Mission**. The terminal previews the biome order, objective and extra scrap for a successful extraction. The HUD shows the current biome, segment count and objective. Every scenario ends at the gate on the right.
+
+| Scenario | Gate condition |
+| --- | --- |
+| Extraction | Reach the gate. |
+| Time trial | Reach the gate before the timer expires. Inventory, character inspection and pause stop the clock. |
+| Hunt | Defeat 8–16 enemies, depending on tier. |
+| Miniboss | Defeat the Sentinel in the final stretch. Watch for aimed shots. |
+| Boss | Defeat the Warden. Its three-shot fan becomes five shots at half health. |
+| Salvage | Collect 4–8 minerals. Scrap does not count toward the quota. |
+
+The green gate saves cargo and awards the displayed bonus immediately. Each terminal upgrade costs 4, 7, 10, 13, then 16 salvage, spending scrap first and the most abundant minerals next. Hull adds one HP per level. The ollie module adds 16 px/s per level to ground and rail takeoffs. These are initial tuning values.
 
 ## Findings and implementation
 
 - Startup previously entered the sandbox, bypassing mission state. The game now opens `MissionTerminal` and follows `World → MissionResults → MissionTerminal`. The save is `user://savegame.json`; new fields default to zero. Missions cannot be resumed after closing the game.
-- Several tile marker groups were empty. The old route populated only the initial tiles, with the gate at a provisional position until streaming ended. `TileLevelIndustrial` now builds four to six tiles including both flat ends before spawning actors. The two ends supply eight crystals, covering the maximum quota even without random loot. The gate sits at riding height. Fall limits follow tile elevation.
+- Routes contain 96–112 segments of 1,280 px. Two automated rides with damage disabled took 7:15 and 7:44. The target is 5–10 minutes; combat, grind speed and falls affect actual time. Checkpoints appear every five segments. Downhill acceleration stops adding speed at 1.6× ground speed. Green pads refresh the boost and add horizontal speed up to their multiplier.
+- Each destination keeps a contiguous sequence of one to three biomes. Ships and stations use industrial and abandoned station sections. Planet routes follow compatible paths such as hills → jungle → ruins or mountains → caves → underwater. Underwater uses the normal hoverboard controls. Flat transition segments blend the sky and deck and have no new enemy spawns.
+- Ten shared layouts include flat connectors, ramps, split platforms, half-pipes and gaps with rail crossings. Each biome adds a distinct terrain profile, its reverse and its vertical inversion, with rails following the terrain. The generator aligns floor heights, limits elevation drift and spaces gaps at least seven segments apart.
+- Eight more tiles form six traversal challenges. Spillway → Roller Exit links a boosted downhill grind into rolling rails. Viaduct → Drop Steps connects a high transfer route to descending rail steps. Launch Catch uses a gold pad to reach an overhead rail. Pump Track has short, separated grinds. Split Bowl offers a high shortcut above a lower rail chain. Kicker pairs a speed pad and uphill takeoff with an elevated catch. Look for the secondary mineral above each line. Missing a transfer leaves a continuous lower deck. These tiles run in shuffled sets, with ordinary segments between challenges.
+- Five gap crossings have no lower deck. The first can be jumped or crossed by holding Shift as you leave the edge. Next come a raised landing, two jumps with a recharge island, a 510 px cable crossing and a long jump to a lower shelf. Jump onto the cable with Shift held and use left/right to balance. Gold stripes mark takeoff and cyan marks the landing. Each crossing has an approach beacon, a mineral reward and no enemy or hazard spawns. Later crossings shuffle, spaced at least nine segments apart.
+- Rolling hills, desert and snow peaks include continuous three-tile descents. Hills have short rollers, dunes have wider crests and snow peaks have the steepest sustained grade. The curve begins and ends level, with no forced launches, rails, traps or enemy spawns along its 3,840 px length. Release the direction key to coast or charge a jump for tricks. The existing 2D simulation and the smooth-shaded 3D mesh use the same height samples every 8 px.
 - Tricking previously had no offensive contact handler. `EnemyBase` now checks the rider's trick and grind state on entry and defers damage until after the physics callback. Unstable rails increase balance noise because the current grind controller derives speed from entry momentum.
 - `MissionView3D` maps `(x, y)` to `(x, -y, z)` and follows the rider with a tilted orthographic camera. `PlaceholderModels` builds primitive meshes and extrudes collision polygons. Replace individual model builders here. Keep the board origin at the existing animation pivot; its pitch and yaw come from the trick controller. Menus and HUD remain on the canvas.
-- All destinations share the catwalk generator. Industrial towers, derelict structures and surface peaks use different scenery. Alongside raiders and scouts, a Combat Drone on the second tile warns before firing three shots. The final BombBot chases for four seconds and explodes for two damage within 48 px. Destroying it early disarms it.
+- Alongside raiders and scouts, a Combat Drone on the second tile warns before firing three shots. Non-boss routes end with a BombBot. Distant enemies sleep until approached.
 
 ## Verification and remaining playtests
 
@@ -67,7 +88,21 @@ dotnet build
 godot --headless --fixed-fps 60 --quit-after 1800 --script res://tools/MissionSmoke.gd -- --mission-smoke
 godot --headless --fixed-fps 60 --quit-after 1800 --script res://tools/TrickSmoke.gd -- --mission-smoke
 godot --headless --fixed-fps 60 --quit-after 4000 --script res://tools/SocketSmoke.gd -- --mission-smoke --all-effects
+
+godot --headless --fixed-fps 60 --quit-after 4000 --script res://tools/RouteSmoke.gd -- --mission-smoke
+
+godot --headless --fixed-fps 60 --quit-after 37000 --script res://tools/RouteSmoke.gd -- --mission-smoke --ride
+
+godot --headless --fixed-fps 60 --quit-after 4000 --script res://tools/DownhillSmoke.gd -- --mission-smoke
+
+godot --headless --fixed-fps 60 --quit-after 3200 --script res://tools/CrossingSmoke.gd -- --mission-smoke
 ```
+
+`RouteSmoke` checks 1,000 route plans, probes both sides of deck joins in live missions, completes each objective using controlled damage and positioning, and tests timeout. The separate `--ride` mode rides right, charges jumps and balances on long crossings with damage disabled. Require `ROUTE SMOKE PASSED` for each run.
+
+`CrossingSmoke` deliberately misses the first jump, checks the checkpoint and rides all five crossings with starter equipment at 1.05× gravity. Require `CROSSING SMOKE PASSED`.
+
+`DownhillSmoke` rides a descent in each of the three biomes and checks acceleration, distance and continuous ground contact through both internal seams. Omit `--headless` for screenshots. Require `DOWNHILL SMOKE PASSED`.
 
 Require `MISSION SMOKE PASSED` with no script or engine errors. The script resets `user://mission-smoke.json`. Omit `--headless` for screenshots in `user://`. It exercises probe and launch, pause, movement, rail entry, contact combat, jump, fall recovery, pickups, extraction, purchases, upgraded takeoff, death and saved totals. It moves actors into position for some checks and injects scrap to exercise spending. It does not prove every generated route can be cleared by hand.
 

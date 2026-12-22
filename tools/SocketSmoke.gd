@@ -30,6 +30,9 @@ func run():
 	await scene_changed
 	await frames(40)
 	var player = current_scene.get_node("Player")
+	var probe = dummy(player, Vector2(100, 0), 50)
+	assert(fixtures.CheckRider(probe))
+	probe.queue_free()
 	for mob in get_nodes_in_group("mobs"):
 		mob.process_mode = Node.PROCESS_MODE_DISABLED
 	fixtures.EquipSocketTest(player)
@@ -131,6 +134,25 @@ func run():
 	assert(not player.OverclockActive and player.UltimateChannelPower == 0)
 	assert(battery.SlowRemaining > 0 and battery.CurrentHealth == hp - 12)
 	battery.queue_free()
+	# A held reflection must not be blocked by the repair cooldown on the same grab.
+	player.ResetTransientState()
+	fixtures.EquipDefenseTest(player)
+	player.position = Vector2(80, -300)
+	player.velocity = Vector2.ZERO
+	await frames(4)
+	var attacker = dummy(player, Vector2(100, 0), 10)
+	Input.action_press("trick_alt_flip")
+	await frames(12)
+	var life = player.Life
+	player.ReceiveHit(1, attacker, true, false, false)
+	await frames(2)
+	assert(player.IsGrabbing and player.ActiveTrickKey == 3)
+	assert(player.Life == life and attacker.CurrentHealth == 9)
+	assert(fixtures.IndependentCooldowns(player))
+	Input.action_release("trick_alt_flip")
+	attacker.queue_free()
+	await frames(12)
+	fixtures.EquipSocketTest(player)
 	# A raider's origin is at floor level. Test a ranged cast outside contact range.
 	player.ResetTransientState()
 	var tile = current_scene.get_node("LevelRoot/TileLevelIndustrial/TileGenerator").get_child(0)
@@ -167,5 +189,5 @@ func run():
 			assert(not player.IsFlipping and player.ChannelPower == 0)
 			mob.queue_free()
 		print("ALL EFFECTS DISPATCHED")
-	print("SOCKET SMOKE PASSED")
-	quit()
+	fixtures.queue_free()
+	await finish("SOCKET SMOKE PASSED")

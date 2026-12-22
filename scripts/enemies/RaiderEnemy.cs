@@ -126,7 +126,7 @@ public partial class RaiderEnemy : EnemyBase
                 _headVisual.Scale = new Vector2(1.0f / sq, sq);
         }
 
-        _attackCooldownTimer -= delta;
+        _attackCooldownTimer -= delta * AttackRate;
 
         if (_attackCooldownTimer <= 0)
         {

@@ -6,6 +6,13 @@ using System.Collections.Generic;
 // Loaded only by TrickSmoke.gd. Exercise the same gear conversion as a saved drop.
 public partial class TrickFixtures : Node
 {
+    // Finalize wrappers for the unloaded scene while Godot's .NET bindings are still alive.
+    public void DrainWrappers()
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+    }
+
     public bool CheckWorkshop(GameState state)
     {
         if (!OS.GetCmdlineUserArgs().Contains("--mission-smoke")) return false;
@@ -116,6 +123,28 @@ public partial class TrickFixtures : Node
         player.SetLoadout(new PlayerLoadout(player.Loadout.Ollie, grind, flip, grab, loadout[ModuleType.Ultimate]));
     }
 
+    public void EquipDefenseTest(PlayerController player)
+    {
+        var gear = ModuleGenerator.CreateStarterLoadout();
+        var grab = (TrickModule.Starters().First(g => g.Type == ModuleType.Grab) with { Id = "defense-probe" }).Build();
+        var slots = grab.Trick.Slots;
+        slots.Clear();
+        slots[TrickTrigger.OnStart] = new("repair", ModuleRarity.Common, "repair_nanites",
+            new[] { new PassiveRoll("healing_received", 10) });
+        slots[TrickTrigger.During] = new("mirror", ModuleRarity.Common, "mirror_coil",
+            new[] { new PassiveRoll("cooldown_time", -6) });
+        // Key 2 keeps the legacy Shield Hold. It must not intercept key 3's reflection.
+        gear.BindTrick(3, grab);
+        player.SetLoadout(gear);
+    }
+
+    public bool IndependentCooldowns(PlayerController player)
+    {
+        float repair = player.Cooldown("repair_nanites"), mirror = player.Cooldown("mirror_coil");
+        GD.Print($"Cooldowns: repair {repair}, mirror {mirror}, reduction {player.Stats["cooldown_time"]}");
+        return repair is > 4 and < 4.7f && mirror is > .55f and <= .706f && player.Cooldown("heat_screen") == 0;
+    }
+
     public void EquipEffect(PlayerController player, int index)
     {
         var active = SubmoduleCatalog.Actives.ElementAt(index);
@@ -189,7 +218,64 @@ public partial class TrickFixtures : Node
         stats.Resolve(new PlayerLoadout(ModuleGenerator.CreateStarterLoadout().Ollie, starters[ModuleType.Grind],
             starters[ModuleType.Flip], starters[ModuleType.Grab], starters[ModuleType.Ultimate]));
         Check(stats["dodge"] == .35f, "Aggregate dodge cap");
+        Check(stats.Sources("dodge").Count() == 12 && Mathf.IsEqualApprox(stats.Raw("dodge"), .81f), "Uncapped sources");
+        var baseGear = ModuleGenerator.CreateStarterLoadout();
+        var test = new PlayerLoadout(baseGear.Ollie, baseGear.Grind, starters[ModuleType.Flip], baseGear.GetModule(ModuleType.Grab));
+        var hostTrick = test.TrickFor(1).Trick;
+        hostTrick.Slots.Clear();
+        foreach (var stat in SubmoduleCatalog.Passives)
+        {
+            var active = SubmoduleCatalog.Actives.First(a => a.Mineral == stat.Mineral);
+            var roll = new PassiveRoll(stat.Id, stat.Minimum);
+            hostTrick.Slots[TrickTrigger.OnStart] = new("probe", ModuleRarity.Common, active.Id, new[] { roll }) { Rank = 5 };
+            stats.Resolve(test);
+            Check(Mathf.IsEqualApprox(stats[stat.Id], (float)(stat.Minimum * .014m)) &&
+                stats.Sources(stat.Id).Single().Host == test.TrickFor(1), $"Passive / rank / duplicate: {stat.Id}");
+        }
         return true;
+    }
+
+    public bool CheckRider(EnemyBase target)
+    {
+        static void Near(float actual, float expected, string label)
+        {
+            if (!Mathf.IsEqualApprox(actual, expected)) throw new InvalidOperationException($"{label}: {actual} vs {expected}");
+        }
+        var rider = GD.Load<PackedScene>("res://scenes/player/Player.tscn").Instantiate<PlayerController>();
+        try
+        {
+            var gear = ModuleGenerator.CreateStarterLoadout();
+            var flip = TrickModule.Starters().First(g => g.Type == ModuleType.Flip).Build();
+            gear.BindTrick(1, flip);
+            gear.BindTrick(4, flip);
+            var sockets = flip.Trick.Slots;
+            sockets[TrickTrigger.OnStart] = new("life", ModuleRarity.Rare, "kiln_plating",
+                new PassiveRoll[] { new("all_damage", 5), new("max_life", 10) });
+            sockets[TrickTrigger.During] = new("cold", ModuleRarity.Rare, "ice_lance",
+                new PassiveRoll[] { new("azure_damage", 7.5m), new("projectile_damage_taken", -10) });
+            sockets[TrickTrigger.OnComplete] = new("loot", ModuleRarity.Rare, "acid_spit",
+                new PassiveRoll[] { new("pickup_radius", 20), new("damage_over_time", 10) });
+            var data = new GameData { HullLevel = 1, OllieLevel = 1 };
+            rider.ConfigureRider(gear, data);
+            Near(rider.Capacity, 6.6f, "hull before passive");
+            Near(rider.LaunchSpeed, 516, "ollie upgrade");
+            Near(rider.AttractionRadius, 90, "pickup radius");
+            rider.ReceiveHit(2, null, bullet: true);
+            Near(rider.Life, 4.8f, "projectile mitigation");
+            rider.ConfigureRider(gear, data);
+            Near(rider.Life, 4.8f, "no free heal on recalculation");
+            void Hit(MineralType mineral, bool periodic, float expected)
+            {
+                float hp = target.CurrentHealth - target.DamageRemainder;
+                rider.HitMob(target, 8, mineral, periodic);
+                Near(hp - target.CurrentHealth + target.DamageRemainder, expected, mineral.ToString());
+            }
+            Hit(MineralType.Azure, false, 9);
+            Hit(MineralType.Solar, false, 8.4f);
+            Hit(MineralType.Verdant, true, 9.2f);
+            return true;
+        }
+        finally { rider.Free(); }
     }
 
     public int CheckCatalog()

@@ -132,6 +132,7 @@ public partial class PlayerController : CharacterBody2D
 		_struck.Clear();
 		ClearQueuedTrick();
 		_activeTrick = trick;
+		_flipEffects = _trickEffects[(int)trick - 1] ?? new();
 		_activeTrickPhase = TrickPhase.Active;
 		_trickElapsed = 0.0f;
 		_trickRotationOffset = 0.0f;
@@ -148,6 +149,7 @@ public partial class PlayerController : CharacterBody2D
 		_grabEntrySpeed = Velocity.X;
 		ClearQueuedTrick();
 		_activeTrick = TrickKind.Grab;
+		_grabEffects = _trickEffects[_grabKey - 1] ?? new();
 		_activeTrickPhase = TrickPhase.Startup;
 		_trickElapsed = 0.0f;
 		_trickRotationOffset = 0.0f;
@@ -173,7 +175,7 @@ public partial class PlayerController : CharacterBody2D
 		{
 			_flipPending = true;
 			ControlFor(0.32f * Power(TrickEffect.DriftGuard));
-			_pendingBoostImpulse.X += Mathf.Sign(Velocity.X) * _resolvedEffects.FlipSpeedBonus;
+			_pendingBoostImpulse.X += Mathf.Sign(Velocity.X) * _flipEffects.FlipSpeedBonus;
 		}
 		RegisterCompletedTrick(_activeTrick);
 		_activeTrick = TrickKind.None;
@@ -205,7 +207,15 @@ public partial class PlayerController : CharacterBody2D
 		{
 			var action = TrickActions[i];
 			if (!Input.IsActionPressed(action)) _queueReady[i] = true;
-			if (!_isChargingJump && (wasOnFloor || _activeRail != null)) continue;
+			if (!_isChargingJump && (wasOnFloor || _activeRail != null))
+			{
+				if (Input.IsActionJustPressed(action))
+				{
+					_bufferedKey = (TrickKind)(i + 1);
+					_bufferUntil = _clock + Stats.BufferSeconds;
+				}
+				continue;
+			}
 			if (!_queueReady[i] || (!Input.IsActionJustPressed(action) &&
 				!(_isChargingJump && Input.IsActionPressed(action)))) continue;
 			_queuedTrick = (TrickKind)(i + 1);
@@ -240,6 +250,9 @@ public partial class PlayerController : CharacterBody2D
 		_queuedTrick = TrickKind.None;
 	}
 
+	private TrickKind _bufferedKey;
+	private float _bufferUntil;
+
 	private void PublishTrickStart(string trickName)
 	{
 		LastStartedTrickName = trickName;
@@ -267,7 +280,7 @@ public partial class PlayerController : CharacterBody2D
 		}
 
 		_comboTrickSequence.Add(trickName);
-		_comboWindow = Mathf.Max(_comboWindow, 2 * (1 + Stats["combo_duration"]));
+		_comboWindow = Mathf.Max(_comboWindow, Stats.ComboSeconds);
 		CurrentComboSummary = BuildComboSummary(_comboTrickSequence);
 	}
 
@@ -344,6 +357,7 @@ public partial class PlayerController : CharacterBody2D
 
 	public void ResetTransientState()
 	{
+		_bufferedKey = TrickKind.None;
 		ClearSockets();
 		_guard = _evade = _control = _threat = _salvage = _railCharge = _touchdownRecovery = 0;
 		_wake.Clear();

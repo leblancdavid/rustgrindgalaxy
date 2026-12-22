@@ -16,6 +16,16 @@ func frames(count := 5):
 	for i in count:
 		await physics_frame
 
+func finish(marker):
+	unload_current_scene()
+	await frames(4)
+	var cleanup = load("res://tools/TrickFixtures.cs").new()
+	cleanup.DrainWrappers()
+	cleanup.free()
+	await frames(3)
+	print(marker)
+	quit()
+
 func capture(label):
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
@@ -50,7 +60,14 @@ func dummy(player, offset, hp := 2):
 func run():
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 	await scene_changed
+	await tap(KEY_C)
+	assert(current_scene.has_node("Loadout/CharacterSheet"))
+	await capture("stats")
+	await tap(KEY_C)
 	current_scene.get_node(MENU + "ProbeButtons/BasicButton").pressed.emit()
+	var goal = current_scene.get_node(MENU + "Actions/Goal")
+	goal.select(5)
+	goal.item_selected.emit(5)
 	await frames()
 	await capture("terminal")
 	current_scene.get_node(MENU + "Actions/LaunchButton").pressed.emit()
@@ -67,6 +84,14 @@ func run():
 	await tap(KEY_I)
 	assert(not player.can_process() and current_scene.has_node("Hud/Loadout"))
 	await capture("inventory")
+	await tap(KEY_C)
+	var sheet = current_scene.get_node("Hud/Loadout/CharacterSheet")
+	var tabs = sheet.find_children("*", "Button", true, false)
+	for tab in tabs:
+		if tab.text == "Offense":
+			tab.pressed.emit()
+	await capture("offense")
+	await tap(KEY_I)
 	await tap(KEY_ESCAPE)
 	assert(player.can_process() and not current_scene.has_node("Hud/Loadout"))
 	await tap(KEY_ENTER)
@@ -280,5 +305,4 @@ func run():
 	var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	assert(data.CompletedMissionCount == 1 and data.FailedMissionCount == 1 and data.HullLevel == 1)
 	assert(data.Scrap == before.Scrap and data.RecoveredMinerals == before.RecoveredMinerals)
-	print("MISSION SMOKE PASSED")
-	quit()
+	await finish("MISSION SMOKE PASSED")

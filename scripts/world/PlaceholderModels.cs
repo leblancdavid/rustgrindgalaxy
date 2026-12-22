@@ -11,6 +11,15 @@ public sealed class PlaceholderModels
     private static readonly Color Steel = new("465876"), Ink = new("172337"), Ice = new("edf8ff"),
         Cyan = new("33eeff"), Gold = new("ffb43c"), Red = new("ff4356"), Green = new("52ff98");
     private LevelColorPalette _palette;
+    private Godot.Environment _environment = null!;
+    private static readonly Color[] Skies = MissionRoute.Regions.Select(r => new Color(r.Sky)).ToArray();
+
+    public void UpdateSky(LevelTile tile, Biome previous, float fraction)
+    {
+        var current = Skies[(int)tile.Zone];
+        _environment.BackgroundColor = tile.Transition
+            ? Skies[(int)previous].Lerp(current, Mathf.SmoothStep(0,1,fraction)) : current;
+    }
 
     private StandardMaterial3D Paint(Color color)
     {
@@ -99,6 +108,15 @@ public sealed class PlaceholderModels
             case CombatDroneEnemy:
                 Box(root, default, new(24, 12, 14), Gold);
                 Box(root, new(0, 0, 8), new(16, 6, 4), Ink);
+                if (source is CombatDroneEnemy { IsGuardian: true } guardian)
+                {
+                    Box(root, new(0, 0, 12), new(10, 4, 3), Red);
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        Box(root, new(side*19, 9, 0), new(6, 20, 12), guardian.IsWarden ? Red : Cyan, side * -.55f);
+                        Box(root, new(side*22, -5, 2), new(13, 5, 9), Ink);
+                    }
+                }
                 foreach (var side in new[] { -1, 1 })
                 {
                     Box(root, new(side * 15, 1, 0), new(8, 19, 12), Steel, side * 0.5f);
@@ -185,28 +203,71 @@ public sealed class PlaceholderModels
         return root;
     }
 
-    public void BuildDeck(Node3D view, LevelTile tile)
+    public void BuildDeck(Node3D view, LevelTile tile, Biome previous)
     {
+        var region = MissionRoute.Regions[(int)tile.Zone];
+        var surface = new Color(region.Ground);
+        var trim = new Color(region.Accent);
+        if (tile.Downhill)
+        {
+            view.AddChild(DownhillRun.Mesh(tile,surface,trim));
+            return;
+        }
+        if (tile.Transition)
+        {
+            var from = MissionRoute.Regions[(int)previous];
+            const int slices = 16;
+            const float width = MissionRoute.Width / slices;
+            for (int i = 0; i < slices; i++)
+            {
+                float blend = Mathf.SmoothStep(0, 1, i / (slices-1f));
+                float x = tile.Position.X + (i+.5f)*width, y = -tile.Position.Y - tile.LeftGroundY;
+                Box(view, new(x,y-8,0), new(width,16,44), new Color(from.Ground).Lerp(surface,blend));
+                Box(view, new(x,y-1,23), new(width,2,2), new Color(from.Accent).Lerp(trim,blend));
+            }
+            return;
+        }
         // Render actual collision, including lower paths underneath multi-level platforms.
+        if (tile.CrossingHint.Length > 0)
+        {
+            for (int i = 1; i < tile.FloorSegments.Length; i++)
+            {
+                var left = tile.FloorSegments[i-1];
+                var right = tile.FloorSegments[i];
+                if (left.EndX >= right.StartX) continue;
+                float lip = tile.Position.X + left.EndX, y = -tile.Position.Y-left.EndY;
+                for (int j = 0; j < 5; j++)
+                    Box(view,new(lip-10-j*13,y-9,25),new(7,14,2),Gold,-.4f);
+                Box(view,new(tile.Position.X+right.StartX+22,-tile.Position.Y-right.StartY-6,25),
+                    new(44,8,2),Cyan);
+            }
+        }
         foreach (var body in tile.GetChildren().OfType<StaticBody2D>())
         foreach (var shape in body.GetChildren().OfType<Node2D>())
         {
             var p = shape.GlobalPosition;
             if (shape is CollisionShape2D { Shape: RectangleShape2D rect })
             {
-                Box(view, new(p.X, -p.Y, 0), new(rect.Size.X, rect.Size.Y, 44), Steel, -shape.GlobalRotation);
+                Box(view, new(p.X, -p.Y, 0), new(rect.Size.X, rect.Size.Y, 44), surface, -shape.GlobalRotation);
                 Box(view, new(p.X, -p.Y, 22), new(rect.Size.X, 4, 1), Ink, -shape.GlobalRotation);
                 for (float x = 32; x < rect.Size.X; x += 96)
-                    Box(view, new(p.X - rect.Size.X / 2 + x, -p.Y, 23), new(16, 2, 2), _palette.PrimaryLight);
+                    Box(view, new(p.X - rect.Size.X / 2 + x, -p.Y, 23), new(16, 2, 2), trim);
             }
             else if (shape is CollisionPolygon2D polygon)
             {
                 view.AddChild(new CsgPolygon3D
                 {
-                    Position = new(p.X, -p.Y, 22), Depth = 44, Material = Paint(Steel),
+                    Position = new(p.X, -p.Y, 22), Depth = 44, Material = Paint(surface),
                     Polygon = polygon.Polygon.Select(v => new Vector2(v.X, -v.Y)).ToArray()
                 });
             }
+        }
+        foreach (var seg in tile.FloorSegments)
+        {
+            var a = tile.Position + new Vector2(seg.StartX,seg.StartY);
+            var b = tile.Position + new Vector2(seg.EndX,seg.EndY);
+            var mid = (a+b)/2;
+            Box(view, new(mid.X,-mid.Y-1,23), new(a.DistanceTo(b),2,2), trim, -(b-a).Angle());
         }
     }
 
@@ -216,7 +277,7 @@ public sealed class PlaceholderModels
         var low = mission.Modifiers.Contains(MissionModifierType.LowVisibility);
         view.AddChild(new WorldEnvironment
         {
-            Environment = new Godot.Environment
+            Environment = _environment = new Godot.Environment
             {
                 BackgroundMode = Godot.Environment.BGMode.Color,
                 BackgroundColor = Ink.Lerp(_palette.PrimaryDark, 0.5f),
@@ -229,37 +290,66 @@ public sealed class PlaceholderModels
             RotationDegrees = new(-48, -30, 0), LightEnergy = 1.35f, ShadowEnabled = true,
             DirectionalShadowMaxDistance = 950, ShadowBias = 0.02f
         });
-        var rng = new RandomNumberGenerator { Seed = (ulong)mission.RunSeed };
-        for (int i = 0; i < 175; i++)
-            Box(skyline, new(rng.RandfRange(-400, 2300), rng.RandfRange(-180, 50), -600),
+        using var rng = new RandomNumberGenerator { Seed = (ulong)mission.RunSeed };
+        float span = mission.Route.Segments.Count * MissionRoute.Width * .22f;
+        for (int i = 0; i < span/13; i++)
+            Box(skyline, new(rng.RandfRange(-500, span+500), rng.RandfRange(-180, 50), -600),
                 Vector3.One * rng.RandfRange(0.7f, 2), Ice);
-        for (int i = -5; i < 28; i++)
+        var peak = new CylinderMesh { TopRadius = 0, BottomRadius = 1, Height = 1, RadialSegments = 7 };
+        for (float x = -550; x < span+550; x += rng.RandfRange(72,114))
         {
-            float x = i * 92;
-            var h = rng.RandfRange(120, 320);
+            int index = Mathf.Clamp((int)(x / (.22f*MissionRoute.Width)),0,mission.Route.Segments.Count-1);
+            var zone = mission.Route.Segments[index].Zone;
+            var region = MissionRoute.Regions[(int)zone];
+            var h = rng.RandfRange(145, 320);
             var z = rng.RandfRange(-380, -220);
-            var wall = Ink.Lerp(_palette.PrimaryMedium, rng.RandfRange(0.1f, 0.32f));
-            if (mission.LevelTemplateId == "surface_01")
+            var wall = new Color(region.Ground).Darkened(rng.RandfRange(.37f,.63f));
+            var light = wall.Lerp(new Color(region.Accent),.48f);
+            float y = h-320;
+            void Cone(float top, float width, float height, Color c)
             {
-                var peak = new CylinderMesh { TopRadius = 7, BottomRadius = 103, Height = h, RadialSegments = 6 };
                 skyline.AddChild(new MeshInstance3D
                 {
-                    Position = new(x, h / 2 - 320, z), Mesh = peak, MaterialOverride = Paint(wall),
-                    Rotation = new Vector3(0, x, 0.17f)
+                    Position = new(x, top-height/2, z), Mesh = peak, MaterialOverride = Paint(c),
+                    Scale = new(width, height, width*.5f)
                 });
-                continue;
             }
-            Box(skyline, new(x, h / 2 - 320, z), new(82, h, 70), wall);
-            if (mission.LevelTemplateId == "derelict_01")
+            switch (zone)
             {
-                Box(skyline, new(x, h - 320, z), new(138, 12, 74), wall.Lightened(0.06f), 0.14f);
-                Box(skyline, new(x, h - 324, z + 38), new(52, 3, 2), _palette.SecondaryLight, 0.14f);
-                continue;
+                case Biome.Mountain:
+                    Cone(y+55,160,h+55,wall);
+                    Cone(y+56,41,(h+55)*.25f,Ice.Darkened(.26f));
+                    break;
+                case Biome.Hills: case Biome.Desert:
+                    Cone(y*.6f-55,zone == Biome.Hills ? 360 : 210,235,wall);
+                    if (zone == Biome.Desert) Box(skyline,new(x,y-105,z+70),new(38,110,32),wall);
+                    break;
+                case Biome.Jungle: case Biome.Underwater:
+                    Box(skyline,new(x,y-h/2,z),new(14,h,18),wall,.08f);
+                    for (int k = -1; k <= 1; k++)
+                        Box(skyline,new(x+k*29,y-Mathf.Abs(k)*16,z+15),zone == Biome.Jungle ? new(74,42,42) : new(11,92,12),
+                            k == 0 ? wall.Lightened(.06f) : wall,k*-.46f);
+                    break;
+                case Biome.Caves:
+                    Cone(y-35,102,h,wall);
+                    Box(skyline,new(x,112+y*.45f,z),new(98,125,65),wall,.75f);
+                    Box(skyline,new(x+15,y-76,z+50),new(9,48,12),light,.3f);
+                    break;
+                case Biome.Ruins:
+                    Box(skyline,new(x,y-h/2,z),new(44,h,34),wall);
+                    Box(skyline,new(x,y,z),new(75,18,56),wall);
+                    Box(skyline,new(x,y-24,z+18),new(40,6,4),light);
+                    break;
+                default:
+                    Box(skyline,new(x,y-h/2,z),new(82,h,70),wall);
+                    if (zone == Biome.Station)
+                        Box(skyline,new(x,y,z),new(138,14,74),wall.Lightened(.06f),.19f);
+                    else if (zone == Biome.City)
+                        Box(skyline,new(x,y-74,z+37),new(5,145,4),light);
+                    else Box(skyline,new(x+12,y+19,z),new(17,48,32),wall);
+                    for (int j=0;j<4;j++) Box(skyline,new(x-20,y-16-j*13,z+36),new(24,3,2),light);
+                    break;
             }
-            Box(skyline, new(x + 12, h - 306, z), new(28, 28, 32), wall);
-            Box(skyline, new(x + 12, h - 280, z), new(3, 38, 3), Steel);
-            for (int j = 0; j < 4; j++)
-                Box(skyline, new(x - 20, h - 336 - j * 13, z + 36), new(24, 3, 2), _palette.SecondaryMedium);
         }
     }
 }

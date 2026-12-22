@@ -157,6 +157,8 @@ public partial class PlayerController : CharacterBody2D
 	}
 
 	private ResolvedModuleEffects _resolvedEffects = new();
+	private readonly ResolvedModuleEffects[] _trickEffects = new ResolvedModuleEffects[4];
+	private ResolvedModuleEffects _flipEffects = new(), _grabEffects = new();
 	private GrindRail? _nearbyRail;
 	private GrindRail? _activeRail;
 	private float _grindDirection;
@@ -273,11 +275,20 @@ public partial class PlayerController : CharacterBody2D
 	public float GrindBalance => _balanceValue / Mathf.Max(BalanceMaxOffset, 0.01f);
 	public float JumpCharge => _jumpChargeTime / Mathf.Max(MaxJumpHoldTime, 0.01f);
 
-	public void ApplyHullUpgrade(int bonus)
+	private int _baseHealth, _hullLevel, _ollieLevel;
+	public float Life => _life;
+	public float Capacity => _capacity;
+	public float Barrier => _shield + _normal.Shield + _ultimate.Shield;
+	public float GroundSpeed => MoveSpeed * (1 + Stats["ground_speed"]);
+	public float RailSpeedLimit => MaxRailSpeed * (1 + Stats["grind_speed"]);
+	public float LaunchSpeed => -JumpVelocity * Mathf.Sqrt(1 + Stats["launch_height"]) + _resolvedEffects.LaunchHeightBonus;
+	public float LandingDegrees => LandingToleranceDegrees * (1 + Stats["landing_tolerance"]);
+	public float RecoveryProtection => InvulnerabilityDuration * (1 + Stats["invulnerability_duration"]);
+	internal void ConfigureRider(PlayerLoadout loadout, GameData data)
 	{
-		_capacity = (MaxHealth + bonus) * (1 + Stats["max_life"]);
-		MaxHealth = Mathf.CeilToInt(_capacity);
-		_life = _capacity;
+		_hullLevel = data.HullLevel;
+		_ollieLevel = data.OllieLevel;
+		SetLoadout(loadout);
 	}
 
 	public bool IsDead => _life <= 0;
@@ -318,7 +329,7 @@ public partial class PlayerController : CharacterBody2D
 		_boardVisualBaseScale = _boardVisual.Scale;
 		_airRotation = Rotation;
 		_previousBoardContactPoint = GetRailContactPoint();
-		_life = _capacity = MaxHealth;
+		if (_baseHealth == 0) _life = _capacity = MaxHealth;
 		CreateBalanceIndicator();
 		FloorSnapLength = FloorSnapDistance;
 		FloorMaxAngle = Mathf.DegToRad(FloorMaxAngleDegrees);
@@ -326,9 +337,19 @@ public partial class PlayerController : CharacterBody2D
 
 	public void SetLoadout(PlayerLoadout loadout)
 	{
+		if (_baseHealth == 0) _baseHealth = MaxHealth;
+		float missing = _capacity - _life;
+		bool dead = _capacity > 0 && IsDead;
 		Loadout = loadout;
 		Stats.Resolve(loadout);
 		_resolvedEffects = ModuleEffectResolver.Resolve(loadout);
+		for (int key = 1; key <= 4; key++)
+			_trickEffects[key - 1] = ModuleEffectResolver.ResolveModule(loadout.TrickFor(key));
+		_flipEffects = _grabEffects = new();
+		_resolvedEffects.LaunchHeightBonus += 16f * _ollieLevel;
+		_capacity = (_baseHealth + _hullLevel) * (1 + Stats["max_life"]);
+		MaxHealth = Mathf.CeilToInt(_capacity);
+		_life = dead ? 0 : Mathf.Max(0, _capacity - missing);
 	}
 
 	public void SetNearbyRail(GrindRail rail)
@@ -399,9 +420,9 @@ public partial class PlayerController : CharacterBody2D
 
 		if (!wasOnFloor)
 		{
-			velocity.Y += gravity * deltaSeconds * (HoldingGrab && velocity.Y >= 0 ? _resolvedEffects.HangTimeGravityMultiplier : 1f)
+			velocity.Y += gravity * deltaSeconds * (HoldingGrab && velocity.Y >= 0 ? _grabEffects.HangTimeGravityMultiplier : 1f)
 				* (velocity.Y >= 0 ? Mathf.Max(.15f, 1 + Stats["fall_gravity"] - Buff("lift")) : 1);
-			if (Buff("softfall") > 0) velocity.Y = Mathf.Min(velocity.Y, 240);
+			if (Sustained("softfall") > 0) velocity.Y = Mathf.Min(velocity.Y, 240);
 			if (HoldingGrab && Power(TrickEffect.SoftfallField) > 0)
 				velocity.Y = Mathf.Min(velocity.Y, 330 / (1 + 0.5f * Power(TrickEffect.SoftfallField)));
 
@@ -438,6 +459,16 @@ public partial class PlayerController : CharacterBody2D
 
 		Velocity = velocity;
 		MoveAndSlide();
+		// A box corner within SafeMargin of a curve vertex can report a wall
+		// instead of the slope. Probe half a pixel uphill, keeping the rider's X.
+		if (wasOnFloor && !IsOnFloor() && velocity.Y > -30 &&
+			GetParent() is World world && world.ActiveLevel.TileGenerator.ActiveTiles[world.SegmentIndex].Downhill)
+		{
+			Vector2 before = Position;
+			Position -= Vector2.Right * (.5f * Mathf.Sign(velocity.X));
+			ApplyFloorSnap();
+			Position = new Vector2(before.X, Position.Y);
+		}
 
 		velocity = Velocity;
 
@@ -470,7 +501,7 @@ public partial class PlayerController : CharacterBody2D
 
 	public void TakeDamage(int amount) => ReceiveHit(amount, null);
 
-	public void ReceiveHit(int amount, EnemyBase source, bool bullet = false, bool hazard = false)
+	public void ReceiveHit(int amount, EnemyBase source, bool bullet = false, bool hazard = false, bool explosion = false)
 	{
 		if (amount <= 0 || IsDead || _evade > 0 || _invulnerabilityTimeRemaining > 0.0f)
 			return;
@@ -486,7 +517,7 @@ public partial class PlayerController : CharacterBody2D
 		if (amount <= 0)
 			return;
 
-		float damage = Defend(amount, source, bullet, hazard);
+		float damage = Defend(amount, source, bullet, hazard, explosion);
 		if (damage <= 0 || OverclockImmune) return;
 		_life = Mathf.Max(0, _life - damage);
 		if (!IsDead && (source != null || bullet) && Buff("safety_net") == 0)
@@ -498,8 +529,8 @@ public partial class PlayerController : CharacterBody2D
 			else _pendingBoostImpulse.X += push;
 		}
 		else if (source != null || bullet) Consume("safety_net");
-		if (hazard) Store("shock_slow", .25f, 1.2f * (1 + Stats["harmful_duration"]));
-		_invulnerabilityTimeRemaining = InvulnerabilityDuration * (1 + Stats["invulnerability_duration"]);
+		if (hazard && Buff("purge") == 0) Store("shock_slow", .25f, 1.2f * (1 + Stats["harmful_duration"]));
+		_invulnerabilityTimeRemaining = RecoveryProtection;
 
 		if (CurrentHealth <= 0)
 		{

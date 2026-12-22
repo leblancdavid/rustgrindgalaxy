@@ -17,6 +17,7 @@ public partial class RespawnBeacon : Area2D
 
     public override void _Ready()
     {
+        AddToGroup("route_beacons");
         ZIndex = 10;
         _visual = GetNode<Polygon2D>("Visual");
         _beam = GetNode<Polygon2D>("Beam");

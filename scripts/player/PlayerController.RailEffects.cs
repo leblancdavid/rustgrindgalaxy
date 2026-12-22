@@ -22,7 +22,7 @@ public partial class PlayerController
         CombatPulse?.Invoke(GlobalPosition, 108, Colors.SkyBlue);
         foreach (var node in GetTree().GetNodesInGroup("mobs"))
             if (node is EnemyBase target && target.AirTarget && GlobalPosition.DistanceTo(target.GlobalPosition) <= 108)
-                HitMob(target, Mathf.Max(1, Mathf.RoundToInt(1.5f * Power(CryoRailArc))));
+                HitMob(target, Mathf.Max(1, 1.5f * Power(CryoRailArc)), MineralType.Azure);
     }
 
     private void TickRailEffects(float dt)
@@ -39,7 +39,7 @@ public partial class PlayerController
                 {
                     _railPulse = 0.65f;
                     if (Mathf.Abs(GrindBalance) < 0.5f)
-                        Burst(1.5f * Power(RadiantEdgeRail), 72, Colors.LightYellow);
+                        Burst(1.5f * Power(RadiantEdgeRail), 72, Colors.LightYellow, MineralType.Lumen);
                     if (Power(CryoRailArc) > 0) CryoArc();
                 }
                 if (Power(CorrosiveRailWake) > 0 && (_wakeDelay -= dt) <= 0)

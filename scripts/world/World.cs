@@ -29,6 +29,27 @@ public partial class World : Node2D
 
     private bool _missionComplete;
     private bool _abortPending;
+    private bool _guardianDown;
+    public int Defeated { get; private set; }
+    public float Remaining { get; private set; }
+    public bool TimedOut { get; private set; }
+    public int SegmentIndex => Mathf.Clamp((int)(Player.Position.X / MissionRoute.Width), 0, _mission.Route.Segments.Count-1);
+    public string Objective()
+    {
+        if (TimedOut) return "Time expired";
+        if (_mission.Goal == MissionGoal.Timed) return $"Extract   {TimeSpanText(Remaining)}";
+        if (CanExtract()) return "Reach extraction";
+        if (_mission.Goal == MissionGoal.Hunt) return $"Defeats   {Defeated}/{MissionRoute.Quota(_mission.DifficultyTier)}";
+        if (_mission.HasBoss && ActiveLevel.Boss is { } boss && IsInstanceValid(boss))
+            return $"{(boss.IsWarden ? "Warden" : "Sentinel")}   {boss.CurrentHealth}/{boss.MaxHealth} HP";
+        return $"Minerals   {GetTotalCollectedMinerals()}/{MissionMaterialTarget}";
+    }
+    private static string TimeSpanText(float seconds) => $"{Mathf.CeilToInt(seconds)/60}:{Mathf.CeilToInt(seconds)%60:00}";
+    public string ProgressText()
+    {
+        var route = _mission.Route;
+        return $"{MissionRoute.Regions[(int)route.Segments[SegmentIndex].Zone].Name}   {SegmentIndex+1}/{route.Segments.Count}   •   {Objective()}";
+    }
 
     private Vector2 _respawnPosition;
 
@@ -43,12 +64,11 @@ public partial class World : Node2D
         ExtractionZone = ActiveLevel.GetExtractionZone();
         _respawnPosition = Player.GlobalPosition;
 
-        Player.SetLoadout(_gameState.Loadout());
-        Player.ResolvedEffects.LaunchHeightBonus += 16f * _gameState.Data.OllieLevel;
+        Player.ConfigureRider(_gameState.Loadout(), _gameState.Data);
         Player.LandedTricks += count => HudLayer.Notify($"Clean landing   ×{count}", 0.8f);
-        Player.ApplyHullUpgrade(_gameState.Data.HullLevel);
         Player.GravityScale = _mission.GravityScale;
         MissionMaterialTarget = _mission.MaterialTarget;
+        Remaining = MissionRoute.Deadline(_mission.DifficultyTier);
         ApplyMissionModifiers();
         _mission.MaterialTarget = MissionMaterialTarget;
         ActiveLevel.ApplyMission(_mission);
@@ -69,25 +89,30 @@ public partial class World : Node2D
 
     public override void _Input(InputEvent e)
     {
-        if (_inventoryOpen || _abortPending || Player.IsDead || _missionComplete ||
-            e is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.I }) return;
+        if (_inventoryOpen || _abortPending || Player.IsDead || _missionComplete || TimedOut ||
+            e is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.I or Key.C } key) return;
         GetViewport().SetInputAsHandled();
         _inventoryOpen = true;
         SetSimulationEnabled(false);
         var screen = new InventoryScreen { Name = "Loadout" };
         HudLayer.AddChild(screen);
-        screen.Open(_gameState, Player.Loadout, () =>
+        screen.Open(_gameState, Player, () =>
         {
             _inventoryOpen = false;
             _closedInventory = true;
             SetSimulationEnabled(true);
-        });
+        }, key.Keycode == Key.C);
     }
 
     public override void _Process(double delta)
     {
         if (_inventoryOpen || _closedInventory) { _closedInventory = false; return; }
         HudLayer.UpdatePlayerState(Player);
+        if (TimedOut)
+        {
+            if (Input.IsActionJustPressed("ui_accept")) ReturnToTerminal(false);
+            return;
+        }
 
         if (!Player.IsDead && !_missionComplete && Input.IsActionJustPressed("ui_cancel"))
         {
@@ -99,6 +124,18 @@ public partial class World : Node2D
             HudLayer.ShowPausePrompt();
             if (Input.IsActionJustPressed("ui_accept")) ReturnToTerminal(false);
             return;
+        }
+
+        if (!_missionComplete && !Player.IsDead)
+        {
+            ActiveLevel.UpdateEncounters(Player.Position.X);
+            if (_mission.Goal == MissionGoal.Timed && (Remaining -= (float)delta) <= 0)
+            {
+                TimedOut = true;
+                SetSimulationEnabled(false);
+                UpdateExtractionState();
+                return;
+            }
         }
 
         if (!Player.IsDead && !_missionComplete && Player.GlobalPosition.Y > ActiveLevel.FallLimit(Player.Position, FallRespawnThreshold))
@@ -154,14 +191,23 @@ public partial class World : Node2D
 
     public bool CanExtract()
     {
-        return GetTotalCollectedMinerals() >= MissionMaterialTarget;
+        return !TimedOut && _mission.Goal switch
+        {
+            MissionGoal.Salvage => GetTotalCollectedMinerals() >= MissionMaterialTarget,
+            MissionGoal.Hunt => Defeated >= MissionRoute.Quota(_mission.DifficultyTier),
+            MissionGoal.Boss or MissionGoal.Miniboss => _guardianDown,
+            _ => true
+        };
     }
 
     public int ScrapCollected { get; private set; }
 
     public void EnemyDefeated(EnemyBase enemy)
     {
-        if (_missionComplete || Player.IsDead || _gameState.ActiveMission == null) return;
+        if (_missionComplete || Player.IsDead || TimedOut || _gameState.ActiveMission == null) return;
+        Defeated++;
+        if (enemy == ActiveLevel.Boss) _guardianDown = true;
+        UpdateExtractionState();
         LootPickup.Spawn(ActiveLevel, enemy.GlobalPosition, Player, LootPickupType.Scrap, MineralType.Cinder,
             enemy.Tagged > 0 || GD.Randf() < Player.Stats["extra_scrap"] ? 2 : 1);
         Player.SpreadSpores(enemy);
@@ -247,9 +293,6 @@ public partial class World : Node2D
         {
             switch (modifier)
             {
-                case MissionModifierType.RichVeins:
-                    MissionMaterialTarget = Mathf.Max(2, MissionMaterialTarget - 1);
-                    break;
                 case MissionModifierType.SignalInterference:
                     RestartDelaySeconds = 1.0f;
                     break;

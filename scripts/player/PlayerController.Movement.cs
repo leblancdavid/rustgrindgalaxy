@@ -21,7 +21,11 @@ public partial class PlayerController : CharacterBody2D
 			// Cancel slope gravity when inputting uphill so steep ramps are climbable
 			if (Mathf.IsZeroApprox(inputDirection) || slopeAcceleration * inputDirection >= 0.0f)
 			{
-				velocity.X += slopeAcceleration * deltaSeconds;
+				// Long runs of rolling terrain otherwise add speed indefinitely.
+				// Preserve faster trick and rail exits, but stop adding gravity to them.
+				float limit = GroundSpeed * 1.6f;
+				if (velocity.X * slopeAcceleration < 0 || Mathf.Abs(velocity.X) < limit)
+					velocity.X += slopeAcceleration * deltaSeconds;
 			}
 
 			// Ramp adhesion: pushes player toward floor surface to maintain contact
@@ -43,8 +47,9 @@ public partial class PlayerController : CharacterBody2D
 			return;
 		}
 
-		var effectiveSpeed = HasSpeedBoost ? MoveSpeed * _boostMultiplier : MoveSpeed;
-		effectiveSpeed *= 1 + Buff("afterburner") + (onFloor ? Stats["ground_speed"] : velocity.Y > 0 ? Stats["descent_speed"] : 0);
+		var effectiveSpeed = onFloor ? GroundSpeed : MoveSpeed * (1 + (velocity.Y > 0 ? Stats["descent_speed"] : 0));
+		effectiveSpeed += MoveSpeed * Buff("afterburner");
+		if (HasSpeedBoost) effectiveSpeed *= _boostMultiplier;
 		effectiveSpeed *= 1 - Buff("shock_slow");
 		var targetSpeed = inputDirection * effectiveSpeed;
 		var acceleration = onFloor ? GetBoostAcceleration(GroundAcceleration) : GetBoostAcceleration(AirAcceleration) * AirControl;
@@ -75,6 +80,8 @@ public partial class PlayerController : CharacterBody2D
 		if (Input.IsActionJustPressed("ride_jump") && (onFloor || onRail))
 		{
 			ClearQueuedTrick();
+			if (_clock <= _bufferUntil) _queuedTrick = _bufferedKey;
+			_bufferedKey = TrickKind.None;
 			_grindIntentTimeRemaining = 0.0f;
 			_isChargingJump = true;
 			_jumpChargeTime = 0.0f;
@@ -210,7 +217,9 @@ public partial class PlayerController : CharacterBody2D
 		{
 			FinalizeSuccessfulLandingCombo();
 			ClearFailedLandingState();
-			velocity.X += (_approachSpeed - velocity.X) * Stats["landing_retention"];
+			if (Mathf.Abs(_approachSpeed) > Mathf.Abs(velocity.X) && _approachSpeed * velocity.X >= 0)
+				velocity.X += (_approachSpeed - velocity.X) * Stats["landing_retention"];
+			velocity.X = RestoreMomentum(velocity.X);
 			float bounce = Consume("bounce");
 			if (bounce > 0 && Input.IsActionPressed("ride_jump"))
 				velocity.Y = JumpVelocity * Mathf.Min(1.3f, bounce * (1 + Stats["rebound_height"]));
