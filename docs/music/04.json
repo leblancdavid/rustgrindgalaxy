@@ -1,0 +1,8 @@
+{
+  "title": "Low Gravity Dub",
+  "song_id": "aURNU2KLB2gI7Vx3bM32",
+  "prompt": "84 BPM. Warm roots reggae with a deep one-drop groove, round melodic bass and dry guitar chops. A lonely FM bell sends little phrases through tape echo across the stereo field; strip back to bass and rim clicks for the last four bars. Original instrumental, no singing, speech, vocal samples or chants. Introduce the signature sound immediately.",
+  "force_instrumental": true,
+  "music_length_ms": 30000,
+  "model_id": "music_v1"
+}

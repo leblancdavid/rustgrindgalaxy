@@ -1,0 +1,8 @@
+{
+  "title": "Chrome Coast",
+  "song_id": "JCxmo3vYnSKiLNBu214H",
+  "prompt": "92 BPM. Early 1990s Long Beach West Coast gangsta rap instrumental, deep laid-back G-funk pocket. Heavy dry kick, late cracking snare and clap on two and four, swung closed hats. Build the hook around a syncopated rubbery Moog bass riff with octave pops, sparse Rhodes minor ninth chords, muted wah guitar scratches and slow string pads. Leave space for an MC. Answer the bass with a gritty mid-register analog synth riff, fat detuned saws with short portamento bends and a piercing sci-fi filter sweep. No whistling, flute, thin high sine lead or trap rolls. Original instrumental, no singing, speech, vocal samples or chants. Introduce the signature sound immediately.",
+  "force_instrumental": true,
+  "music_length_ms": 30000,
+  "model_id": "music_v1"
+}

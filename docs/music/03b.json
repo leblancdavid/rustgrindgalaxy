@@ -1,0 +1,8 @@
+{
+  "title": "Offbeat Orbit",
+  "song_id": "4Jt1Agvz4AAOaBXDHiN1",
+  "prompt": "168 BPM. Menacing minor-key ska punk with a springy walking bass, clipped clean guitar upstrokes and a tight live drummer. Replace the horn section with a snarling low-mid analog synth playing aggressive syncopated stabs right up front. Distorted sawtooth, hard filter attack, alien downward pitch scoops, terse chromatic replies. Keep the offbeat bounce through a heavy guitar chorus. No cheerful major melody, toy keys or bright plucks. Original instrumental, no singing, speech, vocal samples or chants. Introduce the signature sound immediately. No horns, trumpets, trombones or saxophones. Synth keyboards only for the stabs.",
+  "force_instrumental": true,
+  "music_length_ms": 30000,
+  "model_id": "music_v1"
+}

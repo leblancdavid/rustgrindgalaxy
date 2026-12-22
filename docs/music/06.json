@@ -1,0 +1,8 @@
+{
+  "title": "Last Transmission",
+  "song_id": "kiXgJn8czmiPoM8WKzWc",
+  "prompt": "Free time. Solemn deep-space score in D minor. A slowly beating low drone carries isolated, faraway glass synth notes separated by long breaths of silence; let the last echo dissolve into the original drone. Original instrumental, no singing, speech, vocal samples or chants. Introduce the signature sound immediately.",
+  "force_instrumental": true,
+  "music_length_ms": 30000,
+  "model_id": "music_v1"
+}

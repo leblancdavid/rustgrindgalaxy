@@ -1,0 +1,8 @@
+{
+  "title": "Hull Warning",
+  "song_id": "wQQbHjkV8ZDBc58FciMb",
+  "prompt": "144 BPM. Urgent D minor space score over a low sustained drone, with tight sixteenth-note sequencer pulses and accelerating tom figures. A distant glass keyboard repeats a descending distress call above the rhythm; return to the steady pulse for an unresolved ending. Original instrumental, no singing, speech, vocal samples or chants. Introduce the signature sound immediately.",
+  "force_instrumental": true,
+  "music_length_ms": 30000,
+  "model_id": "music_v1"
+}
