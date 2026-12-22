@@ -2,6 +2,18 @@ using System.Collections.Generic;
 
 public sealed class GameData
 {
+    public int CampaignVersion { get; set; }
+    public int Sector { get; set; }
+    public int Objective { get; set; }
+    public int Prestige { get; set; }
+    public int BestPowerCleared { get; set; }
+    public int Reactor { get; set; }
+    public int Armor { get; set; }
+    public int Core { get; set; }
+    public int Drills { get; set; }
+    public string DrillSite { get; set; } = "";
+    public int DrillTrips { get; set; }
+    public List<string> Medals { get; set; } = new();
     public List<GearItem> Inventory { get; set; } = new();
     public List<GearItem> StarterTricks { get; set; } = TrickModule.Starters();
     public List<SubmoduleItem> Loose { get; set; } = new();
@@ -26,4 +38,8 @@ public sealed class GameData
     public int Scrap { get; set; }
     public int HullLevel { get; set; }
     public int OllieLevel { get; set; }
+    public int MiningShipLevel { get; set; }
+    public string ExpeditionDestination { get; set; } = "";
+    public int ExpeditionReadyAt { get; set; }
+    public int ExpeditionYield { get; set; }
 }

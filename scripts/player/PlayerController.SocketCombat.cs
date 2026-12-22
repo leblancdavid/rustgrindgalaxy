@@ -320,7 +320,7 @@ public partial class PlayerController
                 source.Chill(p * (1 + Stats["chill_duration"]));
             }
             if (id == "mirror_coil" && source != null)
-                Callable.From(() => { if (IsInstanceValid(source)) HitMob(source, blocked * p * (1 + Stats["reflection_damage"]), MineralType.Solar); }).CallDeferred();
+                Callable.From(() => { if (IsInstanceValid(source)) HitMob(source, blocked / _hitScale * p * (1 + Stats["reflection_damage"]), MineralType.Solar); }).CallDeferred();
             if (id == "backdraft")
                 Callable.From(() => Attack(SubmoduleCatalog.Active("blast_furnace"), p, false)).CallDeferred();
             if (damage <= 0) return 0;

@@ -63,9 +63,12 @@ public sealed class TrickModule
     public float Duration(ModuleType type, float speed = 0, int? tune = null)
         => Technique(type).Seconds * (1 + .15f * (tune ?? Tune)) / (type == ModuleType.Ultimate ? 1 : 1 + speed);
 
+    public static TrickModule RollTechnique(ModuleType type, int level, Random rng) =>
+        new() { Level = level, Variant = rng.Next(Forms(type).Length) };
+
     public static GearItem Drop(ModuleType type, int tier, Random rng)
     {
-        var trick = new TrickModule { Level = Math.Max(1, tier + rng.Next(-1, 2)), Variant = rng.Next(Forms(type).Length) };
+        var trick = RollTechnique(type,Math.Max(1, tier + rng.Next(-1, 2)),rng);
         var triggers = Enum.GetValues<TrickTrigger>();
         rng.Shuffle(triggers);
         int count = rng.Next(1, 4);
@@ -80,6 +83,22 @@ public sealed class TrickModule
         < 20 => ModuleRarity.Common, < 45 => ModuleRarity.Uncommon, < 73 => ModuleRarity.Rare,
         < 90 => ModuleRarity.Epic, < 98 => ModuleRarity.Legendary, _ => ModuleRarity.Unique
     };
+
+    public static List<GearItem> CampaignKit()
+    {
+        GearItem Make(ModuleType type, TrickTrigger slot, string active, string stat, int value)
+        {
+            var trick = new TrickModule();
+            trick.Slots[slot] = new($"basic-{type}", ModuleRarity.Common, active, new[] { new PassiveRoll(stat,value) });
+            return new($"starter-{type}",type,ModuleRarity.Common,trick.Technique(type).Name,
+                Array.Empty<RolledModuleProperty>()) { Trick = trick };
+        }
+        return new()
+        {
+            Make(ModuleType.Flip, TrickTrigger.OnComplete, "ice_lance", "chill_duration", 10),
+            Make(ModuleType.Grind, TrickTrigger.OnStart, "hardlight_shield", "balance_correction", 6)
+        };
+    }
 
     public static List<GearItem> Starters()
     {

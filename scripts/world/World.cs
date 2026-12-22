@@ -37,11 +37,17 @@ public partial class World : Node2D
     public string Objective()
     {
         if (TimedOut) return "Time expired";
-        if (_mission.Goal == MissionGoal.Timed) return $"Extract   {TimeSpanText(Remaining)}";
-        if (CanExtract()) return "Reach extraction";
-        if (_mission.Goal == MissionGoal.Hunt) return $"Defeats   {Defeated}/{MissionRoute.Quota(_mission.DifficultyTier)}";
+        var goal = _mission.Goal;
+        string clock = MissionRoute.Timed(goal) ? $"  {TimeSpanText(Remaining)}" : "";
+        if (CanExtract()) return "Reach extraction" + clock;
+        string quota = "";
+        if (MissionRoute.NeedsKills(goal) && Defeated < MissionRoute.Quota(_mission.DifficultyTier))
+            quota = $"Defeats {Defeated}/{MissionRoute.Quota(_mission.DifficultyTier)}";
+        if (MissionRoute.NeedsCargo(goal) && GetTotalCollectedMinerals() < MissionMaterialTarget)
+            quota += $" Minerals {GetTotalCollectedMinerals()}/{MissionMaterialTarget}";
+        if (quota.Length > 0) return quota + clock;
         if (_mission.HasBoss && ActiveLevel.Boss is { } boss && IsInstanceValid(boss))
-            return $"{(boss.IsWarden ? "Warden" : "Sentinel")}   {boss.CurrentHealth}/{boss.MaxHealth} HP";
+            return $"{(boss.IsCrown ? "Crown of Rust" : boss.IsWarden ? "Warden" : "Sentinel")}   {boss.CurrentHealth}/{boss.MaxHealth} HP";
         return $"Minerals   {GetTotalCollectedMinerals()}/{MissionMaterialTarget}";
     }
     private static string TimeSpanText(float seconds) => $"{Mathf.CeilToInt(seconds)/60}:{Mathf.CeilToInt(seconds)%60:00}";
@@ -64,11 +70,11 @@ public partial class World : Node2D
         ExtractionZone = ActiveLevel.GetExtractionZone();
         _respawnPosition = Player.GlobalPosition;
 
-        Player.ConfigureRider(_gameState.Loadout(), _gameState.Data);
+        Player.ConfigureRider(_gameState.Loadout(), _gameState.Data, Mathf.Max(1, _mission.Power));
         Player.LandedTricks += count => HudLayer.Notify($"Clean landing   ×{count}", 0.8f);
         Player.GravityScale = _mission.GravityScale;
         MissionMaterialTarget = _mission.MaterialTarget;
-        Remaining = MissionRoute.Deadline(_mission.DifficultyTier);
+        Remaining = MissionRoute.TimeLimit(_mission.Goal,_mission.DifficultyTier);
         ApplyMissionModifiers();
         _mission.MaterialTarget = MissionMaterialTarget;
         ActiveLevel.ApplyMission(_mission);
@@ -129,7 +135,7 @@ public partial class World : Node2D
         if (!_missionComplete && !Player.IsDead)
         {
             ActiveLevel.UpdateEncounters(Player.Position.X);
-            if (_mission.Goal == MissionGoal.Timed && (Remaining -= (float)delta) <= 0)
+            if (MissionRoute.Timed(_mission.Goal) && (Remaining -= (float)delta) <= 0)
             {
                 TimedOut = true;
                 SetSimulationEnabled(false);
@@ -191,13 +197,9 @@ public partial class World : Node2D
 
     public bool CanExtract()
     {
-        return !TimedOut && _mission.Goal switch
-        {
-            MissionGoal.Salvage => GetTotalCollectedMinerals() >= MissionMaterialTarget,
-            MissionGoal.Hunt => Defeated >= MissionRoute.Quota(_mission.DifficultyTier),
-            MissionGoal.Boss or MissionGoal.Miniboss => _guardianDown,
-            _ => true
-        };
+        return !TimedOut && (!_mission.HasBoss || _guardianDown)
+            && (!MissionRoute.NeedsCargo(_mission.Goal) || GetTotalCollectedMinerals() >= MissionMaterialTarget)
+            && (!MissionRoute.NeedsKills(_mission.Goal) || Defeated >= MissionRoute.Quota(_mission.DifficultyTier));
     }
 
     public int ScrapCollected { get; private set; }
@@ -251,6 +253,7 @@ public partial class World : Node2D
         }
 
         _missionComplete = true;
+        _mission.Undamaged = !Player.HullDamaged && !Player.GodMode;
         _gameState.CompleteActiveMission(CollectedMinerals, ScrapCollected);
         Callable.From(() => SetSimulationEnabled(false)).CallDeferred();
     }

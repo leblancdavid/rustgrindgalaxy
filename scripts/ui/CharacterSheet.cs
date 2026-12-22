@@ -71,7 +71,7 @@ public partial class CharacterSheet : Control
         var gear = p.Loadout;
         var body = new StringBuilder();
         void Row(string name, string value) => body.AppendLine($"{Paint(name, Muted)}   {value}");
-        body.AppendLine(Paint($"HULL {data.HullLevel}    /    OLLIE {data.OllieLevel}"));
+        body.AppendLine(Paint($"POWER {Campaign.Rating(data,gear)}   /   HULL {data.HullLevel}   /   OLLIE {data.OllieLevel}"));
         Row("Life", $"{p.Life:0.##} / {p.Capacity:0.##} HP");
         Row("Barrier", $"{p.Barrier:0.##} HP");
         Row("Critical hit", $"{s["critical_chance"]:0.#%}   ×{1.5f+s["critical_damage"]:0.##}");

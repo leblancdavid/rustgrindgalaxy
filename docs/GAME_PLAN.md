@@ -41,6 +41,8 @@ Long-term progression is driven by major bosses and corporate control points. Th
 
 ## Core Gameplay Loop
 
+See [Campaign and ship terminal](CAMPAIGN_LOOP.md) for the proposed new-game flow, equipped Power, discovery, mission economy, 30-hour campaign and balance tests.
+
 1. Accept a mission to a planet or station.
 2. Enter the level with the current module loadout.
 3. Traverse the environment using movement and trick abilities.

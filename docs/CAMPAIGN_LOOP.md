@@ -1,0 +1,163 @@
+# Campaign and ship terminal
+
+**Playable campaign, first balance pass.** The sections below distinguish the current build from longer-term design targets. The introductory cinematic and tutorial are deferred.
+
+## Current build
+
+Start aboard the ship. Ride to **Bridge**, press **E**, then launch a basic probe. The selected mission defaults to the current objective. A campaign launch advances the story when you extract. Side missions provide loot and resources. The Campaign log shows progress, sector conditions and medals. Older saves retain their gear; **Campaign → New campaign** backs up the current save as a timestamped `.bak` beside `user://savegame.json` before starting over.
+
+There are **126 required clears** across six sectors. Each uses 21 contracts assembled from 11 mission types and procedural routes. Recovery requires minerals and kills; Salvage rush and Bounty add deadlines; Vault and Siege combine a Sentinel fight with a mineral or kill quota. After defeating a sector guardian, pay scrap to upgrade the engine, then launch a probe in the next sector. Prior discoveries remain accessible.
+
+| Sector | Special condition | Guardian | Power |
+| --- | --- | --- | ---: |
+| Rust Belt | Extra seams | Scrap Keeper | 130 |
+| Glass Reach | Lower gravity | Glass Fang | 180 |
+| Verdant Rift | More enemies | Spore Engine | 245 |
+| Solar Foundry | More shock traps | Sun Eater | 315 |
+| Hollow Crown | Unstable rails | The Hollow | 400 |
+| Last Orbit | More combat drones | Crown of Rust | 500 |
+
+Guardians share the Warden model and encounter logic, with sector-specific attack or movement variations. The Crown has a third phase. After victory, challenge it again at Power 525, increasing by 25 per prestige clear. Medals reward 1, 10 and 25 prestige victories, clearing without hull damage and winning below 80% of the challenge rating.
+
+The opening is a short 12-segment extraction with a basic jump, a Kickflip that fires Ice Lance, and a grind that grants a two-second Hardlight Shield worth 20% of hull. First extraction guarantees a Nose Grab with Chain Lightning. Unlock workshop technology from an equipped trick after one clear. Spend refined plasma on the reactor (attack), armor (hull), core (system capacity) or submodules. Entering Verdant Rift unlocks Overclock. Death or abort loses unbanked loot and resources. Retry from the bridge for free.
+
+Current `Campaign.Rating` estimates offense from the best equipped aerial attack, intermittent rail and Ultimate attacks, and rider bonuses. Survival uses hull, defense effects, mitigation and dodge. The weighted geometric mean starts at 100. Probe ranges are frozen within sector limits. The boss and prestige objectives have separate ratings shown before launch. The detailed rotation test below is a proposed refinement.
+
+The ship, robot, board, planets, mission scenery, enemies and attack effects use Godot 3D mesh rendering. `ShipDeck` and `MissionView3D` share `PlaceholderModels`. Movement and collision still run in the XY simulation, and hidden 2D transforms drive posing. Text, inventory icons and HUD remain screen-space UI.
+
+### Validation
+
+Build with `dotnet build`. Run `godot --headless --fixed-fps 60 --script res://tools/CampaignSmoke.gd -- --mission-smoke --campaign` with Godot .NET. This runs the opening and finale scenes with scripted completion, simulates intermediate settlements, reloads the save and checks prestige. `RouteSmoke.gd` exercises all eleven gate conditions using the separate full-kit fixture. Run these tests sequentially.
+
+10,000 seeded loot rolls per rating yielded 1.194, 1.468, 2.149 and 2.501 finds per clear at Power 100, 250, 500 and 700 respectively. The pacing forecast across 10,000 campaigns was **26.4 / 29.7 / 33.7 hours** at p10 / median / p90. Inputs include 215–295 px/s travel speed, 68–92% baseline clear probabilities, an additional 15 percentage points of failure risk for bosses and 1–4 minutes of ship time per clear. Combat time is estimated by goal. These are assumptions; the model does not play the levels or predict survival from gear. Actual completion time and difficulty need playtesting.
+
+## Design targets for iteration
+
+## First trip out
+
+1. New Game opens at the robot's ship terminal. Show **Power 100**, the two equipped items and one primary action: **Launch free probe**. Continue opens the last safe terminal state between missions.
+2. The first probe immediately finds a system with a safe, repeatable planet. Show **Planet 90–110 · You 100**. Highlight **Extraction 90**; show the deeper hunt at 110 so the player can see a reason to return.
+3. The short extraction route puts a rail before incoming fire and gives the player room to land a flip against an isolated raider. Include a mineral seam and an obvious exit. No mandatory kill or timed section.
+4. First successful extraction yields enough scrap for one basic improvement and a guaranteed level 1 common attack module with a different attack pattern. It counts toward the mission's gear total. Preview it against the starter; allow keeping both.
+5. Back at the terminal, compare the changed stats and Power, buy an upgrade and choose between the known hunt and a new probe. A failed run offers **Retry** and **Return to ship**. Never charge for retries or remove the last accessible route.
+
+### Fresh robot
+
+| Property | Starting target |
+| --- | --- |
+| Hull | 100 HP, full at deployment; no innate regeneration |
+| Barrier, passive mitigation, dodge, crit and leech | 0 |
+| Attack, trick speed and movement multipliers | 1×; preserve current traversal physics |
+| Trick input buffer / combo window | 0.20 s / 2 s |
+| Key 1: common Kickflip | One OnComplete attack: 20 damage to one nearby enemy; no damage on cancellation |
+| Grind: common defensive module | One OnStart barrier: absorb 15 damage for 2 s, 5 s cooldown; no stacking or refresh at linked rails |
+| Other slots | Keys 2–4 empty; Ultimate locked. Basic jump, movement and rail riding always available |
+
+Keep both starters recoverable and protected from sale, salvage and extraction of their last submodule. Allow replacements. Warn if a loadout has no attack and offer to restore the starter before a combat mission. Avoid mandatory drops for basic traversal.
+
+## Playable hub: ride around the ship
+
+The robot starts at the bridge and returns there after mission results. Use the arrow keys to ride, Space to jump and Shift to grind. Approach a station on the deck and press E, then Esc to return. Inventory (I) and Stats (C) also work anywhere on deck.
+
+| Station | Controls |
+| --- | --- |
+| Bridge window | Launch probes, browse discoveries, choose a mission and deploy |
+| Workshop | Compare loot, equip gear, customize tricks, salvage installed submodules or sell unequipped loot for 1 scrap plus 1 per installed part |
+| Upgrades | Improve hull, jump, reactor, armor, core and mining ship capacity |
+| Mining | Refine one or all matching minerals to plasma. Deploy a drill on a cleared site for four scrap to collect secondary minerals for five clears |
+| Hangar | Dispatch one mining ship to a known destination, then collect cargo |
+
+The first pass uses a flat deck with an optional overhead rail. Station lights show workshop unlock and robot upgrades. The hangar shows whether the ship is docked. Dispatch is free and locks in 2 primary minerals plus 1 per mining ship upgrade. One successful mission anywhere brings the ship back. Failed attempts leave it away. Collect before dispatching again. Mining ship levels cost 6, 10, 14, 18 and 22 scrap. Mission-count timing is a prototype for the longer industry loop below.
+
+Test the deck and expedition loop using `godot --headless --fixed-fps 60 --script res://tools/ShipSmoke.gd -- --mission-smoke` with the .NET build. Run smoke tests sequentially because they share an isolated save.
+
+## Terminal navigation
+
+The bridge and upgrade bay share tabs for Missions, Upgrades, Inventory and Stats. The current mission browser still uses difficulty tiers. The table below describes the broader campaign target.
+
+Keep Power, scrap, current system and the tracked upgrade visible. Selecting a missing material should open a source that provides it. Reveal controls as they become useful. A locked feature shows its requirement.
+
+| Screen | Decision and feedback | First availability |
+| --- | --- | --- |
+| Bridge | Resume a known mission, review completed jobs, follow the next sector objective or launch a probe | Start |
+| Navigation → Probes | Choose sector, probe class and optional mineral bias. Show cost, success chance and predicted Power band before launch. Save results to the map | Free local scan at start; crafted deep-space probes later |
+| Navigation → System → Planet | Compare Power ranges, minerals, richness and hazards; pin or revisit a destination. Scanner reveals mining/expedition sites | First discovery |
+| Planet → Missions | Choose Extraction, Salvage, Hunt, Timed, Miniboss or Boss. Show exact Power, objective, estimated duration, threats, reward preview and failure rules before deploying | Extraction first; unlock others by local objectives |
+| Cargo & Loadout | Review new gear, compare trigger effects, occupied sockets, damage, defense and projected Power. Equip, store, lock, sell or salvage | Start |
+| Workshop | Spend plasma on offense, defense or core. Preview costs, caps and changes. Later extract, install, refine, inject and tune individual components | Basic upgrades first; ship workshop upgrades unlock tools in stages |
+| Industry | Allocate minerals to conversion, review drill reserves, collection rate, transport status and time to depletion. Locate available seams | Conversion after first return; drills and orbital collection later |
+| Expeditions | Pick a scanned source and eligible AMES mining ship; show duration, expected yield and loss risk. Dispatch, track and collect | First mining ship |
+| Shipyard | Compare class upgrades, cost, production change and unlocks for engine, scanner, converter, workshop, mining, transport and defenses | First return |
+| Records | Track boss completions, highest cleared Power and challenge achievements | First clear; prestige goals after the final boss |
+
+**Cargo rules:** Stored gear stays available across runs. Selling pays scrap; salvaging returns matching materials for crafting. Show exact proceeds and all installed parts consumed before confirmation. Block destructive actions on equipped, locked or starter items. Never silently dispose of overflow. Loose submodules share the same review queue.
+
+**Industry rules:** A probe finds a system and its mission planets; scanning finds resource sites within it. Call down a planetary drill on a seam during a mission. Orbital collectors and transports deliver its output while away. Expeditions work separate sites. Start with active play time for jobs, including missions. Background production supplies materials only. Keep manual routes viable without timers, ships or paid probes. See [ship systems](SHIP_SYSTEM.md) for class ranks, raids and logistics.
+
+## Equipped Power
+
+Power is a forecast of the current build's combat strength. There is no kill XP. Use permanent robot upgrades and equipped effects after caps, counting a physical item once across bindings. Exclude cargo, empty socket capacity, ship wealth, current wounds, temporary buffs and player performance. Keep the existing individual trick rating labeled separately.
+
+Proposed reference test: 20 seconds against a neutral target, ten attack opportunities two seconds apart, rail entry at seconds 0 and 10, one 20-damage hit each second starting at 0.5 s. Split hits evenly between projectile and contact, and assign fixed rail/air/ground windows across builds. Simulate the full window even after nominal death.
+
+- **D** = expected damage per second, using a feasible rotation of equipped attacks. Respect timing, trigger conditions, cooldowns, expected crits and charge generation. Count each available action window once. A second binding cannot double throughput.
+- **E** = max HP divided by the fraction of incoming damage that reaches hull. Include expected dodge, shields and mitigation; credit healing only up to missing health. Cap combined prevention at 75% for rating purposes. Scale test hits with max HP (20% each) to keep flat barriers in proportion.
+- **Power** = `round(100 × (D / D₀)^0.6 × (E / E₀)^0.4)`. Use the same reference test for the starter denominators: `D₀ = 10`, `E₀ = 100 / (370 / 400) ≈ 108.1`. Doubling offense alone gives 152; doubling both gives 200. Zero offense yields 0 and a loadout warning; keep the free route available.
+
+Recalculate on equip, binding or upgrade changes. Use the same calculation in preview, character sheet and probe launch. Cross-check area attacks against packs and defensive builds against bosses before trusting the score. If equal-Power builds perform very differently, inspect the test rotation and conditional effects first.
+
+### What scales and when
+
+1. Snapshot Power when launching a probe. For ordinary discoveries start with a range of 90–110% of that value, rounded to integers and bounded by the selected sector. Preview any sector limit. Bias rich sites toward the upper end. Provide a free local fallback if a probe fails.
+2. Save the seed, range and each mission's exact rating **M** on discovery. Easier objectives sit near the low end, hunts and bosses near the high end. Changing gear updates the comparison only. Returning stronger should make a familiar mission easier. Repeated scans cannot reroll a known planet.
+3. Use **M** for enemies, resource budgets and loot. Never rescale on deployment. Engine class opens sectors; core limits investment in gear. Use authored sector milestones and a fixed final boss rating so unequipping gear cannot lower campaign gates. This proposes simplifying the overlapping access rules in [progression](PROGRESSION_SYSTEM.md).
+
+## Mission balance
+
+At M = 100, try a raider at 40 HP / 12 contact damage and a drone at 20 HP / 8 projectile damage. That gives two clean starter attacks per raider and one per drone. Start with isolated threats, then combine roles. Telegraph heavy attacks and allow space to recover. Increase pattern complexity through sectors; keep projectile speed and traversal requirements independent of Power.
+
+For the first simulation use `s = M / 100`. Multiply base enemy HP and damage by `s`, rounding once at spawn. This assumes balanced offense and defense growth. Check hits to kill and survive separately for specialized builds. Bosses need their own phase and damage budgets. Avoid multiplying enemy count, HP and damage together as difficulty rises.
+
+**Resources:** For a standard extraction, try 4 guaranteed scrap plus 8 recoverable mineral units at M = 100. Multiply both by `sqrt(s)` and round; split minerals roughly 75/25 primary/secondary. First route guarantees at least 4 scrap, enough for the first hull upgrade. Give Salvage extra scrap and rich sites extra minerals. Track rewards per minute, including travel, retries and terminal time. Aim for a useful purchase every 1–2 early clears even with poor gear luck.
+
+**Settlement proposal:** Stage finds during play. At extraction commit cargo, minerals, scrap, objective progress and the mission receipt together, once. On failure discard unbanked finds, preserve prior inventory and show what was lost. A retry must never duplicate rewards. This changes the prototype's immediate gear banking and needs a playtest.
+
+### Gear scarcity and quality
+
+Roll a budget for the whole mission. A host with installed parts counts as one find; a loose submodule counts as one. Consumables, scrap and minerals are separate. Allocate finds to eligible encounters or caches and deliver any unclaimed guaranteed reward at extraction. Extra spawns never mint more rolls. Seed the budget per attempt and persist it through reloads.
+
+| Campaign anchor | Gear per successful mission | Installed parts on trick hosts: 1 / 2 / 3 | Submodule quality: common / uncommon / rare or better |
+| --- | --- | --- | --- |
+| Opening | 1 guaranteed + 20% second | 100 / 0 / 0% | 95 / 5 / 0% |
+| Midpoint | 1 + 50% second | 70 / 28 / 2% | 60 / 32 / 8% |
+| Final sector | 1 + 90% second + 25% third | 25 / 55 / 20% | 25 / 45 / 30% |
+| Postgame initial target | 2 + 50% third | 10 / 50 / 40% | 10 / 40 / 50% |
+
+Interpolate probabilities using mission Power between fixed campaign anchors, never hours played. Keep opening hosts level 1 with low base damage. For initial tests map M = 100 to level 1, add one host level per 20 Power above 100, and introduce ±1 variation after the opening. Tune against the existing +10 base trick rating per level and additional socket effects. Keep loose parts and Ultimates out of the pool until usable. Start with 75% hosts after loose parts unlock. Split the upper rarity pool only after testing rare items. Keep increasing item level and challenge after the campaign while capping drop volume.
+
+## Campaign pacing
+
+| Active hours | Milestone and new decision |
+| --- | --- |
+| 0–2 | First clear, replacement attack, local hunts, basic upgrades and first engine objective |
+| 2–10 | Target minerals with probes, unlock additional bindings and workshop tools, deploy a drill, beat a sector guardian |
+| 10–20 | Coordinate expeditions and orbital collection, build around an Ultimate, specialize sockets and tackle mixed enemy groups |
+| 20–30 | Optimize a build against sector bosses, complete the final approach and defeat the campaign boss |
+| 30+ | Keep ship, planets and equipment. Discover higher-Power missions and modifiers, chase stronger rolls, earn prestige for no-hit bosses, restricted builds and escalating clears |
+
+The original 96-clear forecast had a 22.4-hour median. Five additional combined objectives per sector brought the forecast near the 30-hour target. Validate mission lengths with real runs. Gate the finale on objectives, never elapsed hours. Avoid mandatory idle waits or dependence on a particular random drop.
+
+## Development and validation order
+
+1. **Playable round trip.** Reuse `MissionTerminal`, `GameState`, `DiscoveryRecord` and `MissionResults`. Add an isolated fresh-save fixture and a save version. `TrickModule.Starters()`, equipment validation and `PlayerLoadout` currently supply extra gear or bindings. Support genuinely empty slots throughout combat and UI. Preserve existing saves and keep the full kit for test scenes. Rescale the current 5 HP player, enemy hits, healing, hazards and barriers together.
+2. **One persistent planet.** Share a deterministic C# Power calculator between terminal and simulator. Store the band and mission ratings. Verify starter = 100, duplicate bindings have no effect, changing gear moves the preview, and a saved hunt stays at 110 after an upgrade and reload.
+3. **One complete economy.** Replace per-kill `GameState.DropEquipment` rolls and immediate saves with the mission budget and settlement. Add cargo decisions, one ship upgrade and a second probe. Test failure, retry, save interruption, full storage and dismantling protections. Current playtest behavior is documented in [trick submodules](TRICK_SUBMODULES.md).
+4. **Simulate before expanding.** Run at least 10,000 seeded campaigns per tuning pass using shared combat, reward and cost functions. Compare balanced, attack-heavy, defensive and unlucky builds; vary execution skill, route choice, job usage and spending. Log seeds and report p10/median/p90 for clear time, deaths, finds, meaningful upgrades, resource shortages, time per gate and first boss victory. Include players who stall or never finish.
+5. **Playtest gates.** Check early/mid means against 1.2–1.5 finds per clear, no forced waits, a median first victory near 30 hours (initial window 28–34), and manageable gaps between equal-Power builds. Compare simulated times to recorded runs before adding sectors. Investigate dominant farming routes, power inflation and dry spells. Test ten postgame difficulty steps for continued viable upgrades.
+6. **Expand in order.** Add workshop depth, mining and expeditions, sector bosses and finale, then prestige challenges. Plan the cinematic and tutorial around the proven opening.
+
+## Decisions for the first playtest
+
+- Should a failed mission lose all new gear, or let the player rescue one find?
+- Should selling pay scrap, or is there a separate currency with a distinct use?
+- Should industry advance only during active play, or also while the game is closed?

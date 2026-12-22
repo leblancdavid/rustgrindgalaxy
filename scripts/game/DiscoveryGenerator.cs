@@ -49,11 +49,11 @@ public sealed class DiscoveryGenerator
         _rng.Randomize();
     }
 
-    public DiscoveryRecord GenerateDiscovery(ProbeTier probeTier)
+    public DiscoveryRecord GenerateDiscovery(ProbeTier probeTier, bool firstPlanet = false)
     {
         var seed = NextSeed();
         var seededRng = new RandomNumberGenerator { Seed = (ulong)seed };
-        var destinationType = RollDestinationType(seededRng);
+        var destinationType = firstPlanet ? DestinationType.Planet : RollDestinationType(seededRng);
         var theme = RollEnvironmentTheme(seededRng, probeTier, destinationType);
         var profile = EnvironmentCatalog.GetProfile(theme);
         var primaryMineral = profile.PrimaryMineral;

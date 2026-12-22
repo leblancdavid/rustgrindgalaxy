@@ -15,6 +15,7 @@ public partial class MissionResults : Control
 		_summaryLabel = GetNode<Label>("Panel/Margin/VBox/SummaryLabel");
 		_detailsLabel = GetNode<Label>("Panel/Margin/VBox/DetailsLabel");
 		_totalsLabel = GetNode<Label>("Panel/Margin/VBox/TotalsLabel");
+		GetNode<Button>("Panel/Margin/VBox/Return").Pressed += ReturnToTerminal;
 
 		UpdateView();
 	}
@@ -35,7 +36,7 @@ public partial class MissionResults : Control
 		{
 			_titleLabel.Text = "No Mission Result";
 			_summaryLabel.Text = "No mission result is available.";
-			_detailsLabel.Text = "Press Jump to return to the terminal.";
+			_detailsLabel.Text = "";
 			_totalsLabel.Text = string.Empty;
 			return;
 		}
@@ -51,7 +52,14 @@ public partial class MissionResults : Control
 
 		_totalsLabel.Text =
 			$"Stored: {_gameState.GetTotalRecoveredMinerals()} minerals / {_gameState.Data.Scrap} scrap\n" +
-			$"Modules kept: {_gameState.GearFound}   /   Jump to return";
+			$"Modules kept: {_gameState.GearFound}";
+		if (_gameState.Data.CampaignVersion > 0)
+		{
+			_detailsLabel.Text = result.Succeeded
+				? $"+{result.Scrap} scrap   ·   {(result.TotalCollected == 0 ? "No minerals" : result.SummaryText)}\nGear: {result.Loot}"
+				: "Extraction failed. Unbanked cargo lost.";
+			_totalsLabel.Text = $"Campaign   /   {(result.Succeeded ? result.Progress : Campaign.Title(_gameState.Data))}";
+		}
 	}
 
 	private void ReturnToTerminal()

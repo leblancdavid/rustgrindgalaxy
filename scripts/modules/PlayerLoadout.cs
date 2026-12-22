@@ -6,7 +6,7 @@ public sealed class PlayerLoadout
     {
         Ollie = ollie;
         Grind = grind;
-        _tricks = new[] { flip, grab, flip, flip };
+        _tricks = new[] { flip, grab, grab == null ? null : flip, grab == null ? null : flip };
         Ultimate = ultimate;
     }
 
@@ -30,7 +30,7 @@ public sealed class PlayerLoadout
         yield return Grind;
         var used = new HashSet<string>();
         foreach (var item in _tricks)
-            if (used.Add(item.InstanceId)) yield return item;
+            if (item != null && used.Add(item.InstanceId)) yield return item;
         if (Ultimate != null) yield return Ultimate;
     }
 
@@ -40,7 +40,7 @@ public sealed class PlayerLoadout
         {
             ModuleType.Ollie => Ollie,
             ModuleType.Grind => Grind,
-            ModuleType.Flip or ModuleType.Grab => System.Array.Find(_tricks, item => item.ModuleType == moduleType),
+            ModuleType.Flip or ModuleType.Grab => System.Array.Find(_tricks, item => item?.ModuleType == moduleType),
             ModuleType.Ultimate => Ultimate,
             _ => Ollie,
         };

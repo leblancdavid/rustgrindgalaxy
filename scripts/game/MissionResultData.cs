@@ -3,6 +3,8 @@ using System.Linq;
 
 public sealed class MissionResultData
 {
+    public string Progress { get; set; } = "";
+    public string Loot { get; set; } = "";
     public bool Succeeded { get; set; }
 
     public string MissionTitle { get; set; } = string.Empty;

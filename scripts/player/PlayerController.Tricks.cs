@@ -231,7 +231,8 @@ public partial class PlayerController : CharacterBody2D
 		}
 
 		int key = (int)_queuedTrick;
-		if (Loadout?.TrickFor(key).ModuleType == ModuleType.Grab)
+		if (Loadout != null && Loadout.TrickFor(key) == null) { ClearQueuedTrick(); return false; }
+		if (Loadout?.TrickFor(key)?.ModuleType == ModuleType.Grab)
 		{
 			_grabKey = key;
 			StartGrabTrick();

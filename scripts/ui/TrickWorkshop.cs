@@ -8,6 +8,10 @@ public partial class TrickWorkshop : ScrollContainer
 {
     private readonly VBoxContainer _rows = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
     private readonly Label _header = new() { Modulate = new Color("5cefff") };
+    private readonly Label _stock = new() { Modulate = new Color("afc5de") };
+    private readonly Label _guidance = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = new Color("afc5de") };
+    private readonly VBoxContainer _sockets = new(), _tools = new();
+    private Button _manage, _tune;
     private readonly Label _status = new() { Modulate = new Color("ffcf82"), AutowrapMode = TextServer.AutowrapMode.WordSmart };
     private readonly Label _details = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart };
     private readonly OptionButton _loose = new() { Name = "Loose", FitToLongestItem = false };
@@ -27,10 +31,10 @@ public partial class TrickWorkshop : ScrollContainer
         FollowFocus = true;
         HorizontalScrollMode = ScrollMode.Disabled;
         AddChild(_rows);
-        HBoxContainer Row()
+        HBoxContainer Row(VBoxContainer parent)
         {
             var row = new HBoxContainer();
-            _rows.AddChild(row);
+            parent.AddChild(row);
             return row;
         }
         Button Add(HBoxContainer row, string text, Action press)
@@ -40,9 +44,9 @@ public partial class TrickWorkshop : ScrollContainer
             row.AddChild(button);
             return button;
         }
-        void Actions(params Work[] ops)
+        void Actions(VBoxContainer parent, params Work[] ops)
         {
-            var row = Row();
+            var row = Row(parent);
             foreach (var op in ops)
             {
                 var button = Add(row, op.ToString(), () => Run(op));
@@ -50,24 +54,45 @@ public partial class TrickWorkshop : ScrollContainer
                 _buttons.Add(op, button);
             }
         }
-        var top = Row();
+        var top = Row(_rows);
+        _header.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         top.AddChild(_header);
-        var back = Add(top, "Back to loadout", close);
+        var back = Add(top, "Inventory [Esc]", close);
+        back.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
         back.Name = "Back";
-        _rows.AddChild(_status);
-        Actions(Work.Unlock);
-        var tabs = Row();
+        _rows.AddChild(_stock);
+        Actions(_rows, Work.Unlock);
+        var pages = Row(_rows);
+        _manage = Add(pages,"Submodules",() => Page(false));
+        _tune = Add(pages,"Tools & tuning",() => Page(true));
+        _manage.ToggleMode = _tune.ToggleMode = true;
+        _rows.AddChild(_sockets);
+        _rows.AddChild(_tools);
+        var tabs = Row(_sockets);
         foreach (var slot in Enum.GetValues<TrickTrigger>())
             _tabs.Add(slot, Add(tabs, "", () => { _slot = slot; Refresh(); }));
-        _rows.AddChild(_loose);
+        _sockets.AddChild(_loose);
         _loose.ItemSelected += _ => Refresh();
-        _rows.AddChild(_details);
-        Actions(Work.Refine, Work.Inject, Work.Extract, Work.Install, Work.Salvage);
-        Actions(Work.BuyExtractor, Work.BuyInstaller);
-        Actions(Work.Speed, Work.Power);
+        _sockets.AddChild(_details);
+        Actions(_sockets,Work.Refine, Work.Inject, Work.Extract, Work.Install, Work.Salvage);
+        _sockets.AddChild(_guidance);
+        _tools.AddChild(new Label { Text = "TOOLS   /   Extractors remove a part intact. Installers fit a loose part into an empty slot." });
+        Actions(_tools,Work.BuyExtractor, Work.BuyInstaller);
+        _tools.AddChild(new Label { Text = "\nTUNING   /   Spend one tuner to change trick speed and output together." });
+        Actions(_tools,Work.Speed, Work.Power);
+        _rows.AddChild(_status);
         _slot = Gear.Trick.Slots.Keys.FirstOrDefault();
+        Page(false);
+        _tabs[_slot].GrabFocus();
+    }
+
+    private void Page(bool tools)
+    {
+        _tools.Visible = _tune.ButtonPressed = tools;
+        _sockets.Visible = _manage.ButtonPressed = !tools;
+        _manage.Modulate = tools ? Colors.White : new Color("66eaff");
+        _tune.Modulate = tools ? new Color("66eaff") : Colors.White;
         Refresh();
-        back.GrabFocus();
     }
 
     private void Run(Work op)
@@ -95,11 +120,15 @@ public partial class TrickWorkshop : ScrollContainer
         var stats = new RiderStats();
         stats.Resolve(loadout);
         var speed = stats["trick_speed"];
-        _header.Text = $"{trick.Technique(type).Name}  Lv {trick.Level}    {trick.Rating(type):0} power   {trick.Duration(type, speed):0.00}s";
-        _status.Text = $"{message}  Scrap {Data.Scrap}   Extractors {Data.Extractors}   Installers {Data.Installers}   Tuners {Data.Tuners}";
+        _header.Text = $"WORKSHOP   /   {trick.Technique(type).Name}   Lv {trick.Level}    Output {trick.Rating(type):0}   ·   {trick.Duration(type, speed):0.00}s";
+        _stock.Text = $"{Data.Scrap} scrap     {Data.Extractors} extractors     {Data.Installers} installers     {Data.Tuners} tuners";
+        _status.Text = message;
+        _tune.GetParent<Control>().Visible = !locked;
         foreach (var (slot, button) in _tabs)
         {
-            button.Text = $"{(slot == _slot ? "◆ " : "")}{slot}\n{trick.Slots.GetValueOrDefault(slot)?.Active.Name ?? "Empty"}";
+            string trigger = slot == TrickTrigger.OnStart ? "On start" : slot == TrickTrigger.OnComplete ? "On completion" : "During";
+            button.Text = $"{trigger}\n{trick.Slots.GetValueOrDefault(slot)?.Active.Name ?? "Empty"}";
+            button.Modulate = slot == _slot ? new Color("ffcf82") : Colors.White;
             button.ClipText = true;
         }
         var index = Math.Max(0, _loose.Selected);
@@ -109,15 +138,15 @@ public partial class TrickWorkshop : ScrollContainer
         if (Data.Loose.Count > 0) _loose.Select(Math.Min(index, Data.Loose.Count - 1));
         _loose.Visible = sub == null && Data.Loose.Count > 0;
         var shown = sub ?? Data.Loose.ElementAtOrDefault(_loose.Selected);
-        _details.Text = "Empty slot. Recover loose submodules from enemies.";
+        _details.Text = "Empty slot. Extract a part from another trick or bring one back from a mission.";
         if (shown != null)
         {
-            bool preview = sub != null && sub.Rank < SubmoduleItem.MaxRank;
+            bool preview = !locked && sub != null && sub.Rank < SubmoduleItem.MaxRank;
             var next = shown with { Rank = shown.Rank + 1 };
             string Output(SubmoduleItem s) => $"{s.Strength * trick.Rating(type):0.#}";
             var scale = type == ModuleType.Ultimate ? TrickModule.UltimatePassive : 1;
             bool equipped = loadout.GetAllModules().Any(m => m.InstanceId == _id);
-            var text = $"{shown.Mineral} · {shown.Quality} · {shown.Active.Role} · {shown.Active.Name} +{shown.Rank}    Output {Output(shown)}";
+            var text = $"{shown.Mineral} · {shown.Quality} · {shown.Active.Role}    Rank {shown.Rank}/{SubmoduleItem.MaxRank}    Output {Output(shown)}";
             if (preview) text += $" → {Output(next)}";
             if (type == ModuleType.Ultimate) text += "\nUltimate slot only · 3× base power · 2× passives (included)";
             text += $"\n{shown.Active.Describe(_slot)}";
@@ -145,18 +174,27 @@ public partial class TrickWorkshop : ScrollContainer
             button.Visible = visible && (op == Work.Unlock ? locked : !locked);
         }
         Set(Work.Unlock, Data.CompletedMissionCount > 0 ? "Unlock workshop · free starter tools" : "Locked · complete a mission", Data.CompletedMissionCount > 0);
-        Set(Work.Refine, "1 raw → plasma", sub != null, sub != null);
-        Set(Work.Inject, sub?.Rank == SubmoduleItem.MaxRank ? "Max" : $"Inject · {sub?.Cost}", sub?.Rank < SubmoduleItem.MaxRank, sub != null);
-        Set(Work.Extract, "Extract · 1", Data.Extractors > 0 && trick.Slots.Count > 1, sub != null);
+        Set(Work.Refine, "Refine 1 raw", sub != null && Data.RecoveredMinerals.GetValueOrDefault(sub.Mineral.ToString()) > 0, sub != null);
+        Set(Work.Inject, sub?.Rank == SubmoduleItem.MaxRank ? "Max rank" : $"Upgrade · {sub?.Cost} plasma",
+            sub != null && sub.Rank < SubmoduleItem.MaxRank && Data.Plasma.GetValueOrDefault(sub.Mineral) >= sub.Cost, sub != null);
+        bool removable = trick.Slots.Count > 1 && sub?.InstanceId is not ("basic-Flip" or "basic-Grind");
+        Set(Work.Extract, "Extract · 1 tool", Data.Extractors > 0 && removable, sub != null);
         Set(Work.Install, "Install · 1 installer", Data.Installers > 0 && shown != null, sub == null);
-        Set(Work.Salvage, "Salvage", trick.Slots.Count > 1, sub != null);
-        Set(Work.BuyExtractor, "Extractor · 3 scrap", Data.Scrap >= 3);
-        Set(Work.BuyInstaller, "Installer · 2 scrap", Data.Scrap >= 2);
+        Set(Work.Salvage, "Salvage · +1 scrap", removable, sub != null);
+        _buttons[Work.Refine].TooltipText = "Convert one matching raw mineral into one plasma.";
+        _buttons[Work.Salvage].TooltipText = "Destroy this part and its upgrades for one scrap. Requires confirmation.";
+        _buttons[Work.Extract].TooltipText = "Use one extractor to move the part to inventory with its rank intact.";
+        _guidance.Text = locked ? "" : sub == null ? "Install a loose part with one installer. Buy tools under Tools & tuning."
+            : !removable ? "Starter effects and the last installed part must stay in place."
+            : "Extract to keep the part. Salvage destroys it. Buy extractors under Tools & tuning.";
+        Set(Work.BuyExtractor, "Buy extractor · 3 scrap", Data.Scrap >= 3);
+        Set(Work.BuyInstaller, "Buy installer · 2 scrap", Data.Scrap >= 2);
         foreach (int direction in new[] { -1, 1 })
         {
             int n = trick.Tune + direction;
             var op = direction < 0 ? Work.Speed : Work.Power;
-            Set(op, $"{op} · 1 tuner → {trick.Rating(type, n):0} power / {trick.Duration(type, speed, n):0.00}s",
+            Set(op, Math.Abs(n) > 2 ? $"{op} limit reached" :
+                $"{(direction < 0 ? "Faster" : "Stronger")} → Output {trick.Rating(type, n):0} · {trick.Duration(type, speed, n):0.00}s",
                 Data.Tuners > 0 && Math.Abs(n) <= 2);
         }
     }

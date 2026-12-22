@@ -76,13 +76,13 @@ public partial class PlayerController
         var before = enemy.CurrentHealth;
         if (before <= 0 || enemy.IsQueuedForDeletion()) return false;
         amount = ScaleHit(enemy, amount, elementalBonus ?? Stats.ElementBonus(mineral), periodic);
-        enemy.DamageRemainder += amount;
+        enemy.DamageRemainder += amount * _attackScale;
         int whole = Mathf.FloorToInt(enemy.DamageRemainder + .00001f);
         enemy.DamageRemainder -= whole;
         if (whole < 1) return false;
         enemy.TakeDamage(whole, this);
         if (enemy.CurrentHealth >= before) return false;
-        ChargeUltimate(0.05f * (before - enemy.CurrentHealth));
+        ChargeUltimate(0.05f * (before - enemy.CurrentHealth) / _attackScale);
         int dealt = before - enemy.CurrentHealth;
         DamageDealt?.Invoke(enemy.GetInstanceId(), AimPoint(enemy), dealt, enemy.CurrentHealth, enemy.MaxHealth, mineral);
         float leech = Mathf.Min(_leechBudget, dealt * Buff("leech"));

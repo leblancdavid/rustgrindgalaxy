@@ -1,5 +1,9 @@
 public sealed class DiscoveryRecord
 {
+    public int Sector { get; set; }
+    public int MinPower { get; set; }
+    public int MaxPower { get; set; }
+    public int Clears { get; set; }
     public string Id { get; set; } = string.Empty;
 
     public long Seed { get; set; }

@@ -11,7 +11,7 @@ public partial class GameState
     private void ValidateEquipment()
     {
         var ids = new HashSet<string>();
-        foreach (var starter in TrickModule.Starters())
+        foreach (var starter in Data.CampaignVersion > 0 ? TrickModule.CampaignKit() : TrickModule.Starters())
             if (!Data.StarterTricks.Any(g => g.Id == starter.Id)) Data.StarterTricks.Add(starter);
         // Keep explicit numbered bindings when migrating the old separate grab slot.
         foreach (var (key, id) in Data.FlipKeys)
@@ -55,6 +55,7 @@ public partial class GameState
     public string DropEquipment(int tier)
     {
         if (ActiveMission == null) return "";
+        if (Data.CampaignVersion > 0) return RollCargo(ActiveMission);
         bool first = GearFound == 0;
         var rewards = new List<string>();
         if (first || _loot.NextDouble() < .35)
@@ -91,6 +92,10 @@ public partial class GameState
         if (gear?.Trick is not { } trick) return "Choose a trick.";
         if (!Data.WorkshopUnlocked && action != Work.Unlock) return "Unlock workshop technology first.";
         var sub = trick.Slots.GetValueOrDefault(slot);
+        if (Data.CampaignVersion > 0 && action is Work.Extract or Work.Salvage &&
+            sub?.InstanceId is "basic-Flip" or "basic-Grind")
+            return "The starter attack and shield stay installed.";
+        if (action == Work.Refine && sub != null) return RefineMineral(sub.Mineral);
         var loose = Data.Loose.FirstOrDefault(s => s.InstanceId == looseId);
         var before = JsonSerializer.Serialize(Data);
         string failure = "Missing required item or resources.";
@@ -115,12 +120,6 @@ public partial class GameState
                 Data.Installers--;
                 Data.Loose.Remove(loose);
                 trick.Slots.Add(slot, loose);
-                break;
-            case Work.Refine when sub != null:
-                var key = sub.Mineral.ToString();
-                if (Data.RecoveredMinerals.GetValueOrDefault(key) < 1) return $"Need 1 {key} mineral.";
-                Data.RecoveredMinerals[key]--;
-                Data.Plasma[sub.Mineral] = Data.Plasma.GetValueOrDefault(sub.Mineral) + 1;
                 break;
             case Work.Inject when sub != null && sub.Rank < SubmoduleItem.MaxRank:
                 if (Data.Plasma.GetValueOrDefault(sub.Mineral) < sub.Cost) return $"Need {sub.Cost} {sub.Mineral} plasma.";

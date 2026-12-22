@@ -133,7 +133,7 @@ public partial class PlayerController : CharacterBody2D
 
 	private TrickDefinition GetTrickDefinition(TrickKind trick)
 	{
-		if (Loadout?.TrickFor((int)trick).Trick is { } host)
+		if (Loadout?.TrickFor((int)trick)?.Trick is { } host)
 		{
 			var f = host.Technique(ModuleType.Flip);
 			return new TrickDefinition(f.X, f.Y, f.Z, Mathf.Max(f.X, Mathf.Max(f.Y, f.Z)) / TrickSeconds(ModuleType.Flip));
@@ -232,12 +232,13 @@ public partial class PlayerController : CharacterBody2D
 
 	private void ChargeUltimate(float amount)
 	{
-		if (!OverclockActive && !IsDead)
+		if (!OverclockActive && !IsDead && Loadout?.Ultimate != null)
 			UltimateCharge = Mathf.Min(1f, UltimateCharge + amount * (1 + Stats["ultimate_charge"] + Buff("overcharger")));
 	}
 
 	private void UpdateUltimate(float delta)
 	{
+		if (Loadout?.Ultimate == null) return;
 		if (!OverclockActive && !(UltimateCharge >= 1f && Input.IsActionJustPressed("ultimate")))
 		{
 			if (IsGrinding && Mathf.Abs(_railSpeed) >= MinimumRailEntrySpeed) ChargeUltimate(delta * 0.12f);
@@ -284,9 +285,17 @@ public partial class PlayerController : CharacterBody2D
 	public float LaunchSpeed => -JumpVelocity * Mathf.Sqrt(1 + Stats["launch_height"]) + _resolvedEffects.LaunchHeightBonus;
 	public float LandingDegrees => LandingToleranceDegrees * (1 + Stats["landing_tolerance"]);
 	public float RecoveryProtection => InvulnerabilityDuration * (1 + Stats["invulnerability_duration"]);
-	internal void ConfigureRider(PlayerLoadout loadout, GameData data)
+	private float _attackScale = 1, _hitScale = 1;
+	internal void ConfigureRider(PlayerLoadout loadout, GameData data, int power = 100)
 	{
 		_hullLevel = data.HullLevel;
+		if (data.CampaignVersion > 0)
+		{
+			_baseHealth = Campaign.Hull(data);
+			_hullLevel = 0;
+			_attackScale = 10 * (1 + data.Reactor * .08f);
+			_hitScale = 10 * Mathf.Pow(power / 100f, .75f);
+		}
 		_ollieLevel = data.OllieLevel;
 		SetLoadout(loadout);
 	}
@@ -301,6 +310,7 @@ public partial class PlayerController : CharacterBody2D
 
 	private float _life, _capacity;
 	public int CurrentHealth => Mathf.CeilToInt(_life);
+	public bool HullDamaged { get; private set; }
 
 	public uint TrickStartSequence { get; private set; }
 
@@ -344,7 +354,7 @@ public partial class PlayerController : CharacterBody2D
 		Stats.Resolve(loadout);
 		_resolvedEffects = ModuleEffectResolver.Resolve(loadout);
 		for (int key = 1; key <= 4; key++)
-			_trickEffects[key - 1] = ModuleEffectResolver.ResolveModule(loadout.TrickFor(key));
+			_trickEffects[key - 1] = loadout.TrickFor(key) is { } item ? ModuleEffectResolver.ResolveModule(item) : new();
 		_flipEffects = _grabEffects = new();
 		_resolvedEffects.LaunchHeightBonus += 16f * _ollieLevel;
 		_capacity = (_baseHealth + _hullLevel) * (1 + Stats["max_life"]);
@@ -517,8 +527,9 @@ public partial class PlayerController : CharacterBody2D
 		if (amount <= 0)
 			return;
 
-		float damage = Defend(amount, source, bullet, hazard, explosion);
+		float damage = Defend(Mathf.RoundToInt(amount * _hitScale), source, bullet, hazard, explosion);
 		if (damage <= 0 || OverclockImmune) return;
+		HullDamaged = true;
 		_life = Mathf.Max(0, _life - damage);
 		if (!IsDead && (source != null || bullet) && Buff("safety_net") == 0)
 		{

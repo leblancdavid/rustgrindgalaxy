@@ -10,7 +10,8 @@ func run():
 	assert(fixtures.CheckReload(state))
 	change_scene_to_file("res://scenes/game/MissionTerminal.tscn")
 	await scene_changed
-	current_scene.get_node(MENU + "ProbeButtons/Gear").pressed.emit()
+	await open_bridge()
+	current_scene.get_node(MENU + "Navigation/Gear").pressed.emit()
 	await frames()
 	var loadout = current_scene.get_node("Loadout")
 	loadout.find_child("Slot5", true, false).pressed.emit()
@@ -20,6 +21,12 @@ func run():
 	var bench = loadout.get_node("TrickWorkshop")
 	assert(bench.visible and bench.find_child("Inject", true, false).visible)
 	await capture("workshop")
+	var tune = bench.find_children("*","Button",true,false).filter(func(b): return b.text == "Tools & tuning")[0]
+	tune.pressed.emit()
+	await frames()
+	assert(bench.find_child("BuyExtractor",true,false).is_visible_in_tree())
+	assert(not bench.find_child("Inject",true,false).is_visible_in_tree())
+	await capture("workshop-tools")
 	bench.find_child("Back", true, false).pressed.emit()
 	await frames()
 	loadout.find_child("Back", true, false).pressed.emit()

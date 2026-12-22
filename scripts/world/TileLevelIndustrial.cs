@@ -51,7 +51,7 @@ public partial class TileLevelIndustrial : MissionLevel
                 continue;
             }
             int drops = index == 0 ? 4 : rng.Randf() < .7f * mission.PickupDensity ? 1 : 0;
-            if (mission.Goal == MissionGoal.Salvage && index >= 6 && count < mission.MaterialTarget)
+            if (MissionRoute.NeedsCargo(mission.Goal) && index >= 6 && count < mission.MaterialTarget)
                 drops = Mathf.Max(1, drops);
             if (mission.Modifiers.Contains(MissionModifierType.RichVeins) && index % 4 == 2) drops++;
             for (int j = 0; j < drops; j++)
@@ -71,7 +71,9 @@ public partial class TileLevelIndustrial : MissionLevel
                 Boss = combat.Instantiate<CombatDroneEnemy>();
                 Boss.Name = "Guardian";
                 Boss.Position = tile.Position + new Vector2(680, 64);
-                Boss.ConfigureBoss(mission.Goal == MissionGoal.Boss, mission.DifficultyTier);
+                Boss.ConfigureBoss(mission.Goal == MissionGoal.Boss, mission.DifficultyTier, mission.Sector);
+                if (mission.Power > 0)
+                    Boss.MaxHealth = Mathf.RoundToInt((mission.Finale ? 460 : Boss.IsWarden ? 300 : 160) * mission.Power / 100f);
                 actors.AddChild(Boss);
                 continue;
             }
@@ -81,14 +83,16 @@ public partial class TileLevelIndustrial : MissionLevel
                 var guard = (final || index > 3 && rng.Randf() < .2f ? bomb : raider).Instantiate<EnemyBase>();
                 guard.Position = tile.Position + new Vector2(950, floor - (guard is BombBot ? 12 : 0));
                 guard.DetectionRange = 0.5f;
+                if (mission.Power > 0) guard.MaxHealth = Mathf.RoundToInt((guard is BombBot ? 20 : 40) * mission.Power / 100f);
                 actors.AddChild(guard);
             }
             if (index == 1 || index % 3 == 2 || index > 2 && rng.Randf() < mission.EnemyDensity * .18f)
             {
-                var scout = (index == 1 || rng.Randf() < .32f ? combat : drone).Instantiate<EnemyBase>();
+                var scout = (index == 1 || rng.Randf() < (mission.Sector == 5 ? .7f : .32f) ? combat : drone).Instantiate<EnemyBase>();
                 var ground = tile.GetGroundYAt(600);
                 scout.Position = tile.Position + new Vector2(600, (ground == -1 ? tile.LeftGroundY : ground) - 100);
                 scout.DetectionRange = 0.5f;
+                if (mission.Power > 0) scout.MaxHealth = Mathf.RoundToInt(20 * mission.Power / 100f);
                 actors.AddChild(scout);
             }
 

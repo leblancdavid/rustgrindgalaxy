@@ -22,6 +22,18 @@ public partial class GameState : Node
 
     public PlayerLoadout Loadout()
     {
+        if (Data.CampaignVersion > 0)
+        {
+            ModuleInstance Equipped(ModuleType type) => Data.Inventory.FirstOrDefault(g =>
+                g.Type == type && g.Id == Data.Equipped.GetValueOrDefault(type))?.Build()
+                ?? Data.StarterTricks.FirstOrDefault(g => g.Type == type)?.Build();
+            var kit = new PlayerLoadout(Equipped(ModuleType.Ollie) ?? BasicJump(), Equipped(ModuleType.Grind),
+                Equipped(ModuleType.Flip), null, Equipped(ModuleType.Ultimate));
+            foreach (var (key, id) in Data.TrickKeys)
+                if (key is >= 1 and <= 4 && FindGear(id) is { Type: ModuleType.Flip or ModuleType.Grab } gear)
+                    kit.BindTrick(key, gear.Build());
+            return kit;
+        }
         var starter = ModuleGenerator.CreateStarterLoadout();
         ModuleInstance Slot(ModuleType type) => Data.Inventory.FirstOrDefault(item =>
             item.Type == type && item.Id == Data.Equipped.GetValueOrDefault(type))?.Build() ?? Starter(type, starter);
@@ -33,6 +45,9 @@ public partial class GameState : Node
                 loadout.BindTrick(key, gear.Build());
         return loadout;
     }
+
+    public ModuleInstance BasicJump() => Data.CampaignVersion == 0 ? ModuleGenerator.CreateStarterLoadout().Ollie :
+        new ModuleInstance("starter-Ollie", ModuleType.Ollie, ModuleRarity.Common, Array.Empty<RolledModuleProperty>(), "Ollie");
 
     public ModuleInstance Starter(ModuleType type, PlayerLoadout fallback) =>
         Data.StarterTricks.FirstOrDefault(g => g.Type == type)?.Build() ?? fallback.GetModule(type);
@@ -80,7 +95,11 @@ public partial class GameState : Node
 
     public DiscoveryRecord GenerateDiscovery(ProbeTier probeTier)
     {
-        var discovery = _generator.GenerateDiscovery(probeTier);
+        var discovery = _generator.GenerateDiscovery(probeTier,Data.Discoveries.Count == 0 && Data.CampaignVersion > 0);
+        if (Data.CampaignVersion > 0)
+        {
+            Campaign.Survey(Data, discovery, Power);
+        }
         Data.Discoveries.Add(discovery);
         Data.ProbeLaunchCount += 1;
         SaveData();
@@ -95,7 +114,7 @@ public partial class GameState : Node
     public bool PrepareMission(string discoveryId, MissionGoal goal = MissionGoal.Extraction)
     {
         var discovery = GetDiscovery(discoveryId);
-        if (discovery == null || _unreadable)
+        if (discovery == null || _unreadable || ActiveMission != null || !Enum.IsDefined(goal) || !CanLaunch(discovery,goal))
         {
             return false;
         }
@@ -104,6 +123,7 @@ public partial class GameState : Node
         discovery.TimesVisited += 1;
         ActiveMission = _generator.CreateMissionRun(discovery);
         ActiveMission.Goal = goal;
+        if (Data.CampaignVersion > 0) BeginContract(discovery, ActiveMission);
         SaveData();
         if (SaveError.Length > 0)
         {
@@ -146,6 +166,13 @@ public partial class GameState : Node
             return;
         }
 
+        if (ActiveMission.MineralBonus > 0 && collectedMinerals.Values.Sum() > 0)
+        {
+            var hauled = new Dictionary<MineralType,int>(collectedMinerals);
+            var primary = ActiveMission.PrimaryMineral;
+            hauled[primary] = hauled.GetValueOrDefault(primary) + ActiveMission.MineralBonus;
+            collectedMinerals = hauled;
+        }
         LastMissionResult = CreateMissionResult(true, collectedMinerals);
         LastMissionResult.Scrap = scrap + ActiveMission.Reward;
         Data.Scrap += LastMissionResult.Scrap;
@@ -156,6 +183,7 @@ public partial class GameState : Node
             Data.RecoveredMinerals[key] = Data.RecoveredMinerals.GetValueOrDefault(key) + entry.Value;
         }
 
+        if (Data.CampaignVersion > 0) SettleContract(ActiveMission, LastMissionResult);
         Data.CompletedMissionCount += 1;
         ActiveMission = null;
         SaveData();
@@ -202,7 +230,7 @@ public partial class GameState : Node
     {
         if (FileAccess.FileExists(SavePath) == false)
         {
-            Data = new GameData();
+            Data = LegacyFixture ? new GameData() : FreshCampaign();
             SaveData();
             return;
         }
@@ -214,7 +242,19 @@ public partial class GameState : Node
             Data = JsonSerializer.Deserialize<GameData>(json, _jsonOptions) ?? throw new JsonException();
             if (Data.Inventory == null || Data.Equipped == null || Data.Discoveries == null || Data.RecoveredMinerals == null)
                 throw new JsonException();
+            if (Data.CampaignVersion is < 0 or > 1 || Data.Sector is < 0 or > Campaign.Last ||
+                Data.Objective is < 0 or > Campaign.Objectives || Data.Prestige < 0 || Data.Medals == null ||
+                Data.Discoveries.Any(site => site.Sector is < 0 or > Campaign.Last))
+                throw new JsonException("Invalid campaign progress.");
             ValidateEquipment();
+            if (!LegacyFixture && Data.CampaignVersion == 0)
+            {
+                Data.CampaignVersion = 1;
+                Data.TrickKeys.TryAdd(2, "starter-Grab");
+                Data.TrickKeys.TryAdd(3, "starter-Varial");
+                Data.TrickKeys.TryAdd(4, "starter-Tail");
+                foreach (var site in Data.Discoveries) Campaign.Survey(Data, site, Power);
+            }
             _unreadable = false;
             SaveError = "";
         }

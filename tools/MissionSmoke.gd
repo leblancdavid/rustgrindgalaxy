@@ -39,6 +39,7 @@ func tap(key):
 	event.pressed = true
 	Input.parse_input_event(event)
 	await frames(2)
+	event = event.duplicate()
 	event.pressed = false
 	Input.parse_input_event(event)
 	await frames(2)
@@ -57,6 +58,12 @@ func dummy(player, offset, hp := 2):
 	current_scene.get_node("LevelRoot/TileLevelIndustrial/SpawnedActors").add_child(mob)
 	return mob
 
+func open_bridge():
+	await frames()
+	assert(current_scene.get_node("Deck").visible)
+	await tap(KEY_E)
+	assert(current_scene.get_node("Panel").visible)
+
 func run():
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 	await scene_changed
@@ -64,6 +71,7 @@ func run():
 	assert(current_scene.has_node("Loadout/CharacterSheet"))
 	await capture("stats")
 	await tap(KEY_C)
+	await open_bridge()
 	current_scene.get_node(MENU + "ProbeButtons/BasicButton").pressed.emit()
 	var goal = current_scene.get_node(MENU + "Actions/Goal")
 	goal.select(5)
@@ -256,11 +264,12 @@ func run():
 	Input.parse_input_event(event)
 	await frames()
 	assert(current_scene.name == "MissionTerminal")
-	var upgrade = current_scene.get_node(MENU + "Actions/Upgrade")
+	await open_bridge()
+	var upgrade = current_scene.get_node(MENU + "Systems/Upgrade")
 	assert(not upgrade.disabled)
 	var recovered = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	assert(recovered.Inventory.size() > 0)
-	current_scene.get_node(MENU + "ProbeButtons/Gear").pressed.emit()
+	current_scene.get_node(MENU + "Navigation/Gear").pressed.emit()
 	await frames()
 	var screen = current_scene.get_node("Loadout")
 	var actions = screen.find_child("Equip", true, false).get_parent()
@@ -276,10 +285,14 @@ func run():
 	actions.get_node("Back").pressed.emit()
 	await frames()
 	assert(recovered.Scrap >= 4)
+	current_scene.get_node(MENU + "Navigation/Upgrades").pressed.emit()
+	assert(upgrade.is_visible_in_tree())
+	assert(not current_scene.get_node(MENU + "Actions/LaunchButton").is_visible_in_tree())
 	upgrade.pressed.emit()
-	var ollie = current_scene.get_node(MENU + "Actions/Ollie")
+	var ollie = current_scene.get_node(MENU + "Systems/Ollie")
 	assert(not ollie.disabled)
 	ollie.pressed.emit()
+	current_scene.get_node(MENU + "Navigation/Missions").pressed.emit()
 	current_scene.get_node(MENU + "Actions/LaunchButton").pressed.emit()
 	await scene_changed
 	await frames()

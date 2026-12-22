@@ -18,10 +18,14 @@ public partial class CombatDroneEnemy : EnemyBase
     public bool IsWarden { get; private set; }
     private Vector2 _anchor;
     public bool BurstWarning => (IsGuardian || CurrentState == EnemyState.Attack) && (_isFiring || _burstTimer <= 0.55f);
-    public void ConfigureBoss(bool warden, int tier)
+    public int Sector { get; private set; }
+    public bool IsCrown => IsWarden && Sector == Campaign.Last;
+    private int _volley;
+    public void ConfigureBoss(bool warden, int tier, int sector = 0)
     {
         IsGuardian = true;
         IsWarden = warden;
+        Sector = sector;
         _anchor = Position;
         MaxHealth = (warden ? 54 : 24) + tier * 4;
         KnockbackResistance = 1;
@@ -40,13 +44,31 @@ public partial class CombatDroneEnemy : EnemyBase
         if (Player == null || Player.IsDead || Mathf.Abs(Player.Position.X - _anchor.X) > 600) return;
         _time += delta;
         bool enraged = IsWarden && CurrentHealth * 2 <= MaxHealth;
+        float sweep = IsWarden && Sector == 2 ? 155 : 105;
+        float lift = IsWarden && Sector == 1 ? 65 : 35;
         var point = _anchor + new Vector2(Mathf.Clamp(Player.Position.X-_anchor.X,-420,420) +
-            105 * Mathf.Sin(_time * 1.3f), 35 * Mathf.Cos(_time * 2));
+            sweep * Mathf.Sin(_time * 1.3f), lift * Mathf.Cos(_time * 2));
         Position = Position.MoveToward(point, delta * (enraged ? 165 : 115));
         _burstTimer -= delta * AttackRate;
         if (_burstTimer > 0 || Position.DistanceTo(Player.Position) > 330) return;
         int spread = IsWarden ? (enraged ? 2 : 1) : 0;
-        for (int i = -spread; i <= spread; i++) FireBullet(i * .33f);
+        _volley++;
+        if (IsWarden && (IsCrown && CurrentHealth * 3 < MaxHealth || Sector == 3 && _volley % 2 == 0))
+        {
+            float offset = (_volley % 2 == 0 ? .5f : 0) * Mathf.Tau / 12;
+            for (int i = 0; i < 12; i++) FireBullet(i * Mathf.Tau / 12 + offset);
+        }
+        else if (IsWarden && Sector == 4)
+        {
+            for (int i = -2; i <= 2; i++) FireBullet((i + (_volley % 2 == 0 ? .5f : 0)) * .28f);
+        }
+        else if (IsWarden && Sector == 1)
+        {
+            FireBullet(-.18f);
+            FireBullet(.18f);
+            if (enraged) FireBullet();
+        }
+        else for (int i = -spread; i <= spread; i++) FireBullet(i * .33f);
         _burstTimer = enraged ? 1.4f : BurstCooldown;
     }
     internal override bool Telegraphing => BurstWarning;

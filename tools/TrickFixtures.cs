@@ -6,6 +6,13 @@ using System.Collections.Generic;
 // Loaded only by TrickSmoke.gd. Exercise the same gear conversion as a saved drop.
 public partial class TrickFixtures : Node
 {
+    public void CompleteShipTrip(GameState state)
+    {
+        if (!OS.GetCmdlineUserArgs().Contains("--mission-smoke")) return;
+        state.AwardGear(TrickModule.Drop(ModuleType.Flip, 1, new Random(9)));
+        state.CompleteActiveMission(new Dictionary<MineralType, int>(), 6);
+    }
+
     // Finalize wrappers for the unloaded scene while Godot's .NET bindings are still alive.
     public void DrainWrappers()
     {

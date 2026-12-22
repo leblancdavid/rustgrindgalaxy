@@ -3,9 +3,21 @@ using System.Collections.Generic;
 public sealed class MissionRunData
 {
     public MissionGoal Goal { get; set; }
+    public int Power { get; set; }
+    public int Sector { get; set; }
+    public int MineralBonus => Power == 0 ? 0 : (int)System.Math.Sqrt(Power / 100d);
+    public bool CampaignObjective { get; set; }
+    public bool Finale { get; set; }
+    public bool Undamaged { get; set; }
+    public bool Opening { get; set; }
+    public int GearBudget { get; set; }
+    public int GearRolled { get; set; }
+    public List<GearItem> Cargo { get; } = new();
+    public List<SubmoduleItem> Parts { get; } = new();
+    public int Tuners { get; set; }
     public MissionRoute Route { get; set; } = null!;
     public int Reward => MissionRoute.Reward(Goal, DifficultyTier);
-    public bool HasBoss => Goal is MissionGoal.Boss or MissionGoal.Miniboss;
+    public bool HasBoss => MissionRoute.Guardian(Goal);
     public string DiscoveryId { get; set; } = string.Empty;
 
     public long RunSeed { get; set; }

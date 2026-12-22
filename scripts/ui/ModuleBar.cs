@@ -49,11 +49,11 @@ public partial class ModuleBar : Control
             var rect = new Rect2(x, 7, 68, 55);
             DrawRect(rect, Ink.Lerp(color, lit ? .46f : .12f));
             DrawRect(rect, lit ? Colors.White : color.Darkened(.42f), false, lit ? 2 : 1);
-            EquipmentArt.Glyph(this, new(x + 34, 32), item, .87f, lit);
+            if (item != null) EquipmentArt.Glyph(this, new(x + 34, 32), item, .87f, lit);
             void Caption(string text, int y, Color tint, int size) =>
                 DrawString(ThemeDB.FallbackFont, new(x+1,y), text, HorizontalAlignment.Center, 66, size, tint);
             Caption(EquipmentArt.Keys[i] + (item?.ModuleType == ModuleType.Grab ? "  HOLD" : ""), 19, color, 10);
-            Caption(i == 0 ? "Jump" : i == 1 ? "Grind" : item == null ? "Ultimate" : EquipmentArt.Name(item), 57, Colors.White, 10);
+            Caption(i == 0 ? "Jump" : i == 1 ? "Grind" : item == null ? (i == 6 ? "Offline" : "Empty") : EquipmentArt.Name(item), 57, Colors.White, 10);
         }
         DrawRect(new Rect2(67,65,488,5), new Color("423443"));
         DrawRect(new Rect2(67,65,488 * _charge,5), (_active & 64) != 0 ? Colors.Cyan : Gold);

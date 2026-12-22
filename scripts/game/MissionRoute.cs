@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-public enum MissionGoal { Extraction, Timed, Hunt, Miniboss, Boss, Salvage }
+public enum MissionGoal { Extraction, Timed, Hunt, Miniboss, Boss, Salvage, Recovery, Rush, Bounty, Vault, Siege }
 public enum Biome { Industrial, Station, Jungle, Hills, Desert, Mountain, Underwater, Caves, Ruins, City }
 
 public sealed class MissionRoute
@@ -32,7 +32,13 @@ public sealed class MissionRoute
     public string Itinerary => Describe(Zones);
     public static string Preview(DiscoveryRecord destination) => Describe(Geography(destination));
     private static string Describe(Biome[] zones) => string.Join(" → ", zones.Select(z => Regions[(int)z].Name));
-    public static readonly string[] Goals = { "Extraction", "Time trial", "Hunt", "Miniboss", "Boss", "Salvage" };
+    public static readonly string[] Goals = { "Extraction", "Time trial", "Hunt", "Miniboss", "Boss", "Salvage",
+        "Recovery", "Salvage rush", "Bounty", "Vault", "Siege" };
+    public static bool NeedsKills(MissionGoal goal) => goal is MissionGoal.Hunt or MissionGoal.Recovery or MissionGoal.Bounty or MissionGoal.Siege;
+    public static bool NeedsCargo(MissionGoal goal) => goal is MissionGoal.Salvage or MissionGoal.Recovery or MissionGoal.Rush or MissionGoal.Vault;
+    public static bool Timed(MissionGoal goal) => goal is MissionGoal.Timed or MissionGoal.Rush or MissionGoal.Bounty;
+    public static bool Guardian(MissionGoal goal) => goal is MissionGoal.Boss or MissionGoal.Miniboss or MissionGoal.Vault or MissionGoal.Siege;
+    public static int TimeLimit(MissionGoal goal,int tier) => Deadline(tier) + (goal == MissionGoal.Bounty ? 120 : goal == MissionGoal.Rush ? 45 : 0);
     // Continuous rides averaged 276–283 px/s. Allow more recovery time on lower tiers.
     public static int Length(int tier) => 92 + tier * 4;
     public static int Deadline(int tier) => (int)Math.Ceiling((Length(tier) * Width / 275f + 85 - tier * 10) / 15) * 15;
@@ -40,7 +46,8 @@ public sealed class MissionRoute
     public static int Reward(MissionGoal goal, int tier) => 3 + tier * 2 + (goal switch
     {
         MissionGoal.Extraction => 0, MissionGoal.Salvage => 2, MissionGoal.Boss => 12,
-        MissionGoal.Miniboss => 7, _ => 4
+        MissionGoal.Miniboss => 7, MissionGoal.Vault or MissionGoal.Siege => 11,
+        MissionGoal.Recovery or MissionGoal.Bounty or MissionGoal.Rush => 8, _ => 4
     });
     public static string Brief(MissionGoal goal, int tier) => goal switch
     {
@@ -49,6 +56,11 @@ public sealed class MissionRoute
         MissionGoal.Miniboss => "Defeat the Sentinel and extract",
         MissionGoal.Boss => "Defeat the Warden and extract",
         MissionGoal.Salvage => $"Collect {3+tier} minerals and extract",
+        MissionGoal.Recovery => $"Collect {3+tier} minerals and defeat {Quota(tier)} enemies",
+        MissionGoal.Rush => $"Collect {3+tier} minerals and extract in {TimeLimit(goal,tier)/60}:{TimeLimit(goal,tier)%60:00}",
+        MissionGoal.Bounty => $"Defeat {Quota(tier)} enemies and extract in {TimeLimit(goal,tier)/60}:{TimeLimit(goal,tier)%60:00}",
+        MissionGoal.Vault => $"Collect {3+tier} minerals and defeat the Sentinel",
+        MissionGoal.Siege => $"Defeat {Quota(tier)} enemies including the Sentinel",
         _ => "Reach the extraction gate"
     };
 
@@ -70,11 +82,11 @@ public sealed class MissionRoute
         return path.Take(rng.Next(1, path.Length+1)).ToArray();
     }
 
-    public MissionRoute(DiscoveryRecord destination, long seed)
+    public MissionRoute(DiscoveryRecord destination, long seed, bool opening = false)
     {
         Zones = Geography(destination);
         var rng = new Random((int)(seed ^ (seed >> 32)));
-        int count = Length(destination.DifficultyTier);
+        int count = opening ? 12 : Length(destination.DifficultyTier);
         int elevation = 0, lastGap = -6, nextGap = rng.Next(5,9);
         var crossings = new Queue<TraversalTile>(TraversalTile.Crossings);
         var recent = new Queue<string>();

@@ -34,7 +34,7 @@ public sealed class PlaceholderModels
         return material;
     }
 
-    private MeshInstance3D Box(Node3D root, Vector3 center, Vector3 size, Color color, float tilt = 0)
+    internal MeshInstance3D Box(Node3D root, Vector3 center, Vector3 size, Color color, float tilt = 0)
     {
         var mesh = new MeshInstance3D
         {

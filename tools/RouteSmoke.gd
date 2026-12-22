@@ -23,9 +23,10 @@ func run():
 	var fixtures = load("res://tools/RouteFixtures.cs").new()
 	root.add_child(fixtures)
 	assert(fixtures.CheckRoutes())
-	for choice in [0, 1, 2, 3, 4, 5, 1]:
+	for choice in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 1]:
 		change_scene_to_file("res://scenes/game/MissionTerminal.tscn")
 		await scene_changed
+		await open_bridge()
 		current_scene.get_node(MENU+"ProbeButtons/BasicButton").pressed.emit()
 		var goal = current_scene.get_node(MENU+"Actions/Goal")
 		goal.select(choice)
@@ -89,13 +90,14 @@ func run():
 				await accept()
 				assert(current_scene.name == "MissionResults")
 				break
-		if choice == 2:
+		if choice in [2,6,8,10]:
 			for enemy in level.get_node("SpawnedActors").get_children():
-				if enemy.has_method("TakeDamage"):
+				if enemy.has_method("TakeDamage") and enemy.name != "Guardian":
 					enemy.TakeDamage(999, player)
-					if world.CanExtract(): break
+					if world.Defeated >= 6+2*world.GetMissionDifficulty(): break
 			assert(world.Defeated == 6+2*world.GetMissionDifficulty())
-		if choice in [3,4]:
+			if choice in [6,10]: assert(not world.CanExtract())
+		if choice in [3,4,9,10]:
 			var boss = level.get_node("SpawnedActors/Guardian")
 			player.position = gate.position - Vector2(660,0)
 			await frames(24)
@@ -105,7 +107,8 @@ func run():
 			assert(not gate.monitoring)
 			await capture("guardian-"+str(choice))
 			boss.TakeDamage(999,player)
-		if choice == 5:
+		if choice in [5,6,7,9]:
+			assert(not world.CanExtract())
 			world.CollectMineral(0,world.MissionMaterialTarget)
 		await frames()
 		assert(gate.monitoring)

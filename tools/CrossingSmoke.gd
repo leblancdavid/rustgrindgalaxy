@@ -5,6 +5,7 @@ func run():
 	root.add_child(fixtures)
 	change_scene_to_file("res://scenes/game/MissionTerminal.tscn")
 	await scene_changed
+	await open_bridge()
 	current_scene.get_node(MENU+"ProbeButtons/BasicButton").pressed.emit()
 	current_scene.get_node(MENU+"Actions/LaunchButton").pressed.emit()
 	await scene_changed

@@ -113,6 +113,7 @@ public partial class MissionView3D : Node3D
     public void Initialize(World world, MissionRunData mission)
     {
         _world = world;
+        AddChild(_camera);
         var attacks = new CombatFeedback { Name = "CombatFeedback", ProcessPriority = 110 };
         world.HudLayer.AddChild(attacks);
         world.HudLayer.MoveChild(attacks, 0);
@@ -120,7 +121,6 @@ public partial class MissionView3D : Node3D
         world.Player.CombatPulse += Pulse;
         world.Player.UltimateFlare += Flare;
         ProcessPriority = 100;
-        AddChild(_camera);
         _camera.Current = true;
         _camera.RotationDegrees = new Vector3(-13, 0, 0);
         AddChild(_skyline);
@@ -173,6 +173,11 @@ public partial class MissionView3D : Node3D
         var model = _models.For(source);
         if (model == null) return;
         AddChild(model);
+        if (source is CombatDroneEnemy { IsCrown: true })
+        {
+            for (int i = -2; i <= 2; i++)
+                _models.Box(model,new(i * 5,16 - Mathf.Abs(i),0),new(3,10 - Mathf.Abs(i),6),new Color("ffb43c"),i * -.2f);
+        }
         if (source is BombBot or CombatDroneEnemy)
         {
             var warning = Ring(new Color("ff473d"));
