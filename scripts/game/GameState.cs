@@ -137,7 +137,7 @@ public partial class GameState : Node
     public enum Upgrade { Hull, Ollie }
     public const int MaxLevel = 5;
     public int Level(Upgrade upgrade) => upgrade == Upgrade.Hull ? Data.HullLevel : Data.OllieLevel;
-    public int Cost(Upgrade upgrade) => 4 + Level(upgrade) * 3;
+    public int Cost(Upgrade upgrade) => Campaign.UpgradeCost(Level(upgrade));
     public bool CanUpgrade(Upgrade upgrade) => ActiveMission == null && Level(upgrade) < MaxLevel
         && Data.Scrap + GetTotalRecoveredMinerals() >= Cost(upgrade);
 

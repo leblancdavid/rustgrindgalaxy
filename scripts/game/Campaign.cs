@@ -86,6 +86,10 @@ public static class Campaign
     }
 
     public static int Hull(GameData d) => 100 + 10 * d.HullLevel + 15 * d.Armor;
+    public static float AttackScale(GameData d) => 10 * (1 + d.Reactor * .08f);
+    public static int SystemLimit(GameData d) => 3 + 3 * d.Core;
+    public static int SystemCost(int level) => 3 + level * 2;
+    public static int UpgradeCost(int level) => 4 + level * 3;
 
     public static void Survey(GameData d, DiscoveryRecord site, int power)
     {
@@ -124,6 +128,14 @@ public static class Campaign
         if (roll < 1 - .1 * p * p) return ModuleRarity.Rare;
         if (roll < 1 - .03 * p * p) return ModuleRarity.Epic;
         return power >= 500 && roll > .995 ? ModuleRarity.Unique : ModuleRarity.Legendary;
+    }
+
+    // A null host type means a loose part.
+    public static ModuleType? CargoType(GameData d, int power, Random rng)
+    {
+        if (d.WorkshopUnlocked && rng.NextDouble() < .25) return null;
+        var type = d.Sector >= 2 && rng.NextDouble() < .1 ? ModuleType.Ultimate : (ModuleType)rng.Next(1,4);
+        return power >= 180 && rng.NextDouble() < .08 ? ModuleType.Ollie : type;
     }
 
     public static GearItem Host(int power, ModuleType type, Random rng)

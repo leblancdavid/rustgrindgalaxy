@@ -77,7 +77,8 @@ public partial class GameState
         var rng = new Random(unchecked((int)run.RunSeed + 7919 * run.GearRolled++));
         bool first = Data.CompletedMissionCount == 0 && run.GearRolled == 1;
         if (rng.NextDouble() < .12) run.Tuners++;
-        if (!first && Data.WorkshopUnlocked && rng.NextDouble() < .25)
+        var type = first ? ModuleType.Grab : Campaign.CargoType(Data, run.Power, rng);
+        if (type == null)
         {
             var part = SubmoduleCatalog.Roll(Campaign.Quality(run.Power,rng),rng);
             run.Parts.Add(part);
@@ -95,8 +96,7 @@ public partial class GameState
         }
         else
         {
-            var type = Data.Sector >= 2 && rng.NextDouble() < .1 ? ModuleType.Ultimate : (ModuleType)rng.Next(1,4);
-            item = run.Power >= 180 && rng.NextDouble() < .08 ? GearItem.Roll(ModuleType.Ollie) : Campaign.Host(run.Power,type,rng);
+            item = type == ModuleType.Ollie ? GearItem.Roll(ModuleType.Ollie) : Campaign.Host(run.Power,type.Value,rng);
         }
         run.Cargo.Add(item);
         return $"Cargo: {item.Name} · Extract to keep";
@@ -159,8 +159,8 @@ public partial class GameState
         }, "Sector reached. Launch a probe to begin.");
     }
 
-    public int SystemLimit => 3 + 3 * Data.Core;
-    public int SystemCost(int level) => 3 + level * 2;
+    public int SystemLimit => Campaign.SystemLimit(Data);
+    public int SystemCost(int level) => Campaign.SystemCost(level);
     public string ImproveSystem(string system)
     {
         int level = system switch { "Reactor" => Data.Reactor, "Armor" => Data.Armor, "Core" => Data.Core, _ => -1 };

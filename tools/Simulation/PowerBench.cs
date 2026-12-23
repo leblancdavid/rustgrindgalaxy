@@ -1,0 +1,90 @@
+// Controlled comparisons: change one thing on the campaign kit at a time.
+static class PowerBench
+{
+    public static PlayerLoadout Kit(bool ultimate = false)
+    {
+        var items = TrickModule.CampaignKit();
+        return new PlayerLoadout(new ModuleInstance("starter-Ollie", ModuleType.Ollie,
+            ModuleRarity.Common, Array.Empty<RolledModuleProperty>(), "Ollie"),
+            items.Single(i => i.Type == ModuleType.Grind).Build(),
+            items.Single(i => i.Type == ModuleType.Flip).Build(), null,
+            ultimate ? TrickModule.StarterUltimate().Build() : null);
+    }
+
+    record Reading(int Power, double Dps, double EffectiveHp, double CycleDps, int Completions);
+
+    static Reading Measure(GameData data, PlayerLoadout kit, double airtime)
+    {
+        var stats = new RiderStats();
+        stats.Resolve(kit);
+        var flip = kit.TrickFor(1).Trick;
+        var lance = flip.Slots.GetValueOrDefault(TrickTrigger.OnComplete);
+        var grind = kit.Grind.Trick;
+        var shield = grind.Slots[TrickTrigger.OnStart];
+        if ((lance != null && lance.ActiveId != "ice_lance") || shield.ActiveId != "hardlight_shield")
+            throw new InvalidOperationException("Update the benchmark for the new campaign kit.");
+
+        double duration = flip.Duration(ModuleType.Flip, stats["trick_speed"]);
+        double hit = lance == null ? 0 : 2 * Campaign.AttackScale(data) * lance.Strength * flip.Rating(ModuleType.Flip) / 100
+            * (1 + stats.DamageBonus(lance.Mineral));
+        double hp = Campaign.Hull(data) * (1 + stats["max_life"]);
+        double taken = 0, barrier = 0;
+        int completions = 0;
+        for (int second = 0; second < 20; second++)
+        {
+            // One jump every two seconds, landing on a rail after jumps 1 and 6.
+            bool jump = second % 2 == 0;
+            if (jump && duration <= airtime) completions++;
+            bool rail = second % 10 == 1;
+            if (rail) barrier = hp * .2 * shield.Strength * grind.Rating(ModuleType.Grind) / 100
+                * (1 + stats["shield_capacity"]);
+            double damage = hp * .2 * (1 - stats.Reduction(rail, jump, jump, !jump, false));
+            double absorbed = Math.Min(damage, barrier);
+            taken += damage - absorbed;
+            barrier -= absorbed;
+            if (!rail) barrier = 0;
+        }
+        return new(Campaign.Rating(data, kit), hit * completions / 20,
+            hp / Math.Max(.25, taken / (4 * hp)), hit / duration, completions);
+    }
+
+    public static void Run()
+    {
+        var data = new GameData { CampaignVersion = 1 };
+        var kit = Kit();
+        var baseline = Measure(data, kit, 1);
+        void Check(bool pass, string label)
+        {
+            if (!pass) throw new InvalidOperationException($"Power regression: {label}");
+        }
+        Check(baseline.Power == 100 && baseline.Dps == 10 && Math.Abs(baseline.EffectiveHp - 100/.9) < .001, "starter");
+        kit.BindTrick(2, kit.TrickFor(1));
+        Check(Measure(data, kit, 1) == baseline, "duplicate binding");
+        Console.WriteLine("Build             Power   DPS   EHP   ideal flip DPS   short jumps (0.6s)");
+        Reading Test(string name, GameData d, PlayerLoadout build)
+        {
+            var r = Measure(d, build, 1);
+            var tight = Measure(d, build, .6);
+            Console.WriteLine($"{name,-17} {r.Power,5} {r.Dps,5:F1} {r.EffectiveHp,5:F1} {r.CycleDps,12:F1} {tight.Completions,12}/10");
+            return r;
+        }
+        Test("Starter", data, kit);
+        var offense = Test("Reactor +3", new() { Reactor = 3 }, kit);
+        var defense = Test("Armor +3", new() { Armor = 3 }, kit);
+        Check(offense.Power > 100 && offense.Dps > 10 && offense.EffectiveHp == baseline.EffectiveHp, "reactor");
+        Check(defense.Power > 100 && defense.Dps == 10 && defense.EffectiveHp > baseline.EffectiveHp, "armor");
+        foreach (int tune in new[] { -2, 2 })
+        {
+            var tuned = Kit();
+            tuned.TrickFor(1).Trick.Tune = tune;
+            var r = Test($"Flip tune {tune:+0;-0}", data, tuned);
+            Check(Math.Abs(r.CycleDps - baseline.CycleDps) < .001, "tuning throughput");
+            Check(Measure(data, tuned, .6).Completions == (tune < 0 ? 10 : 0), "airtime");
+        }
+        var empty = Kit();
+        empty.TrickFor(1).Trick.Slots.Clear();
+        var unarmed = Test("No attack", data, empty);
+        Check(unarmed.Dps == 0 && unarmed.Power < baseline.Power, "empty attack slot");
+        if (unarmed.Power > 0) Console.WriteLine($"Review: zero attack damage still scores {unarmed.Power} Power.");
+    }
+}

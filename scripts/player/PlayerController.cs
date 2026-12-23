@@ -293,7 +293,7 @@ public partial class PlayerController : CharacterBody2D
 		{
 			_baseHealth = Campaign.Hull(data);
 			_hullLevel = 0;
-			_attackScale = 10 * (1 + data.Reactor * .08f);
+			_attackScale = Campaign.AttackScale(data);
 			_hitScale = 10 * Mathf.Pow(power / 100f, .75f);
 		}
 		_ollieLevel = data.OllieLevel;

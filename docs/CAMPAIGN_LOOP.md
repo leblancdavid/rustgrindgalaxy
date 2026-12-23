@@ -27,6 +27,8 @@ The ship, robot, board, planets, mission scenery, enemies and attack effects use
 
 ### Validation
 
+Run `dotnet run --project tools/Simulation` for the [Power benchmarks and progression simulator](SIMULATION.md). The older smoke forecast below remains a separate comparison with fixed success probabilities.
+
 Build with `dotnet build`. Run `godot --headless --fixed-fps 60 --script res://tools/CampaignSmoke.gd -- --mission-smoke --campaign` with Godot .NET. This runs the opening and finale scenes with scripted completion, simulates intermediate settlements, reloads the save and checks prestige. `RouteSmoke.gd` exercises all eleven gate conditions using the separate full-kit fixture. Run these tests sequentially.
 
 10,000 seeded loot rolls per rating yielded 1.194, 1.468, 2.149 and 2.501 finds per clear at Power 100, 250, 500 and 700 respectively. The pacing forecast across 10,000 campaigns was **26.4 / 29.7 / 33.7 hours** at p10 / median / p90. Inputs include 215–295 px/s travel speed, 68–92% baseline clear probabilities, an additional 15 percentage points of failure risk for bosses and 1–4 minutes of ship time per clear. Combat time is estimated by goal. These are assumptions; the model does not play the levels or predict survival from gear. Actual completion time and difficulty need playtesting.
