@@ -8,6 +8,7 @@ public partial class GrindRail : Node2D
     [Export] public float Height = 10.0f;
     [Export] public float VisualThickness = 8.0f;
     [Export] public float BaseSpeed = 150.0f;
+    [Export] public bool Suspended;
     [Export] public float SnapDistanceAbove = 18.0f;
     [Export] public float SnapDistanceBelow = 5.0f;
     [Export] public NodePath NextRailPath;
@@ -22,6 +23,54 @@ public partial class GrindRail : Node2D
     private Polygon2D _glowPoly = null!;
     private GrindRail? _nextRail;
     private GrindRail? _prevRail;
+    private const float WearSeconds = 1.1f;
+    private const float RepairSeconds = 4f;
+    private GrindRail _wornRoot;
+    private float _wear;
+    private float _repair;
+    public bool IsWorn => _wornRoot != null;
+    public bool IsCollapsed => _wornRoot is { _repair: > 0 };
+    public float Strain => (_wornRoot?._wear ?? 0) / WearSeconds;
+    public float FallTime => IsCollapsed ? RepairSeconds - _wornRoot!._repair : 0;
+
+    // One budget for the entire line, including bends and cross-tile links.
+    internal void MarkWorn()
+    {
+        for (var span = this; span != null; span = span.NextRail)
+            span._wornRoot = this;
+    }
+
+    internal bool GrindThrough(float seconds)
+    {
+        if (_wornRoot is not { } root) return true;
+        if (IsCollapsed) return false;
+        root._wear += seconds;
+        if (root._wear < WearSeconds) return true;
+        root._repair = RepairSeconds;
+        root.SetLineAvailable(false);
+        root.SetPhysicsProcess(true);
+        return false;
+    }
+
+    private void SetLineAvailable(bool available)
+    {
+        for (var span = this; span != null; span = span.NextRail)
+        {
+            span.Visible = available;
+            span._area.Monitoring = available;
+            if (available) span.AddToGroup(RailGroupName);
+            else span.RemoveFromGroup(RailGroupName);
+        }
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        _repair -= (float)delta;
+        if (_repair > 0) return;
+        _wear = _repair = 0;
+        SetLineAvailable(true);
+        SetPhysicsProcess(false);
+    }
     private readonly float _uvOffset = GD.Randf() * RailTexWidth;
     private readonly bool _uvFlipped = GD.Randf() < 0.5f;
 
@@ -46,6 +95,7 @@ public partial class GrindRail : Node2D
 
     public override void _Ready()
     {
+        SetPhysicsProcess(false);
         AddToGroup(RailGroupName);
         _nextRail = GetNodeOrNull<GrindRail>(NextRailPath);
         _prevRail = GetNodeOrNull<GrindRail>(PrevRailPath);
@@ -132,6 +182,7 @@ public partial class GrindRail : Node2D
 
     public bool TryGetSnapProgress(Vector2 point, out float progress)
     {
+        if (IsCollapsed) { progress = 0; return false; }
         var localPoint = ToLocal(point);
         var minX = -Width * 0.5f;
         var maxX = Width * 0.5f;
@@ -143,6 +194,7 @@ public partial class GrindRail : Node2D
 
     public bool TryGetSweepSnap(Vector2 fromPoint, Vector2 toPoint, out float progress, float snapScale = 1)
     {
+        if (IsCollapsed) { progress = 0; return false; }
         if (TryGetSnapProgress(toPoint, out progress))
         {
             return true;

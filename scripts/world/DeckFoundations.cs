@@ -74,7 +74,7 @@ public sealed partial class PlaceholderModels
         }
         supports.Attach(view,_box,"CatwalkColumns");
         framing.Attach(view,_box,"BayFrames");
-        relief.Attach(view,"FoundationRelief");
+        relief.Attach(view,"FoundationRelief",Finish(tile.Zone));
     }
 
     private void BuildRim(Node3D view,LevelTile tile,bool stairs,Biome previous)
@@ -124,7 +124,7 @@ public sealed partial class PlaceholderModels
             }
         }
         hardware.Attach(view,_box,"DeckHardware");
-        rim.Attach(view,"PlatformLip");
+        rim.Attach(view,"PlatformLip",Finish(tile.Zone,true));
     }
 
     private static void MachineBays(Scenery frame,DeckRelief relief,Vector2 offset,float left,float right,

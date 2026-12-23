@@ -1,3 +1,4 @@
+#nullable enable
 using Godot;
 
 public partial class BulletProjectile : Area2D
@@ -12,7 +13,9 @@ public partial class BulletProjectile : Area2D
     private Polygon2D? _trail;
     private float _totalTime;
     private bool _hasHit;
-    public EnemyBase Shooter { get; set; }
+    public EnemyBase? Shooter { get; set; }
+    internal float ArcGravity, Weave, ReverseAfter;
+    internal PlayerController? SeekTarget;
 
     public void Initialize(Vector2 position, Vector2 direction, float? speed = null, int? damage = null)
     {
@@ -37,7 +40,17 @@ public partial class BulletProjectile : Area2D
         var dt = (float)delta;
         _totalTime += dt;
 
-        Position += _direction * Speed * dt;
+        if (ReverseAfter > 0 && _totalTime >= ReverseAfter) Reverse();
+        if (_totalTime < .85f && IsInstanceValid(SeekTarget) && !SeekTarget!.IsDead)
+        {
+            var desired = SeekTarget.GlobalPosition + Vector2.Up * 10 - GlobalPosition;
+            _direction = _direction.Rotated(Mathf.Clamp(_direction.AngleTo(desired), -dt * 1.8f, dt * 1.8f));
+        }
+        var step = _direction * Speed * dt;
+        if (ArcGravity != 0) step.Y += ArcGravity * (_totalTime - dt * .5f) * dt;
+        if (Weave != 0)
+            step += _direction.Orthogonal() * Weave * (Mathf.Sin(_totalTime * 12) - Mathf.Sin((_totalTime - dt) * 12));
+        Position += step;
 
         if (_visual != null)
             _visual.Rotation += dt * 12.0f;
@@ -60,9 +73,20 @@ public partial class BulletProjectile : Area2D
         }
     }
 
+    private void Reverse()
+    {
+        _direction = -_direction;
+        ReverseAfter = 0;
+    }
+
     private void OnHit(Node2D body)
     {
         if (_hasHit) return;
+        if (ReverseAfter > 0 && body is not PlayerController)
+        {
+            Reverse();
+            return;
+        }
         _hasHit = true;
         if (body is PlayerController player)
             player.ReceiveHit(Damage, IsInstanceValid(Shooter) ? Shooter : null, true);

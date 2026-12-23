@@ -260,6 +260,7 @@ public partial class TileLevelGenerator : Node2D
         if (segment != null)
         {
             tile.Zone = segment.Zone;
+            tile.Event = segment.Traversal?.Event ?? RideEvent.None;
             tile.Transition = segment.Transition;
             tile.CrossingHint = segment.Traversal?.Hint ?? "";
             tile.MinProps = 0;

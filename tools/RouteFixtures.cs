@@ -16,14 +16,24 @@ public partial class RouteFixtures : Node
                 EnvironmentTheme = (EnvironmentTheme)(i%4) };
             var route = new MissionRoute(d,i+10);
             if (route.Segments.Count != MissionRoute.Length(d.DifficultyTier) ||
-                route.Segments.Where(s => s.Traversal != null).Select(s => s.Kind).Distinct().Count() != 13) return false;
-            foreach (var zone in route.Zones.Where(z => z is Biome.Hills or Biome.Desert or Biome.Mountain))
-                if (!route.Segments.Any(s => s.Zone == zone && s.Downhill)) return false;
+                route.Segments.Count is < 18 or > 22 || route.Segments[^1].Kind != "FlatRun" ||
+                route.Segments.Count(s => s.Traversal?.IsCrossing == true) != 1 ||
+                !TraversalTile.Lines.Any(line => line.All(t => route.Segments.Any(s => s.Traversal == t)))) return false;
+            var events = route.Segments.Where(s => s.Traversal?.Event > RideEvent.None).ToList();
+            if (route.Zones.Length < 2 || events.Count != 2 || events.Select(s => s.Kind).Distinct().Count() != 2 ||
+                !events.Any(s => s.Traversal.Event == RideEvent.Lockdown)) return false;
+            var intro = new MissionRoute(d,i+10,true);
+            if (intro.Segments[1].Floor.Min(f => f.EndY) > 44 ||
+                intro.Segments[9].Traversal != TraversalTile.Lockdown ||
+                intro.Segments[5].Traversal != TraversalTile.Crossings[0]) return false;
+            if (d.DestinationType == DestinationType.Planet &&
+                (!route.Segments[2].Downhill || route.Segments.Count(s => s.Downhill) != DownhillRun.Tiles))
+                return false;
             if (route.Itinerary != new MissionRoute(d,i+20).Itinerary ||
                 route.Zones.Distinct().Count() != route.Zones.Length ||
-                route.Segments.GroupBy(s => s.Zone).Any(g => g.Count() < 19 ||
-                    g.Select(s => s.Kind).Distinct().Count(k => k.Contains(' ')) != 3)) return false;
-            int gap = -7, changes = 0;
+                route.Segments.GroupBy(s => s.Zone).Any(g => g.Count() < 6 ||
+                    !g.Any(s => s.Kind.Contains(' ')))) return false;
+            int changes = 0;
             for (int j = 0; j < route.Segments.Count; j++)
             {
                 var s = route.Segments[j];
@@ -32,7 +42,7 @@ public partial class RouteFixtures : Node
                 if (s.Floor[0].StartX != 0 || s.Floor[^1].EndX != MissionRoute.Width) return false;
                 if (s.Downhill)
                 {
-                    if (s.Zone is not (Biome.Hills or Biome.Desert or Biome.Mountain)) return false;
+                    if (d.DestinationType != DestinationType.Planet) return false;
                     if (!route.Segments[j+1].Downhill && s.Floor[^1].StartY != s.Floor[^1].EndY) return false;
                     var prior = route.Segments[j-1].Floor[^1];
                     foreach (var f in s.Floor)
@@ -52,14 +62,13 @@ public partial class RouteFixtures : Node
                 }
                 if (s.Traversal is { IsCrossing: true })
                 {
-                    if (j-gap < 9 || !s.Floor.Zip(s.Floor.Skip(1)).Any(p => p.First.EndX < p.Second.StartX)) return false;
-                    gap = j;
+                    if (route.Segments[j-1].Transition || !s.Floor.Zip(s.Floor.Skip(1)).Any(p => p.First.EndX < p.Second.StartX)) return false;
                 }
             }
             if (changes != route.Zones.Length-1) return false;
         }
         GD.Print($"1000 routes: {zones.Count} biomes, {kinds.Count} segment designs");
-        return zones.Count == 10 && kinds.Count == 57 && kinds.Contains("SteepRampDesc45") && kinds.Contains("SteepRampAsc45");
+        return zones.Count == 10 && kinds.Count == 64 && kinds.Contains("SteepRampDesc45") && kinds.Contains("SteepRampAsc45");
     }
 
     public Vector2[] Gaps(World world) => world.ActiveLevel.TileGenerator.ActiveTiles
@@ -105,6 +114,29 @@ public partial class RouteFixtures : Node
         return true;
     }
 
+    public bool PrepareCrossings(GameState state)
+    {
+        if (!OS.GetCmdlineUserArgs().Contains("--mission-smoke")) return false;
+        var d = state.GenerateDiscovery(ProbeTier.Basic);
+        if (!state.PrepareMission(d.Id)) return false;
+        var segments = state.ActiveMission.Route.Segments;
+        segments.Clear();
+        var flat = new MissionRoute.Segment(Biome.Industrial,"FlatRun",LevelTile.GetDefaultFloorSegments("FlatRun"),false);
+        state.ActiveMission.RunSeed = 4; // First optional line is worn.
+        segments.Add(flat);
+        var ravine = TraversalTile.Ravine;
+        segments.Add(new(flat.Zone,ravine.Name,ravine.Floor,false,ravine));
+        foreach (var crossing in TraversalTile.Crossings)
+        {
+            segments.Add(flat);
+            segments.Add(new(flat.Zone,crossing.Name,crossing.Floor,false,crossing));
+        }
+        foreach (var tile in TraversalTile.Lines.Where(line => line.Length == 2).SelectMany(line => line))
+            segments.Add(new(flat.Zone,tile.Name,tile.Floor,false,tile));
+        segments.Add(flat);
+        return true;
+    }
+
     public Vector2 RailSeam(World world) => world.ActiveLevel.TileGenerator.ActiveTiles
         .SelectMany(t => t.GetChildren().OfType<GrindRail>())
         .First(r => r.NextRail != null && r.NextRail.GetParent() != r.GetParent()).EndPoint;
@@ -130,7 +162,10 @@ public partial class RouteFixtures : Node
                 if (hit.Count == 0 || ((Vector2)hit["position"]).DistanceTo(p) > .1f) return false;
             }
         }
-        return seams >= 2 && tiles.Zip(tiles.Skip(1)).All(pair => pair.First.GetTileRightX() == pair.Second.GetTileLeftX()
+        var route = GetNode<GameState>("/root/GameState").ActiveMission.Route;
+        int expected = route.Segments.Count(s => s.Traversal is { } t &&
+            (t.Chains.Any(c => c.First == 0) || t.Platforms.Any(p => p.Left == 0)));
+        return seams == expected && tiles.Zip(tiles.Skip(1)).All(pair => pair.First.GetTileRightX() == pair.Second.GetTileLeftX()
             && Math.Abs(pair.First.Position.Y + pair.First.RightGroundY - (pair.Second.Position.Y + pair.Second.LeftGroundY)) < .01f);
     }
 }

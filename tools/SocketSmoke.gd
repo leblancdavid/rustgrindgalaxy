@@ -160,14 +160,14 @@ func run():
 	attacker.queue_free()
 	await frames(12)
 	fixtures.EquipSocketTest(player)
-	# A raider's origin is at floor level. Test a ranged cast outside contact range.
+	# Aim above the raider's floor origin and reach beyond the old 310 px limit.
 	player.ResetTransientState()
 	var tile = current_scene.get_node("LevelRoot/TileLevelIndustrial/TileGenerator").get_child(0)
 	var floor_y = tile.position.y + tile.GetGroundYAt(80 - tile.position.x)
 	player.position = Vector2(80, floor_y - 85)
 	player.velocity = Vector2.ZERO
 	await frames(25)
-	var ground_target = dummy(player, Vector2(140, 0), 12)
+	var ground_target = dummy(player, Vector2(330, 0), 12)
 	ground_target.position.y = tile.position.y + tile.GetGroundYAt(ground_target.position.x - tile.position.x)
 	Input.action_press("trick_slot_4")
 	await frames(7)

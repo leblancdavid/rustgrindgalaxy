@@ -6,6 +6,7 @@ public partial class LevelTile : Node2D
     public Biome Zone { get; set; }
     public bool Transition { get; set; }
     public bool Downhill { get; set; }
+    public RideEvent Event { get; set; }
     public string CrossingHint { get; set; } = "";
     [Export] public float TileWidth = 1280.0f;
     [Export] public float LeftGroundY = 164.0f;

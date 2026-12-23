@@ -90,7 +90,8 @@ public partial class CampaignFixtures : Node
     {
         var random = new Random(731);
         var hours = new double[10000];
-        int shortfalls = 0;
+        int shortfalls = 0, missions = 0;
+        double missionSeconds = 0;
         var d = new GameData();
         for (int i = 0; i < hours.Length; i++)
         {
@@ -111,6 +112,8 @@ public partial class CampaignFixtures : Node
                         MissionGoal.Hunt or MissionGoal.Recovery or MissionGoal.Bounty => MissionRoute.Quota(tier) * 7,
                         MissionGoal.Vault => 100, MissionGoal.Siege => 90 + MissionRoute.Quota(tier) * 7, _ => 40
                     };
+                    missionSeconds += ride + fight;
+                    missions++;
                     double chance = clearChance - (goal == MissionGoal.Boss ? .15 : 0);
                     while (random.NextDouble() > chance) seconds += (ride + fight) * (.35 + random.NextDouble() * .6) + 45;
                     seconds += ride + fight + 60 + random.NextDouble() * 180;
@@ -125,6 +128,7 @@ public partial class CampaignFixtures : Node
             hours[i] = seconds / 3600;
         }
         Array.Sort(hours);
+        GD.Print($"Mean modeled mission (travel + combat): {missionSeconds/missions:0.0} seconds");
         GD.Print($"Pacing model: p10 {hours[1000]:0.0} / median {hours[5000]:0.0} / p90 {hours[9000]:0.0} hours; engine shortfalls before optional spending: {shortfalls}");
     }
 }

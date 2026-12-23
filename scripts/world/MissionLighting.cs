@@ -15,12 +15,14 @@ internal sealed class MissionLighting
         BackgroundMode = Godot.Environment.BGMode.Color,
         AmbientLightSource = Godot.Environment.AmbientSource.Color,
         GlowEnabled = true, GlowIntensity = .48f, GlowStrength = .87f,
-        GlowHdrThreshold = 1.25f, GlowBloom = 0
+        GlowHdrThreshold = 1.25f, GlowBloom = 0,
+        SsaoEnabled = true, SsaoRadius = 9, SsaoIntensity = 1.1f,
+        SsaoPower = 1.25f, SsaoDetail = .55f
     };
     private readonly DirectionalLight3D _sun = new()
     {
         Name = "PlanetSun", ShadowEnabled = true,
-        DirectionalShadowMaxDistance = 950, ShadowBias = .02f
+        DirectionalShadowMaxDistance = 950, ShadowBias = .02f, ShadowBlur = 1.35f
     };
 
     public MissionLighting(Node3D view, MissionRunData mission)

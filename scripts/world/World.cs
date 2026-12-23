@@ -32,6 +32,8 @@ public partial class World : Node2D
     public int Defeated { get; private set; }
     public float Remaining { get; private set; }
     public bool TimedOut { get; private set; }
+    public RideEvents Events { get; private set; } = null!;
+    public string EventStatus() => Events.Status;
     public int SegmentIndex => Mathf.Clamp((int)(Player.Position.X / MissionRoute.Width), 0, _mission.Route.Segments.Count-1);
     public string Objective()
     {
@@ -77,6 +79,7 @@ public partial class World : Node2D
         ApplyMissionModifiers();
         _mission.MaterialTarget = MissionMaterialTarget;
         ActiveLevel.ApplyMission(_mission);
+        Events = new RideEvents(this,_mission);
 
         foreach (var mineral in System.Enum.GetValues<MineralType>())
         {
@@ -128,7 +131,8 @@ public partial class World : Node2D
         if (!_missionComplete && !Player.IsDead)
         {
             ActiveLevel.UpdateEncounters(Player.Position.X);
-            if (MissionRoute.Timed(_mission.Goal) && (Remaining -= (float)delta) <= 0)
+            Events.Update((float)delta);
+            if (!Events.Locked && MissionRoute.Timed(_mission.Goal) && (Remaining -= (float)delta) <= 0)
             {
                 TimedOut = true;
                 SetSimulationEnabled(false);
@@ -201,6 +205,7 @@ public partial class World : Node2D
     {
         if (_missionComplete || Player.IsDead || TimedOut || _gameState.ActiveMission == null) return;
         Defeated++;
+        Events.Defeated(enemy);
         if (enemy == ActiveLevel.Boss) _guardianDown = true;
         UpdateExtractionState();
         LootPickup.Spawn(ActiveLevel, enemy.GlobalPosition, Player, LootPickupType.Scrap, MineralType.Cinder,

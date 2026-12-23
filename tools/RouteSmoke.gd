@@ -19,6 +19,24 @@ func ride(player, gaps, grind_only := false):
 	hold("ui_right",not player.IsGrinding or player.GrindBalance < -.04)
 	hold("ui_left",player.IsGrinding and player.GrindBalance > .04)
 
+func check_seam(player, seam):
+	for direction in [1,-1]:
+		player.ResetTransientState()
+		player.position = seam + Vector2(-60*direction,-13)
+		player.velocity = Vector2(220*direction,40)
+		Input.action_press("grind")
+		await frames(6)
+		for step in 22:
+			assert(player.IsGrinding)
+			var x = player.position.x
+			await physics_frame
+			var movement = (player.position.x-x)*direction
+			assert(abs(movement-abs(player.velocity.x)/60.0) < .05)
+		assert((player.position.x-seam.x)*direction > 0)
+		Input.action_release("grind")
+		await frames(2)
+	print("Rail seam crossed in both directions")
+
 func run():
 	var fixtures = load("res://tools/RouteFixtures.cs").new()
 	root.add_child(fixtures)
@@ -55,28 +73,6 @@ func run():
 			Input.action_release("ui_right")
 			print("Ride: ",(Engine.get_physics_frames()-start)/60.0," seconds; gaps: ",gaps.size()," ",world.ProgressText())
 			break
-		if choice == 0:
-			var seam = fixtures.RailSeam(world)
-			for direction in [1,-1]:
-				player.ResetTransientState()
-				player.position = seam + Vector2(-60*direction,-13)
-				player.velocity = Vector2(220*direction,40)
-				Input.action_press("grind")
-				await frames(6)
-				for step in 22:
-					assert(player.IsGrinding)
-					var x = player.position.x
-					await physics_frame
-					var movement = (player.position.x-x)*direction
-					assert(abs(movement-abs(player.velocity.x)/60.0) < .05)
-				assert((player.position.x-seam.x)*direction > 0)
-				Input.action_release("grind")
-				await frames(2)
-			player.ResetTransientState()
-			player.position = Vector2(100,100)
-			player.velocity = Vector2.ZERO
-			await frames(24)
-			print("Rail seam crossed in both directions")
 		if choice == 1:
 			await tap(KEY_I)
 			var remaining = world.Remaining
@@ -94,8 +90,8 @@ func run():
 			for enemy in level.get_node("SpawnedActors").get_children():
 				if enemy.has_method("TakeDamage") and enemy.name != "Guardian":
 					enemy.TakeDamage(999, player)
-					if world.Defeated >= 6+2*world.GetMissionDifficulty(): break
-			assert(world.Defeated == 6+2*world.GetMissionDifficulty())
+					if world.Defeated >= 3+floori(world.GetMissionDifficulty()/2.0): break
+			assert(world.Defeated == 3+floori(world.GetMissionDifficulty()/2.0))
 			if choice in [6,10]: assert(not world.CanExtract())
 		if choice in [3,4,9,10]:
 			var boss = level.get_node("SpawnedActors/Guardian")

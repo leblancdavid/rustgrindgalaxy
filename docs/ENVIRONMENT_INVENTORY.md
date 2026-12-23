@@ -1,6 +1,14 @@
 # Mission environment inventory
 
-First playable art pass. The active 3D view builds these models from shared primitives. The [2D prop catalog](PROP_CATALOG.md) covers the separate test scenes.
+The mission view and crew deck share the articulated 3D rider and energy board. The [2D prop catalog](PROP_CATALOG.md) covers the separate test scenes.
+
+![3D rider, energy board, biome lighting and crew deck](art/RidePreview.jpg)
+
+`RiderModel.cs` follows the controller's body and board transforms. The helmet, antenna, shoulders and elbows move independently. `EnergyBoard.gdshader` runs on a curved mesh whose cross-sections taper toward both ends. Local coordinates keep the animated filaments attached through flips. The hover rings and cyan light follow the board and nozzle.
+
+`VistaModels.cs` batches the middle-distance scenery by mesh shape. `SurfaceArt.gdshader` projects grayscale material textures onto the deck and foundation faces in world coordinates. `RailCap.gdshader` uses local distance so the highlights follow the rails through inclines. The moving glints, projected light cones and board light have no collision geometry.
+
+### Earlier slope study
 
 ![Ten biome samples: flat deck, shallow descent, steep descent and steep ascent](art/EnvironmentGallery.jpg)
 
@@ -10,16 +18,16 @@ The first four asset columns are the exact `Form` IDs in `scripts/world/Environm
 
 | Biome | Deck edge | Foreground scatter | Near | Middle landmark | Far skyline | Grind surfaces |
 |---|---|---|---|---|---|---|
-| Industrial | Vent | Scrap | Tank | Stack | Factory blocks, chimneys | Pipe / Girder |
-| Station | Pipes | Scrap | Antenna | Dish | Docking platforms | Cable / Pipe |
-| Jungle | Fern | Grass | Broadleaf | Mushroom | Layered canopy | Cable / Stone |
-| Hills | Grass | Rubble | Broadleaf | Cairn | Rounded ridges | Girder / Cable |
-| Desert | Rubble | Grass | Cactus | Spire | Dunes, mesas | Pipe / Stone |
-| Mountain | Shards | Rubble | Pine | Spire | Snowcaps | Cable / Girder |
-| Underwater | Coral | Shards | Kelp | Coral | Reef fans | Pipe / Neon |
-| Caves | Shards | Rubble | Mushroom | Spire | Hanging rock, crystal teeth | Stone / Neon |
-| Ruins | Rubble | Fern | Pillar | Arch | Capped columns | Stone / Girder |
-| City | Vent | Pipes | Billboard | Tower | Windowed high-rises | Neon / Cable |
+| Industrial | Vent | Scrap | Tank | Stack | Factory blocks, chimneys | Pipe / Girder / Ledge / Wall |
+| Station | Pipes | Scrap | Antenna | Dish | Docking platforms | Cable / Pipe / Ledge |
+| Jungle | Fern | Grass | Broadleaf | Mushroom | Layered canopy | Vine / Wall / Stone |
+| Hills | Grass | Rubble | Broadleaf | Cairn | Rounded ridges | Girder / Vine / Wall |
+| Desert | Rubble | Grass | Cactus | Spire | Dunes, mesas | Pipe / Stone / Wall |
+| Mountain | Shards | Rubble | Pine | Spire | Snowcaps | Cable / IceShelf / Ledge |
+| Underwater | Coral | Shards | Kelp | Coral | Reef fans | Pipe / Neon / Vine |
+| Caves | Shards | Rubble | Mushroom | Spire | Hanging rock, crystal teeth | Stone / Neon / Ledge |
+| Ruins | Rubble | Fern | Pillar | Arch | Capped columns | Wall / Stone / Vine |
+| City | Vent | Pipes | Billboard | Tower | Windowed high-rises | Neon / Ledge / Wall |
 
 ### Regional features and moving scenery
 
@@ -40,9 +48,9 @@ The first four asset columns are the exact `Form` IDs in `scripts/world/Environm
 
 ### Planet identity
 
-`MissionRoute.Geography` selects one to three regions per planet. `LandscapeSeed` comes from the discovery seed. It controls a hue mixed into the destination theme, landmark spacing, deck dressing, stairs and rail choice by tile index. The run seed can change terrain, encounters and the far skyline on return trips. Individual discoveries share the biome library.
+`MissionRoute.Geography` selects two or three regions per planet. `LandscapeSeed` comes from the discovery seed. It controls a hue mixed into the destination theme, landmark spacing, deck dressing, stairs and rail choice by tile index. The run seed can change terrain, encounters and the far skyline on return trips. Individual discoveries share the biome library.
 
-| Destination | Theme tint | Possible itineraries (routes may end early) |
+| Destination | Theme tint | Possible itineraries (some end after region two) |
 |---|---|---|
 | Industrial planet | Steel | City → Industrial → Desert; Industrial → City → Hills |
 | Rocky planet | Sand | Hills → Jungle → Ruins; Desert → Ruins → Caves; Jungle → Caves → Underwater; Caves → Mountain → Hills |
@@ -52,7 +60,7 @@ The first four asset columns are the exact `Form` IDs in `scripts/world/Environm
 
 ## Placement and motion
 
-Units are mission pixels. The camera looks down 13°; positive Z is toward the viewer. Static decoration uses local `MultiMesh` batches with per-piece color. It has no collision. Crossings and transitions omit tall deck-side pieces, service ledges and standing lamps to protect sightlines. Long rolling descents skip piers, standing lamps and ledges. The foreground fringe stays at the lower screen edge.
+Units are mission pixels. The camera looks down 13°; positive Z is toward the viewer. Static decoration uses local `MultiMesh` batches with per-piece color. It has no collision. Crossings, transitions and ride events omit tall deck-side pieces, service ledges and standing lamps to protect sightlines. Long rolling descents skip piers, standing lamps and ledges. The foreground fringe stays at the lower screen edge.
 
 | Layer | Z | Placement and motion |
 |---|---:|---|
@@ -65,8 +73,9 @@ Units are mission pixels. The camera looks down 13°; positive Z is toward the v
 | Moving groups | −94 | Independent movement with 29%, 37% and 45% camera travel |
 | Ridge | −112 | Nine terraced clusters per tile at 79% of travel |
 | Middle | −150 | Landmarks and near forms at 56% of horizontal travel, camera-relative elevation |
+| Skyline detail | −182 | Batched tanks, canopies, peaks, terraces, spires and towers move with the middle layer |
 | High spans | −198 | Suspended scenery at 38% of travel |
-| Far | −220 to −600 | Existing skyline at 22% of travel; stars and biome silhouettes |
+| Far | −220 to −600 | Existing skyline at 22% of travel; stars, freighters, crystal fans, moons and rings |
 
 Atmosphere: 42 small motes wrap behind actors. Snow falls, desert grit blows sideways, underwater particles rise, jungle/hill flecks drift down and other zones have slow rising dust.
 
@@ -124,14 +133,14 @@ The left column keeps the emissive lenses visible while disabling their light on
 |---|---|---:|---:|
 | Streetlamp | Braced overhead work lamp, common across biomes | 169 | 8.5 |
 | Beacon | Short pulsing marker at the back of the deck | 90 | 4.5 |
-| DeckStrip | Front lip; only fixture on crossings, transitions and long descents | 98 | 4.6 |
+| DeckStrip | Front lip; only fixture on crossings, ride events, transitions and long descents | 98 | 4.6 |
 | Crystal | Cluster in caves and on mountains | 127 | 5.8 |
 | Bloom | Bioluminescent stalks in jungle and underwater | 132 | 6.2 |
 | Lantern | Enclosed stone lamp in ruins and desert | 135 | 6.7 |
 
 The generator tries four seeded locations per 1,280 px tile and skips gaps and steep grades. Eight reusable `OmniLight3D` nodes light nearby surfaces, fading out 500–680 px horizontally from camera focus. Only the sun casts shadows, so local light can pass through thin structures. Lenses share emissive materials and a mild glow pass. The ship screen keeps its own lighting.
 
-For the next pass, compare highlights on the white rider and gold rails before increasing glow. Try directional cones on streetlamps, then test a single nearby shadow-casting fixture against the frame budget. The `EnvironmentSmoke` comparison captures isolate local lighting changes.
+Streetlamps add a tapered translucent beam. Screen-space ambient occlusion darkens contact points around machinery and deck seams. The cyan board light follows the player independently of the eight fixture lights. `EnvironmentSmoke` checks the board's mesh dimensions and animation clock; its ambient comparison disables only the eight fixture lights.
 
 ## Ground faces and catwalks
 
@@ -155,17 +164,20 @@ For the next pass, compare highlights on the white rider and gold rails before i
 | ID or family | Visual and behavior |
 |---|---|
 | Service ledge | Short shelf and upright for foreground clusters. |
-| `Crate` | Gold cross strap on biome-tinted casing. |
+| `Crate` | Paired gold straps, reinforced corners and a diamond latch on a biome-tinted case. |
 | `Scrap` | Angled salvage pieces on a gold-striped tray. Decorative `Form.Scrap` lacks the gold stripe. |
 | `MineralPatch` | Three cyan crystals on a rock base. |
 | `Girder` / `Pipe` | Flanged beam / conduit with repeating collars. |
 | `Cable` / `Stone` / `Neon` | Twin strands / jointed parapet / illuminated channel. |
+| `Wall` / `Ledge` | Three courses of staggered masonry or a projecting shelf with diagonal brackets. High wall lines use ledges. |
+| `IceShelf` | Mountain shelf with hanging icicles. |
+| `Rope` / `Vine` | Wrapped strands with weighted tails or trailing leaves. Suspended crossings use vines in Jungle, Hills and Underwater, rope elsewhere. |
 | `SteepRampDesc45` | Existing 1,280 px catwalk: 300 px total drop, eased shoulders, central 256 px run and 256.32 px fall (~45°). Eligible outside the opening mission when accumulated elevation is ≤ 0. |
 | `SteepRampAsc45` | Mirrored 300 px climb; eligible outside the opening mission when accumulated elevation is ≥ 0. |
 | Stair treatment | Roughly one in three eligible steep sections gets 16 visible treads, 16 px each. Continuous collision and rail miters keep the ride smooth. |
-| Existing interaction markers | Boost, launch and grind pads; shock spikes; respawn beacon; extraction gate; crossing markers. |
+| Interaction markers | Green forward chevrons on boost and grind pads, gold upward chevrons on launch pads, capped shock spikes, respawn beacon, extraction gate, transition, event and lockdown markers. |
 
-`LootProp` owns breakage, collection and rewards. The 3D view hides the model on shatter. All five grind shapes use actual `GrindRail` nodes, a continuous gold contact strip and the existing snap, support and chain rules. Visual variants share handling. Ordinary scenery cannot be broken or ground on.
+`LootProp` owns breakage, collection and rewards. The 3D view hides the model on shatter. All ten grind surfaces use `GrindRail` nodes and a gold contact strip. The wall faces and hanging details are scenery; only the marked edge catches the board. `Ravine` and `CableCrossing` use eight linked sloping spans between flat approaches. The rider follows the 88 px or 56 px dip respectively, with the pickup above the low point.
 
 ## Verification and replacement
 
@@ -181,5 +193,7 @@ python tools/EnvironmentGallery.py
 ```
 
 `RouteSmoke` checks 1,000 routes, deck seams, rail links and mission scenarios. `EnvironmentSmoke` builds a synthetic 40-tile gallery with flat, shallow, descending and ascending samples per biome. It checks both stair treatments, rider location and continuous floor contact through a descent and climb. The windowed run saves `user://smoke-environment-00-0.png` through `09-3.png`. The gallery script uses Pillow and the Windows Godot save path. Neighboring landmarks can appear at biome boundaries.
+
+`CrossingSmoke` also rides a worn ravine rope through collapse and repair. Each optional line has an 18% seeded chance of wear, excluding the start, crossings and event tiles. A gold lip over pulsing red stripes marks a worn line. Grinding adds strain across all connected spans and repeat landings. After 1.1 seconds of total contact the line drops, then returns after four seconds with its wear timer reset.
 
 Replace silhouettes in `Scenery.Draw` using the same bottom pivot and nominal 100-unit height. Keep gameplay shapes in `BuildGrindSurface` and `BuildBreakable` aligned with their 2D owners. Far silhouettes and collision-backed deck rendering live in `PlaceholderModels.cs`; `MissionView3D.cs` updates parallax and motion.

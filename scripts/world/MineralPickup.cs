@@ -4,6 +4,7 @@ public partial class MineralPickup : Area2D
 {
     [Export] public MineralType Mineral = MineralType.Cinder;
     [Export] public int Amount = 1;
+    internal System.Action Collected { get; set; }
 
     private Sprite2D _visual = null!;
 
@@ -34,6 +35,7 @@ public partial class MineralPickup : Area2D
 
         var world = player.GetParentOrNull<World>();
         world?.CollectMineral(Mineral, Amount);
+        Collected?.Invoke();
         QueueFree();
     }
 

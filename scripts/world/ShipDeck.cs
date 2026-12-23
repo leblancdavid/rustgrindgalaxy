@@ -12,8 +12,8 @@ public partial class ShipDeck : Node2D
     private readonly Node3D[] _machines = new Node3D[5];
     private GameState _state = null!;
     private PlayerController _player = null!;
-    private Node3D _rider = null!, _board = null!, _balance = null!, _needle = null!;
-    private Node2D _body = null!, _deck = null!;
+    private Node3D _balance = null!, _needle = null!;
+    private RiderModel _rider = null!;
     private float _time;
     private string _title = "", _stock = "";
     public Station? Nearby { get; private set; }
@@ -42,14 +42,9 @@ public partial class ShipDeck : Node2D
         _player.Position = new(320,278);
         _player.Hide();
         AddChild(_player);
-        _body = _player.GetNode<Node2D>("VisualContainer/PlayerSprite");
-        _deck = _player.GetNode<Node2D>("VisualContainer/BoardSprite");
         AddChild(_scene);
-        _rider = _models.Robot(true);
-        _board = _models.Board();
+        _rider = new RiderModel(_scene,_player,_models);
         _balance = _models.BalanceMeter(out _needle);
-        _scene.AddChild(_rider);
-        _scene.AddChild(_board);
         _scene.AddChild(_balance);
         BuildInterior();
         Resume();
@@ -65,34 +60,58 @@ public partial class ShipDeck : Node2D
         {
             BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new("0b1025"),
             AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new("a8bde6"),
-            AmbientLightEnergy = .65f
+            AmbientLightEnergy = .58f, GlowEnabled = true, GlowIntensity = .45f,
+            GlowHdrThreshold = 1.25f, GlowStrength = .83f,
+            SsaoEnabled = true, SsaoRadius = 7, SsaoIntensity = 1.1f
         };
-        _scene.AddChild(new DirectionalLight3D { RotationDegrees = new(-38,-30,0), LightEnergy = 1.4f });
+        _scene.AddChild(new DirectionalLight3D { RotationDegrees = new(-38,-30,0), LightEnergy = 1.25f,
+            LightColor = new("ffdfbd"), ShadowEnabled = true, DirectionalShadowMaxDistance = 1100,
+            ShadowOpacity = .56f, ShadowBlur = 1.5f });
         var stars = new System.Random(31);
         for (int i = 0; i < 120; i++)
             Box(stars.Next(640),-stars.Next(65,210),-260,1+(i%3)*.45f,1,1,"e6edff");
+        var bands = new ShaderMaterial { Shader = GD.Load<Shader>("res://scripts/world/Planet.gdshader") };
+        bands.SetShaderParameter("sunlit",new Color("ff9661"));
+        bands.SetShaderParameter("night",new Color("341e47"));
         var planet = new MeshInstance3D { Mesh = new SphereMesh { Radius = 66, Height = 132 },
-            Position = new(446,-147,-212), MaterialOverride = new StandardMaterial3D { AlbedoColor = new("e67756") } };
+            Position = new(446,-147,-212), MaterialOverride = bands };
         _scene.AddChild(planet);
         planet.AddChild(new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = 81, OuterRadius = 112, RingSegments = 6 },
             Scale = new(1,.09f,1), RotationDegrees = new(4,0,14),
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = new("ffc084") } });
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new("cb8956") } });
         Box(320,-16,-24,650,40,88,"23334e");
         Box(320,-36,-30,640,3,12,"567390");
         Box(320,-235,-73,650,133,14,"172237");
         Box(320,-291,-8,650,26,104,"34455b");
-        Box(320,-165,1,494,5,7,"ffb43c");
+        var rail = new Node3D { Position = new(320,-164,1) };
+        _scene.AddChild(rail);
+        _models.RailCap(rail,494);
         Box(320,-169,0,494,4,7,"445b72");
+        for (int x=80;x<=560;x+=48)
+        {
+            Box(x,-170,4,9,7,5,"19243b");
+            Box(x,-170,7,4,2,2,"ffa440");
+        }
         for (int x = 10; x <= 630; x += 124)
         {
             Box(x,-154,-53,10,250,20,"384965");
             Box(x,-47,-46,22,21,28,"1e3148");
             Box(x,-173,-45,19,18,27,"516581");
+            Box(x,-110,-41,6,110,4,"14263e");
+            Box(x,-101,-38,2,75,2,"60a5be");
+            for (int s=-1;s<=1;s+=2)
+            {
+                Box(x+s*15,-52,-43,8,46,13,"384965").Rotation = new(0,0,s*.77f);
+                Box(x+s*11,-155,-43,6,31,11,"263655").Rotation = new(0,0,-s*.77f);
+            }
+            for (int row=0;row<4;row++) Box(x,-80-row*19,-37,13,3,9,"516581");
         }
         for (int x = 16; x < 640; x += 32)
         {
             Box(x,-280,0,30,4,86,"60748c");
             Box(x,-293,45,25,8,4,"142138");
+            for (int v=-1;v<=1;v++)
+                Box(x+v*6,-293,48,2,6,2,"435978").Rotation = new(0,0,-.4f);
         }
         for (int i = 0; i < 5; i++) StationModel(i);
     }
@@ -104,8 +123,21 @@ public partial class ShipDeck : Node2D
     {
         int x = X(i);
         string tint = Lights[i];
-        Box(x,-249,-44,102,57,35,"34405a");
-        Box(x,-237,-24,89,45,9,"101d32");
+        _models.Hull(_scene,new(x,-249,-44),new(108,64,35),new("34405a"));
+        _models.Hull(_scene,new(x,-237,-24),new(94,46,9),new("101d32"));
+        _models.Hull(_scene,new(x,-206,-33),new(114,18,10),new("0a1526"));
+        _models.Hull(_scene,new(x,-40,-18),new(68,9,12),new("172032"));
+        Box(x,-43,-10,51,2,3,"bce7ff");
+        var lamp = new OmniLight3D { Position = new(x,-244,20), LightColor = new(tint),
+            OmniRange = 89, LightEnergy = 2.3f, OmniAttenuation = .4f, LightSpecular = .38f };
+        _scene.AddChild(lamp);
+        for (int s=-1;s<=1;s+=2)
+        {
+            _models.Hull(_scene,new(x+s*47,-240,-18),new(12,48,13),new("506886"));
+            Box(x+s*47,-237,-10,5,27,3,"152538");
+            for (int n=0;n<4;n++) Box(x+s*47,-230-5*n,-8,3,2,2,n<=i ? tint : "3a5366");
+            Box(x+s*33,-219,-18,12,1,2,tint);
+        }
         Box(x,-263,-21,108,10,37,"596882");
         Box(x-36,-258,-9,17,2,5,tint);
         Box(x+38,-258,-9,9,2,5,tint);
@@ -115,7 +147,7 @@ public partial class ShipDeck : Node2D
         var machine = _machines[i] = new Node3D { Position = i == 2 ? new(x+20,-231,-13) : new(x,-236,-13) };
         _scene.AddChild(machine);
         void Piece(float a,float b,float w,float h,string c) =>
-            _models.Box(machine,new(a,b,0),new(w,h,6),new Color(c));
+            _models.Hull(machine,new(a,b,0),new(w,h,6),new Color(c));
         switch ((Station)i)
         {
             case Station.Mining:
@@ -173,12 +205,7 @@ public partial class ShipDeck : Node2D
         _machines[1].Rotation = new(0,0,_time*.5f);
         _machines[2].Rotation = new(0,_time,.35f);
         _machines[4].Rotation = new(0,.6f*Mathf.Sin(_time),0);
-        _rider.Position = new(_body.GlobalPosition.X,-_body.GlobalPosition.Y,5);
-        _rider.Basis = new Basis(Vector3.Back,-_body.GlobalTransform.X.Angle()) *
-            Basis.FromScale(new Vector3(1,_body.GlobalTransform.Determinant() < 0 ? -1 : 1,1));
-        _board.Position = new(_deck.GlobalPosition.X,-_deck.GlobalPosition.Y,5);
-        _board.Basis = new Basis(Vector3.Back,-(_deck.GetParent<Node2D>().GlobalRotation + _deck.Rotation))
-            * new Basis(Vector3.Up,_player.BoardFlipAngles.Y) * new Basis(Vector3.Right,_player.BoardFlipAngles.X);
+        _rider.Update(_player,_time);
         _balance.Visible = _player.IsGrinding;
         _balance.Position = new(_player.Position.X,56-_player.Position.Y,18);
         _needle.Position = new(_player.GrindBalance*20,0,2);

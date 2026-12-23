@@ -7,6 +7,7 @@ uniform vec2 travel;
 uniform float clock;
 uniform bool foreground = false;
 uniform vec3 rider;
+uniform vec3 horizon : source_color;
 
 float hash(vec2 p) {
     vec3 a = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973));
@@ -55,7 +56,11 @@ vec4 distant_weather(vec2 screen) {
     vec3 dust = vec3(.86,.43,.13);
     vec3 color = vec3(.095,.13,.19)*cover + mix(vec3(.41,.49,.55),dust,storm.z)*fog
         + dust*sand + vec3(1.,.85,.5)*shafts + mix(vec3(.69,.84,1.),dust,storm.z)*flakes;
-    float alpha = cover+fog+sand+shafts+flakes;
+    float skyline = smoothstep(-155.,15.,screen.y+28.*wisps);
+    float air = (.08+.18*wisps)*skyline;
+    vec3 glow = mix(vec3(.08,.14,.28),horizon*.46, .25+.52*wisps);
+    color += air*glow;
+    float alpha = cover+fog+sand+shafts+flakes+air;
     return vec4(color/max(alpha,.001),min(alpha,.92));
 }
 

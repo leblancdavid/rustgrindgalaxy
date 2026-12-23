@@ -147,7 +147,8 @@ public partial class PlayerController : CharacterBody2D
 						_boardVisual.AddChild(_boardGlow);
 					}
 				}
-				InitBoardFx();
+				// Missions generate their trails in the 3D view.
+				if (GetParent() is not World) InitBoardFx();
 			}
 			_animInit = true;
 		}

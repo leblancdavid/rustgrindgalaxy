@@ -60,10 +60,15 @@ public partial class Hud : CanvasLayer
         {
             _cargo.Text = $"Cargo   {world.GetTotalCollectedMinerals()} minerals   ·   {world.ScrapCollected} scrap\nEsc   Pause";
             _objective.Text = world.ProgressText();
+            if (world.EventStatus().Length > 0) _objective.Text += "\n" + world.EventStatus();
             if (_lastSegment != world.SegmentIndex)
             {
                 _lastSegment = world.SegmentIndex;
-                var hint = world.ActiveLevel.TileGenerator.ActiveTiles[_lastSegment].CrossingHint;
+                var tile = world.ActiveLevel.TileGenerator.ActiveTiles[_lastSegment];
+                var hint = tile.CrossingHint;
+                if (tile.Event == RideEvent.Lockdown && world.Events.Pending(_lastSegment))
+                    hint = "Force field ahead   •   Prepare to fight";
+                if (tile.Transition) hint = $"Entering {MissionRoute.Regions[(int)tile.Zone].Name}";
                 if (hint.Length > 0) Notify(hint, 2.6f);
             }
         }

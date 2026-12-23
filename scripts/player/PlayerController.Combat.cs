@@ -17,7 +17,7 @@ public partial class PlayerController
     public float StrikeRadius => IsFlipping ? 36 + 18 * Power(ArcWidth) + 7 * Power(PrecisionArc)
         : IsGrinding ? 25 : OverclockActive ? 27 : 0;
     public event System.Action<Vector2, float, Color> CombatPulse;
-    public event System.Action<ulong, Vector2, int, int, int, MineralType?> DamageDealt;
+    public event System.Action<EnemyBase, Vector2, int, int, int, MineralType?> DamageDealt;
 
     private void UpdateStrikes()
     {
@@ -84,7 +84,7 @@ public partial class PlayerController
         if (enemy.CurrentHealth >= before) return false;
         ChargeUltimate(0.05f * (before - enemy.CurrentHealth) / _attackScale);
         int dealt = before - enemy.CurrentHealth;
-        DamageDealt?.Invoke(enemy.GetInstanceId(), AimPoint(enemy), dealt, enemy.CurrentHealth, enemy.MaxHealth, mineral);
+        DamageDealt?.Invoke(enemy, AimPoint(enemy), dealt, enemy.CurrentHealth, enemy.MaxHealth, mineral);
         float leech = Mathf.Min(_leechBudget, dealt * Buff("leech"));
         _leechBudget -= leech;
         Repair(dealt * ((periodic ? 0 : Stats["life_leech"]) + Consume("siphon")) + leech);

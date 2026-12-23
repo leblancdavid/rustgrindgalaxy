@@ -56,7 +56,7 @@ public static partial class SubmoduleCatalog
 {
     public const float DefaultPulseSeconds = 0.75f;
     public const float DefaultBuffSeconds = 1.5f;
-    public const float TargetRange = 240;
+    public const float TargetRange = 345;
     public const float NearbyRange = 80;
     private const decimal GenericDamageMin = 3, GenericDamageMax = 6, MineralScale = 1.5m;
     private static readonly Dictionary<string, SubmoduleActive> ActiveById = new(StringComparer.Ordinal);

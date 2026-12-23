@@ -3,7 +3,7 @@ extends "res://tools/MissionSmoke.gd"
 func run():
 	var fixtures = load("res://tools/RouteFixtures.cs").new()
 	root.add_child(fixtures)
-	for zone in ["Hills", "Desert", "Mountain"]:
+	for zone in ["Hills", "Desert", "Mountain", "Jungle"]:
 		assert(fixtures.PrepareSlope(root.get_node("GameState"),zone))
 		change_scene_to_file("res://scenes/world/World.tscn")
 		await scene_changed
@@ -34,5 +34,6 @@ func run():
 		Input.action_release("ui_right")
 		print(zone," distance ",rider.position.x-start.position.x," peak ",peak," airborne frames ",air)
 		assert(rider.position.x > start.position.x+3840 and peak > 290 and air == 0)
+		root.get_node("GameState").FailActiveMission()
 	fixtures.queue_free()
 	await finish("DOWNHILL SMOKE PASSED")

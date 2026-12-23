@@ -186,6 +186,14 @@ public partial class PlayerController : CharacterBody2D
 				return;
 			}
 
+			if (transitionCount == 0 && !rail.GrindThrough(deltaSeconds))
+			{
+				velocity = rail.Tangent * _railSpeed;
+				velocity.Y = Mathf.Max(velocity.Y, 50f);
+				ExitRail(failed: true);
+				return;
+			}
+
 			_grindElapsedTime += deltaSeconds;
 			UpdateGrindBalance(deltaSeconds, inputDirection);
 
@@ -364,7 +372,7 @@ public partial class PlayerController : CharacterBody2D
 		var searchPoint = direction > 0 ? current.EndPoint : current.StartPoint;
 
 		var linked = direction >= 0 ? current.NextRail : current.PrevRail;
-		if (linked != null)
+		if (linked != null && !linked.IsCollapsed)
 		{
 			var angleDiff = Mathf.Abs(current.Tangent.AngleTo(linked.Tangent));
 			if (angleDiff <= Mathf.DegToRad(90.0f))

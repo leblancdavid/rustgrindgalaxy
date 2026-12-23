@@ -24,6 +24,7 @@ public partial class TileLevelIndustrial : MissionLevel
         generator.Initialize(player, this, mission.RunSeed ^ 0x51F15EED, palette);
         generator.SetExtractionZone(GetExtractionZone());
         generator.BuildRoute(mission.Route);
+        using var wear = new RandomNumberGenerator { Seed = (ulong)mission.RunSeed ^ 0x57454152UL };
 
         using var rng = new RandomNumberGenerator { Seed = (ulong)mission.RunSeed };
         var pickup = GD.Load<PackedScene>("res://scenes/world/MineralPickup.tscn");
@@ -32,18 +33,45 @@ public partial class TileLevelIndustrial : MissionLevel
         var drone = GD.Load<PackedScene>("res://scenes/enemies/Drone.tscn");
         var combat = GD.Load<PackedScene>("res://scenes/enemies/CombatDrone.tscn");
         var bomb = GD.Load<PackedScene>("res://scenes/enemies/BombBot.tscn");
+        var mobScene = GD.Load<PackedScene>("res://scenes/enemies/BiomeMob.tscn");
+        // Keep the original route, pickup and hazard rolls stable.
+        using var mix = new RandomNumberGenerator { Seed = (ulong)mission.RunSeed ^ 0x4D4F42UL };
+        var lastPick = new Dictionary<(Biome? Zone, bool Air), bool>();
+        EnemyBase Choose(PackedScene fallback, Biome zone, bool air)
+        {
+            var roll = mix.Randf();
+            if (roll < .25f) return fallback.Instantiate<EnemyBase>();
+            // Alternate within each pool so even short biome stretches show both species.
+            bool common = roll < .4f;
+            (Biome?, bool) key = (common ? null : zone, air);
+            bool alternate = lastPick.TryGetValue(key, out var previous) ? !previous : roll < (common ? .325f : .7f);
+            lastPick[key] = alternate;
+            var local = alternate ? MobRoster.Alternates[zone] : MobRoster.Locals[zone];
+            var species = common
+                ? (air ? (alternate ? MobRoster.CommonFlyer : MobRoster.CommonAir)
+                       : (alternate ? MobRoster.CommonRunner : MobRoster.CommonGround))
+                : (air ? local.Air : local.Ground);
+            var mob = mobScene.Instantiate<BiomeMob>();
+            mob.Configure(species, air);
+            return mob;
+        }
         var actors = GetNode<Node2D>("SpawnedActors");
         var count = 0;
+        int nextGuard = 0, nextScout = 2;
         for (int index = 0; index < generator.ActiveTiles.Count; index++)
         {
             var tile = generator.ActiveTiles[index];
             foreach (var child in tile.GetChildren())
                 if (child is LootProp loot)
                     loot.SetMinerals(mission.PrimaryMineral, mission.SecondaryMineral);
+                else if (index > 0 && child is GrindRail { PrevRail: null } rail && tile.CrossingHint.Length == 0
+                    && tile.Event == RideEvent.None && wear.Randf() < .18f)
+                    rail.MarkWorn();
 
             bool final = index == generator.ActiveTiles.Count - 1;
             if (mission.Route.Segments[index].Traversal is { } line)
             {
+                if (line.Event != RideEvent.None) continue;
                 var prize = pickup.Instantiate<MineralPickup>();
                 prize.Position = tile.Position + line.Prize;
                 actors.AddChild(prize);
@@ -77,20 +105,26 @@ public partial class TileLevelIndustrial : MissionLevel
                 actors.AddChild(Boss);
                 continue;
             }
-            var floor = tile.GetGroundYAt(950);
-            if (floor != -1 && (final || index % 3 == 0 || rng.Randf() < mission.EnemyDensity * .2f))
+            int guardX = index < 3 || final ? 950 : rng.RandiRange(740,1080);
+            var floor = tile.GetGroundYAt(guardX);
+            if (floor != -1 && (final || index >= nextGuard || rng.Randf() < mission.EnemyDensity * .2f))
             {
-                var guard = (final || index > 3 && rng.Randf() < .2f ? bomb : raider).Instantiate<EnemyBase>();
-                guard.Position = tile.Position + new Vector2(950, floor - (guard is BombBot ? 12 : 0));
+                nextGuard = index + rng.RandiRange(2,4);
+                var scene = final || index > 3 && rng.Randf() < .2f ? bomb : raider;
+                var guard = index == 0 || final ? scene.Instantiate<EnemyBase>() : Choose(scene, tile.Zone, false);
+                guard.Position = tile.Position + new Vector2(guardX, floor - (guard is RaiderEnemy ? 0 : 12));
                 guard.DetectionRange = 0.5f;
                 if (mission.Power > 0) guard.MaxHealth = Mathf.RoundToInt((guard is BombBot ? 20 : 40) * mission.Power / 100f);
                 actors.AddChild(guard);
             }
-            if (index == 1 || index % 3 == 2 || index > 2 && rng.Randf() < mission.EnemyDensity * .18f)
+            if (index == 1 || index >= nextScout || index > 2 && rng.Randf() < mission.EnemyDensity * .18f)
             {
-                var scout = (index == 1 || rng.Randf() < (mission.Sector == 5 ? .7f : .32f) ? combat : drone).Instantiate<EnemyBase>();
-                var ground = tile.GetGroundYAt(600);
-                scout.Position = tile.Position + new Vector2(600, (ground == -1 ? tile.LeftGroundY : ground) - 100);
+                if (index >= nextScout) nextScout = index + rng.RandiRange(2,4);
+                var scene = index == 1 || rng.Randf() < (mission.Sector == 5 ? .7f : .32f) ? combat : drone;
+                var scout = index == 1 ? scene.Instantiate<EnemyBase>() : Choose(scene, tile.Zone, true);
+                int scoutX = index < 3 ? 600 : rng.RandiRange(380,710);
+                var ground = tile.GetGroundYAt(scoutX);
+                scout.Position = tile.Position + new Vector2(scoutX, (ground == -1 ? tile.LeftGroundY : ground) - 100);
                 scout.DetectionRange = 0.5f;
                 if (mission.Power > 0) scout.MaxHealth = Mathf.RoundToInt(20 * mission.Power / 100f);
                 actors.AddChild(scout);

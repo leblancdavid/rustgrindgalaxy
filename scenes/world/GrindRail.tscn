@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/world/GrindRail.cs" id="1"]
 
 [sub_resource type="RectangleShape2D" id="1"]
+resource_local_to_scene = true
 size = Vector2(96, 3)
 
 [node name="GrindRail" type="Node2D"]

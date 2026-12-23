@@ -15,7 +15,7 @@ public partial class CombatFeedback : Node2D
     private bool _building;
     private PlayerController _player;
     private readonly List<(Cue Cue, float Born)> _shots = new();
-    private readonly List<(ulong Id, Vector2 Point, int Amount, int Left, int Max, Color Color, float Born, uint Sequence)> _hits = new();
+    private readonly List<(ulong Id, Vector2 Point, int Amount, int Left, int Max, Color Color, float Born, uint Sequence, Impact Style)> _hits = new();
     private float _time, _captionUntil;
     private Color _captionColor;
     private string _caption;
@@ -27,6 +27,7 @@ public partial class CombatFeedback : Node2D
         _camera = camera;
         camera.GetParent().AddChild(new MeshInstance3D { Name = "AttackGeometry", Mesh = _effects });
         _player = player;
+        _contact = player.GetNode<Marker2D>("BoardContact");
         player.AttackShown += OnCast;
         player.DamageDealt += OnDamage;
     }
@@ -67,8 +68,9 @@ public partial class CombatFeedback : Node2D
         if (!cue.Miss || cue.Id == "flamethrower") _shots.Add((cue, _time));
     }
 
-    private void OnDamage(ulong id, Vector2 point, int amount, int left, int max, MineralType? mineral)
+    private void OnDamage(EnemyBase enemy, Vector2 point, int amount, int left, int max, MineralType? mineral)
     {
+        ulong id = enemy.GetInstanceId();
         Color color = Tint(mineral);
         for (int i = _hits.Count - 1; i >= 0; i--)
         {
@@ -81,7 +83,7 @@ public partial class CombatFeedback : Node2D
             }
             _hits.RemoveAt(i);
         }
-        _hits.Add((id, point, amount, left, max, color, _time, _player.TrickStartSequence));
+        _hits.Add((id, point, amount, left, max, color, _time, _player.TrickStartSequence, ImpactFor(enemy)));
     }
 
     public override void _Process(double delta)
@@ -152,6 +154,7 @@ public partial class CombatFeedback : Node2D
         _effects.ClearSurfaces();
         _building = false;
         Vector2 rider = _player.GlobalPosition;
+        DrawBoardTrail();
         if (_player.DischargeReady && !_player.IsDead)
         {
             var axis = Vector2.Right.Rotated(_player.Rotation);
@@ -173,17 +176,7 @@ public partial class CombatFeedback : Node2D
             DrawCast(cue, (_time - born) / cue.Lifetime, rider);
 
         foreach (var hit in _hits)
-        {
-            float age = _time - hit.Born;
-            Vector2 point = hit.Point;
-            if (age < .17f)
-                for (int i = 0; i < 7; i++)
-                {
-                    var dir = Vector2.FromAngle(i * Mathf.Tau / 7 + .32f);
-                    var start = point + dir * (4 + age * 80);
-                    Spike(start, start + dir * ((i % 2 == 0 ? 17 : 9) * (1 - age / .17f)), 2, i % 2 == 0 ? Hot : hit.Color);
-                }
-        }
+            DrawImpact(hit.Point, hit.Style, hit.Born, hit.Left == 0);
         if (_building) _effects.SurfaceEnd();
     }
 

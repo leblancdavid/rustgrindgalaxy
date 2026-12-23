@@ -7,6 +7,10 @@ using System.Linq;
 public sealed partial class PlaceholderModels
 {
     private readonly BoxMesh _box = new();
+    private readonly CylinderMesh _crystal = new()
+    {
+        TopRadius = 1, BottomRadius = 6, Height = 7, RadialSegments = 6, Rings = 0
+    };
     private readonly Dictionary<Color, StandardMaterial3D> _materials = new();
     private static readonly Color Steel = new("465876"), Ink = new("172337"), Ice = new("edf8ff"),
         Cyan = new("33eeff"), Gold = new("ffb43c"), Red = new("ff4356"), Green = new("52ff98");
@@ -39,31 +43,21 @@ public sealed partial class PlaceholderModels
         return mesh;
     }
 
-    public Node3D Robot(bool player)
+    private Node3D Robot()
     {
         var root = new Node3D();
-        var shell = player ? Ice : new Color("c14b36");
-        var light = player ? Cyan : Red;
+        var shell = new Color("c14b36");
+        var light = Red;
         Box(root, new(0, 7, 0), new(19, 14, 14), shell);
         Box(root, new(3, 7, 1), new(16, 8, 14), Ink);
         Box(root, new(6, 8, 8), new(8, 3, 2), light);
         Box(root, new(-6, 16, 0), new(2, 7, 2), Steel);
         Box(root, new(-6, 20, 0), new(4, 3, 4), light);
         Box(root, new(-1, -6, 0), new(14, 10, 12), Ink);
-        Box(root, new(-1, -5, 0), new(12, 6, 13), player ? Gold : shell);
+        Box(root, new(-1, -5, 0), new(12, 6, 13), shell);
         Box(root, new(-1, -12, 0), new(8, 3, 8), light);
         Box(root, new(-10, -5, 4), new(6, 12, 7), shell, -0.32f);
         Box(root, new(9, -6, -4), new(6, 10, 7), shell, 0.38f);
-        return root;
-    }
-
-    public Node3D Board()
-    {
-        var root = new Node3D();
-        Box(root, new(0, 2, 0), new(32, 4, 12), Ink);
-        Box(root, new(0, 1, 0), new(30, 2, 13), Cyan);
-        foreach (var side in new[] { -1, 1 })
-            Box(root, new(side * 17, 4, 0), new(8, 4, 12), Gold, side * 0.45f);
         return root;
     }
 
@@ -73,8 +67,10 @@ public sealed partial class PlaceholderModels
         Box(root, new(0, 27, 0), new(36, 5, 20), Green);
         foreach (var side in new[] { -1, 1 })
         {
-            Box(root, new(side * 16, 4, -7), new(5, 42, 10), Steel);
+            Hull(root, new(side * 16, 4, -7), new(8, 42, 10), Steel);
             Box(root, new(side * 16, 8, -1), new(3, 22, 2), Ice);
+            Hull(root,new(side*16,-11,-5),new(12,14,15),Ink);
+            for (int i=0;i<3;i++) Box(root,new(side*16,-14+i*4,3),new(7,2,1),Gold,-side*.27f);
         }
         Box(root, new(0, 23, -6), new(36, 4, 12), Ink);
         return root;
@@ -99,9 +95,21 @@ public sealed partial class PlaceholderModels
         var root = new Node3D();
         switch (source)
         {
+            case BiomeMob mob:
+                var shell = new Node3D { Name = "Shell" };
+                root.AddChild(shell);
+                MobShapes.Build(mob.Species, (center, size, tint, tilt) => {
+                    var part = Hull(shell,center,size,tint,tilt);
+                    if (tint == Red) part.MaterialOverride = _lighting.Lens(Red);
+                });
+                Box(shell,new(8,2.8f,12.1f),new(3,1,1),Ice);
+                for (int i=0;i<3;i++)
+                    Box(shell,new(-1+i*1.6f,1,10.3f),new(.8f,3,1),Steel,-.28f);
+                break;
             case CombatDroneEnemy:
-                Box(root, default, new(24, 12, 14), Gold);
-                Box(root, new(0, 0, 8), new(16, 6, 4), Ink);
+                Hull(root, default, new(24, 14, 14), Gold);
+                Hull(root, new(0, 0, 8), new(18, 8, 4), Ink);
+                Hull(root,new(2,0,10),new(9,3,2),Red).MaterialOverride = _lighting.Lens(Red);
                 if (source is CombatDroneEnemy { IsGuardian: true } guardian)
                 {
                     Box(root, new(0, 0, 12), new(10, 4, 3), Red);
@@ -113,19 +121,22 @@ public sealed partial class PlaceholderModels
                 }
                 foreach (var side in new[] { -1, 1 })
                 {
-                    Box(root, new(side * 15, 1, 0), new(8, 19, 12), Steel, side * 0.5f);
+                    Hull(root, new(side * 15, 1, 0), new(8, 19, 12), Steel, side * 0.5f);
+                    Hull(root,new(side*15,2,6),new(5,9,3),Ink,side*.5f);
                     Box(root, new(side * 13, -8, 7), new(6, 5, 5), Red);
                 }
                 break;
             case BombBot:
-                Box(root, default, new(21, 21, 18), Ink, 0.35f);
-                Box(root, default, new(18, 18, 20), Red);
+                Hull(root, default, new(23, 23, 18), Ink, 0.35f);
+                Hull(root, default, new(18, 18, 20), Red);
                 Box(root, new(0, 0, 11), new(12, 5, 3), Ink);
+                Box(root, new(2, 0, 13), new(6, 2, 1), Gold);
                 Box(root, new(0, 13, 0), new(5, 8, 5), Gold);
                 break;
             case DroneEnemy:
-                Box(root, default, new(20, 15, 14), Steel);
-                Box(root, new(0, 0, 7), new(10, 6, 3), Red);
+                Hull(root, default, new(21, 15, 14), Steel);
+                Hull(root,new(0,0,7),new(15,9,3),Ink);
+                Hull(root, new(0, 0, 9), new(10, 4, 3), Red);
                 foreach (var side in new[] { -1, 1 })
                 {
                     Box(root, new(side * 13, 3, 0), new(6, 12, 12), Ink, side * 0.3f);
@@ -133,13 +144,14 @@ public sealed partial class PlaceholderModels
                 }
                 break;
             case EnemyBase:
-                var bot = Robot(false);
+                var bot = Robot();
                 bot.Position = new(0, 14, 0);
                 root.AddChild(bot);
                 break;
             case GrindRail rail:
                 root.Position = new(0, 0, -5);
                 BuildGrindSurface(root, rail);
+                if (rail.Suspended && rail.PrevRail != null && rail.NextRail != null) break;
                 if (rail.GetParent() is LevelTile tile)
                     for (float x = 24; x < rail.Width; x += 120)
                     {
@@ -149,26 +161,57 @@ public sealed partial class PlaceholderModels
                         var length = floor - p.Y;
                         var center = new Vector2(x - rail.Width / 2, 0) + new Vector2(0, -length / 2).Rotated(rail.Angle);
                         Box(root, new(center.X, center.Y, -3), new(4, length, 4), Steel, rail.Angle);
+                        if (length > 17)
+                        {
+                            var basePoint = center+new Vector2(0,-length*.5f+4).Rotated(rail.Angle);
+                            Hull(root,new(basePoint.X,basePoint.Y,-3),new(9,10,7),Ink,rail.Angle);
+                            Box(root,new(basePoint.X,basePoint.Y,1),new(6,2,2),Steel,rail.Angle);
+                        }
                     }
                 break;
             case Prop prop:
                 root.Position = new(0, 0, prop.Layer == Prop.PropLayer.Background ? -55 : -18);
-                Box(root, default, new(prop.PropWidth, prop.PropHeight, 14), Ink.Lerp(_palette.PrimaryMedium, 0.35f));
-                Box(root, new(0, prop.PropHeight * 0.32f, 7), new(prop.PropWidth * 0.8f, 3, 3),
+                float w = prop.PropWidth, h = prop.PropHeight;
+                Hull(root, default, new(w,h,14), Ink.Lerp(_palette.PrimaryMedium, 0.35f));
+                Box(root, new(0,h*.32f,7),new(w*.8f,3,3),
                     prop.IsLighting ? _palette.SecondaryLight : Steel);
+                if (w >= 20 && h >= 16)
+                {
+                    var panel = new Scenery();
+                    panel.Part(new(0,-h*.08f,7),new(w*.74f,h*.45f,2),Ink);
+                    for (int i=-2;i<=2;i++)
+                        panel.Part(new(w*i*.12f,-h*.08f,8),new(w*.06f,h*.32f,2),Steel,-.18f);
+                    panel.Attach(root,_box,"Louvers");
+                }
                 break;
             case BoostPad or LaunchPad or GrindBoost:
-                Box(root, default, new(48, 8, 22), Ink);
+                Hull(root, default, new(48, 10, 22), Ink);
+                var signal = source is LaunchPad ? Gold : Green;
                 for (int i = -1; i <= 1; i++)
-                    Box(root, new(i * 13, 3, 0), new(7, 4, 23), source is LaunchPad ? Gold : Green);
+                {
+                    Hull(root,new(i*13,4,0),new(9,4,21),Steel);
+                    foreach (int side in new[]{-1,1})
+                    {
+                        bool up = source is LaunchPad;
+                        var point = up ? new Vector3(i*13+side*2,0,12) : new Vector3(i*13,side*2,12);
+                        Box(root,point,new(6,2,2),signal,side*-.76f).MaterialOverride = _lighting.Lens(signal);
+                    }
+                }
                 break;
             case ShockHazard:
+                Hull(root,new(0,-4,0),new(26,9,13),Ink);
                 for (int i = -1; i <= 1; i++)
-                    Box(root, new(i * 7, 0, 0), new(5, 14, 12), Red, 0.32f);
+                {
+                    Hull(root,new(i*8,0,0),new(6,14,10),Red,.32f);
+                    Box(root,new(i*8-1,5,4),new(3,4,3),Ice,.32f);
+                }
                 break;
             case RespawnBeacon:
                 Box(root, new(0, 32, 0), new(3, 64, 3), Cyan);
-                Box(root, new(0, 10, 0), new(10, 20, 10), Steel);
+                Hull(root, new(0, 10, 0), new(10, 20, 10), Steel);
+                Hull(root,new(0,5,0),new(17,10,15),Ink);
+                for (int side=-1;side<=1;side+=2)
+                    Box(root,new(side*3,11,6),new(7,2,1),Cyan,-side*.78f);
                 Box(root, new(0, 18, 0), new(13, 4, 13), Cyan);
                 break;
             case LootProp loot:
@@ -181,13 +224,32 @@ public sealed partial class PlaceholderModels
                     LootPickup l when l.PickupType == LootPickupType.Mineral => LevelColorPalette.GetMineralLight(l.Mineral),
                     _ => Gold
                 };
-                Box(root, default, new(11, 11, 11), tint);
-                Box(root, new(2, 3, 0), new(4, 3, 12), Ice);
+                foreach (int sign in new[] { -1, 1 })
+                    root.AddChild(new MeshInstance3D {
+                        Mesh = _crystal, Position = new(0,sign*3.5f,0),
+                        Rotation = new(0,0,sign < 0 ? Mathf.Pi : 0),
+                        MaterialOverride = sign > 0 ? _lighting.Lens(tint) : Paint(tint)
+                    });
+                for (int i = 0; i < 4; i++)
+                {
+                    float a = i*Mathf.Pi/2;
+                    var facet = Hull(root,new(4*Mathf.Cos(a),3,4*Mathf.Sin(a)),new(1.2f,5,1.2f),Ice);
+                    facet.Rotation = new(0,-a,.55f);
+                }
                 break;
-            case BulletProjectile or ExplosionEffect or HitSpark or MuzzleFlash:
-                var size = source is ExplosionEffect ? 14 : 6;
-                Box(root, default, Vector3.One * size, Red);
-                Box(root, default, new(size / 2f, size / 2f, size + 1), Gold);
+            case BulletProjectile:
+                Hull(root,new(-6,0,0),new(14,3,3),Red).Transparency = .42f;
+                Hull(root,default,new(9,8,7),Red).MaterialOverride = _lighting.Lens(Red);
+                Hull(root,new(1,0,4),new(5,4,2),Ice).MaterialOverride = _lighting.Lens(new("fff3bf"));
+                break;
+            case ExplosionEffect:
+                Hull(root,default,Vector3.One*19,Gold).MaterialOverride = _lighting.Lens(Gold);
+                for (int i=0; i<13; i++)
+                    Hull(root,default,Vector3.One,i%3 == 0 ? Red : Gold,i*Mathf.Tau/13);
+                break;
+            case HitSpark or MuzzleFlash:
+                for (int i=0; i<3; i++)
+                    Hull(root,default,new(15-i*2,2,2),i == 0 ? Gold : Ice,i*Mathf.Pi/3);
                 break;
         }
         return root;
@@ -200,6 +262,21 @@ public sealed partial class PlaceholderModels
         var region = MissionRoute.Regions[(int)tile.Zone];
         var surface = new Color(region.Ground);
         var trim = new Color(region.Accent);
+        if (tile.Event != RideEvent.None || tile.Transition)
+        {
+            var stations = tile.Event == RideEvent.Lockdown
+                ? new[] { RideEvents.Left, RideEvents.Right } : tile.Transition ? new[] { 640f } : new[] { 1160f };
+            foreach (float x in stations)
+            {
+                var p = new Vector3(tile.Position.X+x,-tile.Position.Y-tile.GetGroundYAt(x),-42);
+                var light = tile.Event == RideEvent.Lockdown ? Red : tile.Transition ? trim : Cyan;
+                Box(view,p+new Vector3(0,92,0),new(22,228,18),Ink);
+                Box(view,p+new Vector3(0,92,10),new(4,216,2),light);
+                for (int k = 0; k < 3; k++)
+                    Box(view,p+new Vector3(0,162+k*19,14),new(38,6,6),light,.28f);
+                Box(view,p+new Vector3(0,0,42),new(24,7,76),light);
+            }
+        }
         if (tile.Downhill)
         {
             view.AddChild(DownhillRun.Mesh(tile,surface,trim));
@@ -262,6 +339,51 @@ public sealed partial class PlaceholderModels
         BuildAmbientProps(view);
         using var rng = new RandomNumberGenerator { Seed = (ulong)mission.RunSeed };
         float span = mission.Route.Segments.Count * MissionRoute.Width * .22f;
+        // Larger landmarks move with the distant layer, visible for several seconds at a time.
+        var planetShader = GD.Load<Shader>("res://scripts/world/Planet.gdshader");
+        for (float x = 220; x < span; x += rng.RandfRange(910,1660))
+        {
+            var zone = mission.Route.Segments[(int)(x / (.22f*MissionRoute.Width))].Zone;
+            var region = MissionRoute.Regions[(int)zone];
+            var tint = new Color(region.Accent);
+            var dusk = new Color(region.Sky);
+            var center = new Vector3(x,rng.RandfRange(-58,0),-490);
+            if (zone is Biome.Station or Biome.Industrial or Biome.City && rng.Randf() < .65f)
+            {
+                var hull = dusk.Lerp(new Color(region.Ground),.52f);
+                Box(skyline,center,new(212,26,38),hull);
+                Box(skyline,center+new Vector3(18,20,0),new(126,19,28),hull,.08f);
+                Box(skyline,center+new Vector3(55,35,0),new(36,24,25),hull);
+                for (int k = -2; k <= 2; k++)
+                {
+                    Box(skyline,center+new Vector3(36*k,-18,0),new(31,21,26),hull);
+                    Box(skyline,center+new Vector3(36*k,1,20),new(22,3,2),dusk.Lerp(tint,.55f));
+                }
+                for (int k = -1; k <= 1; k++)
+                    Box(skyline,center+new Vector3(-123,k*9,0),new(47-12*Mathf.Abs(k),4,8),dusk.Lerp(tint,.46f));
+                continue;
+            }
+            if (zone is Biome.Caves or Biome.Underwater)
+            {
+                for (int i = 0; i < 9; i++)
+                    Box(skyline,center+new Vector3((i-4)*24,rng.RandfRange(-65,30),0),
+                        new(14,rng.RandfRange(60,210),12),dusk.Lerp(tint,rng.RandfRange(.15f,.45f)),(4-i)*.13f);
+                continue;
+            }
+            float r = rng.RandfRange(45,95);
+            center.Y += 22;
+            var bands = new ShaderMaterial { Shader = planetShader };
+            bands.SetShaderParameter("sunlit",tint);
+            bands.SetShaderParameter("night",dusk);
+            skyline.AddChild(new MeshInstance3D {
+                Mesh = new SphereMesh { Radius = r, Height = 2*r, RadialSegments = 24, Rings = 12 },
+                Position = center, MaterialOverride = bands });
+            if (rng.Randf() < .65f)
+                skyline.AddChild(new MeshInstance3D {
+                    Mesh = new TorusMesh { InnerRadius = r*1.22f, OuterRadius = r*1.8f, Rings = 80, RingSegments = 8 },
+                    Position = center, Rotation = new(.07f,0,rng.RandfRange(-.6f,.6f)),
+                    Scale = new(1,.07f,1), MaterialOverride = Paint(dusk.Lerp(tint,.8f)) });
+        }
         for (int i = 0; i < span/13; i++)
             Box(skyline, new(rng.RandfRange(-500, span+500), rng.RandfRange(-180, 50), -600),
                 Vector3.One * rng.RandfRange(0.7f, 2), Ice);
@@ -312,6 +434,24 @@ public sealed partial class PlaceholderModels
                     break;
                 default:
                     Box(skyline,new(x,y-h/2,z),new(82,h,70),wall);
+                    var facade = new Scenery();
+                    var sill = wall.Lightened(.08f);
+                    facade.Part(new(x,y-4,z),new(87,6,75),sill);
+                    facade.Part(new(x+27,y+10,z),new(2,29,3),sill);
+                    facade.Part(new(x+27,y+25,z),new(3,3,4),light);
+                    for (int row=0; row<6; row++)
+                    {
+                        float floorY = y-14-row*17;
+                        facade.Part(new(x+13,floorY,z+36),new(42,7,2),wall.Darkened(.36f));
+                        for (int col=0;col<5;col++)
+                        {
+                            int pattern = (int)x+row*31+col*17;
+                            if ((pattern & 7) < 3) continue;
+                            facade.Part(new(x-3+col*8,floorY,z+38),new(5,3,1),
+                                pattern%5 == 0 ? light : sill);
+                        }
+                    }
+                    facade.Attach(skyline,_box,"ServiceFloors");
                     if (zone == Biome.Station)
                         Box(skyline,new(x,y,z),new(138,14,74),wall.Lightened(.06f),.19f);
                     else if (zone == Biome.City)

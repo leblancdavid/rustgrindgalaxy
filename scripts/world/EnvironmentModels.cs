@@ -10,20 +10,20 @@ public sealed partial class PlaceholderModels
         Coral, Kelp, Mushroom, Cairn, Pillar, Arch, Stack, Tank, Antenna, Dish, Tower, Billboard,
         Derrick, Dock, Palm, Windmill, Hoodoo, Fir, Tubes, Geode, Obelisk, Hotel
     }
-    private enum Beam { Girder, Pipe, Cable, Stone, Neon }
-    private record Pack(Form Edge, Form Scatter, Form Near, Form Landmark, Beam Rail, Beam Alternate);
+    private enum Beam { Girder, Pipe, Cable, Stone, Neon, Wall, Ledge, Vine, IceShelf, Rope }
+    private record Pack(Form Edge, Form Scatter, Form Near, Form Landmark, params Beam[] Rails);
     private static readonly Dictionary<Biome, Pack> Packs = new()
     {
-        [Biome.Industrial] = new(Form.Vent, Form.Scrap, Form.Tank, Form.Stack, Beam.Pipe, Beam.Girder),
-        [Biome.Station] = new(Form.Pipes, Form.Scrap, Form.Antenna, Form.Dish, Beam.Cable, Beam.Pipe),
-        [Biome.Jungle] = new(Form.Fern, Form.Grass, Form.Broadleaf, Form.Mushroom, Beam.Cable, Beam.Stone),
-        [Biome.Hills] = new(Form.Grass, Form.Rubble, Form.Broadleaf, Form.Cairn, Beam.Girder, Beam.Cable),
-        [Biome.Desert] = new(Form.Rubble, Form.Grass, Form.Cactus, Form.Spire, Beam.Pipe, Beam.Stone),
-        [Biome.Mountain] = new(Form.Shards, Form.Rubble, Form.Pine, Form.Spire, Beam.Cable, Beam.Girder),
-        [Biome.Underwater] = new(Form.Coral, Form.Shards, Form.Kelp, Form.Coral, Beam.Pipe, Beam.Neon),
-        [Biome.Caves] = new(Form.Shards, Form.Rubble, Form.Mushroom, Form.Spire, Beam.Stone, Beam.Neon),
-        [Biome.Ruins] = new(Form.Rubble, Form.Fern, Form.Pillar, Form.Arch, Beam.Stone, Beam.Girder),
-        [Biome.City] = new(Form.Vent, Form.Pipes, Form.Billboard, Form.Tower, Beam.Neon, Beam.Cable)
+        [Biome.Industrial] = new(Form.Vent, Form.Scrap, Form.Tank, Form.Stack, Beam.Pipe, Beam.Girder, Beam.Ledge, Beam.Wall),
+        [Biome.Station] = new(Form.Pipes, Form.Scrap, Form.Antenna, Form.Dish, Beam.Cable, Beam.Pipe, Beam.Ledge),
+        [Biome.Jungle] = new(Form.Fern, Form.Grass, Form.Broadleaf, Form.Mushroom, Beam.Vine, Beam.Wall, Beam.Stone),
+        [Biome.Hills] = new(Form.Grass, Form.Rubble, Form.Broadleaf, Form.Cairn, Beam.Girder, Beam.Vine, Beam.Wall),
+        [Biome.Desert] = new(Form.Rubble, Form.Grass, Form.Cactus, Form.Spire, Beam.Pipe, Beam.Stone, Beam.Wall),
+        [Biome.Mountain] = new(Form.Shards, Form.Rubble, Form.Pine, Form.Spire, Beam.Cable, Beam.IceShelf, Beam.Ledge),
+        [Biome.Underwater] = new(Form.Coral, Form.Shards, Form.Kelp, Form.Coral, Beam.Pipe, Beam.Neon, Beam.Vine),
+        [Biome.Caves] = new(Form.Shards, Form.Rubble, Form.Mushroom, Form.Spire, Beam.Stone, Beam.Neon, Beam.Ledge),
+        [Biome.Ruins] = new(Form.Rubble, Form.Fern, Form.Pillar, Form.Arch, Beam.Wall, Beam.Stone, Beam.Vine),
+        [Biome.City] = new(Form.Vent, Form.Pipes, Form.Billboard, Form.Tower, Beam.Neon, Beam.Ledge, Beam.Wall)
     };
 
     private Node3D _middle;
@@ -57,11 +57,12 @@ public sealed partial class PlaceholderModels
             var pack = Packs[zone];
             var region = MissionRoute.Regions[(int)zone];
             var haze = new Color(region.Sky).Lerp(_wash, .08f);
+            BuildVista(_middle,new(x,-152,-182),zone,haze,new Color(region.Ground),new Color(region.Accent));
             var batch = new Scenery();
             batch.Draw(rng.Next(3) == 0 ? pack.Near : pack.Landmark,
                 new(x, -260, -150), rng.Next(160, 312) / 100f,
                 haze.Lerp(new Color(region.Ground), .36f), haze.Lerp(new Color(region.Accent), .24f));
-            batch.Attach(_middle, _box);
+            batch.Attach(_middle, _armor ??= ArmorMesh());
         }
     }
 
@@ -131,7 +132,7 @@ public sealed partial class PlaceholderModels
             var p = Anchor(x,-24);
             batch.Draw(rng.Next(2) == 0 ? pack.Scatter : pack.Edge, p+Vector3.Down*6,
                 rng.Next(14,31)*.01f, body, body.Lerp(trim,.36f));
-            if (tile.CrossingHint.Length > 0 || tile.Transition) continue;
+            if (tile.CrossingHint.Length > 0 || tile.Event != RideEvent.None || tile.Transition) continue;
             if (rng.Next(3) == 0)
                 batch.Draw(rng.Next(3) == 0 ? Signature(tile.Zone) : pack.Near,
                     Anchor(x,-76)+Vector3.Down*25, rng.Next(72,151)*.01f, shade, body);
@@ -149,7 +150,7 @@ public sealed partial class PlaceholderModels
         PlaceLights(view,tile,batch);
         PlaceAmbientProps(tile,batch);
         var name = tile.LeftGroundY > tile.RightGroundY ? "StairAscent" : "StairDescent";
-        var dressing = batch.Attach(view,_box,stairs ? name : "DeckDressing");
+        var dressing = batch.Attach(view,_armor ??= ArmorMesh(),stairs ? name : "DeckDressing");
         if (stairs) dressing.SetMeta("tile_index", (int)(tile.Position.X / MissionRoute.Width));
         return stairs;
     }
@@ -160,13 +161,29 @@ public sealed partial class PlaceholderModels
         var tint = Steel;
         if (rail.GetParent() is LevelTile tile)
         {
-            var pack = Packs[tile.Zone];
-            style = (TileSeed(tile) & 1) == 0 ? pack.Rail : pack.Alternate;
+            var choices = Packs[tile.Zone].Rails;
+            // Keep bends on one material, vary separate lines on the same tile.
+            var first = rail;
+            while (first.PrevRail is { } prev && prev.GetParent() == tile) first = prev;
+            int index = tile.GetChildren().OfType<GrindRail>().TakeWhile(r => r != first)
+                .Count(r => r.PrevRail?.GetParent() != tile);
+            style = choices[(int)((uint)(TileSeed(tile)+index) % choices.Length)];
+            if (rail.Suspended)
+                style = tile.Zone is Biome.Jungle or Biome.Hills or Biome.Underwater ? Beam.Vine : Beam.Rope;
+            else if (style == Beam.Wall && tile.GetGroundYAt(first.Position.X)-first.Position.Y > 58)
+                style = Beam.Ledge;
             tint = new Color(MissionRoute.Regions[(int)tile.Zone].Ground).Lerp(_wash,.2f);
         }
         float w = rail.Width;
         switch (style)
         {
+            case Beam.Wall:
+            case Beam.Ledge:
+            case Beam.IceShelf:
+            case Beam.Vine:
+            case Beam.Rope:
+                BuildGrindDetails(root,rail,style,tint);
+                break;
             case Beam.Girder:
                 Box(root,new(0,-5,0),new(w,8,4),tint);
                 Box(root,new(0,-9,0),new(w,2,9),Steel);
@@ -190,30 +207,120 @@ public sealed partial class PlaceholderModels
                 Box(root,new(0,-6,4),new(w,2,2),Cyan);
                 break;
         }
-        Box(root,default,new(w,2,10),Gold);
+        RailCap(root,w,rail.IsWorn);
+        if (style is Beam.Girder or Beam.Neon or Beam.Pipe)
+        {
+            var fittings = new Scenery();
+            for (float x = 24-w/2; x < w/2-10; x += 96)
+            {
+                fittings.Part(new(x,-5,6),new(11,7,2),Ink);
+                fittings.Part(new(x,-5,7),new(6,2,1),tint.Lightened(.45f));
+                for (int j=0; j<3; j++)
+                    fittings.Part(new(x-12-j*4,-5,5),new(2,5,2),tint.Lightened(.23f),-.41f);
+            }
+            if (w > 34) fittings.Attach(root,_box,"RailClamps");
+        }
+    }
+
+    private void BuildGrindDetails(Node3D root, GrindRail rail, Beam style, Color tint)
+    {
+        var parts = new Scenery();
+        float w = rail.Width;
+        var shade = tint.Darkened(.42f);
+        var face = tint.Lightened(.25f);
+        if (style == Beam.Wall)
+        {
+            // Recess the masonry behind the rider so the lower route stays readable.
+            parts.Part(new(0,-23,-9),new(w,44,11),shade);
+            parts.Part(new(0,-5,-5),new(w,7,18),face);
+            for (int row=0; row<3; row++)
+                for (float x = -w/2-24*(row%2); x < w/2; x+=48)
+                {
+                    float l = Mathf.Max(x,-w/2), r = Mathf.Min(x+48,w/2);
+                    if (r-l > 2) parts.Part(new((l+r)/2,-14-row*12,-3),new(r-l-2,10,3),
+                        row == 1 ? tint : tint.Lightened(.1f));
+                }
+        }
+        else if (style is Beam.Ledge or Beam.IceShelf)
+        {
+            bool frost = style == Beam.IceShelf;
+            parts.Part(new(0,-9,-5),new(w,14,21),shade);
+            parts.Part(new(0,-5,-3),new(w,6,24),frost ? Ice : face);
+            for (float x=20-w/2; x<w/2-16; x+=64)
+            {
+                if (frost)
+                {
+                    for (int j=0;j<3;j++)
+                    {
+                        float h = 8+Mathf.PosMod(x*7+j*13,21);
+                        parts.Part(new(x+j*6,-14-h/2,1),new(5-j,h,5),Ice.Darkened(j*.16f),-.09f);
+                    }
+                }
+                else
+                {
+                    parts.Part(new(x,-21,-4),new(29,6,12),tint,.7f);
+                    parts.Part(new(x+9,-12,6),new(11,7,3),Ink);
+                    parts.Part(new(x+9,-12,8),new(5,2,1),Cyan);
+                }
+            }
+        }
+        else
+        {
+            bool vine = style == Beam.Vine;
+            var strand = vine ? new Color("539752") : new Color("cd8852");
+            parts.Part(new(0,-4,0),new(w,6,7),Ink);
+            for (float x=5-w/2; x<w/2-3; x+=9)
+                parts.Part(new(x,-4,4),new(5,6,2),strand,-.52f);
+            for (float x=25-w/2; x<w/2-10; x+=73)
+            {
+                float h = 12+Mathf.PosMod(x*3,21);
+                parts.Part(new(x,-5,0),new(7,10,10),vine ? strand.Darkened(.3f) : Steel);
+                parts.Part(new(x,-7-h/2,0),new(2,h,2),strand);
+                if (vine)
+                    for (int side=-1;side<=1;side+=2)
+                        parts.Part(new(x+side*6,-h+side*4,1),new(14,6,5),strand.Lightened(.2f),-side*.55f);
+                else
+                    parts.Part(new(x,-7-h,0),new(5,6,5),Gold);
+            }
+        }
+        parts.Attach(root,_box,style.ToString());
     }
 
     private void BuildBreakable(Node3D root, LootProp loot)
     {
         var body = loot.GetParent() is LevelTile tile
             ? new Color(MissionRoute.Regions[(int)tile.Zone].Ground).Lerp(_wash,.3f) : Steel;
+        int variant = Mathf.Abs((int)loot.Position.X)%7;
         switch (loot.Type)
         {
             case LootType.Crate:
-                Box(root,default,new(31,24,17),body);
-                Box(root,default,new(6,25,18),Gold);
-                Box(root,default,new(32,4,19),Gold);
+                Hull(root,default,new(31,24,17),Ink);
+                Hull(root,new(0,0,1),new(28,21,17),body);
+                for (int i=-1;i<=1;i++)
+                    Box(root,new(i*4,0,9.5f),new(1.5f,15,1),Ink,variant%2==0 ? .28f : -.28f);
+                foreach (int side in new[]{-1,1})
+                {
+                    Box(root,new(side*9,0,0),new(3,23,20),Gold);
+                    Box(root,new(0,side*8,10),new(28,3,2),Steel);
+                    Box(root,new(side*9,8,11),new(2,2,1),Ice);
+                }
+                Hull(root,new(0,0,10),new(10,10,2),Ink);
+                Box(root,new(0,0,12),new(5,5,2),Gold,Mathf.Pi/4);
                 break;
             case LootType.Scrap:
                 Box(root,new(0,-4,0),new(36,9,15),body);
                 for (int i=-1; i<=1; i++)
                     Box(root,new(i*11,3,0),new(8,14,13),i == 0 ? Gold : Steel,i*.54f);
                 Box(root,new(0,-3,8),new(34,3,2),Gold);
+                for (int i=0;i<5;i++)
+                    Hull(root,new(-13+i*6,(i+variant)%3,10),new(6,6+i%3,4),i%2==0 ? Steel : body,.5f*i);
                 break;
             case LootType.MineralPatch:
                 Box(root,new(0,-4,0),new(24,10,16),body);
                 for (int i=-1; i<=1; i++)
-                    Box(root,new(i*7,3,0),new(5,i == 0 ? 21 : 13,7),Cyan,-i*.48f);
+                    Hull(root,new(i*7,3,0),new(5,i == 0 ? 21 : 13,7),Cyan,-i*.48f);
+                for (int i=-1;i<=1;i++)
+                    Hull(root,new(i*8,-3,8),new(9,9,7),body.Lightened(.16f),i*.42f);
                 break;
         }
     }
@@ -258,6 +365,8 @@ public sealed partial class PlaceholderModels
                     B(17,93,44,2,body,-.42f); B(0,93,4,22,body);
                     B(56,67,1.5f,32,shade); B(56,46,24,12,accent);
                     for (int i=0;i<5;i++) B(0,10+i*15,18,3,shade,.65f);
+                    for (int i=0;i<8;i++) B(-26+i*12,90,2,13,body,i%2==0 ? .85f : -.85f,2,4);
+                    B(16,95,97,2,body,0,2,4);
                     break;
                 case Form.Dock:
                     B(0,26,15,52,shade);
@@ -376,6 +485,12 @@ public sealed partial class PlaceholderModels
                     if (form == Form.Broadleaf)
                     {
                         B(-34,68,44,32,body,.24f); B(36,61,37,28,body,-.17f);
+                        for (int s=-1;s<=1;s+=2)
+                        {
+                            B(s*15,49,6,47,shade,-s*.7f,0,8);
+                            B(s*32,81,32,5,accent,-s*.16f,5,17);
+                            B(s*25,54,14,14,shade,.52f,6,14);
+                        }
                     }
                     else for (int i=-1;i<=1;i++) B(i*25,69,4,17,accent);
                     break;
@@ -392,12 +507,23 @@ public sealed partial class PlaceholderModels
                     B(0,44,23,88,body); B(0,8,39,16,shade); B(0,80,28,6,accent);
                     if (form == Form.Arch) B(80,46,23,92,body);
                     B(form == Form.Arch ? 40 : 0,94,form == Form.Arch ? 124 : 46,14,body);
+                    for (int j=-1;j<=1;j++) B(j*6,44,2,54,shade,0,11,3);
+                    B(0,72,8,8,accent,.78f,13,2);
+                    if (form == Form.Arch)
+                    {
+                        B(17,75,6,40,shade,-.78f); B(63,75,6,40,shade,.78f);
+                        B(40,89,14,17,accent,0,10,6);
+                    }
                     break;
                 case Form.Stack: case Form.Tank:
                     float width = form == Form.Stack ? 23 : 63;
                     B(0,46,width,92,body); B(0,91,width+7,9,shade);
                     B(0,72,width+1,6,accent,0,0,22); B(0,16,width+4,10,shade,0,0,22);
                     B(12,97,11,9,body);
+                    B(-width*.28f,46,3,64,shade,0,11,3);
+                    for (int j=0;j<6;j++) B(width*.24f,24+j*8,8,1.4f,shade,0,11,4);
+                    B(width*.24f-4,44,1.4f,44,shade,0,11,4);
+                    B(width*.24f+4,44,1.4f,44,shade,0,11,4);
                     break;
                 case Form.Dish: case Form.Antenna:
                     B(0,40,7,80,body); B(0,8,36,16,shade);

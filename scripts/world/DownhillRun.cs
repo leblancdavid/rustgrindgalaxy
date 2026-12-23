@@ -13,7 +13,8 @@ public static class DownhillRun
         {
             Biome.Hills => ("MeadowRollers", 440, 64, 4),
             Biome.Desert => ("DuneRun", 720, 92, 3),
-            _ => ("AlpineDescent", 1220, 68, 3)
+            Biome.Mountain => ("AlpineDescent", 1220, 68, 3),
+            _ => ("RollingRidge", 360, 92, 3)
         };
         float phase = rng.NextSingle() * Mathf.Tau;
         float depth = drop * (.92f + .16f*rng.NextSingle());

@@ -61,22 +61,35 @@ Choose a scenario beside **Launch Mission**. The terminal previews the biome ord
 | --- | --- |
 | Extraction | Reach the gate. |
 | Time trial | Reach the gate before the timer expires. Inventory, character inspection and pause stop the clock. |
-| Hunt | Defeat 8–16 enemies, depending on tier. |
+| Hunt | Defeat 3–5 enemies, depending on tier. |
 | Miniboss | Defeat the Sentinel in the final stretch. Watch for aimed shots. |
 | Boss | Defeat the Warden. Its three-shot fan becomes five shots at half health. |
 | Salvage | Collect 4–8 minerals. Scrap does not count toward the quota. |
 
 The green gate saves cargo and awards the displayed bonus immediately. Each terminal upgrade costs 4, 7, 10, 13, then 16 salvage, spending scrap first and the most abundant minerals next. Hull adds one HP per level. The ollie module adds 16 px/s per level to ground and rail takeoffs. These are initial tuning values.
 
+## Route events
+
+The 12-segment opening extraction introduces a ravine with a high rail, a gap and a short lockdown on segments 3, 6 and 10. Full missions place one lockdown and one bonus event in random order on segment 6 and the fifth segment from the end. Events pay once per run. Missing a bonus leaves the route open.
+
+| Event | Goal | Scrap |
+| --- | --- | --- |
+| Lockdown | Survive between the red fields for 14 seconds or clear three waves. The opener uses eight seconds and two waves. The mission clock stops while trapped. | 4 |
+| Relay | Reach the cyan gate in 4.6 seconds. | 2 |
+| Crystal run | Collect four of six minerals before the gate. | 2 |
+| Intercept | Defeat two of three drones within ten seconds before passing the gate. | 2 |
+
+Run `--headless --fixed-fps 60 --quit-after 3600 --script res://tools/EventSmoke.gd -- --mission-smoke --campaign` to test the opening barrier, inventory pause, release, repeat visits and full-mission events. Look for `EVENT SMOKE PASSED`.
+
 ## Findings and implementation
 
 - Startup previously entered the sandbox, bypassing mission state. The game now opens `MissionTerminal` and follows `World → MissionResults → MissionTerminal`. The save is `user://savegame.json`; new fields default to zero. Missions cannot be resumed after closing the game.
-- Routes contain 96–112 segments of 1,280 px. Two automated rides with damage disabled took 7:15 and 7:44. The target is 5–10 minutes; combat, grind speed and falls affect actual time. Checkpoints appear every five segments. Downhill acceleration stops adding speed at 1.6× ground speed. Green pads refresh the boost and add horizontal speed up to their multiplier.
-- Each destination keeps a contiguous sequence of one to three biomes. Ships and stations use industrial and abandoned station sections. Planet routes follow compatible paths such as hills → jungle → ruins or mountains → caves → underwater. Underwater uses the normal hoverboard controls. Flat transition segments blend the sky and deck and have no new enemy spawns.
-- Ten shared layouts include flat connectors, ramps, split platforms, half-pipes and gaps with rail crossings. Each biome adds a distinct terrain profile, its reverse and its vertical inversion, with rails following the terrain. The generator aligns floor heights, limits elevation drift and spaces gaps at least seven segments apart.
-- Eight more tiles form six traversal challenges. Spillway → Roller Exit links a boosted downhill grind into rolling rails. Viaduct → Drop Steps connects a high transfer route to descending rail steps. Launch Catch uses a gold pad to reach an overhead rail. Pump Track has short, separated grinds. Split Bowl offers a high shortcut above a lower rail chain. Kicker pairs a speed pad and uphill takeoff with an elevated catch. Look for the secondary mineral above each line. Missing a transfer leaves a continuous lower deck. These tiles run in shuffled sets, with ordinary segments between challenges.
-- Five gap crossings have no lower deck. The first can be jumped or crossed by holding Shift as you leave the edge. Next come a raised landing, two jumps with a recharge island, a 510 px cable crossing and a long jump to a lower shelf. Jump onto the cable with Shift held and use left/right to balance. Gold stripes mark takeoff and cyan marks the landing. Each crossing has an approach beacon, a mineral reward and no enemy or hazard spawns. Later crossings shuffle, spaced at least nine segments apart.
-- Rolling hills, desert and snow peaks include continuous three-tile descents. Hills have short rollers, dunes have wider crests and snow peaks have the steepest sustained grade. The curve begins and ends level, with no forced launches, rails, traps or enemy spawns along its 3,840 px length. Release the direction key to coast or charge a jump for tricks. The existing 2D simulation and the smooth-shaded 3D mesh use the same height samples every 8 px.
+- Standard routes contain 18–22 segments of 1,280 px, increasing by one per tier. The target average is at most 2:30 including combat. Boss fights and falls can extend individual missions. Checkpoints appear every five segments. Downhill acceleration stops adding speed at 1.6× ground speed. Green pads refresh the boost and add horizontal speed up to their multiplier.
+- Each destination keeps a contiguous sequence of two or three biomes. Ships and stations use industrial and abandoned station sections. Planet routes follow compatible paths such as hills → jungle → ruins or mountains → caves → underwater. Underwater uses the normal hoverboard controls. Transition segments announce the region, blend the sky and deck and have no new enemy spawns.
+- Ten shared layouts include flat connectors, ramps, split platforms, half-pipes and gaps with rail crossings. Each biome adds a distinct terrain profile, its reverse and its vertical inversion, with rails following the terrain. The generator aligns floor heights and limits elevation drift.
+- Each full mission draws one traversal challenge near extraction. Spillway → Roller Exit links a boosted downhill grind into rolling rails. Viaduct → Drop Steps connects a high transfer route to descending rail steps. Launch Catch uses a gold pad to reach an overhead rail. Pump Track has short, separated grinds. Split Bowl offers a high shortcut above a lower rail chain. Kicker pairs a speed pad and uphill takeoff with an elevated catch. Look for the secondary mineral above each line. Missing a transfer leaves a continuous lower deck.
+- Each full mission draws one of five gap crossings: the introductory rail gap, a raised landing, two jumps with a recharge island, a 510 px cable crossing or a long jump to a lower shelf. Jump onto the cable with Shift held and use left/right to balance. Gold stripes mark takeoff and cyan marks the landing. Each crossing has an approach beacon, a mineral reward and no enemy or hazard spawns.
+- Standard planet missions have a three-tile descent in the first biome, with shorter terrain profiles in later biomes. Hills have short rollers, dunes have wider crests and snow peaks have the steepest sustained grade. The curve begins and ends level, with no forced launches, rails, traps or enemy spawns along its 3,840 px length. Release the direction key to coast or charge a jump for tricks. The existing 2D simulation and the smooth-shaded 3D mesh use the same height samples every 8 px.
 - Tricking previously had no offensive contact handler. `EnemyBase` now checks the rider's trick and grind state on entry and defers damage until after the physics callback. Unstable rails increase balance noise because the current grind controller derives speed from entry momentum.
 - `MissionView3D` maps `(x, y)` to `(x, -y, z)` and follows the rider with a tilted orthographic camera. `PlaceholderModels` builds primitive meshes and extrudes collision polygons. Replace individual model builders here. Keep the board origin at the existing animation pivot; its pitch and yaw come from the trick controller. Menus and HUD remain on the canvas.
 - Alongside raiders and scouts, a Combat Drone on the second tile warns before firing three shots. Non-boss routes end with a BombBot. Distant enemies sleep until approached.

@@ -9,6 +9,12 @@ func run():
 	await frames(8)
 	var rider = current_scene.get_node("Player")
 	rider.GodMode = true
+	var board = current_scene.find_child("EnergyBoard",true,false) as MeshInstance3D
+	assert(board != null and board.mesh is ArrayMesh)
+	var bounds = board.mesh.get_aabb().size
+	assert(bounds.x > bounds.z and bounds.z > bounds.y and bounds.y > 0)
+	assert(board.get_node("BoardLight").light_energy > 0)
+	var clock = board.material_override.get_shader_parameter("clock")
 	var tiles = current_scene.get_node("LevelRoot/TileLevelIndustrial/TileGenerator").get_children().filter(
 		func(t): return t.has_method("GetGroundYAt"))
 	assert(tiles.size() == 40)
@@ -29,6 +35,8 @@ func run():
 			rider.position = tile.position + Vector2(570, tile.GetGroundYAt(570)-20)
 			rider.velocity = Vector2.ZERO
 			await frames(12)
+			assert(board.material_override.get_shader_parameter("clock") > clock)
+			clock = board.material_override.get_shader_parameter("clock")
 			assert(current_scene.SegmentIndex == zone*4+offset)
 			assert(sun.shadow_enabled and sun.rotation == sun_angle)
 			assert(lights.any(func(l): return l.visible and l.light_energy > 0 and not l.shadow_enabled))

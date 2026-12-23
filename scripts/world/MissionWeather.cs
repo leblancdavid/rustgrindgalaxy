@@ -82,6 +82,9 @@ internal sealed class MissionWeather
             material.SetShaderParameter("clock",time);
         }
         Apply(_material,.69f,1);
+        var accent = new Color(MissionRoute.Regions[(int)previous].Accent)
+            .Lerp(new Color(MissionRoute.Regions[(int)zone].Accent),blend);
+        _material.SetShaderParameter("horizon",accent);
         if (_foreground.Visible)
         {
             Apply(_near,1.28f,1.5f);

@@ -17,9 +17,9 @@ public sealed class MissionRoute
         new("Industrial", "202536", "526278", "ffa947", "Foundry", new[]{ 64, 64, 0 }),
         new("Abandoned station", "221e35", "544b66", "ee8392", "Breach", new[]{ -36, -110, -110 }),
         new("Jungle", "103436", "28685b", "a4ee63", "Canopy", new[]{ 100, 26, 84 }),
-        new("Rolling hills", "304e63", "538056", "d6f297", "Meadow", new[]{ 48, 82, 38 }),
+        new("Rolling hills", "304e63", "538056", "d6f297", "Meadow", new[]{ 90, 168, 68 }),
         new("Desert", "623a36", "b36743", "ffd585", "Dune", new[]{ 40, 118, 12 }),
-        new("Snow peaks", "324765", "748db1", "e4fbff", "Glacier", new[]{ 91, 180, 70 }),
+        new("Snow peaks", "324765", "748db1", "e4fbff", "Glacier", new[]{ 144, 288, 120 }),
         new("Underwater", "082741", "24577c", "44e5d2", "Reef", new[]{ -72, 18, -35 }),
         new("Caves", "17172b", "494267", "ba88ff", "Geode", new[]{ -95, -145, -62 }),
         new("Ancient ruins", "3b303a", "866750", "ffd46e", "Temple", new[]{ 85, 112, 112 }),
@@ -40,11 +40,11 @@ public sealed class MissionRoute
     public static bool NeedsCargo(MissionGoal goal) => goal is MissionGoal.Salvage or MissionGoal.Recovery or MissionGoal.Rush or MissionGoal.Vault;
     public static bool Timed(MissionGoal goal) => goal is MissionGoal.Timed or MissionGoal.Rush or MissionGoal.Bounty;
     public static bool Guardian(MissionGoal goal) => goal is MissionGoal.Boss or MissionGoal.Miniboss or MissionGoal.Vault or MissionGoal.Siege;
-    public static int TimeLimit(MissionGoal goal,int tier) => Deadline(tier) + (goal == MissionGoal.Bounty ? 120 : goal == MissionGoal.Rush ? 45 : 0);
-    // Continuous rides averaged 276–283 px/s. Allow more recovery time on lower tiers.
-    public static int Length(int tier) => 92 + tier * 4;
-    public static int Deadline(int tier) => (int)Math.Ceiling((Length(tier) * Width / 275f + 85 - tier * 10) / 15) * 15;
-    public static int Quota(int tier) => 6 + tier * 2;
+    public static int TimeLimit(MissionGoal goal,int tier) => Deadline(tier) + (goal == MissionGoal.Bounty ? 45 : goal == MissionGoal.Rush ? 20 : 0);
+    // At 275 px/s, 84–102 seconds of travel leaves room for combat in a 2:30 ride.
+    public static int Length(int tier) => 17 + tier;
+    public static int Deadline(int tier) => (int)Math.Ceiling((Length(tier) * Width / 275f + 45 - tier * 4) / 5) * 5;
+    public static int Quota(int tier) => 3 + tier / 2;
     public static int Reward(MissionGoal goal, int tier) => 3 + tier * 2 + (goal switch
     {
         MissionGoal.Extraction => 0, MissionGoal.Salvage => 2, MissionGoal.Boss => 12,
@@ -81,7 +81,8 @@ public sealed class MissionRoute
                     new[]{ Biome.Jungle, Biome.Caves, Biome.Underwater }, new[]{ Biome.Caves, Biome.Mountain, Biome.Hills } }
             };
         var path = paths[rng.Next(paths.Length)];
-        return path.Take(rng.Next(1, path.Length+1)).ToArray();
+        // Keep the itinerary stable for return visits. Most planets have two changes of scenery.
+        return path.Take(path.Length == 3 && rng.Next(4) == 0 ? 2 : path.Length).ToArray();
     }
 
     public MissionRoute(DiscoveryRecord destination, long seed, bool opening = false)
@@ -91,60 +92,62 @@ public sealed class MissionRoute
         Theme = destination.EnvironmentTheme;
         var rng = new Random((int)(seed ^ (seed >> 32)));
         int count = opening ? 12 : Length(destination.DifficultyTier);
-        int elevation = 0, lastGap = -6, nextGap = rng.Next(5,9);
-        var crossings = new Queue<TraversalTile>(TraversalTile.Crossings);
+        int elevation = 0;
         var recent = new Queue<string>();
-        var unused = new List<string>();
-        var lines = new Queue<TraversalTile[]>();
-        int nextLine = rng.Next(3,6);
-        int nextSlope = int.MaxValue;
+        var line = TraversalTile.Lines[rng.Next(TraversalTile.Lines.Length)];
+        var crossing = TraversalTile.Crossings[rng.Next(TraversalTile.Crossings.Length)];
+        // Keep a normal approach after a biome change and a recovery tile after the gap.
+        int gap = rng.Next(8,10);
+        while ((gap-2)*Zones.Length/count != gap*Zones.Length/count) gap++;
+        var bonuses = new[] { TraversalTile.Relay, TraversalTile.CrystalRun, TraversalTile.Intercept };
+        var bonus = bonuses[rng.Next(bonuses.Length)];
+        bool lockdownFirst = rng.Next(2) == 0;
+        bool needsProfile = true;
         for (int i = 0; i < count; i++)
         {
             Biome zone = Zones[i * Zones.Length / count];
             bool change = i > 0 && zone != Segments[^1].Zone;
+            if (change) needsProfile = true;
             var region = Regions[(int)zone];
-            if (i == 0 || change)
-            {
-                unused = new() { region.Feature+" ridge", region.Feature+" return", region.Feature+" basin" };
-                nextSlope = zone is Biome.Hills or Biome.Desert or Biome.Mountain
-                    ? i + rng.Next(5,10) : int.MaxValue;
-            }
-            int zoneEnd = ((i * Zones.Length / count + 1) * count + Zones.Length - 1) / Zones.Length;
-            if (i >= nextGap && !change && i < zoneEnd-4 && Segments[^1] is
-                { Transition: false, Downhill: false, Traversal: null })
-            {
-                if (crossings.Count == 0)
-                    crossings = new Queue<TraversalTile>(TraversalTile.Crossings.OrderBy(_ => rng.Next()));
-                var crossing = crossings.Dequeue();
-                Segments.Add(new(zone,crossing.Name,crossing.Floor,false,crossing));
-                lastGap = i;
-                nextGap = i + rng.Next(9,14);
-                continue;
-            }
-            if (i >= nextSlope && i < zoneEnd-7 && i-lastGap > 1)
+            if (!opening && i == 2 && destination.DestinationType == DestinationType.Planet)
             {
                 Segments.AddRange(DownhillRun.Create(zone,rng));
                 i += DownhillRun.Tiles-1;
-                nextSlope = i + rng.Next(10,15);
-                nextLine = Math.Max(nextLine,i+2);
-                // Subsequent terrain varies around the new valley elevation.
                 elevation = 0;
                 continue;
             }
-            if (i >= nextLine && !change && i < zoneEnd-4 && i-lastGap > 1)
+            TraversalTile? challenge = opening ? i switch
             {
-                if (lines.Count == 0)
-                    lines = new Queue<TraversalTile[]>(TraversalTile.Lines.OrderBy(_ => rng.Next()));
-                var line = lines.Dequeue();
+                2 => TraversalTile.Ravine, 5 => TraversalTile.Crossings[0],
+                9 => TraversalTile.Lockdown, _ => null
+            } : i switch
+            {
+                5 => lockdownFirst ? TraversalTile.Lockdown : bonus,
+                _ when i == gap => crossing,
+                _ when i == count-5 => lockdownFirst ? bonus : TraversalTile.Lockdown,
+                _ => null
+            };
+            if (challenge != null)
+            {
+                Segments.Add(new(zone,challenge.Name,challenge.Floor,false,challenge));
+                continue;
+            }
+            if (!opening && i == count-3)
+            {
                 foreach (var tile in line)
                     Segments.Add(new(zone,tile.Name,tile.Floor,false,tile));
                 i += line.Length-1;
-                nextLine = i + rng.Next(3,6);
                 continue;
             }
             string kind;
             FloorSegment[] floor;
             if (i == 0 || i == count-1 || change) kind = "FlatRun";
+            else if (opening && i == 1) kind = "TrainingHill";
+            else if (needsProfile)
+            {
+                kind = region.Feature + (rng.Next(2) == 0 ? " ridge" : " return");
+                needsProfile = false;
+            }
             else
             {
                 var choices = new List<string> { "HalfPipe", "MultiLevel", "GentleRise", "GentleRiseDesc",
@@ -155,14 +158,10 @@ public sealed class MissionRoute
                 choices.RemoveAll(name => recent.Contains(name) ||
                     elevation > 180 && name.EndsWith("Desc") ||
                     elevation < -180 && (name.EndsWith("Rise") || name == "RampSection"));
-                // Give each regional profile a turn even on the shortest three-biome route.
-                if (unused.Count > 0 && (zoneEnd-i <= unused.Count*4 || rng.Next(5) == 0))
-                    kind = unused[rng.Next(unused.Count)];
-                else
-                    kind = choices[rng.Next(choices.Count)];
-                unused.Remove(kind);
+                kind = choices[rng.Next(choices.Count)];
             }
-            floor = LevelTile.GetDefaultFloorSegments(kind) ?? Profile(region.Heights, kind);
+            floor = LevelTile.GetDefaultFloorSegments(kind) ??
+                Profile(kind == "TrainingHill" ? new[] { 72, 144, 60 } : region.Heights, kind);
             elevation += (int)(floor[^1].EndY - floor[0].StartY);
             recent.Enqueue(kind);
             if (recent.Count > 4) recent.Dequeue();

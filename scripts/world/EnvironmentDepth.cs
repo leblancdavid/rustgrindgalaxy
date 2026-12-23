@@ -66,7 +66,7 @@ public sealed partial class PlaceholderModels
                 }
                 ridge.Draw(pack.Edge,p+new Vector3(28,-6,10),.35f,baseColor,stone);
             }
-            ridge.Attach(_ridge,_box,"Grove");
+            ridge.Attach(_ridge,_armor ??= ArmorMesh(),"Grove");
 
             var high = new Scenery();
             if (rng.Next(5) != 0)
