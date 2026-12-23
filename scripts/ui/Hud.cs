@@ -77,7 +77,7 @@ public partial class Hud : CanvasLayer
         else if (world != null && world.IsMissionComplete())
             Notify("Extracted   •   Space for results");
         else if (player.IsDead)
-            Notify(world != null && world.IsRestartReady() ? "Destroyed   •   Space for results" : "Destroyed");
+            Notify("Destroyed   •   Respawning…");
         else if (world != null && !_gateAnnounced && world.CanExtract())
         {
             _gateAnnounced = true;

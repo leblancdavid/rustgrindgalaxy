@@ -25,7 +25,8 @@ public partial class World : Node2D
     private MissionRunData _mission = null!;
     private float _deathTimer;
 
-    private bool _restartReady;
+    // Pickups are finite. Losing cargo must not erase progress toward the collection quota.
+    private int _mineralsFound;
 
     private bool _missionComplete;
     private bool _guardianDown;
@@ -44,12 +45,12 @@ public partial class World : Node2D
         string quota = "";
         if (MissionRoute.NeedsKills(goal) && Defeated < MissionRoute.Quota(_mission.DifficultyTier))
             quota = $"Defeats {Defeated}/{MissionRoute.Quota(_mission.DifficultyTier)}";
-        if (MissionRoute.NeedsCargo(goal) && GetTotalCollectedMinerals() < MissionMaterialTarget)
-            quota += $" Minerals {GetTotalCollectedMinerals()}/{MissionMaterialTarget}";
+        if (MissionRoute.NeedsCargo(goal) && _mineralsFound < MissionMaterialTarget)
+            quota += $" Found {_mineralsFound}/{MissionMaterialTarget} minerals";
         if (quota.Length > 0) return quota + clock;
         if (_mission.HasBoss && ActiveLevel.Boss is { } boss && IsInstanceValid(boss))
             return $"{(boss.IsCrown ? "Crown of Rust" : boss.IsWarden ? "Warden" : "Sentinel")}   {boss.CurrentHealth}/{boss.MaxHealth} HP";
-        return $"Minerals   {GetTotalCollectedMinerals()}/{MissionMaterialTarget}";
+        return $"Found {_mineralsFound}/{MissionMaterialTarget} minerals";
     }
     private static string TimeSpanText(float seconds) => $"{Mathf.CeilToInt(seconds)/60}:{Mathf.CeilToInt(seconds)%60:00}";
     public string ProgressText()
@@ -143,7 +144,7 @@ public partial class World : Node2D
 
         if (!Player.IsDead && !_missionComplete && Player.GlobalPosition.Y > ActiveLevel.FallLimit(Player.Position, FallRespawnThreshold))
         {
-            RespawnAtLastTile();
+            RespawnAtBeacon();
             return;
         }
 
@@ -160,31 +161,15 @@ public partial class World : Node2D
 
         if (Player.IsDead)
         {
-            if (_restartReady == false)
+            if (_deathTimer == 0) ActiveLevel.ProcessMode = ProcessModeEnum.Disabled;
+            _deathTimer += (float)delta;
+            if (_deathTimer >= RestartDelaySeconds)
             {
-                _deathTimer += (float)delta;
-                if (_deathTimer >= RestartDelaySeconds)
-                {
-                    _restartReady = true;
-                }
-            }
-
-            if (_restartReady && Input.IsActionJustPressed("ui_accept"))
-            {
-                ReturnToTerminal(false);
-                return;
+                _deathTimer = 0;
+                RespawnAtBeacon();
+                ActiveLevel.ProcessMode = ProcessModeEnum.Inherit;
             }
         }
-        else
-        {
-            _deathTimer = 0.0f;
-            _restartReady = false;
-        }
-    }
-
-    public bool IsRestartReady()
-    {
-        return _restartReady;
     }
 
     public bool IsMissionComplete()
@@ -195,7 +180,7 @@ public partial class World : Node2D
     public bool CanExtract()
     {
         return !TimedOut && (!_mission.HasBoss || _guardianDown)
-            && (!MissionRoute.NeedsCargo(_mission.Goal) || GetTotalCollectedMinerals() >= MissionMaterialTarget)
+            && (!MissionRoute.NeedsCargo(_mission.Goal) || _mineralsFound >= MissionMaterialTarget)
             && (!MissionRoute.NeedsKills(_mission.Goal) || Defeated >= MissionRoute.Quota(_mission.DifficultyTier));
     }
 
@@ -219,6 +204,7 @@ public partial class World : Node2D
     {
         if (_missionComplete || Player.IsDead) return;
         CollectedMinerals[mineral] = CollectedMinerals.GetValueOrDefault(mineral) + amount;
+        _mineralsFound += amount;
         UpdateExtractionState();
     }
 
@@ -315,12 +301,33 @@ public partial class World : Node2D
         GetTree().ChangeSceneToPacked(targetScene);
     }
 
-    private void RespawnAtLastTile()
+    private void RespawnAtBeacon()
     {
-        Player.ResetTransientState();
-        Player.Velocity = Vector2.Zero;
-        Player.GlobalPosition = _respawnPosition;
-        HudLayer.ShowRespawnMessage();
+        if (!Player.IsDead)
+        {
+            Player.ResetTransientState();
+            Player.Velocity = Vector2.Zero;
+            Player.GlobalPosition = _respawnPosition;
+            HudLayer.ShowRespawnMessage();
+            return;
+        }
+
+        int lostScrap = ScrapCollected / 2;
+        ScrapCollected -= lostScrap;
+        // Carry odd units across types so two single minerals still cost one.
+        int lostMinerals = 0, carry = 0;
+        foreach (var (type, count) in CollectedMinerals)
+        {
+            int loss = (count + carry) / 2;
+            carry = (count + carry) % 2;
+            CollectedMinerals[type] -= loss;
+            lostMinerals += loss;
+        }
+
+        Player.ReviveAt(_respawnPosition);
+        HudLayer.UpdatePlayerState(Player);
+        HudLayer.Notify(lostMinerals + lostScrap == 0 ? "Respawned   •   No cargo lost" :
+            $"Respawned   •   Lost {lostMinerals} minerals and {lostScrap} scrap", 2.6f);
     }
 
     public void SetRespawnPoint(Vector2 position)

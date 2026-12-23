@@ -302,6 +302,18 @@ public partial class PlayerController : CharacterBody2D
 
 	public bool IsDead => _life <= 0;
 
+	public void ReviveAt(Vector2 position)
+	{
+		ResetTransientState();
+		_nearbyRail = null;
+		Velocity = Vector2.Zero;
+		GlobalPosition = position;
+		_previousBoardContactPoint = GetRailContactPoint();
+		_life = _capacity;
+		_invulnerabilityTimeRemaining = RecoveryProtection;
+		_visual.SelfModulate = _baseColor;
+	}
+
 	public ResolvedModuleEffects ResolvedEffects => _resolvedEffects;
 
 	public float RailArmorTimeRemaining => _railArmorTimeRemaining;

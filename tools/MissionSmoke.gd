@@ -311,11 +311,13 @@ func run():
 	assert(player.velocity.y < player.JumpVelocity)
 	current_scene.CollectScrap(17)
 	await frames(30) # Let a rolled Evasive Lift expire.
+	var carried = current_scene.ScrapCollected
 	player.TakeDamage(100)
+	assert(player.IsDead)
 	await frames(75)
-	await accept()
-	assert(current_scene.name == "MissionResults")
+	assert(current_scene.get_node("Player") == player and player.CurrentHealth == 6)
+	assert(current_scene.ScrapCollected == ceili(carried / 2.0))
 	var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-	assert(data.CompletedMissionCount == 1 and data.FailedMissionCount == 1 and data.HullLevel == 1)
+	assert(data.CompletedMissionCount == 1 and data.FailedMissionCount == before.FailedMissionCount and data.HullLevel == 1)
 	assert(data.Scrap == before.Scrap and data.RecoveredMinerals == before.RecoveredMinerals)
 	await finish("MISSION SMOKE PASSED")

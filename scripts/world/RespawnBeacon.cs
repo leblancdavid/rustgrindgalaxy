@@ -35,7 +35,7 @@ public partial class RespawnBeacon : Area2D
 
     public override void _Process(double delta)
     {
-        if (_activated || _player == null)
+        if (_activated || _player == null || _player.IsDead)
             return;
 
         if (_player.GlobalPosition.X > GlobalPosition.X)
