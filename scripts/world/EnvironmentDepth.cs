@@ -148,7 +148,17 @@ public sealed partial class PlaceholderModels
                 var actor = _groups[i].GetChild<Node3D>(j);
                 float phase = 5*time+j*2;
                 if (zone == Biome.Underwater) actor.Rotation = new(0,.44f*Mathf.Sin(phase),0);
-                else if (IsFlock(zone)) actor.Scale = new(1,.55f+.44f*Mathf.Sin(phase),1);
+                else
+                {
+                    // Alternate short flapping bursts with a glide.
+                    float flap = .18f+.65f*Mathf.Sin(phase)*Mathf.Max(0,Mathf.Sin(time*1.6f+i));
+                    for (int side=-1;side<=1;side+=2)
+                    {
+                        var wing = actor.GetChild<Node3D>(side<0 ? 0 : 1);
+                        wing.Rotation = new(0,0,side*flap);
+                        wing.Position = new(side*3.5f*Mathf.Cos(flap),3.5f*Mathf.Sin(flap),0);
+                    }
+                }
             }
         }
     }
@@ -187,6 +197,7 @@ public sealed partial class PlaceholderModels
                 {
                     Box(actor,new(-3,0,0),new(7,1.6f,2),hull,-.46f);
                     Box(actor,new(3,0,0),new(7,1.6f,2),hull,.46f);
+                    Box(actor,default,new(3,2,3),hull);
                 }
                 else
                 {

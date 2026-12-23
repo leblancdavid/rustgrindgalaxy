@@ -70,6 +70,38 @@ Units are mission pixels. The camera looks down 13°; positive Z is toward the v
 
 Atmosphere: 42 small motes wrap behind actors. Snow falls, desert grit blows sideways, underwater particles rise, jungle/hill flecks drift down and other zones have slow rising dust.
 
+## Weather and animated props
+
+![Overcast, mist, rain, sun, sandstorm and snow in six regions](art/WeatherGallery.jpg)
+
+`MissionWeather.cs` uses the destination seed to choose the starting point and a 19–26 second interval. The final five seconds of each interval blend into the next condition. A complete cycle takes 76–104 seconds. During a biome transition the two regions sample the same clock and blend according to the rider's position.
+
+| Biome | Repeating sequence |
+|---|---|
+| Industrial | Rain → overcast → sun → mist |
+| Jungle, City | Overcast → rain → mist → sun |
+| Hills, Ruins | Mist → sun → overcast → rain |
+| Mountain | Overcast → snow → mist → sun |
+| Desert | Sun → sandstorm → overcast → sun |
+| Station, Caves | Haze → mist → haze → clear interior |
+| Underwater | Haze → filtered light → mist → haze |
+
+`Weather.gdshader` draws two layers. The distant layer (Z −48) scrolls at 69% of camera travel and includes clouds and sun shafts. The foreground (Z +164) scrolls at 128%, with larger, sparser rain streaks, snowflakes and windblown sand. Low fog drifts over the platform face. Foreground opacity drops around the rider, and the layer turns off in clear and dry overcast conditions. The HUD stays above both.
+
+![Matched background-only and layered weather captures: rain, snow, sand and mist](art/WeatherDepth.jpg)
+
+`MissionLighting.cs` adjusts sunlight and ambient fill with the weather; fixtures keep their own brightness. Wind moves the particles and debris without applying forces to the rider. All weather and animated props are visual placeholders with no collision or damage.
+
+| Motion | Placement and behavior |
+|---|---|
+| Steam vents | Industrial, Station and City; staggered bursts expand, drift and fade. Up to 24 shared puffs. |
+| Fireflies | Jungle, Hills and Ruins; 15 small insects hover in loose groups above the deck. |
+| Birds | Existing flocks alternate flapping and gliding. The wing joints pivot around the body. |
+| Tumbleweeds | Desert; rolling twig silhouettes follow terrain and speed up in wind. Crossing tiles are skipped. |
+| Debris | 14 spinning leaf and scrap shapes become visible in gusts. |
+
+`AmbientProps.cs` creates the vent geometry and reusable moving props. `EnvironmentDepth.cs` handles birds, fish and traffic. For testing, run `tools/WeatherSmoke.gd` with `--fixed-fps 60`. The headless run checks a full 104-second cycle. The windowed run saves six labeled samples for the gallery script.
+
 ## Mission lighting
 
 ![Industrial streetlamp and cave crystals with local lights disabled and enabled](art/LightingComparison.jpg)
@@ -143,6 +175,8 @@ Run from the project root with Godot 4.6.3 .NET. Run smoke scripts sequentially 
 dotnet build
 godot --headless --script res://tools/RouteSmoke.gd -- --mission-smoke
 godot --windowed --script res://tools/EnvironmentSmoke.gd -- --mission-smoke
+godot --headless --fixed-fps 60 --script res://tools/WeatherSmoke.gd -- --mission-smoke
+godot --windowed --fixed-fps 60 --script res://tools/WeatherSmoke.gd -- --mission-smoke
 python tools/EnvironmentGallery.py
 ```
 

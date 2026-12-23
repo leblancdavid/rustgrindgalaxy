@@ -65,22 +65,27 @@ public sealed partial class PlaceholderModels
         }
     }
 
-    public void UpdateLandscape(Vector3 focus, float time, Biome zone)
+    public void UpdateLandscape(Vector3 focus, Vector3 rider, float time, LevelTile tile, Biome previous, float fraction)
     {
+        var zone = tile.Zone;
+        float blend = tile.Transition ? Mathf.SmoothStep(0,1,fraction) : 1;
+        var weather = _weather.Update(focus,rider,time,previous,zone,blend);
+        _lighting.SetRegion(previous,zone,blend,weather);
+        UpdateAmbientProps(focus,time,weather);
         _middle.Position = new(focus.X * .44f, focus.Y, 0);
         MoveDepthLayers(focus, time, zone);
         _lighting.UpdateFixtures(focus,time);
         // Wrap a camera-sized band. Keep particles behind actors and smaller than pickups.
         var drift = zone switch
         {
-            Biome.Mountain => new Vector2(13,-31), Biome.Desert => new Vector2(64,-4),
+            Biome.Mountain => new Vector2(13,-8), Biome.Desert => new Vector2(64,-4),
             Biome.Underwater => new Vector2(3,24), Biome.Jungle or Biome.Hills => new Vector2(18,-10),
             _ => new Vector2(-9,8)
         };
         for (int i = 0; i < 42; i++)
         {
             var offset = drift * time * (.55f + i%7*.13f);
-            float x = Mathf.PosMod(i*307 + offset.X - focus.X*.8f, 960) - 480;
+            float x = Mathf.PosMod(i*307 + offset.X + _weather.WindTravel*.35f - focus.X*.8f, 960) - 480;
             float y = Mathf.PosMod(i*139 + offset.Y - focus.Y*.8f, 420) - 226;
             var size = Vector3.One * (.42f + i%4*.21f);
             if (zone == Biome.Desert) size.X *= 4;
@@ -142,6 +147,7 @@ public sealed partial class PlaceholderModels
             }
         }
         PlaceLights(view,tile,batch);
+        PlaceAmbientProps(tile,batch);
         var name = tile.LeftGroundY > tile.RightGroundY ? "StairAscent" : "StairDescent";
         var dressing = batch.Attach(view,_box,stairs ? name : "DeckDressing");
         if (stairs) dressing.SetMeta("tile_index", (int)(tile.Position.X / MissionRoute.Width));

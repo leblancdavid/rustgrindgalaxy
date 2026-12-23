@@ -43,3 +43,30 @@ for column, title in enumerate(["PLANET LIGHT ONLY", "PLANET + LOCAL LIGHTS"]):
             scene = image.crop((0, int(.16 * h), w, int(.83 * h)))
             lighting.paste(scene.resize((700, 264), Image.Resampling.LANCZOS), (column * 712, 48 + row * 276))
 lighting.save(output.with_name("LightingComparison.jpg"), quality=95)
+
+fronts = ["overcast", "mist", "rain", "sun", "sand", "snow"]
+if all((source / f"smoke-weather-{name}.png").exists() for name in fronts):
+    weather = Image.new("RGB", (1424, 1044), "#111b2b")
+    draw = ImageDraw.Draw(weather)
+    for i, name in enumerate(fronts):
+        x, y = (i % 2) * 724, (i // 2) * 348
+        draw.text((x + 8, y + 6), f"{zones[i]}  /  {name}".upper(), font=font, fill="#ffc572")
+        with Image.open(source / f"smoke-weather-{name}.png") as image:
+            w, h = image.size
+            scene = image.crop((0, int(.1 * h), w, int(.85 * h)))
+            weather.paste(scene.resize((700, 295), Image.Resampling.LANCZOS), (x, y + 40))
+    weather.save(output.with_name("WeatherGallery.jpg"), quality=94)
+
+layers = ["rain", "snow", "sand", "mist"]
+if all((source / f"smoke-distant-{name}.png").exists() for name in layers):
+    comparison = Image.new("RGB", (1412, 952), "#111b2b")
+    draw = ImageDraw.Draw(comparison)
+    for col, label in enumerate(["BACKGROUND ONLY", "BACKGROUND + FOREGROUND"]):
+        draw.text((col * 712 + 10, 8), label, font=font, fill="#ffc572")
+        prefix = "weather" if col else "distant"
+        for row, name in enumerate(layers):
+            with Image.open(source / f"smoke-{prefix}-{name}.png") as image:
+                w, h = image.size
+                scene = image.crop((0, int(.28 * h), w, int(.83 * h)))
+                comparison.paste(scene.resize((700, 216), Image.Resampling.LANCZOS), (col * 712, 46 + row * 228))
+    comparison.save(output.with_name("WeatherDepth.jpg"), quality=96)

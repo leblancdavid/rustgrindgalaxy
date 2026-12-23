@@ -246,11 +246,10 @@ public partial class MissionView3D : Node3D
         _skyline.Position = new Vector3(_focus.X * 0.78f, _focus.Y, 0);
         var tiles = _world.ActiveLevel.TileGenerator.ActiveTiles;
         int segment = _world.SegmentIndex;
-        _models.UpdateLandscape(_focus, _time, tiles[segment].Zone);
-        _models.UpdateSky(tiles[segment], tiles[Mathf.Max(0,segment-1)].Zone,
+        _rider.Position = Point(_body.GlobalPosition, 5);
+        _models.UpdateLandscape(_focus, _rider.Position, _time, tiles[segment], tiles[Mathf.Max(0,segment-1)].Zone,
             (player.Position.X - tiles[segment].Position.X) / MissionRoute.Width);
 
-        _rider.Position = Point(_body.GlobalPosition, 5);
         _rider.Basis = new Basis(Vector3.Back, -_body.GlobalTransform.X.Angle())
             * Basis.FromScale(new Vector3(1, _body.GlobalTransform.Determinant() < 0 ? -1 : 1, 1));
         _rider.Visible = player.IsDead || player.InvulnerabilityTimeRemaining <= 0 || (int)(_time * 15) % 2 == 0;

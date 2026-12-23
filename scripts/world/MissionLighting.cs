@@ -73,15 +73,17 @@ internal sealed class MissionLighting
         }
     }
 
-    public void SetRegion(Biome previous,Biome current,float t)
+    public void SetRegion(Biome previous,Biome current,float t,WeatherState weather = default)
     {
         var a = _regions[(int)previous];
         var b = _regions[(int)current];
-        _environment.BackgroundColor = a.Sky.Lerp(b.Sky,t);
-        _environment.AmbientLightColor = a.Fill.Lerp(b.Fill,t);
-        _environment.AmbientLightEnergy = Mathf.Lerp(a.Ambient,b.Ambient,t);
+        var sky = a.Sky.Lerp(b.Sky,t);
+        var haze = new Color("8795ae").Lerp(new Color("db934e"),weather.Sand);
+        _environment.BackgroundColor = sky.Lerp(haze,.21f*weather.Cloud+.18f*weather.Fog);
+        _environment.AmbientLightColor = a.Fill.Lerp(b.Fill,t).Lerp(haze,.32f*weather.Cloud);
+        _environment.AmbientLightEnergy = Mathf.Lerp(a.Ambient,b.Ambient,t)*(1+.11f*weather.Cloud);
         _sun.LightColor = a.Key.Lerp(b.Key,t);
-        _sun.LightEnergy = Mathf.Lerp(a.Sun,b.Sun,t);
+        _sun.LightEnergy = Mathf.Lerp(a.Sun,b.Sun,t)*(1+.12f*weather.Sun-.48f*weather.Cloud);
     }
 
     public StandardMaterial3D Lens(Color tint)

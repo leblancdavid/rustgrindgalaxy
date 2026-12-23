@@ -13,10 +13,7 @@ public sealed partial class PlaceholderModels
     private LevelColorPalette _palette;
     private MissionLighting _lighting = null!;
 
-    public void UpdateSky(LevelTile tile, Biome previous, float fraction)
-    {
-        _lighting.SetRegion(previous,tile.Zone,tile.Transition ? Mathf.SmoothStep(0,1,fraction) : 1);
-    }
+    private MissionWeather _weather = null!;
 
     private StandardMaterial3D Paint(Color color)
     {
@@ -261,6 +258,8 @@ public sealed partial class PlaceholderModels
         BuildLandscape(view, mission.Route);
         _palette = LevelColorPalette.FromMinerals(mission.PrimaryMineral, mission.SecondaryMineral);
         _lighting = new MissionLighting(view,mission);
+        _weather = new MissionWeather(view,mission.Route.LandscapeSeed);
+        BuildAmbientProps(view);
         using var rng = new RandomNumberGenerator { Seed = (ulong)mission.RunSeed };
         float span = mission.Route.Segments.Count * MissionRoute.Width * .22f;
         for (int i = 0; i < span/13; i++)

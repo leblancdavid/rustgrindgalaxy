@@ -1,0 +1,73 @@
+extends "res://tools/MissionSmoke.gd"
+
+func run():
+	var fixtures = load("res://tools/RouteFixtures.cs").new()
+	root.add_child(fixtures)
+	assert(fixtures.PrepareGallery(root.get_node("GameState")))
+	change_scene_to_file("res://scenes/world/World.tscn")
+	await scene_changed
+	await frames(8)
+	var rider = current_scene.get_node("Player")
+	rider.GodMode = true
+	var props = current_scene.find_child("AmbientProps",true,false)
+	var distant = current_scene.find_child("Weather",true,false)
+	var material = distant.material_override
+	var near_layer = current_scene.find_child("ForegroundWeather",true,false)
+	assert(near_layer.material_override.get_shader_parameter("foreground"))
+	var tiles = current_scene.get_node("LevelRoot/TileLevelIndustrial/TileGenerator").get_children().filter(
+		func(t): return t.has_method("GetGroundYAt"))
+	var conditions = ["overcast","mist","rain","sun","sand","snow"]
+	for zone in 6:
+		var tile = tiles[zone*4]
+		rider.ResetTransientState()
+		rider.position = tile.position + Vector2(390,tile.GetGroundYAt(390)-20)
+		rider.velocity = Vector2.ZERO
+		await frames(15)
+		var sky = material.get_shader_parameter("sky")
+		var storm = material.get_shader_parameter("storm")
+		assert([sky.x,sky.y,storm.x,sky.z,storm.z,storm.y][zone] > .8)
+		assert(near_layer.visible == (zone in [1,2,4,5]))
+		if near_layer.visible:
+			assert(near_layer.position.z > 0 and distant.position.z < 0)
+			assert(near_layer.material_override.get_shader_parameter("storm") == storm)
+			assert(near_layer.material_override.get_shader_parameter("travel") != material.get_shader_parameter("travel"))
+		var actor
+		match zone:
+			0: actor = props.get_node("Steam0")
+			2: actor = props.find_children("Firefly*","Node3D",false,false).filter(func(n): return n.visible)[0]
+			3: actor = current_scene.find_child("LocalTraffic",true,false).get_child(0).get_child(0).get_child(0)
+			4: actor = props.get_node("Tumbleweed1")
+			5: actor = props.get_node("WindDebris0")
+		if actor:
+			assert(actor.visible)
+			var pose = actor.global_transform
+			# Visual actors move in _Process. Several physics ticks can share a render.
+			await process_frame
+			await process_frame
+			assert(actor.global_transform != pose)
+		if near_layer.visible and DisplayServer.get_name() != "headless":
+			paused = true
+			near_layer.visible = false
+			await capture("distant-"+conditions[zone])
+			near_layer.visible = true
+		await capture("weather-"+conditions[zone])
+		paused = false
+	# The seeded gallery has a 26-second interval. Sample four fronts on one tile.
+	if DisplayServer.get_name() == "headless":
+		var tile = tiles[8]
+		rider.ResetTransientState()
+		rider.position = tile.position + Vector2(170,140)
+		rider.velocity = Vector2.ZERO
+		await frames(8)
+		var last = material.get_shader_parameter("storm").x
+		assert(last > .99)
+		for step in 104:
+			await frames(60)
+			var rain = material.get_shader_parameter("storm").x
+			assert(abs(rain-last) < .32)
+			if step in [27,53,79]: assert(rain == 0)
+			last = rain
+		assert(last > .99)
+		print("Full 104-second weather cycle passed")
+	fixtures.queue_free()
+	await finish("WEATHER SMOKE PASSED")
