@@ -29,6 +29,9 @@ public partial class TrickWorkshop : ScrollContainer
         _state = state;
         _id = id;
         FollowFocus = true;
+        _rows.AddThemeConstantOverride("separation",10);
+        _header.AddThemeFontSizeOverride("font_size",18);
+        _stock.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         HorizontalScrollMode = ScrollMode.Disabled;
         AddChild(_rows);
         HBoxContainer Row(VBoxContainer parent)
@@ -39,7 +42,7 @@ public partial class TrickWorkshop : ScrollContainer
         }
         Button Add(HBoxContainer row, string text, Action press)
         {
-            var button = new Button { Text = text, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            var button = new Button { Text = text, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new(0,34) };
             button.Pressed += press;
             row.AddChild(button);
             return button;

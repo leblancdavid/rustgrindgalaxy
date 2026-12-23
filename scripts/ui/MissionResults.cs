@@ -16,6 +16,7 @@ public partial class MissionResults : Control
 		_detailsLabel = GetNode<Label>("Panel/Margin/VBox/DetailsLabel");
 		_totalsLabel = GetNode<Label>("Panel/Margin/VBox/TotalsLabel");
 		GetNode<Button>("Panel/Margin/VBox/Return").Pressed += ReturnToTerminal;
+		GetNode<Button>("Panel/Margin/VBox/Return").GrabFocus();
 
 		UpdateView();
 	}
@@ -42,6 +43,7 @@ public partial class MissionResults : Control
 		}
 
 		_titleLabel.Text = result.Succeeded ? "Mission Complete" : "Mission Failed";
+		_titleLabel.Modulate = new Color(result.Succeeded ? "80e6bc" : "ffab93");
 		_summaryLabel.Text =
 			$"{result.MissionTitle}\n" +
 			$"{result.ThemeLabel} | T{result.DifficultyTier} | Hazard {GetHazardPressureText(result)}";
@@ -58,8 +60,10 @@ public partial class MissionResults : Control
 			_detailsLabel.Text = result.Succeeded
 				? $"+{result.Scrap} scrap   ·   {(result.TotalCollected == 0 ? "No minerals" : result.SummaryText)}\nGear: {result.Loot}"
 				: "Extraction failed. Unbanked cargo lost.";
-			_totalsLabel.Text = $"Campaign   /   {(result.Succeeded ? result.Progress : Campaign.Title(_gameState.Data))}";
+			_totalsLabel.Text = $"Campaign   /   {(result.Succeeded ? result.Progress : Campaign.Title(_gameState.Data))}\n" +
+				$"Stored   ·   {_gameState.Data.Scrap} scrap   ·   {_gameState.GetTotalRecoveredMinerals()} minerals";
 		}
+		if (_gameState.SaveError.Length > 0) _totalsLabel.Text += "\n" + _gameState.SaveError;
 	}
 
 	private void ReturnToTerminal()

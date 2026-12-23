@@ -6,8 +6,71 @@ using System.Text.Json;
 
 public partial class GameState : Node
 {
-    private static readonly string SavePath = OS.GetCmdlineUserArgs().Contains("--mission-smoke")
-        ? "user://mission-smoke.json" : "user://savegame.json";
+    public static readonly bool Smoke = OS.GetCmdlineUserArgs().Contains("--mission-smoke");
+    public int Slot { get; private set; } = 1;
+    private static string PathFor(int slot) => "user://" + (Smoke ? "mission-smoke" : "savegame")
+        + (slot == 1 ? "" : $"-{slot}") + ".json";
+    private string SavePath => PathFor(Slot);
+    public GameSettings Settings { get; } = new();
+
+    public (long Time, string Summary) Preview(int slot)
+    {
+        string path = PathFor(slot);
+        if (!FileAccess.FileExists(path)) return (0, "Empty");
+        try
+        {
+            using var file = FileAccess.Open(path, FileAccess.ModeFlags.Read);
+            var data = JsonSerializer.Deserialize<GameData>(file.GetAsText())!;
+            var date = System.IO.File.GetLastWriteTimeUtc(ProjectSettings.GlobalizePath(path));
+            return (date.Ticks, $"{Campaign.Sectors[data.Sector]}   ·   {data.CompletedMissionCount} clears   ·   {date.ToLocalTime():g}");
+        }
+        catch (Exception) { return (-1, "Unreadable · file protected"); }
+    }
+
+    public bool OpenSlot(int slot, bool create, long expectedTime)
+    {
+        if (slot is < 1 or > 3 || ActiveMission != null) return false;
+        if (create && Preview(slot).Time != expectedTime)
+        {
+            SaveError = "This slot changed. Go back and select it again.";
+            return false;
+        }
+        Slot = slot;
+        GearFound = 0;
+        LastMissionResult = null;
+        SaveError = "";
+        _unreadable = false;
+        if (!FileAccess.FileExists(SavePath))
+        {
+            if (!create) return false;
+            Data = FreshCampaign();
+            SaveData();
+        }
+        else
+        {
+            LoadData();
+            if (create && !StartNewCampaign()) return false;
+        }
+        EnsureRecoveredMineralKeys();
+        return SaveError.Length == 0;
+    }
+
+    public bool SaveCampaign(bool abandon = false)
+    {
+        if (!abandon || ActiveMission == null) SaveData();
+        else
+        {
+            var mission = ActiveMission;
+            FailActiveMission();
+            if (SaveError.Length > 0)
+            {
+                ActiveMission = mission;
+                Data.FailedMissionCount--;
+                LastMissionResult = null;
+            }
+        }
+        return SaveError.Length == 0;
+    }
 
     private readonly DiscoveryGenerator _generator = new();
     private readonly JsonSerializerOptions _jsonOptions = new()
@@ -82,6 +145,7 @@ public partial class GameState : Node
 
     public override void _Ready()
     {
+        Settings.Initialize(GetWindow());
         LoadData();
         EnsureRecoveredMineralKeys();
     }
@@ -231,7 +295,7 @@ public partial class GameState : Node
         if (FileAccess.FileExists(SavePath) == false)
         {
             Data = LegacyFixture ? new GameData() : FreshCampaign();
-            SaveData();
+            if (Smoke) SaveData();
             return;
         }
 
@@ -262,7 +326,7 @@ public partial class GameState : Node
         {
             GD.PushWarning($"Failed to load save data: {exception.Message}");
             _unreadable = true;
-            SaveError = "Save unreadable. Original protected. Check savegame.json and restart.";
+            SaveError = $"Slot {Slot} unreadable. Original file protected.";
             Data = new GameData();
         }
     }
@@ -283,7 +347,7 @@ public partial class GameState : Node
         catch (Exception exception)
         {
             GD.PushWarning($"Failed to save data: {exception.Message}");
-            SaveError = "Progress in memory only. Check disk space and retry launch.";
+            SaveError = "Progress in memory only. Check disk space and try saving again.";
         }
     }
 

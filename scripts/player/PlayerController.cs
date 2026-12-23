@@ -327,9 +327,6 @@ public partial class PlayerController : CharacterBody2D
 	public override void _Ready()
 	{
 		AddToGroup("player");
-		EnsureGrindInput();
-		if (!InputMap.HasAction("ultimate"))
-			EnsureActionKeyBinding("ultimate", Key.Q);
 		_boardContact = GetNode<Marker2D>("BoardContact");
 		_visualContainer = GetNode<Node2D>("VisualContainer");
 		_boardVisual = GetNode<Sprite2D>("VisualContainer/BoardSprite");
@@ -396,7 +393,7 @@ public partial class PlayerController : CharacterBody2D
 		TickEffects(deltaSeconds);
 		TickSockets(deltaSeconds);
 		var velocity = Velocity;
-		var inputDirection = Input.GetAxis("ui_left", "ui_right");
+		var inputDirection = RideAxis();
 		var wasOnFloor = IsOnFloor();
 		var previousBoardContactPoint = GetRailContactPoint();
 		var gravity = (float)ProjectSettings.GetSetting("physics/2d/default_gravity") * GravityScale;

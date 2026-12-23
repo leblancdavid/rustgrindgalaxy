@@ -2,11 +2,18 @@ extends "res://tools/MissionSmoke.gd"
 
 func run():
 	assert("--campaign" in OS.get_cmdline_user_args())
+	if "--1080p" in OS.get_cmdline_user_args():
+		root.mode = Window.MODE_WINDOWED
+		await frames()
+		root.size = Vector2i(1920,1080)
 	var state = root.get_node("GameState")
-	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
+	change_scene_to_file("res://scenes/game/MissionTerminal.tscn")
 	await scene_changed
 	await frames()
 	await capture("campaign-deck")
+	if "--1080p" in OS.get_cmdline_user_args():
+		assert(Image.load_from_file("user://smoke-campaign-deck.png").get_size() == Vector2i(1920,1080))
+		assert(root.get_visible_rect().size == Vector2(960,540))
 	await tap(KEY_I)
 	await capture("campaign-inventory")
 	await tap(KEY_ESCAPE)
@@ -48,7 +55,7 @@ func run():
 	current_scene.TryCompleteMission()
 	state.LoadData()
 	assert(test.CheckPrestige(state))
-	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
+	change_scene_to_file("res://scenes/game/MissionTerminal.tscn")
 	await scene_changed
 	await open_bridge()
 	await capture("bridge-prestige")
@@ -83,7 +90,7 @@ func run():
 	await frames()
 	await tap(KEY_E)
 	await capture("mining-active")
-	assert(current_scene.get_node("Industry").find_child("Return",true,false).get_global_rect().end.y <= 360)
+	assert(current_scene.get_node("Industry").find_child("Return",true,false).get_global_rect().end.y <= root.get_visible_rect().size.y)
 	await tap(KEY_ESCAPE)
 	rider.position = Vector2(568,278)
 	await frames()

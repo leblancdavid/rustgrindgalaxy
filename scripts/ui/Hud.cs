@@ -6,7 +6,7 @@ public partial class Hud : CanvasLayer
     private Label _notice = null!;
     private float _remaining;
     private bool _gateAnnounced;
-    private bool _paused;
+    private readonly Label _cargo = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     private int _lastSegment = -1;
     private readonly Label _objective = new() { HorizontalAlignment = HorizontalAlignment.Right, MouseFilter = Control.MouseFilterEnum.Ignore };
 
@@ -14,12 +14,19 @@ public partial class Hud : CanvasLayer
     {
         _bar = GetNode<ModuleBar>("ModuleBar");
         _notice = GetNode<Label>("Notice");
+        AddChild(_cargo);
+        _cargo.Position = new(18,14);
+        _cargo.AddThemeFontSizeOverride("font_size",14);
+        _cargo.AddThemeConstantOverride("outline_size",4);
+        _cargo.AddThemeColorOverride("font_outline_color",new Color("091224"));
+        _cargo.Modulate = new("ffda96");
         AddChild(_objective);
         _objective.SetAnchorsPreset(Control.LayoutPreset.TopRight);
-        _objective.OffsetLeft = -354;
-        _objective.OffsetRight = -12;
-        _objective.OffsetTop = 9;
-        _objective.AddThemeFontSizeOverride("font_size", 11);
+        _objective.OffsetLeft = -580;
+        _objective.OffsetRight = -18;
+        _objective.OffsetTop = 14;
+        _objective.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _objective.AddThemeFontSizeOverride("font_size", 14);
         _objective.AddThemeConstantOverride("outline_size", 4);
         _objective.AddThemeColorOverride("font_outline_color", new Color("091224"));
     }
@@ -44,25 +51,14 @@ public partial class Hud : CanvasLayer
         var hint = world.ActiveLevel.TileGenerator.ActiveTiles[world.SegmentIndex].CrossingHint;
         Notify(hint.Length > 0 ? hint : "Respawned", 2.6f);
     }
-    public void ShowPausePrompt()
-    {
-        _paused = true;
-        var world = GetParent<World>();
-        Notify($"Paused   •   Minerals {world.GetTotalCollectedMinerals()}   •   Scrap {world.ScrapCollected}\nEsc: resume    Space: abandon cargo");
-    }
 
     public void UpdatePlayerState(PlayerController player)
     {
         _bar.UpdateState(player);
         var world = GetParentOrNull<World>();
-        if (player.CanProcess() && _paused)
-        {
-            _remaining = 0;
-            _notice.Visible = false;
-            _paused = false;
-        }
         if (world != null)
         {
+            _cargo.Text = $"Cargo   {world.GetTotalCollectedMinerals()} minerals   ·   {world.ScrapCollected} scrap\nEsc   Pause";
             _objective.Text = world.ProgressText();
             if (_lastSegment != world.SegmentIndex)
             {

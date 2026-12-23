@@ -4,8 +4,9 @@
 [ext_resource type="Script" path="res://scripts/world/ShipDeck.cs" id="2"]
 
 [sub_resource type="Theme" id="TerminalTheme"]
-default_font_size = 12
-VBoxContainer/constants/separation = 5
+default_font_size = 14
+VBoxContainer/constants/separation = 7
+HBoxContainer/constants/separation = 8
 Button/colors/font_disabled_color = Color(0.62, 0.68, 0.75, 1)
 Button/colors/font_pressed_color = Color(0.39, 0.92, 1, 1)
 ItemList/constants/v_separation = 6
@@ -51,10 +52,10 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 12
-theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 12
+theme_override_constants/margin_left = 22
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_bottom = 14
 
 [node name="Scroll" type="ScrollContainer" parent="Panel/Margin"]
 layout_mode = 2
@@ -73,7 +74,7 @@ layout_mode = 2
 [node name="TitleLabel" type="Label" parent="Panel/Margin/Scroll/VBox/Header"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 21
 theme_override_colors/font_color = Color(0.32, 0.92, 1, 1)
 text = "Ship terminal"
 
@@ -130,21 +131,22 @@ text = "Launch a probe to find a destination. Higher tiers are harder."
 layout_mode = 2
 
 [node name="BasicButton" type="Button" parent="Panel/Margin/Scroll/VBox/ProbeButtons"]
+custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Launch basic probe"
+text = "Basic probe   ·   Standard"
 tooltip_text = "Free. Find a destination at the sector's starting tier."
 
 [node name="SurveyButton" type="Button" parent="Panel/Margin/Scroll/VBox/ProbeButtons"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Launch survey probe"
+text = "Survey probe   ·   +1 tier"
 tooltip_text = "Free. Find a destination one tier higher. Higher tiers increase objectives and scrap rewards."
 
 [node name="DeepScanButton" type="Button" parent="Panel/Margin/Scroll/VBox/ProbeButtons"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Launch deep probe"
+text = "Deep probe   ·   +2 tiers"
 tooltip_text = "Free. Search two tiers higher, up to tier 5. Expect longer routes and larger rewards."
 
 [node name="Browse" type="HBoxContainer" parent="Panel/Margin/Scroll/VBox"]
@@ -153,7 +155,7 @@ size_flags_vertical = 3
 theme_override_constants/separation = 14
 
 [node name="Sites" type="VBoxContainer" parent="Panel/Margin/Scroll/VBox/Browse"]
-custom_minimum_size = Vector2(240, 0)
+custom_minimum_size = Vector2(340, 0)
 layout_mode = 2
 
 [node name="Sector" type="OptionButton" parent="Panel/Margin/Scroll/VBox/Browse/Sites"]
@@ -161,7 +163,7 @@ layout_mode = 2
 tooltip_text = "Filter destinations by sector. Probes always search the current sector."
 
 [node name="CatalogList" type="ItemList" parent="Panel/Margin/Scroll/VBox/Browse/Sites"]
-custom_minimum_size = Vector2(0, 75)
+custom_minimum_size = Vector2(0, 102)
 layout_mode = 2
 size_flags_vertical = 3
 allow_reselect = true
@@ -181,7 +183,7 @@ autowrap_mode = 3
 [node name="DetailLabel" type="Label" parent="Panel/Margin/Scroll/VBox/Browse/Brief"]
 layout_mode = 2
 autowrap_mode = 3
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(0.75, 0.82, 0.9, 1)
 
 [node name="Empty" type="Label" parent="Panel/Margin/Scroll/VBox"]
@@ -210,7 +212,7 @@ tooltip_text = "Select the current campaign mission and a matching destination."
 
 [node name="LaunchButton" type="Button" parent="Panel/Margin/Scroll/VBox/Actions"]
 layout_mode = 2
-custom_minimum_size = Vector2(198, 30)
+custom_minimum_size = Vector2(270, 38)
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.44, 1, 0.81, 1)
 disabled = true
@@ -220,12 +222,12 @@ text = "Launch Mission"
 layout_mode = 2
 columns = 3
 theme_override_constants/h_separation = 12
-theme_override_constants/v_separation = 4
+theme_override_constants/v_separation = 10
 
 [node name="Help" type="Label" parent="Panel/Margin/Scroll/VBox"]
 layout_mode = 2
 autowrap_mode = 3
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 13
 theme_override_colors/font_color = Color(0.68, 0.76, 0.85, 1)
 text = "Arrows: ride   Space: jump   Shift: grind   1–4: tricks (hold grabs)   Q: ultimate   Esc: pause"
 

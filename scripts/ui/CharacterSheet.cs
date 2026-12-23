@@ -16,7 +16,7 @@ public partial class CharacterSheet : Control
 
     public void Open(PlayerController live, PlayerLoadout loadout, GameData data, Action inventory, Action close)
     {
-        Size = new(640,360);
+        Size = new(960,540);
         SetAnchorsAndOffsetsPreset(LayoutPreset.Center, LayoutPresetMode.KeepSize);
         var player = live ?? GD.Load<PackedScene>("res://scenes/player/Player.tscn").Instantiate<PlayerController>();
         try
@@ -28,31 +28,33 @@ public partial class CharacterSheet : Control
 
         Button Add(string text, int x, int y, int width, Action action)
         {
-            var b = new Button { Text = text, Position = new(x,y), Size = new(width,25) };
+            var b = new Button { Text = text, Position = new(x,y), Size = new(width,34) };
             AddChild(b);
             b.Pressed += action;
             return b;
         }
-        AddChild(new Label { Text = live == null ? "CHARACTER   /   TERMINAL" : "CHARACTER   /   PAUSED", Position = new(14,11), Modulate = new Color(Gold) });
-        Add("Inventory  [I]", 442, 6, 100, inventory);
-        Add("Close  [C]", 548, 6, 80, close);
+        AddChild(new Label { Text = live == null ? "CHARACTER   /   TERMINAL" : "CHARACTER   /   PAUSED", Position = new(20,19), Modulate = new Color(Gold) });
+        var settings = GetNode<GameState>("/root/GameState").Settings;
+        Add($"Inventory [{settings.NameOf(10)}]", 612, 12, 166, inventory);
+        Add($"Close [{settings.NameOf(11)}]", 786, 12, 154, close);
         var labels = new[] { "Overview", "Offense", "Defense", "Movement", "Utility", "Properties" };
         for (int i = 0; i < labels.Length; i++)
         {
             int page = i;
-            _tabs[i] = Add(labels[i], 12+i*103, 38, 100, () => Choose(page));
+            _tabs[i] = Add(labels[i], 20+i*155, 58, 145, () => Choose(page));
         }
         void Panel(RichTextLabel label, int x, int width)
         {
-            AddChild(new ColorRect { Color = new("131e2d"), Position = new(x,70), Size = new(width,278) });
-            label.Position = new(x+10,78);
-            label.Size = new(width-16,262);
+            AddChild(new ColorRect { Color = new("131e2d"), Position = new(x,104), Size = new(width,416) });
+            label.Position = new(x+14,116);
+            label.Size = new(width-24,392);
             label.FocusMode = FocusModeEnum.All;
-            label.AddThemeConstantOverride("line_separation", 1);
+            label.AddThemeConstantOverride("line_separation", 3);
+            label.AddThemeFontSizeOverride("normal_font_size",15);
             AddChild(label);
         }
-        Panel(_left,12,248);
-        Panel(_right,266,362);
+        Panel(_left,20,368);
+        Panel(_right,400,540);
         Choose(0);
         _tabs[0].GrabFocus();
     }
@@ -60,7 +62,11 @@ public partial class CharacterSheet : Control
     private void Choose(int page)
     {
         for (int i = 0; i < _tabs.Length; i++)
+        {
+            _tabs[i].ToggleMode = true;
+            _tabs[i].ButtonPressed = i == page;
             _tabs[i].Modulate = i == page ? new Color(Gold) : Colors.White;
+        }
         _right.Text = _pages[page];
         _right.ScrollToLine(0);
     }

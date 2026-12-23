@@ -1,0 +1,111 @@
+#nullable enable
+using Godot;
+using System;
+using System.Linq;
+
+public sealed class GameSettings
+{
+    public static readonly (string Action, string Label, Key Default)[] Controls =
+    {
+        ("ride_left", "Ride / balance left", Key.Left), ("ride_right", "Ride / balance right", Key.Right),
+        ("ride_jump", "Charge / release jump", Key.Space), ("grind", "Hold to grind", Key.Shift),
+        ("trick_flip", "Trick 1", Key.Key1), ("trick_grab", "Trick 2", Key.Key2),
+        ("trick_alt_flip", "Trick 3", Key.Key3), ("trick_slot_4", "Trick 4", Key.Key4),
+        ("ultimate", "Ultimate", Key.Q), ("interact", "Use station", Key.E),
+        ("inventory", "Inventory", Key.I), ("stats", "Character stats", Key.C)
+    };
+    public static readonly Vector2I[] Sizes = { new(960,540), new(1280,720), new(1600,900), new(1920,1080), new(2560,1440) };
+    public static readonly int[] Limits = { 0, 30, 60, 90, 120, 144, 240 };
+    private static string Path => GameState.Smoke ? "user://smoke-settings.cfg" : "user://settings.cfg";
+    private readonly ConfigFile _file = new();
+    private Window _window = null!;
+    public Key[] Keys { get; private set; } = Defaults();
+    public static Key[] Defaults() => Controls.Select(c => c.Default).ToArray();
+    public static string KeyName(Key key) => key switch
+    {
+        Key.Backspace => "Bksp", Key.Pageup => "PgUp", Key.Pagedown => "PgDn",
+        Key.Capslock => "Caps", Key.Scrolllock => "ScrLk", Key.Numlock => "NumLk",
+        Key.Print => "PrtSc", _ => OS.GetKeycodeString(key)
+    };
+    public string NameOf(int index) => KeyName(Keys[index]);
+    public static string LeftAction { get; private set; } = "ui_left";
+    public static string RightAction { get; private set; } = "ui_right";
+    public static readonly int[] Scales = { 50, 67, 75, 85, 100 };
+    public int Mode, Resolution = 1, Limit, Samples = 2, Volume = 100, RenderScale = 4;
+    public bool Vsync = true;
+
+    public void Initialize(Window window)
+    {
+        _window = window;
+        Mode = window.Mode == Window.ModeEnum.Windowed ? 0 : 1;
+        if (_file.Load(Path) == Error.Ok)
+        {
+            int Read(string key, int fallback, int max) => Math.Clamp(_file.GetValue("settings",key,fallback).AsInt32(),0,max);
+            Mode = Read("mode",Mode,2);
+            Resolution = Read("resolution",1,Sizes.Length-1);
+            Limit = Read("limit",0,Limits.Length-1);
+            Samples = Read("samples",2,3);
+            RenderScale = Read("scale",4,Scales.Length-1);
+            Volume = Read("volume",100,100);
+            Vsync = Read("vsync",1,1) == 1;
+            for (int i = 0; i < Keys.Length; i++)
+                Keys[i] = (Key)_file.GetValue("keys",Controls[i].Action,(long)Keys[i]).AsInt64();
+            if (Keys.Distinct().Count() != Keys.Length || Keys.Any(k => !Allowed(k))) Keys = Defaults();
+            ApplyDisplay();
+        }
+        Bind();
+    }
+
+    public static bool Allowed(Key key) => key is not (Key.None or Key.Unknown or Key.Escape or Key.Tab or Key.Enter or Key.KpEnter)
+        && KeyName(key).Length is > 0 and <= 7;
+
+    public bool Bind(Key[]? keys = null)
+    {
+        if (keys != null) Keys = keys;
+        LeftAction = Keys[0] == Key.Left ? "ui_left" : "ride_left";
+        RightAction = Keys[1] == Key.Right ? "ui_right" : "ride_right";
+        for (int i = 0; i < Keys.Length; i++)
+        {
+            string action = Controls[i].Action;
+            if (!InputMap.HasAction(action)) InputMap.AddAction(action);
+            InputMap.ActionEraseEvents(action);
+            InputMap.ActionAddEvent(action,new InputEventKey { Keycode = Keys[i] });
+            _file.SetValue("keys",action,(long)Keys[i]);
+            if (i is >= 2 and <= 8) EquipmentArt.Keys[i-2] = NameOf(i);
+        }
+        return keys == null || _file.Save(Path) == Error.Ok;
+    }
+
+    public bool SaveDisplay()
+    {
+        _file.SetValue("settings","mode",Mode);
+        _file.SetValue("settings","resolution",Resolution);
+        _file.SetValue("settings","limit",Limit);
+        _file.SetValue("settings","samples",Samples);
+        _file.SetValue("settings","scale",RenderScale);
+        _file.SetValue("settings","volume",Volume);
+        _file.SetValue("settings","vsync",Vsync ? 1 : 0);
+        ApplyDisplay();
+        return _file.Save(Path) == Error.Ok;
+    }
+
+    private void ApplyDisplay()
+    {
+        Engine.MaxFps = Limits[Limit];
+        _window.Msaa3D = (Viewport.Msaa)Samples;
+        _window.Scaling3DScale = Scales[RenderScale]/100f;
+        AudioServer.SetBusMute(0,Volume == 0);
+        AudioServer.SetBusVolumeDb(0,Mathf.LinearToDb(Math.Max(1,Volume)/100f));
+        if (DisplayServer.GetName() == "headless") return;
+        _window.Mode = Mode switch { 0 => Window.ModeEnum.Windowed, 1 => Window.ModeEnum.Fullscreen, _ => Window.ModeEnum.ExclusiveFullscreen };
+        if (Mode == 0)
+        {
+            var area = DisplayServer.ScreenGetUsableRect(_window.CurrentScreen);
+            var size = Sizes[Resolution];
+            float scale = Math.Min(1f,Math.Min((area.Size.X-16f)/size.X,(area.Size.Y-48f)/size.Y));
+            _window.Size = (Vector2I)((Vector2)size * scale);
+            _window.Position = area.Position + (area.Size - _window.Size)/2;
+        }
+        DisplayServer.WindowSetVsyncMode(Vsync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
+    }
+}

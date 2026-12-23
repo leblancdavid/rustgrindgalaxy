@@ -17,12 +17,13 @@ public partial class IndustryPanel : PanelContainer
         _state = state;
         _close = close;
         _hangar = station == ShipDeck.Station.Hangar;
-        Size = new(520, _hangar ? 226 : 342);
+        Size = new(780, _hangar ? 320 : 494);
+        _rows.AddThemeConstantOverride("separation",10);
         SetAnchorsAndOffsetsPreset(LayoutPreset.Center, LayoutPresetMode.KeepSize);
         var margin = new MarginContainer();
         AddChild(margin);
         foreach (string side in new[] { "left", "right", "top", "bottom" })
-            margin.AddThemeConstantOverride($"margin_{side}", 12);
+            margin.AddThemeConstantOverride($"margin_{side}", 20);
         margin.AddChild(_rows);
         Refresh(state.SaveError);
     }
@@ -43,7 +44,7 @@ public partial class IndustryPanel : PanelContainer
             $"{data.Scrap} scrap   ·   {_state.GetTotalRecoveredMinerals()} raw   ·   {data.Plasma.Values.Sum()} plasma", Modulate = new Color("ffcf82") });
         Button Add(string name, string text, bool enabled, Action action)
         {
-            var button = new Button { Name = name, Text = text, Disabled = !enabled };
+            var button = new Button { Name = name, Text = text, Disabled = !enabled, CustomMinimumSize = new(0,36) };
             button.Pressed += action;
             _rows.AddChild(button);
             return button;
@@ -97,6 +98,7 @@ public partial class IndustryPanel : PanelContainer
                 "Refine raw minerals into matching plasma, one for one." :
                 "After one clear, select a trick in Inventory and unlock its Workshop." });
             var table = new GridContainer { Columns = 5 };
+            table.AddThemeConstantOverride("v_separation",8);
             _rows.AddChild(table);
             void Cell(string value,int width,bool header = false) => table.AddChild(new Label
             {
@@ -119,7 +121,7 @@ public partial class IndustryPanel : PanelContainer
                 foreach (bool all in new[] { false,true })
                 {
                     var refine = new Button { Name = mineral + (all ? "All" : ""), Text = all ? "Refine all" : "Refine 1",
-                        Disabled = !data.WorkshopUnlocked || count == 0, CustomMinimumSize = new(84,0) };
+                        Disabled = !data.WorkshopUnlocked || count == 0, CustomMinimumSize = new(108,32) };
                     table.AddChild(refine);
                     refine.Pressed += () =>
                     {

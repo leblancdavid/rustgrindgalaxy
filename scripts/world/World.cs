@@ -28,7 +28,6 @@ public partial class World : Node2D
     private bool _restartReady;
 
     private bool _missionComplete;
-    private bool _abortPending;
     private bool _guardianDown;
     public int Defeated { get; private set; }
     public float Remaining { get; private set; }
@@ -95,8 +94,8 @@ public partial class World : Node2D
 
     public override void _Input(InputEvent e)
     {
-        if (_inventoryOpen || _abortPending || Player.IsDead || _missionComplete || TimedOut ||
-            e is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.I or Key.C } key) return;
+        if (_inventoryOpen || Player.IsDead || _missionComplete || TimedOut ||
+            !(e.IsActionPressed("inventory") || e.IsActionPressed("stats"))) return;
         GetViewport().SetInputAsHandled();
         _inventoryOpen = true;
         SetSimulationEnabled(false);
@@ -107,7 +106,7 @@ public partial class World : Node2D
             _inventoryOpen = false;
             _closedInventory = true;
             SetSimulationEnabled(true);
-        }, key.Keycode == Key.C);
+        }, e.IsActionPressed("stats"));
     }
 
     public override void _Process(double delta)
@@ -122,13 +121,7 @@ public partial class World : Node2D
 
         if (!Player.IsDead && !_missionComplete && Input.IsActionJustPressed("ui_cancel"))
         {
-            _abortPending = !_abortPending;
-            SetSimulationEnabled(!_abortPending);
-        }
-        if (_abortPending)
-        {
-            HudLayer.ShowPausePrompt();
-            if (Input.IsActionJustPressed("ui_accept")) ReturnToTerminal(false);
+            GameMenu.Pause(this);
             return;
         }
 

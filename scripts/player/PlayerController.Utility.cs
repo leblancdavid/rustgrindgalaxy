@@ -38,46 +38,5 @@ public partial class PlayerController : CharacterBody2D
 		return Mathf.PosMod(angle + Mathf.Pi, Mathf.Tau) - Mathf.Pi;
 	}
 
-	private static void EnsureGrindInput()
-	{
-		if (InputMap.HasAction(GrindAction) == false)
-		{
-			InputMap.AddAction(GrindAction);
-		}
-
-		InputMap.ActionEraseEvents(GrindAction);
-		InputMap.ActionAddEvent(GrindAction, new InputEventKey
-		{
-			Keycode = Key.Shift,
-		});
-		InputMap.ActionAddEvent(GrindAction, new InputEventKey
-		{
-			PhysicalKeycode = Key.Shift,
-		});
-
-		EnsureActionKeyBinding(TrickFlipAction, Key.Key1);
-		EnsureActionKeyBinding(TrickGrabAction, Key.Key2);
-		EnsureActionKeyBinding(TrickAltFlipAction, Key.Key3);
-		EnsureActionKeyBinding(TrickSlot4Action, Key.Key4);
-
-		EnsureActionKeyBinding("ride_jump", Key.Space);
-	}
-
-	private static void EnsureActionKeyBinding(string actionName, Key key)
-	{
-		if (InputMap.HasAction(actionName) == false)
-		{
-			InputMap.AddAction(actionName);
-		}
-
-		InputMap.ActionEraseEvents(actionName);
-		InputMap.ActionAddEvent(actionName, new InputEventKey
-		{
-			Keycode = key,
-		});
-		InputMap.ActionAddEvent(actionName, new InputEventKey
-		{
-			PhysicalKeycode = key,
-		});
-	}
+	private static float RideAxis() => Input.GetAxis(GameSettings.LeftAction, GameSettings.RightAction);
 }

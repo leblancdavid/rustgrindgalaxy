@@ -65,7 +65,7 @@ func open_bridge():
 	assert(current_scene.get_node("Panel").visible)
 
 func run():
-	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
+	change_scene_to_file("res://scenes/game/MissionTerminal.tscn")
 	await scene_changed
 	await tap(KEY_C)
 	assert(current_scene.has_node("Loadout/CharacterSheet"))

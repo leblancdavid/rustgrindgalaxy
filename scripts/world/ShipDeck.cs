@@ -110,8 +110,8 @@ public partial class ShipDeck : Node2D
         Box(x-36,-258,-9,17,2,5,tint);
         Box(x+38,-258,-9,9,2,5,tint);
         _lights[i] = Box(x,-280,43,96,4,5,tint);
-        _scene.AddChild(new Label3D { Text = ((Station)i).ToString().ToUpperInvariant(), PixelSize = .36f,
-            FontSize = 32, Position = new(x,-202,-16), Modulate = new Color(tint), OutlineSize = 8 });
+        _scene.AddChild(new Label3D { Text = ((Station)i).ToString().ToUpperInvariant(), PixelSize = .18f,
+            FontSize = 64, Position = new(x,-202,-16), Modulate = new Color(tint), OutlineSize = 16 });
         var machine = _machines[i] = new Node3D { Position = i == 2 ? new(x+20,-231,-13) : new(x,-236,-13) };
         _scene.AddChild(machine);
         void Piece(float a,float b,float w,float h,string c) =>
@@ -192,14 +192,18 @@ public partial class ShipDeck : Node2D
 
     public override void _Draw()
     {
-        void Label(int x,int y,int w,string text,string color,int size = 11) =>
+        // Project the 640x360 deck coordinates into the UI canvas without scaling physics.
+        float scale = GetViewportRect().Size.Y / 360f;
+        DrawSetTransform(Vector2.Zero, 0, Vector2.One * scale);
+        void Label(int x,int y,int w,string text,string color,int size = 10) =>
             DrawString(ThemeDB.FallbackFont,new(x,y),text,HorizontalAlignment.Center,w,size,new Color(color));
         DrawRect(new Rect2(0,0,640,24),new Color("0a1120"));
         DrawRect(new Rect2(0,307,640,53),new Color("0a1120"));
         Label(0,17,164,_state.ExpeditionReady ? "Cargo ready at hangar" : "RUST GRIND GALAXY","68e8ff");
         Label(164,17,296,_title,"ffdb91");
         Label(460,17,180,_stock,"cedeec");
-        Label(0,327,640,Nearby is Station s ? $"[E]  {s}   /   {Actions[(int)s]}" : "Ride up to a station to use it","ffda92",14);
-        Label(0,348,640,"← →  Ride       Space  Jump       Shift  Grind       I  Inventory       C  Stats","adc2db");
+        string K(int i) => _state.Settings.NameOf(i);
+        Label(0,327,640,Nearby is Station s ? $"[{K(9)}]  {s}   /   {Actions[(int)s]}" : "Ride up to a station to use it","ffda92",14);
+        Label(0,348,640,$"{K(0)} / {K(1)}  Ride     {K(2)}  Jump     {K(3)}  Grind     {K(10)}  Inventory     {K(11)}  Stats     Esc  Menu","adc2db");
     }
 }

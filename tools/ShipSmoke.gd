@@ -9,7 +9,7 @@ func visit(x):
 	assert(not current_scene.get_node("Deck").visible)
 
 func run():
-	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
+	change_scene_to_file("res://scenes/game/MissionTerminal.tscn")
 	await scene_changed
 	await frames()
 	await capture("deck")

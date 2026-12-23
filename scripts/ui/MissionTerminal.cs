@@ -65,6 +65,8 @@ public partial class MissionTerminal : Control
         _ollie.Pressed += () => Purchase(GameState.Upgrade.Ollie);
 
         var nav = GetNode<Control>($"{ContentRoot}/Navigation");
+        RefreshHints();
+        foreach (var button in nav.GetChildren().OfType<Button>()) button.CustomMinimumSize = new(0,34);
         nav.GetNode<Button>("Missions").Pressed += () => ShowPage(false);
         nav.GetNode<Button>("Upgrades").Pressed += () => ShowPage(true);
         nav.GetNode<Button>("Gear").Pressed += () => OpenGear(false);
@@ -110,12 +112,20 @@ public partial class MissionTerminal : Control
 
     private Button UpgradeRow(string name, string effect, string tip)
     {
-        _systems.AddChild(new Label { Name = name+"Level", CustomMinimumSize = new(138,0), TooltipText = tip, MouseFilter = MouseFilterEnum.Stop });
+        _systems.AddChild(new Label { Name = name+"Level", CustomMinimumSize = new(210,0), TooltipText = tip, MouseFilter = MouseFilterEnum.Stop });
         _systems.AddChild(new Label { Text = effect, SizeFlagsHorizontal = SizeFlags.ExpandFill, Modulate = new("bdd0e4"),
             TooltipText = tip, MouseFilter = MouseFilterEnum.Stop });
-        var button = new Button { Name = name, CustomMinimumSize = new(216,26), TooltipText = tip };
+        var button = new Button { Name = name, CustomMinimumSize = new(300,36), TooltipText = tip };
         _systems.AddChild(button);
         return button;
+    }
+
+    public void RefreshHints()
+    {
+        _deck.QueueRedraw();
+        var nav = GetNode<Control>($"{ContentRoot}/Navigation");
+        nav.GetNode<Button>("Gear").Text = $"Inventory [{_gameState.Settings.NameOf(10)}]";
+        nav.GetNode<Button>("Stats").Text = $"Stats [{_gameState.Settings.NameOf(11)}]";
     }
 
     private void PopulateSectors()
@@ -156,7 +166,7 @@ public partial class MissionTerminal : Control
             $"{(i < d.Sector || i == d.Sector && d.Objective == Campaign.Objectives ? "Clear" : i == d.Sector ? "Active" : "Locked")}  ·  {name}  /  {Campaign.Guardians[i]}  P{Campaign.BossPower[i]}"));
         string story = Campaign.Finished(d) ? "The colonies are free. Defeat stronger echoes of the Crown for prestige." : Campaign.Briefings[d.Sector];
         dialog.GetLabel().AddThemeConstantOverride("line_spacing",0);
-        dialog.GetLabel().AddThemeFontSizeOverride("font_size",11);
+        dialog.GetLabel().AddThemeFontSizeOverride("font_size",14);
         dialog.DialogText = $"{Campaign.Title(d)}    ·    {Campaign.Conditions[d.Sector]}\n{story}\n\n{sectors}\nBest clear: P{d.BestPowerCleared}  ·  {d.CompletedMissionCount} clears  ·  {d.FailedMissionCount} lost\nMedals: {string.Join(", ", d.Medals.DefaultIfEmpty("None"))}\nPrestige: win 1, 10 or 25 times, take no hull damage or win below 80% Power.";
         dialog.AddButton("New campaign",true,"restart");
         dialog.CustomAction += _ =>
@@ -175,7 +185,7 @@ public partial class MissionTerminal : Control
             confirm.GetCancelButton().GrabFocus();
         };
         dialog.VisibilityChanged += () => { if (!dialog.Visible) dialog.QueueFree(); };
-        dialog.PopupCentered(new Vector2I(540,280));
+        dialog.PopupCentered(new Vector2I(740,400));
     }
 
     private void Interact(ShipDeck.Station station)
@@ -221,7 +231,7 @@ public partial class MissionTerminal : Control
         help.Visible = !_travel.Visible;
         help.Text = upgrades ? "Hull and Ollie spend scrap first, then minerals. Refine minerals at Mining for plasma."
             : d.CompletedMissionCount == 0 && d.CampaignVersion > 0
-                ? "Space: jump    1 in air: Ice Lance    Shift: shield on grind    Extract at the gate to keep loot."
+                ? $"{EquipmentArt.Keys[0]}: jump    {EquipmentArt.Keys[2]} in air: Ice Lance    {EquipmentArt.Keys[1]}: shield on grind    Extract to keep loot."
                 : "Extract at the green gate to keep cargo. Side missions earn loot without advancing the campaign.";
         bool ready = !upgrades && _discoveryIds.Count > 0;
         root.GetNode<Control>("Browse").Visible = root.GetNode<Control>("Actions").Visible = ready;
@@ -234,17 +244,22 @@ public partial class MissionTerminal : Control
     {
         if (e is not InputEventKey { Pressed: true, Echo: false } key) return;
         if (!_panel.Visible && !_deck.Visible) return;
-        if (key.Keycode is Key.I or Key.C)
+        if (e.IsActionPressed("inventory") || e.IsActionPressed("stats"))
         {
             GetViewport().SetInputAsHandled();
-            OpenGear(key.Keycode == Key.C);
+            OpenGear(e.IsActionPressed("stats"));
         }
         else if (_panel.Visible && key.Keycode == Key.Escape)
         {
             GetViewport().SetInputAsHandled();
             ReturnToDeck();
         }
-        else if (_deck.Visible && key.Keycode == Key.E && _deck.Nearby is { } station)
+        else if (_deck.Visible && key.Keycode == Key.Escape)
+        {
+            GetViewport().SetInputAsHandled();
+            GameMenu.Pause(this);
+        }
+        else if (_deck.Visible && e.IsActionPressed("interact") && _deck.Nearby is { } station)
         {
             GetViewport().SetInputAsHandled();
             Interact(station);

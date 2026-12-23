@@ -379,7 +379,7 @@ public partial class PlayerController
     private void MoveEffect(string id, float p, bool held, float dt)
     {
         p = Mathf.Min(3, p);
-        float input = Input.GetAxis("ui_left", "ui_right");
+        float input = RideAxis();
         float rate = held ? dt : 1;
         float burst = p * (1 + Stats["forward_burst"]);
         void Ground(string key, float value)

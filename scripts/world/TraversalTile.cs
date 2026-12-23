@@ -10,13 +10,13 @@ public sealed record TraversalTile(string Name, FloorSegment[] Floor, Vector2 Pr
     public static readonly TraversalTile[] Crossings =
     [
         new("GapJump", [new(0,560,164,164),new(720,1280,164,164)],
-            new(640,108), [], [(320,960,128)], Hint: "Gap   •   Charge Space to jump or hold Shift to grind"),
+            new(640,108), [], [(320,960,128)], Hint: "Gap   •   Charge a jump or hold grind to catch the rail"),
         new("StepUp", [new(0,560,164,164),new(710,940,122,122),new(940,1120,122,164),new(1120,1280,164,164)],
-            new(636,42), [], [], Hint: "Raised ledge   •   Charge Space, release near the edge"),
+            new(636,42), [], [], Hint: "Raised ledge   •   Charge a jump, release near the edge"),
         new("IslandHop", [new(0,300,164,164),new(430,850,164,164),new(980,1280,164,164)],
             new(910,60), [], [], Hint: "Double gap   •   Land on the island, then jump again"),
         new("CableCrossing", [new(0,390,164,164),new(900,1280,164,164)],
-            new(645,108), [], [(250,1030,128)], Hint: "Long gap   •   Jump onto the rail + hold Shift"),
+            new(645,108), [], [(250,1030,128)], Hint: "Long gap   •   Jump onto the rail and hold grind"),
         new("DropGap", [new(0,530,164,164),new(720,920,238,238),new(920,1140,238,164),new(1140,1280,164,164)],
             new(630,74), [], [], Hint: "Drop gap   •   Release a full jump at the edge")
     ];

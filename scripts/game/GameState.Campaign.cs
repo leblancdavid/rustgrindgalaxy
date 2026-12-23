@@ -25,7 +25,12 @@ public partial class GameState
         var previous = Data;
         Data = FreshCampaign();
         SaveData();
-        if (SaveError.Length == 0) return true;
+        if (SaveError.Length == 0)
+        {
+            GearFound = 0;
+            LastMissionResult = null;
+            return true;
+        }
         Data = previous;
         return false;
     }

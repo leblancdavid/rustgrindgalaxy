@@ -31,7 +31,8 @@ public partial class ModuleBar : Control
         if (p.Y >= 63) return "Ultimate charge • Land tricks, hit enemies or grind";
         int i = (int)(p.X - 66) / 70;
         if (_loadout == null || i >= 7 || EquipmentArt.Slot(_loadout, i) is not { } item) return "";
-        return $"{EquipmentArt.Keys[i]}   /   {item.ModuleType}\n{GearItem.Describe(item)}\n[I] Inventory";
+        var settings = GetNode<GameState>("/root/GameState").Settings;
+        return $"{EquipmentArt.Keys[i]}   /   {item.ModuleType}\n{GearItem.Describe(item)}\n[{settings.NameOf(10)}] Inventory";
     }
 
     public override void _Draw()

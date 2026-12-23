@@ -15,7 +15,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="Rust Grind Galaxy"
-run/main_scene="res://scenes/game/MissionTerminal.tscn"
+run/main_scene="res://scenes/ui/GameMenu.tscn"
 config/features=PackedStringArray("4.6", "C#", "Forward Plus")
 config/icon="res://icon.svg"
 
@@ -25,11 +25,13 @@ GameState="*res://scripts/game/GameState.cs"
 
 [display]
 
-window/size/viewport_width=640
-window/size/viewport_height=360
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/size/mode=3
 window/stretch/mode="canvas_items"
-window/stretch/scale_mode="integer"
-window/mode="fullscreen"
+window/stretch/aspect="keep"
+window/stretch/scale=2.0
+window/dpi/allow_hidpi=true
 
 [dotnet]
 
@@ -51,5 +53,5 @@ grind={
 
 [rendering]
 
-textures/canvas_textures/default_texture_filter=0
+anti_aliasing/quality/msaa_3d=2
 renderer/rendering_method.mobile="forward_plus"
