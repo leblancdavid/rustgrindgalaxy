@@ -16,10 +16,8 @@ public partial class CombatFeedback : Node2D
     private PlayerController _player;
     private readonly List<(Cue Cue, float Born)> _shots = new();
     private readonly List<(ulong Id, Vector2 Point, int Amount, int Left, int Max, Color Color, float Born, uint Sequence, Impact Style)> _hits = new();
-    private float _time, _captionUntil;
-    private Color _captionColor;
-    private string _caption;
-    private bool _miss;
+    private float _time;
+    private readonly List<(string Id, bool Ultimate, string Text, Color Color, float Until)> _captions = new();
     private static readonly Color Ink = new("13101f"), Hot = new("fff9ce");
 
     public void Initialize(Camera3D camera, PlayerController player)
@@ -52,20 +50,20 @@ public partial class CombatFeedback : Node2D
         {
             var active = SubmoduleCatalog.Active(cue.Id);
             cue = cue with { Tint = Tint(active.Mineral) };
-            if (!cue.Miss || _miss || _time > _captionUntil - .42f)
-            {
-                _miss = cue.Miss;
-                _caption = (cue.Ultimate ? "ULT  /  " : "") + active.Name + (cue.Miss ? "   ·   No target" : "");
-                _captionUntil = _time + .88f;
-                _captionColor = cue.Miss ? new Color("c1c6d2") : cue.Tint;
-            }
+            string text = (cue.Ultimate ? "ULT  /  " : "") + active.Name + (cue.Miss ? "   ·   No target" : "");
+            var caption = (cue.Id, cue.Ultimate, text, cue.Miss ? new Color("c1c6d2") : cue.Tint, _time + .88f);
+            int index = _captions.FindIndex(c => c.Id == cue.Id && c.Ultimate == cue.Ultimate);
+            if (index >= 0) _captions[index] = caption;
+            else _captions.Add(caption);
+            if (_captions.Count > 3) _captions.RemoveAt(0);
         }
         // Refresh tracking attacks instead of leaving a stack of cones behind the rider.
         if (cue.Follow || cue.Miss)
             for (int i = _shots.Count - 1; i >= 0; i--)
                 if (_shots[i].Cue.Id == cue.Id && _shots[i].Cue.Ultimate == cue.Ultimate &&
+                    _shots[i].Cue.Activation == cue.Activation &&
                     (_shots[i].Cue.Miss || !cue.Miss && _shots[i].Cue.Follow)) _shots.RemoveAt(i);
-        if (!cue.Miss || cue.Id == "flamethrower") _shots.Add((cue, _time));
+        _shots.Add((cue, _time));
     }
 
     private void OnDamage(EnemyBase enemy, Vector2 point, int amount, int left, int max, MineralType? mineral)
@@ -90,6 +88,8 @@ public partial class CombatFeedback : Node2D
     {
         if (!_player.CanProcess()) return;
         _time += (float)delta;
+        for (int i = _captions.Count - 1; i >= 0; i--)
+            if (_captions[i].Until <= _time) _captions.RemoveAt(i);
         for (int i = _shots.Count - 1; i >= 0; i--)
             if (_time - _shots[i].Born >= _shots[i].Cue.Lifetime) _shots.RemoveAt(i);
         for (int i = _hits.Count - 1; i >= 0; i--)
@@ -153,27 +153,21 @@ public partial class CombatFeedback : Node2D
     {
         _effects.ClearSurfaces();
         _building = false;
-        Vector2 rider = _player.GlobalPosition;
+        Vector2 rider = _player.RiderCenter;
         DrawBoardTrail();
         if (_player.DischargeReady && !_player.IsDead)
         {
-            var axis = Vector2.Right.Rotated(_player.Rotation);
-            var board = rider + axis.Orthogonal() * -12;
-            Lightning(board - axis * 19, board + axis * 19, .58f, Tint(MineralType.Solar), Hot);
+            for (int i = 0; i < 3; i++)
+            {
+                float angle = _time * 4 + i * Mathf.Tau / 3;
+                Lightning(rider + Vector2.FromAngle(angle) * 26, rider + Vector2.FromAngle(angle + 1) * 26,
+                    .54f, Tint(MineralType.Solar), Hot);
+            }
         }
         if (!_player.IsDead && (_player.Barrier > 0 || _player.TrickArmor > 0 || _player.Evading || _player.OverclockImmune))
-            foreach (int sign in new[] { -1, 1 })
-            {
-                var side = Vector2.Right * sign;
-                var edge = rider + side * 22;
-                var top = edge + Vector2.Up * 10;
-                var bottom = edge + Vector2.Down * 7;
-                Beam(edge-side*6+Vector2.Up*17,top,Colors.Cyan,2);
-                Beam(top,bottom,Colors.Cyan,2);
-                Beam(bottom,edge-side*6+Vector2.Down*14,Colors.Cyan,2);
-            }
+            Shield(rider, 25 + Mathf.Sin(_time * 6), Fade(Ion, .8f));
         foreach (var (cue, born) in _shots)
-            DrawCast(cue, (_time - born) / cue.Lifetime, rider);
+            if (!_player.IsDead || !cue.Follow) DrawCast(cue, (_time - born) / cue.Lifetime, rider);
 
         foreach (var hit in _hits)
             DrawImpact(hit.Point, hit.Style, hit.Born, hit.Left == 0);
@@ -198,11 +192,13 @@ public partial class CombatFeedback : Node2D
             pos.Y = Mathf.Max(16, pos.Y);
             Text($"−{hit.Amount}", pos, age < .1f ? 17 : 14, Fade(hit.Color.Lerp(Colors.White, .4f), alpha));
         }
-        if (_captionUntil > _time)
+        for (int i = 0; i < _captions.Count; i++)
         {
-            float alpha = Mathf.Min(1, (_captionUntil - _time) * 6);
-            DrawRect(new Rect2(13, 13, 3, 14), Fade(_captionColor, alpha));
-            Text(_caption, new Vector2(22, 25), 13, Fade(_captionColor.Lerp(Colors.White, .25f), alpha));
+            var caption = _captions[i];
+            float alpha = Mathf.Min(1, (caption.Until - _time) * 6);
+            int y = 65 + i * 19;
+            DrawRect(new Rect2(18, y, 3, 14), Fade(caption.Color, alpha));
+            Text(caption.Text, new Vector2(27, y + 12), 13, Fade(caption.Color.Lerp(Colors.White, .25f), alpha));
         }
     }
 
@@ -217,6 +213,16 @@ public partial class CombatFeedback : Node2D
         float alpha = Mathf.Min(1, (1 - t) * 2.6f);
         Color color = Fade(cue.Tint, alpha), core = Fade(Hot, alpha);
         float radius = cue.Radius;
+        if (cue.Activation)
+        {
+            DrawActivation(cue, rider, t, color);
+            return;
+        }
+        if (cue.Miss && cue.Id != "flamethrower")
+        {
+            ArcSegments(a, 18 + t * 13, 4, .5f, Fade(color, alpha * .6f), 2);
+            return;
+        }
         switch (cue.Id)
         {
             case "flamethrower":
@@ -304,14 +310,11 @@ public partial class CombatFeedback : Node2D
                 }
                 break;
             case "burst":
-                for (int i = -1; i <= 1; i += 2)
-                {
-                    var front = a + Vector2.Right * i * radius * Mathf.Sqrt(t);
-                    Spike(front, a, 5, color);
-                    Spike(front, front + new Vector2(i * 9, -18), 4, core);
-                }
+                ArcSegments(a, radius * Mathf.Sqrt(t), 8, .92f, color, 3);
+                Erupt(a, radius, t, color, false);
                 break;
             default:
+                ArcSegments(b, radius * Mathf.Sqrt(t), 8, .86f, color, 2);
                 Erupt(b, radius, t, color, cue.Id is "frost_nova" or "shatter");
                 break;
         }

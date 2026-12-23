@@ -19,7 +19,7 @@ public partial class PlayerController
 
     private void CryoArc()
     {
-        CombatPulse?.Invoke(GlobalPosition, 108, Colors.SkyBlue);
+        CombatPulse?.Invoke(RiderCenter, 108, Colors.SkyBlue);
         foreach (var node in GetTree().GetNodesInGroup("mobs"))
             if (node is EnemyBase target && target.AirTarget && GlobalPosition.DistanceTo(target.GlobalPosition) <= 108)
                 HitMob(target, Mathf.Max(1, 1.5f * Power(CryoRailArc)), MineralType.Azure);

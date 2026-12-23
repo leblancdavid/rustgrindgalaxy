@@ -5,16 +5,19 @@ using System.Linq;
 public partial class PlayerController
 {
     public readonly record struct AttackCue(string Id, Vector2 From, Vector2 To, float Radius,
-        float Lifetime, Color Tint, bool Ultimate, bool Follow, bool Miss);
+        float Lifetime, Color Tint, bool Ultimate, bool Follow, bool Miss, bool Activation);
     public event System.Action<AttackCue> AttackShown;
 
     // Raider origins sit at the floor. Aim at the center of the hurt area instead.
     private static Vector2 AimPoint(EnemyBase e) => e.GlobalPosition + (e is RaiderEnemy ? Vector2.Up * 16 : Vector2.Zero);
 
+    // Match the model's lift along the visual container's up axis, including flips.
+    internal Vector2 RiderCenter => _visual.GlobalPosition + Vector2.Up.Rotated(_visualContainer.GlobalRotation) * 5;
+
     private void ShowAttack(string id, Vector2 from, Vector2 to, float radius = 0, float life = .28f,
-        bool follow = false, bool miss = false, Color tint = default)
+        bool follow = false, bool miss = false, Color tint = default, bool activation = false)
     {
-        AttackShown?.Invoke(new(id, from, to, radius, life, tint, _castingUltimate, follow, miss));
+        AttackShown?.Invoke(new(id, from, to, radius, life, tint, _castingUltimate, follow, miss, activation));
     }
 
     private IEnumerable<EnemyBase> Nearby(float range, Vector2? origin = null)
@@ -111,7 +114,7 @@ public partial class PlayerController
         switch (a.Id)
         {
             case "blast_furnace": case "frost_nova": case "shatter": case "void_rupture" when !held:
-                ShowAttack(a.Id, GlobalPosition, GlobalPosition, radius, .43f);
+                ShowAttack(a.Id, RiderCenter, RiderCenter, radius, .43f);
                 foreach (var e in Nearby(radius))
                 {
                     if (a.Id == "shatter" && e.SlowRemaining <= 0) { e.Chill(2 * (1 + Stats["chill_duration"])); continue; }
@@ -125,12 +128,12 @@ public partial class PlayerController
                 foreach (var e in Nearby(30))
                     if (_affected.Add(e.GetInstanceId()))
                     {
-                        ShowAttack(a.Id, GlobalPosition, AimPoint(e), 32);
+                        ShowAttack(a.Id, RiderCenter, AimPoint(e), 32);
                         Hit(e, a.Id == "void_rupture" ? 2 - _life / _capacity : 1);
                     }
                 return;
             case "halo_blades" when held:
-                ShowAttack(a.Id, GlobalPosition, GlobalPosition, 46 * reach, .51f, follow: true);
+                ShowAttack(a.Id, RiderCenter, RiderCenter, 46 * reach, .51f, follow: true);
                 foreach (var e in Nearby(46 * reach)) Hit(e, .6f);
                 return;
             case "caustic_wake": case "gravity_well":
@@ -138,12 +141,12 @@ public partial class PlayerController
                 var center = well ? held ? GlobalPosition + Vector2.Right * GetVisualTravelDirection() * 45 : Aim()?.GlobalPosition : GlobalPosition;
                 if (center == null)
                 {
-                    ShowAttack(a.Id, GlobalPosition, GlobalPosition, miss: true);
+                    ShowAttack(a.Id, RiderCenter, RiderCenter, miss: true);
                     return;
                 }
                 float life = held ? .38f : well ? 1 : 2;
                 float zoneRadius = (well ? 72 : 34) * reach;
-                ShowAttack(a.Id, GlobalPosition, center.Value, zoneRadius, life);
+                ShowAttack(a.Id, RiderCenter, center.Value, zoneRadius, life);
                 _zones.Add(new Zone { Point = center.Value, Mineral = mineral, Strength = p * (held ? .55f : 1),
                     Radius = zoneRadius, Until = _clock + life, Next = _clock });
                 return;
@@ -156,7 +159,7 @@ public partial class PlayerController
         };
         if (target == null)
         {
-            ShowAttack(a.Id, GlobalPosition, GlobalPosition + Vector2.Right * GetVisualTravelDirection() * 43, miss: true);
+            ShowAttack(a.Id, RiderCenter, RiderCenter + Vector2.Right * GetVisualTravelDirection() * 43, miss: true);
             return;
         }
         Vector2 origin = target.GlobalPosition;
@@ -176,12 +179,12 @@ public partial class PlayerController
                     length = Mathf.Max(length, offset.Dot(direction));
                     Hit(e, held && a.Mode == DuringMode.Continuous ? .5f : a.Id == "flamethrower" ? .5f : 1);
                 }
-                ShowAttack(a.Id, GlobalPosition, GlobalPosition + direction * (length + (narrow ? 14 : 0)), life: .24f,
+                ShowAttack(a.Id, RiderCenter, GlobalPosition + direction * (length + (narrow ? 14 : 0)), life: .24f,
                     follow: held && a.Mode == DuringMode.Continuous);
                 break;
             case "cinder_mortar":
                 var impact = origin + target.Velocity.LimitLength(200) * .14f;
-                ShowAttack(a.Id, GlobalPosition, impact, radius * .65f, .42f);
+                ShowAttack(a.Id, RiderCenter, impact, radius * .65f, .42f);
                 foreach (var e in Nearby(radius * .65f, impact)) Hit(e);
                 break;
             case "acid_spit": case "spore_bloom":
@@ -191,11 +194,11 @@ public partial class PlayerController
                 }
                 target.AcidPower = .55f * p;
                 target.Corrode(9, 1f / 3);
-                ShowAttack(a.Id, GlobalPosition, AimPoint(target), life: .36f);
+                ShowAttack(a.Id, RiderCenter, AimPoint(target), life: .36f);
                 Hit(target, .5f);
                 break;
             case "chain_lightning":
-                ShowAttack(a.Id, GlobalPosition, AimPoint(target));
+                ShowAttack(a.Id, RiderCenter, AimPoint(target));
                 Hit(target);
                 foreach (var e in Nearby(105 * reach, origin).Where(e => e != target).Take(_castingUltimate ? 5 : held ? 1 : 2))
                 {
@@ -204,16 +207,16 @@ public partial class PlayerController
                 }
                 break;
             case "velocity_cannon":
-                ShowAttack(a.Id, GlobalPosition, AimPoint(target));
+                ShowAttack(a.Id, RiderCenter, AimPoint(target));
                 Hit(target, .6f + Mathf.Min(2, Velocity.Length() / MoveSpeed));
                 break;
             case "judgment_mark":
                 target.Marked = Mathf.Max(target.Marked, 3 * (1 + Stats["mark_duration"]));
                 target.Judgment = 3 * p;
-                ShowAttack(a.Id, GlobalPosition, AimPoint(target), life: .48f);
+                ShowAttack(a.Id, RiderCenter, AimPoint(target), life: .48f);
                 break;
             case "executioner":
-                ShowAttack(a.Id, GlobalPosition, AimPoint(target), life: .36f);
+                ShowAttack(a.Id, RiderCenter, AimPoint(target), life: .36f);
                 Hit(target, target.CurrentHealth < .3f * target.MaxHealth ? 2 : 1);
                 break;
         }
@@ -308,6 +311,7 @@ public partial class PlayerController
             float blocked = once || id is "ice_aegis" or "backdraft" ? damage :
                 Mathf.Min(damage, id == "capacitor_guard" ? damage * .25f * p : 2 * p);
             damage -= blocked;
+            if (blocked > 0) ShowAttack(id, RiderCenter, RiderCenter, life: .3f, follow: true, activation: true);
             if (id == "capacitor_guard")
             {
                 float gain = once ? blocked * .03f : Mathf.Min(.1f - owner.Earned, blocked * .03f);

@@ -13,7 +13,7 @@ public partial class PlayerController
         public readonly HashSet<ulong> Affected = new();
         public SubmoduleItem Item;
         public ModuleType Host;
-        public float Time, NextTick, Distance, Earned, Shield;
+        public float Time, NextTick, NextVisual, Distance, Earned, Shield;
         public Vector2 LastPoint;
         public void Stop()
         {
@@ -122,7 +122,7 @@ public partial class PlayerController
         Running.Host = type;
         Running.Item = Host(type)?.Trick?.Slots.GetValueOrDefault(TrickTrigger.During);
         Running.LastPoint = GlobalPosition;
-        Running.Time = Running.NextTick = Running.Distance = Running.Earned = 0;
+        Running.Time = Running.NextTick = Running.NextVisual = Running.Distance = Running.Earned = 0;
         RunChannel(0);
     }
 
@@ -195,7 +195,7 @@ public partial class PlayerController
             foreach (var enemy in Nearby(32))
             {
                 float p = Consume("discharge");
-                ShowAttack("static_discharge", GlobalPosition, AimPoint(enemy), 55);
+                ShowAttack("static_discharge", RiderCenter, AimPoint(enemy), 55);
                 foreach (var target in Nearby(55, enemy.GlobalPosition)) HitMob(target, 2 * p, MineralType.Solar);
                 break;
             }
@@ -353,7 +353,17 @@ public partial class PlayerController
         if (_castingUltimate && a.Role != SubmoduleRole.Offense && (!held || _ultimate.Time >= _nextFlare))
         {
             if (held) _nextFlare = _ultimate.Time + .32f;
-            UltimateFlare?.Invoke(GlobalPosition, a.Mineral, a.Role, held);
+            UltimateFlare?.Invoke(RiderCenter, a.Mineral, a.Role, held);
+        }
+        // Continuous slots run every physics tick. Give each channel its own visual cadence.
+        bool needsCue = a.Role != SubmoduleRole.Offense || a.Id == "static_discharge" || held && a.Id == "void_rupture";
+        if (needsCue && (!held || Running.Time >= Running.NextVisual) &&
+            !(a.Id == "repair_nanites" && !held && Cooldown(a.Id) > 0))
+        {
+            if (held) Running.NextVisual = Running.Time + .48f;
+            var center = RiderCenter;
+            ShowAttack(a.Id, center, center + Vector2.Right * GetVisualTravelDirection(),
+                life: .48f, follow: true, activation: true);
         }
         if (a.Role == SubmoduleRole.Offense) Attack(a, power, held);
         else if (a.Role == SubmoduleRole.Movement) MoveEffect(a.Id, power, held, dt);

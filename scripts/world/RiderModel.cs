@@ -119,7 +119,8 @@ internal sealed class RiderModel
     {
         var pose = _body.GlobalTransform;
         var carrier = new Basis(Vector3.Back,-_deck.GetParent<Node2D>().GlobalRotation);
-        _rider.Position = new Vector3(pose.Origin.X,-pose.Origin.Y,5) + carrier.Y*5;
+        var center = player.RiderCenter;
+        _rider.Position = new Vector3(center.X,-center.Y,5);
         _rider.Basis = new Basis(new(pose.X.X,-pose.X.Y,0),new(-pose.Y.X,pose.Y.Y,0),Vector3.Back);
         _rider.Visible = player.IsDead || player.InvulnerabilityTimeRemaining <= 0 || (int)(time*15)%2 == 0;
         float ease = 1-Mathf.Exp(-16*(float)_rider.GetProcessDeltaTime());

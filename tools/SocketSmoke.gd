@@ -64,6 +64,7 @@ func run():
 	assert(player.IsFlipping and player.ChannelPower > 0)
 	await frames(27)
 	assert(not player.IsFlipping)
+	await capture("trick-movement")
 	player.GravityScale = 1
 	player.position = Vector2(470, 80)
 	player.velocity = Vector2(180, 100)
@@ -156,6 +157,7 @@ func run():
 	assert(player.IsGrabbing and player.ActiveTrickKey == 3)
 	assert(player.Life == life and attacker.CurrentHealth == 9)
 	assert(fixtures.IndependentCooldowns(player))
+	await capture("trick-defense")
 	Input.action_release("trick_alt_flip")
 	attacker.queue_free()
 	await frames(12)
@@ -192,6 +194,8 @@ func run():
 			assert(player.IsFlipping and player.ChannelPower > 0)
 			if i == 36 or i == 48:
 				await capture("lightning" if i == 36 else "prism")
+			if i == 10:
+				await capture("trick-utility")
 			await frames(32)
 			assert(not player.IsFlipping and player.ChannelPower == 0)
 			mob.queue_free()

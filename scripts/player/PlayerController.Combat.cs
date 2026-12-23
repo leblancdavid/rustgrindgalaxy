@@ -95,7 +95,7 @@ public partial class PlayerController
     {
         if (damage <= 0) return;
         radius *= 1 + Stats["explosion_radius"];
-        ShowAttack("burst", GlobalPosition, GlobalPosition, radius, .33f, tint: tint);
+        ShowAttack("burst", RiderCenter, RiderCenter, radius, .33f, tint: tint);
         var mobs = GetTree().GetNodesInGroup("mobs");
         foreach (var node in mobs)
             if (node is EnemyBase enemy && GlobalPosition.DistanceSquaredTo(enemy.GlobalPosition) <= radius * radius)
@@ -145,7 +145,7 @@ public partial class PlayerController
     {
         if (power <= 0) return;
         var radius = (40 + power * 30) * (1 + Stats["break_radius"]);
-        CombatPulse?.Invoke(GlobalPosition, radius, Colors.Orange);
+        CombatPulse?.Invoke(RiderCenter, radius, Colors.Orange);
         foreach (var node in GetTree().GetNodesInGroup("breakables"))
         {
             if (node is not Node2D item || GlobalPosition.DistanceTo(item.GlobalPosition) > radius) continue;
