@@ -27,7 +27,6 @@ public sealed partial class PlaceholderModels
     };
 
     private Node3D _middle;
-    private readonly Dictionary<Color, StandardMaterial3D> _lamps = new();
     private readonly MultiMesh _motes = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
     private int _landscapeSeed;
     private Color _wash;
@@ -70,9 +69,7 @@ public sealed partial class PlaceholderModels
     {
         _middle.Position = new(focus.X * .44f, focus.Y, 0);
         MoveDepthLayers(focus, time, zone);
-        int phase = 0;
-        foreach (var lamp in _lamps.Values)
-            lamp.EmissionEnergyMultiplier = .7f + .42f * Mathf.Sin(time * 2.7f + phase++ * 2);
+        _lighting.UpdateFixtures(focus,time);
         // Wrap a camera-sized band. Keep particles behind actors and smaller than pickups.
         var drift = zone switch
         {
@@ -144,18 +141,7 @@ public sealed partial class PlaceholderModels
                 batch.Draw(pack.Scatter, foot, .82f, Ink, shade);
             }
         }
-        if (!tile.Downhill && !tile.Transition && tile.CrossingHint.Length == 0)
-        {
-            float x = rng.Next(100,1180);
-            var p = Anchor(x,-29);
-            bool tall = rng.Next(2) == 0;
-            float h = tall ? 78 : 26;
-            batch.Part(p+Vector3.Up*(h/2), new(4,h,5), shade);
-            batch.Part(p+Vector3.Up*h, new(tall ? 28 : 11,10,9),shade);
-            if (!_lamps.TryGetValue(trim, out var lamp))
-                _lamps[trim] = lamp = new StandardMaterial3D { AlbedoColor = trim, EmissionEnabled = true, Emission = trim };
-            Box(view,p+new Vector3(0,h,5),new(tall ? 23 : 6,5,2),trim).MaterialOverride = lamp;
-        }
+        PlaceLights(view,tile,batch);
         var name = tile.LeftGroundY > tile.RightGroundY ? "StairAscent" : "StairDescent";
         var dressing = batch.Attach(view,_box,stairs ? name : "DeckDressing");
         if (stairs) dressing.SetMeta("tile_index", (int)(tile.Position.X / MissionRoute.Width));

@@ -6,7 +6,7 @@ First playable art pass. The active 3D view builds these models from shared prim
 
 ## Biome packs
 
-The first four asset columns are the exact `Form` IDs in `scripts/world/EnvironmentModels.cs`. Together with the ten regional features below there are **33 silhouette designs**. Each row also uses both lamp designs, three column variants and all three breakables below. A pack defines the available pool; individual screens show a selection.
+The first four asset columns are the exact `Form` IDs in `scripts/world/EnvironmentModels.cs`. Together with the ten regional features below there are **33 silhouette designs**. Each row also uses regional lighting, three column variants and all three breakables below. A pack defines the available pool; individual screens show a selection.
 
 | Biome | Deck edge | Foreground scatter | Near | Middle landmark | Far skyline | Grind surfaces |
 |---|---|---|---|---|---|---|
@@ -52,7 +52,7 @@ The first four asset columns are the exact `Form` IDs in `scripts/world/Environm
 
 ## Placement and motion
 
-Units are mission pixels. The camera looks down 13°; positive Z is toward the viewer. Static decoration uses local `MultiMesh` batches with per-piece color. It has no collision. Crossings and transitions omit tall deck-side pieces, service ledges and lamps to protect sightlines. Long rolling descents skip piers, lamps and ledges. The foreground fringe stays at the lower screen edge.
+Units are mission pixels. The camera looks down 13°; positive Z is toward the viewer. Static decoration uses local `MultiMesh` batches with per-piece color. It has no collision. Crossings and transitions omit tall deck-side pieces, service ledges and standing lamps to protect sightlines. Long rolling descents skip piers, standing lamps and ledges. The foreground fringe stays at the lower screen edge.
 
 | Layer | Z | Placement and motion |
 |---|---:|---|
@@ -68,7 +68,38 @@ Units are mission pixels. The camera looks down 13°; positive Z is toward the v
 | High spans | −198 | Suspended scenery at 38% of travel |
 | Far | −220 to −600 | Existing skyline at 22% of travel; stars and biome silhouettes |
 
-Atmosphere: 42 small motes wrap behind actors. Snow falls, desert grit blows sideways, underwater particles rise, jungle/hill flecks drift down and other zones have slow rising dust. Emissive lamp faces pulse by biome. They do not cast local light.
+Atmosphere: 42 small motes wrap behind actors. Snow falls, desert grit blows sideways, underwater particles rise, jungle/hill flecks drift down and other zones have slow rising dust.
+
+## Mission lighting
+
+![Industrial streetlamp and cave crystals with local lights disabled and enabled](art/LightingComparison.jpg)
+
+The left column keeps the emissive lenses visible while disabling their light on surrounding surfaces. Both columns use the same planet lighting.
+
+`scripts/world/MissionLighting.cs` sets the sun angle and intensity variation from the destination seed. The planet theme tints the sun: icy blue for Frozen, peach for Derelict, amber for Industrial and warm white for Rocky. The direction stays constant across the route. The sky, ambient color and energy, and sun color and energy blend over transition tiles. Low Visibility retains 65% of ambient energy and 80% of sun energy. Lamp output stays unchanged.
+
+| Regions | Lighting direction |
+|---|---|
+| Industrial, Station, City | Amber work light, muted violet interiors, cool blue streets |
+| Jungle, Hills | Green canopy shade and brighter open daylight |
+| Desert, Mountain | Strong warm sun and blue-white reflected snow light |
+| Underwater, Caves | Dim cyan and violet fill with stronger contrast around local sources |
+| Ruins | Warm late sunlight with cooler shadows |
+
+`scripts/world/LightProps.cs` defines six fixtures. Range uses mission pixels. Energy is the base value before pulsing.
+
+| Fixture | Placement | Range | Energy |
+|---|---|---:|---:|
+| Streetlamp | Braced overhead work lamp, common across biomes | 169 | 8.5 |
+| Beacon | Short pulsing marker at the back of the deck | 90 | 4.5 |
+| DeckStrip | Front lip; only fixture on crossings, transitions and long descents | 98 | 4.6 |
+| Crystal | Cluster in caves and on mountains | 127 | 5.8 |
+| Bloom | Bioluminescent stalks in jungle and underwater | 132 | 6.2 |
+| Lantern | Enclosed stone lamp in ruins and desert | 135 | 6.7 |
+
+The generator tries four seeded locations per 1,280 px tile and skips gaps and steep grades. Eight reusable `OmniLight3D` nodes light nearby surfaces, fading out 500–680 px horizontally from camera focus. Only the sun casts shadows, so local light can pass through thin structures. Lenses share emissive materials and a mild glow pass. The ship screen keeps its own lighting.
+
+For the next pass, compare highlights on the white rider and gold rails before increasing glow. Try directional cones on streetlamps, then test a single nearby shadow-casting fixture against the frame budget. The `EnvironmentSmoke` comparison captures isolate local lighting changes.
 
 ## Ground faces and catwalks
 
@@ -92,7 +123,6 @@ Atmosphere: 42 small motes wrap behind actors. Snow falls, desert grit blows sid
 | ID or family | Visual and behavior |
 |---|---|
 | Service ledge | Short shelf and upright for foreground clusters. |
-| Low marker / tall lamp | 26 px post with small lens or 78 px post with horizontal light bar. |
 | `Crate` | Gold cross strap on biome-tinted casing. |
 | `Scrap` | Angled salvage pieces on a gold-striped tray. Decorative `Form.Scrap` lacks the gold stripe. |
 | `MineralPatch` | Three cyan crystals on a rock base. |

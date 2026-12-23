@@ -31,3 +31,15 @@ for i, sample in enumerate(["00-0", "00-2", "02-1", "07-3"]):
         deck = image.crop((0, int(.22 * h), w, int(.846 * h)))
         detail.paste(deck.resize((800, 282), Image.Resampling.LANCZOS), (i % 2 * 812, i // 2 * 294))
 detail.save(output.with_name("DeckDetails.jpg"), quality=94)
+
+lighting = Image.new("RGB", (1412, 590), "#111b2b")
+draw = ImageDraw.Draw(lighting)
+for column, title in enumerate(["PLANET LIGHT ONLY", "PLANET + LOCAL LIGHTS"]):
+    draw.text((column * 712 + 14, 10), title, font=font, fill="#ffc572")
+    for row, zone in enumerate(["00", "07"]):
+        label = f"environment-{zone}-0" if column else f"ambient-{zone}"
+        with Image.open(source / f"smoke-{label}.png") as image:
+            w, h = image.size
+            scene = image.crop((0, int(.16 * h), w, int(.83 * h)))
+            lighting.paste(scene.resize((700, 264), Image.Resampling.LANCZOS), (column * 712, 48 + row * 276))
+lighting.save(output.with_name("LightingComparison.jpg"), quality=95)

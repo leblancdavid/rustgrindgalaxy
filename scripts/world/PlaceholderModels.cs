@@ -11,14 +11,11 @@ public sealed partial class PlaceholderModels
     private static readonly Color Steel = new("465876"), Ink = new("172337"), Ice = new("edf8ff"),
         Cyan = new("33eeff"), Gold = new("ffb43c"), Red = new("ff4356"), Green = new("52ff98");
     private LevelColorPalette _palette;
-    private Godot.Environment _environment = null!;
-    private static readonly Color[] Skies = MissionRoute.Regions.Select(r => new Color(r.Sky)).ToArray();
+    private MissionLighting _lighting = null!;
 
     public void UpdateSky(LevelTile tile, Biome previous, float fraction)
     {
-        var current = Skies[(int)tile.Zone];
-        _environment.BackgroundColor = tile.Transition
-            ? Skies[(int)previous].Lerp(current, Mathf.SmoothStep(0,1,fraction)) : current;
+        _lighting.SetRegion(previous,tile.Zone,tile.Transition ? Mathf.SmoothStep(0,1,fraction) : 1);
     }
 
     private StandardMaterial3D Paint(Color color)
@@ -263,22 +260,7 @@ public sealed partial class PlaceholderModels
     {
         BuildLandscape(view, mission.Route);
         _palette = LevelColorPalette.FromMinerals(mission.PrimaryMineral, mission.SecondaryMineral);
-        var low = mission.Modifiers.Contains(MissionModifierType.LowVisibility);
-        view.AddChild(new WorldEnvironment
-        {
-            Environment = _environment = new Godot.Environment
-            {
-                BackgroundMode = Godot.Environment.BGMode.Color,
-                BackgroundColor = Ink.Lerp(_palette.PrimaryDark, 0.5f),
-                AmbientLightSource = Godot.Environment.AmbientSource.Color,
-                AmbientLightColor = new Color("c4d7ff"), AmbientLightEnergy = low ? 0.44f : 0.75f
-            }
-        });
-        view.AddChild(new DirectionalLight3D
-        {
-            RotationDegrees = new(-48, -30, 0), LightEnergy = 1.35f, ShadowEnabled = true,
-            DirectionalShadowMaxDistance = 950, ShadowBias = 0.02f
-        });
+        _lighting = new MissionLighting(view,mission);
         using var rng = new RandomNumberGenerator { Seed = (ulong)mission.RunSeed };
         float span = mission.Route.Segments.Count * MissionRoute.Width * .22f;
         for (int i = 0; i < span/13; i++)

@@ -14,6 +14,12 @@ func run():
 	assert(tiles.size() == 40)
 	assert(current_scene.find_child("StairAscent",true,false) != null)
 	assert(current_scene.find_child("StairDescent",true,false) != null)
+	var rig = current_scene.find_child("MissionLighting",true,false)
+	var lights = rig.find_children("*","OmniLight3D",false,false)
+	assert(lights.size() == 8)
+	var sun = rig.get_node("PlanetSun")
+	var sun_angle = sun.rotation
+	var energies = []
 	for layer in ["MiddleDistance","HighCrossings","NearRidge","ForegroundFringe","LocalTraffic","CatwalkColumns","FoundationRelief","PlatformLip","BayFrames"]:
 		assert(current_scene.find_child(layer,true,false) != null)
 	for zone in 10:
@@ -24,7 +30,17 @@ func run():
 			rider.velocity = Vector2.ZERO
 			await frames(12)
 			assert(current_scene.SegmentIndex == zone*4+offset)
+			assert(sun.shadow_enabled and sun.rotation == sun_angle)
+			assert(lights.any(func(l): return l.visible and l.light_energy > 0 and not l.shadow_enabled))
+			if offset == 0: energies.append(sun.light_energy)
+			if offset == 0 and zone in [0,7] and DisplayServer.get_name() != "headless":
+				paused = true
+				for light in lights: light.light_cull_mask = 0
+				await capture("ambient-%02d" % zone)
+				for light in lights: light.light_cull_mask = 0xfffff
 			await capture("environment-%02d-%d" % [zone,offset])
+			paused = false
+	assert(energies[4] > energies[7]) # Desert versus caves on the same planet.
 	for direction in ["StairDescent","StairAscent"]:
 		var index = current_scene.find_child(direction,true,false).get_meta("tile_index")
 		var tile = tiles[index]
