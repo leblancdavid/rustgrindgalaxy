@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 
 // Shared primitive meshes keep the blockout cheap and individually replaceable.
-public sealed class PlaceholderModels
+public sealed partial class PlaceholderModels
 {
     private readonly BoxMesh _box = new();
     private readonly Dictionary<Color, StandardMaterial3D> _materials = new();
@@ -145,8 +145,7 @@ public sealed class PlaceholderModels
                 break;
             case GrindRail rail:
                 root.Position = new(0, 0, -5);
-                Box(root, new(0, -3, 0), new(rail.Width, 6, 7), Steel);
-                Box(root, default, new(rail.Width, 2, 8), Gold);
+                BuildGrindSurface(root, rail);
                 if (rail.GetParent() is LevelTile tile)
                     for (float x = 24; x < rail.Width; x += 120)
                     {
@@ -179,10 +178,7 @@ public sealed class PlaceholderModels
                 Box(root, new(0, 18, 0), new(13, 4, 13), Cyan);
                 break;
             case LootProp loot:
-                var color = loot.Type == LootType.MineralPatch ? Cyan : Gold;
-                Box(root, default, new(30, 22, 16), Steel);
-                Box(root, default, new(6, 23, 17), color);
-                Box(root, default, new(31, 4, 18), color);
+                BuildBreakable(root, loot);
                 break;
             case MineralPickup or LootPickup:
                 var tint = source switch
@@ -205,6 +201,8 @@ public sealed class PlaceholderModels
 
     public void BuildDeck(Node3D view, LevelTile tile, Biome previous)
     {
+        bool stairs = DressDeck(view, tile);
+        BuildRim(view,tile,stairs,previous);
         var region = MissionRoute.Regions[(int)tile.Zone];
         var surface = new Color(region.Ground);
         var trim = new Color(region.Accent);
@@ -237,8 +235,8 @@ public sealed class PlaceholderModels
                 if (left.EndX >= right.StartX) continue;
                 float lip = tile.Position.X + left.EndX, y = -tile.Position.Y-left.EndY;
                 for (int j = 0; j < 5; j++)
-                    Box(view,new(lip-10-j*13,y-9,25),new(7,14,2),Gold,-.4f);
-                Box(view,new(tile.Position.X+right.StartX+22,-tile.Position.Y-right.StartY-6,25),
+                    Box(view,new(lip-10-j*13,y-9,38),new(7,14,2),Gold,-.4f);
+                Box(view,new(tile.Position.X+right.StartX+22,-tile.Position.Y-right.StartY-6,38),
                     new(44,8,2),Cyan);
             }
         }
@@ -249,9 +247,6 @@ public sealed class PlaceholderModels
             if (shape is CollisionShape2D { Shape: RectangleShape2D rect })
             {
                 Box(view, new(p.X, -p.Y, 0), new(rect.Size.X, rect.Size.Y, 44), surface, -shape.GlobalRotation);
-                Box(view, new(p.X, -p.Y, 22), new(rect.Size.X, 4, 1), Ink, -shape.GlobalRotation);
-                for (float x = 32; x < rect.Size.X; x += 96)
-                    Box(view, new(p.X - rect.Size.X / 2 + x, -p.Y, 23), new(16, 2, 2), trim);
             }
             else if (shape is CollisionPolygon2D polygon)
             {
@@ -262,17 +257,11 @@ public sealed class PlaceholderModels
                 });
             }
         }
-        foreach (var seg in tile.FloorSegments)
-        {
-            var a = tile.Position + new Vector2(seg.StartX,seg.StartY);
-            var b = tile.Position + new Vector2(seg.EndX,seg.EndY);
-            var mid = (a+b)/2;
-            Box(view, new(mid.X,-mid.Y-1,23), new(a.DistanceTo(b),2,2), trim, -(b-a).Angle());
-        }
     }
 
     public void BuildSky(Node3D view, Node3D skyline, MissionRunData mission)
     {
+        BuildLandscape(view, mission.Route);
         _palette = LevelColorPalette.FromMinerals(mission.PrimaryMineral, mission.SecondaryMineral);
         var low = mission.Modifiers.Contains(MissionModifierType.LowVisibility);
         view.AddChild(new WorldEnvironment

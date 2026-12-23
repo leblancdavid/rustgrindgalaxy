@@ -1,0 +1,121 @@
+# Mission environment inventory
+
+First playable art pass. The active 3D view builds these models from shared primitives. The [2D prop catalog](PROP_CATALOG.md) covers the separate test scenes.
+
+![Ten biome samples: flat deck, shallow descent, steep descent and steep ascent](art/EnvironmentGallery.jpg)
+
+## Biome packs
+
+The first four asset columns are the exact `Form` IDs in `scripts/world/EnvironmentModels.cs`. Together with the ten regional features below there are **33 silhouette designs**. Each row also uses both lamp designs, three column variants and all three breakables below. A pack defines the available pool; individual screens show a selection.
+
+| Biome | Deck edge | Foreground scatter | Near | Middle landmark | Far skyline | Grind surfaces |
+|---|---|---|---|---|---|---|
+| Industrial | Vent | Scrap | Tank | Stack | Factory blocks, chimneys | Pipe / Girder |
+| Station | Pipes | Scrap | Antenna | Dish | Docking platforms | Cable / Pipe |
+| Jungle | Fern | Grass | Broadleaf | Mushroom | Layered canopy | Cable / Stone |
+| Hills | Grass | Rubble | Broadleaf | Cairn | Rounded ridges | Girder / Cable |
+| Desert | Rubble | Grass | Cactus | Spire | Dunes, mesas | Pipe / Stone |
+| Mountain | Shards | Rubble | Pine | Spire | Snowcaps | Cable / Girder |
+| Underwater | Coral | Shards | Kelp | Coral | Reef fans | Pipe / Neon |
+| Caves | Shards | Rubble | Mushroom | Spire | Hanging rock, crystal teeth | Stone / Neon |
+| Ruins | Rubble | Fern | Pillar | Arch | Capped columns | Stone / Girder |
+| City | Vent | Pipes | Billboard | Tower | Windowed high-rises | Neon / Cable |
+
+### Regional features and moving scenery
+
+`EnvironmentDepth.cs` places signature props on ridges, beside the track and in the foreground. High spans connect two supports along a sagging curve. Moving groups travel in both directions behind the rider, at three different heights and speeds. Flock wings change height, fish turn side to side, and ships bob in flight. These actors are decorative and have no hitboxes.
+
+| Biome | Signature `Form` | Overhead span | Moving groups |
+|---|---|---|---|
+| Industrial | Derrick with suspended cargo | Freight cable | Cargo tugs |
+| Station | Dock ring | Pendant lights | Shuttles |
+| Jungle | Palm | Vine canopy | Flocks |
+| Hills | Windmill | Hanging markers | Flocks |
+| Desert | Hoodoo | Hanging markers | Flocks |
+| Mountain | Snow-covered Fir | Gondola cable | Flocks |
+| Underwater | Reef Tubes | Trailing fronds | Fish schools |
+| Caves | Geode fan | Hanging crystal tips | Winged swarms |
+| Ruins | Inlaid Obelisk | Pendant chain | Flocks |
+| City | Hotel with lit windows | Cable cars | Express shuttles |
+
+### Planet identity
+
+`MissionRoute.Geography` selects one to three regions per planet. `LandscapeSeed` comes from the discovery seed. It controls a hue mixed into the destination theme, landmark spacing, deck dressing, stairs and rail choice by tile index. The run seed can change terrain, encounters and the far skyline on return trips. Individual discoveries share the biome library.
+
+| Destination | Theme tint | Possible itineraries (routes may end early) |
+|---|---|---|
+| Industrial planet | Steel | City → Industrial → Desert; Industrial → City → Hills |
+| Rocky planet | Sand | Hills → Jungle → Ruins; Desert → Ruins → Caves; Jungle → Caves → Underwater; Caves → Mountain → Hills |
+| Frozen planet | Ice | Mountain → Caves → Underwater; Mountain → Hills → Jungle |
+| Derelict planet | Oxide | Ruins → Jungle → Caves; Underwater → Caves → Ruins |
+| Abandoned ship or station | Discovery theme | Station → Industrial or reverse |
+
+## Placement and motion
+
+Units are mission pixels. The camera looks down 13°; positive Z is toward the viewer. Static decoration uses local `MultiMesh` batches with per-piece color. It has no collision. Crossings and transitions omit tall deck-side pieces, service ledges and lamps to protect sightlines. Long rolling descents skip piers, lamps and ledges. The foreground fringe stays at the lower screen edge.
+
+| Layer | Z | Placement and motion |
+|---|---:|---|
+| Foreground fringe | +119 | Dark clusters pass at 132% of horizontal travel |
+| Foreground | +89 | Enlarged scatter on dark service ledges below the deck; skips steep grades |
+| Foreground ground | +24 | Small edge silhouettes sunk into the front lip |
+| Deck | 0 | Collision-backed catwalks, rail mounts, pads, hazards and loot |
+| Rear edge | −24 to −29 | Edge/scatter clusters at 54–115 px intervals, occasional light posts |
+| Near | −76 | Larger rooted props following ground height; world locked |
+| Moving groups | −94 | Independent movement with 29%, 37% and 45% camera travel |
+| Ridge | −112 | Nine terraced clusters per tile at 79% of travel |
+| Middle | −150 | Landmarks and near forms at 56% of horizontal travel, camera-relative elevation |
+| High spans | −198 | Suspended scenery at 38% of travel |
+| Far | −220 to −600 | Existing skyline at 22% of travel; stars and biome silhouettes |
+
+Atmosphere: 42 small motes wrap behind actors. Snow falls, desert grit blows sideways, underwater particles rise, jungle/hill flecks drift down and other zones have slow rising dust. Emissive lamp faces pulse by biome. They do not cast local light.
+
+## Ground faces and catwalks
+
+![Catwalk rim, industrial bracing and extractor, jungle rock and cave stairs](art/DeckDetails.jpg)
+
+`scripts/world/DeckFoundations.cs` samples slab boundaries and places the supports and machinery. `DeckRelief.cs` builds shaded triangle meshes for the deck perimeter, rock faces, pipes and fan housings. These details have no hitboxes or rewards. The long downhill runs follow their sampled curve and have solid ground instead of columns.
+
+| Location | Detail inventory |
+|---|---|
+| Industrial, Station, City | `BayFrames` uprights, socketed braces, lower beams and hooded intakes. `FoundationRelief` round pipes with collars and deep extractor housings with eight fixed blades on larger bays. |
+| Jungle, Hills | Faceted rock with green upper ledges |
+| Mountain, Underwater, Caves | Fractured stone with projecting faces, irregular joints and deep bevels; mountain courses are tallest |
+| Desert | Shallow sandstone courses |
+| Ruins | Regular cut blocks with narrow chamfered joints |
+| Deck edge | `PlatformLip` wraps the 44 px deck with a raised rear edge, chamfered front overhang extending 11 px beyond the slab, accent stripe, recessed web and lower flange. Each stair tread has its own lip. |
+| Deck hardware | `DeckHardware` panel seams, grip grooves, projecting clamps and square fasteners. Gap markers sit forward of the clamps. |
+| Support columns | Solid fluted pier, open lattice truss or central pipe. Shared caps follow the slab underside, with knee braces, collar bands and colored fasteners. Short upper-platform legs stop on the lower deck. |
+
+## Shared structures and interactions
+
+| ID or family | Visual and behavior |
+|---|---|
+| Service ledge | Short shelf and upright for foreground clusters. |
+| Low marker / tall lamp | 26 px post with small lens or 78 px post with horizontal light bar. |
+| `Crate` | Gold cross strap on biome-tinted casing. |
+| `Scrap` | Angled salvage pieces on a gold-striped tray. Decorative `Form.Scrap` lacks the gold stripe. |
+| `MineralPatch` | Three cyan crystals on a rock base. |
+| `Girder` / `Pipe` | Flanged beam / conduit with repeating collars. |
+| `Cable` / `Stone` / `Neon` | Twin strands / jointed parapet / illuminated channel. |
+| `SteepRampDesc45` | Existing 1,280 px catwalk: 300 px total drop, eased shoulders, central 256 px run and 256.32 px fall (~45°). Eligible outside the opening mission when accumulated elevation is ≤ 0. |
+| `SteepRampAsc45` | Mirrored 300 px climb; eligible outside the opening mission when accumulated elevation is ≥ 0. |
+| Stair treatment | Roughly one in three eligible steep sections gets 16 visible treads, 16 px each. Continuous collision and rail miters keep the ride smooth. |
+| Existing interaction markers | Boost, launch and grind pads; shock spikes; respawn beacon; extraction gate; crossing markers. |
+
+`LootProp` owns breakage, collection and rewards. The 3D view hides the model on shatter. All five grind shapes use actual `GrindRail` nodes, a continuous gold contact strip and the existing snap, support and chain rules. Visual variants share handling. Ordinary scenery cannot be broken or ground on.
+
+## Verification and replacement
+
+Run from the project root with Godot 4.6.3 .NET. Run smoke scripts sequentially because they share a test save.
+
+```sh
+dotnet build
+godot --headless --script res://tools/RouteSmoke.gd -- --mission-smoke
+godot --windowed --script res://tools/EnvironmentSmoke.gd -- --mission-smoke
+python tools/EnvironmentGallery.py
+```
+
+`RouteSmoke` checks 1,000 routes, deck seams, rail links and mission scenarios. `EnvironmentSmoke` builds a synthetic 40-tile gallery with flat, shallow, descending and ascending samples per biome. It checks both stair treatments, rider location and continuous floor contact through a descent and climb. The windowed run saves `user://smoke-environment-00-0.png` through `09-3.png`. The gallery script uses Pillow and the Windows Godot save path. Neighboring landmarks can appear at biome boundaries.
+
+Replace silhouettes in `Scenery.Draw` using the same bottom pivot and nominal 100-unit height. Keep gameplay shapes in `BuildGrindSurface` and `BuildBreakable` aligned with their 2D owners. Far silhouettes and collision-backed deck rendering live in `PlaceholderModels.cs`; `MissionView3D.cs` updates parallax and motion.

@@ -59,7 +59,7 @@ public partial class RouteFixtures : Node
             if (changes != route.Zones.Length-1) return false;
         }
         GD.Print($"1000 routes: {zones.Count} biomes, {kinds.Count} segment designs");
-        return zones.Count == 10 && kinds.Count == 55;
+        return zones.Count == 10 && kinds.Count == 57 && kinds.Contains("SteepRampDesc45") && kinds.Contains("SteepRampAsc45");
     }
 
     public Vector2[] Gaps(World world) => world.ActiveLevel.TileGenerator.ActiveTiles
@@ -86,6 +86,23 @@ public partial class RouteFixtures : Node
             return true;
         }
         return false;
+    }
+
+    public bool PrepareGallery(GameState state)
+    {
+        if (!OS.GetCmdlineUserArgs().Contains("--mission-smoke")) return false;
+        var d = state.GenerateDiscovery(ProbeTier.Basic);
+        d.Seed = 57;
+        d.EnvironmentTheme = EnvironmentTheme.Rocky;
+        if (!state.PrepareMission(d.Id)) return false;
+        var mission = state.ActiveMission;
+        mission.RunSeed = 42;
+        mission.Route = new MissionRoute(d,42);
+        mission.Route.Segments.Clear();
+        foreach (var zone in Enum.GetValues<Biome>())
+            foreach (var kind in new[] { "FlatRun", "RampSectionDesc", "SteepRampDesc45", "SteepRampAsc45" })
+                mission.Route.Segments.Add(new(zone,kind,LevelTile.GetDefaultFloorSegments(kind),false));
+        return true;
     }
 
     public Vector2 RailSeam(World world) => world.ActiveLevel.TileGenerator.ActiveTiles

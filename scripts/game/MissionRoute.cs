@@ -29,6 +29,8 @@ public sealed class MissionRoute
         TraversalTile? Traversal = null, bool Downhill = false);
     public readonly List<Segment> Segments = new();
     public readonly Biome[] Zones;
+    public readonly int LandscapeSeed;
+    public readonly EnvironmentTheme Theme;
     public string Itinerary => Describe(Zones);
     public static string Preview(DiscoveryRecord destination) => Describe(Geography(destination));
     private static string Describe(Biome[] zones) => string.Join(" → ", zones.Select(z => Regions[(int)z].Name));
@@ -85,6 +87,8 @@ public sealed class MissionRoute
     public MissionRoute(DiscoveryRecord destination, long seed, bool opening = false)
     {
         Zones = Geography(destination);
+        LandscapeSeed = (int)(destination.Seed ^ (destination.Seed >> 32));
+        Theme = destination.EnvironmentTheme;
         var rng = new Random((int)(seed ^ (seed >> 32)));
         int count = opening ? 12 : Length(destination.DifficultyTier);
         int elevation = 0, lastGap = -6, nextGap = rng.Next(5,9);
@@ -146,6 +150,8 @@ public sealed class MissionRoute
                 var choices = new List<string> { "HalfPipe", "MultiLevel", "GentleRise", "GentleRiseDesc",
                     "RampSection", "RampSectionDesc", "MidRise", "MidRiseDesc",
                     region.Feature+" ridge", region.Feature+" return", region.Feature+" basin" };
+                if (!opening && elevation <= 0) choices.Add("SteepRampDesc45");
+                if (!opening && elevation >= 0) choices.Add("SteepRampAsc45");
                 choices.RemoveAll(name => recent.Contains(name) ||
                     elevation > 180 && name.EndsWith("Desc") ||
                     elevation < -180 && (name.EndsWith("Rise") || name == "RampSection"));

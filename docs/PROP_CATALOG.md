@@ -1,6 +1,7 @@
 # Prop Catalog
 
-All props currently defined in the project, grouped by category. Intended as a reference for generating real pixel art later.
+For the playable 3D missions, see the [environment inventory and screenshot gallery](ENVIRONMENT_INVENTORY.md).
+This catalog covers the 2D test scenes and references for future pixel art.
 
 Size notation: `width × height` in pixels. Weight controls spawn probability relative to other props in the same palette.
 

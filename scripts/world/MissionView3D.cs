@@ -246,6 +246,7 @@ public partial class MissionView3D : Node3D
         _skyline.Position = new Vector3(_focus.X * 0.78f, _focus.Y, 0);
         var tiles = _world.ActiveLevel.TileGenerator.ActiveTiles;
         int segment = _world.SegmentIndex;
+        _models.UpdateLandscape(_focus, _time, tiles[segment].Zone);
         _models.UpdateSky(tiles[segment], tiles[Mathf.Max(0,segment-1)].Zone,
             (player.Position.X - tiles[segment].Position.X) / MissionRoute.Width);
 
