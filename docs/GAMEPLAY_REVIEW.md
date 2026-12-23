@@ -28,6 +28,8 @@ The seventh slot holds the equipped Ultimate. A clean landing earns 15% for one 
 
 **Character stats:** Overview shows equipment power and execution times after tuning and trick speed, plus the unconditional damage bonus by mineral. Grab times exclude the hold. Offense, Defense, Movement and Utility show all 72 possible passives with equipped sources first. Scroll to see the rest. The Defense tab combines the appropriate passive reductions for contact and projectile hits. Properties lists original module rolls and, mid-mission, current channels, timers, stored gains and cooldowns.
 
+Open **Inventory (I) → Materials** to compare carried cargo with ship storage and check [material uses](CAMPAIGN_LOOP.md#materials-and-spending). Press **Esc** to return to gear. After extraction, compare each material's carried count, reward and drill output against the gain and new storage balance.
+
 | Starter | Attack | Protection | Movement |
 | --- | --- | --- | --- |
 | Impact Ollie | Clean floor landing bursts within 56 px | 0.25s after landing | +22 px/s directional takeoff |
@@ -40,9 +42,11 @@ The seventh slot holds the equipped Ultimate. A clean landing earns 15% for one 
 
 A failed landing cancels pending landing effects and unfinished tricks. Catching a rail consumes the pending ollie. For a quick combo, fully charge Space, release, press 1 and tap 2 during the flip. Leave time for the grab to finish before touchdown.
 
-Defeating a machine drops one magnetic scrap pickup. The first kill each mission also awards a module directly; subsequent kills have a 35% chance. Open **Inventory** at the terminal. The left column shows equipped gear. The grid includes all modules with their bound keys, three mineral sockets in trigger order and loose crystals. Hover to inspect, select to keep the details open and scroll to compare with the item being replaced. Swaps apply to the next launch.
+Collect magnetic scrap from defeated machines. Extract to bank [campaign gear, loose parts and tuners](CAMPAIGN_LOOP.md#materials-and-spending). Open **Inventory** on the ship. Drag gear from the grid onto a highlighted slot around the rider. Flip and Grab fit keys 1–4; Jump, Grind and Ultimate have dedicated slots. Replacing a binding keeps the old module in inventory. During a mission, the loadout is read-only.
 
-See [Trick modules](TRICK_SUBMODULES.md#playing-and-balancing-the-first-build) for timing, drop rates, scaling and caps. Select a flip or grab, choose a key and press **Equip**. Select **Workshop** to inspect a trick, then unlock modifications after one clear. Extract an item to keep its upgrades, or salvage it for scrap. Choose an empty trigger and a loose item to install. The Ultimate slot accepts only Ultimate tricks and amplifies the installed submodules.
+The grid holds spare modules and loose parts. Drag an equipped flip or grab to another numbered slot to bind it to both keys. It returns to the grid when its last binding is replaced. Three pips show Start, During and Complete sockets in order. Hover for details or select to pin and scroll. **▶ Active** shows what triggers, **◆ Passive** lists stat changes and **◇** marks empty sockets. The HUD shows up to three live effects or cooldowns; see **Stats → Properties** for the complete list.
+
+For keyboard controls, select a flip or grab, choose a key and press **Equip**. **Augment** opens the selected trick at the Augments station. After one clear, unlock modifications, refining and crafting. Extract a part to keep its upgrades or salvage it for scrap. Drag a loose crystal onto an equipped trick to preview an empty trigger, or select the trigger and part at Augments. **Install** spends one installer. Craft tools at the Foundry. See [Trick modules](TRICK_SUBMODULES.md#playing-and-balancing-the-first-build) for timing, scaling and caps.
 
 The [original properties](MODULE_PROPERTY_POOLS.md) remain available on Ollie and previously rolled items:
 

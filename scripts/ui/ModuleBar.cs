@@ -28,9 +28,10 @@ public partial class ModuleBar : Control
     public override string _GetTooltip(Vector2 p)
     {
         if (p.X < 66) return "Hull health";
-        if (p.Y >= 63) return "Ultimate charge • Land tricks, hit enemies or grind";
+        if (p.Y >= 63) return _loadout?.Ultimate == null ? "Ultimate offline" : $"Ultimate   {_charge:0%}   /   Land tricks, hit enemies or grind";
         int i = (int)(p.X - 66) / 70;
-        if (_loadout == null || i >= 7 || EquipmentArt.Slot(_loadout, i) is not { } item) return "";
+        if (_loadout == null || i >= 7) return "";
+        if (EquipmentArt.Slot(_loadout,i) is not { } item) return i == 6 ? "Ultimate offline" : "Empty trick slot";
         var settings = GetNode<GameState>("/root/GameState").Settings;
         return $"{EquipmentArt.Keys[i]}   /   {item.ModuleType}\n{GearItem.Describe(item)}\n[{settings.NameOf(10)}] Inventory";
     }
@@ -44,18 +45,21 @@ public partial class ModuleBar : Control
         for (int i = 0; i < 7; i++)
         {
             var item = EquipmentArt.Slot(_loadout, i);
-            var color = EquipmentArt.Accent(item?.ModuleType ?? ModuleType.Ultimate);
+            var color = item == null ? new Color("73879c") : EquipmentArt.Accent(item.ModuleType);
             bool lit = (_active & (1 << i)) != 0 || i == 6 && _charge >= 1;
             int x = 67 + 70 * i;
             var rect = new Rect2(x, 7, 68, 55);
             DrawRect(rect, Ink.Lerp(color, lit ? .46f : .12f));
             DrawRect(rect, lit ? Colors.White : color.Darkened(.42f), false, lit ? 2 : 1);
-            if (item != null) EquipmentArt.Glyph(this, new(x + 34, 32), item, .87f, lit);
+            if (item != null) EquipmentArt.Glyph(this, new(x + 34, 34), item, 1.05f, lit);
+            else DrawString(ThemeDB.FallbackFont,new(x+1,42),"+",HorizontalAlignment.Center,66,18,color);
             void Caption(string text, int y, Color tint, int size) =>
                 DrawString(ThemeDB.FallbackFont, new(x+1,y), text, HorizontalAlignment.Center, 66, size, tint);
             Caption(EquipmentArt.Keys[i] + (item?.ModuleType == ModuleType.Grab ? "  HOLD" : ""), 19, color, 10);
-            Caption(i == 0 ? "Jump" : i == 1 ? "Grind" : item == null ? (i == 6 ? "Offline" : "Empty") : EquipmentArt.Name(item), 57, Colors.White, 10);
+            if (item?.Trick != null) EquipmentArt.Sockets(this,item.Trick,new(x+34,55));
+            else Caption(item != null ? "Jump" : i == 6 ? "Offline" : "Empty", 57, color, 10);
         }
+        if (_loadout.Ultimate == null) return;
         DrawRect(new Rect2(67,65,488,5), new Color("423443"));
         DrawRect(new Rect2(67,65,488 * _charge,5), (_active & 64) != 0 ? Colors.Cyan : Gold);
     }

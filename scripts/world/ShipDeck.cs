@@ -5,7 +5,8 @@ public partial class ShipDeck : Node2D
 {
     public enum Station { Mining, Workshop, Bridge, Upgrades, Hangar }
     private static readonly string[] Lights = { "52ff98", "ffb43c", "33eeff", "d4a2ff", "ffdb71" };
-    private static readonly string[] Actions = { "Refine minerals", "Manage equipment", "Explore and launch missions", "Upgrade robot and ship", "Manage expeditions" };
+    private static readonly string[] Names = { "Foundry", "Augments", "Bridge", "Systems", "Hangar" };
+    private static readonly string[] Actions = { "Refine & craft", "Sockets & tuning", "Discover & launch", "Permanent upgrades", "Ship & drill expeditions" };
     private readonly PlaceholderModels _models = new();
     private readonly Node3D _scene = new() { Name = "ShipInterior" };
     private readonly Node3D[] _lights = new Node3D[5];
@@ -142,7 +143,7 @@ public partial class ShipDeck : Node2D
         Box(x-36,-258,-9,17,2,5,tint);
         Box(x+38,-258,-9,9,2,5,tint);
         _lights[i] = Box(x,-280,43,96,4,5,tint);
-        _scene.AddChild(new Label3D { Text = ((Station)i).ToString().ToUpperInvariant(), PixelSize = .18f,
+        _scene.AddChild(new Label3D { Text = Names[i].ToUpperInvariant(), PixelSize = .18f,
             FontSize = 64, Position = new(x,-202,-16), Modulate = new Color(tint), OutlineSize = 16 });
         var machine = _machines[i] = new Node3D { Position = i == 2 ? new(x+20,-231,-13) : new(x,-236,-13) };
         _scene.AddChild(machine);
@@ -230,7 +231,7 @@ public partial class ShipDeck : Node2D
         Label(164,17,296,_title,"ffdb91");
         Label(460,17,180,_stock,"cedeec");
         string K(int i) => _state.Settings.NameOf(i);
-        Label(0,327,640,Nearby is Station s ? $"[{K(9)}]  {s}   /   {Actions[(int)s]}" : "Ride up to a station to use it","ffda92",14);
-        Label(0,348,640,$"{K(0)} / {K(1)}  Ride     {K(2)}  Jump     {K(3)}  Grind     {K(10)}  Inventory     {K(11)}  Stats     Esc  Menu","adc2db");
+        Label(0,328,640,Nearby is Station s ? $"[{K(9)}]   {Names[(int)s]}    /    {Actions[(int)s]}" : "Approach a station","ffda92",11);
+        Label(0,348,640,$"{K(0)} / {K(1)}  Ride      {K(10)}  Inventory      {K(11)}  Stats      Esc  Menu","adc2db",9);
     }
 }

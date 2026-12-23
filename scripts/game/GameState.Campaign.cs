@@ -109,13 +109,15 @@ public partial class GameState
 
     private void SettleContract(MissionRunData run, MissionResultData result)
     {
+        result.CarriedTuners = run.Tuners;
         while (run.GearRolled < run.GearBudget) RollCargo(run,true);
         Data.Inventory.AddRange(run.Cargo);
         Data.Loose.AddRange(run.Parts);
         Data.Tuners += run.Tuners;
         GearFound = run.GearRolled;
-        result.Loot = string.Join(", ",run.Cargo.Select(g => g.Name).Concat(run.Parts.Select(p => p.Active.Name)));
-        if (run.Tuners > 0) result.Loot += $" + {run.Tuners} tuner";
+        result.Gear = run.Cargo.ToArray();
+        result.Parts = run.Parts.ToArray();
+        result.RewardTuners = run.Tuners - result.CarriedTuners;
         var site = GetDiscovery(run.DiscoveryId)!;
         site.Clears++;
         Data.BestPowerCleared = Math.Max(Data.BestPowerCleared,run.Power);
@@ -123,7 +125,8 @@ public partial class GameState
         {
             Data.RecoveredMinerals[mine.SecondaryMineral.ToString()] += Data.Drills;
             Data.DrillTrips--;
-            result.Loot += $" · Drill +{Data.Drills} {mine.SecondaryMineral}";
+            result.DrillMineral = mine.SecondaryMineral;
+            result.DrillYield = Data.Drills;
         }
         void Medal(string name)
         {
@@ -172,7 +175,7 @@ public partial class GameState
         if (level < 0 || (system == "Core" ? level >= Data.Sector + 1 + Data.Prestige : level >= SystemLimit))
             return "System at capacity.";
         int cost = SystemCost(level);
-        if (Data.Plasma.Values.Sum() < cost) return "Refine minerals at Mining first.";
+        if (Data.Plasma.Values.Sum() < cost) return "Refine minerals at the Foundry first.";
         return SaveShipChange(() =>
         {
             foreach (var key in Data.Plasma.Keys.OrderByDescending(k => Data.Plasma[k]).ToArray())

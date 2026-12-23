@@ -7,7 +7,7 @@ public partial class GameMenu : CanvasLayer
 {
     private const string TitleScene = "res://scenes/ui/GameMenu.tscn";
     private const string ShipScene = "res://scenes/game/MissionTerminal.tscn";
-    private readonly VBoxContainer _page = new() { CustomMinimumSize = new(640,0) };
+    private readonly VBoxContainer _page = new() { CustomMinimumSize = new(520,0) };
     private GameState _state = null!;
     private GameSettings Settings => _state.Settings;
     private Label _message = null!;
@@ -31,11 +31,19 @@ public partial class GameMenu : CanvasLayer
         var shade = new ColorRect { Color = new Color(new Color("080f1c"), _pause ? .91f : 1f) };
         AddChild(shade);
         shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        var center = new CenterContainer { Theme = new Theme { DefaultFontSize = 16 } };
+        var center = new CenterContainer { Theme = GameUi.Create() };
         shade.AddChild(center);
         center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        center.AddChild(_page);
-        _page.AddThemeConstantOverride("separation",10);
+        var layout = new HBoxContainer();
+        center.AddChild(layout);
+        layout.AddThemeConstantOverride("separation",36);
+        var art = GameUi.Orbit(new Color("52d8f2"),442);
+        art.CustomMinimumSize = new(300,442);
+        layout.AddChild(art);
+        art.AddChild(new Label { Text = "RUST GRIND   /   GALAXY", Position = new(20,20), Modulate = new("ffd493") });
+        _page.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        layout.AddChild(_page);
+        _page.AddThemeConstantOverride("separation",7);
         Home();
     }
 
@@ -47,18 +55,19 @@ public partial class GameMenu : CanvasLayer
             node.QueueFree();
         }
         _back = back;
-        var heading = new Label { Text = title, HorizontalAlignment = HorizontalAlignment.Center, Modulate = new("65e5ff") };
-        heading.AddThemeFontSizeOverride("font_size",30);
+        var heading = new Label { Text = title, Modulate = new("86e7fa") };
+        heading.AddThemeFontSizeOverride("font_size",23);
         _page.AddChild(heading);
-        _message = new Label { Text = message, HorizontalAlignment = HorizontalAlignment.Center,
+        _message = new Label { Text = message,
             VerticalAlignment = VerticalAlignment.Center, Modulate = new("ffda96"),
-            CustomMinimumSize = new(0,48), AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            CustomMinimumSize = new(0,40), AutowrapMode = TextServer.AutowrapMode.WordSmart };
         _page.AddChild(_message);
     }
 
     private Button Add(string text, Action press, bool focus = false, Container? parent = null)
     {
-        var button = new Button { Text = text, CustomMinimumSize = new(0,38), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        var button = new Button { Text = text, CustomMinimumSize = new(0,34), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            Alignment = parent == null ? HorizontalAlignment.Left : HorizontalAlignment.Center };
         button.Pressed += press;
         (parent ?? _page).AddChild(button);
         if (focus) button.GrabFocus();
@@ -210,7 +219,7 @@ public partial class GameMenu : CanvasLayer
 
     private void Controls()
     {
-        Page("Keyboard controls","Choose an action, then press a key. Shared keys swap assignments.\nEsc cancels. Enter confirms menus. Tab moves focus.",Options);
+        Page("Controls","Select an action and press a key. Shared keys swap. Esc cancels.",Options);
         _draft = (Key[])Settings.Keys.Clone();
         var grid = new GridContainer { Columns = 2 };
         grid.AddThemeConstantOverride("h_separation",16);

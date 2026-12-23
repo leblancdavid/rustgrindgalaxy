@@ -6,7 +6,6 @@ using System.Linq;
 public partial class IndustryPanel : PanelContainer
 {
     private readonly VBoxContainer _rows = new();
-    private readonly Label _status = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart };
     private GameState _state = null!;
     private Action _close = null!;
     private bool _hangar;
@@ -17,7 +16,8 @@ public partial class IndustryPanel : PanelContainer
         _state = state;
         _close = close;
         _hangar = station == ShipDeck.Station.Hangar;
-        Size = new(780, _hangar ? 320 : 494);
+        Theme = GameUi.Create();
+        Size = new(900, 462);
         _rows.AddThemeConstantOverride("separation",10);
         SetAnchorsAndOffsetsPreset(LayoutPreset.Center, LayoutPresetMode.KeepSize);
         var margin = new MarginContainer();
@@ -33,73 +33,94 @@ public partial class IndustryPanel : PanelContainer
         foreach (Node child in _rows.GetChildren())
         {
             _rows.RemoveChild(child);
-            if (child != _status) child.QueueFree();
+            child.QueueFree();
         }
         var data = _state.Data;
         var top = new HBoxContainer();
         _rows.AddChild(top);
-        top.AddChild(new Label { Text = _hangar ? "Hangar" : "Mining", Modulate = new Color("63e6ff"),
+        top.AddChild(new Label { Text = _hangar ? "HANGAR   /   EXPEDITIONS" : "FOUNDRY   /   MATERIALS", Modulate = new Color("63e6ff"),
             SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        top.AddChild(new Label { Text = _hangar ? $"Ship level {data.MiningShipLevel}   ·   {_state.MiningYield} minerals per trip" :
+        top.AddChild(new Label { Text = _hangar ? $"{data.Scrap} scrap   ·   Mining ship Lv {data.MiningShipLevel}" :
             $"{data.Scrap} scrap   ·   {_state.GetTotalRecoveredMinerals()} raw   ·   {data.Plasma.Values.Sum()} plasma", Modulate = new Color("ffcf82") });
-        Button Add(string name, string text, bool enabled, Action action)
+        var columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        columns.AddThemeConstantOverride("separation",20);
+        _rows.AddChild(columns);
+        VBoxContainer Column(string title, int width)
+        {
+            var panel = new PanelContainer { CustomMinimumSize = new(width,0), SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            panel.AddThemeStyleboxOverride("panel",GameUi.Box("111f30","24374c",14));
+            columns.AddChild(panel);
+            var column = new VBoxContainer();
+            column.AddThemeConstantOverride("separation",10);
+            panel.AddChild(column);
+            column.AddChild(new Label { Text = title, Modulate = new("ffcf82") });
+            return column;
+        }
+        var main = Column(_hangar ? "Mining ship" : "Refine   /   1 raw → 1 plasma",_hangar ? 406 : 500);
+        var side = Column(_hangar ? "Drill" : "Craft tools",0);
+        Button Add(Container parent, string name, string text, bool enabled, Action action)
         {
             var button = new Button { Name = name, Text = text, Disabled = !enabled, CustomMinimumSize = new(0,36) };
             button.Pressed += action;
-            _rows.AddChild(button);
+            parent.AddChild(button);
             return button;
         }
         var names = _state.SiteLabels();
         if (_hangar)
         {
+            main.AddChild(GameUi.Orbit(new("52d8f2"),126));
+            side.AddChild(GameUi.Orbit(new("ffc163"),126));
             var site = _state.GetDiscovery(data.ExpeditionDestination);
             if (site != null)
             {
-                _rows.AddChild(new Label { Text = $"\n{(_state.ExpeditionReady ? "Docked" : "Mining")}   /   {names[site]}\nCargo   {data.ExpeditionYield} {site.PrimaryMineral}" });
-                Add("Collect", _state.ExpeditionReady ? $"Unload {data.ExpeditionYield} {site.PrimaryMineral}" : "Complete a mission to bring the ship back",
+                main.AddChild(new Label { Text = $"{(_state.ExpeditionReady ? "Docked" : "Mining")}   /   {names[site]}\nCargo   {data.ExpeditionYield} {site.PrimaryMineral}" });
+                Add(main,"Collect", _state.ExpeditionReady ? $"Unload {data.ExpeditionYield} {site.PrimaryMineral}" : "Returns after one clear",
                     _state.ExpeditionReady, () => Refresh(_state.CollectExpedition()));
             }
             else
             {
                 var sites = _state.GetDiscoveries();
-                _rows.AddChild(new Label { Text = sites.Count == 0 ? "\nNo mining sites yet. Launch a probe at the bridge."
-                    : "\nChoose a destination. The ship returns after one successful mission." });
+                main.AddChild(new Label { Text = sites.Count == 0 ? "Find sites at the Bridge."
+                    : "Primary mineral   ·   Returns after one clear" });
                 if (sites.Count > 0)
                 {
-                    var target = new OptionButton { Name = "Destination" };
+                    var target = new OptionButton { Name = "Destination", FitToLongestItem = false };
                     foreach (var d in sites) target.AddItem($"{names[d]}   ·   {_state.MiningYield} {d.PrimaryMineral}");
-                    _rows.AddChild(target);
-                    Add("Dispatch", "Dispatch mining ship · Free", true, () =>
+                    main.AddChild(target);
+                    Add(main,"Dispatch", "Dispatch   ·   Free", true, () =>
                         Refresh(_state.DispatchMiningShip(sites[target.Selected].Id)));
                 }
             }
+            var mines = data.Discoveries.Where(site => site.Clears > 0).ToArray();
+            if (data.DrillTrips > 0)
+                side.AddChild(new Label { Text = $"Online   /   {data.DrillTrips} clears left\n+{data.Drills} {_state.GetDiscovery(data.DrillSite)?.SecondaryMineral} per clear" });
+            else if (mines.Length > 0)
+            {
+                side.AddChild(new Label { Text = "Secondary mineral   ·   Automatic collection" });
+                var target = new OptionButton { Name = "Seam", FitToLongestItem = false };
+                foreach (var mine in mines) target.AddItem($"{names[mine]} · +{2+data.Sector} {mine.SecondaryMineral} × 5 clears");
+                target.Select(Math.Max(0,Array.FindIndex(mines,site => site.Id == _selectedSite)));
+                target.ItemSelected += _ => _selectedSite = mines[target.Selected].Id;
+                side.AddChild(target);
+                var deploy = new Button { Name = "Drill", Text = "Deploy drill · 4 scrap", Disabled = data.Scrap < 4,
+                    TooltipText = "Automatically collects secondary minerals for your next five successful missions." };
+                side.AddChild(deploy);
+                deploy.Pressed += () => Refresh(_state.DeployDrill(mines[target.Selected].Id));
+            }
+            else side.AddChild(new Label { Text = "Clear a site to deploy a drill." });
         }
         else
         {
-            var mines = data.Discoveries.Where(site => site.Clears > 0).ToArray();
-            if (data.DrillTrips > 0)
-                _rows.AddChild(new Label { Text = $"Drill online · {data.DrillTrips} clears left · +{data.Drills} {_state.GetDiscovery(data.DrillSite)?.SecondaryMineral} each" });
-            else if (mines.Length > 0)
-            {
-                var drill = new HBoxContainer();
-                _rows.AddChild(drill);
-                var target = new OptionButton { Name = "Seam", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-                foreach (var site in mines) target.AddItem($"{names[site]} · +{2+data.Sector} {site.SecondaryMineral} × 5 clears");
-                target.Select(Math.Max(0,Array.FindIndex(mines,site => site.Id == _selectedSite)));
-                target.ItemSelected += _ => _selectedSite = mines[target.Selected].Id;
-                drill.AddChild(target);
-                var deploy = new Button { Name = "Drill", Text = "Deploy drill · 4 scrap", Disabled = data.Scrap < 4,
-                    TooltipText = "Automatically collects secondary minerals for your next five successful missions." };
-                drill.AddChild(deploy);
-                deploy.Pressed += () => Refresh(_state.DeployDrill(mines[target.Selected].Id));
-            }
-            else _rows.AddChild(new Label { Text = "Clear a mission to unlock a drill site." });
-            _rows.AddChild(new Label { Text = data.WorkshopUnlocked ?
-                "Refine raw minerals into matching plasma, one for one." :
-                "After one clear, select a trick in Inventory and unlock its Workshop." });
+            side.AddChild(new Label { Text = $"Extractors   /   {data.Extractors}\nRemove a part intact." });
+            Add(side,"BuyExtractor","Craft extractor   ·   3 scrap",data.WorkshopUnlocked && data.Scrap >= 3,
+                () => Refresh(_state.CraftTool(GameState.Work.BuyExtractor)));
+            side.AddChild(new Label { Text = $"Installers   /   {data.Installers}\nFit a part in an empty socket." });
+            Add(side,"BuyInstaller","Craft installer   ·   2 scrap",data.WorkshopUnlocked && data.Scrap >= 2,
+                () => Refresh(_state.CraftTool(GameState.Work.BuyInstaller)));
+            if (!data.WorkshopUnlocked) side.AddChild(new Label { Text = "Unlock at Augments after one clear.", AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = new("ffd493") });
             var table = new GridContainer { Columns = 5 };
             table.AddThemeConstantOverride("v_separation",8);
-            _rows.AddChild(table);
+            main.AddChild(table);
             void Cell(string value,int width,bool header = false) => table.AddChild(new Label
             {
                 Text = value, CustomMinimumSize = new(width,0),
@@ -107,21 +128,22 @@ public partial class IndustryPanel : PanelContainer
                 SizeFlagsHorizontal = width == 0 ? SizeFlags.ExpandFill : SizeFlags.Fill
             });
             Cell("Mineral",0,true);
-            Cell("Raw",70,true);
-            Cell("Plasma",70,true);
+            Cell("Raw",46,true);
+            Cell("Plasma",56,true);
             Cell("",84);
             Cell("",84);
             foreach (var mineral in Enum.GetValues<MineralType>())
             {
                 int count = data.RecoveredMinerals.GetValueOrDefault(mineral.ToString());
                 int plasma = data.Plasma.GetValueOrDefault(mineral);
-                Cell(mineral.ToString(),0);
-                Cell(count.ToString(),70);
-                Cell(plasma.ToString(),70);
+                Cell("◆   " + mineral,0);
+                table.GetChild<Label>(-1).Modulate = EquipmentArt.Mineral(mineral);
+                Cell(count.ToString(),46);
+                Cell(plasma.ToString(),56);
                 foreach (bool all in new[] { false,true })
                 {
                     var refine = new Button { Name = mineral + (all ? "All" : ""), Text = all ? "Refine all" : "Refine 1",
-                        Disabled = !data.WorkshopUnlocked || count == 0, CustomMinimumSize = new(108,32) };
+                        Disabled = !data.WorkshopUnlocked || count == 0, CustomMinimumSize = new(84,32) };
                     table.AddChild(refine);
                     refine.Pressed += () =>
                     {
@@ -131,11 +153,11 @@ public partial class IndustryPanel : PanelContainer
                 }
             }
         }
-        _status.Text = message;
-        _status.SizeFlagsVertical = SizeFlags.ExpandFill;
-        _status.Modulate = new("ffcf82");
-        _rows.AddChild(_status);
-        Add("Return", "Return to deck [Esc]", true, Close).GrabFocus();
+        var footer = new HBoxContainer();
+        _rows.AddChild(footer);
+        footer.AddChild(new Label { Text = message, Modulate = new("ffcf82"), SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart });
+        Add(footer,"Return", "Deck   [Esc]", true, Close).GrabFocus();
     }
 
     private void Close()

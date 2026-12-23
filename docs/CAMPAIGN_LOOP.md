@@ -6,6 +6,34 @@
 
 Start aboard the ship. Ride to **Bridge**, press **E**, then launch a basic probe. The selected mission defaults to the current objective. A campaign launch advances the story when you extract. Side missions provide loot and resources. The Campaign log shows progress, sector conditions and medals. Older saves retain their gear; **Campaign → New campaign** backs up the current save as a timestamped `.bak` beside `user://savegame.json` before starting over.
 
+| Station | Current functions |
+| --- | --- |
+| Foundry | Refine one or all raw minerals into matching plasma. Craft extractors and installers from scrap. |
+| Augments | Select a trick, [modify its sockets](TRICK_SUBMODULES.md) or tune power and speed. After one clear, unlock both Augments and the Foundry here. |
+| Bridge | **Discovery** sends free probes. **Missions** lists sites, objectives and rewards. After a guardian, fund engine travel here. |
+| Systems | Spend scrap and minerals on hull and ollie, plasma on reactor, armor and core, and scrap on the mining ship. |
+| Hangar | Deploy drills or dispatch a mining ship. After one successful mission, collect its primary mineral. Yield is two plus the mining ship level at dispatch. |
+
+A drill costs four scrap and requires a cleared site. It pays that site's secondary mineral for five clears, at two plus the zero-based sector index per clear. Only one drill site can be active at once.
+
+### Materials and spending
+
+Open **Inventory → Materials** on the ship or during a ride. **Carried** is at risk until extraction. On the results screen, **Gained** adds surviving cargo, extraction rewards and automatic drill production. **Stored** already includes those gains. The mineral total counts raw units only. Plasma has its own column. Hangar cargo enters storage when you unload it.
+
+| Resource | How to get it | What spends it |
+| --- | --- | --- |
+| Scrap | Defeated machines, pickups, mission reward, equipment sales and salvaging installed parts (1 each) | Hull and ollie upgrades, engine travel, mining ship upgrades, drills (4), extractors (3) and installers (2) |
+| Raw minerals | Route pickups, patches, crates, mining ship and drills. Extract with at least one raw unit to earn `floor(sqrt(mission Power / 100))` extra primary units. | Hull and ollie spend scrap first, then the largest raw stacks. Foundry: 1 raw → 1 matching plasma. |
+| Plasma | Refining only | Inject matching plasma into an installed submodule for its next rank (1 through 10). Reactor, armor and core spend any plasma, largest stacks first. |
+| Tuners | Campaign cargo rolls, including rolls at extraction | Each tuning adjustment at Augments costs one tuner. Move a trick toward power or speed, up to two steps from neutral. |
+| Extractors and installers | Unlock Augments after one clear for 1 extractor and 2 installers; craft replacements at the Foundry. | Spend an extractor to keep a removed part and its ranks. Spend an installer to fit a loose part in an empty socket. |
+
+All six minerals follow the same rules. Their submodule affinities are **Cinder** (fire), **Verdant** (acid), **Azure** (cold), **Solar** (shock), **Lumen** (radiant) and **Umbra** (void). For example, an Azure submodule needs Azure plasma even if you have plenty of Cinder. Check the matching stack before buying a system upgrade. Refining also reduces what you can spend on hull and ollie.
+
+**Finding specific minerals:** Industrial sites produce Cinder as their primary mineral, Rocky sites Solar, Frozen sites Azure and Derelict sites Umbra. Any other mineral can roll as the secondary. **Verdant and Lumen are secondary only**, so use route pickups or a drill at a matching discovery. Mining ships and the Power bonus yield only primary minerals.
+
+### Sectors and progression
+
 There are **126 required clears** across six sectors. Each uses 21 contracts assembled from 11 mission types and procedural routes. Recovery requires minerals and kills; Salvage rush and Bounty add deadlines; Vault and Siege combine a Sentinel fight with a mineral or kill quota. After defeating a sector guardian, pay scrap to upgrade the engine, then launch a probe in the next sector. Prior discoveries remain accessible.
 
 | Sector | Special condition | Guardian | Power |
@@ -19,7 +47,7 @@ There are **126 required clears** across six sectors. Each uses 21 contracts ass
 
 Guardians share the Warden model and encounter logic, with sector-specific attack or movement variations. The Crown has a third phase. After victory, challenge it again at Power 525, increasing by 25 per prestige clear. Medals reward 1, 10 and 25 prestige victories, clearing without hull damage and winning below 80% of the challenge rating.
 
-The opening is a short 12-segment extraction with a basic jump, a Kickflip that fires Ice Lance, and a grind that grants a two-second Hardlight Shield worth 20% of hull. First extraction guarantees a Nose Grab with Chain Lightning. Unlock workshop technology from an equipped trick after one clear. Spend refined plasma on the reactor (attack), armor (hull), core (system capacity) or submodules. Entering Verdant Rift unlocks Overclock.
+The opening is a short 12-segment extraction with a basic jump, a Kickflip that fires Ice Lance, and a grind that grants a two-second Hardlight Shield worth 20% of hull. First extraction guarantees a Nose Grab with Chain Lightning. Unlock Augments after one clear. Spend refined plasma on the reactor (attack), armor (hull), core (system capacity) or submodules. Entering Verdant Rift unlocks Overclock.
 
 Death restores full hull at the last activated beacon or the mission start. The rider loses half of carried scrap and half of total carried minerals, rounding each loss down. Collection quotas count all minerals found during the run. Extraction pays out the surviving cargo. Falls return the rider without a cargo penalty or heal. Aborting forfeits unbanked loot and resources. Retry from the bridge for free.
 
@@ -63,13 +91,7 @@ Keep both starters recoverable and protected from sale, salvage and extraction o
 
 The robot starts at the bridge and returns there after mission results. Use the arrow keys to ride, Space to jump and Shift to grind. Approach a station on the deck and press E, then Esc to return. Inventory (I) and Stats (C) also work anywhere on deck.
 
-| Station | Controls |
-| --- | --- |
-| Bridge window | Launch probes, browse discoveries, choose a mission and deploy |
-| Workshop | Compare loot, equip gear, customize tricks, salvage installed submodules or sell unequipped loot for 1 scrap plus 1 per installed part |
-| Upgrades | Improve hull, jump, reactor, armor, core and mining ship capacity |
-| Mining | Refine one or all matching minerals to plasma. Deploy a drill on a cleared site for four scrap to collect secondary minerals for five clears |
-| Hangar | Dispatch one mining ship to a known destination, then collect cargo |
+The [stations](#current-build) are listed left to right. Open Inventory to compare, equip or sell gear. Equipped items cannot be sold. Loose parts sell for one scrap; gear pays one plus its installed part count.
 
 The first pass uses a flat deck with an optional overhead rail. Station lights show workshop unlock and robot upgrades. The hangar shows whether the ship is docked. Dispatch is free and locks in 2 primary minerals plus 1 per mining ship upgrade. One successful mission anywhere brings the ship back. Failed attempts leave it away. Collect before dispatching again. Mining ship levels cost 6, 10, 14, 18 and 22 scrap. Mission-count timing is a prototype for the longer industry loop below.
 
@@ -77,7 +99,7 @@ Test the deck and expedition loop using `godot --headless --fixed-fps 60 --scrip
 
 ## Terminal navigation
 
-The bridge and upgrade bay share tabs for Missions, Upgrades, Inventory and Stats. The current mission browser still uses difficulty tiers. The table below describes the broader campaign target.
+The Bridge and Systems share shortcuts to Missions, Discovery, Systems, Inventory, Stats and Campaign. The current mission browser still uses difficulty tiers. The table below describes the broader campaign target.
 
 Keep Power, scrap, current system and the tracked upgrade visible. Selecting a missing material should open a source that provides it. Reveal controls as they become useful. A locked feature shows its requirement.
 

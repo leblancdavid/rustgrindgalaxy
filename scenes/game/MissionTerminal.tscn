@@ -1,15 +1,7 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/MissionTerminal.cs" id="1"]
 [ext_resource type="Script" path="res://scripts/world/ShipDeck.cs" id="2"]
-
-[sub_resource type="Theme" id="TerminalTheme"]
-default_font_size = 14
-VBoxContainer/constants/separation = 7
-HBoxContainer/constants/separation = 8
-Button/colors/font_disabled_color = Color(0.62, 0.68, 0.75, 1)
-Button/colors/font_pressed_color = Color(0.39, 0.92, 1, 1)
-ItemList/constants/v_separation = 6
 
 [node name="MissionTerminal" type="Control"]
 layout_mode = 3
@@ -19,7 +11,6 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1")
-theme = SubResource("TerminalTheme")
 
 [node name="Backdrop" type="ColorRect" parent="."]
 visible = false
@@ -74,7 +65,7 @@ layout_mode = 2
 [node name="TitleLabel" type="Label" parent="Panel/Margin/Scroll/VBox/Header"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 21
+theme_override_font_sizes/font_size = 18
 theme_override_colors/font_color = Color(0.32, 0.92, 1, 1)
 text = "Ship terminal"
 
@@ -96,7 +87,7 @@ text = "Missions"
 layout_mode = 2
 size_flags_horizontal = 3
 toggle_mode = true
-text = "Upgrades"
+text = "Systems"
 
 [node name="Gear" type="Button" parent="Panel/Margin/Scroll/VBox/Navigation"]
 layout_mode = 2
@@ -134,7 +125,7 @@ layout_mode = 2
 custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Basic probe   ·   Standard"
+text = "Basic probe"
 tooltip_text = "Free. Find a destination at the sector's starting tier."
 
 [node name="SurveyButton" type="Button" parent="Panel/Margin/Scroll/VBox/ProbeButtons"]
@@ -192,7 +183,7 @@ size_flags_vertical = 3
 autowrap_mode = 3
 vertical_alignment = 1
 horizontal_alignment = 1
-text = "No destinations yet.\nLaunch a basic probe above to find your first planet.\nProbes and repeat visits are free."
+text = "Choose a free probe to discover a site. Higher tiers offer tougher missions and more scrap."
 
 [node name="Actions" type="HBoxContainer" parent="Panel/Margin/Scroll/VBox"]
 layout_mode = 2

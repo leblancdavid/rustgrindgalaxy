@@ -43,6 +43,10 @@ public partial class CampaignFixtures : Node
             Check(state.ActiveMission!.CampaignObjective,"objective flag");
             if (i == total - 1) return state.ActiveMission.Finale;
             state.CompleteActiveMission(minerals,0);
+            var result = state.LastMissionResult!;
+            Check(result.TotalCollected == 8 + result.MineralBonus && result.Scrap == result.ScrapReward, "extraction rewards");
+            if (i is >= 2 and <= 6)
+                Check(result.DrillYield == 2 && result.DrillMineral == site.SecondaryMineral, "drill receipt");
             if (i == 1)
             {
                 for (int n=0;n<3;n++) state.RefineMineral(MineralType.Azure);

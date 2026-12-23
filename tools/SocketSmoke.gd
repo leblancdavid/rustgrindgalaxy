@@ -21,10 +21,11 @@ func run():
 	var bench = loadout.get_node("TrickWorkshop")
 	assert(bench.visible and bench.find_child("Inject", true, false).visible)
 	await capture("workshop")
-	var tune = bench.find_children("*","Button",true,false).filter(func(b): return b.text == "Tools & tuning")[0]
+	var tune = bench.find_children("*","Button",true,false).filter(func(b): return b.text == "Tuning")[0]
 	tune.pressed.emit()
 	await frames()
-	assert(bench.find_child("BuyExtractor",true,false).is_visible_in_tree())
+	assert(bench.find_child("Power",true,false).is_visible_in_tree())
+	assert(not bench.find_child("BuyExtractor",true,false))
 	assert(not bench.find_child("Inject",true,false).is_visible_in_tree())
 	await capture("workshop-tools")
 	bench.find_child("Back", true, false).pressed.emit()

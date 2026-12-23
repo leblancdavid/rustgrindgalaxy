@@ -84,6 +84,20 @@ public partial class GameState
 
     public enum Work { Unlock, Refine, BuyExtractor, BuyInstaller, Extract, Install, Salvage, Inject, Power, Speed }
 
+    public string CraftTool(Work tool)
+    {
+        if (!Data.WorkshopUnlocked || tool is not (Work.BuyExtractor or Work.BuyInstaller))
+            return "Crafting unavailable.";
+        int cost = tool == Work.BuyExtractor ? 3 : 2;
+        if (Data.Scrap < cost) return "Insufficient scrap.";
+        return SaveShipChange(() =>
+        {
+            Data.Scrap -= cost;
+            if (tool == Work.BuyExtractor) Data.Extractors++;
+            else Data.Installers++;
+        }, tool == Work.BuyExtractor ? "Extractor crafted." : "Installer crafted.");
+    }
+
     public string Modify(Work action, string gearId, TrickTrigger slot, string looseId = "", bool confirmed = false)
     {
         if (ActiveMission != null || _unreadable) return "Workshop unavailable.";
@@ -107,8 +121,7 @@ public partial class GameState
                 Data.Extractors++;
                 break;
             case Work.Unlock: return "Complete one mission to unlock.";
-            case Work.BuyExtractor when Data.Scrap >= 3: Data.Scrap -= 3; Data.Extractors++; break;
-            case Work.BuyInstaller when Data.Scrap >= 2: Data.Scrap -= 2; Data.Installers++; break;
+            case Work.BuyExtractor or Work.BuyInstaller: return CraftTool(action);
             case Work.Extract when sub != null && Data.Extractors > 0:
             case Work.Salvage when sub != null && confirmed:
                 if (trick.Slots.Count == 1) return "Keep at least one submodule installed.";

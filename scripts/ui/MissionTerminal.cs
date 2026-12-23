@@ -23,10 +23,14 @@ public partial class MissionTerminal : Control
     private OptionButton _goal = null!;
     private Button _hull = null!;
     private Button _ollie = null!;
+    private Button _scan = null!;
+    private Control _map = null!;
+    private bool _scanning;
     private readonly List<string> _discoveryIds = new();
 
     public override void _Ready()
     {
+        Theme = GameUi.Create();
         _gameState = GetNode<GameState>("/root/GameState");
         _deck = GetNode<ShipDeck>("Deck");
         _panel = GetNode<Control>("Panel");
@@ -65,9 +69,27 @@ public partial class MissionTerminal : Control
         _ollie.Pressed += () => Purchase(GameState.Upgrade.Ollie);
 
         var nav = GetNode<Control>($"{ContentRoot}/Navigation");
+        _scan = new Button { Text = "Discovery", Name = "Discovery", ToggleMode = true, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        nav.AddChild(_scan);
+        nav.MoveChild(_scan,1);
+        _scan.Pressed += () =>
+        {
+            _scanning = true;
+            ShowPage(false);
+            GetNode<Button>($"{ContentRoot}/ProbeButtons/BasicButton").GrabFocus();
+        };
+        var content = GetNode<Control>(ContentRoot);
+        _map = GameUi.Orbit(new("54d8fc"),165);
+        content.AddChild(_map);
+        content.MoveChild(_map,content.GetNode("Empty").GetIndex());
+        var brief = content.GetNode<Control>("Browse/Brief");
+        var preview = GameUi.Orbit(Colors.White,78);
+        preview.Name = "Destination";
+        brief.AddChild(preview);
+        brief.MoveChild(preview,0);
         RefreshHints();
         foreach (var button in nav.GetChildren().OfType<Button>()) button.CustomMinimumSize = new(0,34);
-        nav.GetNode<Button>("Missions").Pressed += () => ShowPage(false);
+        nav.GetNode<Button>("Missions").Pressed += () => { _scanning = false; ShowPage(false); };
         nav.GetNode<Button>("Upgrades").Pressed += () => ShowPage(true);
         nav.GetNode<Button>("Gear").Pressed += () => OpenGear(false);
         nav.GetNode<Button>("Stats").Pressed += () => OpenGear(true);
@@ -162,12 +184,33 @@ public partial class MissionTerminal : Control
         var d = _gameState.Data;
         var dialog = new AcceptDialog { Title = "Campaign log", OkButtonText = "Back", DialogAutowrap = true, Theme = Theme };
         AddChild(dialog);
-        string sectors = string.Join("\n", Campaign.Sectors.Select((name, i) =>
-            $"{(i < d.Sector || i == d.Sector && d.Objective == Campaign.Objectives ? "Clear" : i == d.Sector ? "Active" : "Locked")}  ·  {name}  /  {Campaign.Guardians[i]}  P{Campaign.BossPower[i]}"));
         string story = Campaign.Finished(d) ? "The colonies are free. Defeat stronger echoes of the Crown for prestige." : Campaign.Briefings[d.Sector];
-        dialog.GetLabel().AddThemeConstantOverride("line_spacing",0);
-        dialog.GetLabel().AddThemeFontSizeOverride("font_size",14);
-        dialog.DialogText = $"{Campaign.Title(d)}    ·    {Campaign.Conditions[d.Sector]}\n{story}\n\n{sectors}\nBest clear: P{d.BestPowerCleared}  ·  {d.CompletedMissionCount} clears  ·  {d.FailedMissionCount} lost\nMedals: {string.Join(", ", d.Medals.DefaultIfEmpty("None"))}\nPrestige: win 1, 10 or 25 times, take no hull damage or win below 80% Power.";
+        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        dialog.AddChild(scroll);
+        var rows = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        scroll.AddChild(rows);
+        void Line(string text, string color) => rows.AddChild(new Label {
+            Text = text, Modulate = new Color(color), AutowrapMode = TextServer.AutowrapMode.WordSmart });
+        Line($"{Campaign.Title(d)}    /    {Campaign.Conditions[d.Sector]}","79e4f8");
+        Line(story,"c0cfdf");
+        var sectors = new GridContainer { Columns = 4 };
+        sectors.AddThemeConstantOverride("v_separation",7);
+        rows.AddChild(sectors);
+        void Cell(string value, string color) => sectors.AddChild(new Label {
+            Text = value, Modulate = new Color(color), SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        foreach (var heading in new[] { "Sector", "Guardian", "Power", "Progress" }) Cell(heading,"ffd493");
+        for (int i=0;i<Campaign.Sectors.Length;i++)
+        {
+            bool clear = i < d.Sector || i == d.Sector && d.Objective == Campaign.Objectives;
+            string color = clear ? "80e6bc" : i == d.Sector ? "ffffff" : "94a6bd";
+            Cell(Campaign.Sectors[i],color);
+            Cell(Campaign.Guardians[i],color);
+            Cell(Campaign.BossPower[i].ToString(),color);
+            Cell(clear ? "Clear" : i == d.Sector ? $"{d.Objective} / {Campaign.Objectives}" : "Locked",color);
+        }
+        Line($"Best power   {d.BestPowerCleared}      Clears   {d.CompletedMissionCount}      Lost   {d.FailedMissionCount}      Prestige   {d.Prestige}","ffd493");
+        Line($"Medals   /   {string.Join(", ", d.Medals.DefaultIfEmpty("None"))}","c0cfdf");
+        Line("Prestige medals   /   1, 10 or 25 wins, no hull damage or under 80% Power.","94a6bd");
         dialog.AddButton("New campaign",true,"restart");
         dialog.CustomAction += _ =>
         {
@@ -185,13 +228,23 @@ public partial class MissionTerminal : Control
             confirm.GetCancelButton().GrabFocus();
         };
         dialog.VisibilityChanged += () => { if (!dialog.Visible) dialog.QueueFree(); };
-        dialog.PopupCentered(new Vector2I(740,400));
+        dialog.PopupCentered(new Vector2I(800,432));
     }
 
     private void Interact(ShipDeck.Station station)
     {
-        if (station == ShipDeck.Station.Workshop) { OpenGear(false); return; }
         _deck.Suspend();
+        if (station == ShipDeck.Station.Workshop)
+        {
+            var screen = new ColorRect { Name = "Augments", Color = new("090d16") };
+            AddChild(screen);
+            screen.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            var bench = new TrickWorkshop { Name = "TrickWorkshop" };
+            screen.AddChild(bench);
+            bench.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect,margin:32);
+            bench.Open(_gameState,_gameState.Loadout().TrickFor(1).InstanceId,CloseAugments,true);
+            return;
+        }
         if (station is ShipDeck.Station.Mining or ShipDeck.Station.Hangar)
         {
             var console = new IndustryPanel { Name = "Industry" };
@@ -200,6 +253,7 @@ public partial class MissionTerminal : Control
             return;
         }
         _panel.Show();
+        _scanning = false;
         RefreshStorage();
         bool upgrades = station == ShipDeck.Station.Upgrades;
         ShowPage(upgrades);
@@ -208,18 +262,27 @@ public partial class MissionTerminal : Control
         else GetNode<Button>($"{ContentRoot}/ProbeButtons/BasicButton").GrabFocus();
     }
 
+    private void CloseAugments()
+    {
+        GetNode("Augments").QueueFree();
+        ReturnToDeck();
+    }
+
     private void ShowPage(bool upgrades)
     {
         var root = GetNode<Control>(ContentRoot);
-        root.GetNode<Button>("Navigation/Missions").ButtonPressed = !upgrades;
+        bool discovery = !upgrades && (_scanning || _discoveryIds.Count == 0);
+        _scan.ButtonPressed = discovery;
+        _map.Visible = discovery;
+        root.GetNode<Button>("Navigation/Missions").ButtonPressed = !upgrades && !discovery;
         root.GetNode<Button>("Navigation/Upgrades").ButtonPressed = upgrades;
-        root.GetNode<Control>("ProbeButtons").Visible = !upgrades;
-        root.GetNode<Label>("Header/TitleLabel").Text = upgrades ? "Upgrades" : "Mission control";
+        root.GetNode<Control>("ProbeButtons").Visible = discovery;
+        root.GetNode<Label>("Header/TitleLabel").Text = upgrades ? "Systems" : discovery ? "Discovery" : "Missions";
         var intro = root.GetNode<Label>("IntroLabel");
         intro.Visible = !upgrades;
         intro.Text = upgrades ? "Permanent upgrades" : "Launch a probe to discover a destination.";
         var d = _gameState.Data;
-        _travel.Visible = !upgrades && Campaign.Gate(d);
+        _travel.Visible = !upgrades && !discovery && Campaign.Gate(d);
         _systems.Visible = upgrades;
         if (d.CampaignVersion > 0)
         {
@@ -228,14 +291,14 @@ public partial class MissionTerminal : Control
                 intro.Text = $"Sector cleared. Travel to {Campaign.Sectors[d.Sector+1]} or run side missions for scrap.";
         }
         var help = root.GetNode<Label>("Help");
-        help.Visible = !_travel.Visible;
-        help.Text = upgrades ? "Hull and Ollie spend scrap first, then minerals. Refine minerals at Mining for plasma."
+        help.Visible = !_travel.Visible && !discovery;
+        help.Text = upgrades ? "Hull & ollie   /   Scrap first, then raw minerals.     Plasma   /   Refine at the Foundry."
             : d.CompletedMissionCount == 0 && d.CampaignVersion > 0
                 ? $"{EquipmentArt.Keys[0]}: jump    {EquipmentArt.Keys[2]} in air: Ice Lance    {EquipmentArt.Keys[1]}: shield on grind    Extract to keep loot."
-                : "Extract at the green gate to keep cargo. Side missions earn loot without advancing the campaign.";
-        bool ready = !upgrades && _discoveryIds.Count > 0;
+                 : "Extract at the green gate. Side missions award loot only.";
+        bool ready = !upgrades && !discovery;
         root.GetNode<Control>("Browse").Visible = root.GetNode<Control>("Actions").Visible = ready;
-        root.GetNode<Control>("Empty").Visible = !upgrades && !ready;
+        root.GetNode<Control>("Empty").Visible = discovery;
         _statusLabel.Text = _gameState.SaveError;
         if (ready) ShowDiscoveryDetails(_catalogList.GetSelectedItems().FirstOrDefault());
     }
@@ -243,6 +306,12 @@ public partial class MissionTerminal : Control
     public override void _Input(InputEvent e)
     {
         if (e is not InputEventKey { Pressed: true, Echo: false } key) return;
+        if (HasNode("Augments") && e.IsActionPressed("ui_cancel"))
+        {
+            GetViewport().SetInputAsHandled();
+            CloseAugments();
+            return;
+        }
         if (!_panel.Visible && !_deck.Visible) return;
         if (e.IsActionPressed("inventory") || e.IsActionPressed("stats"))
         {
@@ -285,6 +354,7 @@ public partial class MissionTerminal : Control
 
     private void LaunchProbe(ProbeTier probeTier)
     {
+        _scanning = false;
         var discovery = _gameState.GenerateDiscovery(probeTier);
         PopulateSectors();
         _sector.Select(_sector.GetItemIndex(discovery.Sector+1));
@@ -411,7 +481,8 @@ public partial class MissionTerminal : Control
         _track.Visible = !objective && !Campaign.Gate(_gameState.Data) && _gameState.Data.CampaignVersion > 0;
         _launchButton.Text = objective ? "Launch campaign mission" : "Launch side mission";
         string objectiveText = goal == MissionGoal.Boss ? $"Defeat {Campaign.Guardians[discovery.Sector]} and extract" : MissionRoute.Brief(goal,tier);
-        _rating.Text = $"Mission power {rating}    /    Yours {_gameState.Power}    ·    Tier {tier}";
+        GetNode<Control>($"{ContentRoot}/Browse/Brief/Destination").Modulate = EquipmentArt.Mineral(discovery.PrimaryMineral);
+        _rating.Text = $"{discovery.DisplayName}    /    Power {rating}    ·    Tier {tier}";
         _objective.Text = objectiveText;
         _detailLabel.Text = $"Reward   +{MissionRoute.Reward(goal,tier)} scrap   ·   {discovery.PrimaryMineral} / {discovery.SecondaryMineral}\n" +
             $"Route   {MissionRoute.Preview(discovery)}\n{Campaign.Sectors[discovery.Sector]}   ·   {Campaign.Conditions[discovery.Sector]}";

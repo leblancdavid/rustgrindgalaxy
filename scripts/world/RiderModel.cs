@@ -21,10 +21,32 @@ internal sealed class RiderModel
     private float _lean, _crouch, _reach, _lift;
     public Vector3 Position => _rider.Position;
 
-    public RiderModel(Node3D view, PlayerController player, PlaceholderModels model)
+    public RiderModel(Node3D view, PlayerController player, PlaceholderModels model) : this(view, model)
     {
         _body = player.GetNode<Node2D>("VisualContainer/PlayerSprite");
         _deck = player.GetNode<Node2D>("VisualContainer/BoardSprite");
+    }
+
+    public static void Preview(Node3D view)
+    {
+        var model = new RiderModel(view, new PlaceholderModels());
+        model._board.Position = new(0,-27,0);
+        model._field.SetShaderParameter("power",1f);
+        model._field.SetShaderParameter("opacity",1f);
+        model._arms[0].Rotation = new(0,0,-.55f);
+        model._arms[1].Rotation = new(0,0,.45f);
+        model._elbows[0].Rotation = new(0,0,.7f);
+        model._antenna.Rotation = new(0,0,.26f);
+        model._light.LightEnergy = .7f;
+        for (int i=0;i<3;i++)
+        {
+            model._rings[i].Position = new(0,-18-i*2,0);
+            model._rings[i].Scale = new(3+i,2,3+i);
+        }
+    }
+
+    private RiderModel(Node3D view, PlaceholderModels model)
+    {
         view.AddChild(_rider);
         view.AddChild(_board);
         _board.MaterialOverride = _field;

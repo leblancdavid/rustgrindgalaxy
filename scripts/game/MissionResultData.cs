@@ -4,7 +4,8 @@ using System.Linq;
 public sealed class MissionResultData
 {
     public string Progress { get; set; } = "";
-    public string Loot { get; set; } = "";
+    public IReadOnlyList<GearItem> Gear { get; set; } = System.Array.Empty<GearItem>();
+    public IReadOnlyList<SubmoduleItem> Parts { get; set; } = System.Array.Empty<SubmoduleItem>();
     public bool Succeeded { get; set; }
 
     public string MissionTitle { get; set; } = string.Empty;
@@ -15,6 +16,13 @@ public sealed class MissionResultData
 
     public int MaterialTarget { get; set; }
     public int Scrap { get; set; }
+    public int ScrapReward { get; set; }
+    public MineralType PrimaryMineral { get; set; }
+    public int MineralBonus { get; set; }
+    public MineralType DrillMineral { get; set; }
+    public int DrillYield { get; set; }
+    public int CarriedTuners { get; set; }
+    public int RewardTuners { get; set; }
 
     public int TotalCollected { get; set; }
 

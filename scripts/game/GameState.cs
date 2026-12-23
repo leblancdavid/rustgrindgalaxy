@@ -230,14 +230,18 @@ public partial class GameState : Node
             return;
         }
 
-        if (ActiveMission.MineralBonus > 0 && collectedMinerals.Values.Sum() > 0)
+        int bonus = collectedMinerals.Values.Sum() > 0 ? ActiveMission.MineralBonus : 0;
+        if (bonus > 0)
         {
             var hauled = new Dictionary<MineralType,int>(collectedMinerals);
             var primary = ActiveMission.PrimaryMineral;
-            hauled[primary] = hauled.GetValueOrDefault(primary) + ActiveMission.MineralBonus;
+            hauled[primary] = hauled.GetValueOrDefault(primary) + bonus;
             collectedMinerals = hauled;
         }
         LastMissionResult = CreateMissionResult(true, collectedMinerals);
+        LastMissionResult.PrimaryMineral = ActiveMission.PrimaryMineral;
+        LastMissionResult.MineralBonus = bonus;
+        LastMissionResult.ScrapReward = ActiveMission.Reward;
         LastMissionResult.Scrap = scrap + ActiveMission.Reward;
         Data.Scrap += LastMissionResult.Scrap;
 
