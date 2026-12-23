@@ -1,6 +1,7 @@
 using Godot;
 using System.Collections.Generic;
 using System.Linq;
+using Beam = GrindRail.Surface;
 
 public sealed partial class PlaceholderModels
 {
@@ -8,9 +9,9 @@ public sealed partial class PlaceholderModels
     {
         Rubble, Grass, Fern, Shards, Scrap, Pipes, Vent, Spire, Broadleaf, Pine, Cactus,
         Coral, Kelp, Mushroom, Cairn, Pillar, Arch, Stack, Tank, Antenna, Dish, Tower, Billboard,
-        Derrick, Dock, Palm, Windmill, Hoodoo, Fir, Tubes, Geode, Obelisk, Hotel
+        Derrick, Dock, Palm, Windmill, Hoodoo, Fir, Tubes, Geode, Obelisk, Hotel,
+        Drum, Snowbank, Stanchion
     }
-    private enum Beam { Girder, Pipe, Cable, Stone, Neon, Wall, Ledge, Vine, IceShelf, Rope }
     private record Pack(Form Edge, Form Scatter, Form Near, Form Landmark, params Beam[] Rails);
     private static readonly Dictionary<Biome, Pack> Packs = new()
     {
@@ -136,7 +137,7 @@ public sealed partial class PlaceholderModels
             if (rng.Next(3) == 0)
                 batch.Draw(rng.Next(3) == 0 ? Signature(tile.Zone) : pack.Near,
                     Anchor(x,-76)+Vector3.Down*25, rng.Next(72,151)*.01f, shade, body);
-            if (tile.Downhill) continue;
+            if (tile.NaturalGround) continue;
             if (rng.Next(3) == 0)
                 batch.Draw(pack.Edge, Anchor(x,24)+Vector3.Down*6, .12f, shade, body);
             if (rng.Next(6) == 0 && Mathf.Abs(tile.GetGroundYAt(x+32)-tile.GetGroundYAt(x-32)) < 24)
@@ -147,7 +148,7 @@ public sealed partial class PlaceholderModels
                 batch.Draw(pack.Scatter, foot, .82f, Ink, shade);
             }
         }
-        PlaceLights(view,tile,batch);
+        if (!tile.NaturalGround) PlaceLights(view,tile,batch);
         PlaceAmbientProps(tile,batch);
         var name = tile.LeftGroundY > tile.RightGroundY ? "StairAscent" : "StairDescent";
         var dressing = batch.Attach(view,_armor ??= ArmorMesh(),stairs ? name : "DeckDressing");
@@ -155,7 +156,7 @@ public sealed partial class PlaceholderModels
         return stairs;
     }
 
-    private void BuildGrindSurface(Node3D root, GrindRail rail)
+    private void BuildGrindSurface(Node3D root, GrindRail rail, float fragmentWidth = 0)
     {
         var style = Beam.Girder;
         var tint = Steel;
@@ -168,13 +169,19 @@ public sealed partial class PlaceholderModels
             int index = tile.GetChildren().OfType<GrindRail>().TakeWhile(r => r != first)
                 .Count(r => r.PrevRail?.GetParent() != tile);
             style = choices[(int)((uint)(TileSeed(tile)+index) % choices.Length)];
-            if (rail.Suspended)
+            if (rail.Finish != Beam.Auto)
+                style = rail.Finish;
+            else if (rail.Suspended)
                 style = tile.Zone is Biome.Jungle or Biome.Hills or Biome.Underwater ? Beam.Vine : Beam.Rope;
             else if (style == Beam.Wall && tile.GetGroundYAt(first.Position.X)-first.Position.Y > 58)
                 style = Beam.Ledge;
             tint = new Color(MissionRoute.Regions[(int)tile.Zone].Ground).Lerp(_wash,.2f);
+            if (fragmentWidth == 0) AddBiomeTrim(root,rail,tile.Zone,style,tint);
         }
-        float w = rail.Width;
+        float w = fragmentWidth > 0 ? fragmentWidth : rail.Width;
+        // Leave the supporting wall and hanging trim out of the loose rail sections.
+        if (fragmentWidth > 0 && style is Beam.Wall or Beam.Ledge or Beam.IceShelf or Beam.Vine or Beam.Rope)
+            style = Beam.Girder;
         switch (style)
         {
             case Beam.Wall:
@@ -222,6 +229,83 @@ public sealed partial class PlaceholderModels
         }
     }
 
+    // Keep all biome details below the contact strip, including on worn lines.
+    private void AddBiomeTrim(Node3D root, GrindRail rail, Biome zone, Beam style, Color tint)
+    {
+        var trim = new Scenery();
+        var accent = new Color(MissionRoute.Regions[(int)zone].Accent);
+        bool hanging = style is Beam.Rope or Beam.Vine or Beam.Cable;
+        float y = style switch { Beam.Wall => -21, Beam.Ledge or Beam.IceShelf => -12, _ => -7 };
+        float z = style switch { Beam.Wall => 0, Beam.Ledge or Beam.IceShelf => 9, _ => 7 };
+        if (rail.Width < 24) return;
+        // Space fittings along a curved rope instead of repeating at every bend.
+        if (rail.Suspended && rail.Width < 72 && rail.PrevRail != null && rail.NextRail != null &&
+            rail.GetIndex()%3 != 0) return;
+        int count = Mathf.Max(1, Mathf.RoundToInt(rail.Width / (hanging ? 112 : 92)));
+        for (int i=0; i<count; i++)
+        {
+            var p = new Vector3(rail.Width*((i+.5f)/count-.5f), y, z);
+            void Part(float x,float dy,float w,float h,Color color,float angle=0,float depth=0)
+                => trim.Part(p+new Vector3(x,dy,depth),new(w,h,3),color,angle);
+            switch (zone)
+            {
+                case Biome.Industrial: // hazard bands on the joint plates
+                    Part(0,-2,24,10,Ink);
+                    for (int j=-1;j<=1;j++) Part(j*6,-2,3,8,accent,-.4f,2);
+                    break;
+                case Biome.Station: // paired docking latches
+                    Part(0,-2,24,7,Steel);
+                    foreach (int s in new[]{-1,1})
+                    {
+                        Part(s*9,-3,5,12,Ice,0,2);
+                        Part(s*4,-2,4,3,accent,0,2);
+                    }
+                    break;
+                case Biome.Jungle:
+                case Biome.Hills:
+                    int leaves = zone == Biome.Jungle ? 5 : 3;
+                    for (int j=0;j<leaves;j++)
+                    {
+                        float angle = (j-(leaves-1)*.5f)*.56f;
+                        float length = zone == Biome.Jungle ? 18+j%2*7 : 10;
+                        Part(Mathf.Sin(angle)*length*.5f,-Mathf.Cos(angle)*length*.5f,
+                            6,length,tint.Lerp(accent,.3f+.12f*j),angle,j*.35f);
+                    }
+                    if (zone == Biome.Hills) Part(0,-2,5,5,Gold,.78f,2);
+                    break;
+                case Biome.Desert: // sun-bleached wraps with loose ends
+                    Part(0,-1,13,9,tint.Lightened(.3f));
+                    Part(-3,-8,4,17,accent,-.25f,2);
+                    Part(5,-6,3,12,accent,.2f,2);
+                    break;
+                case Biome.Mountain:
+                    Part(0,1,24,4,Ice);
+                    for (int j=-1;j<=1;j++) Part(j*6,-4,4,8+(j+1)*3,Ice.Darkened(.1f),-.12f);
+                    break;
+                case Biome.Underwater: // branching coral
+                    Part(0,-7,4,18,accent);
+                    Part(-5,-9,4,13,accent.Darkened(.2f),-.8f);
+                    Part(5,-13,4,14,accent,.72f);
+                    Part(9,-18,5,5,Ice,.6f,1);
+                    break;
+                case Biome.Caves:
+                    for (int j=-1;j<=1;j++)
+                        Part(6*j,-6,6,j == 0 ? 20 : 12,accent.Darkened(.18f*(j+1)),j*.44f);
+                    break;
+                case Biome.Ruins:
+                    Part(0,-4,14,14,tint.Darkened(.5f),Mathf.Pi/4);
+                    Part(0,-4,9,9,accent,Mathf.Pi/4,2);
+                    Part(0,-4,5,5,Ink,Mathf.Pi/4,4);
+                    break;
+                case Biome.City:
+                    Part(0,-3,30,8,Ink);
+                    for (int j=-1;j<=1;j++) Part(8*j,-3,5,4,j==1 ? Ice : accent,0,2);
+                    break;
+            }
+        }
+        trim.Attach(root,_box,"BiomeTrim");
+    }
+
     private void BuildGrindDetails(Node3D root, GrindRail rail, Beam style, Color tint)
     {
         var parts = new Scenery();
@@ -267,7 +351,7 @@ public sealed partial class PlaceholderModels
         else
         {
             bool vine = style == Beam.Vine;
-            var strand = vine ? new Color("539752") : new Color("cd8852");
+            var strand = vine ? new Color("539752").Lerp(tint,.55f) : new Color("cd8852").Lerp(tint,.45f);
             parts.Part(new(0,-4,0),new(w,6,7),Ink);
             for (float x=5-w/2; x<w/2-3; x+=9)
                 parts.Part(new(x,-4,4),new(5,6,2),strand,-.52f);
@@ -353,11 +437,12 @@ public sealed partial class PlaceholderModels
         }
 
         // Base pivot; silhouettes use a nominal 100-unit height.
-        public void Draw(Form form, Vector3 p, float scale, Color body, Color accent)
+        public void Draw(Form form, Vector3 p, float scale, Color body, Color accent, float slope = 0)
         {
             var shade = body.Darkened(.32f);
+            var frame = slope == 0 ? Basis.Identity : new Basis(Vector3.Back,slope);
             void B(float x, float y, float w, float h, Color color, float tilt = 0, float z = 0, float depth = 20)
-                => Part(p + new Vector3(x,y,z)*scale, new Vector3(w,h,depth)*scale, color, tilt);
+                => Part(p + frame*new Vector3(x,y,z)*scale, new Vector3(w,h,depth)*scale, color, tilt+slope);
             switch (form)
             {
                 case Form.Derrick:
@@ -441,6 +526,29 @@ public sealed partial class PlaceholderModels
                         B(-10,84-i*12,22,3,accent,0,11,3);
                         if (i>2) B(18,84-i*12,12,3,body,0,11,3);
                     }
+                    break;
+                case Form.Drum:
+                    B(0,45,61,90,body,0,0,45);
+                    for (int j=0;j<4;j++)
+                        B(0,4+j*28,66,7,shade,0,0,49);
+                    B(-14,46,15,17,accent,0,23,3);
+                    B(-14,48,11,3,shade,0,25,2);
+                    B(17,92,13,5,shade);
+                    break;
+                case Form.Snowbank:
+                    for (int j=-2;j<=2;j++)
+                    {
+                        float h = 72-22*Mathf.Abs(j)+j*5;
+                        B(j*36,h/2-6,52,h,body,0,j*3,38);
+                        B(j*36,h-9,56,20,accent,-j*.16f,j*3,43);
+                    }
+                    break;
+                case Form.Stanchion:
+                    B(0,47,18,94,body);
+                    B(0,12,32,24,shade,0,0,28);
+                    B(0,93,26,12,shade,0,0,24);
+                    B(0,82,21,7,accent,0,0,22);
+                    B(0,51,5,42,shade,0,10,3);
                     break;
                 case Form.Rubble:
                     B(-24,26,90,64,body,.22f); B(28,21,62,50,shade,-.3f,7); B(-16,56,68,10,accent,.22f);

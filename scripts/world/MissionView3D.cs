@@ -144,8 +144,14 @@ public partial class MissionView3D : Node3D
         _focus = Point(world.Player.Position);
 
         var tiles = world.ActiveLevel.TileGenerator.ActiveTiles;
+        var actorXs = new List<float>();
+        foreach (var child in world.ActiveLevel.GetNode("SpawnedActors").GetChildren())
+            if (child is Node2D actor) actorXs.Add(actor.GlobalPosition.X);
         for (int i = 0; i < tiles.Count; i++)
+        {
             _models.BuildDeck(this, tiles[i], tiles[Mathf.Max(0,i-1)].Zone);
+            if (i < tiles.Count-1 && tiles[i] is not PassageTile) _models.BuildDeckProps(this, tiles[i], actorXs);
+        }
         RegisterTree(world.ActiveLevel);
         GetTree().NodeAdded += Register;
         GetTree().NodeRemoved += Unregister;
@@ -194,7 +200,8 @@ public partial class MissionView3D : Node3D
         }
         model.Position = Point(source.GlobalPosition, model.Position.Z);
         model.Rotation = new Vector3(0, 0, -source.GlobalRotation);
-        if (source is EnemyBase or LootPickup or LootProp or MineralPickup or BulletProjectile or ShockHazard
+        if (source is RailFragment piece) piece.GravityScale = _world.Player.GravityScale;
+        if (source is EnemyBase or LootPickup or LootProp or MineralPickup or BulletProjectile or ShockHazard or RailFragment
             or RespawnBeacon or ExplosionEffect or HitSpark or MuzzleFlash or GrindRail { IsWorn: true })
             _moving.Add(source, model);
     }
@@ -263,6 +270,7 @@ public partial class MissionView3D : Node3D
         var tiles = _world.ActiveLevel.TileGenerator.ActiveTiles;
         int segment = _world.SegmentIndex;
         _rider.Update(player,_time);
+        _models.UpdatePassages(_time);
         _models.UpdateLandscape(_focus, _rider.Position, _time, tiles[segment], tiles[Mathf.Max(0,segment-1)].Zone,
             (player.Position.X - tiles[segment].Position.X) / MissionRoute.Width);
 
@@ -276,12 +284,14 @@ public partial class MissionView3D : Node3D
             model.Position = Point(source.GlobalPosition, last.Z);
             switch (source)
             {
+                case RailFragment:
+                    model.Rotation = new(0,0,-source.GlobalRotation);
+                    break;
                 case GrindRail rail:
-                    float fall = rail.FallTime;
-                    model.Visible = fall < .42f;
+                    model.Visible = !rail.IsCollapsed;
                     float shake = rail.Strain * rail.Strain * Mathf.Sin(_time*75) * 2.5f;
-                    model.Position += Vector3.Down * (shake + 950*fall*fall);
-                    model.Rotation = new(0,0,-rail.GlobalRotation + fall*Mathf.Sin(rail.Position.X)*.85f);
+                    model.Position += Vector3.Down * shake;
+                    model.Rotation = new(0,0,-rail.GlobalRotation);
                     break;
                 case BulletProjectile:
                     var step = model.Position - last;

@@ -2,6 +2,8 @@ using Godot;
 
 public partial class GrindRail : Node2D
 {
+    public enum Surface { Auto, Girder, Pipe, Cable, Stone, Neon, Wall, Ledge, Vine, IceShelf, Rope }
+    public Surface Finish { get; internal set; }
     public const string RailGroupName = "grind_rails";
 
     [Export] public float Width = 96.0f;
@@ -31,7 +33,6 @@ public partial class GrindRail : Node2D
     public bool IsWorn => _wornRoot != null;
     public bool IsCollapsed => _wornRoot is { _repair: > 0 };
     public float Strain => (_wornRoot?._wear ?? 0) / WearSeconds;
-    public float FallTime => IsCollapsed ? RepairSeconds - _wornRoot!._repair : 0;
 
     // One budget for the entire line, including bends and cross-tile links.
     internal void MarkWorn()
@@ -58,8 +59,17 @@ public partial class GrindRail : Node2D
         {
             span.Visible = available;
             span._area.Monitoring = available;
-            if (available) span.AddToGroup(RailGroupName);
-            else span.RemoveFromGroup(RailGroupName);
+            if (available)
+            {
+                span.AddToGroup(RailGroupName);
+                foreach (var child in span.GetChildren())
+                    if (child is RailFragment piece) piece.QueueFree();
+            }
+            else
+            {
+                span.RemoveFromGroup(RailGroupName);
+                RailFragment.BreakSpan(span);
+            }
         }
     }
 

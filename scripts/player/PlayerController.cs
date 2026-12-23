@@ -418,6 +418,13 @@ public partial class PlayerController : CharacterBody2D
 		UpdateBoostTimers(deltaSeconds);
 
 		UpdateDamageFlash();
+		if (GetParent() is World ride && ride.ActiveLevel.TileGenerator.ActiveTiles[ride.SegmentIndex] is PassageTile passage &&
+			passage.Carry(this,ride,deltaSeconds))
+		{
+			CancelJumpCharge();
+			_previousBoardContactPoint = GetRailContactPoint();
+			return;
+		}
 		UpdateGrindIntent();
 		UpdateTravelIntent(inputDirection, velocity.X);
 		UpdateJumpCharge(deltaSeconds, wasOnFloor, _activeRail != null);
@@ -481,7 +488,7 @@ public partial class PlayerController : CharacterBody2D
 		// A box corner within SafeMargin of a curve vertex can report a wall
 		// instead of the slope. Probe half a pixel uphill, keeping the rider's X.
 		if (wasOnFloor && !IsOnFloor() && velocity.Y > -30 &&
-			GetParent() is World world && world.ActiveLevel.TileGenerator.ActiveTiles[world.SegmentIndex].Downhill)
+			GetParent() is World world && world.ActiveLevel.TileGenerator.ActiveTiles[world.SegmentIndex].NaturalGround)
 		{
 			Vector2 before = Position;
 			Position -= Vector2.Right * (.5f * Mathf.Sign(velocity.X));

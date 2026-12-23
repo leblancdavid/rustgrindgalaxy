@@ -9,11 +9,15 @@ func run():
 		await scene_changed
 		await frames(8)
 		assert(fixtures.CheckDeck(current_scene))
+		assert(current_scene.find_child("HillsideProps",true,false) != null)
 		var tiles = current_scene.get_node("LevelRoot/TileLevelIndustrial/TileGenerator").get_children()
 		var start = tiles.filter(func(t): return t.has_method("GetGroundYAt") and t.Downhill)[0]
+		var approach = tiles.filter(func(t): return t.has_method("GetGroundYAt") and t.position.x == start.position.x-1280)[0]
+		assert(approach.NaturalGround and current_scene.find_child("NaturalTrail",true,false) != null)
+		assert(not approach.get_children().any(func(n): return n.is_in_group("grind_rails")))
 		var rider = current_scene.get_node("Player")
 		rider.GodMode = true
-		rider.position = start.position + Vector2(12,160)
+		rider.position = approach.position + Vector2(12,160)
 		rider.velocity = Vector2.ZERO
 		await frames(12)
 		assert(rider.is_on_floor())
@@ -21,7 +25,7 @@ func run():
 		var peak = 0.0
 		var air = 0
 		var shot = false
-		for i in 1250:
+		for i in 1650:
 			await physics_frame
 			peak = max(peak,rider.velocity.x)
 			if not rider.is_on_floor():

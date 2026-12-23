@@ -14,7 +14,7 @@ public sealed partial class PlaceholderModels
         var framing = new Scenery();
         using var relief = new DeckRelief(tile.Position);
 
-        if (tile.Downhill)
+        if (tile.NaturalGround)
         {
             relief.Cliff(0, MissionRoute.Width, x =>
             {
@@ -100,7 +100,7 @@ public sealed partial class PlaceholderModels
                     ? new Color(MissionRoute.Regions[(int)previous].Accent).Lerp(trim,Mathf.SmoothStep(0,1,t))
                     : trim;
                 rim.Lip(a,b,body,stripe,stepped);
-                if (stepped || tile.Downhill) continue;
+                if (stepped) continue;
                 var axis = new Vector3(b.X-a.X,a.Y-b.Y,0).Normalized();
                 var down = new Vector3(axis.Y,-axis.X,0);
                 float angle = Mathf.Atan2(axis.Y,axis.X);

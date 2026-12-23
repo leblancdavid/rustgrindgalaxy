@@ -89,7 +89,7 @@ public sealed partial class PlaceholderModels
 
     public Node3D? For(Node2D source)
     {
-        if (source is not (EnemyBase or Prop or GrindRail or BoostPad or LaunchPad or GrindBoost
+        if (source is not (EnemyBase or Prop or GrindRail or RailFragment or BoostPad or LaunchPad or GrindBoost
             or LootProp or MineralPickup or LootPickup or ShockHazard or BulletProjectile
             or RespawnBeacon or ExplosionEffect or HitSpark or MuzzleFlash)) return null;
         var root = new Node3D();
@@ -147,6 +147,12 @@ public sealed partial class PlaceholderModels
                 var bot = Robot();
                 bot.Position = new(0, 14, 0);
                 root.AddChild(bot);
+                break;
+            case RailFragment piece:
+                root.Position = new(0,0,-5);
+                var broken = new Node3D { Position = Vector3.Up * 4 };
+                root.AddChild(broken);
+                BuildGrindSurface(broken, piece.GetParent<GrindRail>(), piece.Width);
                 break;
             case GrindRail rail:
                 root.Position = new(0, 0, -5);
@@ -257,8 +263,14 @@ public sealed partial class PlaceholderModels
 
     public void BuildDeck(Node3D view, LevelTile tile, Biome previous)
     {
+        if (tile is PassageTile passage)
+        {
+            _land.Add(tile);
+            BuildPassage(view,passage);
+            return;
+        }
         bool stairs = DressDeck(view, tile);
-        BuildRim(view,tile,stairs,previous);
+        if (!tile.NaturalGround) BuildRim(view,tile,stairs,previous);
         var region = MissionRoute.Regions[(int)tile.Zone];
         var surface = new Color(region.Ground);
         var trim = new Color(region.Accent);
@@ -277,9 +289,9 @@ public sealed partial class PlaceholderModels
                 Box(view,p+new Vector3(0,0,42),new(24,7,76),light);
             }
         }
-        if (tile.Downhill)
+        if (tile.NaturalGround)
         {
-            view.AddChild(DownhillRun.Mesh(tile,surface,trim));
+            view.AddChild(DownhillRun.Mesh(tile,surface));
             return;
         }
         if (tile.Transition)

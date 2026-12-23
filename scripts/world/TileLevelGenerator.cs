@@ -239,7 +239,8 @@ public partial class TileLevelGenerator : Node2D
 
     private static LevelTile ProfileTile(MissionRoute.Segment segment)
     {
-        var tile = new LevelTile { Name = "BiomeProfile", FloorSegments = segment.Floor };
+        var tile = new LevelTile { Name = "BiomeProfile", FloorSegments = segment.Floor,
+            LeftGroundY = segment.Floor[0].StartY, RightGroundY = segment.Floor[^1].EndY };
         var body = new StaticBody2D();
         tile.AddChild(body);
         foreach (var s in segment.Floor)
@@ -255,7 +256,8 @@ public partial class TileLevelGenerator : Node2D
 
     private void AppendAndPlaceTile(TileEntry entry, ref float offsetX, MissionRoute.Segment? segment = null)
     {
-        var tile = segment?.Downhill == true ? DownhillRun.Build(segment) :
+        var tile = segment?.Traversal is { Passage: not Passage.None } line ? PassageTile.Create(line) :
+            segment is { Downhill: true } or { Trail: true } ? DownhillRun.Build(segment) :
             entry.Scene != null ? entry.Scene.Instantiate<LevelTile>() : ProfileTile(segment!);
         if (segment != null)
         {
@@ -282,17 +284,17 @@ public partial class TileLevelGenerator : Node2D
         tile.Position = new Vector2(offsetX, tileY);
         if (segment?.Traversal is { } traversal)
             traversal.Build(tile, _activeTiles[^1]);
-        else if (!tile.Downhill)
+        else if (!tile.NaturalGround)
             tile.BuildRailChains(entry.Scene == null ? "BiomeProfile" : entry.Name);
 
 		tile.ClearExcludedPositions();
 		// Keep the mission start and extraction straightaways free of forced launches.
 		if (_extractionZone == null || (GeneratedTileCount > 0 && GeneratedTileCount < MinLevelTiles &&
-            !tile.Downhill && !tile.Transition && segment?.Traversal == null && entry.Name != "GapJump"))
+            !tile.NaturalGround && !tile.Transition && segment?.Traversal == null && entry.Name != "GapJump"))
 			tile.SpawnInteractiveProps(_rng);
         if (segment == null)
             tile.SpawnFloorProps(_rng, _missionLevel?.GetPropPalette() ?? PropPalettes.Industrial, _colorPalette);
-        if (segment == null || !tile.Downhill && segment.Traversal == null && GeneratedTileCount < MinLevelTiles)
+        if (segment == null || !tile.NaturalGround && segment.Traversal == null && GeneratedTileCount < MinLevelTiles)
             tile.SpawnLootProps(_rng, _colorPalette, segment == null ? .5f : .28f);
         if (_missionLevel == null)
         {

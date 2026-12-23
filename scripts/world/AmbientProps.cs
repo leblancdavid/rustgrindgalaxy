@@ -62,7 +62,7 @@ public sealed partial class PlaceholderModels
     private void PlaceAmbientProps(LevelTile tile,Scenery batch)
     {
         _land.Add(tile);
-        if (tile.Zone is not (Biome.Industrial or Biome.City or Biome.Station)) return;
+        if (tile.NaturalGround || tile.Zone is not (Biome.Industrial or Biome.City or Biome.Station)) return;
         for (int i=0;i<2;i++)
         {
             float x = 320+640*i;
@@ -74,6 +74,79 @@ public sealed partial class PlaceholderModels
             batch.Part(basePoint+Vector3.Up*17,new(24,2,16),Ink);
             _vents.Add(basePoint+Vector3.Up*18);
         }
+    }
+
+    public void BuildDeckProps(Node3D view, LevelTile tile, List<float> actorXs)
+    {
+        if (tile.Transition || tile.CrossingHint.Length > 0 || tile.Event != RideEvent.None) return;
+
+        var clear = new List<float>();
+        foreach (float x in actorXs)
+            if (x >= tile.GlobalPosition.X && x <= tile.GlobalPosition.X + MissionRoute.Width)
+                clear.Add(x - tile.GlobalPosition.X);
+        foreach (var child in tile.GetChildren())
+        {
+            if (child is LootProp loot) clear.Add(loot.Position.X);
+            if (child is GrindRail rail)
+            {
+                if (rail.PrevRail == null) clear.Add(rail.StartPoint.X - tile.GlobalPosition.X);
+                if (rail.NextRail == null) clear.Add(rail.EndPoint.X - tile.GlobalPosition.X);
+            }
+        }
+
+        var rng = new System.Random(TileSeed(tile) ^ 0x52494D);
+        var region = MissionRoute.Regions[(int)tile.Zone];
+        var body = new Color(region.Ground).Lerp(Ink,.38f);
+        var trim = body.Lerp(new Color(region.Accent),.43f);
+        var batch = new Scenery();
+        // Keep tall silhouettes narrow. Wider clusters only brush the board.
+        var (tall, low) = tile.Zone switch
+        {
+            Biome.Industrial => (Form.Stack, Form.Drum),
+            Biome.Station => (Form.Stanchion, Form.Scrap),
+            Biome.City => (Form.Stanchion, Form.Pipes),
+            Biome.Jungle => (Form.Palm, Form.Fern),
+            Biome.Hills => (Form.Broadleaf, Form.Grass),
+            Biome.Mountain => (Form.Fir, Form.Snowbank),
+            Biome.Desert => (Form.Cactus, Form.Rubble),
+            Biome.Underwater => (Form.Kelp, Form.Coral),
+            Biome.Caves => (Form.Spire, Form.Shards),
+            Biome.Ruins => (Form.Pillar, Form.Rubble),
+            _ => (Form.Cairn, Form.Rubble)
+        };
+        var placed = new List<float>();
+        bool tallInFront = rng.Next(3) != 0;
+        int clusters = tile.NaturalGround ? 5 : 3;
+        for (int i=0; i<clusters; i++)
+        for (int attempt=0; attempt<24; attempt++)
+        {
+            bool front = i is 0 or 3;
+            float x = rng.Next(100, MissionRoute.Width-100);
+            if (placed.Exists(other => Mathf.Abs(other-x)<(tile.NaturalGround ? 155 : 210)) ||
+                clear.Exists(obstacle => Mathf.Abs(obstacle-x)<78)) continue;
+            float y = tile.GetGroundYAt(x);
+            float left = tile.GetGroundYAt(x-40), right = tile.GetGroundYAt(x+40);
+            // Accept a steady grade, but avoid sharp corners and stair risers.
+            if (y == -1 || left == -1 || right == -1 || Mathf.Abs(left+right-2*y)>9 ||
+                Mathf.Abs(left-right)>74) continue;
+            float slope = Mathf.Atan2(left-right,80);
+
+            // Both rows share the floor height; camera pitch supplies the depth offset.
+            Vector3 Foot(float localX) => new(tile.Position.X+localX,
+                -tile.Position.Y-tile.GetGroundYAt(localX)-3,front ? 23 : -22);
+            var paint = front ? body : body.Lerp(new Color(region.Ground),.65f);
+            if (i == (tallInFront ? 0 : 1) || (tile.NaturalGround && i == 4))
+                batch.Draw(tall,Foot(x)+Vector3.Down*Mathf.Abs(left-right)*.06f,
+                    rng.Next(62,87)*.01f,paint,trim);
+            float side = rng.Next(2)==0 ? -1 : 1;
+            float offset = side*rng.Next(13,24);
+            batch.Draw(low,Foot(x+offset)+Vector3.Back*2,rng.Next(24,37)*.01f,paint,
+                low == Form.Snowbank ? Ice : trim,slope);
+            batch.Draw(Packs[tile.Zone].Scatter,Foot(x-side*12)+Vector3.Back*3,.16f,paint.Darkened(.25f),paint,slope);
+            placed.Add(x);
+            break;
+        }
+        batch.Attach(view,_armor,tile.NaturalGround ? "HillsideProps" : "DeckEdgeProps");
     }
 
     private void UpdateAmbientProps(Vector3 focus,float time,WeatherState weather)

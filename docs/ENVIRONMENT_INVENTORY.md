@@ -179,6 +179,35 @@ Streetlamps add a tapered translucent beam. Screen-space ambient occlusion darke
 
 `LootProp` owns breakage, collection and rewards. The 3D view hides the model on shatter. All ten grind surfaces use `GrindRail` nodes and a gold contact strip. The wall faces and hanging details are scenery; only the marked edge catches the board. `Ravine` and `CableCrossing` use eight linked sloping spans between flat approaches. The rider follows the 88 px or 56 px dip respectively, with the pickup above the low point.
 
+### Grind segments
+
+Each standard mission gets one of the following eight layouts. It uses a spare terrain slot after the regional profile or takes the late traversal slot. The introductory mission keeps its training sequence. Every layout has a continuous lower deck and a mineral on the elevated route.
+
+| Layout | Grind route |
+|---|---|
+| Wall Run | Four parapets step up over a terraced deck and back down. |
+| Ledge Transfer | Four alternating high and low shelves above a shallow basin. |
+| Suspension Bridge | Three independent sagging lines with a raised central span. |
+| Crumbling Crossing | Three worn platforms, each with its own collapse timer. |
+| Frozen Descent | Four ice shelves above a 180 px descent in the mountains. |
+| Canopy Run | Two low vines overlap a high central vine in jungle, hills or underwater. |
+| Split Path | Three worn upper platforms above a second grind line following the bowl. |
+| Collapsed Viaduct | Wall, pipe and girder fragments lead to the far parapet. |
+
+Authored surfaces take priority over the ordinary biome pool. Biome details follow the grindable edge: striped industrial plates, station latches, jungle leaves, meadow flowers, desert wraps, mountain icicles, underwater coral, cave crystals, ruin inlays and city light bars. Suspended spans use vines in the jungle, hills and underwater and wrapped rope elsewhere.
+
+## Dynamic passages
+
+After the opening mission, `MissionRoute.AddPassages` fills up to two ordinary terrain slots per ride. It leaves at least two segments between passages and keeps the long descent, events, crossings and grinding challenges intact. `PassageTile` owns the collision surfaces and rider transfers. `PassageModels` renders them in the mission view.
+
+| Passage | How to ride it |
+| --- | --- |
+| Falls | Coast off a 360 px cliff, land below the cascade, then ride a steep 210 px descent. Release directional input in the air to avoid spinning. Desert cliffs spill sand and industrial cliffs spill coolant. |
+| Freight lift | Roll onto the striped platform. It carries the rider up 260 px and returns after unloading. |
+| Gravity inverter | Enter the arrows on the ground. The field flips the rider during a guided ascent and releases them upright with an upward and forward boost. |
+| Phase gate | Ride through the lower ring for an immediate one-way transfer to the upper ring. |
+| Trapdoor | Jump the striped panel to stay above, or ride onto it to open a lower route with a mineral pickup. Stations and factories hide a depot; other biomes hide a crystal cave. Both routes rejoin before the exit. |
+
 ## Verification and replacement
 
 Run from the project root with Godot 4.6.3 .NET. Run smoke scripts sequentially because they share a test save.
@@ -186,6 +215,7 @@ Run from the project root with Godot 4.6.3 .NET. Run smoke scripts sequentially 
 ```sh
 dotnet build
 godot --headless --script res://tools/RouteSmoke.gd -- --mission-smoke
+godot --headless --fixed-fps 60 --script res://tools/PassageSmoke.gd -- --mission-smoke
 godot --windowed --script res://tools/EnvironmentSmoke.gd -- --mission-smoke
 godot --headless --fixed-fps 60 --script res://tools/WeatherSmoke.gd -- --mission-smoke
 godot --windowed --fixed-fps 60 --script res://tools/WeatherSmoke.gd -- --mission-smoke
@@ -194,6 +224,6 @@ python tools/EnvironmentGallery.py
 
 `RouteSmoke` checks 1,000 routes, deck seams, rail links and mission scenarios. `EnvironmentSmoke` builds a synthetic 40-tile gallery with flat, shallow, descending and ascending samples per biome. It checks both stair treatments, rider location and continuous floor contact through a descent and climb. The windowed run saves `user://smoke-environment-00-0.png` through `09-3.png`. The gallery script uses Pillow and the Windows Godot save path. Neighboring landmarks can appear at biome boundaries.
 
-`CrossingSmoke` also rides a worn ravine rope through collapse and repair. Each optional line has an 18% seeded chance of wear, excluding the start, crossings and event tiles. A gold lip over pulsing red stripes marks a worn line. Grinding adds strain across all connected spans and repeat landings. After 1.1 seconds of total contact the line drops, then returns after four seconds with its wear timer reset.
+`CrossingSmoke` also rides a worn ravine rope through collapse and repair. Outside the guaranteed worn platforms, optional lines have an 18% seeded chance of wear, excluding the start, gap crossings and event tiles. A gold lip over pulsing red stripes marks a worn line. Grinding adds strain across all connected spans and repeat landings. After 1.1 seconds of total contact the line drops, then returns after four seconds with its wear timer reset.
 
 Replace silhouettes in `Scenery.Draw` using the same bottom pivot and nominal 100-unit height. Keep gameplay shapes in `BuildGrindSurface` and `BuildBreakable` aligned with their 2D owners. Far silhouettes and collision-backed deck rendering live in `PlaceholderModels.cs`; `MissionView3D.cs` updates parallax and motion.

@@ -28,6 +28,17 @@ func run():
 	var energies = []
 	for layer in ["MiddleDistance","HighCrossings","NearRidge","ForegroundFringe","LocalTraffic","CatwalkColumns","FoundationRelief","PlatformLip","BayFrames"]:
 		assert(current_scene.find_child(layer,true,false) != null)
+	var props = current_scene.find_child("DeckEdgeProps",true,false).multimesh
+	assert(props.instance_count > 0)
+	# The headless renderer doesn't retain per-instance transforms.
+	if DisplayServer.get_name() != "headless":
+		var front := false
+		var rear := false
+		for i in props.instance_count:
+			var z = props.get_instance_transform(i).origin.z
+			front = front or z > 12
+			rear = rear or z < -12
+		assert(front and rear)
 	for zone in 10:
 		for offset in range(4):
 			var tile = tiles[zone*4+offset]

@@ -64,7 +64,7 @@ public partial class TileLevelIndustrial : MissionLevel
             foreach (var child in tile.GetChildren())
                 if (child is LootProp loot)
                     loot.SetMinerals(mission.PrimaryMineral, mission.SecondaryMineral);
-                else if (index > 0 && child is GrindRail { PrevRail: null } rail && tile.CrossingHint.Length == 0
+                else if (index > 0 && child is GrindRail { PrevRail: null, IsWorn: false } rail && tile.CrossingHint.Length == 0
                     && tile.Event == RideEvent.None && wear.Randf() < .18f)
                     rail.MarkWorn();
 

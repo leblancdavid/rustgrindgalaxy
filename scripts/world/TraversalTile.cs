@@ -1,11 +1,12 @@
 using Godot;
 using System.Linq;
+using Surface = GrindRail.Surface;
 
 // Lines have a safe lower deck. Crossings have real voids and a checkpoint on approach.
 public sealed record TraversalTile(string Name, FloorSegment[] Floor, Vector2 Prize,
     (int First, int Last)[] Chains, (int Left, int Right, int Y)[] Platforms,
     int LaunchX = 0, int BoostX = 0, int GrindX = 0, string Hint = "", RideEvent Event = RideEvent.None,
-    int RopeSag = 0)
+    int RopeSag = 0, Surface[] Finishes = null, bool WornPlatforms = false, Passage Passage = Passage.None)
 {
     public bool IsCrossing => Hint.Length > 0;
     public static readonly TraversalTile[] Crossings =
@@ -80,16 +81,59 @@ public sealed record TraversalTile(string Name, FloorSegment[] Floor, Vector2 Pr
         }
     };
 
+    // The lower deck is continuous even when every upper span has given way.
+    public static readonly TraversalTile WallRun = new("WallRun",
+        Deck((0,164),(300,164),(430,124),(620,124),(750,84),(960,84),(1160,164),(1280,164)),
+        new(845,22), [], [(120,344,122),(415,640,82),(715,982,42),(1060,1220,82)],
+        Finishes: [Surface.Wall]);
+    public static readonly TraversalTile LedgeTransfer = new("LedgeTransfer",
+        Deck((0,164),(230,164),(460,240),(900,240),(1120,164),(1280,164)),
+        new(700,20), [], [(130,360,112),(455,750,40),(845,1040,106),(1120,1250,62)],
+        Finishes: [Surface.Ledge]);
+    public static readonly TraversalTile SuspensionBridge = new("SuspensionBridge",
+        Deck((0,164),(155,164),(410,320),(870,320),(1125,164),(1280,164)),
+        new(640,84), [], [(116,416,108),(500,780,70),(864,1164,108)], RopeSag: 34);
+    public static readonly TraversalTile CrumblingCrossing = new("CrumblingCrossing",
+        Deck((0,164),(220,164),(500,260),(780,260),(1060,164),(1280,164)),
+        new(1070,64), [], [(115,405,120),(492,788,62),(875,1170,84)], WornPlatforms: true);
+    public static readonly TraversalTile FrozenDescent = new("FrozenDescent",
+        Deck((0,164),(310,164),(910,344),(1280,344)),
+        new(1050,244), [], [(135,355,112),(455,671,160),(765,930,212),(1010,1225,264)],
+        Finishes: [Surface.IceShelf]);
+    public static readonly TraversalTile CanopyRun = new("CanopyRun",
+        Deck((0,164),(225,164),(480,265),(850,265),(1090,164),(1280,164)),
+        new(640,18), [], [(120,560,96),(382,898,0),(720,1160,96)],
+        RopeSag: 38, Finishes: [Surface.Vine]);
+    public static readonly TraversalTile SplitPath = new("SplitPath",
+        Deck((0,164),(210,164),(490,330),(790,330),(1070,164),(1280,164)),
+        new(645,30), [(1,3)], [(174,417,84),(520,760,50),(863,1106,84)], WornPlatforms: true);
+    public static readonly TraversalTile CollapsedViaduct = new("CollapsedViaduct",
+        Deck((0,164),(320,164),(530,292),(725,292),(975,164),(1280,164)),
+        new(795,52), [], [(108,320,122),(407,608,96),(710,900,72),(985,1190,122)],
+        Finishes: [Surface.Wall,Surface.Pipe,Surface.Girder,Surface.Wall]);
+
+    public static readonly TraversalTile[] GrindLines = [WallRun,LedgeTransfer,SuspensionBridge,
+        CrumblingCrossing,FrozenDescent,CanopyRun,SplitPath,CollapsedViaduct];
+
+    public static TraversalTile PickGrindLine(Biome zone, System.Random rng)
+    {
+        if (zone == Biome.Mountain && rng.Next(2) == 0) return FrozenDescent;
+        if (zone is Biome.Jungle or Biome.Hills or Biome.Underwater && rng.Next(3) == 0) return CanopyRun;
+        var choices = GrindLines.Where(t => t != FrozenDescent && t != CanopyRun).ToArray();
+        return choices[rng.Next(choices.Length)];
+    }
+
     public void Build(LevelTile tile, LevelTile previous)
     {
         foreach (var (first,last) in Chains)
             tile.AddRailChain(first,last,42,220,0);
-        foreach (var (left,right,y) in Platforms)
+        for (int index = 0; index < Platforms.Length; index++)
         {
+            var (left,right,y) = Platforms[index];
             var scene = GD.Load<PackedScene>("res://scenes/world/GrindRail.tscn");
             // Flat approaches keep the catch and release over solid deck.
             var start = new Vector2(left,y);
-            GrindRail? prior = null;
+            GrindRail? prior = null, firstSpan = null;
             void Span(Vector2 end)
             {
                 var rail = scene.Instantiate<GrindRail>();
@@ -98,8 +142,10 @@ public sealed record TraversalTile(string Name, FloorSegment[] Floor, Vector2 Pr
                 rail.Rotation = (end-start).Angle();
                 rail.BaseSpeed = 220;
                 rail.Suspended = RopeSag > 0;
+                if (Finishes != null) rail.Finish = Finishes[index % Finishes.Length];
                 if (Name == "GapJump") rail.SnapDistanceBelow = 48;
                 tile.AddChild(rail);
+                firstSpan ??= rail;
                 prior?.SetChainLinks(prior.PrevRail,rail);
                 rail.SetChainLinks(prior,null);
                 prior = rail;
@@ -107,7 +153,7 @@ public sealed record TraversalTile(string Name, FloorSegment[] Floor, Vector2 Pr
             }
             if (RopeSag > 0)
             {
-                float inset = IsCrossing ? Floor[0].EndX-left : 54;
+                float inset = IsCrossing ? Floor[0].EndX-left : Mathf.Min(54,(right-left)*.1f);
                 for (int i = 0; i <= 8; i++)
                 {
                     float t = i/8f;
@@ -115,6 +161,7 @@ public sealed record TraversalTile(string Name, FloorSegment[] Floor, Vector2 Pr
                 }
             }
             Span(new(right,y));
+            if (WornPlatforms) firstSpan!.MarkWorn();
         }
         if (LaunchX > 0) tile.AddChild(new LaunchPad { Position = new(LaunchX,159), LaunchVelocity = -540 });
         if (BoostX > 0) tile.AddChild(new BoostPad { Position = new(BoostX,159) });

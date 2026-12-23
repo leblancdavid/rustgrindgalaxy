@@ -9,6 +9,9 @@ public partial class RouteFixtures : Node
     {
         var kinds = new HashSet<string>();
         var zones = new HashSet<Biome>();
+        var grindZones = new HashSet<Biome>();
+        var passageZones = new HashSet<Biome>();
+        var passages = new HashSet<Passage>();
         for (int i = 1; i <= 1000; i++)
         {
             var d = new DiscoveryRecord { Seed = i, DifficultyTier = 1+i%5,
@@ -18,6 +21,13 @@ public partial class RouteFixtures : Node
             if (route.Segments.Count != MissionRoute.Length(d.DifficultyTier) ||
                 route.Segments.Count is < 18 or > 22 || route.Segments[^1].Kind != "FlatRun" ||
                 route.Segments.Count(s => s.Traversal?.IsCrossing == true) != 1 ||
+                route.Segments.Count(s => TraversalTile.GrindLines.Contains(s.Traversal)) != 1) return false;
+            var grind = route.Segments.Single(s => TraversalTile.GrindLines.Contains(s.Traversal));
+            grindZones.Add(grind.Zone);
+            if (grind.Traversal == TraversalTile.FrozenDescent && grind.Zone != Biome.Mountain ||
+                grind.Traversal == TraversalTile.CanopyRun && grind.Zone is not (Biome.Jungle or Biome.Hills or Biome.Underwater))
+                return false;
+            if (route.Segments[^3] != grind &&
                 !TraversalTile.Lines.Any(line => line.All(t => route.Segments.Any(s => s.Traversal == t)))) return false;
             var events = route.Segments.Where(s => s.Traversal?.Event > RideEvent.None).ToList();
             if (route.Zones.Length < 2 || events.Count != 2 || events.Select(s => s.Kind).Distinct().Count() != 2 ||
@@ -37,10 +47,15 @@ public partial class RouteFixtures : Node
             for (int j = 0; j < route.Segments.Count; j++)
             {
                 var s = route.Segments[j];
-                kinds.Add(s.Kind);
+                if (s.Traversal is { Passage: not Passage.None } line)
+                {
+                    passageZones.Add(s.Zone);
+                    passages.Add(line.Passage);
+                }
+                else kinds.Add(s.Kind);
                 zones.Add(s.Zone);
                 if (s.Floor[0].StartX != 0 || s.Floor[^1].EndX != MissionRoute.Width) return false;
-                if (s.Downhill)
+                if (s.Downhill || s.Trail)
                 {
                     if (d.DestinationType != DestinationType.Planet) return false;
                     if (!route.Segments[j+1].Downhill && s.Floor[^1].StartY != s.Floor[^1].EndY) return false;
@@ -53,7 +68,7 @@ public partial class RouteFixtures : Node
                     }
                 }
                 else if (s.Floor[0].StartY != s.Floor[0].EndY || s.Floor[^1].StartY != s.Floor[^1].EndY) return false;
-                if (s.Traversal is { IsCrossing: false } && s.Floor.Zip(s.Floor.Skip(1)).Any(pair =>
+                if (s.Traversal is { IsCrossing: false, Passage: Passage.None } && s.Floor.Zip(s.Floor.Skip(1)).Any(pair =>
                     pair.First.EndX != pair.Second.StartX || pair.First.EndY != pair.Second.StartY)) return false;
                 if (s.Transition)
                 {
@@ -67,8 +82,13 @@ public partial class RouteFixtures : Node
             }
             if (changes != route.Zones.Length-1) return false;
         }
-        GD.Print($"1000 routes: {zones.Count} biomes, {kinds.Count} segment designs");
-        return zones.Count == 10 && kinds.Count == 64 && kinds.Contains("SteepRampDesc45") && kinds.Contains("SteepRampAsc45");
+        GD.Print($"1000 routes: {zones.Count} biomes, {kinds.Count} segment designs, {passages.Count} passages across {passageZones.Count} biomes");
+        GD.Print("Grind biomes: ",string.Join(", ",grindZones),"; missing: ",
+            string.Join(", ",TraversalTile.GrindLines.Where(t => !kinds.Contains(t.Name)).Select(t => t.Name)));
+        return zones.Count == 10 && grindZones.Count == 10 && kinds.Count == 72 &&
+            passageZones.Count == 10 && passages.Count == 5 &&
+            TraversalTile.GrindLines.All(t => kinds.Contains(t.Name)) &&
+            kinds.Contains("SteepRampDesc45") && kinds.Contains("SteepRampAsc45");
     }
 
     public Vector2[] Gaps(World world) => world.ActiveLevel.TileGenerator.ActiveTiles
@@ -95,6 +115,22 @@ public partial class RouteFixtures : Node
             return true;
         }
         return false;
+    }
+
+    public bool PreparePassages(GameState state)
+    {
+        if (!PrepareGallery(state)) return false;
+        var route = state.ActiveMission.Route.Segments;
+        route.Clear();
+        route.Add(new(Biome.Hills,"FlatRun",LevelTile.GetDefaultFloorSegments("FlatRun"),false));
+        foreach (var (zone,kind) in new[] { (Biome.Jungle,Passage.Falls),(Biome.Industrial,Passage.Lift),
+            (Biome.Station,Passage.Gravity),(Biome.City,Passage.Portal),(Biome.Caves,Passage.Hatch) })
+        {
+            var line = PassageTile.Design(kind,zone);
+            route.Add(new(zone,line.Name,line.Floor,false,line));
+        }
+        route.Add(new(Biome.Caves,"FlatRun",LevelTile.GetDefaultFloorSegments("FlatRun"),false));
+        return true;
     }
 
     public bool PrepareGallery(GameState state)
@@ -133,6 +169,11 @@ public partial class RouteFixtures : Node
         }
         foreach (var tile in TraversalTile.Lines.Where(line => line.Length == 2).SelectMany(line => line))
             segments.Add(new(flat.Zone,tile.Name,tile.Floor,false,tile));
+        var biomes = new[] { Biome.Ruins, Biome.City, Biome.Station, Biome.Desert, Biome.Mountain,
+            Biome.Jungle, Biome.Caves, Biome.Industrial, Biome.Underwater, Biome.Hills };
+        var gallery = TraversalTile.GrindLines.Concat(new[]{TraversalTile.CanopyRun,TraversalTile.SuspensionBridge});
+        foreach (var (zone,tile) in biomes.Zip(gallery))
+            segments.Add(new(zone,tile.Name,tile.Floor,false,tile));
         segments.Add(flat);
         return true;
     }

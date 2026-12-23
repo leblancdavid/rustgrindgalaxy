@@ -26,7 +26,7 @@ public sealed class MissionRoute
         new("Sky city", "202950", "475989", "83edff", "Skyway", new[]{ 0, 100, 68 })
     };
     public record Segment(Biome Zone, string Kind, FloorSegment[] Floor, bool Transition,
-        TraversalTile? Traversal = null, bool Downhill = false);
+        TraversalTile? Traversal = null, bool Downhill = false, bool Trail = false);
     public readonly List<Segment> Segments = new();
     public readonly Biome[] Zones;
     public readonly int LandscapeSeed;
@@ -103,6 +103,7 @@ public sealed class MissionRoute
         var bonus = bonuses[rng.Next(bonuses.Length)];
         bool lockdownFirst = rng.Next(2) == 0;
         bool needsProfile = true;
+        bool placedGrindLine = false;
         for (int i = 0; i < count; i++)
         {
             Biome zone = Zones[i * Zones.Length / count];
@@ -130,6 +131,17 @@ public sealed class MissionRoute
             if (challenge != null)
             {
                 Segments.Add(new(zone,challenge.Name,challenge.Floor,false,challenge));
+                continue;
+            }
+            // Use a spare terrain slot after the region's profile, or the late
+            // traversal slot on compact routes. Keep the approach to the gap clear.
+            if (!opening && !placedGrindLine && (i == count-3 ||
+                (!needsProfile && i < count-5 && Math.Abs(i-gap) > 1 && rng.Next(2) == 0)))
+            {
+                var grind = TraversalTile.PickGrindLine(zone,rng);
+                Segments.Add(new(zone,grind.Name,grind.Floor,false,grind));
+                elevation += (int)(grind.Floor[^1].EndY-grind.Floor[0].StartY);
+                placedGrindLine = true;
                 continue;
             }
             if (!opening && i == count-3)
@@ -160,12 +172,41 @@ public sealed class MissionRoute
                     elevation < -180 && (name.EndsWith("Rise") || name == "RampSection"));
                 kind = choices[rng.Next(choices.Count)];
             }
-            floor = LevelTile.GetDefaultFloorSegments(kind) ??
+            // Keep authored challenges and connectors intact. Snow peaks favor open slopes
+            // even in the spare slots that normally select an industrial ramp.
+            bool trail = !opening && kind != "FlatRun" && (zone == Biome.Mountain ||
+                (zone is Biome.Hills or Biome.Desert or Biome.Jungle or Biome.Caves &&
+                 kind.StartsWith(region.Feature + " ", StringComparison.Ordinal)));
+            if (trail && zone == Biome.Mountain && !kind.StartsWith("Glacier ", StringComparison.Ordinal))
+                kind = i % 2 == 0 ? "Glacier basin" : "Glacier return";
+            floor = trail ? DownhillRun.Trail(zone,kind,LandscapeSeed+i) :
+                LevelTile.GetDefaultFloorSegments(kind) ??
                 Profile(kind == "TrainingHill" ? new[] { 72, 144, 60 } : region.Heights, kind);
             elevation += (int)(floor[^1].EndY - floor[0].StartY);
             recent.Enqueue(kind);
             if (recent.Count > 4) recent.Dequeue();
-            Segments.Add(new(zone,kind,floor,change));
+            Segments.Add(new(zone,kind,floor,change,Trail:trail));
+        }
+        if (!opening) AddPassages(rng);
+    }
+
+    private void AddPassages(Random rng)
+    {
+        // Preserve the tutorial approach, continuous descents, events and rail transfers.
+        var slots = Enumerable.Range(2,Segments.Count-5).Where(i =>
+            Segments[i] is { Traversal: null, Downhill: false, Transition: false }).ToList();
+        var chosen = new List<int>();
+        Passage last = Passage.None;
+        while (chosen.Count < 2 && slots.Count > 0)
+        {
+            int index = slots.OrderBy(i => chosen.Any(j => Segments[j].Zone == Segments[i].Zone))
+                .ThenBy(i => Segments[i].Trail).ThenBy(_ => rng.Next()).First();
+            var zone = Segments[index].Zone;
+            var line = PassageTile.Pick(zone,last,rng);
+            Segments[index] = new(zone,line.Name,line.Floor,false,line);
+            last = line.Passage;
+            chosen.Add(index);
+            slots.RemoveAll(i => Math.Abs(i-index) < 3);
         }
     }
 

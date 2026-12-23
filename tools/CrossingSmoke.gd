@@ -70,7 +70,7 @@ func run():
 		assert(ground and (not tile.CrossingHint.begins_with("Long gap") or rail))
 	assert(tested.size() == 5)
 	await check_seam(player, fixtures.RailSeam(current_scene))
-	var worn = get_nodes_in_group("grind_rails").filter(func(r): return r.Suspended and r.IsWorn)
+	var worn = get_nodes_in_group("grind_rails").filter(func(r): return r.Suspended and r.IsWorn and r.global_position.x < 2560)
 	assert(worn.size() == 10)
 	player.ResetTransientState()
 	player.position = worn[0].global_position + Vector2(0,-13)
@@ -85,7 +85,18 @@ func run():
 	assert(not player.IsGrinding and player.velocity.x > 0)
 	assert(worn.all(func(r): return r.IsCollapsed and not r.is_in_group("grind_rails")))
 	for action in ["ui_left","ui_right","grind"]: hold(action,false)
-	await frames(245)
+	var fragments = get_nodes_in_group("rail_fragments")
+	assert(fragments.size() >= worn.size())
+	for piece in fragments:
+		assert(piece is RigidBody2D and is_equal_approx(piece.gravity_scale,player.GravityScale))
+		piece.max_contacts_reported = 6
+		piece.contact_monitor = true
+	await frames(10)
+	assert(fragments.any(func(p): return p.linear_velocity.y > 40))
+	await frames(95)
+	assert(fragments.any(func(p): return p.get_colliding_bodies().any(func(b): return b is StaticBody2D)))
+	await frames(140)
+	assert(get_nodes_in_group("rail_fragments").is_empty())
 	assert(worn.all(func(r): return r.Strain == 0 and r.is_in_group("grind_rails")))
 	player.ResetTransientState()
 	player.position = worn[0].global_position + Vector2(0,-13)
@@ -95,5 +106,56 @@ func run():
 	assert(player.IsGrinding)
 	hold("grind",false)
 	print("Worn line collapsed and recovered")
+	var decks = tiles.filter(func(t): return t.has_method("GetGroundYAt"))
+	player.GodMode = true
+	var gallery = decks.slice(-11,-1)
+	assert(gallery.size() == 10)
+	for index in gallery.size():
+		var deck = gallery[index]
+		var rails = deck.get_children().filter(func(r): return r.is_in_group("grind_rails"))
+		assert(rails.size() >= 3)
+		if index == 3: assert(rails.all(func(r): return r.IsWorn))
+		if index == 6:
+			rails = rails.slice(-3) # Upper route above the bowl
+			assert(rails.all(func(r): return r.IsWorn))
+		var first = rails[0]
+		var target = rails[10] if first.Suspended else rails[1]
+		var target_x = target.global_position.x-target.Width/2
+		player.ResetTransientState()
+		player.position = first.global_position + Vector2(-first.Width/2+12,-13)
+		player.velocity = Vector2(220,40)
+		hold("grind",true)
+		await frames(7)
+		assert(player.IsGrinding)
+		await capture("grind-line-"+str(index))
+		hold("ride_jump",true)
+		# Descending shelves need a shorter hop; long vines need a later takeoff.
+		var charge = [28,31,30,31,22,43,31,28,43,30][index]
+		for step in charge:
+			hold("ui_right",player.GrindBalance < -.04)
+			hold("ui_left",player.GrindBalance > .04)
+			await physics_frame
+		hold("ride_jump",false)
+		hold("ui_right",false)
+		hold("ui_left",false)
+		await frames(2)
+		assert(not player.IsGrinding)
+		for step in 90:
+			await physics_frame
+			if player.IsGrinding: break
+		print("Line ",index," transfer x ",player.position.x-deck.position.x," grind ",player.IsGrinding)
+		assert(player.IsGrinding and player.position.x >= target_x)
+		if index in [5,8]: assert(player.position.y < deck.position.y+50)
+		for action in ["ui_left","ui_right","grind"]: hold(action,false)
+		player.ResetTransientState()
+		player.position = deck.position + Vector2(42,148)
+		player.velocity = Vector2.ZERO
+		hold("ui_right",true)
+		for step in 440:
+			await physics_frame
+			if player.position.x >= deck.position.x+1290: break
+		assert(player.position.x >= deck.position.x+1290 and player.position.y < deck.position.y+400)
+		hold("ui_right",false)
+	print("Grind gallery: caught rails and rode lower decks in 10 biomes")
 	fixtures.queue_free()
 	await finish("CROSSING SMOKE PASSED")
