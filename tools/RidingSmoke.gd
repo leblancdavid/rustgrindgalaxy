@@ -11,6 +11,18 @@ func run():
 	rider.GodMode = true
 	assert(rider.is_on_floor())
 	var floor_y = rider.position.y
+	# Isolate contact spray from the perfect-landing attack below.
+	rider.position.y -= 72
+	rider.velocity = Vector2(0, 210)
+	await frames(2)
+	assert(not rider.is_on_floor())
+	for i in 45:
+		if rider.is_on_floor(): break
+		await physics_frame
+	assert(rider.is_on_floor())
+	await frames(6)
+	await capture("touchdown")
+	await frames(24)
 	# An early tap must expire. A tap just before touchdown must launch once.
 	for early in [true, false]:
 		Input.action_press("ride_jump")
@@ -82,11 +94,16 @@ func run():
 	rider.velocity = Vector2(0, 10)
 	await frames(2)
 	var rail = load("res://scenes/world/GrindRail.tscn").instantiate()
+	rail.Width = 320
+	rider.velocity.x = 260
 	rail.position = rider.get_node("BoardContact").global_position - Vector2(0, rail.SnapDistanceBelow + 1)
 	current_scene.add_child(rail)
 	Input.action_press("grind")
 	await frames(2)
 	assert(rider.IsGrinding)
+	await frames(24)
+	assert(rider.IsGrinding)
+	await capture("rail-contact")
 	Input.action_release("grind")
 	fixtures.queue_free()
 	await finish("RIDING SMOKE PASSED")

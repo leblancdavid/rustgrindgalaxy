@@ -1,4 +1,4 @@
-"""Build the guide from 16:9 MobGallery, MobSmoke, MissionSmoke, ShipSmoke, SectorSmoke and CombatArtSmoke captures."""
+"""Build the guide from 16:9 MobGallery, MobSmoke, MissionSmoke, ShipSmoke, SectorSmoke, RidingSmoke and CombatArtSmoke captures."""
 import os
 from pathlib import Path
 
@@ -17,6 +17,18 @@ def shot(name):
 
 def label(sheet, x, y, text):
     ImageDraw.Draw(sheet).text((x, y), text, fill="#e0e9ef", font=font, anchor="mm")
+
+
+def riding_gallery():
+    sheet = Image.new("RGB", (1152, 400), "#111b2b")
+    for i, (name, x, y, caption) in enumerate([
+        ("edge-jump", 635, 410, "Takeoff"),
+        ("touchdown", 810, 560, "Landing"),
+        ("rail-contact", 630, 560, "Grind"),
+    ]):
+        sheet.paste(shot(name).crop((x-190, y-175, x+190, y+175)), (384*i+2, 0))
+        label(sheet, 384*i+192, 374, caption)
+    sheet.save(output / "RidingEffects.jpg", quality=96)
 
 
 def combat_gallery():
@@ -43,6 +55,8 @@ def combat_gallery():
 
 
 if __name__ == "__main__":
+    if (source / "smoke-rail-contact.png").exists():
+        riding_gallery()
     if (source / "smoke-debris.png").exists():
         combat_gallery()
     roster = shot("mob-gallery")

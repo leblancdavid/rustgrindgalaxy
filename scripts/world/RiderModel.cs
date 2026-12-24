@@ -26,6 +26,7 @@ internal sealed class RiderModel
     private float _lean, _crouch, _reach, _lift, _balance, _tuck, _compression, _fallSpeed;
     private bool _supported;
     public Vector3 Position => _rider.Position;
+    internal Transform3D BoardPose => _board.GlobalTransform;
 
     public RiderModel(Node3D view, PlayerController player, PlaceholderModels model) : this(view, model)
     {

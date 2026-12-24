@@ -4,6 +4,7 @@ public partial class GrindRail : Node2D
 {
     public enum Surface { Auto, Girder, Pipe, Cable, Stone, Neon, Wall, Ledge, Vine, IceShelf, Rope }
     public Surface Finish { get; internal set; }
+    internal Surface RenderedFinish { get; set; } = Surface.Girder;
     public const string RailGroupName = "grind_rails";
 
     [Export] public float Width = 96.0f;

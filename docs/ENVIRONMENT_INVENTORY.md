@@ -24,6 +24,10 @@ Ren wears twin ivory stripes, an amber glass visor and exposed shoulder bearings
 
 Ren's wrists angle during grabs, the arms fold during flips, and the torso and nozzle vanes compress on landing. On rails the torso and arms counterbalance the grind. The paired conductors on the board are part of the same field as the rim, including during a fall and recharge.
 
+`CombatFeedback.Trail.cs` samples the board edges for 0.19 seconds of wake. Landing spray follows the floor normal and scales with descent speed. Rain produces droplets, snow and sand tint the dust, and wind carries it sideways. Sparks cool toward the rail's rendered finish. Reduced Motion removes the wake and thins the spray; Reduced Flash steadies the contact glow and dims sparks.
+
+![Takeoff, landing and grind from the windowed RidingSmoke test](art/RidingEffects.jpg)
+
 ![Nineteen enemy body types at equal scale](art/MobGallery.jpg)
 
 ![Test poses sampled at 0.1 second intervals, with a fixed movement speed](art/MobMotion.jpg)

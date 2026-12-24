@@ -16,6 +16,7 @@ public partial class MissionView3D : Node3D
     private readonly Dictionary<EnemyBase, MeshInstance3D> _warnings = new();
     private readonly Dictionary<EnemyBase, int> _armorHealth = new();
     private RiderModel _rider = null!;
+    private readonly CombatFeedback _feedback = new() { Name = "CombatFeedback", ProcessPriority = 110 };
     private Node3D _gate = null!;
     private Node3D _balance = null!, _needle = null!;
     private Vector3 _focus;
@@ -120,10 +121,9 @@ public partial class MissionView3D : Node3D
         _world = world;
         AddChild(_camera);
         _preferences = GetNode<GameState>("/root/GameState").Settings;
-        var attacks = new CombatFeedback { Name = "CombatFeedback", ProcessPriority = 110 };
-        world.HudLayer.AddChild(attacks);
-        world.HudLayer.MoveChild(attacks, 0);
-        attacks.Initialize(_camera, world.Player);
+        world.HudLayer.AddChild(_feedback);
+        world.HudLayer.MoveChild(_feedback, 0);
+        _feedback.Initialize(_camera, world.Player);
         world.Player.CombatPulse += Pulse;
         world.Player.UltimateFlare += Flare;
         ProcessPriority = 100;
@@ -319,8 +319,9 @@ public partial class MissionView3D : Node3D
             }
         }
         _models.UpdatePassages(_time);
-        _models.UpdateLandscape(_focus, _rider.Position, _time, tiles[segment], tiles[Mathf.Max(0,segment-1)].Zone,
+        _feedback.RideWeather = _models.UpdateLandscape(_focus, _rider.Position, _time, tiles[segment], tiles[Mathf.Max(0,segment-1)].Zone,
             (player.Position.X - tiles[segment].Position.X) / MissionRoute.Width);
+        _feedback.BoardPose = _rider.BoardPose;
 
         _balance.Visible = player.IsGrinding && !player.IsDead;
         _balance.Position = Point(player.Position, 18) + Vector3.Up * 56;

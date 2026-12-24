@@ -223,6 +223,7 @@ public partial class PlayerController : CharacterBody2D
 	public bool IsNearRail => _nearbyRail != null;
 
 	public bool IsGrinding => _activeRail != null;
+	internal GrindRail.Surface GrindFinish => _activeRail?.RenderedFinish ?? GrindRail.Surface.Auto;
 	public bool CanStrike => !IsDead && StrikeRadius > 0;
 	public bool IsFlipping => HasActiveTrick() && _activeTrick != TrickKind.Grab;
 	public int ActiveTrickKey => IsGrabbing ? _grabKey : (int)_activeTrick;

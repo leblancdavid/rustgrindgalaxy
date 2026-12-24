@@ -67,7 +67,7 @@ public sealed partial class PlaceholderModels
         }
     }
 
-    public void UpdateLandscape(Vector3 focus, Vector3 rider, float time, LevelTile tile, Biome previous, float fraction)
+    internal WeatherState UpdateLandscape(Vector3 focus, Vector3 rider, float time, LevelTile tile, Biome previous, float fraction)
     {
         var zone = tile.Zone;
         float blend = tile.Transition ? Mathf.SmoothStep(0,1,fraction) : 1;
@@ -93,6 +93,7 @@ public sealed partial class PlaceholderModels
             if (zone == Biome.Desert) size.X *= 4;
             _motes.SetInstanceTransform(i,new(Basis.FromScale(size),focus+new Vector3(x+4*Mathf.Sin(i+time),y,-60)));
         }
+        return weather;
     }
 
     private int TileSeed(LevelTile tile) => unchecked(_landscapeSeed + (int)(tile.Position.X / MissionRoute.Width) * 7919);
@@ -178,6 +179,7 @@ public sealed partial class PlaceholderModels
             tint = new Color(MissionRoute.Regions[(int)tile.Zone].Ground).Lerp(_wash,.2f);
             if (fragmentWidth == 0) AddBiomeTrim(root,rail,tile.Zone,style,tint);
         }
+        if (fragmentWidth == 0) rail.RenderedFinish = style;
         float w = fragmentWidth > 0 ? fragmentWidth : rail.Width;
         // Leave the supporting wall and hanging trim out of the loose rail sections.
         if (fragmentWidth > 0 && style is Beam.Wall or Beam.Ledge or Beam.IceShelf or Beam.Vine or Beam.Rope)
