@@ -19,6 +19,19 @@ def label(sheet, x, y, text):
     ImageDraw.Draw(sheet).text((x, y), text, fill="#e0e9ef", font=font, anchor="mm")
 
 
+def ghost_gallery():
+    sheet = Image.new("RGB", (1200, 975), "#111b2b")
+    for name, rect, x, caption in [
+        ("ghost", (604, 360, 1004, 688), 0, "Riders together"),
+        ("ghost-lead", (562, 360, 1354, 688), 408, "P1 pulls ahead"),
+    ]:
+        sheet.paste(shot(name).crop(rect), (x, 0))
+        label(sheet, x+(rect[2]-rect[0])//2, 351, caption)
+    sheet.paste(shot("ghost-flip").crop((533, 129, 1733, 671)), (0, 382))
+    label(sheet, 600, 946, "P1 replay during a flip")
+    sheet.save(output / "GhostRace.jpg", quality=96)
+
+
 def signal_gallery():
     sheet = Image.new("RGB", (1448, 1070), "#111b2b")
     for i, (name, caption) in enumerate([
@@ -112,6 +125,8 @@ def combat_gallery():
 
 
 if __name__ == "__main__":
+    if (source / "smoke-ghost-flip.png").exists():
+        ghost_gallery()
     if (source / "smoke-gate-ready.png").exists():
         signal_gallery()
     if (source / "smoke-rail-contact.png").exists():

@@ -18,10 +18,36 @@ func run():
 		assert(not panel.visible)
 		await frames(24)
 		if turn == 2:
-			assert(current_scene.find_child("Ghost",true,false).visible)
+			var ghost = current_scene.find_child("Ghost",true,false)
+			assert(ghost.visible and ghost.get_node("Marker").visible)
+			var deck = ghost.get_node("EnergyBoard")
+			assert(not deck.get_node("BoardLight").visible)
+			assert(deck.material_override.get_shader_parameter("strength") < .2)
+			assert(ghost.get_node("Marker").text == "P1 + P2")
 			await capture("ghost")
-			await frames(120)
+			await frames(36)
+			assert(deck.material_override.get_shader_parameter("strength") > .95)
+			assert(deck.position.y < 0)
+			await capture("ghost-lead")
+			assert(ghost.get_node("Marker").text == "P1")
+			var flipped = false
+			for i in 84:
+				await physics_frame
+				if not flipped and abs(deck.basis.x.y) > .65:
+					flipped = true
+					assert(ghost.rotation == Vector3.ZERO)
+					await capture("ghost-flip")
+			assert(flipped)
 		Input.action_press("ui_right")
+		if turn == 1:
+			await frames(19)
+			Input.action_press("ride_jump")
+			await frames(32)
+			Input.action_release("ride_jump")
+			await frames(3)
+			Input.action_press("trick_flip")
+			await frames(3)
+			Input.action_release("trick_flip")
 		for i in 1700:
 			await physics_frame
 			if panel.visible: break

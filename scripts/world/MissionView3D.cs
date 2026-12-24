@@ -9,6 +9,9 @@ public partial class MissionView3D : Node3D
     private readonly Camera3D _camera = new() { Projection = Camera3D.ProjectionType.Orthogonal, Size = RideViewSize, Near = 1, Far = 2400 };
     private readonly Node3D _skyline = new();
     private Node3D? _ghost;
+    private RiderModel? _replay;
+    private Label3D? _ghostMarker;
+    internal RiderModel.RacePose RecordRider() => _rider.Record(_world.Player);
     private readonly Node3D _fields = new();
     private readonly PlaceholderModels _models = new();
     private readonly Dictionary<Node2D, Node3D> _moving = new();
@@ -147,18 +150,11 @@ public partial class MissionView3D : Node3D
         {
             _ghost = new Node3D { Name = "Ghost", Visible = false };
             AddChild(_ghost);
-            RiderModel.Preview(_ghost);
-            var hologram = new StandardMaterial3D { AlbedoColor = new("58ecff"),
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
-            foreach (MeshInstance3D mesh in _ghost.FindChildren("*","MeshInstance3D",true,false))
-            {
-                mesh.MaterialOverride = hologram;
-                mesh.Transparency = .66f;
-                mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-            }
-            _ghost.GetNode<OmniLight3D>("EnergyBoard/BoardLight").Visible = false;
-            _ghost.AddChild(new Label3D { Text = "P1", PixelSize = .27f, Position = new(0,32,0),
-                Modulate = new Color("58ecff"), Billboard = BaseMaterial3D.BillboardModeEnum.Enabled });
+            _replay = RiderModel.Hologram(_ghost,_models);
+            _ghostMarker = new Label3D { Name = "Marker", Text = "P1", PixelSize = .31f, Position = new(0,35,0),
+                OutlineSize = 9, OutlineModulate = new Color("07172c"), Modulate = new Color("86faff"),
+                Billboard = BaseMaterial3D.BillboardModeEnum.Enabled };
+            _ghost.AddChild(_ghostMarker);
         }
         _gate = _models.Gate();
         _balance = _models.BalanceMeter(out _needle);
@@ -319,12 +315,13 @@ public partial class MissionView3D : Node3D
         _rider.Update(player,_time);
         if (_ghost != null)
         {
-            var pose = _world.GhostPosition;
+            var pose = _world.GhostPose;
             _ghost.Visible = pose.HasValue;
             if (pose is {} sample)
             {
-                _ghost.Position = new(sample.X,-sample.Y,-3);
-                _ghost.Rotation = new(0,0,-sample.Z);
+                _ghost.Position = new(sample.Center.X,-sample.Center.Y,-9);
+                _ghostMarker!.Text = sample.Center.DistanceSquaredTo(player.RiderCenter)<16*16 ? "P1 + P2" : "P1";
+                _replay!.Playback(sample,player.RiderCenter);
             }
         }
         _models.UpdatePassages(_time);

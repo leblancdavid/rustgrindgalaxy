@@ -43,6 +43,67 @@ internal sealed class RiderModel
         }
     }
 
+    internal readonly record struct RacePose(Vector2 Center, Basis Body, Transform3D Deck,
+        Transform3D Torso, Vector3 Head, float Antenna, Vector4 Left, Vector4 Right, bool Powered);
+
+    private Basis BodyBasis()
+    {
+        var pose = _body.GlobalTransform;
+        return new(new(pose.X.X,-pose.X.Y,0),new(-pose.Y.X,pose.Y.Y,0),Vector3.Back);
+    }
+
+    private Transform3D DeckPose(PlayerController player)
+    {
+        var carrier = new Basis(Vector3.Back,-_deck.GetParent<Node2D>().GlobalRotation);
+        var position = new Vector3(_deck.GlobalPosition.X,-_deck.GlobalPosition.Y,5) + carrier.Y*6;
+        var basis = carrier * new Basis(Vector3.Back,-_deck.Rotation)
+            * new Basis(Vector3.Up,player.BoardFlipAngles.Y) * new Basis(Vector3.Right,player.BoardFlipAngles.X);
+        return new(basis,position);
+    }
+
+    internal RacePose Record(PlayerController player)
+    {
+        Vector4 Side(int i) => new(_arms[i].Rotation.Z,_elbows[i].Rotation.Z,_hands[i].Rotation.Z,_vanes[i].Rotation.Z);
+        return new(player.RiderCenter,BodyBasis(),DeckPose(player),_torso.Transform,_head.Rotation,
+            _antenna.Rotation.Z,Side(0),Side(1),player.BoardCharge>0);
+    }
+
+    internal static RiderModel Hologram(Node3D root, PlaceholderModels parts)
+    {
+        var model = new RiderModel(root,parts);
+        var projection = new ShaderMaterial { Shader = GD.Load<Shader>("res://scripts/world/Hologram.gdshader") };
+        foreach (MeshInstance3D mesh in root.FindChildren("*","MeshInstance3D",true,false))
+        {
+            mesh.MaterialOverride = projection;
+            if (mesh == model._board || mesh.Name == "Visor")
+                mesh.SetInstanceShaderParameter("accent",1f);
+            mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        }
+        foreach (var ring in model._rings) ring.Visible = false;
+        model._light.Visible = false;
+        return model;
+    }
+
+    internal void Playback(RacePose pose, Vector2 localRider)
+    {
+        _rider.Basis = pose.Body;
+        _board.Visible = pose.Powered;
+        _board.Transform = new(pose.Deck.Basis,pose.Deck.Origin-new Vector3(pose.Center.X,-pose.Center.Y,5));
+        _torso.Transform = pose.Torso;
+        _head.Rotation = pose.Head;
+        _antenna.Rotation = Vector3.Back*pose.Antenna;
+        for (int i=0;i<2;i++)
+        {
+            var side = i==0 ? pose.Left : pose.Right;
+            _arms[i].Rotation = Vector3.Back*side.X;
+            _elbows[i].Rotation = Vector3.Back*side.Y;
+            _hands[i].Rotation = Vector3.Back*side.Z;
+            _vanes[i].Rotation = Vector3.Back*side.W;
+        }
+        float separation = Mathf.SmoothStep(4,40,pose.Center.DistanceTo(localRider));
+        ((ShaderMaterial)_board.MaterialOverride).SetShaderParameter("strength",.09f+.91f*separation);
+    }
+
     public static void Preview(Node3D view)
     {
         var model = new RiderModel(view, new PlaceholderModels());
@@ -85,7 +146,9 @@ internal sealed class RiderModel
             model.Box(_head,new(x,6.6f,7),new(1.9f,2.7f,1.6f),ice,-.18f);
         }
         model.Hull(_head,new(4,0,2),new(15,7,14),ink);
-        model.Hull(_head,new(5,.35f,3),new(14,4.1f,13),ice,-.065f).MaterialOverride = visor;
+        var glass = model.Hull(_head,new(5,.35f,3),new(14,4.1f,13),ice,-.065f);
+        glass.Name = "Visor";
+        glass.MaterialOverride = visor;
         model.Hull(_head,new(5,-4,2),new(10,5,12),ink);
         using var helmet = new ArmorDetails();
         helmet.Plate(shadow,9.6f,4,new(-5,5),new(7,5),new(12,3.1f),new(11,2),new(-3,3));
@@ -286,14 +349,12 @@ internal sealed class RiderModel
 
     public void Update(PlayerController player,float time)
     {
-        var pose = _body.GlobalTransform;
-        var carrier = new Basis(Vector3.Back,-_deck.GetParent<Node2D>().GlobalRotation);
         var center = player.RiderCenter;
         _rider.Position = new Vector3(center.X,-center.Y,5);
         // The shadow follows the board's centerline, independent of trick rotation.
         _contact.Position = new Vector3(player.GlobalPosition.X,-player.GlobalPosition.Y,0)+PlaceholderModels.ContactOffset;
         _contact.Visible = !player.IsDead;
-        _rider.Basis = new Basis(new(pose.X.X,-pose.X.Y,0),new(-pose.Y.X,pose.Y.Y,0),Vector3.Back);
+        _rider.Basis = BodyBasis();
         _rider.Visible = player.IsDead || player.InvulnerabilityTimeRemaining <= 0 || (int)(time*15)%2 == 0;
         float dt = (float)_rider.GetProcessDeltaTime();
         float ease = 1-Mathf.Exp(-16*dt);
@@ -327,9 +388,7 @@ internal sealed class RiderModel
         }
         if (player.IsRecovering) PoseRecovery(player);
         _board.Visible = player.BoardCharge > 0;
-        _board.Position = new Vector3(_deck.GlobalPosition.X,-_deck.GlobalPosition.Y,5) + carrier.Y*6;
-        _board.Basis = carrier * new Basis(Vector3.Back,-_deck.Rotation)
-            * new Basis(Vector3.Up,player.BoardFlipAngles.Y) * new Basis(Vector3.Right,player.BoardFlipAngles.X);
+        _board.Transform = DeckPose(player);
         var nozzle = _torso.Transform * new Vector3(-1,-15,0);
         var contact = _rider.ToLocal(_board.GlobalPosition);
         for (int i=0;i<_rings.Length;i++)

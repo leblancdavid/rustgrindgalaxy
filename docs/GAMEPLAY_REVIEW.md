@@ -75,7 +75,11 @@ Search spares by name, type, rarity, active or mineral. The grid displays 20 res
 
 **Practice** starts a separate four-segment deck with two harmless targets and a rail line. The damage clock starts on the first hit. Open inventory to try a different binding and reset the meter. An equipped Ultimate refills between activations. Esc or the gate returns to the ship. Practice changes, rewards, deaths and clears never enter the campaign.
 
-**Inventory → Race** starts a local two-player time trial on a fixed four-segment course. Press Enter or A for a three-second countdown. Cross the green gate within 120 seconds; jumping over it counts. After P1 finishes, pass the controls and confirm the handoff. P2 races a cyan ghost of P1. The fastest time wins; equal times tie. Esc or Start leaves the match. Both turns use the ship’s equipped kit, with no equipment changes, rewards or penalties. The ghost records rider position and board angle in memory for this match only.
+**Inventory → Race** starts a local two-player time trial on a fixed four-segment course. Press Enter or A for a three-second countdown. Cross the green gate within 120 seconds; jumping over it counts. After P1 finishes, pass the controls and confirm the handoff. P2 races a cyan ghost of P1. The fastest time wins; equal times tie. Esc or Start leaves the match. Both turns use the ship’s equipped kit, with no equipment changes, rewards or penalties.
+
+![Riders together, P1 ahead and P1 flipping above the course](art/GhostRace.jpg)
+
+The replay stores P1’s body, joints and board pose in memory for this match only. The ghost fades near P2 and the marker reads **P1 + P2** when the riders overlap. The marker stays upright through flips. The projection casts no shadows and its board light stays off.
 
 `CombatFeedback` projects attack effects from the 3D camera. Health bars follow wounded enemies for 2.4 seconds. Direct damage appears in white, criticals in gold with an exclamation mark and periodic damage in mineral colors. Cyan marks absorbed damage, salmon marks hull loss and green marks repairs. When the Scrap Keeper marks a rectangle, jump above it or ride outside before the white line fills. The strike widens below half health.
 
@@ -178,7 +182,7 @@ After pagination, a repeat on the same machine measured 59 ms to open inventory,
 
 ## Verification and remaining playtests
 
-`GhostSmoke --campaign` rides both turns with directional input, verifies ghost visibility, checks the winner after delaying P2 and compares the save before and after. `MenuSmoke` advances and skips the prologue. `CampaignSmoke` checks the contract milestones and prestige archive, and `SectorSmoke` checks the final message on the results screen.
+`GhostSmoke --campaign` rides both turns, checks the overlap fade and a recorded flip, checks the winner after delaying P2 and compares the save before and after. For the gallery, run `GhostSmoke.gd` in a 16:9 window at `--fixed-fps 60` with `-- --mission-smoke --campaign`, then `python -B -c "from tools.CharacterGallery import ghost_gallery; ghost_gallery()"`. `MenuSmoke` advances and skips the prologue. `CampaignSmoke` checks the contract milestones and prestige archive, and `SectorSmoke` checks the final message on the results screen.
 
 `SectorSmoke --campaign` checks protected sales, preset reload, controller input, practice gear and save isolation, all 21 first-sector contracts, the Keeper's marked strike, travel and the five later guardian arenas. It supplies quota items and defeats enemies by script. Human playtesting is still needed for route difficulty, attack readability, controller comfort and music mix.
 

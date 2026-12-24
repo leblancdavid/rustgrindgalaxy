@@ -117,7 +117,7 @@ public partial class World : Node2D
         var view = new MissionView3D();
         AddChild(view);
         view.Initialize(this, _mission);
-        if (_mission.Race != null) PrepareRace(_mission.Race);
+        if (_mission.Race != null) PrepareRace(_mission.Race,view);
         if (!_mission.Practice) _diagnostics = RideDiagnostics.Start(this, _gameState, _mission);
     }
 

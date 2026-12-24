@@ -4,7 +4,7 @@ using System.Collections.Generic;
 internal sealed class GhostRace
 {
     internal int Turn = 1;
-    internal readonly List<Vector3> Trace = new();
+    internal readonly List<RiderModel.RacePose> Trace = new();
     internal int FirstTicks;
 }
 
@@ -15,8 +15,11 @@ public partial class World
     private bool _racing, _finishedTurn, _leavingRace;
     private static string RaceTime(int ticks) => ticks < 0 ? "DNF" : $"{(double)ticks/Engine.PhysicsTicksPerSecond:0.000}s";
 
-    private void PrepareRace(GhostRace race)
+    private MissionView3D _raceView = null!;
+
+    private void PrepareRace(GhostRace race, MissionView3D view)
     {
+        _raceView = view;
         SetSimulationEnabled(false);
         _racePanel = new Label { Name = "RacePanel", HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center, CustomMinimumSize = new(560,104),
@@ -63,7 +66,7 @@ public partial class World
         }
         if (!_racing) return;
         if (race.Turn == 1)
-            race.Trace.Add(new(Player.RiderCenter.X,Player.RiderCenter.Y,Player.GetBoardAngle()));
+            race.Trace.Add(_raceView.RecordRider());
         bool crossed = Player.Position.X >= ExtractionZone.Position.X;
         if (!crossed && _raceTick < 120 * Engine.PhysicsTicksPerSecond) { _raceTick++; return; }
         _racing = false;
@@ -86,6 +89,6 @@ public partial class World
         _gameState.Sounds.Play(GameAudio.Cue.Extract);
     }
 
-    internal Vector3? GhostPosition => _mission.Race is { Turn:2 } race && _racing && _raceTick < race.Trace.Count
-        ? race.Trace[_raceTick] : null;
+    internal RiderModel.RacePose? GhostPose => _mission.Race is { Turn:2 } race && _racing
+        && _raceTick > 0 && _raceTick <= race.Trace.Count ? race.Trace[_raceTick-1] : null;
 }
