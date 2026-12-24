@@ -48,10 +48,11 @@ public partial class PlayerController
             if (channel.Item != null)
                 yield return $"{channel.Item.Active.Name}   ×{Intensity(channel):0.##}   {channel.Time:0.0}s elapsed";
         foreach (var (id, effect) in _timers.Buffs)
-            if (effect.Until > _clock)
-                yield return id.Replace('_', ' ') + (float.IsInfinity(effect.Until) ? "   ready" : $"   {effect.Until-_clock:0.0}s");
+            if (effect.Until > _clock && (id != "barrier" || _shield > 0))
+                yield return (id == "barrier" ? "Shield" : id.Capitalize()) +
+                    (float.IsInfinity(effect.Until) ? "   ready" : $"   {effect.Until-_clock:0.0}s");
         foreach (var id in _pendingGround.Keys)
-            yield return $"{id}   stored until grounded";
+            yield return $"{id.Capitalize()}   stored until grounded";
         foreach (var (id, left) in _timers.Cooldowns)
             if (left > 0) yield return $"{SubmoduleCatalog.Active(id).Name}   {left:0.0}s cooldown";
     }

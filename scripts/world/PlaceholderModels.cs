@@ -143,17 +143,6 @@ public sealed partial class PlaceholderModels
         return root;
     }
 
-    public Node3D BalanceMeter(out Node3D needle)
-    {
-        var root = new Node3D();
-        Box(root, default, new(42, 5, 1), Ink);
-        Box(root, default, new(9, 4, 2), Green);
-        foreach (var sign in new[] { -1, 1 })
-            Box(root, new(sign * 19, 0, 0), new(4, 5, 2), Red);
-        needle = Box(root, default, new(2, 9, 1), Ice);
-        return root;
-    }
-
     public Node3D? For(Node2D source)
     {
         if (source is not (EnemyBase or Prop or GrindRail or RailFragment or BoostPad or LaunchPad or GrindBoost
@@ -451,7 +440,7 @@ public sealed partial class PlaceholderModels
             float r = rng.RandfRange(45,95);
             center.Y += 22;
             float? tilt = rng.Randf() < .65f ? rng.RandfRange(-.6f,.6f) : null;
-            Planet(skyline,center,r,tint,dusk,_lighting.SunDirection,tilt,dusk.Lerp(tint,.8f));
+            Planet(skyline,center,r,tint,dusk,_lighting.SunDirection,tilt,dusk.Lerp(tint,.8f),_landscapeSeed);
         }
         for (int i = 0; i < span/13; i++)
             Box(skyline, new(rng.RandfRange(-500, span+500), rng.RandfRange(-180, 50), -680),

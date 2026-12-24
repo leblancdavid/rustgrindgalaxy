@@ -16,7 +16,7 @@ public partial class MissionTerminal : Control
     private Button _track = null!;
     private Label _rating = null!, _objective = null!;
     private ItemList _catalogList = null!;
-    private Label _summaryLabel = null!;
+    private RichTextLabel _summaryLabel = null!;
     private Label _detailLabel = null!;
     private Label _statusLabel = null!;
     private Button _launchButton = null!;
@@ -34,17 +34,25 @@ public partial class MissionTerminal : Control
         _gameState = GetNode<GameState>("/root/GameState");
         _deck = GetNode<ShipDeck>("Deck");
         _panel = GetNode<Control>("Panel");
+        GameUi.Frame(_panel);
+        var title = GetNode<Label>($"{ContentRoot}/Header/TitleLabel");
+        title.AddThemeFontOverride("font",GameUi.Display);
+        title.AddThemeFontSizeOverride("font_size",21);
+        title.AddThemeColorOverride("font_color",GameUi.Amber);
+        title.Uppercase = true;
         _catalogList = GetNode<ItemList>($"{ContentRoot}/Browse/Sites/CatalogList");
         _sector = GetNode<OptionButton>($"{ContentRoot}/Browse/Sites/Sector");
         _sector.ItemSelected += _ => RefreshCatalog();
         _track = GetNode<Button>($"{ContentRoot}/Actions/Track");
         _track.Pressed += TrackCampaign;
-        _summaryLabel = GetNode<Label>($"{ContentRoot}/Header/SummaryLabel");
+        _summaryLabel = GetNode<RichTextLabel>($"{ContentRoot}/Header/SummaryLabel");
         _detailLabel = GetNode<Label>($"{ContentRoot}/Browse/Brief/DetailLabel");
         _rating = GetNode<Label>($"{ContentRoot}/Browse/Brief/Rating");
         _objective = GetNode<Label>($"{ContentRoot}/Browse/Brief/Objective");
         _statusLabel = GetNode<Label>($"{ContentRoot}/StatusLabel");
         _launchButton = GetNode<Button>($"{ContentRoot}/Actions/LaunchButton");
+        GameUi.Primary(_launchButton);
+        _rating.AddThemeFontOverride("font",GameUi.Display);
         _goal = GetNode<OptionButton>($"{ContentRoot}/Actions/Goal");
         foreach (string goal in MissionRoute.Goals) _goal.AddItem(goal);
         _goal.ItemSelected += _ =>
@@ -250,9 +258,11 @@ public partial class MissionTerminal : Control
             var screen = new ColorRect { Name = "Augments", Color = new("090d16") };
             AddChild(screen);
             screen.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            GameUi.Deck(screen);
             var bench = new TrickWorkshop { Name = "TrickWorkshop" };
             screen.AddChild(bench);
-            bench.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect,margin:32);
+            bench.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect,margin:18);
+            bench.OffsetTop = 10;
             bench.Open(_gameState,_gameState.Loadout().TrickFor(1).InstanceId,CloseAugments,true);
             return;
         }
@@ -387,10 +397,11 @@ public partial class MissionTerminal : Control
 
         int sector = _sector.GetSelectedId() - 1;
         var names = _gameState.SiteLabels();
+        _catalogList.FixedIconSize = new(20,20);
         foreach (var discovery in _gameState.GetDiscoveries().Where(d => sector < 0 || d.Sector == sector).OrderByDescending(d => d.Sector))
         {
             string range = discovery.MaxPower > 0 ? $"P{discovery.MinPower}–{discovery.MaxPower}" : $"Tier {discovery.DifficultyTier}";
-            int row = _catalogList.AddItem($"{names[discovery]}   {range}");
+            int row = _catalogList.AddItem($"{names[discovery]}   {range}",EquipmentArt.Icon(discovery.PrimaryMineral.ToString()));
             _catalogList.SetItemTooltip(row,$"{Campaign.Sectors[discovery.Sector]} · {discovery.DisplayName}\n{discovery.PrimaryMineral} / {discovery.SecondaryMineral} · {discovery.Clears} clears");
             _discoveryIds.Add(discovery.Id);
         }
@@ -428,7 +439,7 @@ public partial class MissionTerminal : Control
     private void RefreshStorage()
     {
         var data = _gameState.Data;
-        _summaryLabel.Text = $"Power {_gameState.Power}   ·   {data.Scrap} scrap   ·   {_gameState.GetTotalRecoveredMinerals()} minerals   ·   {data.Plasma.Values.Sum()} plasma";
+        _summaryLabel.Text = $"{EquipmentArt.Inline("Power",21)} [color=#ffbe68]Power {_gameState.Power}[/color]     {MaterialTable.Storage(_gameState)}";
         _summaryLabel.TooltipText = $"{data.CompletedMissionCount} missions cleared, {data.FailedMissionCount} failed";
         SetUpgrade(_hull, GameState.Upgrade.Hull);
         if (Campaign.Gate(data))

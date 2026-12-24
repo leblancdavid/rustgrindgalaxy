@@ -11,6 +11,7 @@ public partial class GameMenu : CanvasLayer
     private GameState _state = null!;
     private GameSettings Settings => _state.Settings;
     private Label _message = null!;
+    private Texture2D _portrait = null!;
     private Action? _back;
     private bool _pause, _waitingForRelease;
     private int _capture = -1;
@@ -33,18 +34,23 @@ public partial class GameMenu : CanvasLayer
         var shade = new ColorRect { Color = new Color(new Color("080f1c"), _pause ? .91f : 1f) };
         AddChild(shade);
         shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        if (!_pause) MenuArt.Backdrop(shade);
         var center = new CenterContainer { Theme = GameUi.Create() };
         shade.AddChild(center);
         center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         var layout = new HBoxContainer();
         center.AddChild(layout);
-        layout.AddThemeConstantOverride("separation",36);
-        var art = GameUi.Orbit(new Color("52d8f2"),442);
-        art.CustomMinimumSize = new(300,442);
-        layout.AddChild(art);
-        art.AddChild(new Label { Text = "RUST GRIND   /   GALAXY", Position = new(20,20), Modulate = new("ffd493") });
-        _page.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-        layout.AddChild(_page);
+        layout.AddThemeConstantOverride("separation",30);
+        _portrait = RiderModel.Portrait(shade,true);
+        layout.AddChild(MenuArt.Cover(_portrait));
+        var frame = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+        GameUi.Frame(frame);
+        var margin = new MarginContainer();
+        foreach (var side in new[] { "left", "right", "top", "bottom" })
+            margin.AddThemeConstantOverride("margin_"+side,16);
+        layout.AddChild(frame);
+        frame.AddChild(margin);
+        margin.AddChild(_page);
         _page.AddThemeConstantOverride("separation",7);
         Home();
     }
@@ -57,8 +63,8 @@ public partial class GameMenu : CanvasLayer
             node.QueueFree();
         }
         _back = back;
-        var heading = new Label { Text = title, Modulate = new("86e7fa") };
-        heading.AddThemeFontSizeOverride("font_size",23);
+        var heading = GameUi.Heading(title.ToUpperInvariant(),23);
+        heading.Draw += () => GameUi.Stripes(heading,new(heading.Size.X-45,22),5,GameUi.Rust);
         _page.AddChild(heading);
         _message = new Label { Text = message,
             VerticalAlignment = VerticalAlignment.Center, Modulate = new("ffda96"),
@@ -68,8 +74,9 @@ public partial class GameMenu : CanvasLayer
 
     private Button Add(string text, Action press, bool focus = false, Container? parent = null)
     {
-        var button = new Button { Text = text, CustomMinimumSize = new(0,34), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+        var button = new Button { Text = text, CustomMinimumSize = new(0,parent == null ? 39 : 34), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             Alignment = parent == null ? HorizontalAlignment.Left : HorizontalAlignment.Center };
+        if (parent == null) MenuArt.Action(button);
         button.Pressed += () => _state.Sounds.Play(GameAudio.Cue.Click);
         button.Pressed += press;
         (parent ?? _page).AddChild(button);
@@ -95,7 +102,7 @@ public partial class GameMenu : CanvasLayer
         }
         var (latest,preview) = Enumerable.Range(1,3).Select(i => (i,save: _state.Preview(i))).MaxBy(pair => pair.save.Time);
         bool saved = preview.Time > 0;
-        Page("Rust Grind Galaxy", saved ? $"Slot {latest}   /   {preview.Summary}" : "Start a campaign to explore the first sector.", null);
+        Page("Main menu", saved ? $"Slot {latest}   /   {preview.Summary}" : "Start a campaign to explore the first sector.", null);
         if (saved) Add("Continue", () => Start(latest,false,preview.Time), true);
         Add("New game", () => Slots(true), !saved);
         Add("Load game", () => Slots(false));

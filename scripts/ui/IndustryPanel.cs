@@ -17,6 +17,7 @@ public partial class IndustryPanel : PanelContainer
         _close = close;
         _hangar = station == ShipDeck.Station.Hangar;
         Theme = GameUi.Create();
+        GameUi.Frame(this);
         Size = new(900, 462);
         _rows.AddThemeConstantOverride("separation",10);
         SetAnchorsAndOffsetsPreset(LayoutPreset.Center, LayoutPresetMode.KeepSize);
@@ -38,22 +39,24 @@ public partial class IndustryPanel : PanelContainer
         var data = _state.Data;
         var top = new HBoxContainer();
         _rows.AddChild(top);
-        top.AddChild(new Label { Text = _hangar ? "HANGAR   /   EXPEDITIONS" : "FOUNDRY   /   MATERIALS", Modulate = new Color("63e6ff"),
-            SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        top.AddChild(new Label { Text = _hangar ? $"{data.Scrap} scrap   ·   Mining ship Lv {data.MiningShipLevel}" :
-            $"{data.Scrap} scrap   ·   {_state.GetTotalRecoveredMinerals()} raw   ·   {data.Plasma.Values.Sum()} plasma", Modulate = new Color("ffcf82") });
+        var title = GameUi.Heading(_hangar ? "HANGAR   /   EXPEDITIONS" : "FOUNDRY   /   MATERIALS",19);
+        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        top.AddChild(title);
+        top.AddChild(new RichTextLabel { BbcodeEnabled = true, FitContent = true, ScrollActive = false,
+            AutowrapMode = TextServer.AutowrapMode.Off, SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            Text = MaterialTable.Storage(_state,_hangar) });
         var columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         columns.AddThemeConstantOverride("separation",20);
         _rows.AddChild(columns);
         VBoxContainer Column(string title, int width)
         {
             var panel = new PanelContainer { CustomMinimumSize = new(width,0), SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            panel.AddThemeStyleboxOverride("panel",GameUi.Box("111f30","24374c",14));
+            panel.AddThemeStyleboxOverride("panel",GameUi.Box("13262f","39545c",14));
             columns.AddChild(panel);
             var column = new VBoxContainer();
             column.AddThemeConstantOverride("separation",10);
             panel.AddChild(column);
-            column.AddChild(new Label { Text = title, Modulate = new("ffcf82") });
+            column.AddChild(GameUi.Heading(title,16));
             return column;
         }
         var main = Column(_hangar ? "Mining ship" : "Refine   /   1 raw → 1 plasma",_hangar ? 406 : 500);
@@ -73,7 +76,9 @@ public partial class IndustryPanel : PanelContainer
             var site = _state.GetDiscovery(data.ExpeditionDestination);
             if (site != null)
             {
-                main.AddChild(new Label { Text = $"{(_state.ExpeditionReady ? "Docked" : "Mining")}   /   {names[site]}\nCargo   {data.ExpeditionYield} {site.PrimaryMineral}" });
+                var cargo = new Label { Text = $"{(_state.ExpeditionReady ? "Docked" : "Mining")}   /   {names[site]}\nCargo   {data.ExpeditionYield} {site.PrimaryMineral}" };
+                EquipmentArt.Prefix(cargo,site.PrimaryMineral.ToString(),30);
+                main.AddChild(cargo);
                 Add(main,"Collect", _state.ExpeditionReady ? $"Unload {data.ExpeditionYield} {site.PrimaryMineral}" : "Returns after one clear",
                     _state.ExpeditionReady, () => Refresh(_state.CollectExpedition()));
             }
@@ -93,7 +98,12 @@ public partial class IndustryPanel : PanelContainer
             }
             var mines = data.Discoveries.Where(site => site.Clears > 0).ToArray();
             if (data.DrillTrips > 0)
-                side.AddChild(new Label { Text = $"Online   /   {data.DrillTrips} clears left\n+{data.Drills} {_state.GetDiscovery(data.DrillSite)?.SecondaryMineral} per clear" });
+            {
+                var mine = _state.GetDiscovery(data.DrillSite);
+                var output = new Label { Text = $"Online   /   {data.DrillTrips} clears left\n+{data.Drills} {mine?.SecondaryMineral} per clear" };
+                if (mine != null) EquipmentArt.Prefix(output,mine.SecondaryMineral.ToString(),30);
+                side.AddChild(output);
+            }
             else if (mines.Length > 0)
             {
                 side.AddChild(new Label { Text = "Secondary mineral   ·   Automatic collection" });
@@ -111,10 +121,14 @@ public partial class IndustryPanel : PanelContainer
         }
         else
         {
-            side.AddChild(new Label { Text = $"Extractors   /   {data.Extractors}\nRemove a part intact." });
+            var extractor = new Label { Text = $"Extractors   /   {data.Extractors}\nRemove a part intact." };
+            EquipmentArt.Prefix(extractor,"Extractor",30);
+            side.AddChild(extractor);
             Add(side,"BuyExtractor","Craft extractor   ·   3 scrap",data.WorkshopUnlocked && data.Scrap >= 3,
                 () => Refresh(_state.CraftTool(GameState.Work.BuyExtractor)));
-            side.AddChild(new Label { Text = $"Installers   /   {data.Installers}\nFit a part in an empty socket." });
+            var installer = new Label { Text = $"Installers   /   {data.Installers}\nFit a part in an empty socket." };
+            EquipmentArt.Prefix(installer,"Installer",30);
+            side.AddChild(installer);
             Add(side,"BuyInstaller","Craft installer   ·   2 scrap",data.WorkshopUnlocked && data.Scrap >= 2,
                 () => Refresh(_state.CraftTool(GameState.Work.BuyInstaller)));
             if (!data.WorkshopUnlocked) side.AddChild(new Label { Text = "Unlock at Augments after one clear.", AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = new("ffd493") });
@@ -136,8 +150,10 @@ public partial class IndustryPanel : PanelContainer
             {
                 int count = data.RecoveredMinerals.GetValueOrDefault(mineral.ToString());
                 int plasma = data.Plasma.GetValueOrDefault(mineral);
-                Cell("◆   " + mineral,0);
-                table.GetChild<Label>(-1).Modulate = EquipmentArt.Mineral(mineral);
+                Cell(mineral.ToString(),0);
+                var label = table.GetChild<Label>(-1);
+                label.AddThemeColorOverride("font_color",EquipmentArt.Mineral(mineral));
+                EquipmentArt.Prefix(label,mineral.ToString(),24);
                 Cell(count.ToString(),46);
                 Cell(plasma.ToString(),56);
                 foreach (bool all in new[] { false,true })

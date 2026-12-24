@@ -22,7 +22,6 @@ public partial class MissionView3D : Node3D
     private readonly CombatFeedback _feedback = new() { Name = "CombatFeedback", ProcessPriority = 110 };
     private CombatLighting _combatLights;
     private RouteSignal _gate = null!;
-    private Node3D _balance = null!, _needle = null!;
     private Vector3 _focus;
     private GameSettings _preferences;
     private float _takeoffY;
@@ -157,8 +156,6 @@ public partial class MissionView3D : Node3D
             _ghost.AddChild(_ghostMarker);
         }
         _gate = _models.Gate();
-        _balance = _models.BalanceMeter(out _needle);
-        AddChild(_balance);
         AddChild(_gate);
         _gate.Position = Point(world.ExtractionZone.Position);
         _focus = Point(world.Player.Position);
@@ -329,9 +326,6 @@ public partial class MissionView3D : Node3D
             (player.Position.X - tiles[segment].Position.X) / MissionRoute.Width);
         _feedback.BoardPose = _rider.BoardPose;
 
-        _balance.Visible = player.IsGrinding && !player.IsDead;
-        _balance.Position = Point(player.Position, 18) + Vector3.Up * 56;
-        _needle.Position = new Vector3(player.GrindBalance * 20, 0, 2);
         _gate.ShowState(_world.CanExtract());
         foreach (var (source, model) in _moving)
         {

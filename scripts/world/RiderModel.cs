@@ -104,8 +104,18 @@ internal sealed class RiderModel
         ((ShaderMaterial)_board.MaterialOverride).SetShaderParameter("strength",.09f+.91f*separation);
     }
 
-    public static void Preview(Node3D view)
+    // Render the same suit and board for the inventory and title, once per view.
+    internal static Texture2D Portrait(Node parent, bool title = false)
     {
+        var viewport = GameUi.PortraitView(parent,title ? new(768,768) : new(570,840));
+        var view = new Node3D { RotationDegrees = title ? new(0,-27,14) : new(0,-29,0) };
+        viewport.AddChild(view);
+        viewport.AddChild(new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = title ? 63 : 72,
+            Position = title ? new(2,12,100) : new(0,9,100), RotationDegrees = new(title ? -10 : -6,0,0),
+            Environment = new Godot.Environment {
+                AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new("accbea"),
+                AmbientLightEnergy = .65f } });
+        viewport.AddChild(new DirectionalLight3D { RotationDegrees = new(-35,25,0), LightEnergy = 1.6f });
         var model = new RiderModel(view, new PlaceholderModels());
         model._board.Position = new(0,-27,0);
         model._field.SetShaderParameter("power",1f);
@@ -120,6 +130,21 @@ internal sealed class RiderModel
             model._rings[i].Position = new(0,-18-i*2,0);
             model._rings[i].Scale = new(3+i,2,3+i);
         }
+        if (title)
+        {
+            model._torso.Rotation = new(0,0,-.51f);
+            model._torso.Position = new(5,-2,0);
+            model._head.Rotation = new(0,-.17f,.26f);
+            model._arms[0].Rotation = new(0,0,-.72f);
+            model._elbows[0].Rotation = new(0,0,1.48f);
+            model._arms[1].Rotation = new(0,0,1.42f);
+            model._elbows[1].Rotation = new(0,0,.45f);
+            model._antenna.Rotation = new(0,0,.65f);
+            model._light.LightEnergy = 2;
+            viewport.AddChild(new DirectionalLight3D { RotationDegrees = new(-15,-114,0),
+                LightColor = new("64dfff"), LightEnergy = 2.5f });
+        }
+        return viewport.GetTexture();
     }
 
     private RiderModel(Node3D view, PlaceholderModels model)

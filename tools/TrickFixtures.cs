@@ -3,9 +3,36 @@ using System;
 using System.Linq;
 using System.Collections.Generic;
 
-// Loaded only by TrickSmoke.gd. Exercise the same gear conversion as a saved drop.
+// Smoke-test fixtures exercise the same gear conversion as a saved drop.
 public partial class TrickFixtures : Node
 {
+    // A deterministic spare with an overlapping bonus and a new percentage-point roll.
+    public void AddComparisonItems(GameState state)
+    {
+        if (!GameState.Smoke || state.Data.CampaignVersion != 0 || state.ActiveMission != null) return;
+        var rng = new Random(413);
+        state.Data.WorkshopUnlocked = true;
+        state.Data.Installers = 1;
+        for (int i=0;i<9;i++) state.Data.Inventory.Add(TrickModule.Drop((ModuleType)(1+i%4),2,rng));
+        state.Data.Loose.Add(SubmoduleCatalog.Roll(ModuleRarity.Rare,rng));
+        var ultimate = new TrickModule { Variant = 1 };
+        foreach (var trigger in new[] { TrickTrigger.During, TrickTrigger.OnComplete })
+            ultimate.Slots[trigger] = new($"ui-guard-{trigger}",ModuleRarity.Common,"hardlight_shield",
+                [new PassiveRoll("damage_taken",-6)]) { Rank = 10 };
+        ultimate.Slots[TrickTrigger.OnStart] = new("ui-guard",ModuleRarity.Legendary,"hardlight_shield",
+            [new PassiveRoll("damage_taken",-6),new PassiveRoll("balance_drift",-10),
+             new PassiveRoll("mark_duration",12)]) { Rank = 10 };
+        state.Data.Inventory.Add(new GearItem("ui-ult",ModuleType.Ultimate,ModuleRarity.Rare,
+            "Supernova",[]) { Trick = ultimate });
+        var flip = new TrickModule { Level = 3, Variant = 1 };
+        flip.Slots[TrickTrigger.OnStart] = new("ui-blast",ModuleRarity.Common,"blast_furnace",
+            [new PassiveRoll("explosion_radius",14)]);
+        flip.Slots[TrickTrigger.OnComplete] = new("ui-chain",ModuleRarity.Common,"chain_lightning",
+            [new PassiveRoll("critical_chance",4)]);
+        state.Data.Inventory.Add(new GearItem("ui-flip",ModuleType.Flip,ModuleRarity.Uncommon,
+            "Double flip",[]) { Trick = flip });
+    }
+
     public void CompleteShipTrip(GameState state)
     {
         if (!OS.GetCmdlineUserArgs().Contains("--mission-smoke")) return;

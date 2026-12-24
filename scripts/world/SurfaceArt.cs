@@ -7,8 +7,8 @@ public sealed partial class PlaceholderModels
     private readonly Dictionary<string,Texture2D> _art = new();
     private ShaderMaterial _railCap;
 
-    internal void Planet(Node3D parent,Vector3 center,float radius,Color day,Color night,
-        Vector3 sun,float? tilt,Color dust)
+    internal static void Planet(Node3D parent,Vector3 center,float radius,Color day,Color night,
+        Vector3 sun,float? tilt,Color dust,int seed = 0)
     {
         ShaderMaterial Finish(string name)
         {
@@ -25,13 +25,13 @@ public sealed partial class PlaceholderModels
         parent.AddChild(globe);
         var air = Finish("Atmosphere");
         air.SetShaderParameter("tint",day.Lerp(new Color("9ad8ff"),.48f));
-        globe.AddChild(new MeshInstance3D { Name = "Limb", Mesh = _halo,
+        globe.AddChild(new MeshInstance3D { Name = "Limb", Mesh = new QuadMesh { Size = Vector2.One },
             Scale = Vector3.One*(2.54f*radius), MaterialOverride = air,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         if (tilt is not float angle)
         {
             // Use a separate seed so adding surface features never moves other landmarks.
-            var rng = new System.Random(_landscapeSeed ^ (int)center.X);
+            var rng = new System.Random(seed ^ (int)center.X);
             var craters = new Vector4[16];
             for (int i=0;i<craters.Length;i++)
             {

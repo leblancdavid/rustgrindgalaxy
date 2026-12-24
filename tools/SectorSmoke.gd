@@ -121,6 +121,8 @@ func run():
 		guardian.TakeDamage(ceili(guardian.MaxHealth * 0.71),player)
 		await frames(110)
 		assert(guardian.Enraged)
+		assert(current_scene.ProgressText().contains("Defeat the guardian"))
+		assert(current_scene.Objective().ends_with(" HP"))
 		await capture("guardian-"+str(sector))
 		guardian.TakeDamage(guardian.MaxHealth,player)
 		await frames(4)

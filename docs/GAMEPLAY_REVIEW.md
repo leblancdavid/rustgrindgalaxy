@@ -28,7 +28,7 @@ Follow the Bridge prompts to launch Extraction. The guide above the trick bar us
 | --- | --- |
 | Left / Right | Accelerate, rotate in the air, or correct balance on a rail. Release to coast. |
 | Space | Hold up to half a second on ground or rail, then release to ollie. Release up to 0.10 s after riding off an edge. Press up to 0.12 s before landing to queue the next jump. |
-| Shift | Hold while descending onto a gold rail for 3 extra pixels of catch range above and below it. Keep the white mark centered. Ollie to leave early. |
+| Shift | Hold while descending onto a gold rail for 3 extra pixels of catch range above and below it. Keep the white needle centered. Ollie to leave early. |
 | 1–4 | Tap for a flip, hold for a grab, according to the equipped technique. Level the board before landing. |
 | I | Inspect inventory. During a mission, this pauses the ride. Press I or Esc to resume. |
 | C | Open character stats at the terminal or pause to inspect the current rider. I switches to inventory; C or Esc closes the sheet. |
@@ -41,7 +41,15 @@ Gold pads launch; green pads boost. A fall returns you to the last activated bea
 
 **Working-tree changes:** Regular beacons default to every sixth segment, excluding the final tile. Crossings no longer guarantee an extra beacon. Landing with an unfinished trick or outside the slope tolerance ejects the board, cancels the combo and starts a rebound, slide and remount. Recovery depends on impact angle and bonuses; the push-off waits for ground contact.
 
-The red orb shows current and maximum HP. Hover over a trick slot to see its effects. The upper-left caption identifies offensive casts; “No target” means an aimed attack found no valid enemy. Damage numbers show HP removed, combining rapid hits. Cyan brackets indicate protection, gold sparks show Static Discharge is armed, and red rings warn of enemy attacks.
+**Hull and tricks:** The ten plates beside Ren’s helmet show hull integrity. Each plate represents 10% of maximum HP. The gauge turns amber at half health and red at 25% or less, when **HULL LOW** appears. The cyan **SHIELD** row shows extra HP that can absorb a hit. The trick bar lights the active binding and shows jump charge, repeat power and Ultimate readiness. Hover over a binding for details.
+
+![Full hull, damaged hull and low hull with one shield HP in the full-kit test](art/HullIntegrity.png)
+
+**Rail balance:** Keep the white needle inside the green brackets above Ren. They mark the middle half of the meter, where Radiant Edge works. The taller amber and red marks show increasing drift. A prompt on the side to steer toward shows the assigned correction control. Reaching either end throws Ren off the rail.
+
+**Route and cargo:** The top right shows the objective and current segment (white). Completed segments use the biome color. The top left shows scrap and carried minerals. Above three mineral types or during a boss fight, the HUD switches to the mineral total. Open **Inventory → Materials** for the breakdown.
+
+Cast names appear below the active timers. “No target” means an aimed attack found no valid enemy. A segmented cyan shield around Ren shows protection. Gold sparks show Static Discharge is armed, and red rings warn of enemy attacks.
 
 Tap Space just before a clean touchdown to hop again, or keep holding to continue charging. Falling past the grace window cancels a held charge. Jumping and leaving a rail do not grant another jump. The camera looks farther ahead at speed, follows reversals and lowers its aim on descents.
 
@@ -49,7 +57,9 @@ The seventh slot holds the equipped Ultimate. A clean landing earns 15% for one 
 
 ## Trick combat and loot
 
-**Character stats:** Overview shows equipment power and execution times after tuning and trick speed, plus the unconditional damage bonus by mineral. Grab times exclude the hold. Offense, Defense, Movement and Utility show all 72 possible passives with equipped sources first. Scroll to see the rest. The Defense tab combines the appropriate passive reductions for contact and projectile hits. Properties lists original module rolls and, mid-mission, current channels, timers, stored gains and cooldowns.
+**Character stats:** Overview shows equipment output and duration after tuning and trick speed, plus the unconditional damage bonus for each mineral and element. Grab times exclude the hold. Hover over a numbered bolt for the quality name or the socket lights for the installed parts.
+
+Offense, Defense, Movement and Utility show all 72 possible passives with equipped sources first. Each total includes rank upgrades, Ultimate scaling and the stat limit. The rows below show the contributing tricks, sockets and parts. **pp** means percentage points: +3 pp takes a 10% chance to 13%. Defense compares contact and projectile reductions on the ground, in the air and on rails. Properties lists original module rolls and, mid-mission, current channels, timers, stored gains and cooldowns. Select a tab with Enter or controller A and scroll with Up/Down or the D-pad.
 
 Open **Inventory (I) → Materials** to compare carried cargo with ship storage and check [material uses](CAMPAIGN_LOOP.md#materials-and-spending). Press **Esc** to return to gear. After extraction, compare each material's carried count, reward and drill output against the gain and new storage balance.
 
@@ -67,9 +77,23 @@ Open **Inventory (I) → Materials** to compare carried cargo with ship storage 
 
 A failed landing cancels pending landing effects and unfinished tricks. Catching a rail consumes the pending ollie. For a quick combo, fully charge Space, release, press 1 and tap 2 during the flip. Leave time for the grab to finish before touchdown.
 
-Collect magnetic scrap from defeated machines. Extract to bank [campaign gear, loose parts and tuners](CAMPAIGN_LOOP.md#materials-and-spending). Open **Inventory** on the ship. Drag gear from the grid onto a highlighted slot around the rider. Flip and Grab fit keys 1–4; Jump, Grind and Ultimate have dedicated slots. Replacing a binding keeps the old module in inventory. During a mission, the loadout is read-only.
+Collect magnetic scrap from defeated machines. Extract to bank [campaign gear, loose parts and tuners](CAMPAIGN_LOOP.md#materials-and-spending). Open **Inventory** on the ship. Spare modules and loose parts are on the left, Ren’s equipped slots are in the middle and the inspector is on the right. Flip and Grab fit keys 1–4; Jump, Grind and Ultimate have dedicated slots. During a mission, the loadout is read-only.
 
-The grid holds spare modules and loose parts. Drag an equipped flip or grab to another numbered slot to bind it to both keys. It returns to the grid when its last binding is replaced. Three pips show Start, During and Complete sockets in order. Hover for details or select to pin and scroll. **▶ Active** shows what triggers, **◆ Passive** lists stat changes and **◇** marks empty sockets. The HUD shows up to three live effects or cooldowns; see **Stats → Properties** for the complete list.
+**Compare a swap:** Select a spare and choose the destination beside **Equipped**, or hold it over a compatible slot. Cyan outlines the target. With a keyboard or controller, press Enter or A on a spare trick to focus the key selector. Move right to the inspector tabs or down to **Equip** or **Replace**. Dropping the module also confirms the swap. The result stays in the inspector after replacement.
+
+- **Changes** compares rider power, output, timing and effective bonuses before and after the swap. Mint marks a gain, including less damage taken. Red marks a loss. Duration changes appear in cyan.
+- **Parts** groups the outgoing and incoming contributions by stat. Each heading shows equipped totals before and after the swap, with caps applied to both totals and the net change on the right. In the [full-kit example](art/InventorySwap.jpg), losing Flamethrower (−10%) and adding Blast Furnace (+14%) takes explosion radius from 30% to 34%. Press **Replace** with **Parts** open to keep the breakdown on screen. The heading changes from **Preview** to **Equipped**.
+- **Details** keeps all three trick sockets in view: **Start**, **During** and **Complete**. Select a socket to read its effect, quality and rank. Press Down to read the whole trick’s bonuses and scroll longer lists. An [empty socket](art/TrickSockets.jpg) shows a plus sign and **Empty**. Select it to see when it triggers. With Augments unlocked, use **Choose part…** aboard ship to preview an installation.
+
+Drag an equipped flip or grab to another numbered slot to bind it to both keys. **Shared** means another key keeps that module active. Its bonuses count once. The module returns to the grid when you replace its last binding.
+
+- **Silhouette:** An upward arrow is a jump, sparks over a rail mean grind, a circular arrow means flip, a hand means grab and a bolt in a ring means Ultimate.
+- **Minerals:** Three socket lights read **Start → During → Complete**. A hollow light is empty. A single mineral tints the trick icon. Mixed tricks keep a neutral icon. Each filled socket's mineral and effect are named in the inspector. Cyan marks triggers; mint numbers show passive bonuses.
+- **Quality:** Read the number on the amber hex bolt: **1** Common, **2** Uncommon, **3** Rare, **4** Epic, **5** Legendary, **6** Unique. **Lv** shows the trick level. A star marks a favorite.
+
+The HUD shows up to three live effects or cooldowns; see **Stats → Properties** for the complete list.
+
+[Full-kit example: rail correction, a mixed Varial module and the rider overview](art/RiderConsole.jpg)
 
 Search spares by name, type, rarity, active or mineral. The grid displays 20 results per page. **Manage** protects a selected item with a favorite star or lock and saves five sets of bindings. Presets reference the actual items; tuning an item changes it in every preset. Bulk sale includes eligible matches on every page. Read the confirmation carefully.
 
@@ -81,9 +105,11 @@ Search spares by name, type, rarity, active or mineral. The grid displays 20 res
 
 The replay stores P1’s body, joints and board pose in memory for this match only. The ghost fades near P2 and the marker reads **P1 + P2** when the riders overlap. The marker stays upright through flips. The projection casts no shadows and its board light stays off.
 
-`CombatFeedback` projects attack effects from the 3D camera. Health bars follow wounded enemies for 2.4 seconds. Direct damage appears in white, criticals in gold with an exclamation mark and periodic damage in mineral colors. Cyan marks absorbed damage, salmon marks hull loss and green marks repairs. When the Scrap Keeper marks a rectangle, jump above it or ride outside before the white line fills. The strike widens below half health.
+Health bars follow wounded enemies for 2.4 seconds. Damage numbers combine rapid hits. Direct damage appears in white, criticals in gold with an exclamation mark and periodic damage in mineral colors. Cyan marks absorbed damage, salmon marks hull loss and green marks repairs.
 
-For keyboard controls, select a flip or grab, choose a key and press **Equip**. **Augment** opens the selected trick at the Augments station. After one clear, unlock modifications, refining and crafting. Extract a part to keep its upgrades or salvage it for scrap. Drag a loose crystal onto an equipped trick to preview an empty trigger, or select the trigger and part at Augments. **Install** spends one installer. Craft tools at the Foundry. See [Trick modules](TRICK_SUBMODULES.md#playing-and-balancing-the-first-build) for timing, scaling and caps.
+When a Sentinel or guardian engages, its name and HP appear at the top center. Guardians enter phase II at half health. The Crown enters phase III below one third. Marks on the bar show these thresholds. Cargo switches to a total mineral count during the fight. Pause to review the detailed objective and HP. When the Scrap Keeper marks a rectangle, jump above it or ride outside before the white line fills. The strike widens in phase II.
+
+**Augment** opens the selected socket at the Augments station. You can also press Enter or controller A while the socket has focus. After one clear, unlock modifications, refining and crafting. Extract a part to keep its upgrades or salvage it for scrap. Drag a loose crystal onto an equipped trick to preview an empty trigger, or select the trigger and part at Augments. Only **Install** spends an installer. Returning to inventory shows the updated socket. Craft tools at the Foundry. See [Trick modules](TRICK_SUBMODULES.md#playing-and-balancing-the-first-build) for timing, scaling and caps.
 
 The [original properties](MODULE_PROPERTY_POOLS.md) remain available on Ollie and previously rolled items:
 
@@ -188,6 +214,8 @@ After pagination, a repeat on the same machine measured 59 ms to open inventory,
 
 `RidingSmoke` checks buffered jump expiry and launch, a moving perfect landing, camera lead, charged releases inside and outside the edge window, and a descending rail catch. Run windowed for `smoke-perfect.png` and `smoke-edge-jump.png`. In ride logs, `PerfectLandings` is a subset of `CleanLandings`.
 
+For the inventory and HUD examples, run `UiSmoke.gd` windowed at `--fixed-fps 60` with `-- --mission-smoke --4k`, then run `python -B -c "from tools.CharacterGallery import console_gallery; console_gallery()"`. The test adds spare modules, a loose submodule and an installer to the isolated full-kit save.
+
 `dotnet run --project tools/LogicTests` exercises the shared trick sequence and effect timers without Godot. The runner also invokes `ReplaySmoke` with `--mission-smoke --campaign --ride-debug --ride-log` to compare regenerated layouts, check F3 and verify recorded actions and damage. Release exports exclude the C# smoke fixtures.
 
 Run `pwsh -File tools/RunTests.ps1` for the build, smoke suite and 10,000 simulated campaigns. The runner checks success markers and engine errors because a Godot assertion can exit with code zero. `SaveSmoke` intentionally blocks writes to the isolated slot and emits save warnings. `TutorialSmoke` verifies prompts, repeat power, audio resources and first Grab equipment. Omit `--headless` on that individual test for screenshots.
@@ -202,6 +230,7 @@ godot --headless --fixed-fps 60 --script res://tools/CampaignSmoke.gd -- --missi
 | --- | --- | --- |
 | `CampaignSmoke.gd`, `EventSmoke.gd`, `SaveSmoke.gd`, `TutorialSmoke.gd` | `--mission-smoke --campaign` | Opening, progression, prestige, events, write failures and onboarding |
 | `MenuSmoke.gd` | `--mission-smoke --keep-menu`, then `--mission-smoke --verify-menu` | Saves and settings across restarts |
+| `UiSmoke.gd` | `--mission-smoke` | Full-kit inventory, swap previews and applied results, shared bindings, caps, empty and filled sockets, installation, mixed minerals, stat tabs, simulated controller input, hull warnings and rail correction. Windowed runs use 960×540 by default. Add `--1080p` or `--4k` to check the same layouts at higher resolution. |
 | `ShipSmoke.gd`, `MobSmoke.gd` | `--mission-smoke` | Ship stations, Reduced Motion, expedition indicators and both upgrade meters. Windowed ship runs supply the [crew deck gallery](ENVIRONMENT_INVENTORY.md#crew-deck-equipment). Allow 10,000 frames for MobSmoke. It checks all 86 attacks, pack spacing, HP and collision sizes. Windowed runs save `smoke-packs.png`. |
 | `CombatArtSmoke.gd` | `--mission-smoke` | Checks armor wear, five hostile shot shapes, debris cleanup, overlapping blast lights, rider priority and Reduced Flash. Run windowed for the [combat comparison](ENVIRONMENT_INVENTORY.md#combat-at-ride-distance). |
 | `RespawnSmoke.gd`, `RecoverySmoke.gd` | `--mission-smoke` | Cargo penalties, beacons and failed landings. Respawn also checks trap suppression, pad dimensions, scrap, extraction signals, debris cleanup and Reduced Motion. Run windowed for the [route comparison](ENVIRONMENT_INVENTORY.md#route-signals-and-patrols). |

@@ -7,8 +7,8 @@ using Work = GameState.Work;
 public partial class TrickWorkshop : ScrollContainer
 {
     private readonly VBoxContainer _rows = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-    private readonly Label _header = new() { Modulate = new Color("5cefff") };
-    private readonly Label _stock = new() { Modulate = new Color("afc5de") };
+    private readonly Label _header = GameUi.Heading("",17);
+    private readonly RichTextLabel _stock = new() { BbcodeEnabled = true, FitContent = true, ScrollActive = false };
     private readonly Label _guidance = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = new Color("afc5de") };
     private readonly VBoxContainer _sockets = new(), _tools = new();
     private Button _manage, _tune;
@@ -21,18 +21,19 @@ public partial class TrickWorkshop : ScrollContainer
     private GameState _state;
     private string _id;
     public string HostId => _id;
+    internal TrickTrigger SelectedTrigger => _slot;
     private bool _confirm;
     private GameData Data => _state.Data;
     private GearItem Gear => _state.FindGear(_id);
 
-    public void Open(GameState state, string id, Action close, bool station = false, SubmoduleItem part = null)
+    public void Open(GameState state, string id, Action close, bool station = false, SubmoduleItem part = null,
+        TrickTrigger? trigger = null)
     {
         _state = state;
         _id = id;
         FollowFocus = true;
         _rows.AddThemeConstantOverride("separation",10);
-        _header.AddThemeFontSizeOverride("font_size",16);
-        _stock.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _details.AddThemeConstantOverride("line_separation",2);
         HorizontalScrollMode = ScrollMode.Disabled;
         AddChild(_rows);
         HBoxContainer Row(VBoxContainer parent)
@@ -70,29 +71,34 @@ public partial class TrickWorkshop : ScrollContainer
         {
             var panel = new PanelContainer { CustomMinimumSize = new(width,340),
                 SizeFlagsHorizontal = width == 0 ? SizeFlags.ExpandFill : SizeFlags.Fill };
+            GameUi.Frame(panel);
             columns.AddChild(panel);
+            var margin = new MarginContainer();
+            foreach (var side in new[] { "left","right","top","bottom" })
+                margin.AddThemeConstantOverride("margin_"+side,10);
+            panel.AddChild(margin);
             var content = new VBoxContainer();
             content.AddThemeConstantOverride("separation",10);
-            panel.AddChild(content);
+            margin.AddChild(content);
             return content;
         }
-        var sockets = Column(254);
+        var sockets = Column(285);
         var body = Column(0);
         var hosts = Data.Inventory.AsEnumerable().Reverse().Concat(Data.StarterTricks).Where(g => g.Trick != null).ToArray();
         var picker = new OptionButton { Name = "Host", FitToLongestItem = false };
         var equipped = state.Loadout().GetAllModules().Select(m => m.InstanceId).ToHashSet();
         foreach (var host in hosts)
-            picker.AddItem($"{(equipped.Contains(host.Id) ? "E   " : "")}{host.Trick.Technique(host.Type).Name}   /   Lv {host.Trick.Level}   ·   {host.Rarity}");
+            picker.AddItem($"{(equipped.Contains(host.Id) ? "✓  " : "")}{host.Trick.Technique(host.Type).Name}   ·   Lv {host.Trick.Level}   ·   {host.Rarity}");
         picker.Select(Array.FindIndex(hosts,h => h.Id == id));
         picker.ItemSelected += i =>
         {
             _id = hosts[i].Id;
-            _slot = Gear.Trick.Slots.Keys.FirstOrDefault();
+            _slot = Gear.Trick.Slots.Keys.Order().FirstOrDefault();
             Page(false);
         };
-        sockets.AddChild(new Label { Text = "MODULE", Modulate = new("ffd493") });
+        sockets.AddChild(GameUi.Heading("MODULE",14));
         sockets.AddChild(picker);
-        sockets.AddChild(new Label { Text = "TRIGGERS", Modulate = new("ffd493") });
+        sockets.AddChild(GameUi.Heading("TRIGGERS",14));
         body.AddChild(_stock);
         Actions(_rows, Work.Unlock);
         var pages = Row(body);
@@ -102,7 +108,15 @@ public partial class TrickWorkshop : ScrollContainer
         body.AddChild(_sockets);
         body.AddChild(_tools);
         foreach (var slot in Enum.GetValues<TrickTrigger>())
-            _tabs.Add(slot, Add(sockets, "", () => { _slot = slot; Page(false); }));
+        {
+            var tab = Add(sockets,"",() => { _slot = slot; Page(false); });
+            tab.ToggleMode = true;
+            tab.ExpandIcon = true;
+            tab.Alignment = HorizontalAlignment.Left;
+            tab.AddThemeConstantOverride("icon_max_width",33);
+            tab.AddThemeConstantOverride("h_separation",10);
+            _tabs.Add(slot,tab);
+        }
         _sockets.AddChild(_loose);
         _loose.ItemSelected += _ => Refresh();
         _sockets.AddChild(_details);
@@ -111,7 +125,7 @@ public partial class TrickWorkshop : ScrollContainer
         _tools.AddChild(new Label { Text = "1 tuner per step   /   Choose an output and duration." });
         Actions(_tools,Work.Speed, Work.Power);
         _rows.AddChild(_status);
-        _slot = Gear.Trick.Slots.Keys.FirstOrDefault();
+        _slot = trigger ?? Gear.Trick.Slots.Keys.Order().FirstOrDefault();
         Page(false);
         if (part != null)
         {
@@ -126,8 +140,6 @@ public partial class TrickWorkshop : ScrollContainer
     {
         _tools.Visible = _tune.ButtonPressed = tools;
         _sockets.Visible = _manage.ButtonPressed = !tools;
-        _manage.Modulate = tools ? Colors.White : new Color("66eaff");
-        _tune.Modulate = tools ? new Color("66eaff") : Colors.White;
         Refresh();
     }
 
@@ -157,21 +169,27 @@ public partial class TrickWorkshop : ScrollContainer
         stats.Resolve(loadout);
         var speed = stats["trick_speed"];
         _header.Text = $"AUGMENTS   /   {trick.Technique(type).Name}   Lv {trick.Level}    Output {trick.Rating(type):0}   ·   {trick.Duration(type, speed):0.00}s";
-        _stock.Text = $"{Data.Extractors} extractors     {Data.Installers} installers     {Data.Tuners} tuners     Tune {trick.Tune:+0;-0;0}";
+        _stock.Text = $"{EquipmentArt.Inline("Extractor",22)} Extractors  {Data.Extractors}      " +
+            $"{EquipmentArt.Inline("Installer",22)} Installers  {Data.Installers}      " +
+            $"{EquipmentArt.Inline("Tuner",22)} Tuners  {Data.Tuners}      Tune {trick.Tune:+0;-0;0}";
         _status.Text = message;
         _tune.GetParent<Control>().Visible = !locked;
+        static string PartName(SubmoduleItem item) => item.Active.Name + (item.Rank > 0 ? $"  +{item.Rank}" : "");
         foreach (var (slot, button) in _tabs)
         {
-            string trigger = slot == TrickTrigger.OnStart ? "On start" : slot == TrickTrigger.OnComplete ? "On completion" : "During";
-            button.Text = $"{trigger}   /   {trick.Slots.GetValueOrDefault(slot)?.Active.Name ?? "Empty"}";
-            button.CustomMinimumSize = new(0,54);
-            button.Modulate = slot == _slot ? new Color("ffcf82") : Colors.White;
+            string trigger = EquipmentArt.Trigger(slot);
+            var part = trick.Slots.GetValueOrDefault(slot);
+            button.Text = part == null ? $"{trigger}   /   Empty" :
+                $"{trigger}   /   {part.Mineral}\n{PartName(part)}";
+            button.Icon = EquipmentArt.Icon(part == null ? "EmptySocket" : part.Mineral.ToString());
+            button.CustomMinimumSize = new(0,56);
+            button.ButtonPressed = slot == _slot;
             button.ClipText = true;
         }
         var index = Math.Max(0, _loose.Selected);
         _loose.Clear();
         foreach (var item in Data.Loose)
-            _loose.AddItem($"Inventory: {item.Mineral} · {item.Active.Name} +{item.Rank} · {item.Quality}");
+            _loose.AddItem($"Inventory: {item.Mineral} · {PartName(item)} · {item.Quality}");
         if (Data.Loose.Count > 0) _loose.Select(Math.Min(index, Data.Loose.Count - 1));
         _loose.Visible = sub == null && Data.Loose.Count > 0;
         var shown = sub ?? Data.Loose.ElementAtOrDefault(_loose.Selected);
@@ -183,25 +201,26 @@ public partial class TrickWorkshop : ScrollContainer
             string Output(SubmoduleItem s) => $"{s.Strength * trick.Rating(type):0.#}";
             var scale = type == ModuleType.Ultimate ? TrickModule.UltimatePassive : 1;
             bool equipped = loadout.GetAllModules().Any(m => m.InstanceId == _id);
-            var text = $"{shown.Mineral} · {shown.Quality} · {shown.Active.Role}    Rank {shown.Rank}/{SubmoduleItem.MaxRank}    Output {Output(shown)}";
+            var text = $"[color=#ffbe68]{EquipmentArt.Grade(shown.Quality)}[/color]   ·   {shown.Mineral}   ·   {shown.Active.Role}    Rank {shown.Rank}/{SubmoduleItem.MaxRank}    Output {Output(shown)}";
             if (preview) text += $" → {Output(next)}";
             if (type == ModuleType.Ultimate) text += "\nUltimate slot only · 3× base power · 2× passives (included)";
-            text += $"\n\n[color=#7feaff]▶ ACTIVE   /   {shown.Active.Name}[/color]\n{shown.Active.Describe(_slot)}";
-            if (shown.Passives.Length > 0) text += "\n\n[color=#80e6bc]◆ PASSIVE[/color]";
+            text += $"\n[b][color=#79eff4]{EquipmentArt.Trigger(_slot).ToUpperInvariant()}   /   {shown.Active.Name}[/color][/b]\n{shown.Active.Describe(_slot)}";
+            if (shown.Passives.Length > 0) text += "\n[b][color=#8aefbb]PASSIVE BONUSES[/color][/b]";
             foreach (var roll in shown.Passives)
             {
                 var stat = SubmoduleCatalog.Passive(roll.Id);
-                var unit = stat.Unit == BonusUnit.Percent ? "%" : " pp";
-                text += $"\n{stat.Stat}  {shown.Upgraded(roll) * scale:+0.##;-0.##}{unit}";
+                var unit = EquipmentArt.Unit(stat);
+                text += $"\n{stat.Stat}   [color=#8aefbb]{shown.Upgraded(roll) * scale:+0.##;-0.##}{unit}";
                 if (preview) text += $" → {next.Upgraded(roll) * scale:+0.##;-0.##}{unit}";
+                text += "[/color]";
                 var cap = RiderStats.Limit(roll.Id);
                 float gain = (float)((next.Upgraded(roll) - shown.Upgraded(roll)) * scale / 100);
                 if (cap < .85f || Math.Abs(stats[roll.Id]) >= cap)
-                    text += $"    Cap {cap:0%} · equipped total {stats[roll.Id]:0.#%}";
-                if (preview && equipped && Math.Abs(stats[roll.Id] + gain) > cap)
+                    text += $"    Limit {(stat.Maximum < 0 ? -cap : cap)*100:0}{unit} · equipped {stats[roll.Id]*100:0.##}{unit}";
+                if (preview && equipped && Math.Abs(stats.Raw(roll.Id) + gain) > cap)
                     text += $" · effective change {Math.Max(0, cap - Math.Abs(stats[roll.Id])) * Math.Sign(gain) * 100:0.##}{unit}";
             }
-            if (sub != null) text += $"\n{shown.Mineral}: {Data.RecoveredMinerals.GetValueOrDefault(shown.Mineral.ToString())} raw / {Data.Plasma.GetValueOrDefault(shown.Mineral)} plasma";
+            if (sub != null) text += $"\n{EquipmentArt.Inline(shown.Mineral.ToString())} {shown.Mineral}: {Data.RecoveredMinerals.GetValueOrDefault(shown.Mineral.ToString())} raw    {EquipmentArt.Inline("Plasma")} {Data.Plasma.GetValueOrDefault(shown.Mineral)} plasma";
             _details.Text = text;
         }
         void Set(Work op, string label, bool enabled, bool visible = true)

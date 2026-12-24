@@ -1,0 +1,160 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using static EquipmentArt;
+
+public partial class InventoryScreen
+{
+    private readonly Control _trickHeader = new();
+    private readonly Label _timing = new();
+    private readonly Label _bound = new() { HorizontalAlignment = HorizontalAlignment.Right,
+        TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
+    private readonly Control _sockets = new() { Name = "TrickSockets" };
+    private ModuleInstance _detailHost;
+    private TrickTrigger? _selectedSocket;
+    private TrickTrigger _shownSocket;
+    private Control DetailsFocus => _detailHost == null ? _info : _sockets.GetChild<Button>((int)_shownSocket);
+
+    private void AddSockets()
+    {
+        Place(_trickHeader,629,105,300,146);
+        _trickHeader.AddChild(_timing);
+        var heading = GameUi.Heading("SUBMODULES",13);
+        heading.Position = new(0,25);
+        _trickHeader.AddChild(heading);
+        _bound.Position = new(97,23);
+        _bound.Size = new(203,21);
+        _bound.AddThemeColorOverride("font_color",Muted);
+        _bound.AddThemeFontSizeOverride("font_size",14);
+        _trickHeader.AddChild(_bound);
+        _sockets.Position = new(0,47);
+        _sockets.Size = new(300,92);
+        _trickHeader.AddChild(_sockets);
+        foreach (var slot in Enum.GetValues<TrickTrigger>())
+        {
+            var button = new Button { Name = Trigger(slot), Position = new(102*(int)slot,0),
+                Size = new(96,92), ToggleMode = true };
+            _sockets.AddChild(button);
+            button.AddThemeStyleboxOverride("normal",GameUi.Box("0a141b","45616e"));
+            button.Draw += () => DrawSocket(button,slot);
+            var label = new Label { Name = "PartName", MouseFilter = MouseFilterEnum.Ignore,
+                Position = new(3,52), Size = new(90,37), AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            label.AddThemeFontSizeOverride("font_size",13);
+            label.AddThemeConstantOverride("line_spacing",0);
+            button.AddChild(label);
+            void Select()
+            {
+                _selectedSocket = slot;
+                ShowSocket(slot);
+            }
+            button.FocusEntered += Select;
+            button.Pressed += Select;
+            button.FocusNeighborBottom = button.GetPathTo(_info);
+            button.GuiInput += input =>
+            {
+                if (!_work.IsVisibleInTree() || !input.IsActionPressed("ui_accept")) return;
+                AcceptEvent();
+                Workshop(_selected,null);
+            };
+        }
+    }
+
+    private void DrawSocket(Button button,TrickTrigger slot)
+    {
+        if (_detailHost == null) return;
+        var part = _detailHost.Trick.Slots.GetValueOrDefault(slot);
+        button.DrawString(GameUi.Display,new(0,17),Trigger(slot).ToUpperInvariant(),
+            HorizontalAlignment.Center,96,12,button.ButtonPressed ? GameUi.Cyan : Muted);
+        var center = new Vector2(48,38);
+        if (part == null) Symbol(button,"EmptySocket",center,36);
+        else
+        {
+            Symbol(button,"Socket",center,36,Mineral(part.Mineral).Darkened(.4f));
+            Crystal(button,center,part.Mineral);
+        }
+    }
+
+    // Only the description scrolls. All three sockets stay visible, including on the comparison's Details tab.
+    private void LayoutDetails()
+    {
+        int top = _views.Visible ? 137 : 105;
+        _grade.Visible = _views.Visible || _detailHost != null;
+        _trickHeader.Visible = _detailHost != null && _info.Visible;
+        if (_trickHeader.Visible)
+        {
+            _trickHeader.Position = new(629,top);
+            top += (int)_trickHeader.Size.Y;
+        }
+        _info.Position = new(629,top);
+        _info.Size = new(300,454-top);
+        _info.FocusNeighborTop = _trickHeader.Visible ? _info.GetPathTo(DetailsFocus) : "";
+        _key.FocusNeighborRight = _key.GetPathTo(_views.Visible ? _views.GetChild<Button>(0) : DetailsFocus);
+        bool empty = _trickHeader.Visible && !_detailHost.Trick.Slots.ContainsKey(_shownSocket);
+        _work.Text = empty && _state.Data.WorkshopUnlocked ? "Choose part…" : "Augment";
+    }
+
+    private void ShowTrick(ModuleInstance item,float speed)
+    {
+        _detailHost = item;
+        var trick = item.Trick;
+        var type = item.ModuleType;
+        string time = type == ModuleType.Grind ? "Min. time" : "Duration";
+        _timing.Text = $"{type}    Output {trick.Rating(type):0.#}    {time} {trick.Duration(type,speed):0.00}s" +
+            (type == ModuleType.Grab ? " + hold" : "");
+        var keys = Bindings(item);
+        _bound.Text = keys.Length == 0 ? "In inventory" : $"Equipped   {keys}";
+        _bound.TooltipText = _bound.Text;
+        foreach (var slot in Enum.GetValues<TrickTrigger>())
+        {
+            var button = _sockets.GetChild<Button>((int)slot);
+            var part = trick.Slots.GetValueOrDefault(slot);
+            var label = button.GetNode<Label>("PartName");
+            label.Text = part?.Active.Name ?? "Empty";
+            label.AddThemeColorOverride("font_color",part == null ? Muted : Mineral(part.Mineral));
+            button.QueueRedraw();
+        }
+        var first = trick.Slots.Keys.Order().FirstOrDefault();
+        ShowSocket(item == _selected ? _selectedSocket ?? first : first);
+    }
+
+    private void ShowSocket(TrickTrigger slot)
+    {
+        _shownSocket = slot;
+        foreach (Button button in _sockets.GetChildren()) button.ButtonPressed = button.GetIndex() == (int)slot;
+        LayoutDetails();
+        var trick = _detailHost.Trick;
+        var type = _detailHost.ModuleType;
+        string text;
+        if (trick.Slots.TryGetValue(slot,out var part))
+        {
+            text = Section(part.Active.Name,Mineral(part.Mineral)) + $"   ·   {part.Mineral}   /   {part.Active.Role}\n" +
+                Paint(Grade(part.Quality),Gold) + $"   ·   Rank {part.Rank} / {SubmoduleItem.MaxRank}";
+            if (part.Rank > 0) text += $"   ·   Output {trick.Rating(type)*part.Strength:0.#}";
+            text += "\n" + part.Active.Describe(slot);
+        }
+        else
+        {
+            string when = slot switch { TrickTrigger.OnStart => "Triggers when the trick starts.",
+                TrickTrigger.During => "Runs while the trick is active.", _ => "Triggers when the trick finishes." };
+            text = Section($"{Trigger(slot)}   /   Empty",GameUi.Cyan) + $"\n{when}\n";
+            text += Paint(_mission ? "Install parts at Augments aboard ship." :
+                !_state.Data.WorkshopUnlocked ? "Unlock Augments after your first clear." :
+                $"Loose parts: {_state.Data.Loose.Count}    Installers: {_state.Data.Installers}    Cost: 1 installer",Muted);
+        }
+        if (type == ModuleType.Grind) text += Paint("\nGrind for the minimum time and exit cleanly to trigger Complete.",Muted);
+        if (type == ModuleType.Ultimate && trick.Variant == 0) text += Paint("\nImmune to damage while active.",GameUi.Cyan);
+        if (trick.Slots.Count > 0)
+        {
+            bool ultimate = type == ModuleType.Ultimate;
+            text += "\n" + Section(ultimate ? "MODULE BONUSES   /   2× INCLUDED" : "MODULE BONUSES",GameUi.Mint);
+            foreach (var (trigger,sub) in trick.Slots.OrderBy(pair => pair.Key))
+                foreach (var roll in sub.Passives)
+                    text += $"\n{Inline(sub.Mineral.ToString())} " + Paint(Trigger(trigger),Muted) + "   " +
+                        Passive(sub,roll,ultimate ? TrickModule.UltimatePassive : 1);
+        }
+        _info.Text = text + Properties(_detailHost);
+        _info.ScrollToLine(0);
+    }
+}

@@ -1,31 +1,29 @@
 using Godot;
 using System;
 using System.Linq;
-using System.Text;
+using static EquipmentArt;
+using static GameUi;
 
-// Snapshot the paused rider, or use the mission's player scene with the terminal loadout.
+// Build the paused readout once. Ship stats come from the same configured rider as a mission.
 public partial class CharacterSheet : Control
 {
-    private readonly RichTextLabel _left = new() { BbcodeEnabled = true };
-    private readonly RichTextLabel _right = new() { BbcodeEnabled = true };
-    private readonly string[] _pages = new string[6];
     private readonly Button[] _tabs = new Button[6];
-    private const string Gold = "ffd28a", Mint = "80e6bc", Muted = "a2b7ce";
-    private static string Paint(string text, string color = Gold) => $"[color=#{color}]{text}[/color]";
+    private readonly VBoxContainer[] _pages = new VBoxContainer[6];
+    private readonly ScrollContainer _scroll = new() { Name = "StatScroll", FocusMode = FocusModeEnum.All,
+        HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
     private static string Bonus(float value, string unit = "%") => $"{value * 100:+0.##;-0.##;0}{unit}";
 
     public void Open(PlayerController live, PlayerLoadout loadout, GameData data, Action inventory, Action close)
     {
         Size = new(960,540);
         SetAnchorsAndOffsetsPreset(LayoutPreset.Center, LayoutPresetMode.KeepSize);
-        var player = live ?? GD.Load<PackedScene>("res://scenes/player/Player.tscn").Instantiate<PlayerController>();
-        try
-        {
-            if (live == null) player.ConfigureRider(loadout, data);
-            Snapshot(player, data, live != null);
-        }
-        finally { if (live == null) player.Free(); }
-
+        var title = Heading(live == null ? "RIDER STATS" : "RIDER STATS   /   PAUSED",20);
+        title.Position = new(20,12);
+        AddChild(title);
+        var power = Heading($"Power {Campaign.Rating(data,loadout)}     Hull Lv {data.HullLevel}     Ollie Lv {data.OllieLevel}",14);
+        power.Position = new(304,17);
+        Prefix(power,"Power");
+        AddChild(power);
         Button Add(string text, int x, int y, int width, Action action)
         {
             var b = new Button { Text = text, Position = new(x,y), Size = new(width,34) };
@@ -33,125 +31,252 @@ public partial class CharacterSheet : Control
             b.Pressed += action;
             return b;
         }
-        AddChild(new Label { Text = live == null ? "RIDER   /   STATS" : "RIDER   /   PAUSED", Position = new(20,19), Modulate = new Color(Gold) });
         var settings = GetNode<GameState>("/root/GameState").Settings;
-        Add($"Inventory [{settings.NameOf(10)}]", 612, 12, 166, inventory);
-        Add($"Close [{settings.NameOf(11)}]", 786, 12, 154, close);
-        var labels = new[] { "Overview", "Offense", "Defense", "Movement", "Utility", "Properties" };
-        for (int i = 0; i < labels.Length; i++)
+        Add($"Inventory [{settings.NameOf(10)}]",612,10,166,inventory);
+        Add($"Close [{settings.NameOf(11)}]",786,10,154,close);
+        string[] labels = ["Overview","Offense","Defense","Movement","Utility","Properties"];
+        for (int i=0;i<labels.Length;i++)
         {
             int page = i;
-            _tabs[i] = Add(labels[i], 20+i*155, 58, 145, () => Choose(page));
+            _tabs[i] = Add(labels[i],20+i*155,61,145,() => Choose(page));
+            _tabs[i].ToggleMode = true;
+            _tabs[i].GuiInput += ScrollStats;
         }
-        void Panel(RichTextLabel label, int x, int width)
+        void Frame(int x,int width)
         {
-            AddChild(new Panel { Position = new(x,104), Size = new(width,416) });
-            label.Position = new(x+14,116);
-            label.Size = new(width-24,392);
-            label.FocusMode = FocusModeEnum.All;
-            label.AddThemeConstantOverride("line_separation", 3);
-            label.AddThemeFontSizeOverride("normal_font_size",13);
-            AddChild(label);
+            var panel = new Panel { Position = new(x,104), Size = new(width,416) };
+            GameUi.Frame(panel);
+            AddChild(panel);
         }
-        Panel(_left,20,304);
-        Panel(_right,336,604);
+        Frame(20,304);
+        Frame(336,604);
+        var left = new VBoxContainer { Position = new(35,117), Size = new(274,390) };
+        left.AddThemeConstantOverride("separation",1);
+        AddChild(left);
+        _scroll.Position = new(351,118);
+        _scroll.Size = new(574,388);
+        AddChild(_scroll);
+        for (int i=0;i<_pages.Length;i++)
+        {
+            var page = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, Visible = false, Name = labels[i] };
+            page.AddThemeConstantOverride("separation",3);
+            _scroll.AddChild(page);
+            _pages[i] = page;
+        }
+        var rider = live ?? GD.Load<PackedScene>("res://scenes/player/Player.tscn").Instantiate<PlayerController>();
+        try
+        {
+            if (live == null) rider.ConfigureRider(loadout,data);
+            Vitals(left,rider,live != null);
+            Overview(rider.Loadout,rider.Stats);
+            foreach (var role in Enum.GetValues<SubmoduleRole>()) Passives(role,rider.Stats);
+            Properties(rider,live != null);
+        }
+        finally { if (live == null) rider.Free(); }
         Choose(0);
         _tabs[0].GrabFocus();
     }
 
-    private void Choose(int page)
+    // Keep focus on the tabs so left/right still work after reading a long list.
+    private void ScrollStats(InputEvent input)
     {
-        for (int i = 0; i < _tabs.Length; i++)
-        {
-            _tabs[i].ToggleMode = true;
-            _tabs[i].ButtonPressed = i == page;
-            _tabs[i].Modulate = i == page ? new Color(Gold) : Colors.White;
-        }
-        _right.Text = _pages[page];
-        _right.ScrollToLine(0);
+        if (!_scroll.GetVScrollBar().Visible) return;
+        if (input.IsActionPressed("ui_down",true)) _scroll.ScrollVertical += 84;
+        else if (input.IsActionPressed("ui_up",true) && _scroll.ScrollVertical > 0) _scroll.ScrollVertical -= 84;
+        else return;
+        AcceptEvent();
     }
 
-    private void Snapshot(PlayerController p, GameData data, bool live)
+    private void Choose(int page)
+    {
+        for (int i=0;i<_tabs.Length;i++)
+            _pages[i].Visible = _tabs[i].ButtonPressed = i == page;
+        _scroll.ScrollVertical = 0;
+    }
+
+    private static HBoxContainer Row(Container parent,int height = 23,bool header = false)
+    {
+        var row = new HBoxContainer { CustomMinimumSize = new(0,height) };
+        var color = header ? new Color("243943") : parent.GetChildCount()%2 == 0 ? new Color("15262f") : new Color("101e26");
+        row.Draw += () => row.DrawRect(new Rect2(Vector2.Zero,row.Size),color);
+        parent.AddChild(row);
+        return row;
+    }
+
+    private static Label Cell(Container row,string text,Color color,int width = 0,bool strong = false)
+    {
+        var label = new Label { Text = text, CustomMinimumSize = new(width,0), VerticalAlignment = VerticalAlignment.Center,
+            SizeFlagsHorizontal = width == 0 ? SizeFlags.ExpandFill : SizeFlags.Fill,
+            HorizontalAlignment = width == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Right };
+        label.AddThemeColorOverride("font_color",color);
+        if (strong)
+        {
+            label.AddThemeFontOverride("font",Display);
+            label.AddThemeFontSizeOverride("font_size",14);
+        }
+        row.AddChild(label);
+        return label;
+    }
+
+    private static void Note(Container page,string text) =>
+        Cell(page,text,Muted).AutowrapMode = TextServer.AutowrapMode.WordSmart;
+
+    private static void Vitals(Container left,PlayerController p,bool live)
     {
         var s = p.Stats;
-        var gear = p.Loadout;
-        var body = new StringBuilder();
-        void Row(string name, string value) => body.AppendLine($"{Paint(name, Muted)}   {value}");
-        body.AppendLine(Paint($"POWER {Campaign.Rating(data,gear)}   /   HULL {data.HullLevel}   /   OLLIE {data.OllieLevel}"));
-        Row("Life", $"{p.Life:0.##} / {p.Capacity:0.##} HP");
-        Row("Barrier", $"{p.Barrier:0.##} HP");
-        Row("Critical hit", $"{s["critical_chance"]:0.#%}   ×{1.5f+s["critical_damage"]:0.##}");
-        Row("Dodge", $"{s["dodge"]:0.#%}");
-        Row("Hit immunity", $"{p.RecoveryProtection:0.##} s");
-        Row("Aim range", $"{s.TargetRange:0.#} px");
-        Row("Ground speed", $"{p.GroundSpeed:0.#} px/s");
-        Row("Rail limit", $"{p.RailSpeedLimit:0.#} px/s");
-        Row("Full jump", $"{p.LaunchSpeed:0.#} px/s");
-        Row("Landing tolerance", $"±{p.LandingDegrees:0.#}°");
-        Row("Combo window", $"{s.ComboSeconds:0.##} s");
-        Row("Pre-jump buffer", $"{s.BufferSeconds*1000:0} ms");
-        if (live)
+        void Stat(string name,string value,Color? color = null)
         {
-            Row("Speed now", $"{p.Velocity.Length():0.#} px/s");
-            Row("Ultimate", p.OverclockActive ? $"{p.OverclockFraction:0%} remaining" : $"{p.UltimateCharge:0%} charged");
+            var row = Row(left,22);
+            Cell(row,"  "+name,Muted);
+            Cell(row,value+"  ",color ?? Paper,1,true);
         }
-        _left.Text = body.ToString().TrimEnd();
-        body.Clear();
-        body.AppendLine(Paint("EQUIPPED   /   POWER   /   TIME"));
-        for (int i = 1; i < EquipmentArt.Keys.Length; i++)
+        left.AddChild(Heading("HULL & COMBAT",15));
+        Stat("Hull",$"{p.Life:0.##} / {p.Capacity:0.##} HP",HullColor(p.Life/Mathf.Max(1,p.Capacity)));
+        Stat("Shield",$"{p.Barrier:0.##} HP",Cyan);
+        Stat("Critical hit",$"{s["critical_chance"]:0.#%}   ×{1.5f+s["critical_damage"]:0.##}");
+        Stat("Dodge",$"{s["dodge"]:0.#%}");
+        Stat("Hit immunity",$"{p.RecoveryProtection:0.##} s");
+        Stat("Aim range",$"{s.TargetRange:0.#} px");
+        left.AddChild(Heading("BOARD & TIMING",15));
+        Stat("Ground speed",$"{p.GroundSpeed:0.#} px/s");
+        Stat("Rail limit",$"{p.RailSpeedLimit:0.#} px/s");
+        Stat("Full jump",$"{p.LaunchSpeed:0.#} px/s");
+        Stat("Landing tolerance",$"±{p.LandingDegrees:0.#}°");
+        Stat("Combo window",$"{s.ComboSeconds:0.##} s");
+        Stat("Trick buffer",$"{s.BufferSeconds*1000:0} ms");
+        if (!live) return;
+        Stat("Speed now",$"{p.Velocity.Length():0.#} px/s",Cyan);
+        Stat("Ultimate",p.Loadout.Ultimate == null ? "Offline" :
+            p.OverclockActive ? $"{p.OverclockFraction:0%} remaining" : $"{p.UltimateCharge:0%} charged",Amber);
+    }
+
+    private void Overview(PlayerLoadout gear,RiderStats s)
+    {
+        var page = _pages[0];
+        var top = Row(page,23,true);
+        Cell(top,"Key",Muted,60);
+        Cell(top,"   Equipped",Paper,0,true);
+        Cell(top,"Quality",Amber,60);
+        Cell(top,"Sockets",Muted,67);
+        Cell(top,"Output",Muted,67);
+        Cell(top,"Duration   ",Muted,108);
+        for (int i=0;i<Keys.Length;i++)
         {
-            var m = EquipmentArt.Slot(gear,i);
-            if (m?.Trick is not { } trick) continue;
-            string name = $"[{EquipmentArt.Keys[i]}]  {EquipmentArt.Name(m)}";
-            body.AppendLine($"{Paint(name, EquipmentArt.Accent(m.ModuleType).ToHtml(false))}    {trick.Rating(m.ModuleType):0.#}    {trick.Duration(m.ModuleType,s["trick_speed"]):0.00}s" +
-                (m.ModuleType == ModuleType.Grab ? " + hold" : ""));
+            var m = Slot(gear,i);
+            var trick = m?.Trick;
+            var row = Row(page,24);
+            Cell(row,Keys[i],Amber,60);
+            var symbol = new Control { CustomMinimumSize = new(22,0) };
+            row.AddChild(symbol);
+            if (m != null) symbol.Draw += () => Glyph(symbol,symbol.Size/2,m,.75f);
+            Cell(row,m == null ? (i == 6 ? "Ultimate offline" : "Empty") : EquipmentArt.Name(m),m == null ? Muted : Accent(m));
+            var grade = new Control { CustomMinimumSize = new(60,0) };
+            row.AddChild(grade);
+            if (m != null)
+            {
+                grade.TooltipText = Grade(m.Rarity);
+                grade.Draw += () => QualityBolt(grade,m.Rarity,new(39,12));
+            }
+            var sockets = new Control { CustomMinimumSize = new(67,0) };
+            row.AddChild(sockets);
+            if (trick != null)
+            {
+                sockets.TooltipText = SocketSummary(trick);
+                sockets.Draw += () => Sockets(sockets,trick,new(43,12));
+            }
+            Cell(row,trick == null ? "—" : $"{trick.Rating(m.ModuleType):0.#}",Paper,67,true);
+            string duration = trick == null ? "—" : $"{trick.Duration(m.ModuleType,s["trick_speed"]):0.00}s" +
+                (m.ModuleType == ModuleType.Grab ? " + hold" : "");
+            Cell(row,duration+"   ",Paper,108);
         }
-        body.AppendLine(Paint("DAMAGE   /   INCLUDING ALL DAMAGE"));
+        Note(page,"100 output = 1× active strength before rank bonuses. Grind time is the minimum to finish.");
+        page.AddChild(Heading("DAMAGE BONUS",15));
+        var grid = new GridContainer { Columns = 3 };
+        page.AddChild(grid);
         foreach (var mineral in Enum.GetValues<MineralType>())
-            body.AppendLine($"{Paint(mineral.ToString(), EquipmentArt.Mineral(mineral).ToHtml(false))}   {Bonus(s.DamageBonus(mineral))}");
-        body.Append(Paint("Totals exclude temporary and conditional effects.", Muted));
-        _pages[0] = body.ToString();
-        foreach (var role in Enum.GetValues<SubmoduleRole>())
         {
-            body.Clear();
-            body.AppendLine(Paint($"{role.ToString().ToUpperInvariant()}   /   EQUIPPED PASSIVES"));
-            if (role == SubmoduleRole.Defense)
-            {
-                body.AppendLine("Passive reduction • contact / projectile, above half HP");
-                foreach (string mode in new[] { "Ground", "Air", "Rail" })
-                    body.AppendLine($"{mode}   {s.Reduction(mode=="Rail",mode=="Air",false,true,false):0.#%} / {s.Reduction(mode=="Rail",mode=="Air",true,false,false):0.#%}");
-            }
-            foreach (var stat in SubmoduleCatalog.Passives.Where(a => a.Role == role).OrderByDescending(a => Math.Abs(s[a.Id])))
-            {
-                string unit = stat.Unit == BonusUnit.Percent ? "%" : " pp";
-                float total = s[stat.Id], cap = RiderStats.Limit(stat.Id);
-                string value = Paint(Bonus(total,unit), total == 0 ? Muted : Mint);
-                body.AppendLine($"\n{stat.Stat}   {value}   " + Paint($"limit {cap*100:0}{unit}", Muted));
-                foreach (var source in s.Sources(stat.Id))
-                    body.AppendLine(Paint($"  {EquipmentArt.Name(source.Host)} · {source.Item.Active.Name}   {source.Percent:+0.##;-0.##}{unit}", EquipmentArt.Mineral(source.Item.Mineral).ToHtml(false)));
-                if (Math.Abs(s.Raw(stat.Id)) > cap) body.AppendLine(Paint($"  Capped from {Bonus(s.Raw(stat.Id),unit)}"));
-            }
-            _pages[(int)role+1] = body.ToString();
+            var tile = Row(grid,43);
+            tile.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            var name = Cell(tile,$"{mineral}\n{SubmoduleCatalog.Element(mineral)}",Mineral(mineral));
+            Prefix(name,mineral.ToString(),30);
+            float amount = s.DamageBonus(mineral);
+            Cell(tile,Bonus(amount)+"  ",amount == 0 ? Muted : Mint,1,true);
         }
-        body.Clear();
+        Note(page,"Includes all-damage bonuses. Temporary and conditional effects are excluded.");
+    }
+
+    private void Passives(SubmoduleRole role,RiderStats s)
+    {
+        var page = _pages[(int)role+1];
+        if (role == SubmoduleRole.Defense)
+        {
+            page.AddChild(Heading("DAMAGE REDUCTION   /   ABOVE HALF HP",15));
+            foreach (string mode in new[] { "Ground", "Air", "Rail" })
+            {
+                var line = Row(page);
+                Cell(line,"  "+mode,Paper);
+                Cell(line,$"Contact  {s.Reduction(mode=="Rail",mode=="Air",false,true,false):0.#%}",Cyan,168);
+                Cell(line,$"Projectile  {s.Reduction(mode=="Rail",mode=="Air",true,false,false):0.#%}   ",Cyan,180);
+            }
+        }
+        var stats = SubmoduleCatalog.Passives.Where(a => a.Role == role).OrderByDescending(a => Math.Abs(s[a.Id])).ToArray();
+        var top = Row(page,25,true);
+        Cell(top,$"  {role.ToString().ToUpperInvariant()}   /   {stats.Count(a => s[a.Id] != 0)} equipped",Amber,0,true);
+        Cell(top,"Total",Paper,80);
+        Cell(top,"Limit   ",Muted,84);
+        if (stats.Any(a => a.Unit == BonusUnit.PercentagePoints))
+            Note(page,"pp = percentage points. A +3 pp bonus takes a 10% chance to 13%.");
+        bool remaining = false;
+        foreach (var stat in stats)
+        {
+            float total = s[stat.Id], cap = RiderStats.Limit(stat.Id);
+            string unit = Unit(stat);
+            if (total == 0 && !remaining)
+            {
+                remaining = true;
+                page.AddChild(Heading("NOT EQUIPPED",14));
+            }
+            var row = Row(page,25);
+            Cell(row,"  "+stat.Stat,total == 0 ? Muted : Paper);
+            Cell(row,Bonus(total,unit),total == 0 ? Muted : Mint,80,true);
+            Cell(row,$"{(stat.Maximum < 0 ? -cap : cap)*100:0}{unit}   ",Muted,84);
+            foreach (var source in s.Sources(stat.Id))
+            {
+                var detail = Row(page,22);
+                var mineral = source.Item.Mineral;
+                var text = $"{EquipmentArt.Name(source.Host)}   /   {Trigger(source.Slot)}   ·   {source.Item.Active.Name}";
+                Prefix(Cell(detail,text,Mineral(mineral)),mineral.ToString(),19);
+                Cell(detail,$"{source.Percent:+0.##;-0.##}{unit}",Mint,80);
+                Cell(detail,"",Muted,84);
+            }
+            if (Math.Abs(s.Raw(stat.Id)) > cap)
+                Cell(page,$"   Capped from {Bonus(s.Raw(stat.Id),unit)}",Amber);
+        }
+    }
+
+    private void Properties(PlayerController p,bool live)
+    {
+        var page = _pages[5];
         if (live)
         {
-            body.AppendLine(Paint("ACTIVE EFFECTS   /   PAUSED"));
+            page.AddChild(Heading("ACTIVE EFFECTS   /   PAUSED"));
             foreach (var effect in p.CurrentEffects().DefaultIfEmpty("No active submodule effects"))
-                body.AppendLine(effect);
-            body.AppendLine();
+                Cell(page,effect,Cyan);
         }
-        body.AppendLine(Paint("INTRINSIC PROPERTIES   /   EQUIPPED"));
-        foreach (var m in gear.GetAllModules().Where(m => m.Properties.Count > 0))
+        page.AddChild(Heading("INTRINSIC PROPERTIES"));
+        var items = p.Loadout.GetAllModules().Where(m => m.Properties.Count > 0).ToArray();
+        if (items.Length == 0) Note(page,"No equipped modules have intrinsic properties.");
+        foreach (var m in items)
         {
-            body.AppendLine("\n" + Paint(m.DisplayName, EquipmentArt.Accent(m.ModuleType).ToHtml(false)));
+            Cell(Row(page,25,true),"  "+m.DisplayName,Accent(m),0,true);
             foreach (var roll in m.Properties)
             {
                 var def = ModulePropertyCatalog.GetDefinition(roll.PropertyId);
-                body.AppendLine($"{def.DisplayName}   ×{roll.BaseRollValue + .05f * roll.RefinementLevel:0.##}");
-                body.AppendLine(Paint(def.Description, Muted));
+                var row = Row(page);
+                Prefix(Cell(row,def.DisplayName,Mineral(def.Mineral)),def.Mineral.ToString());
+                Cell(row,$"×{roll.BaseRollValue + .05f * roll.RefinementLevel:0.##}   ",Mint,80,true);
+                Note(page,def.Description);
             }
         }
-        _pages[5] = body.ToString();
     }
 }

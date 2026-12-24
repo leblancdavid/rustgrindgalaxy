@@ -46,9 +46,9 @@ public static partial class SubmoduleCatalog
         Add(Verdant, Offense, "caustic_wake", "Caustic Wake", Continuous,
             "Leave an acid pool for 2 s.", "Leave a short damaging trail along the travel path.");
         Add(Verdant, Defense, "repair_nanites", "Repair Nanites", Continuous,
-            "Restore 8% maximum life over 2 s. Cooldown: 5 s.", "Regenerate 3% maximum life per second while moving.");
+            "Repair 8% of max hull HP over 2 s. Cooldown: 5 s.", "Repair 3% of max hull HP per second while moving.");
         Add(Verdant, Defense, "adaptive_shell", "Adaptive Shell", Continuous,
-            "Gain a 12% maximum life barrier for 3 s.", "Grow a barrier by 5% maximum life per second, capped at 20%.");
+            "Gain a shield worth 12% of max hull HP for 3 s.", "Grow a shield by 5% of max hull HP per second, up to 20%.");
         Add(Verdant, Defense, "purge", "Purge", Continuous,
             "Remove corrosion, burn and slows.", "Suppress corrosion, burn and slows.");
         Add(Verdant, Movement, "spring_tendon", "Spring Tendon", Continuous,
@@ -121,7 +121,7 @@ public static partial class SubmoduleCatalog
         Add(Lumen, Offense, "halo_blades", "Halo Blades", Continuous,
             "Fan three blades toward the nearest enemy.", "Orbit with blades that strike each target at most twice per second.", interval: 0.5f);
         Add(Lumen, Defense, "hardlight_shield", "Hardlight Shield", Reactive,
-            "Gain a 20% maximum life barrier for 2 s.", "Maintain a 15% maximum life barrier. Reform after 2 s without damage.", interval: 2);
+            "Gain a shield worth 20% of max hull HP for 2 s.", "Maintain a shield worth 15% of max hull HP. It reforms after 2 s without damage.", interval: 2);
         Add(Lumen, Defense, "safety_net", "Safety Net", Continuous,
             "Prevent the next nonlethal hit from interrupting the trick. Damage still applies.", "Resist knockback and hit interruption.");
         Add(Lumen, Defense, "sanctuary", "Sanctuary", Continuous,
@@ -140,13 +140,13 @@ public static partial class SubmoduleCatalog
             "Extend the combo window by 0.5 s once per chain.", "Slow combo expiration by 35%. Failed landings still break the combo.");
 
         Add(Umbra, Offense, "executioner", "Executioner", Pulse,
-            "Strike the lowest-life visible enemy in range for double damage below 30% life.", "Pulse weaker strikes against enemies with the lowest life fraction.");
+            "Strike the visible enemy in range with the lowest HP percentage. Deal double damage below 30% HP.", "Pulse weaker strikes at enemies with the lowest HP percentage.");
         Add(Umbra, Offense, "gravity_well", "Gravity Well", Continuous,
             "Open a damaging vortex at the nearest enemy, pulling nearby mobs inward.", "Maintain a smaller damaging vortex just ahead.");
         Add(Umbra, Offense, "void_rupture", "Void Rupture", PerTarget,
-            "Burst at close range, gaining damage as rider life falls.", "Pulse on each new enemy contact with the same missing-life scaling.");
+            "Burst at close range. Damage rises as hull HP falls.", "Pulse on each new enemy contact. Damage rises as hull HP falls.");
         Add(Umbra, Defense, "siphon_veil", "Siphon Veil", Reactive,
-            "Recover 20% of the next trick hit's actual damage as life.", "Leech 8% of actual trick damage, capped at 10% maximum life per second.");
+            "Repair hull HP equal to 20% of the damage dealt by the next trick hit.", "Convert 8% of trick damage into repairs, up to 10% of max hull HP per second.");
         Add(Umbra, Defense, "phase_skin", "Phase Skin", Continuous,
             "Ignore enemy body contact for 0.4 s. Terrain and bullets stay solid.", "Pass through enemies while retaining contact attacks.");
         Add(Umbra, Defense, "dread_field", "Dread Field", Continuous,

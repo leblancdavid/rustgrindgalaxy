@@ -1,6 +1,6 @@
 extends "res://tools/MissionSmoke.gd"
 
-func drag_item(source, target):
+func drag_item(source, target, check_swap := false):
 	var start = source.get_global_rect().get_center()
 	var end = target.get_global_rect().get_center()
 	var motion = InputEventMouseMotion.new()
@@ -22,18 +22,24 @@ func drag_item(source, target):
 		root.push_input(move,true)
 		await frames(2)
 	assert(root.gui_is_dragging())
+	if check_swap:
+		var comparison = current_scene.find_child("Comparison",true,false)
+		assert(comparison.is_visible_in_tree())
+		assert(comparison.get_node("Totals").get_child(0).text.begins_with("Preview  [4]"))
+		assert(current_scene.find_child("TargetSlot",true,false).selected == 3)
+		await capture("swap-drag")
 	var release = InputEventMouseButton.new()
 	release.position = end
 	release.button_index = MOUSE_BUTTON_LEFT
 	root.push_input(release,true)
 	await frames()
+	if check_swap:
+		var applied = current_scene.find_child("Comparison",true,false)
+		assert(applied.is_visible_in_tree())
+		assert(applied.get_node("Totals").get_child(0).text.begins_with("Equipped  [4]"))
 
 func run():
 	assert("--campaign" in OS.get_cmdline_user_args())
-	if "--1080p" in OS.get_cmdline_user_args():
-		root.mode = Window.MODE_WINDOWED
-		await frames()
-		root.size = Vector2i(1920,1080)
 	var state = root.get_node("GameState")
 	change_scene_to_file("res://scenes/game/MissionTerminal.tscn")
 	await scene_changed
@@ -45,6 +51,11 @@ func run():
 	await tap(KEY_I)
 	await capture("campaign-inventory")
 	var loadout = current_scene.get_node("Loadout")
+	var sockets = loadout.find_child("TrickSockets",true,false)
+	assert(sockets.get_node("Start/PartName").text == "Empty")
+	assert(sockets.get_node("During/PartName").text == "Empty")
+	assert(sockets.get_node("Complete/PartName").text == "Ice Lance")
+	assert(sockets.get_node("Complete").button_pressed)
 	var grid = loadout.find_child("SpareItems",true,false)
 	assert(grid.get_child_count() == 0)
 	var source = loadout.find_child("Slot2",true,false)
@@ -107,7 +118,9 @@ func run():
 	var receipt = current_scene.find_child("MaterialTable",true,false)
 	assert(receipt.columns == 7 and receipt.get_child(8).text == "3")
 	assert(receipt.get_child(22).text == "5" and receipt.get_child(25).text == receipt.get_child(26).text)
-	assert(current_scene.find_child("Loot",true,false).get_child_count() > 0)
+	var loot_cards = current_scene.find_child("Loot",true,false)
+	assert(loot_cards.get_child_count() > 0)
+	assert(loot_cards.get_parent().get_global_rect().encloses(loot_cards.get_child(0).get_global_rect()))
 	assert(current_scene.find_child("Return",true,false).get_global_rect().end.y <= root.get_visible_rect().size.y)
 	await capture("campaign-results")
 	var test = load("res://tools/CampaignFixtures.cs").new()
@@ -159,7 +172,7 @@ func run():
 	await drag_item(spare,inventory.find_child("Slot5",true,false))
 	assert(inventory.find_child("Slot5",true,false).get_meta("id") == spare_id)
 	assert(not spares.get_children().any(func(b): return b.get_meta("id","") == spare_id))
-	await drag_item(inventory.find_child("Slot2",true,false),inventory.find_child("Slot5",true,false))
+	await drag_item(inventory.find_child("Slot2",true,false),inventory.find_child("Slot5",true,false),true)
 	assert(spares.get_children().filter(func(b): return b.get_meta("id","") == spare_id).size() == 1)
 	assert(not spares.get_children().any(func(b): return b.get_meta("id","") == "starter-Flip"))
 	var sort = inventory.find_child("Sort",true,false)

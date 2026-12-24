@@ -69,9 +69,13 @@ theme_override_font_sizes/font_size = 18
 theme_override_colors/font_color = Color(0.32, 0.92, 1, 1)
 text = "Ship terminal"
 
-[node name="SummaryLabel" type="Label" parent="Panel/Margin/Scroll/VBox/Header"]
+[node name="SummaryLabel" type="RichTextLabel" parent="Panel/Margin/Scroll/VBox/Header"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.82, 0.54, 1)
+size_flags_vertical = 4
+bbcode_enabled = true
+fit_content = true
+scroll_active = false
+autowrap_mode = 0
 
 [node name="Navigation" type="HBoxContainer" parent="Panel/Margin/Scroll/VBox"]
 layout_mode = 2

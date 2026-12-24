@@ -3,30 +3,48 @@ using Godot;
 public partial class ModuleBar : Control
 {
     private PlayerLoadout _loadout;
-    private int _hp = -1, _maxHp, _active;
-    private float _charge;
+    private int _hp = -1, _maxHp, _active, _barrier;
+    private float _charge, _jump, _integrity;
     private int _repeatSlot = -1;
     private float _nextPower = 1;
     private bool _pad;
     private string RepeatLabel => _nextPower < .01f ? "Next <1%" : $"Next {_nextPower:0.#%}";
-    private static readonly Color Ink = new("090e18"), Gold = new("ffc364");
+    private const int SlotsX = 198, Step = 80;
+    private static readonly Color Ink = GameUi.Ink, Gold = GameUi.Amber;
+    private static readonly StyleBoxFlat Slot = GameUi.Box("162832","41515a");
+    private static readonly StyleBoxFlat Live = GameUi.Box("14444c","70f6ff");
+    private static readonly StyleBoxFlat Empty = GameUi.Box("0c161e","30404a");
+
+    public override void _Ready()
+    {
+        Theme = GameUi.Create();
+        TextureFilter = TextureFilterEnum.LinearWithMipmaps;
+        GetNode<Label>("Health").AddThemeFontOverride("font",GameUi.Display);
+    }
 
     public void UpdateState(PlayerController player)
     {
-        if (_hp != player.CurrentHealth || _maxHp != player.MaxHealth)
+        int barrier = Mathf.CeilToInt(player.Barrier);
+        // Keep the plate fill and warning accurate with fractional damage and regen.
+        float integrity = Mathf.Clamp(player.Life / Mathf.Max(1,player.Capacity),0,1);
+        if (_hp != player.CurrentHealth || _maxHp != player.MaxHealth || (_integrity <= .25f) != (integrity <= .25f))
         {
-            _hp = player.CurrentHealth;
-            _maxHp = player.MaxHealth;
-            ((ShaderMaterial)GetNode<ColorRect>("Orb").Material).SetShaderParameter("health", (float)_hp / Mathf.Max(1, _maxHp));
-            GetNode<Label>("Health").Text = $"{_hp}/{_maxHp}";
+            (_hp,_maxHp) = (player.CurrentHealth,player.MaxHealth);
+            var hp = GetNode<Label>("Health");
+            hp.Text = $"{_hp}/{_maxHp}";
+            hp.AddThemeFontSizeOverride("font_size",hp.Text.Length > 7 ? 13 : hp.Text.Length > 6 ? 16 : 19);
+            hp.Modulate = integrity <= .25f ? new("ff8874") : Colors.White;
         }
         float charge = player.OverclockActive ? player.OverclockFraction : player.UltimateCharge;
         int active = (player.JumpCharge > 0 ? 1 : 0) | (player.IsGrinding ? 2 : 0)
             | (player.ActiveTrickKey > 0 ? 1 << (player.ActiveTrickKey + 1) : 0)
             | (player.OverclockActive ? 64 : 0);
-        if (_pad == GameSettings.UsingPad && _loadout == player.Loadout && _charge == charge && _active == active &&
+        if (_integrity == integrity && _barrier == barrier && _pad == GameSettings.UsingPad &&
+            _loadout == player.Loadout && _charge == charge && _jump == player.JumpCharge && _active == active &&
             _repeatSlot == player.RepeatSlot && _nextPower == player.NextRepeatPower) return;
+        (_integrity,_barrier) = (integrity,barrier);
         _pad = GameSettings.UsingPad;
+        _jump = player.JumpCharge;
         (_repeatSlot, _nextPower) = (player.RepeatSlot, player.NextRepeatPower);
         (_loadout, _charge, _active) = (player.Loadout, charge, active);
         QueueRedraw();
@@ -34,46 +52,80 @@ public partial class ModuleBar : Control
 
     public override string _GetTooltip(Vector2 p)
     {
-        if (p.X < 66) return "Hull health";
-        if (p.Y >= 63) return _loadout?.Ultimate == null ? "Ultimate offline" : $"Ultimate   {_charge:0%}   /   Land tricks, hit enemies or grind";
-        int i = (int)(p.X - 66) / 70;
+        if (p.X < SlotsX) return $"Hull integrity   {_hp} / {_maxHp} HP\nShield   {_barrier} HP";
+        int i = (int)(p.X - SlotsX) / Step;
         if (_loadout == null || i >= 7) return "";
         if (EquipmentArt.Slot(_loadout,i) is not { } item) return i == 6 ? "Ultimate offline" : "Empty trick slot";
         var settings = GetNode<GameState>("/root/GameState").Settings;
         string repeat = i == _repeatSlot ? $"\n{RepeatLabel} power. Switch tricks or wait to restore full power." : "";
-        return $"{EquipmentArt.Keys[i]}   /   {item.ModuleType}{repeat}\n{GearItem.Describe(item)}\n[{settings.NameOf(10)}] Inventory";
+        string special = i == 6 ? "\nLand tricks, hit enemies or grind to charge." : "";
+        string sockets = item.Trick == null ? GearItem.Describe(item) : EquipmentArt.SocketSummary(item.Trick);
+        return $"{EquipmentArt.Keys[i]}   /   {EquipmentArt.Name(item)}   ·   {item.ModuleType}\n{EquipmentArt.Grade(item.Rarity)}{repeat}{special}\n{sockets}\n[{settings.NameOf(10)}] Inventory";
+    }
+
+    private void Hull()
+    {
+        bool low = _integrity <= .25f;
+        Color tint = EquipmentArt.HullColor(_integrity);
+        EquipmentArt.Symbol(this,"Hull",new(30,23),29);
+        DrawString(GameUi.Display,new(49,29),low ? "HULL LOW" : "HULL",HorizontalAlignment.Left,-1,
+            low ? 12 : 14,low ? tint : GameUi.Paper);
+        var plate = EquipmentArt.Icon("HullPlate");
+        DrawRect(new Rect2(14,36,170,19),Ink);
+        for (int i=0;i<10;i++)
+        {
+            var position = new Vector2(17+i*16,38);
+            float fill = Mathf.Clamp(_integrity*10-i,0,1);
+            if (fill < 1) DrawTextureRect(plate,new Rect2(position,20,15),false,new Color("374a55"));
+            if (fill > 0) DrawTextureRectRegion(plate,new Rect2(position,20*fill,15),
+                new Rect2(0,0,plate.GetWidth()*fill,plate.GetHeight()),tint);
+        }
+        var shield = _barrier > 0 ? GameUi.Cyan : GameUi.Muted;
+        DrawTextureRect(EquipmentArt.Icon("Shield"),new Rect2(19,57,19,19),false,shield);
+        DrawString(GameUi.Display,new(43,71),"SHIELD",HorizontalAlignment.Left,-1,12,shield);
+        DrawLine(new(95,66),new(119,66),shield.Darkened(.6f),1);
+        DrawString(GameUi.Display,new(122,71),$"{_barrier} HP",HorizontalAlignment.Right,60,13,shield);
     }
 
     public override void _Draw()
     {
-        DrawRect(new Rect2(30, 5, 529, 68), Ink);
-        DrawCircle(new(32,38), 33, Ink);
-        DrawArc(new(32,38), 29, 0, Mathf.Tau, 64, Gold, 2, true);
+        GameUi.DrawFrame(this);
+        Hull();
         if (_loadout == null) return;
         for (int i = 0; i < 7; i++)
         {
             var item = EquipmentArt.Slot(_loadout, i);
-            var color = item == null ? new Color("73879c") : EquipmentArt.Accent(item.ModuleType);
             bool lit = (_active & (1 << i)) != 0 || i == 6 && _charge >= 1;
-            int x = 67 + 70 * i;
-            var rect = new Rect2(x, 7, 68, 55);
-            DrawRect(rect, Ink.Lerp(color, lit ? .46f : .12f));
-            DrawRect(rect, lit ? Colors.White : color.Darkened(.42f), false, lit ? 2 : 1);
-            if (item != null) EquipmentArt.Glyph(this, new(x + 34, 34), item, 1.05f, lit);
-            else DrawString(ThemeDB.FallbackFont,new(x+1,42),"+",HorizontalAlignment.Center,66,18,color);
-            void Caption(string text, int y, Color tint, int size) =>
-                DrawString(ThemeDB.FallbackFont, new(x+1,y), text, HorizontalAlignment.Center, 66, size, tint);
-            Caption(EquipmentArt.Keys[i] + (item?.ModuleType == ModuleType.Grab ? "  HOLD" : ""), 19, color, 10);
-            if (i == _repeatSlot && item?.Trick != null)
+            int x = SlotsX + Step*i;
+            DrawStyleBox(item == null ? Empty : lit ? Live : Slot,new Rect2(x,10,Step-4,68));
+            if (lit) DrawLine(new(x+1,11),new(x+75,11),GameUi.Cyan,2);
+            string key = EquipmentArt.Keys[i];
+            int keyWidth = key.Length <= 2 ? 23 : 49;
+            var ink = item == null ? GameUi.Muted : GameUi.Paper;
+            DrawRect(new Rect2(x+4,13,keyWidth,17),lit ? GameUi.Cyan : Ink);
+            DrawString(GameUi.Display,new(x+4,26),key,HorizontalAlignment.Center,keyWidth,key.Length > 5 ? 11 : 13,lit ? Ink : ink);
+            if (item != null)
             {
-                DrawRect(new Rect2(x+2,46,64,14), Ink);
-                Caption(RepeatLabel, 57, Gold, 10);
+                EquipmentArt.Glyph(this,new(x+20,43),item,.88f,lit);
+                EquipmentArt.QualityBolt(this,item.Rarity,new(x+64,21));
+                EquipmentArt.Sockets(this,item.Trick,new(x+54,46),11);
+                if (item.ModuleType == ModuleType.Grab)
+                    DrawString(GameUi.Display,new(x+36,38),"HOLD",HorizontalAlignment.Center,36,10,GameUi.Muted);
             }
-            else if (item?.Trick != null) EquipmentArt.Sockets(this,item.Trick,new(x+34,55));
-            else Caption(item != null ? "Jump" : i == 6 ? "Offline" : "Empty", 57, color, 10);
+            else DrawString(GameUi.Body,new(x,48),"+",HorizontalAlignment.Center,76,22,new("637884"));
+            string label = item == null ? (i == 6 ? "Offline" : "Empty") : EquipmentArt.Name(item);
+            if (i == 0) label = _jump > 0 ? $"Jump {_jump:0%}" : "Jump";
+            if (i == 6 && item != null)
+            {
+                bool active = (_active & 64) != 0;
+                label = active ? $"Live {_charge:0%}" : lit ? "READY" : $"Ult {_charge:0%}";
+                ink = active ? GameUi.Cyan : Gold;
+            }
+            if (i == _repeatSlot && item?.Trick != null) { label = RepeatLabel; ink = Gold; }
+            DrawString(GameUi.Body,new(x+1,70),label,HorizontalAlignment.Center,74,14,ink);
+            if (item == null || i != 6 && (i != 0 || _jump == 0)) continue;
+            DrawRect(new Rect2(x+2,73,72,4),Ink);
+            DrawRect(new Rect2(x+2,73,72*(i == 6 ? _charge : _jump),4),i == 0 || (_active & 64) != 0 ? GameUi.Cyan : Gold);
         }
-        if (_loadout.Ultimate == null) return;
-        DrawRect(new Rect2(67,65,488,5), new Color("423443"));
-        DrawRect(new Rect2(67,65,488 * _charge,5), (_active & 64) != 0 ? Colors.Cyan : Gold);
     }
 }

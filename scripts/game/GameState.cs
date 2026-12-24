@@ -175,7 +175,8 @@ public partial class GameState : Node
 
     public MissionResultData? LastMissionResult { get; private set; }
 
-    public override void _Input(InputEvent e)
+    // Update binding labels before the ship or mission consumes the menu shortcut.
+    private void OnWindowInput(InputEvent e)
     {
         Settings.Device(e);
         GameSettings.UsingPad = Settings.Pad >= 0;
@@ -185,9 +186,12 @@ public partial class GameState : Node
     {
         AddChild(Sounds);
         Settings.Initialize(GetWindow());
+        GetWindow().WindowInput += OnWindowInput;
         LoadData();
         EnsureRecoveredMineralKeys();
     }
+
+    public override void _ExitTree() => GetWindow().WindowInput -= OnWindowInput;
 
     public IReadOnlyList<DiscoveryRecord> GetDiscoveries()
     {

@@ -40,7 +40,8 @@ public partial class World : Node2D
     public string EventStatus() => _mission.Race != null ? "Ghost race   ·   Fastest time to the green gate wins" : _mission.Practice ?
         $"Practice   ·   {(GameSettings.UsingPad ? "Start" : "Esc")} to return   ·   No rewards" : Events.Status;
     public int SegmentIndex => Mathf.Clamp((int)(Player.Position.X / MissionRoute.Width), 0, _mission.Route.Segments.Count-1);
-    public string Objective()
+    public string Objective() => ObjectiveText(false);
+    private string ObjectiveText(bool onHud)
     {
         if (_mission.Race != null) return $"P{_mission.Race.Turn}   ·   {RaceTime(_raceTick)}";
         if (_mission.Practice) return $"{_practiceDamage} damage   ·   {_practiceDamage / Mathf.Max(.1f,_practiceTime):0.0} DPS";
@@ -55,14 +56,24 @@ public partial class World : Node2D
             quota += $" Found {_mineralsFound}/{MissionMaterialTarget} minerals";
         if (quota.Length > 0) return quota + clock;
         if (_mission.HasBoss && ActiveLevel.Boss is { } boss && IsInstanceValid(boss))
+        {
+            // The arena health bar already gives the full readout. Keep HP in the pause menu.
+            if (onHud && boss.Engaged) return boss.IsWarden ? "Defeat the guardian" : "Defeat the Sentinel";
             return $"{(boss.IsCrown ? "Crown of Rust" : boss.IsWarden ? "Warden" : "Sentinel")}   {boss.CurrentHealth}/{boss.MaxHealth} HP";
+        }
         return $"Found {_mineralsFound}/{MissionMaterialTarget} minerals";
     }
     private static string TimeSpanText(float seconds) => $"{Mathf.CeilToInt(seconds)/60}:{Mathf.CeilToInt(seconds)%60:00}";
-    public string ProgressText()
+    public string ProgressText() => $"{RouteText()}   •   {HudObjective()}";
+    internal string HudObjective() => ObjectiveText(true).TrimStart();
+    internal string RouteText()
     {
         var route = _mission.Route;
-        return $"{MissionRoute.Regions[(int)route.Segments[SegmentIndex].Zone].Name}   {SegmentIndex+1}/{route.Segments.Count}   •   {Objective()}";
+        var zone = route.Segments[SegmentIndex].Zone;
+        // Leave room for the objective beside the guardian bar on the longest region name.
+        string region = zone == Biome.Station && IsInstanceValid(ActiveLevel.Boss) && ActiveLevel.Boss.Engaged
+            ? "Station" : MissionRoute.Regions[(int)zone].Name;
+        return $"{region}   {SegmentIndex+1}/{route.Segments.Count}";
     }
 
     private Vector2 _respawnPosition;

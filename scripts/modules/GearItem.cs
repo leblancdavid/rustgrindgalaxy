@@ -51,7 +51,7 @@ public sealed record GearItem(string Id, ModuleType Type, ModuleRarity Rarity, s
             string special = type == ModuleType.Ultimate ? (trick.Variant == 0 ? " · Immune" : " · 2× passives") : "";
             return $"{name} · Lv {trick.Level}{special}\n{trick.Rating(type):0} power   {trick.Duration(type):0.00}s" +
                 string.Concat(Enum.GetValues<TrickTrigger>().Select(slot =>
-                    $"\n{slot}: {trick.Slots.GetValueOrDefault(slot)?.Active.Name ?? "—"}"));
+                    $"\n{slot}: {trick.Slots.GetValueOrDefault(slot)?.Active.Name ?? "Empty"}"));
         }
         var effects = ModuleEffectResolver.ResolveModule(module);
         var lines = new List<string>();

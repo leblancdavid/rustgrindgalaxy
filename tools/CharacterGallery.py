@@ -19,6 +19,21 @@ def label(sheet, x, y, text):
     ImageDraw.Draw(sheet).text((x, y), text, fill="#e0e9ef", font=font, anchor="mm")
 
 
+def console_gallery():
+    """UiSmoke's full-kit ride and the equipment behind it."""
+    shot("ui-swap-parts").save(output / "InventorySwap.jpg", quality=95, subsampling=0)
+    shot("ui-sockets").save(output / "TrickSockets.jpg", quality=95, subsampling=0)
+    sheet = Image.new("RGB", (1920, 1628), "#0e1a21")
+    sheet.paste(shot("ui-correction"))
+    for i, name in enumerate(["ui-mixed", "ui-overview"]):
+        sheet.paste(shot(name).resize((960, 540), Image.Resampling.LANCZOS), (960*i, 1088))
+    sheet.save(output / "RiderConsole.jpg", quality=94, subsampling=0)
+    strip = Image.new("RGB", (1168, 192), "#0e1a21")
+    for i, name in enumerate(["ui-hull", "ui-damaged", "ui-correction"]):
+        strip.paste(shot(name).crop((192, 888, 576, 1080)), (392*i, 0))
+    strip.save(output / "HullIntegrity.png", optimize=True)
+
+
 def ship_gallery():
     sheet = Image.new("RGB", (1488, 916), "#111b2b")
     for i, (name, center, caption) in enumerate([
@@ -154,6 +169,8 @@ def combat_gallery():
 
 
 if __name__ == "__main__":
+    if all((source / f"smoke-ui-{name}.png").exists() for name in ("sockets", "swap-parts", "correction")):
+        console_gallery()
     if (source / "smoke-ship-upgraded.png").exists():
         ship_gallery()
     if (source / "smoke-ghost-flip.png").exists():
@@ -207,7 +224,7 @@ if __name__ == "__main__":
 
     sheet = Image.new("RGB", (1472, 1340), "#111b2b")
     for name, bounds, size, origin in [
-        ("inventory", (36, 120, 627, 924), (510, 694), (0, 0)),
+        ("inventory", (604, 118, 1208, 940), (510, 694), (0, 0)),
         ("packs", (630, 178, 1765, 657), (950, 401), (522, 0)),
         ("environment-00-1", (0, 330, 1920, 898), (950, 281), (522, 413)),
         ("deck", (0, 86, 1920, 913), (1472, 634), (0, 706)),

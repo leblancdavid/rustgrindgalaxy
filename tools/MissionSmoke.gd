@@ -10,7 +10,16 @@ func _initialize():
 		return
 	if FileAccess.file_exists(SAVE):
 		DirAccess.remove_absolute(SAVE)
-	run.call_deferred()
+	start_smoke.call_deferred()
+
+func start_smoke():
+	# Saved display preferences can override Godot's command-line resolution.
+	if "--1080p" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":
+		root.mode = Window.MODE_WINDOWED
+		await frames()
+		root.size = Vector2i(1920,1080)
+		await frames()
+	await run()
 
 func frames(count := 5):
 	for i in count:
@@ -18,6 +27,11 @@ func frames(count := 5):
 
 func finish(marker):
 	unload_current_scene()
+	# Fixed-step windowed runs can finish while the last hit or crash is still playing.
+	# Release autoload voices while the mixer and scene tree can still process them.
+	for voice in root.get_node("GameState/Sounds").get_children():
+		if voice is AudioStreamPlayer:
+			voice.stop()
 	await frames(4)
 	var cleanup = load("res://tools/TrickFixtures.cs").new()
 	cleanup.DrainWrappers()
@@ -335,6 +349,14 @@ func run():
 	assert((saved.Equipped.values() + saved.TrickKeys.values()).has(recovered.Inventory[-1].Id))
 	root.get_node("GameState").LoadData()
 	assert(actions.get_node("Equip").disabled)
+	# Restore the displaced starter before checking the fixed six-HP hull.
+	# Random socket passives can change maximum life, dodge and jump height.
+	var spares = screen.find_child("SpareItems", true, false).get_children()
+	var original = spares.filter(func(b): return b.get_meta("id", "").begins_with("starter-"))
+	assert(original.size() == 1)
+	original[0].pressed.emit()
+	actions.get_node("Equip").pressed.emit()
+	assert(actions.get_node("Equip").disabled)
 	actions.get_node("Back").pressed.emit()
 	await frames()
 	assert(recovered.Scrap >= 4)
@@ -363,7 +385,7 @@ func run():
 	print("Upgraded takeoff: ", player.velocity.y)
 	assert(player.velocity.y < player.JumpVelocity)
 	current_scene.CollectScrap(17)
-	await frames(30) # Let a rolled Evasive Lift expire.
+	await frames(30)
 	var carried = current_scene.ScrapCollected
 	player.TakeDamage(100)
 	assert(player.IsDead)

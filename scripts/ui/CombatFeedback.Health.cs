@@ -31,14 +31,21 @@ public partial class CombatFeedback
             if (status != "") Text(status,at-Vector2.Down*3,10,Fade(Hot,alpha));
         }
         if (!IsInstanceValid(_boss) || !_boss.Engaged || _boss.CurrentHealth <= 0) return;
-        var origin = new Vector2(GetViewportRect().Size.X/2-140,72);
+        var origin = new Vector2(GetViewportRect().Size.X/2-140,34);
         string name = _boss.IsWarden ? Campaign.Guardians[_boss.Sector] : "Sentinel";
         string phase = !_boss.IsWarden ? "" : _boss.IsCrown && _boss.CurrentHealth*3 < _boss.MaxHealth
             ? "   III" : _boss.Enraged ? "   II" : "   I";
-        Text($"{name}{phase}    {_boss.CurrentHealth} / {_boss.MaxHealth}",origin-Vector2.Down*5,14,Hot);
-        DrawRect(new(origin,new(280,10)),Ink);
-        DrawRect(new(origin+Vector2.One,new(278f*_boss.CurrentHealth/_boss.MaxHealth,8)),_boss.Enraged ? Colors.Salmon : Gold);
-        if (_boss.IsWarden) DrawLine(origin+Vector2.Right*140,origin+new Vector2(140,10),Ink,2);
+        var tint = _boss.Enraged ? Colors.Salmon : Gold;
+        DrawRect(new(origin-new Vector2(6,22),new(292,35)),new Color("080f1eea"));
+        Text($"{name}{phase}",origin-Vector2.Down*6,14,Hot);
+        string hp = $"{_boss.CurrentHealth} / {_boss.MaxHealth}";
+        Text(hp,origin+new Vector2(280-GameUi.Display.GetStringSize(hp,fontSize:13).X,-6),13,tint);
+        DrawRect(new(origin,new(280,8)),new Color("432739"));
+        DrawRect(new(origin,new(280f*_boss.CurrentHealth/_boss.MaxHealth,8)),tint);
+        DrawRect(new(origin,new(280f*_boss.CurrentHealth/_boss.MaxHealth,2)),tint.Lightened(.47f));
+        void Threshold(float x) => DrawLine(origin+Vector2.Right*x,origin+new Vector2(x,8),Ink,2);
+        if (_boss.IsWarden) Threshold(140);
+        if (_boss.IsCrown) Threshold(280f/3);
         if (!_boss.PressWarning) return;
         var p = _boss.PressPoint;
         var extent = new Vector2(_boss.PressRadius,0);

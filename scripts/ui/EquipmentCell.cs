@@ -8,6 +8,7 @@ internal partial class EquipmentCell : Button
     public int SlotIndex = -1;
     public bool Editable;
     public Action<ModuleInstance,int> Equip;
+    public Action<ModuleInstance,int> PreviewDrop;
     public Action<ModuleInstance,SubmoduleItem> Augment;
 
     public bool Accepts(EquipmentCell source) => Editable && source.Editable && source != this &&
@@ -27,14 +28,18 @@ internal partial class EquipmentCell : Button
         if (!Editable || SlotIndex >= 0 && Item?.ModuleType is not (ModuleType.Flip or ModuleType.Grab)) return default;
         var preview = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
         preview.AddChild(new Label { Text = Part == null ? EquipmentArt.Name(Item) : $"{Part.Active.Name}   /   Preview",
-            Modulate = Part == null ? EquipmentArt.Rarity(Item.Rarity) : EquipmentArt.Mineral(Part.Mineral) });
+            Modulate = Part == null ? EquipmentArt.Accent(Item) : EquipmentArt.Mineral(Part.Mineral) });
         SetDragPreview(preview);
         return this;
     }
 
-    public override bool _CanDropData(Vector2 position, Variant data) =>
-        data.VariantType == Variant.Type.Object && data.AsGodotObject() is EquipmentCell source &&
-        Accepts(source);
+    public override bool _CanDropData(Vector2 position, Variant data)
+    {
+        if (data.VariantType != Variant.Type.Object || data.AsGodotObject() is not EquipmentCell source ||
+            !Accepts(source)) return false;
+        if (source.Item != null && GetViewport().GuiIsDragging()) PreviewDrop?.Invoke(source.Item,SlotIndex);
+        return true;
+    }
 
     public override void _DropData(Vector2 position, Variant data)
     {

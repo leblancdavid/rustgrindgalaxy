@@ -18,7 +18,7 @@ public static partial class SubmoduleCatalog
         Add(Cinder, Offense, "all_damage", "All damage dealt", GenericDamageMin, GenericDamageMax);
         Elemental(Cinder, "cinder_damage");
         Add(Cinder, Offense, "critical_damage", "Critical hit damage", 10, 20);
-        Add(Cinder, Defense, "max_life", "Maximum life", 5, 10);
+        Add(Cinder, Defense, "max_life", "Maximum hull HP", 5, 10);
         Add(Cinder, Defense, "contact_damage_taken", "Contact damage taken", -12, -6);
         Add(Cinder, Defense, "knockback_received", "Knockback received", -20, -10);
         Add(Cinder, Movement, "ground_acceleration", "Ground acceleration", 6, 12);
@@ -31,8 +31,8 @@ public static partial class SubmoduleCatalog
         Elemental(Verdant, "verdant_damage");
         Add(Verdant, Offense, "damage_over_time", "Damage over time", 8, 15);
         Add(Verdant, Offense, "corroded_damage", "Damage against corroded enemies", 6, 12);
-        Add(Verdant, Defense, "healing_received", "Healing received", 6, 12);
-        Add(Verdant, Defense, "life_regen", "Maximum life regenerated per second", 0.3m, 0.6m, step: 0.1m);
+        Add(Verdant, Defense, "healing_received", "Hull repairs received", 6, 12);
+        Add(Verdant, Defense, "life_regen", "Max hull HP repaired per second", 0.3m, 0.6m, step: 0.1m);
         Add(Verdant, Defense, "harmful_duration", "Harmful status duration", -20, -10);
         Add(Verdant, Movement, "coasting_friction", "Coasting friction", -10, -5);
         Add(Verdant, Movement, "landing_retention", "Landing speed retention", 5, 10);
@@ -81,10 +81,10 @@ public static partial class SubmoduleCatalog
         Add(Lumen, Utility, "combo_duration", "Combo window duration", 5, 10);
 
         Elemental(Umbra, "umbra_damage");
-        Add(Umbra, Offense, "execution_damage", "Damage against targets below 30% life", 8, 15);
-        Add(Umbra, Offense, "low_life_damage", "Damage while below half life", 8, 15);
-        Add(Umbra, Defense, "life_leech", "Life leech from direct trick damage", 1, 3);
-        Add(Umbra, Defense, "low_life_damage_taken", "Incoming damage below half life", -15, -8);
+        Add(Umbra, Offense, "execution_damage", "Damage against targets below 30% HP", 8, 15);
+        Add(Umbra, Offense, "low_life_damage", "Damage dealt below 50% hull HP", 8, 15);
+        Add(Umbra, Defense, "life_leech", "Direct trick damage converted to repairs", 1, 3);
+        Add(Umbra, Defense, "low_life_damage_taken", "Damage taken below 50% hull HP", -15, -8);
         Add(Umbra, Defense, "invulnerability_duration", "Invulnerability duration after taking damage", 6, 12);
         Add(Umbra, Movement, "dash_distance", "Dash distance", 6, 12);
         Add(Umbra, Movement, "pursuit_acceleration", "Acceleration toward enemies", 6, 12);

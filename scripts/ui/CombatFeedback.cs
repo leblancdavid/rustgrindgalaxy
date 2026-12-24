@@ -2,7 +2,7 @@ using Godot;
 using System.Collections.Generic;
 using Cue = PlayerController.AttackCue;
 
-// Batch the live attack geometry in world space. Only text and health bars use the HUD.
+// Batch attacks in world space. Readouts and gauges use the HUD.
 public partial class CombatFeedback : Node2D
 {
     private Camera3D _camera;
@@ -172,7 +172,7 @@ public partial class CombatFeedback : Node2D
 
     private void Text(string text, Vector2 pos, int size, Color color)
     {
-        var font = ThemeDB.FallbackFont;
+        var font = GameUi.Display;
         DrawStringOutline(font, pos.Round(), text, HorizontalAlignment.Left, -1, size, 4, Fade(Ink, color.A));
         DrawString(font, pos.Round(), text, HorizontalAlignment.Left, -1, size, color);
     }
@@ -212,7 +212,7 @@ public partial class CombatFeedback : Node2D
             int line = kind == "block" ? 0 : kind == "hit" ? 1 : 2;
             Color color = line == 0 ? Ion : line == 1 ? Colors.Salmon : Colors.LightGreen;
             string prefix = line == 0 ? "BLOCK " : line == 1 ? "−" : "+";
-            Text($"{prefix}{amount:0.#}", Project(_player.RiderCenter) + new Vector2(-58,-55 + 16*line - 22*(_time-born)),
+            Text($"{prefix}{amount:0.#}", Project(_player.RiderCenter) + new Vector2(_player.IsGrinding ? -110 : -58,-55 + 16*line - 22*(_time-born)),
                 14, Fade(color, (.8f - (_time-born))*5));
         }
         if (_settings.Numbers)
@@ -226,12 +226,18 @@ public partial class CombatFeedback : Node2D
             Text($"−{hit.Amount}" + (hit.Critical ? "!" : ""), pos, hit.Critical ? 20 : hit.Periodic ? 11 : age < .1f ? 17 : 14,
                 Fade(hit.Critical ? Gold : hit.Periodic ? hit.Color : Colors.White, alpha));
         }
+        GrindMeter.Draw(this,_camera,_player,_player.RiderCenter,_settings);
+        if (_captions.Count == 0) return;
+        // The live effect list above the casts can occupy zero to three lines.
+        float top = GetParent<Hud>().CastCaptionTop;
         for (int i = 0; i < _captions.Count; i++)
         {
             var caption = _captions[i];
             float alpha = Mathf.Min(1, (caption.Until - _time) * 6);
-            int y = 65 + i * 19;
-            DrawRect(new Rect2(18, y, 3, 14), Fade(caption.Color, alpha));
+            float y = top + i * 20;
+            float width = GameUi.Display.GetStringSize(caption.Text,fontSize:13).X + 20;
+            DrawRect(new Rect2(15,y-2,width,18),Fade(Ink,.68f*alpha));
+            DrawRect(new Rect2(16, y, 3, 14), Fade(caption.Color, alpha));
             Text(caption.Text, new Vector2(27, y + 12), 13, Fade(caption.Color.Lerp(Colors.White, .25f), alpha));
         }
     }

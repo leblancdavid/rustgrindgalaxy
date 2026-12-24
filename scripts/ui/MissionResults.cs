@@ -11,14 +11,18 @@ public partial class MissionResults : Control
 	public override void _Ready()
 	{
 		Theme = GameUi.Create();
-		Theme.SetStylebox("panel","Panel",GameUi.Box("0e1725","304358"));
+		MenuArt.Backdrop(GetNode<ColorRect>("Backdrop"));
+		GameUi.Frame(GetNode<Panel>("Panel"));
 		_gameState = GetNode<GameState>("/root/GameState");
 		_titleLabel = GetNode<Label>("Panel/Margin/VBox/TitleLabel");
 		_summaryLabel = GetNode<Label>("Panel/Margin/VBox/SummaryLabel");
 		_detailsLabel = GetNode<Label>("Panel/Margin/VBox/Details/DetailsLabel");
 		_totalsLabel = GetNode<Label>("Panel/Margin/VBox/TotalsLabel");
-		GetNode<Button>("Panel/Margin/VBox/Return").Pressed += ReturnToTerminal;
-		GetNode<Button>("Panel/Margin/VBox/Return").GrabFocus();
+		var back = GetNode<Button>("Panel/Margin/VBox/Return");
+		MenuArt.Action(back);
+		GameUi.Primary(back);
+		back.Pressed += ReturnToTerminal;
+		back.GrabFocus();
 
 		UpdateView();
 	}
@@ -45,10 +49,19 @@ public partial class MissionResults : Control
 		}
 
 		_titleLabel.Text = result.Succeeded ? "Extraction complete" : "Extraction failed";
+		_titleLabel.AddThemeFontOverride("font",MenuArt.Heading);
 		_titleLabel.AddThemeFontSizeOverride("font_size",22);
-		_summaryLabel.AddThemeFontSizeOverride("font_size",13);
+		_summaryLabel.AddThemeFontSizeOverride("font_size",15);
 		_totalsLabel.AddThemeFontSizeOverride("font_size",14);
 		_titleLabel.Modulate = new Color(result.Succeeded ? "80e6bc" : "ffab93");
+		_titleLabel.Draw += () =>
+		{
+			for (int i=0;i<3;i++)
+			{
+				float x = _titleLabel.Size.X-8-i*12;
+				_titleLabel.DrawLine(new(x,23),new(x+6,7),new Color(1,1,1,1-.28f*i),6,true);
+			}
+		};
 		_summaryLabel.Text =
 			$"{result.MissionTitle}   ·   " +
 			$"{result.ThemeLabel} | T{result.DifficultyTier} | Hazard {GetHazardPressureText(result)}";
@@ -80,28 +93,28 @@ public partial class MissionResults : Control
 		_detailsLabel.Hide();
 		var loot = new HFlowContainer { Name = "Loot", SizeFlagsHorizontal = SizeFlags.ExpandFill };
 		_detailsLabel.GetParent().AddChild(loot);
-		void Card(string title, string grade, Color color, string tooltip, System.Action<Control> draw)
+		void Card(string title, string grade, ModuleRarity rarity, Color color, string tooltip, System.Action<Control> draw)
 		{
-			var card = new Panel { CustomMinimumSize = new(222,52), TooltipText = tooltip };
-			card.AddThemeStyleboxOverride("panel",GameUi.Box("152438",color.Darkened(.5f).ToHtml(false)));
-			card.Draw += () => draw(card);
-			card.AddChild(new Label { Text = title, Modulate = color, Position = new(46,5), Size = new(170,20), ClipText = true });
-			card.AddChild(new Label { Text = grade, Position = new(46,26), Modulate = new("b2c7dd") });
+			var card = new Panel { CustomMinimumSize = new(222,56), TooltipText = tooltip };
+			card.AddThemeStyleboxOverride("panel",GameUi.Box("152831",color.Darkened(.5f).ToHtml(false)));
+			card.Draw += () => { draw(card); EquipmentArt.QualityBolt(card,rarity,new(58,38)); };
+			card.AddChild(new Label { Text = title, Modulate = color, Position = new(50,6), Size = new(168,21), ClipText = true });
+			card.AddChild(new Label { Text = grade, Position = new(72,28), Modulate = GameUi.Muted });
 			loot.AddChild(card);
 		}
 		foreach (var gear in result.Gear)
 		{
 			var item = gear.Build();
-			Card(EquipmentArt.Name(item),$"{gear.Rarity}   /   {gear.Type}",EquipmentArt.Rarity(gear.Rarity),
+			Card(EquipmentArt.Name(item),$"{gear.Rarity}   /   {gear.Type}",gear.Rarity,EquipmentArt.Accent(item),
 				GearItem.Describe(item),c =>
 				{
-					EquipmentArt.Glyph(c,new(23,21),item,1);
-					EquipmentArt.Sockets(c,item.Trick,new(23,41));
+					EquipmentArt.Glyph(c,new(24,28),item,1);
+					EquipmentArt.Sockets(c,item.Trick,new(24,47));
 				});
 		}
 		foreach (var part in result.Parts)
-			Card(part.Active.Name,$"{part.Quality}   /   {part.Mineral}",EquipmentArt.Mineral(part.Mineral),
-				part.Describe(),c => EquipmentArt.Crystal(c,new(23,25),part.Mineral));
+			Card(part.Active.Name,$"{part.Quality}   /   {part.Mineral}",part.Quality,EquipmentArt.Mineral(part.Mineral),
+				part.Describe(),c => EquipmentArt.Crystal(c,new(24,32),part.Mineral));
 	}
 
 	private void ReturnToTerminal()

@@ -15,10 +15,10 @@ public partial class ShipDeck : Node2D
     private readonly Node3D[] _machines = new Node3D[5];
     private GameState _state = null!;
     private PlayerController _player = null!;
-    private Node3D _balance = null!, _needle = null!;
+    private bool _showBalance;
     private RiderModel _rider = null!;
     private float _time;
-    private string _title = "", _stock = "";
+    private string _title = "";
     public Station? Nearby { get; private set; }
     private readonly MeshInstance3D[] _badges = new MeshInstance3D[Campaign.Last+1];
     private bool _pad;
@@ -50,8 +50,6 @@ public partial class ShipDeck : Node2D
         AddChild(_player);
         AddChild(_scene);
         _rider = new RiderModel(_scene,_player,_models);
-        _balance = _models.BalanceMeter(out _needle);
-        _scene.AddChild(_balance);
         BuildInterior();
         Resume();
     }
@@ -79,7 +77,7 @@ public partial class ShipDeck : Node2D
         var stars = new System.Random(31);
         for (int i = 0; i < 120; i++)
             Box(stars.Next(640),-stars.Next(65,232),-345,1+(i%3)*.45f,1,1,"e6edff");
-        _models.Planet(_scene,new(446,-147,-212),66,new("ff9661"),new("341e47"),
+        PlaceholderModels.Planet(_scene,new(446,-147,-212),66,new("ff9661"),new("341e47"),
             sun.Basis.Z,Mathf.DegToRad(14),new("cb8956"));
         Box(320,-16,-24,650,40,88,"23334e");
         Box(320,-36,-30,640,3,12,"567390");
@@ -185,7 +183,6 @@ public partial class ShipDeck : Node2D
             _meters[1,i].Visible = i<d.OllieLevel;
         }
         _title = d.CampaignVersion > 0 ? Campaign.Title(d) : "CREW DECK";
-        _stock = $"{d.Scrap} scrap   ·   {_state.GetTotalRecoveredMinerals()} minerals";
         _scene.Show();
         Show();
         ProcessMode = ProcessModeEnum.Inherit;
@@ -204,9 +201,8 @@ public partial class ShipDeck : Node2D
         _time += (float)delta;
         AnimateEquipment((float)delta);
         _rider.Update(_player,_time);
-        _balance.Visible = _player.IsGrinding;
-        _balance.Position = new(_player.Position.X,56-_player.Position.Y,18);
-        _needle.Position = new(_player.GrindBalance*20,0,2);
+        if (_showBalance || _player.IsGrinding) QueueRedraw();
+        _showBalance = _player.IsGrinding;
         int i = Mathf.Clamp(Mathf.RoundToInt((_player.Position.X-X(0))/124),0,4);
         Station? near = Mathf.Abs(_player.Position.X-X(i)) <= 53 && _player.Position.Y >= 262 ? (Station)i : null;
         for (int n=0;n<_bayLights.Length;n++)
@@ -226,16 +222,37 @@ public partial class ShipDeck : Node2D
 
     public override void _Draw()
     {
+        if (_showBalance) GrindMeter.Draw(this,GetViewport().GetCamera3D(),_player,_player.Position,_state.Settings);
         // Project the 640x360 deck coordinates into the UI canvas without scaling physics.
         float scale = GetViewportRect().Size.Y / 360f;
         DrawSetTransform(Vector2.Zero, 0, Vector2.One * scale);
         void Label(int x,int y,int w,string text,string color,int size = 10) =>
-            DrawString(ThemeDB.FallbackFont,new(x,y),text,HorizontalAlignment.Center,w,size,new Color(color));
-        DrawRect(new Rect2(0,0,640,24),new Color("0a1120"));
-        DrawRect(new Rect2(0,307,640,53),new Color("0a1120"));
-        Label(0,17,164,_state.ExpeditionReady ? "Cargo ready at hangar" : "RUST GRIND GALAXY","68e8ff");
-        Label(164,17,296,_title,"ffdb91");
-        Label(460,17,180,_stock,"cedeec");
+            DrawString(GameUi.Body,new(x,y),text,HorizontalAlignment.Center,w,size,new Color(color));
+        DrawRect(new Rect2(0,0,640,24),GameUi.Ink);
+        DrawRect(new Rect2(0,307,640,53),GameUi.Ink);
+        DrawLine(new(0,23),new(640,23),new("ad653e"));
+        DrawLine(new(0,307),new(640,307),new("576872"));
+        for (int i=0;i<5;i++)
+        {
+            float x = X(i);
+            bool selected = Nearby == (Station)i;
+            Color tint = selected ? new("ffcf76") : new("496380");
+            DrawLine(new(x-52,307),new(x+52,307),tint,selected ? 2 : 1);
+            DrawColoredPolygon(new Vector2[] { new(x-4,307),new(x,selected ? 312 : 309),new(x+4,307) },tint);
+        }
+        for (int side=-1;side<=1;side+=2)
+        {
+            float x = 320+side*151;
+            DrawLine(new(x,5),new(x,18),new("46607a"));
+            GameUi.Stripes(this,new(307+side*285,329),3,GameUi.Rust);
+        }
+        DrawString(GameUi.Display,new(0,16),_state.ExpeditionReady ? "Cargo ready at hangar" : "RUST GRIND GALAXY",
+            HorizontalAlignment.Center,164,11,GameUi.Cyan);
+        Label(172,16,296,_title,"ffdb91",11);
+        EquipmentArt.Symbol(this,"Scrap",new(484,12),15);
+        Label(493,16,57,$"{_state.Data.Scrap} scrap","ffbd70",11);
+        EquipmentArt.Symbol(this,"Minerals",new(559,12),15);
+        Label(568,16,68,$"{_state.GetTotalRecoveredMinerals()} minerals","b6edff",11);
         string K(int i) => _state.Settings.NameOf(i);
         Label(0,328,640,Nearby is Station s ? $"[{K(9)}]   {Names[(int)s]}    /    {Actions[(int)s]}" : "Approach a station","ffda92",11);
         var d = _state.Data;
@@ -244,6 +261,6 @@ public partial class ShipDeck : Node2D
             tip = $"Ride with {K(0)} / {K(1)} to the Bridge. Press [{K(9)}] to plan your first flight.";
         else if (d.CampaignVersion > 0 && d.CompletedMissionCount == 1 && d.Inventory.Exists(g => g.Name == "Nose grab" && !d.TrickKeys.ContainsValue(g.Id)))
             tip = $"Open [{K(10)}] Inventory and equip Nose grab on a second key to alternate attacks.";
-        Label(0,348,640,tip,"adc2db",9);
+        Label(0,348,640,tip,"b9d1dc",10);
     }
 }

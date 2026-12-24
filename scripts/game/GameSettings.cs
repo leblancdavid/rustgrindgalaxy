@@ -101,6 +101,8 @@ public sealed class GameSettings
         }
         ApplyMix();
         Bind();
+        var confirm = new InputEventJoypadButton { ButtonIndex = JoyButton.A };
+        if (!InputMap.ActionHasEvent("ui_accept",confirm)) InputMap.ActionAddEvent("ui_accept",confirm);
         InputMap.ActionAddEvent("ui_cancel",new InputEventJoypadButton { ButtonIndex = JoyButton.Start });
     }
 
