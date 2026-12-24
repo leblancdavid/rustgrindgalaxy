@@ -14,6 +14,7 @@ public partial class MissionView3D : Node3D
     private readonly Dictionary<Node2D, Node3D> _moving = new();
     private readonly Dictionary<EnemyBase, MeshInstance3D> _status = new();
     private readonly Dictionary<EnemyBase, MeshInstance3D> _warnings = new();
+    private readonly Dictionary<EnemyBase, int> _armorHealth = new();
     private RiderModel _rider = null!;
     private Node3D _gate = null!;
     private Node3D _balance = null!, _needle = null!;
@@ -204,6 +205,11 @@ public partial class MissionView3D : Node3D
         var model = _models.For(source);
         if (model == null) return;
         AddChild(model);
+        if (model is BreakupModel burst && source is ExplosionEffect fx)
+        {
+            var hull = fx.SourceHull is {} enemy ? _moving.GetValueOrDefault(enemy) : null;
+            burst.Assemble(_models,hull,_preferences);
+        }
         if (source is CombatDroneEnemy { IsCrown: true })
         {
             for (int i = -2; i <= 2; i++)
@@ -233,6 +239,7 @@ public partial class MissionView3D : Node3D
         {
             _status.Remove(enemy);
             _warnings.Remove(enemy);
+            _armorHealth.Remove(enemy);
         }
         if (node is Node2D source && _moving.Remove(source, out var model) && IsInstanceValid(model))
             model.QueueFree();
@@ -334,10 +341,8 @@ public partial class MissionView3D : Node3D
                     model.Position += Vector3.Down * shake;
                     model.Rotation = new(0,0,-rail.GlobalRotation);
                     break;
-                case BulletProjectile:
-                    var step = model.Position - last;
-                    if (step.LengthSquared() > .001f)
-                        model.Rotation = new(0,0,Mathf.Atan2(step.Y,step.X));
+                case BulletProjectile shot:
+                    ((ProjectileModel)model).Follow(_models,shot,(float)delta,_preferences.ReducedMotion);
                     break;
                 case MineralPickup or LootPickup:
                     float phase = _time * 3 + source.GlobalPosition.X * .07f;
@@ -351,6 +356,11 @@ public partial class MissionView3D : Node3D
                     model.GetChild<Node3D>(0).Visible = beacon.Activated;
                     break;
                 case EnemyBase enemy:
+                    if (enemy.CurrentHealth > 0 && _armorHealth.GetValueOrDefault(enemy,enemy.MaxHealth)!=enemy.CurrentHealth)
+                    {
+                        _armorHealth[enemy] = enemy.CurrentHealth;
+                        _models.ApplyWear(model,1-(float)enemy.CurrentHealth/enemy.MaxHealth);
+                    }
                     var status = enemy.Marked > 0 ? Colors.LightYellow : enemy.Tagged > 0 ? Colors.Orange
                         : enemy.Curse > 0 || enemy.Dread > 0 ? Colors.Violet : enemy.AcidTicks > 0 ? Colors.YellowGreen
                         : enemy.SlowRemaining > 0 ? Colors.SkyBlue
@@ -374,18 +384,16 @@ public partial class MissionView3D : Node3D
                         _warnings[bomb].Visible = bomb.FuseRemaining >= 0 &&
                             (bomb.FuseRemaining < 1 || Mathf.Sin(_time * 12) > -0.5f);
                     if (enemy is CombatDroneEnemy drone)
+                    {
                         _warnings[drone].Visible = drone.BurstWarning;
+                        if (model is WardenRig rig)
+                            rig.Animate(drone,_time,(float)delta,_preferences.ReducedMotion);
+                    }
                     float facing = enemy.Velocity.X < 0 ? -1 : 1;
                     if (enemy is BiomeMob mob)
                     {
                         facing = mob.Facing;
-                        var shell = model.GetChild<Node3D>(0);
-                        float cycle = _time*6+mob.GetInstanceId()%29;
-                        float squash = .13f*mob.Charge;
-                        shell.Scale = new Vector3(1+squash,1-squash,1) * mob.Species.Size;
-                        shell.Rotation = new(0,0,mob.Species.Body == MobBody.Rotor
-                            ? _time*3 : .045f*Mathf.Sin(cycle)-.17f*mob.Charge);
-                        shell.Position = new(-3*mob.Charge,.65f*Mathf.Sin(cycle)-squash*8,0);
+                        model.GetChild<MobShell>(0).Animate(mob,player.RiderCenter,_time,(float)delta,_preferences.ReducedMotion);
                         var warning = _warnings[mob];
                         warning.Visible = mob.Telegraphing;
                         if (warning.TopLevel && warning.Visible) warning.Position = Point(mob.WarningCenter, 10);
@@ -410,19 +418,20 @@ public partial class MissionView3D : Node3D
                         * Basis.FromScale(new Vector3(facing * (1 + recoil), 1 - recoil, 1) *
                             (enemy is CombatDroneEnemy { IsGuardian: true } ? enemy.Scale.Y : 1));
                     break;
-                case ExplosionEffect fx:
-                    float age = (fx.Frame + fx.FrameProgress)/9f;
-                    model.Visible = age < 1;
-                    if (!model.Visible) break;
-                    model.Rotation = new(0,0,age*.36f);
-                    for (int i=0; i<model.GetChildCount(); i++)
+                case ExplosionEffect:
+                    ((BreakupModel)model).Advance((float)delta);
+                    break;
+                case MuzzleFlash or HitSpark:
+                    float progress = source is HitSpark spark ? spark.Progress : ((MuzzleFlash)source).Progress;
+                    model.Rotation = new(0,0,-source.GlobalRotation);
+                    for (int j=0;j<5;j++)
                     {
-                        var piece = model.GetChild<MeshInstance3D>(i);
-                        float size = i == 0 ? 19*(1-age) : (1-age)*(4+i%4);
-                        piece.Scale = new(size,size*(i == 0 ? 1 : .46f),size);
-                        if (i > 0)
-                            piece.Position = piece.Basis.X.Normalized() * (6+(24+i%3*11)*Mathf.Sqrt(age));
-                        piece.Transparency = age*age;
+                        var ray = model.GetChild<MeshInstance3D>(j);
+                        float length = (j==2 ? 13 : 5+j%2*3)*(1-progress)+.1f;
+                        float travel = source is HitSpark ? 15+j%2*6 : 7;
+                        ray.Position = ray.Basis.X.Normalized()*(length*.5f+progress*travel*(_preferences.ReducedMotion ? .3f : 1));
+                        ray.Scale = new(length,j==2 ? 2 : 1,1);
+                        ray.Transparency = Mathf.Lerp(_preferences.ReducedFlash ? .72f : .06f,1,progress);
                     }
                     break;
             }

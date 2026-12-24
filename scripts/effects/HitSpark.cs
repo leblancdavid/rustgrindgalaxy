@@ -4,6 +4,7 @@ public partial class HitSpark : Node2D
 {
     private float _lifetime = 0.12f;
     private float _timer;
+    internal float Progress => 1-Mathf.Clamp(_timer/_lifetime,0,1);
     private Polygon2D _spark;
 
     public override void _Ready()

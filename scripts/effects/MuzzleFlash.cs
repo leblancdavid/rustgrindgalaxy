@@ -4,6 +4,7 @@ public partial class MuzzleFlash : Node2D
 {
     private float _lifetime = 0.08f;
     private float _timer;
+    internal float Progress => 1-Mathf.Clamp(_timer/_lifetime,0,1);
     private Polygon2D _flash;
 
     public override void _Ready()

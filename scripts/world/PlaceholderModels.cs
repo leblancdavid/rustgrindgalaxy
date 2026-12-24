@@ -11,7 +11,36 @@ public sealed partial class PlaceholderModels
     {
         TopRadius = 1, BottomRadius = 6, Height = 7, RadialSegments = 6, Rings = 0
     };
-    private readonly Dictionary<Color, StandardMaterial3D> _materials = new();
+    private readonly Dictionary<(Color,bool), ShaderMaterial> _materials = new();
+    private readonly Shader _enamel = GD.Load<Shader>("res://scripts/world/Enamel.gdshader");
+    private readonly ShaderMaterial _optic = new() { Shader = GD.Load<Shader>("res://scripts/world/Optic.gdshader") };
+
+    private readonly Dictionary<(ShaderMaterial,int),ShaderMaterial> _worn = new();
+    private readonly Dictionary<ShaderMaterial,ShaderMaterial> _undamaged = new();
+
+    internal ShaderMaterial Worn(ShaderMaterial finish, float damage)
+    {
+        var original = _undamaged.GetValueOrDefault(finish,finish);
+        int level = Mathf.RoundToInt(Mathf.Clamp(damage,0,1)*6);
+        if (level==0) return original;
+        if (_worn.TryGetValue((original,level),out var cached)) return cached;
+        var mat = (ShaderMaterial)original.Duplicate();
+        mat.SetShaderParameter("damage",level/6f);
+        _undamaged[mat] = original;
+        return _worn[(original,level)] = mat;
+    }
+
+    internal void ApplyWear(Node3D model, float damage)
+    {
+        foreach (var child in model.GetChildren())
+        {
+            if (child is not Node3D part || part.TopLevel) continue;
+            if (part is MeshInstance3D { MaterialOverride: ShaderMaterial mat } mesh &&
+                (mat.Shader==_hardware.Shader || mat.Shader==_enamel))
+                mesh.MaterialOverride = Worn(mat,damage);
+            if (part.GetChildCount()>0) ApplyWear(part,damage);
+        }
+    }
     private static readonly Color Steel = new("465876"), Ink = new("172337"), Ice = new("edf8ff"),
         Cyan = new("33eeff"), Gold = new("ffb43c"), Red = new("ff4356"), Green = new("52ff98");
     private LevelColorPalette _palette;
@@ -57,16 +86,15 @@ public sealed partial class PlaceholderModels
         return halo;
     }
 
-    private StandardMaterial3D Paint(Color color)
+    private ShaderMaterial Paint(Color color, bool unitPart = false)
     {
-        if (_materials.TryGetValue(color, out var material)) return material;
-        material = new StandardMaterial3D
-        {
-            AlbedoColor = color, Roughness = 0.75f,
-            EmissionEnabled = color == Cyan || color == Green || color == Gold || color == Red,
-            Emission = color, EmissionEnergyMultiplier = 0.65f
-        };
-        _materials.Add(color, material);
+        if (_materials.TryGetValue((color,unitPart), out var material)) return material;
+        material = new ShaderMaterial { Shader = _enamel };
+        material.SetShaderParameter("pigment",color);
+        material.SetShaderParameter("unit_part",unitPart);
+        if (color == Cyan || color == Green || color == Gold || color == Red)
+            material.SetShaderParameter("lamp",.65f);
+        _materials.Add((color,unitPart), material);
         return material;
     }
 
@@ -74,7 +102,7 @@ public sealed partial class PlaceholderModels
     {
         var mesh = new MeshInstance3D
         {
-            Mesh = _box, MaterialOverride = Paint(color), Position = center,
+            Mesh = _box, MaterialOverride = Paint(color,true), Position = center,
             Rotation = new Vector3(0, 0, tilt), Scale = size
         };
         root.AddChild(mesh);
@@ -133,22 +161,32 @@ public sealed partial class PlaceholderModels
         if (source is not (EnemyBase or Prop or GrindRail or RailFragment or BoostPad or LaunchPad or GrindBoost
             or LootProp or MineralPickup or LootPickup or ShockHazard or BulletProjectile
             or RespawnBeacon or ExplosionEffect or HitSpark or MuzzleFlash)) return null;
-        var root = new Node3D();
+        if (source is BulletProjectile) return new ProjectileModel();
+        if (source is ExplosionEffect) return new BreakupModel();
+        var root = source is CombatDroneEnemy { IsWarden:true } ? new WardenRig() : new Node3D();
         switch (source)
         {
             case BiomeMob mob:
-                var shell = new Node3D { Name = "Shell" };
+                var shell = new MobShell { Name = "Shell" };
                 root.AddChild(shell);
+                Node3D mount = shell;
                 MobShapes.Build(mob.Species, (center, size, tint, tilt) => {
-                    var part = Hull(shell,center,size,tint,tilt);
-                    if (tint == Red) part.MaterialOverride = _lighting.Lens(Red);
-                });
-                Box(shell,new(8,2.8f,12.1f),new(3,1,1),Ice);
-                for (int i=0;i<3;i++)
-                    Box(shell,new(-1+i*1.6f,1,10.3f),new(.8f,3,1),Steel,-.28f);
+                    var part = Hull(mount,center,size,tint == Red ? Red : tint.Lerp(new Color("343c46"),.21f),tilt);
+                    if (tint != Red) return;
+                    if (mount == shell.Joint(MobJoint.Sensor))
+                    {
+                        shell.Optic = part;
+                        part.MaterialOverride = _optic;
+                    }
+                    else part.MaterialOverride = _lighting.Lens(Red);
+                },joint => mount = shell.Joint(joint));
+                FitMob(shell,mob.Species);
+                if (mob.Species.Role == MobRole.Swarm)
+                    Hull(shell.Joint(MobJoint.Sensor),new(-4,1,13),new(2,2,1),Red).MaterialOverride = _lighting.Lens(Red);
                 break;
             case CombatDroneEnemy:
-                Hull(root, default, new(24, 14, 14), Gold);
+                Hull(root, default, new(24, 14, 14), new("b47b35"));
+                FitDrone(root,source is CombatDroneEnemy { IsGuardian: true });
                 Hull(root, new(0, 0, 8), new(18, 8, 4), Ink);
                 Hull(root,new(2,0,10),new(9,3,2),Red).MaterialOverride = _lighting.Lens(Red);
                 if (source is CombatDroneEnemy { IsGuardian: true } guardian)
@@ -156,6 +194,8 @@ public sealed partial class PlaceholderModels
                     if (guardian.IsWarden)
                     {
                         Color accent = new(new[] { "ffaf37","74edff","9cef55","ff6230","bc82ff","ffe7a6" }[guardian.Sector]);
+                        var rig = (WardenRig)root;
+                        FitWarden(rig,guardian.Sector,accent);
                         int fins = 3 + guardian.Sector;
                         for (int i = 0; i < fins; i++)
                         {
@@ -165,16 +205,18 @@ public sealed partial class PlaceholderModels
                         if (guardian.Sector == 0)
                             foreach (int side in new[]{-1,1})
                             {
-                                Hull(root,new(side*26,-8,6),new(10,21,11),Steel,side*.16f);
-                                Box(root,new(side*25,-17,9),new(16,7,11),Gold);
+                                var ram = rig.Arm(side);
+                                Hull(root,new(side*25,1,5),new(7,19,9),Ink);
+                                Hull(ram,new(side*26,-8,6),new(10,21,11),Steel,side*.16f);
+                                Box(ram,new(side*25,-17,9),new(16,7,11),Gold);
                                 for (int i = -1; i <= 1; i++)
-                                    Box(root,new(side*25+i*5,-17,15),new(2,7,1),Ink,-.35f);
+                                    Box(ram,new(side*25+i*5,-17,15),new(2,7,1),Ink,-.35f);
                             }
                     }
-                    Box(root, new(0, 0, 12), new(10, 4, 3), Red);
+                    Hull(root, new(0, 0, 12), new(10, 4, 3), Red);
                     for (int side = -1; side <= 1; side += 2)
                     {
-                        Box(root, new(side*19, 9, 0), new(6, 20, 12), guardian.IsWarden ? Red : Cyan, side * -.55f);
+                        Hull(root, new(side*19, 9, 0), new(6, 20, 12), guardian.IsWarden ? new Color("8e372e") : Cyan, side * -.55f);
                         Box(root, new(side*22, -5, 2), new(13, 5, 9), Ink);
                     }
                 }
@@ -187,10 +229,20 @@ public sealed partial class PlaceholderModels
                 break;
             case BombBot:
                 Hull(root, default, new(23, 23, 18), Ink, 0.35f);
-                Hull(root, default, new(18, 18, 20), Red);
+                Hull(root, default, new(18, 18, 20), new("b7312c"));
+                using (var fuse = new ArmorDetails())
+                {
+                    fuse.Bar(ArmorDetails.Carbon,11,new(-7,5),new(7,5),2);
+                    fuse.Bar(ArmorDetails.Brass,11,new(-4,9),new(4,9),2);
+                    for (int s=-1;s<=1;s+=2) fuse.Hinge(new(s*8,1),11,2.4f);
+                    Fit(root,fuse.Bake());
+                }
                 Box(root, new(0, 0, 11), new(12, 5, 3), Ink);
                 Box(root, new(2, 0, 13), new(6, 2, 1), Gold);
                 Box(root, new(0, 13, 0), new(5, 8, 5), Gold);
+                for (int j=-1;j<=1;j++)
+                    Box(root,new(j*4,-6,10),new(2,4,1),Ink,-.42f);
+                Hull(root,new(0,17,0),new(4,4,4),Red).MaterialOverride = _lighting.Lens(Red);
                 break;
             case DroneEnemy:
                 Hull(root, default, new(21, 15, 14), Steel);
@@ -306,19 +358,10 @@ public sealed partial class PlaceholderModels
                     facet.Rotation = new(0,-a,.55f);
                 }
                 break;
-            case BulletProjectile:
-                Hull(root,new(-6,0,0),new(14,3,3),Red).Transparency = .42f;
-                Hull(root,default,new(9,8,7),Red).MaterialOverride = _lighting.Lens(Red);
-                Hull(root,new(1,0,4),new(5,4,2),Ice).MaterialOverride = _lighting.Lens(new("fff3bf"));
-                break;
-            case ExplosionEffect:
-                Hull(root,default,Vector3.One*19,Gold).MaterialOverride = _lighting.Lens(Gold);
-                for (int i=0; i<13; i++)
-                    Hull(root,default,Vector3.One,i%3 == 0 ? Red : Gold,i*Mathf.Tau/13);
-                break;
             case HitSpark or MuzzleFlash:
-                for (int i=0; i<3; i++)
-                    Hull(root,default,new(15-i*2,2,2),i == 0 ? Gold : Ice,i*Mathf.Pi/3);
+                for (int i=-2; i<=2; i++)
+                    Hull(root,default,Vector3.One,Gold,i*(source is HitSpark ? .63f : .34f))
+                        .MaterialOverride = _lighting.Lens(i==0 ? new Color("ffedac") : new Color("ff7431"));
                 break;
         }
         return root;
@@ -354,7 +397,7 @@ public sealed partial class PlaceholderModels
         }
         if (tile.NaturalGround)
         {
-            view.AddChild(DownhillRun.Mesh(tile,surface));
+            view.AddChild(DownhillRun.Mesh(tile,surface,Finish(tile.Zone)));
             return;
         }
         if (tile.Transition)
@@ -454,10 +497,7 @@ public sealed partial class PlaceholderModels
                 Mesh = new SphereMesh { Radius = r, Height = 2*r, RadialSegments = 24, Rings = 12 },
                 Position = center, MaterialOverride = bands });
             if (rng.Randf() < .65f)
-                skyline.AddChild(new MeshInstance3D {
-                    Mesh = new TorusMesh { InnerRadius = r*1.22f, OuterRadius = r*1.8f, Rings = 80, RingSegments = 8 },
-                    Position = center, Rotation = new(.07f,0,rng.RandfRange(-.6f,.6f)),
-                    Scale = new(1,.07f,1), MaterialOverride = Paint(dusk.Lerp(tint,.8f)) });
+                PlanetRings(skyline,center,r,rng.RandfRange(-.6f,.6f),dusk.Lerp(tint,.8f));
         }
         for (int i = 0; i < span/13; i++)
             Box(skyline, new(rng.RandfRange(-500, span+500), rng.RandfRange(-180, 50), -600),

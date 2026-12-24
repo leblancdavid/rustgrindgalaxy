@@ -178,9 +178,7 @@ public abstract partial class EnemyBase : CharacterBody2D
         var explosion = GD.Load<PackedScene>("res://scenes/effects/ExplosionEffect.tscn");
         if (explosion != null)
         {
-            var instance = explosion.Instantiate<Node2D>();
-            GetParent().AddChild(instance);
-            instance.GlobalPosition = GlobalPosition;
+            explosion.Instantiate<ExplosionEffect>().SpawnFrom(this);
         }
 
         QueueFree();

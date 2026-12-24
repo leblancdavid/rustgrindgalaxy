@@ -156,8 +156,7 @@ public partial class SuicideDrone : EnemyBase
         if (explosion != null)
         {
             var instance = explosion.Instantiate<ExplosionEffect>();
-            GetParent().AddChild(instance);
-            instance.GlobalPosition = GlobalPosition;
+            instance.SpawnFrom(this);
             instance.DamageRadius = (int)ExplosionRadius;
             instance.DamageAmount = ExplosionDamage;
         }

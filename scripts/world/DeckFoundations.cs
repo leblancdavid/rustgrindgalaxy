@@ -117,6 +117,9 @@ public sealed partial class PlaceholderModels
                     hardware.Part(clamp+Vector3.Back*4,new(8,10,2),body.Lightened(.16f),angle);
                     hardware.Part(clamp+Vector3.Back*6,new(4,4,3),Ink,angle+.785f);
                     if (length/panels < 66) continue;
+                    hardware.Part(clamp+Vector3.Back*7,new(2,2,2),trim,angle+.785f);
+                    foreach (int side in new[]{-1,1})
+                        hardware.Part(clamp+axis*(side*11)+Vector3.Back*2,new(7,2,3),trim,angle);
                     for (int k=-1;k<=1;k++)
                         hardware.Part(center+axis*(k*5+22)+Vector3.Back*14,
                             new(2,1,10),body.Darkened(.36f),angle);

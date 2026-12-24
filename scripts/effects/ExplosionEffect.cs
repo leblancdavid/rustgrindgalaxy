@@ -6,6 +6,16 @@ public partial class ExplosionEffect : AnimatedSprite2D
     [Export] public int DamageAmount { get; set; } = 0;
 
     private Area2D? _hitbox;
+    internal EnemyBase? SourceHull { get; private set; }
+
+    internal void SpawnFrom(EnemyBase enemy)
+    {
+        // The mission view copies a few mesh references during NodeAdded.
+        SourceHull = enemy;
+        enemy.GetParent().AddChild(this);
+        SourceHull = null;
+        GlobalPosition = enemy.GlobalPosition;
+    }
 
     public override void _Ready()
     {

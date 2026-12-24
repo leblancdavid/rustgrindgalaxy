@@ -1,0 +1,97 @@
+"""Build the guide from 16:9 MobGallery, MobSmoke, MissionSmoke, ShipSmoke, SectorSmoke and CombatArtSmoke captures."""
+import os
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+
+source = Path(os.environ["APPDATA"]) / "Godot/app_userdata/Rust Grind Galaxy"
+output = Path(__file__).resolve().parents[1] / "docs/art"
+font = ImageFont.truetype("C:/Windows/Fonts/segoeuib.ttf", 23)
+
+
+def shot(name):
+    with Image.open(source / f"smoke-{name}.png") as image:
+        return image.convert("RGB").resize((1920, 1080), Image.Resampling.LANCZOS)
+
+
+def label(sheet, x, y, text):
+    ImageDraw.Draw(sheet).text((x, y), text, fill="#e0e9ef", font=font, anchor="mm")
+
+
+def combat_gallery():
+    sheet = Image.new("RGB", (1632, 1374), "#111b2b")
+    armor = shot("armor")
+    sheet.paste(armor.crop((0, 162, 1920, 628)).resize((1632, 396), Image.Resampling.LANCZOS), (0, 0))
+    for x, caption in zip([270, 816, 1360], ["100% hull", "60% hull", "20% hull"]):
+        label(sheet, x, 425, caption)
+    for i, (x, y, caption) in enumerate([
+        (263, 818, "Standard"), (619, 837, "Mortar"), (974, 818, "Recall"),
+        (1330, 835, "Seeker"), (1686, 714, "Helix")
+    ]):
+        left = 8+i*325
+        sheet.paste(armor.crop((x-168, y-133, x+148, y+133)), (left, 458))
+        label(sheet, left+158, 753, caption)
+    for i, name in enumerate(["breakup", "debris"]):
+        frame = shot(name)
+        for j, cx in enumerate([349, 1571]):
+            left = 6+408*(2*i+j)
+            sheet.paste(frame.crop((cx-276, 28, cx+276, 764)).resize((396, 528), Image.Resampling.LANCZOS),
+                        (left, 790))
+            label(sheet, left+198, 1344, ("Reduced" if j else "Standard") + (" / debris" if i else " / blast"))
+    sheet.save(output / "CombatArt.jpg", quality=95)
+
+
+if __name__ == "__main__":
+    if (source / "smoke-debris.png").exists():
+        combat_gallery()
+    roster = shot("mob-gallery")
+    bodies = ["Tread", "Sentry", "Cannon", "Rotor", "Beast", "Wing", "Crystal", "Mask",
+              "Crab", "Idol", "Beetle", "Bloom", "Moth", "Fungus", "Serpent", "Ray",
+              "Bell", "Siege Walker", "Carrier"]
+    sheet = Image.new("RGB", (1720, 1280), "#111b2b")
+    for i, body in enumerate(bodies):
+        x, y = i % 5 * 344, i // 5 * 320
+        cx = round(960 + (i % 5 - 2) * 61 * 1080 / 196)
+        cy = round(540 + (i // 5 - 1.5) * 49 * 1080 / 196 * .974)
+        if body == "Siege Walker":
+            cy -= 41
+        elif body == "Moth":
+            cy -= 13
+        sheet.paste(roster.crop((cx-166, cy-136, cx+166, cy+124)), (x+6, y+6))
+        label(sheet, x+172, y+291, body)
+    sheet.save(output / "MobGallery.jpg", quality=95)
+
+    # Keep fixed crops so the moving parts can be compared against the chassis.
+    sheet = Image.new("RGB", (1304, 992), "#111b2b")
+    for i, step in enumerate([0, 6, 12, 18]):
+        frame = shot(f"mob-motion-{step}") if step else roster
+        label(sheet, 300+i*288, 25, f"{step/60:.1f} s" if step else "Rest")
+        for row, (body, cx, cy) in enumerate([
+            ("Rotor", 1296, 144), ("Beast", 1632, 144), ("Moth", 960, 664), ("Serpent", 1632, 672)
+        ]):
+            y = 50+row*236
+            if not i:
+                label(sheet, 76, y+114, body)
+            sheet.paste(frame.crop((cx-140, cy-114, cx+140, cy+114)), (160+i*288, y))
+    sheet.save(output / "MobMotion.jpg", quality=95)
+
+    bosses = ["Scrap Keeper", "Glass Fang", "Spore Engine", "Sun Eater", "The Hollow", "Crown of Rust"]
+    sheet = Image.new("RGB", (1432, 1272), "#111b2b")
+    for i, name in enumerate(bosses):
+        x, y = i % 2 * 716, i // 2 * 424
+        boss = shot("keeper" if i == 0 else f"guardian-{i}")
+        cx, cy = (824, 436) if i == 0 else (1030, 292)
+        sheet.paste(boss.crop((cx-352, cy-184, cx+352, cy+184)), (x+6, y))
+        label(sheet, x+358, y+394, name)
+    sheet.save(output / "GuardianGallery.jpg", quality=94)
+
+    sheet = Image.new("RGB", (1472, 1340), "#111b2b")
+    for name, bounds, size, origin in [
+        ("inventory", (36, 120, 627, 924), (510, 694), (0, 0)),
+        ("packs", (630, 178, 1765, 657), (950, 401), (522, 0)),
+        ("environment-00-1", (0, 330, 1920, 898), (950, 281), (522, 413)),
+        ("deck", (0, 86, 1920, 913), (1472, 634), (0, 706)),
+    ]:
+        sheet.paste(shot(name).crop(bounds).resize(size, Image.Resampling.LANCZOS), origin)
+    sheet.save(output / "RidePreview.jpg", quality=94)

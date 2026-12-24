@@ -42,6 +42,16 @@ public partial class MobFixtures : Node
         if (node is BulletProjectile shot && shot.Shooter == _mob) _shots++;
     }
 
+    public string BodyName(int index) => _roster[index].Species.Body.ToString();
+    public float BodyScale(int index) => _roster[index].Species.Size;
+
+    // Paused gallery only: sample the same articulated rig at a fixed travel speed.
+    public void PoseShell(Node3D shell, BiomeMob mob, float time, float dt)
+    {
+        mob.Velocity = new Vector2(mob.Facing*80,0);
+        ((MobShell)shell).Animate(mob,mob.GlobalPosition+new Vector2(-100,-35),time,dt,false);
+    }
+
     public BiomeMob Spawn(int index, PlayerController player, Node2D actors)
     {
         var (species, air) = _roster[index];
@@ -55,6 +65,26 @@ public partial class MobFixtures : Node
     }
 
     public bool Warning() => _mob.Telegraphing;
+
+    public void SetVisualOptions(bool reduced)
+    {
+        var settings = GetNode<GameState>("/root/GameState").Settings;
+        settings.ReducedFlash = settings.ReducedMotion = reduced;
+    }
+
+    public void SampleShot(Node2D actors, Vector2 position, int kind, PlayerController player)
+    {
+        var shot = GD.Load<PackedScene>("res://scenes/projectiles/BulletProjectile.tscn").Instantiate<BulletProjectile>();
+        actors.AddChild(shot);
+        shot.Initialize(position,Vector2.Right,240);
+        switch (kind)
+        {
+            case 1: shot.ArcGravity = 780; break;
+            case 2: shot.ReverseAfter = .85f; break;
+            case 3: shot.SeekTarget = player; break;
+            case 4: shot.Weave = 17; break;
+        }
+    }
 
     public bool CheckFormation(Node2D actors)
     {

@@ -80,9 +80,7 @@ public partial class ShipDeck : Node2D
         var planet = new MeshInstance3D { Mesh = new SphereMesh { Radius = 66, Height = 132 },
             Position = new(446,-147,-212), MaterialOverride = bands };
         _scene.AddChild(planet);
-        planet.AddChild(new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = 81, OuterRadius = 112, RingSegments = 6 },
-            Scale = new(1,.09f,1), RotationDegrees = new(4,0,14),
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = new("cb8956") } });
+        _models.PlanetRings(planet,Vector3.Zero,66,Mathf.DegToRad(14),new("cb8956"));
         Box(320,-16,-24,650,40,88,"23334e");
         Box(320,-36,-30,640,3,12,"567390");
         Box(320,-235,-73,650,133,14,"172237");
@@ -101,6 +99,9 @@ public partial class ShipDeck : Node2D
             Box(x,-154,-53,10,250,20,"384965");
             Box(x,-47,-46,22,21,28,"1e3148");
             Box(x,-173,-45,19,18,27,"516581");
+            Box(x,-173,-31,13,11,3,"101d32");
+            for (int j=-1;j<=1;j++)
+                Box(x+j*3.5f,-173,-29,1.8f,6,1,"ffb43c").Rotation = new(0,0,-.32f);
             Box(x,-110,-41,6,110,4,"14263e");
             Box(x,-101,-38,2,75,2,"60a5be");
             for (int s=-1;s<=1;s+=2)
@@ -113,6 +114,8 @@ public partial class ShipDeck : Node2D
         for (int x = 16; x < 640; x += 32)
         {
             Box(x,-280,0,30,4,86,"60748c");
+            Box(x,-279,40,26,3,5,"18263c");
+            Box(x,-278,42,15,2,3,"64ccd7");
             Box(x,-293,45,25,8,4,"142138");
             for (int v=-1;v<=1;v++)
                 Box(x+v*6,-293,48,2,6,2,"435978").Rotation = new(0,0,-.4f);

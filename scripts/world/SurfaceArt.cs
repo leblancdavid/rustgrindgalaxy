@@ -7,6 +7,18 @@ public sealed partial class PlaceholderModels
     private readonly Dictionary<string,Texture2D> _art = new();
     private ShaderMaterial _railCap;
 
+    internal void PlanetRings(Node3D parent,Vector3 center,float radius,float tilt,Color tint)
+    {
+        foreach (var (inner,outer,brightness) in new[] { (1.18f,1.26f,.54f), (1.29f,1.57f,.88f), (1.66f,1.72f,1f) })
+            parent.AddChild(new MeshInstance3D {
+                Mesh = new TorusMesh { InnerRadius = radius*inner, OuterRadius = radius*outer, Rings = 80, RingSegments = 6 },
+                Position = center, Rotation = new(.1f,0,tilt), Scale = new(1,.09f,1),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = new StandardMaterial3D { AlbedoColor = tint.Darkened(1-brightness),
+                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded }
+            });
+    }
+
     private Texture2D Artwork(string path)
     {
         if (!_art.TryGetValue(path,out var texture))
@@ -28,6 +40,7 @@ public sealed partial class PlaceholderModels
         mat.SetShaderParameter("detail",Artwork($"tiles/{tile}_00"));
         mat.SetShaderParameter("alternate",Artwork($"tiles/{tile}_01"));
         mat.SetShaderParameter("metal",tile is "grate" or "panel");
+        mat.SetShaderParameter("frozen",tile == "ice");
         mat.SetShaderParameter("deck",deck);
         _finishes.Add(tile,mat);
         return mat;

@@ -295,7 +295,9 @@ public partial class CombatDroneEnemy : EnemyBase
         _firePulseTimer = 0.12f;
         var flash = new MuzzleFlash();
         AddChild(flash);
-        flash.GlobalPosition = GlobalPosition + new Vector2(Scale.X * 12, -2);
+        var aim = dir.Rotated(angle);
+        flash.GlobalPosition = GlobalPosition + aim * 12;
+        flash.GlobalRotation = aim.Angle();
     }
 
     protected override bool IsHoverMover() => true;

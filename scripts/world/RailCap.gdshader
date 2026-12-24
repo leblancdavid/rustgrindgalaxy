@@ -14,6 +14,8 @@ void fragment() {
     vec3 amber = mix(vec3(.98,.26,.012),vec3(1.,.68,.14),height);
     ALBEDO = mix(vec3(.1,.13,.2)*(.38+pattern),amber,hot);
     EMISSION = hot*(amber*.74+glint*vec3(1.1,1.,.65));
+    float clamp_mark = abs(mod(distance_along+32.,64.)-32.);
+    ALBEDO = mix(ALBEDO,vec3(.46,.52,.63),(1.-hot)*(1.-smoothstep(1.,2.,clamp_mark)));
     if (worn) {
         // Keep a gold lip above the broken red and charcoal warning stripes.
         float stripe = step(.43,fract((distance_along+height*7.)/18.));

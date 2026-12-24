@@ -8,6 +8,7 @@ public partial class BulletProjectile : Area2D
     [Export] public float MaxLifetime { get; set; } = 3.0f;
 
     private Vector2 _direction;
+    internal Vector2 TravelDirection { get; private set; }
     private Polygon2D? _visual;
     private Polygon2D? _glow;
     private Polygon2D? _trail;
@@ -21,6 +22,7 @@ public partial class BulletProjectile : Area2D
     {
         GlobalPosition = position;
         _direction = direction.Normalized();
+        TravelDirection = _direction;
         if (speed.HasValue) Speed = speed.Value;
         if (damage.HasValue) Damage = damage.Value;
     }
@@ -50,6 +52,7 @@ public partial class BulletProjectile : Area2D
         if (ArcGravity != 0) step.Y += ArcGravity * (_totalTime - dt * .5f) * dt;
         if (Weave != 0)
             step += _direction.Orthogonal() * Weave * (Mathf.Sin(_totalTime * 12) - Mathf.Sin((_totalTime - dt) * 12));
+        if (step.LengthSquared()>.0001f) TravelDirection = step.Normalized();
         Position += step;
 
         if (_visual != null)
@@ -98,7 +101,7 @@ public partial class BulletProjectile : Area2D
     {
         var spark = new HitSpark();
         GetParent()?.AddChild(spark);
-        if (spark != null)
-            spark.GlobalPosition = GlobalPosition;
+        spark.GlobalPosition = GlobalPosition;
+        spark.GlobalRotation = (-TravelDirection).Angle();
     }
 }

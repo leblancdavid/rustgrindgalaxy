@@ -34,7 +34,7 @@ vec4 distant_weather(vec2 screen) {
     vec2 cloud = (screen + travel*.36)/vec2(165.,46.);
     float wisps = .65*haze(cloud) + .35*haze(cloud*2.7+clock*.12);
     float cover = sky.x*(.065+.19*wisps)*smoothstep(-75.,155.,-screen.y);
-    float fog = sky.y*(.12+.46*wisps);
+    float fog = sky.y*(.085+.34*wisps);
     float sand = storm.z*(.13+.38*haze(p/vec2(190.,24.)));
     float ray = (screen.x+screen.y*.55+travel.x*.19)/73.;
     float shafts = sky.z*.23*smoothstep(.48,.92,haze(vec2(ray,clock*.07)))
@@ -42,7 +42,7 @@ vec4 distant_weather(vec2 screen) {
     float flakes = 0.;
     if (storm.x > .001) {
         vec2 rain = vec2(p.x-screen.y*.14,p.y-clock*420.);
-        flakes += storm.x*(flecks(rain,vec2(23.,46.),vec2(.82,10.))+
+        flakes += .76*storm.x*(flecks(rain,vec2(23.,46.),vec2(.82,10.))+
             .52*flecks(rain*1.51+vec2(0.,clock*116.),vec2(21.,44.),vec2(.9,9.)));
     }
     if (storm.y > .001) {
@@ -54,7 +54,8 @@ vec4 distant_weather(vec2 screen) {
         flakes += storm.z*flecks(p-vec2(clock*66.,clock*8.),vec2(51.,17.),vec2(11.,1.1));
     }
     vec3 dust = vec3(.86,.43,.13);
-    vec3 color = vec3(.095,.13,.19)*cover + mix(vec3(.41,.49,.55),dust,storm.z)*fog
+    vec3 mist = mix(vec3(.32,.42,.54),horizon,.19);
+    vec3 color = vec3(.095,.13,.19)*cover + mix(mist,dust,storm.z)*fog
         + dust*sand + vec3(1.,.85,.5)*shafts + mix(vec3(.69,.84,1.),dust,storm.z)*flakes;
     float skyline = smoothstep(-155.,15.,screen.y+28.*wisps);
     float air = (.08+.18*wisps)*skyline;

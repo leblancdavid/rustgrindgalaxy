@@ -14,7 +14,37 @@ Use `MissionView3D.Point`'s mapping `(x, y) → (x, -y, z)` when matching meshes
 
 `VistaModels.cs` batches the middle-distance scenery by mesh shape. `SurfaceArt.gdshader` projects grayscale material textures onto the deck and foundation faces in world coordinates. `RailCap.gdshader` uses local distance so the highlights follow the rails through inclines. The moving glints, projected light cones and board light have no collision geometry.
 
-### Earlier slope study
+### Materials and markings
+
+`Enamel.gdshader` anchors chips and panel fasteners to each moving part. Use `Box` or `Hull` for painted machinery. `Scenery.tres` switches the same shader to per-instance color, cool lower faces and broken bands on batched scenery. Keep these meshes centered with unit dimensions before scaling. Natural trails and cliffs share `SurfaceArt` in world coordinates; ice has a smoother finish. Keep the paired ivory slashes on the deck shoulder, away from the gold rail and red hazard lip.
+
+Ren wears twin ivory stripes, an amber glass visor and exposed shoulder bearings. `ArmorDetails` combines clockwise, convex plate profiles, braces and hinges into one mesh per rigid assembly. Keep moving parts on their existing pose anchors. `Hardware.gdshader` fades fine scratches at ride distance.
+
+`MobArmor.cs` caches fittings per species and joint. Assign hull parts in `MobShapes` and their matching hardware in `MobArmor` to the same `MobJoint`. `MobShell` rotates each group around its hinge in the original model coordinates. The optic tracks the rider or the locked attack line and heats during windup. Heavies carry a reinforced diamond, runners have slashes and swarms have a second lens. `WardenRig` moves the guardian equipment with burst and press warnings. Decorative parts have no hitboxes.
+
+Ren's wrists angle during grabs, the arms fold during flips, and the torso and nozzle vanes compress on landing. On rails the torso and arms counterbalance the grind. The paired conductors on the board are part of the same field as the rim, including during a fall and recharge.
+
+![Nineteen enemy body types at equal scale](art/MobGallery.jpg)
+
+![Test poses sampled at 0.1 second intervals, with a fixed movement speed](art/MobMotion.jpg)
+
+![Six sector guardians in live missions](art/GuardianGallery.jpg)
+
+For a test-only comparison, run `godot --windowed --resolution 1920x1080 --fixed-fps 60 --script res://tools/MobGallery.gd -- --mission-smoke`. The fixture pauses a mission and places one shell of each body type at equal scale for `user://smoke-mob-gallery.png`. Use `MobSmoke.gd` for real pack sizes and attack checks. For guardians use `SectorSmoke.gd` with `--mission-smoke --campaign`.
+
+The gallery also saves three poses at 80 units per second with a fixed target. These samples show joint movement at equal scale. Run `python tools/CharacterGallery.py` after the windowed captures to rebuild the comparison sheets.
+
+### Combat at ride distance
+
+`BattleWear.gdshaderinc` darkens cuts in painted panels and exposes glowing metal at low health. `PlaceholderModels.Worn` caches six damage levels per finish. Keep the original material available for undamaged actors and shared scenery. The red optic and warning rings stay clear of the wear effect.
+
+`ProjectileModel` reads the configured projectile on its first render tick. The red center follows the collision box, and the wake follows the direction of travel through a turn or reversal. Mortars have steel bands, recall blades spin, seekers have swept fins and helix pairs leave forked tails. `BreakupModel` copies up to six panels when an enemy explodes. The panels have no collision and fade over 0.55 seconds. Reduced Motion shortens their travel and limits enemy debris to two panels. Reduced Flash dims the blast and sparks.
+
+![Carrier hull damage, hostile shot shapes, blast and debris with standard and reduced effects](art/CombatArt.jpg)
+
+Test-only comparison: run `godot --windowed --resolution 1920x1080 --fixed-fps 60 --script res://tools/CombatArtSmoke.gd -- --mission-smoke`. The fixture stages three stationary carriers and five moving shots above a live mission. The rightmost carrier uses both reduced settings at destruction. Run `python tools/CharacterGallery.py` to rebuild the sheet.
+
+### Windowed slope study
 
 ![Ten biome samples: flat deck, shallow descent, steep descent and steep ascent](art/EnvironmentGallery.jpg)
 

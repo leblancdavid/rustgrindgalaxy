@@ -92,7 +92,7 @@ public static class DownhillRun
         return tile;
     }
 
-    public static MeshInstance3D Mesh(LevelTile tile, Color surface)
+    public static MeshInstance3D Mesh(LevelTile tile, Color surface, Material finish)
     {
         var floor = tile.FloorSegments;
         var (track, shoulder, bed) = tile.Zone switch
@@ -147,6 +147,6 @@ public static class DownhillRun
         }
         tool.Index();
         return new MeshInstance3D { Name = "NaturalTrail", Mesh = tool.Commit(), Position = new(tile.Position.X,-tile.Position.Y,0),
-            MaterialOverride = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = .9f } };
+            MaterialOverride = finish };
     }
 }

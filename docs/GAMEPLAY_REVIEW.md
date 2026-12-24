@@ -199,6 +199,7 @@ godot --headless --fixed-fps 60 --script res://tools/CampaignSmoke.gd -- --missi
 | `CampaignSmoke.gd`, `EventSmoke.gd`, `SaveSmoke.gd`, `TutorialSmoke.gd` | `--mission-smoke --campaign` | Opening, progression, prestige, events, write failures and onboarding |
 | `MenuSmoke.gd` | `--mission-smoke --keep-menu`, then `--mission-smoke --verify-menu` | Saves and settings across restarts |
 | `ShipSmoke.gd`, `MobSmoke.gd` | `--mission-smoke` | Ship stations and enemy roster. Allow 10,000 frames for MobSmoke. It checks all 86 attacks, pack spacing, HP and collision sizes. Windowed runs save `smoke-packs.png`. |
+| `CombatArtSmoke.gd` | `--mission-smoke` | Checks independent armor wear, five hostile shot shapes, debris limits and cleanup. Run windowed for the [combat comparison](ENVIRONMENT_INVENTORY.md#combat-at-ride-distance). |
 | `RespawnSmoke.gd`, `RecoverySmoke.gd` | `--mission-smoke` | Cargo penalties, beacons and failed landings |
 | `PassageSmoke.gd`, `EnvironmentSmoke.gd`, `WeatherSmoke.gd` | `--mission-smoke` | Transfers, deck geometry and weather. See [windowed checks](ENVIRONMENT_INVENTORY.md#verification-and-replacement). |
 

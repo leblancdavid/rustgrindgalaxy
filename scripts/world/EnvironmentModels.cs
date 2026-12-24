@@ -390,19 +390,25 @@ public sealed partial class PlaceholderModels
                 }
                 Hull(root,new(0,0,10),new(10,10,2),Ink);
                 Box(root,new(0,0,12),new(5,5,2),Gold,Mathf.Pi/4);
+                Box(root,new(0,0,13.2f),new(2,2,1),Ice,Mathf.Pi/4);
                 break;
             case LootType.Scrap:
                 Box(root,new(0,-4,0),new(36,9,15),body);
                 for (int i=-1; i<=1; i++)
                     Box(root,new(i*11,3,0),new(8,14,13),i == 0 ? Gold : Steel,i*.54f);
                 Box(root,new(0,-3,8),new(34,3,2),Gold);
+                Hull(root,new(-8,5,7),new(10,10,4),Steel,.36f);
+                Hull(root,new(-8,5,9),new(5,5,2),Ink,.36f);
                 for (int i=0;i<5;i++)
                     Hull(root,new(-13+i*6,(i+variant)%3,10),new(6,6+i%3,4),i%2==0 ? Steel : body,.5f*i);
                 break;
             case LootType.MineralPatch:
                 Box(root,new(0,-4,0),new(24,10,16),body);
                 for (int i=-1; i<=1; i++)
+                {
                     Hull(root,new(i*7,3,0),new(5,i == 0 ? 21 : 13,7),Cyan,-i*.48f);
+                    Box(root,new(i*9,8,3.6f),new(1.4f,i==0 ? 9 : 4,1),Ice,-i*.48f);
+                }
                 for (int i=-1;i<=1;i++)
                     Hull(root,new(i*8,-3,8),new(9,9,7),body.Lightened(.16f),i*.42f);
                 break;
@@ -430,7 +436,7 @@ public sealed partial class PlaceholderModels
                 batch.SetInstanceColor(i, _pieces[i].Color);
             }
             var instance = new MultiMeshInstance3D { Name = name, Multimesh = batch,
-                MaterialOverride = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true },
+                MaterialOverride = GD.Load<ShaderMaterial>("res://scripts/world/Scenery.tres"),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
             parent.AddChild(instance);
             return instance;
@@ -449,6 +455,8 @@ public sealed partial class PlaceholderModels
                     B(0,44,7,88,body); B(19,84,104,5,body); B(-19,76,24,11,shade);
                     B(17,93,44,2,body,-.42f); B(0,93,4,22,body);
                     B(56,67,1.5f,32,shade); B(56,46,24,12,accent);
+                    for (int i=-1;i<=1;i++) B(56+6*i,46,3,12,shade,-.3f,11,2);
+                    B(-13,83,13,9,accent,0,12,4);
                     for (int i=0;i<5;i++) B(0,10+i*15,18,3,shade,.65f);
                     for (int i=0;i<8;i++) B(-26+i*12,90,2,13,body,i%2==0 ? .85f : -.85f,2,4);
                     B(16,95,97,2,body,0,2,4);
@@ -459,6 +467,7 @@ public sealed partial class PlaceholderModels
                     {
                         float a = i*Mathf.Tau/8;
                         B(31*Mathf.Cos(a),65+31*Mathf.Sin(a),28,6,body,a+Mathf.Pi/2);
+                        if (i%2==1) B(31*Mathf.Cos(a),65+31*Mathf.Sin(a),10,10,accent,a,11,4);
                     }
                     B(0,65,71,3,accent); B(0,65,9,18,body);
                     break;
@@ -467,7 +476,11 @@ public sealed partial class PlaceholderModels
                     for (int i=-3;i<=3;i++)
                     {
                         float a = i*.69f;
-                        B(-10+Mathf.Sin(a)*21,76+Mathf.Cos(a)*21,10,43,i%2 == 0 ? accent : body,-a,i*2,9);
+                        float x = -10+Mathf.Sin(a)*32, y = 76+Mathf.Cos(a)*32;
+                        B(-10+Mathf.Sin(a)*16,76+Mathf.Cos(a)*16,11,34,body,-a,i*2,9);
+                        float bend = a + Mathf.Sign(i)*.68f;
+                        B(x+Mathf.Sin(bend)*11,y+Mathf.Cos(bend)*11,6,24,i%2==0 ? accent : body,-bend,i*2,7);
+                        B(x-Mathf.Sin(a)*9,y-Mathf.Cos(a)*9,2,18,accent,-a,i*2+5,2);
                     }
                     B(-17,65,6,14,accent); B(-8,69,7,13,body);
                     break;
@@ -479,11 +492,16 @@ public sealed partial class PlaceholderModels
                         B(-19*Mathf.Sin(a),66+19*Mathf.Cos(a),5,38,accent,a,12,4);
                     }
                     B(0,66,9,9,shade,.4f,15,6);
+                    B(0,66,5,5,accent,.4f,19,3);
+                    B(0,12,16,24,shade); B(0,22,19,3,accent,0,0,23);
                     break;
                 case Form.Hoodoo:
                     B(0,31,32,66,body,.08f); B(3,67,42,21,shade);
                     B(0,85,64,19,body,-.08f); B(0,96,55,4,accent,-.08f);
                     B(0,9,52,18,body); B(0,26,38,5,shade);
+                    B(-1,44,33,4,accent,.08f,11,3);
+                    B(8,51,18,3,shade,.08f,11,3);
+                    B(-19,12,22,27,shade,-.21f,8,16);
                     break;
                 case Form.Fir:
                     B(0,50,6,100,shade);
@@ -493,6 +511,7 @@ public sealed partial class PlaceholderModels
                             float x = side*(13-3*i);
                             B(x,26+19*i,39-8*i,12,body,-side*.68f);
                             B(x,33+19*i,38-8*i,5,accent,-side*.68f);
+                            B(x+side*7,22+19*i,4,12,accent,-side*.22f,9,4);
                         }
                     break;
                 case Form.Tubes:
@@ -502,6 +521,7 @@ public sealed partial class PlaceholderModels
                         B(i*15,h/2,11,h,body,-i*.12f);
                         B(i*(15+.06f*h),h,15,6,accent,-i*.12f);
                         B(i*(15+.06f*h),h+3,9,3,shade,-i*.12f);
+                        B(i*(15+.06f*h)-2,h-9,3,10,accent,-i*.12f,11,3);
                     }
                     break;
                 case Form.Geode:
@@ -510,6 +530,7 @@ public sealed partial class PlaceholderModels
                         float a = .34f*i, h = 90-12*Mathf.Abs(i);
                         B(Mathf.Sin(a)*h/2,Mathf.Cos(a)*h/2,13,h,body,-a,i*2);
                         B(Mathf.Sin(a)*h,Mathf.Cos(a)*h,9,9,accent,.785f-a,i*2);
+                        B(Mathf.Sin(a)*h*.74f,Mathf.Cos(a)*h*.74f,3,h*.46f,accent,-a,i*2+11,3);
                     }
                     B(0,8,82,16,shade,0,12);
                     break;
@@ -517,10 +538,12 @@ public sealed partial class PlaceholderModels
                     B(0,8,45,16,shade); B(0,49,24,70,body);
                     B(0,84,17,17,body,.785f); B(0,48,3,49,accent,0,11,3);
                     B(0,65,11,11,shade,.785f,14,4); B(0,65,6,6,accent,.785f,17,3);
+                    for (int j=0;j<3;j++) B(0,21+j*6,18-4*j,2,accent,0,12,3);
                     break;
                 case Form.Hotel:
                     B(-9,48,32,96,body); B(16,32,24,64,shade);
                     B(-10,99,42,6,accent);
+                    B(17,66,29,4,accent); B(-24,105,2,18,shade); B(-24,115,4,4,accent);
                     for (int i=0;i<6;i++)
                     {
                         B(-10,84-i*12,22,3,accent,0,11,3);
@@ -562,6 +585,14 @@ public sealed partial class PlaceholderModels
                         float x = i*9 + Mathf.Sin(i*a)*h/2;
                         B(x,Mathf.Cos(i*a)*h/2,w,h,i%2 == 0 ? body : accent,-i*a,i*2,9);
                         if (form == Form.Shards) B(x*2-i*9,Mathf.Cos(i*a)*h,13,13,accent,.78f-i*a,i*2,9);
+                        if (form is Form.Fern or Form.Kelp)
+                            for (int j=0;j<3;j++)
+                            {
+                                float t = h*(.38f+.21f*j);
+                                int side = j%2==0 ? 1 : -1;
+                                B(i*9+Mathf.Sin(i*a)*t+side*8,Mathf.Cos(i*a)*t,7,21,
+                                    j==2 ? accent : body,-i*a-side*.73f,i*2+4,5);
+                            }
                     }
                     break;
                 case Form.Scrap: case Form.Pipes:
@@ -600,10 +631,17 @@ public sealed partial class PlaceholderModels
                             B(s*25,54,14,14,shade,.52f,6,14);
                         }
                     }
-                    else for (int i=-1;i<=1;i++) B(i*25,69,4,17,accent);
+                    else for (int i=-1;i<=1;i++)
+                    {
+                        B(i*25,66,4,17,accent);
+                        B(i*25,81+i*3,9,6,accent,.22f*i,11,3);
+                        B(i*25,57,6,6,accent,.785f,1,7);
+                    }
                     break;
                 case Form.Cactus: case Form.Coral:
                     B(0,47,17,94,body);
+                    B(-4,49,3,78,shade,0,11,2);
+                    B(0,94,12,10,accent,.78f);
                     for (int i=-1;i<=1;i+=2)
                     {
                         B(i*13,40+i*10,32,11,body); B(i*25,55+i*10,11,38,body);
@@ -650,7 +688,9 @@ public sealed partial class PlaceholderModels
                     bool sign = form == Form.Billboard;
                     B(0,44,sign ? 9 : 48,88,shade);
                     B(0,76,sign ? 80 : 54,42,body);
-                    for (int i=0;i<3;i++) B(i*14,76,7,24,accent,-.35f,11,3);
+                    B(0,76,sign ? 73 : 48,34,shade,0,11,3);
+                    for (int i=-1;i<=1;i++) B(i*13,76,7,24,accent,-.35f,14,3);
+                    if (!sign) for (int i=0;i<4;i++) B(0,12+i*11,31,3,body,0,11,3);
                     break;
             }
         }

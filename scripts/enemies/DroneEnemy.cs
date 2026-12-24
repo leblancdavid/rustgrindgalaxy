@@ -170,7 +170,8 @@ public partial class DroneEnemy : EnemyBase
         _firePulseTimer = 0.15f;
         var flash = new MuzzleFlash();
         AddChild(flash);
-        flash.GlobalPosition = GlobalPosition + new Vector2(Scale.X * 12, 0);
+        flash.GlobalPosition = GlobalPosition + dir * 12;
+        flash.GlobalRotation = dir.Angle();
     }
 
     protected override bool IsHoverMover() => true;

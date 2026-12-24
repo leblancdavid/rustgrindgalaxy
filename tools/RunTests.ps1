@@ -27,7 +27,7 @@ try {
     $failed = @()
     # These cases share one isolated save. Keep restart immediately after keep-menu.
     foreach ($case in 'Menu --keep-menu','Menu --verify-menu','Save --campaign','Tutorial --campaign','Campaign --campaign','Event --campaign',
-        'Replay --campaign','Sector --campaign','Ghost --campaign','Mission','Trick','Socket --all-effects','Ship','Mob','Recovery','Respawn','Passage',
+        'Replay --campaign','Sector --campaign','Ghost --campaign','Mission','Trick','Socket --all-effects','Ship','Mob','CombatArt','Recovery','Respawn','Passage',
         'Riding','Crossing','Downhill','Route','Route --ride','Environment','Weather') {
         $test,$flag = $case.Split(' ')
         $frames = switch ($case) { 'Weather' { 8000 } 'Mob' { 10000 } 'Route --ride' { 39000 } 'Crossing' { 10000 } default { 5000 } }
