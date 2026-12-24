@@ -217,7 +217,7 @@ godot --headless --fixed-fps 60 --quit-after 4000 --script res://tools/RouteSmok
 
 godot --headless --fixed-fps 60 --quit-after 37000 --script res://tools/RouteSmoke.gd -- --mission-smoke --ride
 
-godot --headless --fixed-fps 60 --quit-after 4000 --script res://tools/DownhillSmoke.gd -- --mission-smoke
+godot --headless --fixed-fps 60 --quit-after 7000 --script res://tools/DownhillSmoke.gd -- --mission-smoke
 
 godot --headless --fixed-fps 60 --quit-after 10000 --script res://tools/CrossingSmoke.gd -- --mission-smoke
 ```
@@ -226,7 +226,7 @@ godot --headless --fixed-fps 60 --quit-after 10000 --script res://tools/Crossing
 
 `CrossingSmoke` deliberately misses the first jump before any beacon, checks the return to spawn, repositions for the rail approach and rides all five crossings at 1.05× gravity. Require `CROSSING SMOKE PASSED`.
 
-`DownhillSmoke` rides a descent in each of the three biomes and checks acceleration, distance and continuous ground contact through both internal seams. Omit `--headless` for screenshots. Require `DOWNHILL SMOKE PASSED`.
+`DownhillSmoke` rides descents in Hills, Desert, Mountain and Jungle and checks acceleration, distance and continuous ground contact through both internal seams. Omit `--headless` for screenshots. Require `DOWNHILL SMOKE PASSED`.
 
 Require `MISSION SMOKE PASSED` with no script or engine errors. The script resets `user://mission-smoke.json`. Omit `--headless` for screenshots in `user://`. It exercises probe and launch, pause, movement, rail entry, contact combat, jump, fall recovery, pickups, extraction, purchases, upgraded takeoff, death and saved totals. It moves actors into position for some checks and injects scrap to exercise spending. It does not prove every generated route can be cleared by hand.
 

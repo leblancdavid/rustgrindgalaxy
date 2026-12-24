@@ -1,5 +1,46 @@
 extends "res://tools/MissionSmoke.gd"
 
+func check_machine(kind, options):
+	var ridge = current_scene.find_child("NearRidge",true,false)
+	var camera = root.get_camera_3d()
+	var target = camera.global_position.x
+	var machines = ridge.get_children().filter(func(n): return n.get_meta("mechanism","") == kind)
+	assert(not machines.is_empty())
+	machines.sort_custom(func(a,b): return abs(a.global_position.x-target) < abs(b.global_position.x-target))
+	var machine = machines[0]
+	assert(abs(machine.global_position.x-target) < 600)
+	var pivot = machine.position
+	var scale = machine.scale
+	var angle = machine.rotation.z
+	var lens = Camera3D.new()
+	lens.projection = Camera3D.PROJECTION_ORTHOGONAL
+	lens.size = scale.x*124
+	lens.near = 484
+	var offset = Vector3(-26,-29,0) if kind == "Hoist" else Vector3(0,-14,0)
+	ridge.add_child(lens)
+	lens.position = pivot + offset*scale.x + Vector3.BACK*500
+	lens.current = true
+	var layers = current_scene.find_children("*","CanvasLayer",true,false).filter(func(n): return n.visible)
+	for layer in layers: layer.visible = false
+	assert(machine.has_node("VistaLights"))
+	await capture(kind+"-rest")
+	await frames(56)
+	await capture(kind+"-move")
+	for layer in layers: layer.visible = true
+	assert(not is_equal_approx(machine.rotation.z,angle))
+	assert(machine.position == pivot and machine.scale.is_equal_approx(scale))
+	var foliage = ridge.get_children().filter(func(n): return n is MultiMeshInstance3D and n.multimesh.use_custom_data)[0]
+	assert(foliage.material_override.get_shader_parameter("breeze").y > 0)
+	options.SetVisualOptions(true)
+	await frames(3)
+	angle = machine.rotation.z
+	await frames(6)
+	assert(is_equal_approx(machine.rotation.z,angle))
+	assert(foliage.material_override.get_shader_parameter("breeze") == Vector2.ZERO)
+	options.SetVisualOptions(false)
+	camera.current = true
+	lens.queue_free()
+
 func run():
 	var fixtures = load("res://tools/RouteFixtures.cs").new()
 	root.add_child(fixtures)
@@ -48,6 +89,9 @@ func run():
 	var traffic = current_scene.find_child("LocalTraffic",true,false)
 	var vista = current_scene.find_child("MiddleDistance",true,false).find_child("VistaLights",true,false)
 	var shuttles = {0:"CargoTug",1:"StationFerry",9:"CitySkimmer"}
+	var moving = {0:"Hoist",1:"DockRing",3:"Turbine"}
+	var options = load("res://tools/MobFixtures.cs").new()
+	current_scene.add_child(options)
 	for layer in ["MiddleDistance","HighCrossings","NearRidge","ForegroundFringe","LocalTraffic","CatwalkColumns","FoundationRelief","PlatformLip","BayFrames"]:
 		assert(current_scene.find_child(layer,true,false) != null)
 	var props = current_scene.find_child("DeckEdgeProps",true,false).multimesh
@@ -101,6 +145,19 @@ func run():
 				for frame in [18,36]:
 					await frames(18)
 					await capture("vapor-%02d" % frame)
+			if offset == 0 and zone in moving:
+				await check_machine(moving[zone],options)
+			if zone == 6 and offset == 0 and DisplayServer.get_name() != "headless":
+				var ridge = current_scene.find_child("NearRidge",true,false)
+				var leaves = ridge.get_children().filter(func(n): return n is MultiMeshInstance3D and n.multimesh.use_custom_data)
+				var foliage = leaves[0].material_override
+				var breeze = foliage.get_shader_parameter("breeze")
+				paused = true
+				foliage.set_shader_parameter("breeze",Vector2.ZERO)
+				await capture("kelp-still")
+				foliage.set_shader_parameter("breeze",breeze)
+				await capture("kelp-current")
+				paused = false
 	assert(energies[4] > energies[7]) # Desert versus caves on the same planet.
 	if DisplayServer.get_name() != "headless":
 		var framing = {

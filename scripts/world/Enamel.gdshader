@@ -5,6 +5,7 @@ uniform vec3 pigment : source_color = vec3(1.);
 uniform float lamp = 0.;
 uniform bool scenery = false;
 uniform bool unit_part = true;
+uniform vec2 breeze = vec2(0.);
 varying vec3 local;
 varying vec3 extent;
 varying vec3 face;
@@ -17,6 +18,18 @@ void vertex() {
 		extent = vec3(1.);
 	}
 	face = NORMAL;
+	if (scenery && breeze.y > 0. && INSTANCE_CUSTOM.w != 0.) {
+		// Work relative to the plant's foot so parallax never moves the wave.
+		vec4 plant = INSTANCE_CUSTOM;
+		mat3 model = mat3(MODEL_MATRIX);
+		float h = clamp((plant.x + (model*VERTEX).y)/plant.y,0.,1.15);
+		float phase = plant.z;
+		float gust = breeze.y*(.48+.37*sin(phase-breeze.x*2.1)+.15*sin(phase*3.-breeze.x*3.7));
+		float current = .68*sin(phase-breeze.x*1.3+h*1.9);
+		float shift = abs(plant.w)*plant.y*h*h*(plant.w < 0. ? current : gust);
+		// Instance bases are orthogonal with nonuniform scale.
+		VERTEX += (vec3(shift,0.,0.)*model)/(extent*extent);
+	}
 }
 
 float fleck(vec2 p) {

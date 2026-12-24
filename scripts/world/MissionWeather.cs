@@ -32,6 +32,7 @@ internal sealed class MissionWeather
     private float _lastTime;
     public float WindTravel { get; private set; }
     internal bool SteadyLights => _settings.ReducedMotion || _settings.ReducedFlash;
+    internal bool ReducedMotion => _settings.ReducedMotion;
 
     public MissionWeather(Node3D view,int seed)
     {

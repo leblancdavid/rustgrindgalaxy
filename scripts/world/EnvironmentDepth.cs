@@ -42,7 +42,7 @@ public sealed partial class PlaceholderModels
             var accent = baseColor.Lerp(new Color(region.Accent),.36f);
             var rng = new Random(unchecked(_landscapeSeed ^ index*104729));
             float start = index*MissionRoute.Width;
-            var ridge = new Scenery();
+            var ridge = new Scenery(_foliage);
             // Stepped silhouettes hide the roots of each grove, including during jumps.
             const float width = MissionRoute.Width*RidgeSpeed/9;
             for (int i=0;i<9;i++)
@@ -62,7 +62,7 @@ public sealed partial class PlaceholderModels
                     };
                     float height = feature ? rng.Next(88,159) : rng.Next(36,95);
                     var origin = p+new Vector3((j-(count-1)*.5f)*38+rng.Next(-8,9),-3,-j*11);
-                    ridge.Draw(form,origin,height*.01f,baseColor.Lerp(sky,.14f*j),accent.Lerp(sky,.33f));
+                    Landmark(_ridge,ridge,form,origin,height*.01f,baseColor.Lerp(sky,.14f*j),accent.Lerp(sky,.33f));
                 }
                 ridge.Draw(pack.Edge,p+new Vector3(28,-6,10),.35f,baseColor,stone);
             }
@@ -75,7 +75,7 @@ public sealed partial class PlaceholderModels
             high.Attach(_overhead,_box,"Span");
 
             // The nearest silhouettes skim the lower screen edge, below the playable lane.
-            var front = new Scenery();
+            var front = new Scenery(_foliage);
             var dark = sky.Darkened(.62f);
             for (float x=70;x<MissionRoute.Width*FringeSpeed-65;x+=rng.Next(158,367))
             {
@@ -83,7 +83,7 @@ public sealed partial class PlaceholderModels
                 front.Part(p+Vector3.Down*19,new(149,46,32),dark);
                 front.Draw(pack.Scatter,p+Vector3.Left*37,.81f,dark,baseColor);
                 front.Draw(pack.Edge,p+Vector3.Right*43,rng.Next(72,128)*.01f,dark,baseColor);
-                if (rng.Next(3)==0) front.Draw(Signature(zone),p,.95f,dark,baseColor);
+                if (rng.Next(3)==0) Landmark(_foreground,front,Signature(zone),p,.95f,dark,baseColor);
             }
             front.Attach(_foreground,_box,"Fringe");
         }

@@ -135,6 +135,16 @@ Units are mission pixels. The camera looks down 13°; positive Z is toward the v
 
 Atmosphere: 42 small motes wrap behind actors. Snow falls, desert grit blows sideways, underwater particles rise, jungle/hill flecks drift down and other zones have slow rising dust.
 
+### Moving landmarks and vegetation
+
+![Two frames of an industrial hoist, station docking ring and hill turbine, followed by a reef current comparison](art/LandmarkMotion.jpg)
+
+`LandmarkMotion.cs` mounts each moving assembly on the same layer as its stationary support. Hill turbines respond to wind speed, cargo swings from the crane trolley and station rings turn around fixed hubs. The running lights share the skyline material. Foreground silhouettes have no running lights. Only assemblies within 850 mission pixels of the horizontal camera focus update their rotation.
+
+`Enamel.gdshader` bends grass, ferns, palms, kelp and trees from the root using per-instance data in their scenery batches. Kelp follows a slow current. Other plants respond to weather, with less movement in tree trunks. Reduced Motion freezes machinery and disables plant bending. All of these props are collision-free.
+
+The first three comparisons use close-up cameras in `EnvironmentSmoke.gd`. The reef panels use the same paused frame with the current disabled and enabled. Run the windowed test at 16:9 with `--fixed-fps 60`, then `python tools/EnvironmentGallery.py`.
+
 ### Planet lighting
 
 ![Crew deck planet in normal and test lighting, a cratered moon and a gas giant](art/Planets.jpg)

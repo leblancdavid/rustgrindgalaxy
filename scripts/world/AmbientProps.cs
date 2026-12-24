@@ -95,7 +95,7 @@ public sealed partial class PlaceholderModels
         var region = MissionRoute.Regions[(int)tile.Zone];
         var body = new Color(region.Ground).Lerp(Ink,.38f);
         var trim = body.Lerp(new Color(region.Accent),.43f);
-        var batch = new Scenery();
+        var batch = new Scenery(_foliage);
         // Keep tall silhouettes narrow. Wider clusters only brush the board.
         var (tall, low) = tile.Zone switch
         {

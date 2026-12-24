@@ -28,6 +28,7 @@ public sealed partial class PlaceholderModels
     };
 
     private Node3D _middle;
+    private readonly ShaderMaterial _foliage = (ShaderMaterial)GD.Load<ShaderMaterial>("res://scripts/world/Scenery.tres").Duplicate();
     private readonly MultiMesh _motes = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
     private int _landscapeSeed;
     private Color _wash;
@@ -59,7 +60,7 @@ public sealed partial class PlaceholderModels
             var region = MissionRoute.Regions[(int)zone];
             var haze = new Color(region.Sky).Lerp(_wash, .08f);
             BuildVista(_middle,new(x,-152,-182),zone,haze,new Color(region.Ground),new Color(region.Accent));
-            var batch = new Scenery();
+            var batch = new Scenery(_foliage);
             batch.Draw(rng.Next(3) == 0 ? pack.Near : pack.Landmark,
                 new(x, -260, -150), rng.Next(160, 312) / 100f,
                 haze.Lerp(new Color(region.Ground), .36f), haze.Lerp(new Color(region.Accent), .24f));
@@ -78,6 +79,7 @@ public sealed partial class PlaceholderModels
         UpdateAmbientProps(focus,time,weather);
         _middle.Position = new(focus.X * .44f, focus.Y, 0);
         MoveDepthLayers(focus, time, zone);
+        MoveLandmarks(focus,time,weather.Wind);
         _finishes.TryGetValue("grate",out var deck);
         _lighting.UpdateFixtures(focus,time,weather,deck);
         if (deck != null && weather.Rain > .001f)
@@ -114,7 +116,7 @@ public sealed partial class PlaceholderModels
         var trim = new Color(region.Accent);
         var shade = body.Darkened(.48f);
         var rng = new System.Random(TileSeed(tile));
-        var batch = new Scenery();
+        var batch = new Scenery(_foliage);
         bool stairs = false;
         Vector3 Anchor(float x, float z) => new(tile.Position.X+x, -tile.Position.Y-tile.GetGroundYAt(x), z);
 
@@ -141,7 +143,7 @@ public sealed partial class PlaceholderModels
                 rng.Next(14,31)*.01f, body, body.Lerp(trim,.36f));
             if (tile.CrossingHint.Length > 0 || tile.Event != RideEvent.None || tile.Transition) continue;
             if (rng.Next(3) == 0)
-                batch.Draw(rng.Next(3) == 0 ? Signature(tile.Zone) : pack.Near,
+                Landmark(view,batch,rng.Next(3) == 0 ? Signature(tile.Zone) : pack.Near,
                     Anchor(x,-76)+Vector3.Down*25, rng.Next(72,151)*.01f, shade, body);
             if (tile.NaturalGround) continue;
             if (rng.Next(3) == 0)
@@ -427,27 +429,33 @@ public sealed partial class PlaceholderModels
     // Batch static, non-interactive pieces locally so offscreen tiles can be culled.
     private sealed class Scenery
     {
-        private readonly List<(Transform3D Pose, Color Color)> _pieces = new();
+        private readonly List<(Transform3D Pose, Color Color, Color Bend)> _pieces = new();
+        private readonly ShaderMaterial _foliage;
+        private bool _flexible;
+
+        public Scenery(ShaderMaterial foliage = null) => _foliage = foliage;
         public void Lamp(Vector3 center, float width, float height, Color tint, float angle = 0)
             => Part(center,new(width+10,height+10,1),tint,angle);
-        public void Part(Vector3 center, Vector3 size, Color color, float angle = 0)
+        public void Part(Vector3 center, Vector3 size, Color color, float angle = 0, Color bend = default)
         {
             var basis = new Basis(Vector3.Back, angle) * Basis.FromScale(size);
-            _pieces.Add((new Transform3D(basis, center), color));
+            _pieces.Add((new Transform3D(basis, center), color, bend));
         }
 
         public MultiMeshInstance3D Attach(Node3D parent, Mesh mesh, string name = "Landmark")
         {
             if (_pieces.Count == 0) return null;
             var batch = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-                UseColors = true, Mesh = mesh, InstanceCount = _pieces.Count };
+                UseColors = true, UseCustomData = _flexible, Mesh = mesh, InstanceCount = _pieces.Count };
             for (int i = 0; i < _pieces.Count; i++)
             {
                 batch.SetInstanceTransform(i, _pieces[i].Pose);
                 batch.SetInstanceColor(i, _pieces[i].Color);
+                if (_flexible) batch.SetInstanceCustomData(i,_pieces[i].Bend);
             }
             var instance = new MultiMeshInstance3D { Name = name, Multimesh = batch,
-                MaterialOverride = GD.Load<ShaderMaterial>("res://scripts/world/Scenery.tres"),
+                MaterialOverride = _flexible ? _foliage : GD.Load<ShaderMaterial>("res://scripts/world/Scenery.tres"),
+                ExtraCullMargin = _flexible ? 32 : 0,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
             parent.AddChild(instance);
             return instance;
@@ -458,15 +466,27 @@ public sealed partial class PlaceholderModels
         {
             var shade = body.Darkened(.32f);
             var frame = slope == 0 ? Basis.Identity : new Basis(Vector3.Back,slope);
+            float flex = form switch {
+                Form.Grass or Form.Fern => .14f, Form.Palm => .08f, Form.Kelp => -.16f,
+                Form.Pine or Form.Fir or Form.Broadleaf => .035f, _ => 0
+            };
+            bool plant = flex!=0 && _foliage!=null;
+            _flexible |= plant;
+            float phase = Mathf.PosMod(p.X*.014f,Mathf.Tau);
             void B(float x, float y, float w, float h, Color color, float tilt = 0, float z = 0, float depth = 20)
-                => Part(p + frame*new Vector3(x,y,z)*scale, new Vector3(w,h,depth)*scale, color, tilt+slope);
+            {
+                var offset = frame*new Vector3(x,y,z)*scale;
+                // Height above root, nominal height, shared wave phase, flexibility.
+                Color bend = plant ? new(offset.Y,100*scale,phase,flex) : default;
+                Part(p+offset,new Vector3(w,h,depth)*scale,color,tilt+slope,bend);
+            }
             switch (form)
             {
                 case Form.Derrick:
                     B(0,44,7,88,body); B(19,84,104,5,body); B(-19,76,24,11,shade);
                     B(17,93,44,2,body,-.42f); B(0,93,4,22,body);
-                    B(56,67,1.5f,32,shade); B(56,46,24,12,accent);
-                    for (int i=-1;i<=1;i++) B(56+6*i,46,3,12,shade,-.3f,11,2);
+                    B(56,81,12,8,shade,0,0,12);
+                    B(56,81,6,5,accent,0,7,2);
                     B(-13,83,13,9,accent,0,12,4);
                     for (int i=0;i<5;i++) B(0,10+i*15,18,3,shade,.65f);
                     for (int i=0;i<8;i++) B(-26+i*12,90,2,13,body,i%2==0 ? .85f : -.85f,2,4);
@@ -474,13 +494,10 @@ public sealed partial class PlaceholderModels
                     break;
                 case Form.Dock:
                     B(0,26,15,52,shade);
-                    for (int i=0;i<8;i++)
-                    {
-                        float a = i*Mathf.Tau/8;
-                        B(31*Mathf.Cos(a),65+31*Mathf.Sin(a),28,6,body,a+Mathf.Pi/2);
-                        if (i%2==1) B(31*Mathf.Cos(a),65+31*Mathf.Sin(a),10,10,accent,a,11,4);
-                    }
-                    B(0,65,71,3,accent); B(0,65,9,18,body);
+                    B(0,57,10,25,body);
+                    B(0,65,16,16,shade,.785f,0,14);
+                    B(0,65,10,10,accent,.785f,17,4);
+                    B(0,65,5,5,shade,.785f,20,3);
                     break;
                 case Form.Palm:
                     B(-4,38,8,82,shade,.14f);
@@ -497,13 +514,9 @@ public sealed partial class PlaceholderModels
                     break;
                 case Form.Windmill:
                     B(0,33,8,66,body);
-                    for (int i=0;i<3;i++)
-                    {
-                        float a = i*Mathf.Tau/3+.4f;
-                        B(-19*Mathf.Sin(a),66+19*Mathf.Cos(a),5,38,accent,a,12,4);
-                    }
-                    B(0,66,9,9,shade,.4f,15,6);
-                    B(0,66,5,5,accent,.4f,19,3);
+                    B(0,66,16,11,shade,0,0,20);
+                    B(0,66,10,10,shade,.4f,17,6);
+                    B(0,66,5,5,accent,.4f,21,3);
                     B(0,12,16,24,shade); B(0,22,19,3,accent,0,0,23);
                     break;
                 case Form.Hoodoo:
@@ -594,7 +607,16 @@ public sealed partial class PlaceholderModels
                         float a = form == Form.Kelp ? .08f : form == Form.Fern ? .55f : .27f;
                         float w = form switch { Form.Grass => 5, Form.Shards => 19, Form.Kelp => 10, _ => 13 };
                         float x = i*9 + Mathf.Sin(i*a)*h/2;
-                        B(x,Mathf.Cos(i*a)*h/2,w,h,i%2 == 0 ? body : accent,-i*a,i*2,9);
+                        // More joints on long stems keep the leaf bases on the
+                        // same curve as the stalk when the current changes.
+                        int sections = (form is Form.Kelp or Form.Fern) && scale>.4f ? 4 : 1;
+                        for (int segment=0;segment<sections;segment++)
+                        {
+                            float t = h*(segment+.5f)/sections;
+                            float stemWidth = w*(1-.32f*segment/sections);
+                            B(i*9+Mathf.Sin(i*a)*t,Mathf.Cos(i*a)*t,stemWidth,
+                                sections==1 ? h : h/sections+2,i%2==0 ? body : accent,-i*a,i*2,9);
+                        }
                         if (form == Form.Shards) B(x*2-i*9,Mathf.Cos(i*a)*h,13,13,accent,.78f-i*a,i*2,9);
                         if (form is Form.Fern or Form.Kelp)
                             for (int j=0;j<3;j++)

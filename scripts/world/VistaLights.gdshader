@@ -9,7 +9,9 @@ varying vec3 tint;
 
 void vertex() {
     // The outer five pixels of each side are reserved for scattered light.
-    half_size = .5*vec2(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz));
+    // Lamp quads have unit depth, so Z carries just the mount's uniform scale.
+    half_size = .5*vec2(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz))
+                / length(MODEL_MATRIX[2].xyz);
     phase = float(INSTANCE_ID)*2.39996;
     tint = pow(COLOR.rgb,vec3(2.2));
 }

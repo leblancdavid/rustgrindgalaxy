@@ -23,6 +23,24 @@ for i, name in enumerate(zones):
             sheet.paste(scene.resize((486, 198), Image.Resampling.LANCZOS), (162 + j * 496, y))
 sheet.save(output, quality=91)
 
+if (source / "smoke-kelp-current.png").exists():
+    motion = Image.new("RGB", (1368, 1980), "#111b2b")
+    draw = ImageDraw.Draw(motion)
+    for row, (name, title) in enumerate([
+        ("Hoist", "INDUSTRIAL  /  CARGO HOIST"),
+        ("DockRing", "STATION  /  DOCKING RING"),
+        ("Turbine", "HILLS  /  WIND TURBINE"),
+        ("kelp", "REEF  /  STILL AND WITH CURRENT"),
+    ]):
+        y = row * 495
+        draw.text((10, y+7), title, font=font, fill="#ffc572")
+        for col, state in enumerate(("still","current") if name == "kelp" else ("rest","move")):
+            with Image.open(source / f"smoke-{name}-{state}.png") as image:
+                frame = image.resize((1920,1080), Image.Resampling.LANCZOS)
+                crop = (711,300,1391,746) if name == "kelp" else (190,32,1730,1042)
+                motion.paste(frame.crop(crop).resize((680,446),Image.Resampling.LANCZOS), (688*col,y+40))
+    motion.save(output.with_name("LandmarkMotion.jpg"),quality=96)
+
 if (source / "smoke-fixture-Lantern.png").exists():
     fixtures = Image.new("RGB", (1452, 1200), "#111b2b")
     draw = ImageDraw.Draw(fixtures)
