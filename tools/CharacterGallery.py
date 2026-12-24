@@ -19,6 +19,25 @@ def label(sheet, x, y, text):
     ImageDraw.Draw(sheet).text((x, y), text, fill="#e0e9ef", font=font, anchor="mm")
 
 
+def ship_gallery():
+    sheet = Image.new("RGB", (1488, 916), "#111b2b")
+    for i, (name, center, caption) in enumerate([
+        ("deck", 216, "Refinery vessels"),
+        ("deck", 588, "Augment workbench"),
+        ("bridge-chart", 960, "Navigation globe"),
+        ("ship-upgraded", 1332, "Hull and ollie: level 1"),
+        ("deck", 1704, "Docked"),
+        ("ship-away", 1704, "On expedition"),
+        ("ship-returned", 1704, "Cargo ready"),
+        ("ship-upgraded", 1704, "Mining ship: level 1"),
+    ]):
+        x, y = (i%4)*372, (i//4)*298
+        sheet.paste(shot(name).crop((center-183, 554, center+183, 800)), (x+3, y))
+        label(sheet, x+186, y+269, caption)
+    sheet.paste(shot("deck").crop((0, 479, 1920, 892)).resize((1488, 320), Image.Resampling.LANCZOS), (0, 596))
+    sheet.save(output / "CrewDeck.jpg", quality=96)
+
+
 def ghost_gallery():
     sheet = Image.new("RGB", (1200, 975), "#111b2b")
     for name, rect, x, caption in [
@@ -135,6 +154,8 @@ def combat_gallery():
 
 
 if __name__ == "__main__":
+    if (source / "smoke-ship-upgraded.png").exists():
+        ship_gallery()
     if (source / "smoke-ghost-flip.png").exists():
         ghost_gallery()
     if (source / "smoke-gate-ready.png").exists():

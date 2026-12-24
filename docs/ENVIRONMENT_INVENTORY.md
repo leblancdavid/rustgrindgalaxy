@@ -10,6 +10,18 @@ Use `MissionView3D.Point`'s mapping `(x, y) → (x, -y, z)` when matching meshes
 
 ![3D rider, energy board, biome lighting and crew deck](art/RidePreview.jpg)
 
+### Crew deck equipment
+
+![Five station displays, hangar expedition states and the active bridge](art/CrewDeck.jpg)
+
+`ShipDeck.Equipment.cs` builds the five displays. The Foundry vessels cycle independently. A rotating gear sits between the Augments tools. `StarChart.gdshader` draws the Bridge globe beneath its orbital marker. These three displays are decorative. The Systems scanner passes over a power core with two five-step meters: hull on the left, ollie on the right.
+
+The Hangar shows the mining ship while docked, three directional arrows during an expedition and cargo crates on return. The crates signal availability; the Hangar menu gives the exact yield. Collecting clears the crates. Ship size follows mining ship level. Reduced Motion freezes the equipment while the meters and expedition status continue to update.
+
+Run `ShipSmoke.gd` windowed at 16:9 with `--fixed-fps 60` and `-- --mission-smoke`, then `python -B -c "from tools.CharacterGallery import ship_gallery; ship_gallery()"` to refresh the gallery.
+
+### Rider and track visuals
+
 `RiderModel.cs` follows the controller's body and board transforms. The helmet, antenna, shoulders and elbows move independently. `EnergyBoard.gdshader` runs on a curved mesh whose cross-sections taper toward both ends. The translucent field keeps a brighter rim and moving filaments anchored in local coordinates through flips. The hover rings and cyan light follow the board and nozzle.
 
 `VistaModels.cs` batches the middle-distance scenery by mesh shape. `SurfaceArt.gdshader` projects grayscale material textures onto the deck and foundation faces in world coordinates. `RailCap.gdshader` uses local distance so the highlights follow the rails through inclines. The moving glints, projected light cones and board light have no collision geometry.

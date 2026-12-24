@@ -164,35 +164,7 @@ public partial class ShipDeck : Node2D
         _lights[i] = Box(x,-280,43,96,4,5,tint);
         _scene.AddChild(new Label3D { Text = Names[i].ToUpperInvariant(), PixelSize = .18f,
             FontSize = 64, Position = new(x,-202,-16), Modulate = new Color(tint), OutlineSize = 16 });
-        var machine = _machines[i] = new Node3D { Position = i == 2 ? new(x+20,-231,-13) : new(x,-236,-13) };
-        _scene.AddChild(machine);
-        void Piece(float a,float b,float w,float h,string c) =>
-            _models.Hull(machine,new(a,b,0),new(w,h,6),new Color(c));
-        switch ((Station)i)
-        {
-            case Station.Mining:
-                for (int n = -1; n <= 1; n++) Piece(n*19,0,10,22+n*5,tint);
-                break;
-            case Station.Workshop:
-                for (int n = 0; n < 4; n++)
-                    _models.Box(machine,Vector3.Zero,new(32,6,6),new Color(tint),n*Mathf.Pi/4);
-                _models.Box(machine,new(0,0,4),new(10,10,4),new Color("314059"));
-                break;
-            case Station.Bridge:
-                machine.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 11, Height = 22 },
-                    MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(tint) } });
-                Piece(0,0,42,2,tint);
-                break;
-            case Station.Upgrades:
-                Piece(0,0,10,32,tint);
-                Piece(0,0,32,10,tint);
-                break;
-            case Station.Hangar:
-                Piece(0,0,46,9,tint);
-                Piece(0,8,22,7,"91aabb");
-                Piece(-22,0,7,17,"d06843");
-                break;
-        }
+        BuildEquipment((Station)i,x,new Color(tint));
     }
 
     public void Resume()
@@ -202,9 +174,16 @@ public partial class ShipDeck : Node2D
         for (int i=0;i<_badges.Length;i++) _badges[i].Visible = d.Medals.Contains(Campaign.Guardians[i]);
         _player.ConfigureRider(_state.Loadout(), d);
         _machines[4].Visible = d.ExpeditionDestination.Length == 0 || _state.ExpeditionReady;
+        _cargo.Visible = _state.ExpeditionReady;
+        _away.Visible = !_machines[4].Visible;
         _machines[4].Scale = Vector3.One * (1 + d.MiningShipLevel * .08f);
         _machines[1].Scale = Vector3.One * (d.WorkshopUnlocked ? 1 : .68f);
         _machines[3].Scale = Vector3.One * (.75f + (d.HullLevel + d.OllieLevel)*.04f);
+        for (int i=0;i<GameState.MaxLevel;i++)
+        {
+            _meters[0,i].Visible = i<d.HullLevel;
+            _meters[1,i].Visible = i<d.OllieLevel;
+        }
         _title = d.CampaignVersion > 0 ? Campaign.Title(d) : "CREW DECK";
         _stock = $"{d.Scrap} scrap   ·   {_state.GetTotalRecoveredMinerals()} minerals";
         _scene.Show();
@@ -223,10 +202,7 @@ public partial class ShipDeck : Node2D
     public override void _Process(double delta)
     {
         _time += (float)delta;
-        _machines[0].Scale = new(1,.86f+.14f*Mathf.Sin(_time*3),1);
-        _machines[1].Rotation = new(0,0,_time*.5f);
-        _machines[2].Rotation = new(0,_time,.35f);
-        _machines[4].Rotation = new(0,.6f*Mathf.Sin(_time),0);
+        AnimateEquipment((float)delta);
         _rider.Update(_player,_time);
         _balance.Visible = _player.IsGrinding;
         _balance.Position = new(_player.Position.X,56-_player.Position.Y,18);
