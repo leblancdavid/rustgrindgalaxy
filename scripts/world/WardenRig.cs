@@ -1,7 +1,7 @@
 using Godot;
 
 // Decorative movement follows the existing attack timers, including interruptions.
-internal partial class WardenRig : Node3D
+internal partial class WardenRig : OrdnanceRig
 {
     private readonly Node3D[] _arms = { new(), new() };
     private float _open, _press;

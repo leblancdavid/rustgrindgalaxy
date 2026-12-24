@@ -46,6 +46,12 @@ The gallery also saves three poses at 80 units per second with a fixed target. T
 
 ### Combat at ride distance
 
+![Bomb Bot fuse stages and combat drone before firing](art/EnemyWarnings.jpg)
+
+`OrdnanceRig` rolls the Bomb Bot tread with horizontal velocity. Its five lamps extinguish from gold to red as the fuse runs down. The blast radius stays visible throughout the chase while the fuse is active. Drone weapon pods extend on the burst warning and retract when it clears. The visor on each biome mob tracks its aim. Reduced Motion stops tread rotation and limits pod travel; Reduced Flash suppresses the rise in optic brightness. Warning rings and fuse indicators stay visible with either setting.
+
+`MissionSmoke.gd` uses a shortened 0.4 second fuse and a paused close-up camera for the comparison. It checks wheel motion, the countdown, pod deployment and the projectile burst. Normal missions use the enemy's configured timers.
+
 `BattleWear.gdshaderinc` darkens cuts in painted panels and exposes glowing metal at low health. `PlaceholderModels.Worn` caches six damage levels per finish. Keep the original material available for undamaged actors and shared scenery. The red optic and warning rings stay clear of the wear effect.
 
 `ProjectileModel` reads the configured projectile on its first render tick. The red center follows the collision box, and the wake follows the direction of travel through a turn or reversal. Mortars have steel bands, recall blades spin, seekers have swept fins and helix pairs leave forked tails. `BreakupModel` copies up to six panels when an enemy explodes. The panels have no collision and fade over 0.55 seconds. Reduced Motion shortens their travel and limits enemy debris to two panels. Reduced Flash dims the blast and sparks.
@@ -207,6 +213,10 @@ The left column keeps the emissive lenses visible while disabling their light on
 | Crystal | Cluster in caves and on mountains | 127 | 5.8 |
 | Bloom | Bioluminescent stalks in jungle and underwater | 132 | 6.2 |
 | Lantern | Enclosed stone lamp in ruins and desert | 135 | 6.7 |
+
+![Work lamp, beacon, deck strip, luminous bloom, lantern and crystal cluster](art/Fixtures.jpg)
+
+`LightProps.cs` batches cooling fins, braces, cable clips, protective cages and socket caps with the deck. Blooms use clusters of rounded petals and crystals have pointed facets. `LuminousGlass.gdshader` gives curved lenses a bright center and a darker edge. The comparison uses a test camera that looks past foreground obstacles. Run `EnvironmentSmoke.gd` windowed followed by `python tools/EnvironmentGallery.py` to refresh it.
 
 The generator tries four seeded locations per 1,280 px tile and skips gaps and steep grades. Eight reusable `OmniLight3D` nodes light nearby surfaces, fading out 500–680 px horizontally from camera focus. Only the sun casts shadows, so local light can pass through thin structures. Lenses share emissive materials and a mild glow pass. The ship screen keeps its own lighting.
 

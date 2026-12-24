@@ -64,6 +64,40 @@ func open_bridge():
 	await tap(KEY_E)
 	assert(current_scene.get_node("Panel").visible)
 
+func inspect_actor(actor, label, size := 62.0, offset := Vector3.ZERO):
+	if DisplayServer.get_name() == "headless": return
+	var main = root.get_camera_3d()
+	var lens = Camera3D.new()
+	lens.projection = Camera3D.PROJECTION_ORTHOGONAL
+	lens.size = size
+	lens.rotation = main.rotation
+	var isolated = []
+	# Look behind the rail and rider plane for the fixture detail sheet.
+	if actor.has_meta("fixture"):
+		lens.rotation = Vector3.ZERO
+		lens.near = 486 if label == "fixture-Lantern" else 492
+	else:
+		# Keep player effects out of the fuse close-ups without changing their timing.
+		lens.cull_mask = 1 << 19
+		var subjects = actor.find_children("*","MeshInstance3D",true,false)
+		subjects.append_array(current_scene.find_children("*","Light3D",true,false))
+		for part in subjects:
+			if not part.get_layer_mask_value(20):
+				part.set_layer_mask_value(20,true)
+				isolated.append(part)
+	lens.position = actor.global_position + offset + lens.basis.z*500
+	current_scene.add_child(lens)
+	lens.current = true
+	paused = true
+	var layers = current_scene.find_children("*","CanvasLayer",true,false).filter(func(n): return n.visible)
+	for layer in layers: layer.visible = false
+	await capture(label)
+	for part in isolated: part.set_layer_mask_value(20,false)
+	for layer in layers: layer.visible = true
+	paused = false
+	main.current = true
+	lens.queue_free()
+
 func run():
 	change_scene_to_file("res://scenes/game/MissionTerminal.tscn")
 	await scene_changed
@@ -176,10 +210,27 @@ func run():
 	var drone = level.get_node("SpawnedActors/CombatDrone")
 	drone.position = player.position + Vector2(180, -70)
 	var bomb = level.get_node("SpawnedActors/BombBot")
-	bomb.SelfDestructTimer = 0.65
+	bomb.SelfDestructTimer = 0.4
 	bomb.position = player.position + Vector2(90, 0)
-	await frames(20)
+	await frames(6)
+	var view = root.get_camera_3d().get_parent()
+	var roller = view.get_node("Roller")
+	var gunner = view.get_node("Gunner")
+	var tread = roller.get_node("Tread")
+	var fuse = roller.get_node("Fuse").get_children()
+	var spin = tread.rotation.z
+	var lit = fuse.filter(func(n): return n.visible).size()
+	await inspect_actor(roller,"fuse-start")
+	await frames(8)
+	await inspect_actor(roller,"fuse-middle")
+	await frames(6)
 	assert(drone.BurstWarning and bomb.FuseRemaining > 0)
+	assert(tread.rotation.z != spin)
+	assert(fuse.filter(func(n): return n.visible).size() < lit)
+	assert(gunner.get_node("Port").position.y < -7)
+	assert(fuse[0].visible and not fuse[2].visible)
+	await inspect_actor(gunner,"gunner")
+	await inspect_actor(roller,"fuse-end")
 	await capture("warnings")
 	await frames(32)
 	assert(not is_instance_valid(bomb))

@@ -36,6 +36,15 @@ func run():
 		if not planet.has_node("Rings"):
 			assert(planet.material_override.get_shader_parameter("craters").size() == 16)
 	var energies = []
+	var sites = {}
+	for glass in rig.get_parent().get_children():
+		if not glass.has_meta("fixture"): continue
+		var kind = glass.get_meta("fixture")
+		assert(glass.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		if not sites.has(kind): sites[kind] = glass
+	assert(sites.size() == 6)
+	assert(current_scene.find_child("CrystalTips",true,false).multimesh.instance_count >= 3)
+	assert(current_scene.find_child("BloomPetals",true,false).multimesh.instance_count >= 21)
 	var traffic = current_scene.find_child("LocalTraffic",true,false)
 	var vista = current_scene.find_child("MiddleDistance",true,false).find_child("VistaLights",true,false)
 	var shuttles = {0:"CargoTug",1:"StationFerry",9:"CitySkimmer"}
@@ -93,6 +102,19 @@ func run():
 					await frames(18)
 					await capture("vapor-%02d" % frame)
 	assert(energies[4] > energies[7]) # Desert versus caves on the same planet.
+	if DisplayServer.get_name() != "headless":
+		var framing = {
+			"Streetlamp":[148,Vector3(-12,-35,0)], "Beacon":[64,Vector3.DOWN*4],
+			"DeckStrip":[60,Vector3.ZERO], "Crystal":[84,Vector3(9,6,0)],
+			"Bloom":[110,Vector3(12,5,0)], "Lantern":[96,Vector3.DOWN*9]
+		}
+		for kind in sites:
+			var lamp = sites[kind]
+			rider.ResetTransientState()
+			rider.position = Vector2(lamp.position.x-112,-lamp.position.y-25)
+			rider.velocity = Vector2.ZERO
+			await frames(12)
+			await inspect_actor(lamp,"fixture-"+kind,framing[kind][0],framing[kind][1])
 	for direction in ["StairDescent","StairAscent"]:
 		var index = current_scene.find_child(direction,true,false).get_meta("tile_index")
 		var tile = tiles[index]

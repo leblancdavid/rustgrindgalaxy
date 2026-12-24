@@ -172,7 +172,12 @@ public sealed partial class PlaceholderModels
             Halo(salvage.Intact,loot.Type == LootType.MineralPatch ? loot.OreColor(0) : Gold,80,66,3);
             return salvage;
         }
-        var root = source is CombatDroneEnemy { IsWarden:true } ? new WardenRig() : new Node3D();
+        if (source is BombBot) return Bomb();
+        Node3D root = source switch {
+            CombatDroneEnemy { IsWarden:true } => new WardenRig(),
+            CombatDroneEnemy => new OrdnanceRig { Name = "Gunner" },
+            _ => new Node3D()
+        };
         switch (source)
         {
             case BiomeMob mob:
@@ -197,7 +202,9 @@ public sealed partial class PlaceholderModels
                 Hull(root, default, new(24, 14, 14), new("b47b35"));
                 FitDrone(root,source is CombatDroneEnemy { IsGuardian: true });
                 Hull(root, new(0, 0, 8), new(18, 8, 4), Ink);
-                Hull(root,new(2,0,10),new(9,3,2),Red).MaterialOverride = _lighting.Lens(Red);
+                var gunner = (OrdnanceRig)root;
+                gunner.Eye = Hull(root,new(2,0,11),new(10,3.6f,2),Red);
+                gunner.Eye.MaterialOverride = _optic;
                 if (source is CombatDroneEnemy { IsGuardian: true } guardian)
                 {
                     if (guardian.IsWarden)
@@ -222,7 +229,6 @@ public sealed partial class PlaceholderModels
                                     Box(ram,new(side*25+i*5,-17,15),new(2,7,1),Ink,-.35f);
                             }
                     }
-                    Hull(root, new(0, 0, 12), new(10, 4, 3), Red);
                     for (int side = -1; side <= 1; side += 2)
                     {
                         Hull(root, new(side*19, 9, 0), new(6, 20, 12), guardian.IsWarden ? new Color("8e372e") : Cyan, side * -.55f);
@@ -233,25 +239,16 @@ public sealed partial class PlaceholderModels
                 {
                     Hull(root, new(side * 15, 1, 0), new(8, 19, 12), Steel, side * 0.5f);
                     Hull(root,new(side*15,2,6),new(5,9,3),Ink,side*.5f);
-                    Box(root, new(side * 13, -8, 7), new(6, 5, 5), Red);
+                    var pod = new Node3D { Name = side<0 ? "Port" : "Starboard" };
+                    root.AddChild(pod);
+                    gunner.Pods[side<0 ? 0 : 1] = pod;
+                    Hull(pod,new(0,6,-1),new(4,10,5),ArmorDetails.Alloy);
+                    Hull(pod,new(0,5,0),new(6,2,6),Steel);
+                    Hull(pod,default,new(8,9,8),Ink);
+                    Hull(pod,new(0,-2,4),new(7,5,3),ArmorDetails.Iron);
+                    Strip(pod,new(0,-2,6),new(4,2,1),Red);
+                    Hull(pod,new(0,1,5),new(7,1.4f,2),ArmorDetails.Brass);
                 }
-                break;
-            case BombBot:
-                Hull(root, default, new(23, 23, 18), Ink, 0.35f);
-                Hull(root, default, new(18, 18, 20), new("b7312c"));
-                using (var fuse = new ArmorDetails())
-                {
-                    fuse.Bar(ArmorDetails.Carbon,11,new(-7,5),new(7,5),2);
-                    fuse.Bar(ArmorDetails.Brass,11,new(-4,9),new(4,9),2);
-                    for (int s=-1;s<=1;s+=2) fuse.Hinge(new(s*8,1),11,2.4f);
-                    Fit(root,fuse.Bake());
-                }
-                Box(root, new(0, 0, 11), new(12, 5, 3), Ink);
-                Box(root, new(2, 0, 13), new(6, 2, 1), Gold);
-                Box(root, new(0, 13, 0), new(5, 8, 5), Gold);
-                for (int j=-1;j<=1;j++)
-                    Box(root,new(j*4,-6,10),new(2,4,1),Ink,-.42f);
-                Hull(root,new(0,17,0),new(4,4,4),Red).MaterialOverride = _lighting.Lens(Red);
                 break;
             case EnemyBase:
                 var bot = Robot();

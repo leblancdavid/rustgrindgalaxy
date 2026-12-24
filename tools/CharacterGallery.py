@@ -92,6 +92,16 @@ def riding_gallery():
 
 
 def combat_gallery():
+    if (source / "smoke-fuse-end.png").exists():
+        sheet = Image.new("RGB", (1536, 462), "#111b2b")
+        for i, (name, caption) in enumerate([
+            ("fuse-start", "Fuse armed"), ("fuse-middle", "Closing in"),
+            ("fuse-end", "Final warning"), ("gunner", "Burst warning")
+        ]):
+            frame = shot(name).crop((493, 36, 1427, 1044))
+            sheet.paste(frame.resize((378, 408), Image.Resampling.LANCZOS), (384*i+3, 0))
+            label(sheet, 384*i+192, 433, caption)
+        sheet.save(output / "EnemyWarnings.jpg", quality=96)
     if (source / "smoke-combat-lit.png").exists():
         lighting = Image.new("RGB", (1128, 354), "#111b2b")
         for i, (name, caption) in enumerate([

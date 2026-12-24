@@ -394,15 +394,18 @@ public partial class MissionView3D : Node3D
                         if (mark.Visible) ((StandardMaterial3D)mark.MaterialOverride).AlbedoColor = status;
                     }
                     if (enemy is BombBot bomb)
-                        _warnings[bomb].Visible = bomb.FuseRemaining >= 0 &&
-                            (bomb.FuseRemaining < 1 || Mathf.Sin(_time * 12) > -0.5f);
+                    {
+                        _warnings[bomb].Visible = bomb.FuseRemaining >= 0;
+                        ((OrdnanceRig)model).Roll(bomb,(float)delta,_preferences);
+                    }
                     if (enemy is CombatDroneEnemy drone)
                     {
                         _warnings[drone].Visible = drone.BurstWarning;
+                        ((OrdnanceRig)model).Aim(drone,player.RiderCenter,(float)delta,_preferences);
                         if (model is WardenRig rig)
                             rig.Animate(drone,_time,(float)delta,_preferences.ReducedMotion);
                     }
-                    float facing = enemy.Velocity.X < 0 ? -1 : 1;
+                    float facing = enemy is not BombBot && enemy.Velocity.X < 0 ? -1 : 1;
                     if (model is PatrolRig patrol)
                     {
                         if (enemy is RaiderEnemy raider) facing = raider.LookDirection;
@@ -411,7 +414,8 @@ public partial class MissionView3D : Node3D
                     if (enemy is BiomeMob mob)
                     {
                         facing = mob.Facing;
-                        model.GetChild<MobShell>(0).Animate(mob,player.RiderCenter,_time,(float)delta,_preferences.ReducedMotion);
+                        model.GetChild<MobShell>(0).Animate(mob,player.RiderCenter,_time,(float)delta,
+                            _preferences.ReducedMotion,_preferences.ReducedFlash);
                         var warning = _warnings[mob];
                         warning.Visible = mob.Telegraphing;
                         if (warning.TopLevel && warning.Visible) warning.Position = Point(mob.WarningCenter, 10);

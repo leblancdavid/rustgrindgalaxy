@@ -23,6 +23,19 @@ for i, name in enumerate(zones):
             sheet.paste(scene.resize((486, 198), Image.Resampling.LANCZOS), (162 + j * 496, y))
 sheet.save(output, quality=91)
 
+if (source / "smoke-fixture-Lantern.png").exists():
+    fixtures = Image.new("RGB", (1452, 1200), "#111b2b")
+    draw = ImageDraw.Draw(fixtures)
+    for i, name in enumerate(["Streetlamp", "Beacon", "DeckStrip", "Bloom", "Lantern", "Crystal"]):
+        x, y = 486*(i%3), 600*(i//3)
+        with Image.open(source / f"smoke-fixture-{name}.png") as image:
+            frame = image.resize((1920, 1080), Image.Resampling.LANCZOS)
+            tile = frame.crop((490, 0, 1430, 1080))
+            fixtures.paste(tile.resize((480, 551), Image.Resampling.LANCZOS), (x, y))
+        draw.text((x+240, y+573), "Deck strip" if name == "DeckStrip" else name,
+                  anchor="mm", font=font, fill="#ffc572")
+    fixtures.save(output.with_name("Fixtures.jpg"), quality=96)
+
 # Show the underside and the front edge at a larger scale than the biome index.
 detail = Image.new("RGB", (1612, 576), "#111b2b")
 for i, sample in enumerate(["00-0", "00-2", "02-1", "07-3"]):

@@ -9,7 +9,7 @@ internal partial class MobShell : Node3D
 {
     private readonly Dictionary<MobJoint,Node3D> _joints = new();
     internal MeshInstance3D Optic { get; set; }
-    private float _stride, _spin, _lastCharge, _kick, _aim;
+    private float _stride, _spin, _lastCharge, _kick, _aim, _brightness, _lensPitch;
 
     internal Node3D Joint(MobJoint key)
     {
@@ -28,13 +28,14 @@ internal partial class MobShell : Node3D
         _joints[key].Transform = new(turn,p-turn*p+new Vector3(dx,dy,0));
     }
 
-    internal void Animate(BiomeMob mob, Vector2 target, float clock, float dt, bool reduced)
+    internal void Animate(BiomeMob mob, Vector2 target, float clock, float dt, bool reduced, bool dim=false)
     {
         float charge = mob.Charge;
         float cycle = reduced ? 0 : clock*6+mob.GetInstanceId()%29;
         float speed = Mathf.Clamp(mob.Velocity.X*mob.Facing/mob.Species.Size,-230,230);
         float motion = Mathf.Clamp(Mathf.Abs(speed)/70,0,1)*(reduced ? .4f : 1);
-        if (charge!=_lastCharge) Optic.SetInstanceShaderParameter("windup",charge);
+        float brightness = dim ? 0 : charge;
+        if (_brightness!=brightness) Optic.SetInstanceShaderParameter("windup",_brightness=brightness);
         _stride = Mathf.PosMod(_stride+speed*dt*.31f,Mathf.Tau);
         _kick *= Mathf.Exp(-18*dt);
         if (_lastCharge>.85f && !mob.Telegraphing && mob.Recoil<=0) _kick=1;
@@ -42,6 +43,7 @@ internal partial class MobShell : Node3D
         var look = mob.Telegraphing && mob.AttackPath!=Vector2.Zero ? mob.AttackPath : target-mob.GlobalPosition;
         float pitch = Mathf.Atan2(-look.Y,Mathf.Max(20,Mathf.Abs(look.X)));
         _aim = Mathf.Lerp(_aim,Mathf.Clamp(pitch,-.65f,.65f),1-Mathf.Exp(-10*dt));
+        if (Mathf.Abs(_aim-_lensPitch)>.02f) Optic.SetInstanceShaderParameter("pitch",_lensPitch=_aim);
         float bank = mob.IsFlyer ? .04f*Mathf.Sin(cycle)-.00045f*speed : 0;
         Rotation = new(0,0,bank-.065f*charge+.08f*_kick);
         Scale = Vector3.One*mob.Species.Size;
