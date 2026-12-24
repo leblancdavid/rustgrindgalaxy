@@ -7,7 +7,7 @@ public partial class CombatFeedback
         float step = Mathf.Tau / count;
         for (int i = 0; i < count; i++)
         {
-            float angle = i * step + _time * 1.8f;
+            float angle = i * step + (_settings.ReducedMotion ? 0 : _time * 1.8f);
             var p = center + Vector2.FromAngle(angle) * radius;
             for (int j = 1; j <= 5; j++)
             {

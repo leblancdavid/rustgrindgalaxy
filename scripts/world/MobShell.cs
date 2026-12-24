@@ -53,6 +53,17 @@ internal partial class MobShell : Node3D
         {
             case MobBody.Cannon or MobBody.SiegeWalker:
                 Pose(MobJoint.Barrel,new(1,7),_aim*.4f+.17f*charge+.15f*_kick,-2*_kick,-2.4f*_kick);
+                if (mob.Species.Body == MobBody.SiegeWalker)
+                {
+                    float brace = Mathf.Max(charge,_kick);
+                    float walk = Mathf.Clamp(motion*2.6f,0,1);
+                    for (int s=-1;s<=1;s+=2)
+                    {
+                        float lift = Mathf.Max(0,s*Mathf.Cos(_stride))*walk;
+                        Pose(s<0 ? MobJoint.Left : MobJoint.Right,new(s*10,-3),
+                            -.13f*lift,s*(Mathf.Sin(_stride)*walk*3+brace*2),lift*2.6f);
+                    }
+                }
                 break;
             case MobBody.Rotor:
                 _spin = Mathf.PosMod(_spin+dt*(reduced ? 1 : 3+charge*9),Mathf.Tau);

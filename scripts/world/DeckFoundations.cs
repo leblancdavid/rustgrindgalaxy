@@ -4,6 +4,9 @@ using System.Linq;
 
 public sealed partial class PlaceholderModels
 {
+    private static bool RockBed(LevelTile tile) => tile.NaturalGround ||
+        tile.Zone is Biome.Jungle or Biome.Hills or Biome.Mountain or Biome.Desert or Biome.Caves or Biome.Underwater;
+
     private void DressFoundations(Node3D view, LevelTile tile, Random rng)
     {
         var region = MissionRoute.Regions[(int)tile.Zone];
@@ -14,15 +17,9 @@ public sealed partial class PlaceholderModels
         var framing = new Scenery();
         using var relief = new DeckRelief(tile.Position);
 
-        if (tile.NaturalGround)
-        {
-            relief.Cliff(0, MissionRoute.Width, x =>
-            {
-                float y = tile.GetGroundYAt(x);
-                return (y, y+400);
-            }, tile.Zone, stone);
-        }
-        else
+        bool rock = RockBed(tile);
+        if (rock) BuildRockBed(view,tile,relief,stone);
+        if (!tile.NaturalGround)
         {
             foreach (var body in tile.GetChildren().OfType<StaticBody2D>())
             foreach (var shape in body.GetChildren().OfType<Node2D>())
@@ -55,26 +52,31 @@ public sealed partial class PlaceholderModels
                     return (top,bottom);
                 }
 
-                if (tile.Zone is Biome.Industrial or Biome.Station or Biome.City)
+                bool upper = body.Name == "UpperPlatform";
+                if (!rock && tile.Zone != Biome.Ruins)
                     MachineBays(framing,relief,tile.Position,left,right,Section,metal,light);
-                else
+                else if (!rock)
                     relief.Cliff(left,right,Section,tile.Zone,stone);
 
                 int count = Mathf.CeilToInt((right-left)/214);
                 for (int i=0;i<count && right-left>=88;i++)
                 {
+                    // Keep the seeded rail, stair and lamp dressing unchanged.
+                    int kind = rng.Next(3);
+                    if (rock && !upper) continue;
                     float x = left+(i+.5f)*(right-left)/count;
                     var bed = Section(x);
                     float angle = Mathf.Atan2(Section(x-32).Bottom-Section(x+32).Bottom,64);
-                    var mount = new Vector3(tile.Position.X+x,-tile.Position.Y-bed.Bottom,-10);
-                    float height = body.Name == "UpperPlatform" ? tile.LeftGroundY-bed.Bottom : 420;
-                    Column(supports,mount,angle,metal,light,rng.Next(3),height);
+                    var mount = new Vector3(tile.Position.X+x,-tile.Position.Y-bed.Bottom,upper ? -21 : -10);
+                    float height = upper ? tile.LeftGroundY-bed.Bottom : DeckRelief.FoundationDepth;
+                    Column(supports,mount,angle,metal,light,kind,height,tile.Zone);
                 }
             }
         }
-        supports.Attach(view,_box,"CatwalkColumns");
+        supports.Attach(view,_armor,"CatwalkColumns");
         framing.Attach(view,_box,"BayFrames");
-        relief.Attach(view,"FoundationRelief",Finish(tile.Zone));
+        var layer = rock ? RockFinish(tile.Zone) : GroundFinish(tile.Zone);
+        relief.Attach(view,rock ? "RockBed" : "FoundationRelief",Finish(layer));
     }
 
     private void BuildRim(Node3D view,LevelTile tile,bool stairs,Biome previous)
@@ -84,8 +86,16 @@ public sealed partial class PlaceholderModels
         var trim = new Color(region.Accent);
         var hardware = new Scenery();
         using var rim = new DeckRelief(tile.Position);
-        foreach (var s in tile.FloorSegments)
+        bool split = tile.HasNode("UpperPlatform");
+        var spans = tile.FloorSegments.AsEnumerable();
+        if (split)
         {
+            var bridge = tile.FloorSegments[1];
+            spans = spans.Append(new FloorSegment(bridge.StartX,bridge.EndX,tile.LeftGroundY,tile.RightGroundY));
+        }
+        foreach (var s in spans)
+        {
+            bool upper = split && s.StartY < tile.LeftGroundY;
             bool stepped = stairs && IsStairSlope(s);
             int count = stepped ? 16 : tile.Transition ? 16 : 1;
             for (int i=0;i<count;i++)
@@ -99,7 +109,7 @@ public sealed partial class PlaceholderModels
                 Color stripe = tile.Transition
                     ? new Color(MissionRoute.Regions[(int)previous].Accent).Lerp(trim,Mathf.SmoothStep(0,1,t))
                     : trim;
-                rim.Lip(a,b,body,stripe,stepped);
+                rim.Lip(a,b,body,stripe,stepped,upper);
                 if (stepped) continue;
                 var axis = new Vector3(b.X-a.X,a.Y-b.Y,0).Normalized();
                 var down = new Vector3(axis.Y,-axis.X,0);
@@ -110,6 +120,16 @@ public sealed partial class PlaceholderModels
                 for (int j=0;j<panels;j++)
                 {
                     var center = start+axis*(length*(j+.5f)/panels);
+                    if (upper)
+                    {
+                        // Recess the fasteners with the narrow bridge fascia.
+                        hardware.Part(center+new Vector3(0,0,-4),new(1.6f,1.2f,29),Ink);
+                        var bracket = center+new Vector3(0,-3.5f,13);
+                        hardware.Part(bracket,new(12,7,3),body.Darkened(.4f));
+                        hardware.Part(bracket+Vector3.Back*2,new(8,5,2),body.Lightened(.16f));
+                        hardware.Part(bracket+Vector3.Back*3,new(3,3,2),trim,.785f);
+                        continue;
+                    }
                     // A shallow joint on the running deck continues down through the edge clamp.
                     hardware.Part(center+new Vector3(0,0,3),new(1.6f,1.2f,51),Ink,angle);
                     var clamp = center+down*8+Vector3.Back*30;
@@ -128,7 +148,7 @@ public sealed partial class PlaceholderModels
         }
         var joints = hardware.Attach(view,_box,"DeckHardware");
         if (joints != null) joints.Layers |= TrackLayer;
-        rim.Attach(view,"PlatformLip",Finish(tile.Zone,true),1 | TrackLayer);
+        rim.Attach(view,"PlatformLip",Finish(FinishMap.Grate),1 | TrackLayer);
     }
 
     private static void MachineBays(Scenery frame,DeckRelief relief,Vector2 offset,float left,float right,
@@ -203,42 +223,222 @@ public sealed partial class PlaceholderModels
         }
     }
 
-    private static void Column(Scenery batch,Vector3 mount,float angle,Color body,Color trim,int kind,float height)
+    private static void Column(Scenery batch,Vector3 mount,float angle,Color body,Color trim,int kind,float height,Biome zone)
     {
-        var dark = body.Darkened(.56f);
-        void B(float x,float y,float z,float w,float h,float depth,Color c,float tilt=0) =>
-            batch.Part(mount+new Vector3(x,-y,z),new(w,h,depth),c,tilt);
-        B(0,2,0,78,10,27,dark,angle);
-        B(0,8,0,51,9,23,body,angle);
+        bool ruins = zone==Biome.Ruins;
+        var surface = ruins ? FinishMap.Masonry : FinishMap.Panel;
+        if (ruins) body = body.Lerp(new Color("b4804e"),.5f);
+        var dark = body.Darkened(.54f);
+        var bright = body.Lightened(.27f);
+        var edge = trim.Lerp(body,.28f);
+        void B(float x,float y,float z,float w,float h,float depth,Color c,float tilt=0,FinishMap? finish=null) =>
+            batch.Part(mount+new Vector3(x,-y,z),new(w,h,depth),c,tilt,finish:finish ?? surface);
+        void Bolt(float x,float y,float z)
+        {
+            B(x,y,z,6,6,3,dark,.785f);
+            B(x,y,z+2,3.4f,3.4f,2,bright,.785f,FinishMap.Alloy);
+        }
+        B(0,2,0,81,10,29,dark,angle);
+        B(0,6,1,69,6,29,body,angle);
+        B(0,10,1,48,6,27,bright,angle);
         if (height < 100)
         {
-            B(0,height/2,0,12,height,10,dark);
-            B(0,height-3,0,28,6,15,body);
+            B(0,height/2,0,16,height,14,dark);
+            B(0,height/2,7,9,height-6,4,bright,finish:FinishMap.Alloy);
+            B(0,height/2,10,4,height-6,3,body,finish:FinishMap.Grate);
+            B(0,height-4,0,30,8,19,body);
+            B(0,height-8,10,19,4,4,edge);
+            B(0,13,8,23,6,10,body);
+            for (int side=-1;side<=1;side+=2)
+            {
+                B(side*14,13,0,5,23,9,dark,-side*.83f);
+                B(side*7,height/2,8,2,height-10,3,edge,finish:FinishMap.Copper);
+                Bolt(side*22,6,16);
+            }
+            Bolt(0,14,12);
             return;
         }
-        if (kind == 0) B(0,height/2,0,31,height,19,dark);
+
+        if (ruins)
+        {
+            B(0,height/2,0,37+kind*3,height,25,dark);
+            B(0,18,0,57,17,33,body);
+            B(0,27,0,51,6,32,edge);
+            B(0,32,0,43,6,30,dark);
+            for (int j=-3;j<=3;j++)
+                B(j*7,18,17,5,5,3,j%2==0 ? edge : dark,.785f);
+            float weathering = Mathf.Sin(mount.X*.0193f);
+            if (weathering<.14f)
+            {
+                float side = weathering<-.62f ? -1 : 1;
+                var ivy = new Color("6e853a").Lerp(body,.23f);
+                var tip = mount+new Vector3(side*26,-9,19);
+                for (int k=0;k<7+kind*3;k++)
+                {
+                    float turn = Mathf.Sin(k*1.7f+mount.X);
+                    var next = tip+new Vector3(turn*2.4f,-6,0);
+                    batch.Branch(tip,next,1.8f,ivy.Darkened(.36f));
+                    float a = (k%2==1 ? 1 : -1)*(.78f+turn*.34f);
+                    var p = next+new Vector3(4*Mathf.Sin(a),-4*Mathf.Cos(a),2);
+                    batch.Leaves.Part(p,new(7,13+turn*4,5),k%3==0 ? ivy.Lightened(.17f) : ivy,Mathf.Pi+a,yaw:turn*.65f);
+                    tip = next;
+                }
+            }
+            for (int i=0;i<9;i++)
+            {
+                float y = 33+i*78;
+                float w = 37+kind*3+2*Mathf.Cos(i*5+mount.X);
+                B(0,y+39,2,w,77,26,i%3==0 ? body : body.Darkened(.12f));
+                B(0,y+2,1,w+4,5,30,bright);
+                if (i>3) continue;
+                for (int j=-2;j<=2;j++)
+                    B(j*6,y+40,15,3,62-j*j*3,3,j%2==0 ? dark : bright);
+                if (i%2==1) continue;
+                if (kind==2)
+                {
+                    // Eight rays echo the broken sun gate in the distance.
+                    B(0,y+28,18,17,17,5,dark);
+                    for (int ray=0;ray<8;ray++)
+                    {
+                        float a = ray*Mathf.Pi/4;
+                        B(Mathf.Cos(a)*12,y+28-Mathf.Sin(a)*12,19,7,3,3,edge,a,FinishMap.Copper);
+                    }
+                }
+                else B(0,y+28,18,19,19,5,dark,.785f);
+                B(0,y+28,21,13,13,3,edge,kind==2 ? 0 : .785f,FinishMap.Copper);
+                B(0,y+28,23,7,7,2,dark,kind==1 ? 0 : .785f);
+                B(0,y+28,24,3,3,2,bright,.785f);
+                for (int j=0;j<kind;j++)
+                    B(0,y+46+j*9,17,6-j*2,6-j*2,4,edge,.785f,FinishMap.Copper);
+            }
+            return;
+        }
+        // Three load paths: a plated pier, open truss or hydraulic ram.
+        // Keep small fittings in this same shadowless batch.
+        float rail = kind==0 ? 18 : kind==1 ? 16 : 21;
+        if (kind!=1) B(0,height/2,0,kind==0 ? 35 : 20,height,19,dark);
         for (int side=-1;side<=1;side+=2)
         {
-            B(side*14,height/2,0,7,height,22,body);
-            B(side*26,23,0,8,48,12,dark,-side*.64f);
-            B(side*15,19,13,5,5,4,trim);
+            float x = side*rail;
+            B(x,height/2,0,8,height,21,body);
+            B(x,122,11,4,226,4,bright,finish:FinishMap.Alloy);
+            B(side*27,25,0,10,47,16,dark,-side*.54f);
+            B(side*27,25,9,5,44,3,body,-side*.54f,FinishMap.Alloy);
+            B(side*33,12,10,13,15,9,body);
+            Bolt(side*33,12,15);
+            B(x,40,9,14,18,12,dark);
+            B(x,41,15,11,11,3,body);
+            Bolt(x,41,18);
+            float pipe = side*(rail-6);
+            B(pipe,137,10,3,224,4,side==1 ? edge : bright,finish:FinishMap.Copper);
+            for (int k=0;k<3;k++)
+            {
+                float y = 59+k*78;
+                B(pipe,y,13,6,5,4,dark);
+                B(pipe,y,15,5,2,2,bright,finish:FinishMap.Alloy);
+            }
         }
-        B(0,16,0,43,13,24,body);
-        B(0,28,0,40,5,25,dark);
-        if (kind == 0)
+        // At riding height the head of a pier stays in view longer than its
+        // shaft. Carry the construction of each type up to the deck joint.
+        if (kind==0)
         {
-            B(0,height/2,11,10,height-64,4,body.Darkened(.26f));
-            B(0,56,14,3,32,3,trim);
+            B(0,20,0,51,17,32,body);
+            B(0,29,1,47,5,32,dark);
+            B(0,19,16,36,12,4,dark);
+            B(0,19,19,30,8,3,body,finish:FinishMap.Grate);
+            for (int j=-2;j<=2;j++)
+                B(j*5,19,21,2.5f,7,2,j%2==0 ? edge : bright,-.41f,FinishMap.Enamel);
+            for (int s=-1;s<=1;s+=2)
+            {
+                B(s*22,22,17,7,20,4,bright,-s*.21f,FinishMap.Alloy);
+                Bolt(s*22,20,20);
+            }
+            for (int k=0;k<3;k++)
+            {
+                float y = 65+k*78;
+                B(0,y,10,19,61,5,body);
+                B(0,y,13,13,49,3,dark,finish:FinishMap.Grate);
+                if (k==1)
+                {
+                    B(0,y,15,11,38,3,body,finish:FinishMap.Enamel);
+                    for (int j=-1;j<=1;j++) B(0,y+j*6,17,10,3,2,edge,.32f,FinishMap.Enamel);
+                    Bolt(0,y-14,17);
+                    Bolt(0,y+14,17);
+                }
+                else for (int j=-2;j<=2;j++) B(0,y+7*j,15,12,3,4,bright,-.13f);
+                B(0,y-26,15,10,2,3,edge);
+            }
         }
-        else if (kind == 1)
+        else if (kind==1)
         {
-            for (int i=0;i<10;i++) B(0,49+i*38,0,5,48,9,dark,i%2==0 ? .64f : -.64f);
+            B(0,14,4,59,5,22,bright,finish:FinishMap.Alloy);
+            B(0,31,4,41,6,21,dark);
+            for (int s=-1;s<=1;s+=2)
+            {
+                B(s*10,22,12,6,26,6,body,-s*.93f);
+                B(s*10,22,16,2,23,3,edge,-s*.93f,FinishMap.Copper);
+                B(s*19,16,14,11,10,6,dark);
+                Bolt(s*19,16,18);
+            }
+            B(0,30,14,13,11,8,body);
+            Bolt(0,30,19);
+            for (int i=0;i<18;i++)
+            {
+                float tilt = i%2==0 ? .68f : -.68f;
+                B(0,50+i*39,0,8,54,12,dark,tilt);
+                if (i>=6) continue;
+                B(0,50+i*39,7,4,50,3,bright,tilt,FinishMap.Alloy);
+                // Pin the diagonals where they meet the side rails.
+                float x = i%2==0 ? rail : -rail;
+                float y = 70+i*39;
+                B(x,y,11,13,17,9,body);
+                B(x,y,16,10,11,3,dark);
+                Bolt(x,y,18);
+                B(x,y+7,16,9,2,2,edge,finish:FinishMap.Enamel);
+            }
         }
         else
         {
-            B(0,height/2,0,15,height,15,dark);
-            B(0,height/2,8,6,height,3,body.Lightened(.12f));
+            B(0,21,1,31,22,29,dark);
+            B(0,20,15,22,15,5,body,finish:FinishMap.Grate);
+            for (int s=-1;s<=1;s+=2)
+            {
+                B(s*16,25,14,8,28,10,bright,finish:FinishMap.Alloy);
+                B(s*16,19,15,11,7,12,dark);
+                B(s*16,20,21,9,3,3,edge,finish:FinishMap.Copper);
+                B(s*16,34,15,11,6,12,body);
+            }
+            B(0,29,5,28,6,26,body);
+            B(0,30,19,24,3,3,edge,finish:FinishMap.Copper);
+            Bolt(0,19,19);
+            B(0,144,9,13,233,6,bright,finish:FinishMap.Alloy);
+            B(0,144,13,4,233,3,edge,finish:FinishMap.Copper);
+            B(0,51,10,20,38,14,body);
+            B(0,51,17,14,26,3,dark,finish:FinishMap.Grate);
+            for (int j=-1;j<=1;j++) B(0,51+j*6,19,9,3,3,edge);
+            B(0,71,10,21,6,15,dark);
+            B(0,74,10,19,3,13,bright);
+            // The bright piston enters a wider pressure cylinder through
+            // two seals. Run a return line into the side of the barrel.
+            B(0,190,9,23,128,16,body);
+            B(0,192,18,15,114,4,dark,finish:FinishMap.Grate);
+            B(0,187,20,8,96,3,bright,finish:FinishMap.Alloy);
+            for (int j=0;j<2;j++)
+            {
+                B(0,122+j*8,10,26,6,19,dark);
+                B(0,124+j*8,10,25,3,21,edge,finish:FinishMap.Copper);
+            }
+            B(10,150,19,14,6,6,edge,finish:FinishMap.Copper);
+            Bolt(10,150,23);
         }
-        for (int y=88;y<height;y+=90) B(0,y,0,42,9,25,dark);
+        for (int y=99;y<780;y+=78)
+        {
+            B(0,y,0,rail*2+14,12,33,dark);
+            B(0,y,15,rail*2+12,7,5,body);
+            if (y>260) continue;
+            B(0,y,18,19,3,3,edge,finish:FinishMap.Copper);
+            Bolt(-rail,y,18);
+            Bolt(rail,y,18);
+        }
     }
 }

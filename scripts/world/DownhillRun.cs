@@ -101,6 +101,8 @@ public static class DownhillRun
             Biome.Desert => (new Color("d99658"),new Color("f3bd75"),new Color("a75d39")),
             Biome.Hills => (new Color("ae8050"),new Color("87ac51"),new Color("715036")),
             Biome.Jungle => (new Color("906443"),new Color("579445"),new Color("593c31")),
+            Biome.Industrial => (new Color("778494"),new Color("d9984d"),new Color("3a4554")),
+            Biome.City => (new Color("707baa"),new Color("6dc3da"),new Color("343458")),
             _ => (surface.Lightened(.18f),surface.Lightened(.32f),surface.Darkened(.25f))
         };
         // Art-only relief. Sample in world space so adjoining tiles share their edge.
@@ -121,7 +123,8 @@ public static class DownhillRun
             rows[i,4] = (-1-lip,14+lip,shoulder);
             rows[i,5] = (-2-lip,22,shoulder.Darkened(.04f*(1+grit)));
             rows[i,6] = (edge,22,shoulder.Darkened(.22f));
-            rows[i,7] = (400,22,surface.Darkened(.82f));
+            // The overhanging shoulder overlaps the first fractured course of RockBed.
+            rows[i,7] = (22+bank,22,bed.Darkened(.34f));
         }
         using var tool = new SurfaceTool();
         tool.Begin(Godot.Mesh.PrimitiveType.Triangles);

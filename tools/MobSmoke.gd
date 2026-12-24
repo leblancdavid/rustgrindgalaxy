@@ -18,6 +18,8 @@ func run():
 	var count = fixtures.Prepare()
 	assert(count == 86)
 	var view = root.get_camera_3d().get_parent()
+	var helmet = view.get_node("Rider").find_child("Visor",true,false).get_parent()
+	fixtures.SetVisualOptions(false)
 	for i in count:
 		var start = view.get_child_count()
 		var mob = fixtures.Spawn(i, player, actors)
@@ -27,8 +29,12 @@ func run():
 		var sensor = shell.get_node("Sensor")
 		await frames(10)
 		assert(fixtures.Warning(), mob.name)
+		if i == 1: # First airborne target after a ground enemy.
+			assert(helmet.rotation.z > 0.1)
 		assert(sensor.transform.is_finite() and not sensor.transform.is_equal_approx(Transform3D.IDENTITY), mob.name)
 		assert(shell.scale.is_equal_approx(Vector3.ONE * fixtures.BodyScale(i)), mob.name)
+		if fixtures.BodyName(i) == "SiegeWalker":
+			assert(shell.get_node("Left").position.x < 0 and shell.get_node("Right").position.x > 0)
 		await frames(84)
 		assert(fixtures.Resolved(), mob.name)
 		mob.queue_free()

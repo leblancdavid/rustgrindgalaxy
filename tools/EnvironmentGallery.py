@@ -1,5 +1,6 @@
-"""Assemble the windowed EnvironmentSmoke captures with Pillow (Windows)."""
+"""Assemble windowed environment, passage, ship and weather captures with Pillow (Windows)."""
 import os
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -19,9 +20,106 @@ for i, name in enumerate(zones):
     for j in range(4):
         with Image.open(source / f"smoke-environment-{i:02}-{j}.png") as image:
             w, h = image.size
-            scene = image.crop((0, int(.108 * h), w, int(.83 * h)))
-            sheet.paste(scene.resize((486, 198), Image.Resampling.LANCZOS), (162 + j * 496, y))
+            scene = image.crop((0, int(.128 * h), w, int(.82 * h)))
+            sheet.paste(scene.resize((486, 189), Image.Resampling.LANCZOS), (162 + j * 496, y))
 sheet.save(output, quality=91)
+
+if "--biomes-only" in sys.argv:
+    sys.exit(0)
+
+# The same point on the second rolling tile in each planetary starting region.
+trails = ["Hills", "Jungle", "Desert", "Mountain", "Caves", "Underwater", "Ruins", "Industrial", "City"]
+if all((source / f"smoke-{name}.png").exists() for name in trails):
+    descents = Image.new("RGB", (1936, 916), "#111b2b")
+    draw = ImageDraw.Draw(descents)
+    for i, name in enumerate(trails):
+        x, y = i%3*648, i//3*308
+        draw.text((x+10, y+4), name.upper(), font=font, fill="#ffc572")
+        with Image.open(source / f"smoke-{name}.png") as image:
+            frame = image.resize((1920, 1080), Image.Resampling.LANCZOS)
+            descents.paste(frame.crop((0, 133, 1920, 889)).resize((640, 252), Image.Resampling.LANCZOS), (x, y+40))
+    descents.save(output.with_name("Trails.jpg"), quality=95)
+
+terrain_samples = [
+    ("Hills", "HILLS  /  ROOTS AND MOSS"),
+    ("Jungle", "JUNGLE  /  PALMS AND BROADLEAVES"),
+    ("Desert", "DESERT  /  SANDSTONE"),
+    ("Mountain", "MOUNTAIN  /  SNOW AND ICE"),
+    ("rock-gap", "RAVINE  /  TRACK EDGE"),
+    ("rock-fall", "RAVINE  /  BELOW THE TRACK"),
+    ("rock-bridge", "JUNGLE  /  LOWER ROUTE"),
+    ("rock-transition", "JUNGLE TO RUINS  /  CLIFF FOOT"),
+    ("rock-entry", "STATION TO JUNGLE  /  CLIFF FACE"),
+    ("rock-join", "REEF TO CAVES  /  ROCK STRATA"),
+    ("environment-00-2", "FOUNDRY  /  PLATED PIER"),
+    ("environment-08-0", "RUINS  /  CARVED PIERS"),
+]
+if all((source / f"smoke-{name}.png").exists() for name, _ in terrain_samples):
+    terrain = Image.new("RGB", (1612, 358*(len(terrain_samples)//2)), "#111b2b")
+    draw = ImageDraw.Draw(terrain)
+    for i, (name, title) in enumerate(terrain_samples):
+        x, y = (i % 2)*812, (i // 2)*358
+        draw.text((x+10, y+5), title, font=font, fill="#ffc572")
+        with Image.open(source / f"smoke-{name}.png") as image:
+            frame = image.resize((1920, 1080), Image.Resampling.LANCZOS)
+            top = 177 if name.startswith("rock-") else 140
+            scene = frame.crop((0, top, 1920, top+744))
+            terrain.paste(scene.resize((800, 310), Image.Resampling.LANCZOS), (x, y+40))
+    terrain.save(output.with_name("Terrain.jpg"), quality=96)
+
+piers = [(0, "OPEN TRUSS"), (1, "HYDRAULIC RAM"), (9, "PLATED PIER"), (8, "CARVED STONE")]
+if all((source / f"smoke-pier-{zone:02}.png").exists() for zone, _ in piers):
+    detail = Image.new("RGB", (1464, 640), "#111b2b")
+    draw = ImageDraw.Draw(detail)
+    for i, (zone, title) in enumerate(piers):
+        x = i*368
+        draw.text((x+12, 7), title, font=font, fill="#ffc572")
+        with Image.open(source / f"smoke-pier-{zone:02}.png") as image:
+            frame = image.resize((1920, 1080), Image.Resampling.LANCZOS)
+            crop = frame.crop((636, 0, 1284, 1080))
+            detail.paste(crop.resize((360, 600), Image.Resampling.LANCZOS), (x, 40))
+    detail.save(output.with_name("Piers.jpg"), quality=96)
+
+groves = ["JUNGLE  /  PALMS", "HILLS  /  BROADLEAVES", "DESERT  /  SANDSTONE AND CACTI",
+          "MOUNTAIN  /  FIR AND PINE", "REEF  /  TUBE SPONGES", "CAVES  /  CRYSTALS"]
+if all((source / f"smoke-grove-{zone:02}.png").exists() for zone in range(2, 8)):
+    detail = Image.new("RGB", (1612, 1490), "#111b2b")
+    draw = ImageDraw.Draw(detail)
+    for i, title in enumerate(groves):
+        x, y = i%2*812, i//2*500
+        draw.text((x+10, y+4), title, font=font, fill="#ffc572")
+        with Image.open(source / f"smoke-grove-{i+2:02}.png") as image:
+            detail.paste(image.resize((800, 450), Image.Resampling.LANCZOS), (x, y+40))
+    detail.save(output.with_name("Groves.jpg"), quality=96)
+
+if (source / "smoke-traffic-09.png").exists():
+    traffic = Image.new("RGB", (1356, 1152), "#111b2b")
+    draw = ImageDraw.Draw(traffic)
+    for i, (zone, title) in enumerate([
+        (0, "INDUSTRIAL  /  CARGO TUG"), (1, "STATION  /  FERRY"),
+        (2, "JUNGLE  /  FLOCK"), (6, "REEF  /  SCHOOL"),
+        (7, "CAVES  /  BATS"), (9, "CITY  /  SKIMMER"),
+    ]):
+        x, y = (i % 2)*684, (i // 2)*384
+        draw.text((x+12, y+5), title, font=font, fill="#ffc572")
+        with Image.open(source / f"smoke-traffic-{zone:02}.png") as image:
+            frame = image.resize((672, 378), Image.Resampling.LANCZOS)
+            traffic.paste(frame.crop((0, 20, 672, 360)), (x, y+40))
+    traffic.save(output.with_name("Traffic.jpg"), quality=96)
+
+if (source / "smoke-hollow-exit.png").exists():
+    passages = Image.new("RGB", (1448, 964), "#111b2b")
+    draw = ImageDraw.Draw(passages)
+    for i, name in enumerate(["CASCADE", "FREIGHT LIFT", "GRAVITY INVERTER", "PHASE GATE",
+                              "CRYSTAL HOLLOW  /  TRAPDOOR", "CRYSTAL HOLLOW  /  EXIT"]):
+        x, y = 728*(i % 2), 324*(i // 2)
+        draw.text((x+10, y+6), name, font=font, fill="#ffc572")
+        sample = f"passage-{i+1}" if i < 5 else "hollow-exit"
+        with Image.open(source / f"smoke-{sample}.png") as image:
+            frame = image.resize((1920, 1080), Image.Resampling.LANCZOS)
+            crop = frame.crop((0, 158, 1920, 894))
+            passages.paste(crop.resize((720, 276), Image.Resampling.LANCZOS), (x, y+40))
+    passages.save(output.with_name("Passages.jpg"), quality=95)
 
 if (source / "smoke-kelp-current.png").exists():
     motion = Image.new("RGB", (1368, 1980), "#111b2b")
@@ -59,7 +157,7 @@ detail = Image.new("RGB", (1612, 576), "#111b2b")
 for i, sample in enumerate(["00-0", "00-2", "02-1", "07-3"]):
     with Image.open(source / f"smoke-environment-{sample}.png") as image:
         w, h = image.size
-        deck = image.crop((0, int(.22 * h), w, int(.846 * h)))
+        deck = image.crop((0, int(.194 * h), w, int(.82 * h)))
         detail.paste(deck.resize((800, 282), Image.Resampling.LANCZOS), (i % 2 * 812, i // 2 * 294))
 detail.save(output.with_name("DeckDetails.jpg"), quality=94)
 
@@ -100,7 +198,7 @@ if (source / "smoke-vapor-36.png").exists():
         for row, zone in enumerate(["00", "01", "09"]):
             with Image.open(source / f"smoke-skyline-{mode}-{zone}.png") as image:
                 w, h = image.size
-                scene = image.crop((0, int(.1*h), w, int(.68*h)))
+                scene = image.crop((0, int(.128*h), w, int(.708*h)))
                 skyline.paste(scene.resize((800, 261), Image.Resampling.LANCZOS), (x, 46+row*273))
     draw.text((10, 868), "INDUSTRIAL VENT  /  RISING STEAM", font=font, fill="#ffc572")
     for i, name in enumerate(["environment-00-0", "vapor-18", "vapor-36"]):
@@ -122,7 +220,7 @@ if all((source / f"smoke-{name}.png").exists() for name in ("deck", "dry-metal",
     for col, (zone, title) in enumerate([("06", "REEF"), ("07", "CAVES")]):
         panel(f"environment-{zone}-0", (0, 132, 1920, 900), (700, 280), 712*col, 504, title)
     for col, (name, title) in enumerate([("dry-metal", "DRY FINISH"), ("weather-rain", "RAIN ON METAL")]):
-        panel(name, (800, 468, 1500, 688), (700, 220), 712*col, 836, title)
+        panel(name, (660, 438, 1360, 658), (700, 220), 712*col, 836, title)
     ambience.save(output.with_name("Ambience.jpg"), quality=95)
 
 fronts = ["overcast", "mist", "rain", "sun", "sand", "snow"]
@@ -134,7 +232,7 @@ if all((source / f"smoke-weather-{name}.png").exists() for name in fronts):
         draw.text((x + 8, y + 6), f"{zones[i]}  /  {name}".upper(), font=font, fill="#ffc572")
         with Image.open(source / f"smoke-weather-{name}.png") as image:
             w, h = image.size
-            scene = image.crop((0, int(.1 * h), w, int(.85 * h)))
+            scene = image.crop((int(.038*w), int(.128*h), int(.962*w), int(.82*h)))
             weather.paste(scene.resize((700, 295), Image.Resampling.LANCZOS), (x, y + 40))
     weather.save(output.with_name("WeatherGallery.jpg"), quality=94)
 
@@ -151,3 +249,35 @@ if all((source / f"smoke-distant-{name}.png").exists() for name in layers):
                 scene = image.crop((0, int(.28 * h), w, int(.83 * h)))
                 comparison.paste(scene.resize((700, 216), Image.Resampling.LANCZOS), (col * 712, 46 + row * 228))
     comparison.save(output.with_name("WeatherDepth.jpg"), quality=96)
+
+if "--compare" in sys.argv:
+    from io import BytesIO
+    from subprocess import check_output
+
+    # Compare the same fixed layouts. The combat preview rolls a new planet
+    # on launch, so it cannot show a matched pair of landscapes.
+    def biome_panel(zone, slope):
+        x, y = 162 + slope * 496, 70 + zone * 208
+        return ("EnvironmentGallery", (x, y, x+486, y+189), 311)
+
+    panels = [
+        ("RidePreview", (0, 706, 1472, 1340), 344),
+        ("DeckDetails", (0, 0, 800, 282), 282),
+        biome_panel(3, 0),  # Hills: trunks, crowns and the continuous foundation.
+        ("DeckDetails", (0, 294, 800, 576), 282),
+        biome_panel(5, 2),  # Mountain: exposed ridge behind the descent.
+        ("DeckDetails", (812, 294, 1612, 576), 282),
+    ]
+    comparison = Image.new("RGB", (1612, 40+sum(h+12 for _, _, h in panels)), "#111b2b")
+    draw = ImageDraw.Draw(comparison)
+    for col, (title, tint) in enumerate([("BEFORE  /  000da79", "#ffc572"), ("AFTER", "#74eff4")]):
+        draw.text((14+812*col, 10), title, font=font, fill=tint)
+        y = 52
+        for name, bounds, height in panels:
+            file = output.with_name(name+".jpg")
+            src = file if col else BytesIO(check_output(["git", "show", f"000da79:docs/art/{file.name}"], cwd=output.parent))
+            with Image.open(src) as image:
+                frame = image.crop(bounds).resize((800, height), Image.Resampling.LANCZOS)
+                comparison.paste(frame, (812*col, y))
+            y += height+12
+    comparison.save(output.with_name("BeforeAfter.jpg"), quality=96)

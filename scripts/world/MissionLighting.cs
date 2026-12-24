@@ -4,7 +4,7 @@ using System.Collections.Generic;
 // One sun per destination. The sky, fill and strength of the sun change along the route.
 internal sealed class MissionLighting
 {
-    private readonly record struct RegionLight(Color Sky, Color Fill, float Ambient, Color Key, float Sun);
+    private readonly record struct RegionLight(Color Sky, Color Fill, float Ambient, Color Key, float Sun, Color Rim);
     private readonly record struct Site(Vector3 Center, Color Tint, float Range, float Energy, float Pulse);
     private readonly RegionLight[] _regions = new RegionLight[MissionRoute.Regions.Length];
     private readonly List<Site> _sites = new();
@@ -19,10 +19,10 @@ internal sealed class MissionLighting
     {
         BackgroundMode = Godot.Environment.BGMode.Color,
         AmbientLightSource = Godot.Environment.AmbientSource.Color,
-        GlowEnabled = true, GlowIntensity = .48f, GlowStrength = .87f,
+        GlowEnabled = true, GlowIntensity = .57f, GlowStrength = .91f,
         GlowHdrThreshold = 1.25f, GlowBloom = 0,
         SsaoEnabled = true, SsaoRadius = 9, SsaoIntensity = 1.1f,
-        SsaoPower = 1.25f, SsaoDetail = .55f
+        SsaoPower = 1.34f, SsaoDetail = .62f
     };
     private readonly DirectionalLight3D _sun = new()
     {
@@ -66,8 +66,16 @@ internal sealed class MissionLighting
                 _ => throw new System.ArgumentOutOfRangeException(nameof(zone))
             };
             var sky = new Color(MissionRoute.Regions[(int)zone].Sky);
+            var reflected = zone switch
+            {
+                Biome.Industrial => "78cfff", Biome.Station => "ef94d6",
+                Biome.Jungle => "5fffc1", Biome.Hills => "ffe699",
+                Biome.Desert => "ff9572", Biome.Mountain => "80cbff",
+                Biome.Underwater => "4fffd6", Biome.Caves => "e683ff",
+                Biome.Ruins => "ffae5a", _ => "ff66ac"
+            };
             _regions[(int)zone] = new(sky,new(fill),ambient*(low ? .65f : 1),
-                new Color(key).Lerp(sunlight,.38f),sun*exposure*(low ? .8f : 1));
+                new Color(key).Lerp(sunlight,.38f),sun*exposure*(low ? .8f : 1),new(reflected));
         }
         SetRegion(route.Segments[0].Zone,route.Segments[0].Zone,1);
         var rig = new Node3D { Name = "MissionLighting" };
@@ -93,11 +101,11 @@ internal sealed class MissionLighting
         _environment.BackgroundColor = sky.Lerp(haze,.21f*weather.Cloud+.18f*weather.Fog);
         _environment.AmbientLightColor = a.Fill.Lerp(b.Fill,t).Lerp(haze,.32f*weather.Cloud);
         _environment.AmbientLightEnergy = Mathf.Lerp(a.Ambient,b.Ambient,t)*(1+.11f*weather.Cloud);
-        _sun.LightColor = a.Key.Lerp(b.Key,t);
+        _sun.LightColor = a.Key.Lerp(b.Key,t).Lerp(new Color("b9d8ff"),weather.Cloud*.28f);
         _sun.LightEnergy = Mathf.Lerp(a.Sun,b.Sun,t)*(1+.12f*weather.Sun-.48f*weather.Cloud);
         // Low, opposing light picks out bevels even in the sun's shadow.
-        _rim.LightColor = a.Fill.Lerp(b.Fill,t).Lerp(new Color("9bdeff"),.35f);
-        _rim.LightEnergy = (.28f+.34f*weather.Cloud+.26f*weather.Fog)*_environment.AmbientLightEnergy*2;
+        _rim.LightColor = a.Rim.Lerp(b.Rim,t).Lerp(a.Fill.Lerp(b.Fill,t),.18f);
+        _rim.LightEnergy = (.52f+.33f*weather.Cloud+.24f*weather.Fog)*_environment.AmbientLightEnergy*2;
     }
 
     public StandardMaterial3D Lens(Color tint)

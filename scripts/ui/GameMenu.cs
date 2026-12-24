@@ -136,7 +136,7 @@ public partial class GameMenu : CanvasLayer
     {
         if (_state.OpenSlot(slot,create,expectedTime))
         {
-            if (create) OpeningSequence.Play(this, () => GetTree().ChangeSceneToFile(ShipScene));
+            if (create) OpeningSequence.Play(this, () => GetTree().ChangeSceneToFile(ShipScene),_portrait);
             else GetTree().ChangeSceneToFile(ShipScene);
         }
         else _message.Text = _state.SaveError.Length > 0 ? _state.SaveError : "Could not open or back up this slot. Choose another.";
@@ -257,7 +257,7 @@ public partial class GameMenu : CanvasLayer
         }
         var numbers = Toggle("Damage numbers",Settings.Numbers);
         var flash = Toggle("Reduce impact flashes",Settings.ReducedFlash);
-        var motion = Toggle("Steady camera lead",Settings.ReducedMotion);
+        var motion = Toggle("Steady camera and reduce motion",Settings.ReducedMotion);
         var rumble = Toggle("Controller vibration",Settings.Vibration);
         var hints = Toggle("Ride lessons",Settings.Hints);
         var contrast = Toggle("Highlight rails",Settings.Contrast);

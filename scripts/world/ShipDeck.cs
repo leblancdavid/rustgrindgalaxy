@@ -13,6 +13,7 @@ public partial class ShipDeck : Node2D
     private readonly OmniLight3D[] _bayLights = new OmniLight3D[5];
     private readonly ShaderMaterial[] _shafts = new ShaderMaterial[5];
     private readonly Node3D[] _machines = new Node3D[5];
+    private Node3D _tug;
     private GameState _state = null!;
     private PlayerController _player = null!;
     private bool _showBalance;
@@ -74,9 +75,18 @@ public partial class ShipDeck : Node2D
         _scene.AddChild(sun);
         _scene.AddChild(new DirectionalLight3D { Name = "PlanetBounce", RotationDegrees = new(-14,139,0),
             LightColor = new("ff9762"), LightEnergy = .82f, LightSpecular = .4f });
-        var stars = new System.Random(31);
-        for (int i = 0; i < 120; i++)
-            Box(stars.Next(640),-stars.Next(65,232),-345,1+(i%3)*.45f,1,1,"e6edff");
+        var nebula = SurfaceMaps.Sky();
+        nebula.SetShaderParameter("zenith",new Color("0a102c"));
+        nebula.SetShaderParameter("dusk",new Color("633773"));
+        nebula.SetShaderParameter("open_sky",1f);
+        nebula.SetShaderParameter("orbital",true);
+        _scene.AddChild(new MeshInstance3D
+        {
+            Name = "OrbitalSky", Mesh = new QuadMesh { Size = new(2400,640) },
+            Position = new(320,-270,-530), MaterialOverride = nebula,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+        _tug = _models.BuildShipyard(_scene);
         PlaceholderModels.Planet(_scene,new(446,-147,-212),66,new("ff9661"),new("341e47"),
             sun.Basis.Z,Mathf.DegToRad(14),new("cb8956"));
         Box(320,-16,-24,650,40,88,"23334e");
@@ -92,6 +102,7 @@ public partial class ShipDeck : Node2D
             Box(x,-170,4,9,7,5,"19243b");
             Box(x,-170,7,4,2,2,"ffa440");
         }
+        using var frames = new ArmorDetails();
         for (int x = 10; x <= 630; x += 124)
         {
             Box(x,-154,-53,10,250,20,"384965");
@@ -102,16 +113,36 @@ public partial class ShipDeck : Node2D
                 Box(x+j*3.5f,-173,-29,1.8f,6,1,"ffb43c").Rotation = new(0,0,-.32f);
             Box(x,-110,-41,6,110,4,"14263e");
             Box(x,-101,-38,2,75,2,"60a5be");
+            frames.Bar(ArmorDetails.Carbon,-40,new(x,-182),new(x,-266),7,6);
+            frames.Bar(ArmorDetails.Iron,-36,new(x,-190),new(x,-248),3,5);
+            frames.Bar(ArmorDetails.Brass,-33,new(x,-202),new(x,-236),1.3f);
+            frames.Bar(ArmorDetails.Iron,-33,new(x,-250),new(x,-268),11,6);
+            for (int j=0;j<3;j++)
+                frames.Bar(ArmorDetails.Carbon,-32,new(x-4,-255-j*4),new(x+4,-255-j*4),2);
             for (int s=-1;s<=1;s+=2)
             {
-                Box(x+s*15,-52,-43,8,46,13,"384965").Rotation = new(0,0,s*.77f);
-                Box(x+s*11,-155,-43,6,31,11,"263655").Rotation = new(0,0,-s*.77f);
+                // Window braces run from the jamb to the lintel and sill, with the copper line inset.
+                foreach (int end in new[]{-1,1})
+                {
+                    int y = end==1 ? -46 : -161;
+                    Vector2 P(float dx,float dy) => new(x+s*dx,y-end*dy);
+                    frames.Bar(ArmorDetails.Iron,-33,P(1,27),P(29,-1),6,16);
+                    frames.Bar(ArmorDetails.Carbon,-32,P(5,27),P(31,1),2,3);
+                    frames.Bar(ArmorDetails.Brass,-31,P(8,24),P(28,4),1);
+                    frames.Bar(ArmorDetails.Carbon,-34,P(3,1),P(37,1),5,6);
+                    frames.Bar(ArmorDetails.Alloy,-31,P(17,1),P(34,1),1.2f);
+                    frames.Bar(ArmorDetails.Iron,-32,P(6,8),P(18,8),11,9);
+                    frames.Disc(ArmorDetails.Carbon,-31,P(11,8),3);
+                    frames.Disc(ArmorDetails.Alloy,-30,P(11,8),1.4f);
+                }
             }
             for (int row=0;row<4;row++) Box(x,-80-row*19,-37,13,3,9,"516581");
         }
+        _models.Fit(_scene,frames.Bake());
         for (int x = 16; x < 640; x += 32)
         {
-            Box(x,-280,0,30,4,86,"60748c").Layers |= PlaceholderModels.TrackLayer;
+            _models.Box(_scene,new(x,-280,0),new(30,4,86),new("60748c"),finish:FinishMap.Grate)
+                .Layers |= PlaceholderModels.TrackLayer;
             Box(x,-279,40,26,3,5,"18263c");
             Box(x,-278,42,15,2,3,"64ccd7");
             Box(x,-293,45,25,8,4,"142138");
@@ -200,6 +231,9 @@ public partial class ShipDeck : Node2D
     {
         _time += (float)delta;
         AnimateEquipment((float)delta);
+        _tug.Position = new(Mathf.PosMod(112+_equipmentTime*13,728)-44,
+            -137+6*Mathf.Sin(_equipmentTime*.45f),-129);
+        _models.UpdateHighlights(_state.Settings.ReducedFlash ? 0 : _equipmentTime);
         _rider.Update(_player,_time);
         if (_showBalance || _player.IsGrinding) QueueRedraw();
         _showBalance = _player.IsGrinding;

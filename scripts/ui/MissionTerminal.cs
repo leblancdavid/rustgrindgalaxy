@@ -25,6 +25,7 @@ public partial class MissionTerminal : Control
     private Button _ollie = null!;
     private Button _scan = null!;
     private Control _map = null!;
+    private OrbitPreview _preview = null!;
     private bool _scanning;
     private readonly List<string> _discoveryIds = new();
 
@@ -87,14 +88,14 @@ public partial class MissionTerminal : Control
             GetNode<Button>($"{ContentRoot}/ProbeButtons/BasicButton").GrabFocus();
         };
         var content = GetNode<Control>(ContentRoot);
-        _map = GameUi.Orbit(new("54d8fc"),165);
+        _map = OrbitPreview.Create(new("54d8fc"),165);
         content.AddChild(_map);
         content.MoveChild(_map,content.GetNode("Empty").GetIndex());
         var brief = content.GetNode<Control>("Browse/Brief");
-        var preview = GameUi.Orbit(Colors.White,78);
-        preview.Name = "Destination";
-        brief.AddChild(preview);
-        brief.MoveChild(preview,0);
+        _preview = OrbitPreview.Create(Colors.White,78);
+        _preview.Name = "Destination";
+        brief.AddChild(_preview);
+        brief.MoveChild(_preview,0);
         RefreshHints();
         foreach (var button in nav.GetChildren().OfType<Button>()) button.CustomMinimumSize = new(0,34);
         nav.GetNode<Button>("Missions").Pressed += () => { _scanning = false; ShowPage(false); };
@@ -508,7 +509,7 @@ public partial class MissionTerminal : Control
         _track.Visible = !objective && !Campaign.Gate(_gameState.Data) && _gameState.Data.CampaignVersion > 0;
         _launchButton.Text = objective ? "Launch campaign mission" : "Launch side mission";
         string objectiveText = goal == MissionGoal.Boss ? $"Defeat {Campaign.Guardians[discovery.Sector]} and extract" : MissionRoute.Brief(goal,tier);
-        GetNode<Control>($"{ContentRoot}/Browse/Brief/Destination").Modulate = EquipmentArt.Mineral(discovery.PrimaryMineral);
+        _preview.ShowSite(discovery);
         _rating.Text = $"{discovery.DisplayName}    /    Power {rating}    ·    Tier {tier}";
         _objective.Text = objectiveText;
         _detailLabel.Text = $"Reward   +{MissionRoute.Reward(goal,tier)} scrap   ·   {discovery.PrimaryMineral} / {discovery.SecondaryMineral}\n" +

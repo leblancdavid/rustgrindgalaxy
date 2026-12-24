@@ -2,8 +2,10 @@ using Godot;
 using System;
 
 // One mesh per tile and material. Coordinates use the same downward Y as FloorSegment.
-internal sealed class DeckRelief : IDisposable
+internal sealed partial class DeckRelief : IDisposable
 {
+    // Greater than the 570 px passage drop, 500 px respawn distance and half a view combined.
+    internal const float FoundationDepth = 1440;
     private readonly SurfaceTool _mesh = new();
     private readonly Vector2 _origin;
     private bool _hasFaces;
@@ -33,18 +35,20 @@ internal sealed class DeckRelief : IDisposable
         Triangle(c,d,a);
     }
 
-    public void Attach(Node3D view, string name, Material finish, uint layers = 1)
+    public void Attach(Node3D view, string name, Material finish, uint layers = 1, float z = 0)
     {
         if (!_hasFaces) return;
         _mesh.Index();
+        var surface = _mesh.Commit();
+        surface.ResourceName = name;
         view.AddChild(new MeshInstance3D
         {
-            Name = name, Mesh = _mesh.Commit(), Position = new(_origin.X,-_origin.Y,0),
+            Name = name, Mesh = surface, Position = new(_origin.X,-_origin.Y,z),
             MaterialOverride = finish, Layers = layers
         });
     }
 
-    public void Lip(Vector2 a,Vector2 b,Color body,Color trim,bool step)
+    public void Lip(Vector2 a,Vector2 b,Color body,Color trim,bool step,bool upper=false)
     {
         // Extrude the same section through every joint, even at a slope change.
         float z = -22, depth = -3;
@@ -57,6 +61,18 @@ internal sealed class DeckRelief : IDisposable
         }
         Extrude(-18,-3,body.Lightened(.22f));
         Extrude(-17,-.25f,body.Darkened(.35f));
+        if (upper)
+        {
+            // Tuck the underside back toward its piers. At the 13° camera
+            // angle a full-depth deck edge would cover the helmet below.
+            Extrude(10,-.25f,body);
+            Extrude(13,1,body.Lightened(.28f));
+            Extrude(13,3.5f,trim);
+            Extrude(11,4,body.Darkened(.6f));
+            Extrude(11,6.5f,body);
+            Extrude(-6,12,body.Darkened(.46f));
+            return;
+        }
         Extrude(18,-.25f,body);
         Extrude(21,-.25f,body.Darkened(.46f));
         Extrude(29,-.25f,body.Lightened(.18f));

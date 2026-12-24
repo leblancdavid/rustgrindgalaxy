@@ -3,7 +3,8 @@ using Godot;
 public partial class CombatFeedback
 {
     private enum ImpactKind { Metal, Arc, Shard, Spore, Splash, Fire, Rune }
-    private readonly record struct Impact(ImpactKind Kind, Color Tint);
+    // Leave space for the health bar and status word above a living target.
+    private readonly record struct Impact(ImpactKind Kind, Color Tint, float NumberHeight = 49);
 
     // Snapshot the material on contact; a lethal strike frees the target before the burst ends.
     private static Impact ImpactFor(EnemyBase enemy)
@@ -20,7 +21,7 @@ public partial class CombatFeedback
                 MobBody.Cannon => ImpactKind.Fire,
                 _ => ImpactKind.Metal
             };
-            return new(kind, new Color(mob.Species.Shell));
+            return new(kind, new Color(mob.Species.Shell), 17+32*mob.Species.Size);
         }
         return enemy switch
         {
@@ -33,19 +34,20 @@ public partial class CombatFeedback
     private void DrawImpact(Vector2 point, Impact impact, float born, bool lethal)
     {
         float age = _time - born;
-        if (lethal && age < .55f)
+        if (lethal && age < .55f && !_settings.ReducedMotion)
             for (int i = 0; i < 9; i++)
             {
                 var v = Vector2.FromAngle(i * 2.4f) * (52 + 14*(i%4)) + Vector2.Up * 56;
-                Mote(point + v*age + Vector2.Down*200*age*age, (3+i%3)*(1-age/.55f), i%2 == 0 ? impact.Tint : Gold);
+                Mote(point + v*age + Vector2.Down*200*age*age, (3+i%3)*(1-age/.55f),
+                    Fade(i%2 == 0 ? impact.Tint : Gold,_settings.ReducedFlash ? .48f : 1));
             }
         float t = age / (impact.Kind == ImpactKind.Spore ? .38f : .26f);
         if (t >= 1) return;
-        float size = lethal ? 1.35f : 1;
-        float fade = 1 - t * t;
+        float size = (lethal ? 1.35f : 1)*(_settings.ReducedMotion ? .58f : .86f);
+        float fade = (1 - t * t)*(_settings.ReducedFlash ? .46f : 1);
         var tint = Fade(impact.Tint, fade);
         var core = Fade(Hot, fade);
-        if (!_settings.ReducedFlash && age < .09f) Mote(point, 10 * size * (1 - age / .09f), Hot);
+        if (!_settings.ReducedFlash && age < .09f) Mote(point, 6 * size * (1 - age / .09f), Hot);
         int count = impact.Kind == ImpactKind.Arc ? 5 : impact.Kind == ImpactKind.Rune ? 6 : 10;
         for (int i = 0; i < count; i++)
         {
@@ -56,7 +58,8 @@ public partial class CombatFeedback
             {
                 case ImpactKind.Arc:
                     var tip = edge + dir * 15;
-                    var bend = point.Lerp(tip, .55f) + dir.Orthogonal() * (8 * Mathf.Sin(i + Mathf.Floor(age * 40)));
+                    float phase = _settings.ReducedMotion || _settings.ReducedFlash ? 0 : Mathf.Floor(age * 12);
+                    var bend = point.Lerp(tip, .55f) + dir.Orthogonal() * (8 * Mathf.Sin(i + phase));
                     Beam(point, bend, tint, 4 * width);
                     Beam(bend, tip, core, 2 * width);
                     Mote(tip, 3 * width, tint);

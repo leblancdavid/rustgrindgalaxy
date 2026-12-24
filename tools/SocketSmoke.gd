@@ -162,9 +162,30 @@ func run():
 	Input.action_release("ultimate")
 	assert(player.OverclockActive and player.UltimateChannelPower == 3.0)
 	assert(player.ChannelPower > 1 and battery.CurrentHealth == hp - 6)
+	var view = root.get_camera_3d().get_parent()
+	var lights = view.get_node("CombatLighting").get_children()
+	assert(lights.any(func(l): return l.visible and l.light_color.r > l.light_color.b))
 	await capture("ultimate")
 	Input.action_release("trick_grab")
-	await frames(16)
+	# Switch both options during Blast Furnace. Its rim should hold at the
+	# full damage radius while the attack continues to fade.
+	var options = load("res://tools/MobFixtures.cs").new()
+	current_scene.add_child(options)
+	options.SetVisualOptions(true)
+	await frames(2)
+	var geometry = view.get_node("AttackGeometry").mesh
+	assert(geometry.get_surface_count() == 1)
+	assert(lights.all(func(l): return not l.visible))
+	await capture("ultimate-reduced")
+	if DisplayServer.get_name() != "headless":
+		var diameter = geometry.get_aabb().size.x
+		# Starter passives: +10% from Kickflip and +20% from Overclock.
+		assert(abs(diameter - 2*80*1.8*1.30) < 3, str(diameter))
+		await frames(3)
+		assert(abs(geometry.get_aabb().size.x - diameter) < 1)
+	options.SetVisualOptions(false)
+	options.queue_free()
+	await frames(10 if DisplayServer.get_name() != "headless" else 14)
 	assert(player.ChannelPower == 0 and player.UltimateChannelPower == 3)
 	await frames(225)
 	assert(not player.OverclockActive and player.UltimateChannelPower == 0)
@@ -203,25 +224,33 @@ func run():
 	await frames(7)
 	Input.action_release("trick_slot_4")
 	assert(player.IsFlipping and ground_target.CurrentHealth < 12)
+	assert(lights.any(func(l): return l.visible and abs(l.position.x-player.position.x) < 40))
+	assert(lights.any(func(l): return l.visible and abs(l.position.x-ground_target.position.x) < 20))
 	await capture("flamethrower")
 	ground_target.queue_free()
 	await frames(35)
 	if "--all-effects" in OS.get_cmdline_user_args():
+		var samples = {"ice_lance": "ice-lance", "chain_lightning": "lightning",
+			"velocity_cannon": "velocity-cannon", "prism_beam": "prism"}
 		for i in 72:
 			player.ResetTransientState()
-			fixtures.EquipEffect(player, i)
+			var active: String = fixtures.EquipEffect(player, i)
+			# Let the preceding flip's completion effect and damage number fade.
+			if active in samples:
+				await frames(40)
 			player.position = Vector2(80, -300)
 			player.velocity = Vector2.ZERO
 			await frames(2)
 			var mob = dummy(player, Vector2(25, 0), 500)
-			if i == 36 or i == 48:
+			if active in samples:
 				mob.position.x += 120
 			Input.action_press("trick_slot_4")
 			await frames(3)
 			Input.action_release("trick_slot_4")
 			assert(player.IsFlipping and player.ChannelPower > 0)
-			if i == 36 or i == 48:
-				await capture("lightning" if i == 36 else "prism")
+			if active in samples:
+				assert(mob.CurrentHealth < 500, active)
+				await capture(samples[active])
 			if i == 10:
 				await capture("trick-utility")
 			await frames(32)

@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded;
 #include "res://scripts/world/RingDust.gdshaderinc"
+#include "res://scripts/world/ValueNoise.gdshaderinc"
 uniform vec3 sunlit : source_color;
 uniform vec3 night : source_color;
 uniform vec3 sun_dir;
@@ -13,23 +14,10 @@ void vertex() {
     sphere = NORMAL;
 }
 
-float rock_hash(vec2 p) {
-    vec3 q = fract(p.xyx*vec3(.1031,.103,.0973));
-    q += dot(q,q.yzx+33.33);
-    return fract((q.x+q.y)*q.z);
-}
-
-float rock_noise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 t = smoothstep(vec2(0.),vec2(1.),fract(p));
-    return mix(mix(rock_hash(i),rock_hash(i+vec2(1.,0.)),t.x),
-               mix(rock_hash(i+vec2(0.,1.)),rock_hash(i+1.),t.x),t.y);
-}
-
 vec3 moon(vec3 point) {
     vec2 uv = point.xy/(1.28+point.z)+terrain_offset;
-    float cliffs = rock_noise(uv*6.)*.56+rock_noise(uv*16.)*.28+rock_noise(uv*51.)*.16;
-    float grit = rock_noise(uv*112.);
+    float cliffs = noise_at(uv*6.)*.56+noise_at(uv*16.)*.28+noise_at(uv*51.)*.16;
+    float grit = noise_at(uv*112.);
     float floor_tint = .38+.31*smoothstep(.39,.58,cliffs)+.14*grit;
     vec3 n = point;
     for (int i=0;i<16;i++) {
@@ -55,15 +43,24 @@ vec3 giant(vec3 point, float day) {
         float r = length(point+t*sun_dir);
         if (t > 0.) ring_shadow = ring_dust(r,.026+.014*t);
     }
-    vec2 storm = (n.xy-vec2(-.31,.23))*vec2(1.,2.2);
+    // Vary the storm latitude and wind field by destination. Curving cloud
+    // filaments wrap around the storm and compress toward the limb.
+    vec2 flow = n.xy/(1.+.42*point.z)+terrain_offset;
+    float eddy = noise_at(flow*vec2(6.,15.))-.5;
+    float wisps = noise_at(flow*vec2(14.,58.)+eddy*2.);
+    vec2 storm = (n.xy-vec2(-.31,.23+.13*sin(terrain_offset.x)))*vec2(1.,2.2);
     float vortex = length(storm);
     float latitude = n.y + .025*sin(8.*n.x+4.*n.y)
-                     + .014*sin(23.*n.x+11.*n.y) + .14*exp(-19.*vortex*vortex);
+                     + .014*sin(23.*n.x+11.*n.y) + .14*exp(-19.*vortex*vortex)
+                     + .039*eddy+.009*(wisps-.5);
     float bands = .54 + .15*sin(latitude*18.) + .08*sin(latitude*53.)
                   + .12*smoothstep(.55,.85,sin(latitude*31.));
     bands += .065*sin(98.*latitude+sin(n.x*17.)) + .19*exp(-7.*vortex)*cos(54.*vortex);
-    float light = day*(1.-.63*ring_shadow);
-    return mix(night*(.39+.52*bands),sunlit,bands*light*.92);
+    float light = day*(1.-.71*ring_shadow);
+    float foam = smoothstep(.62,.94,wisps)*smoothstep(.42,.72,bands);
+    vec3 clouds = mix(sunlit*vec3(.74,.51,.58),sunlit,clamp(bands,0.,1.));
+    clouds = mix(clouds,vec3(1.,.9,.77),.24*foam+.09*smoothstep(.67,.8,bands));
+    return mix(night*(.39+.52*bands),clouds,clamp(bands*light*1.12,0.,1.));
 }
 
 void fragment() {

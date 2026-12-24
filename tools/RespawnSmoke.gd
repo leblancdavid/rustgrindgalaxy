@@ -39,6 +39,9 @@ func run():
 	var camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 106
+	# This lens can be several segments away from the riding camera. Clip
+	# the foreground ledges that follow the rider's elevation.
+	camera.near = 450
 	camera.rotation_degrees.x = -13
 	world.add_child(camera)
 	camera.current = true
@@ -85,11 +88,19 @@ func run():
 		var body = view.get_child(index).get_child(0)
 		assert(is_equal_approx(body.scale.x,pad.PadWidth))
 		assert(is_equal_approx(body.scale.y,pad.PadHeight))
+		assert(body.get_parent().get_node("PadHardware").multimesh.instance_count > 0)
 	await frames(2)
 	await capture("pads")
 	camera.position = post.position+Vector3.UP*32+camera.basis.z*500
+	# Bring the parallax layers to the checkpoint before taking either
+	# close-up. At spawn height a detached lens can see below the ridge.
+	player.global_position = beacon.global_position + Vector2(-10,-140)
+	await frames(3)
+	assert(not beacon.Activated and post.get_node("Off").visible)
 	await capture("checkpoint-idle")
-	player.global_position = beacon.global_position + Vector2(100, -100)
+	# Segment six can be a Crystal Run. Cross the beacon without pulling
+	# the first event crystal (local x=170) into the fixed cargo sample.
+	player.global_position = beacon.global_position + Vector2(10, -140)
 	await frames(4)
 	assert(beacon.Activated)
 	assert(post.get_node("On").visible)
@@ -108,6 +119,7 @@ func run():
 	assert(gate.get_node("On").visible and not gate.get_node("Off").visible)
 	await capture("gate-ready")
 	camera.current = false
+	assert(world.GetTotalCollectedMinerals() == 4 and world.ScrapCollected == 5)
 	player.TakeDamage(999)
 	assert(player.IsDead)
 	await frames(65)
@@ -134,6 +146,8 @@ func run():
 		actors.add_child(prop)
 		props.append(prop)
 		salvage.append(view.get_child(index))
+		var batch = salvage[i].get_node("Intact/"+("OreSplinters" if i == 2 else "SalvageHardware"))
+		assert(batch.multimesh.instance_count >= 6 and batch.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	await frames(3)
 	await capture("salvage")
 	for prop in props:
@@ -142,6 +156,7 @@ func run():
 	for i in 3:
 		assert(not salvage[i].get_node("Intact").visible)
 		assert(salvage[i].get_child_count() == 1+[6,8,5][i])
+	assert(salvage[2].get_child(1).mesh == salvage[2].get_node("Intact/OreSplinters").multimesh.mesh)
 	await capture("fragments")
 	options.SetVisualOptions(true)
 	await frames(3)

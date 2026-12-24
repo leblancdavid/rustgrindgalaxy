@@ -47,6 +47,89 @@ func capture(label):
 		print(ProjectSettings.globalize_path("user://smoke-" + label + ".png"))
 		await physics_frame
 
+func rock_bed(tile):
+	var origin = Vector3(tile.position.x,-tile.position.y,0)
+	var meshes = root.get_camera_3d().get_parent().get_children().filter(
+		func(n): return n is MeshInstance3D and n.position == origin and n.mesh is ArrayMesh and n.mesh.resource_name == "RockBed")
+	assert(meshes.size() == 1, "Missing deep terrain at " + str(tile.position))
+	assert(not meshes[0].material_override.get_shader_parameter("metal"), "Metal texture on cliff at " + str(tile.position))
+	if DisplayServer.get_name() != "headless":
+		check_rock_coverage(tile,meshes[0].mesh.surface_get_arrays(0))
+	return meshes[0].mesh
+
+func check_rock_coverage(tile, data):
+	# Project the front faces at the riding camera's pitch. Merge the spans
+	# cut by vertical lines to catch holes that a deep bounding box can hide.
+	var up = root.get_camera_3d().basis.y
+	var points = PackedVector2Array()
+	for v in data[Mesh.ARRAY_VERTEX]:
+		points.append(Vector2(v.x,-up.dot(v)/up.y))
+	var indices = data[Mesh.ARRAY_INDEX]
+	var columns = {}
+	var split = tile.has_node("UpperPlatform")
+	for x in range(8,1280,16):
+		var ground = tile.GetGroundYAt(0 if split else x)
+		if ground == -1: continue
+		# Stay inside the eroded outline at a real opening or vertical step.
+		var l = tile.GetGroundYAt(maxi(0,x-48))
+		var r = tile.GetGroundYAt(mini(1280,x+48))
+		if l == -1 or r == -1 or abs(l-ground) > 70 or abs(r-ground) > 70: continue
+		columns[x] = []
+	assert(not columns.is_empty())
+	for i in range(0,indices.size(),3):
+		var triangle = [points[indices[i]],points[indices[i+1]],points[indices[i+2]]]
+		if (triangle[1]-triangle[0]).cross(triangle[2]-triangle[0]) <= 0: continue
+		triangle.sort()
+		var a = triangle[0]
+		var b = triangle[1]
+		var c = triangle[2]
+		var start = 8+16*ceili((a.x-8)/16.0)
+		for x in range(start,ceili(c.x),16):
+			if not columns.has(x): continue
+			var u = lerpf(a.y,c.y,inverse_lerp(a.x,c.x,x))
+			var v = lerpf(a.y,b.y,inverse_lerp(a.x,b.x,x)) if x < b.x else lerpf(b.y,c.y,inverse_lerp(b.x,c.x,x))
+			columns[x].append(Vector2(minf(u,v),maxf(u,v)))
+	for x in columns:
+		columns[x].sort()
+		var ground = tile.GetGroundYAt(0 if split else x)
+		var bottom = ground+12
+		for span in columns[x]:
+			if span.x > bottom+.05: break
+			bottom = maxf(bottom,span.y)
+		assert(bottom >= ground+1400, "Open cliff at %s x=%d depth=%.2f" % [tile.position,x,bottom-ground])
+
+func check_rock_gap(tile, gap):
+	var bed = rock_bed(tile)
+	assert(bed.get_aabb().size.y >= 1400)
+	if DisplayServer.get_name() == "headless": return
+	var data = bed.surface_get_arrays(0)
+	var vertices = data[Mesh.ARRAY_VERTEX]
+	var indices = data[Mesh.ARRAY_INDEX]
+	var left = gap.x - tile.position.x
+	var right = gap.y - tile.position.x
+	var left_edge = {}
+	var right_edge = {}
+	var left_depth = 0.0
+	var right_depth = 0.0
+	for v in vertices:
+		assert(v.is_finite() and (v.x <= left+.01 or v.x >= right-.01))
+		# Only the back edge of the bevel defines the exposed outline.
+		# The facets in front can vary even if the cliff ends in a straight cut.
+		if v.z != -22: continue
+		if v.x > left-48 and v.x <= left:
+			left_edge[roundi(v.x)] = true
+			left_depth = maxf(left_depth,-v.y)
+		if v.x >= right and v.x < right+48:
+			right_edge[roundi(v.x)] = true
+			right_depth = maxf(right_depth,-v.y)
+	assert(left_edge.size() > 4 and right_edge.size() > 4)
+	assert(left_depth >= tile.GetGroundYAt(left)+1400)
+	assert(right_depth >= tile.GetGroundYAt(right)+1400)
+	assert(indices.size() > 0)
+	for i in range(0,indices.size(),3):
+		var side = vertices[indices[i]].x <= left+.01
+		assert((vertices[indices[i+1]].x <= left+.01) == side and (vertices[indices[i+2]].x <= left+.01) == side)
+
 func tap(key):
 	var event = InputEventKey.new()
 	event.keycode = key
@@ -155,11 +238,23 @@ func run():
 	player.TakeDamage(2)
 	await frames()
 	assert(health.text == "3/5")
+	var view = root.get_camera_3d().get_parent()
+	assert(view.get_node("Rider").visible and view.get_node("AttackGeometry").mesh.get_surface_count() > 0)
+	await capture("hit-protection")
 	assert(level.has_node("SpawnedActors/CombatDrone") and level.has_node("SpawnedActors/BombBot"))
 	Input.action_press("ride_jump")
 	await frames(4)
+	# Isolate the shield in the shared effect mesh for the first jump frames.
+	var wisps = player.UseWispFx
+	player.UseWispFx = false
 	Input.action_release("ride_jump")
-	await frames(48)
+	await frames(3)
+	if DisplayServer.get_name() != "headless":
+		var shield = view.get_node("AttackGeometry").mesh.get_aabb()
+		var pose = view.get_node("Rider").position
+		assert(player.velocity.y < 0 and abs(shield.get_center().y - pose.y) < .5, str(shield, pose))
+	player.UseWispFx = wisps
+	await frames(45)
 	assert(player.UltimateCharge == 0)
 	var target = dummy(player, Vector2(46, 0))
 	Input.action_press("ride_jump")
@@ -227,7 +322,6 @@ func run():
 	bomb.SelfDestructTimer = 0.4
 	bomb.position = player.position + Vector2(90, 0)
 	await frames(6)
-	var view = root.get_camera_3d().get_parent()
 	var roller = view.get_node("Roller")
 	var gunner = view.get_node("Gunner")
 	var tread = roller.get_node("Tread")

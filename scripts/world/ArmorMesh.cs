@@ -3,6 +3,77 @@ using Godot;
 public sealed partial class PlaceholderModels
 {
     private ArrayMesh _armor;
+    private static ArrayMesh _quartz, _leaf;
+
+    // Six unequal crown facets meet at an off-center point. The base and tip
+    // still span exactly one unit, so the same cut fits ore, lamps and debris.
+    internal static ArrayMesh Quartz => _quartz ??= CutQuartz();
+    private static ArrayMesh Leaf => _leaf ??= FoldedLeaf();
+
+    // A raised midrib, two folded faces and a recurved tip. The sections
+    // along the length also let a single blade bend in the wake shader.
+    private static ArrayMesh FoldedLeaf()
+    {
+        using var mesh = new SurfaceTool();
+        mesh.Begin(Mesh.PrimitiveType.Triangles);
+        mesh.SetSmoothGroup(uint.MaxValue);
+        float[] widths = [0,.36f,.5f,.41f,.23f,0];
+        Vector3 Point(int row,int corner)
+        {
+            float t = row/5f, w = widths[row];
+            Vector2 section = (corner%4) switch
+            {
+                0 => new(w,0), 1 => new(0,.49f*w), 2 => new(-w,0), _ => new(0,-.24f*w)
+            };
+            return new(section.X,t-.5f,section.Y+.24f-1.74f*(t-.36f)*(t-.36f));
+        }
+        for (int i=0;i<5;i++)
+        for (int j=0;j<4;j++)
+        {
+            var a = Point(i,j);
+            var b = Point(i,j+1);
+            var c = Point(i+1,j+1);
+            var d = Point(i+1,j);
+            if (i>0) { mesh.AddVertex(a); mesh.AddVertex(b); mesh.AddVertex(c); }
+            if (i<4) { mesh.AddVertex(a); mesh.AddVertex(c); mesh.AddVertex(d); }
+        }
+        mesh.GenerateNormals();
+        mesh.Index();
+        return mesh.Commit();
+    }
+
+    private static ArrayMesh CutQuartz()
+    {
+        using var mesh = new SurfaceTool();
+        mesh.Begin(Mesh.PrimitiveType.Triangles);
+        mesh.SetSmoothGroup(uint.MaxValue);
+        Vector3 Rim(int i, bool top)
+        {
+            float a = i%6*Mathf.Tau/6+.19f;
+            float radius = top ? .46f : .5f;
+            return new(radius*Mathf.Cos(a),top ? .24f+.07f*Mathf.Sin(2*a) : -.5f,radius*Mathf.Sin(a));
+        }
+        void Face(Vector3 a,Vector3 b,Vector3 c)
+        {
+            mesh.AddVertex(a);
+            mesh.AddVertex(b);
+            mesh.AddVertex(c);
+        }
+        for (int i=0;i<6;i++)
+        {
+            var a = Rim(i,false);
+            var b = Rim(i+1,false);
+            var c = Rim(i+1,true);
+            var d = Rim(i,true);
+            Face(a,b,c);
+            Face(a,c,d);
+            Face(d,c,new(.1f,.5f,-.04f));
+            Face(b,a,Vector3.Down*.5f);
+        }
+        mesh.GenerateNormals();
+        mesh.Index();
+        return mesh.Commit();
+    }
 
     // Bevel the two end caps so a moving light catches the edges.
     private static ArrayMesh ArmorMesh()
@@ -44,9 +115,10 @@ public sealed partial class PlaceholderModels
         return tool.Commit();
     }
 
-    internal MeshInstance3D Hull(Node3D parent, Vector3 p, Vector3 size, Color color, float tilt = 0)
+    internal MeshInstance3D Hull(Node3D parent, Vector3 p, Vector3 size, Color color, float tilt = 0,
+        FinishMap? finish = null)
     {
-        var part = Box(parent,p,size,color,tilt);
+        var part = Box(parent,p,size,color,tilt,finish);
         part.Mesh = _armor ??= ArmorMesh();
         return part;
     }

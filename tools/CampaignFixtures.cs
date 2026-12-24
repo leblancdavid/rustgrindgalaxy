@@ -57,6 +57,27 @@ public partial class CampaignFixtures : Node
         return state.PrepareMission(site.Id,MissionGoal.Boss);
     }
 
+    // End-of-test catalog for the Bridge and Hangar. Leave the saved campaign untouched.
+    public void StageDestinations(GameState state)
+    {
+        if (!GameState.Smoke || state.ActiveMission != null) return;
+        var sites = state.Data.Discoveries;
+        sites.Clear();
+        void Add(DestinationType kind, string name, EnvironmentTheme theme, int visits)
+        {
+            var site = new DiscoveryRecord { Id = name, DisplayName = name, DestinationType = kind,
+                EnvironmentTheme = theme, PrimaryMineral = EnvironmentCatalog.GetProfile(theme).PrimaryMineral,
+                SecondaryMineral = theme == EnvironmentTheme.Rocky ? MineralType.Umbra : MineralType.Solar,
+                Seed = 731+visits, TimesVisited = visits, Clears = visits/2 };
+            Campaign.Survey(state.Data,site,state.Power);
+            sites.Add(site);
+        }
+        Add(DestinationType.Planet,"Frostwake World",EnvironmentTheme.Frozen,0);
+        Add(DestinationType.AbandonedShip,"Kestrel Freighter",EnvironmentTheme.Derelict,3);
+        Add(DestinationType.AbandonedStation,"Ashfall Station",EnvironmentTheme.Industrial,6);
+        Add(DestinationType.Planet,"Halo Moon",EnvironmentTheme.Rocky,2);
+    }
+
     private static void Check(bool ok,string reason)
     {
         if (!ok) throw new InvalidOperationException(reason);

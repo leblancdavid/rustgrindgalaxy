@@ -23,7 +23,9 @@ internal partial class SalvageModel : Node3D
                     LootType.Scrap => (new Vector3(5,3,4),i%3==0 ? ArmorDetails.Brass : ArmorDetails.Iron),
                     _ => (new Vector3(8,3,3),i%2==0 ? ArmorDetails.Brass : ArmorDetails.Alloy)
                 };
-                var part = models.Hull(this,default,size,tint);
+                bool shard = loot.Type == LootType.MineralPatch;
+                var part = models.Hull(this,default,size,tint,finish:shard ? FinishMap.Crystal : null);
+                if (shard) part.Mesh = PlaceholderModels.Quartz;
                 part.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
                 _pieces[i] = part;
             }

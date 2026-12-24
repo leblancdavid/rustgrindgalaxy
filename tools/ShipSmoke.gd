@@ -14,6 +14,10 @@ func run():
 	await frames()
 	var deck = current_scene.get_node("Deck/ShipInterior")
 	await frames(12)
+	assert(deck.has_node("OrbitalStation/VistaLights"))
+	assert(deck.get_node("Stars").multimesh.instance_count == 120)
+	var tug = deck.get_node("CargoTug")
+	assert(tug.position.z < -80 and tug.has_node("Fuselage"))
 	assert(deck.get_node("BayLight2").light_energy > deck.get_node("BayLight1").light_energy)
 	await capture("deck")
 	var hangar = deck.get_node("Hangar")
@@ -22,7 +26,7 @@ func run():
 	var cargo = hangar.get_node("ReturnedCargo")
 	assert(craft.visible and not away.visible and not cargo.visible)
 	var equipment = [deck.get_node("Foundry/Equipment/Reservoir0"),deck.get_node("Augments/Equipment"),
-		deck.get_node("Bridge/Equipment"),deck.get_node("Systems/Scanner"),craft]
+		deck.get_node("Bridge/Equipment"),deck.get_node("Systems/Scanner"),craft,tug]
 	var poses = equipment.map(func(n): return n.transform)
 	await frames(12)
 	for i in equipment.size(): assert(poses[i] != equipment[i].transform)

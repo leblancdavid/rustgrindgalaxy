@@ -71,11 +71,14 @@ public partial class IndustryPanel : PanelContainer
         var names = _state.SiteLabels();
         if (_hangar)
         {
-            main.AddChild(GameUi.Orbit(new("52d8f2"),126));
-            side.AddChild(GameUi.Orbit(new("ffc163"),126));
+            var expedition = OrbitPreview.Create(new("52d8f2"),126);
+            var seam = OrbitPreview.Create(new("ffc163"),126);
+            main.AddChild(expedition);
+            side.AddChild(seam);
             var site = _state.GetDiscovery(data.ExpeditionDestination);
             if (site != null)
             {
+                expedition.ShowSite(site);
                 var cargo = new Label { Text = $"{(_state.ExpeditionReady ? "Docked" : "Mining")}   /   {names[site]}\nCargo   {data.ExpeditionYield} {site.PrimaryMineral}" };
                 EquipmentArt.Prefix(cargo,site.PrimaryMineral.ToString(),30);
                 main.AddChild(cargo);
@@ -91,6 +94,8 @@ public partial class IndustryPanel : PanelContainer
                 {
                     var target = new OptionButton { Name = "Destination", FitToLongestItem = false };
                     foreach (var d in sites) target.AddItem($"{names[d]}   ·   {_state.MiningYield} {d.PrimaryMineral}");
+                    expedition.ShowSite(sites[target.Selected]);
+                    target.ItemSelected += _ => expedition.ShowSite(sites[target.Selected]);
                     main.AddChild(target);
                     Add(main,"Dispatch", "Dispatch   ·   Free", true, () =>
                         Refresh(_state.DispatchMiningShip(sites[target.Selected].Id)));
@@ -100,6 +105,7 @@ public partial class IndustryPanel : PanelContainer
             if (data.DrillTrips > 0)
             {
                 var mine = _state.GetDiscovery(data.DrillSite);
+                if (mine != null) seam.ShowSite(mine,true);
                 var output = new Label { Text = $"Online   /   {data.DrillTrips} clears left\n+{data.Drills} {mine?.SecondaryMineral} per clear" };
                 if (mine != null) EquipmentArt.Prefix(output,mine.SecondaryMineral.ToString(),30);
                 side.AddChild(output);
@@ -110,7 +116,12 @@ public partial class IndustryPanel : PanelContainer
                 var target = new OptionButton { Name = "Seam", FitToLongestItem = false };
                 foreach (var mine in mines) target.AddItem($"{names[mine]} · +{2+data.Sector} {mine.SecondaryMineral} × 5 clears");
                 target.Select(Math.Max(0,Array.FindIndex(mines,site => site.Id == _selectedSite)));
-                target.ItemSelected += _ => _selectedSite = mines[target.Selected].Id;
+                seam.ShowSite(mines[target.Selected],true);
+                target.ItemSelected += _ =>
+                {
+                    _selectedSite = mines[target.Selected].Id;
+                    seam.ShowSite(mines[target.Selected],true);
+                };
                 side.AddChild(target);
                 var deploy = new Button { Name = "Drill", Text = "Deploy drill · 4 scrap", Disabled = data.Scrap < 4,
                     TooltipText = "Automatically collects secondary minerals for your next five successful missions." };

@@ -3,7 +3,11 @@ extends "res://tools/MissionSmoke.gd"
 func run():
 	var fixtures = load("res://tools/RouteFixtures.cs").new()
 	root.add_child(fixtures)
-	for zone in ["Hills", "Desert", "Mountain", "Jungle"]:
+	var zones = ["Hills", "Desert", "Mountain", "Jungle"]
+	# Also check the other planet starts that use the rolling ridge profile.
+	if "--all-biomes" in OS.get_cmdline_user_args():
+		zones.append_array(["Caves", "Underwater", "Ruins", "City", "Industrial"])
+	for zone in zones:
 		assert(fixtures.PrepareSlope(root.get_node("GameState"),zone))
 		change_scene_to_file("res://scenes/world/World.tscn")
 		await scene_changed
@@ -13,11 +17,33 @@ func run():
 		var tiles = current_scene.get_node("LevelRoot/TileLevelIndustrial/TileGenerator").get_children()
 		var start = tiles.filter(func(t): return t.has_method("GetGroundYAt") and t.Downhill)[0]
 		var approach = tiles.filter(func(t): return t.has_method("GetGroundYAt") and t.position.x == start.position.x-1280)[0]
-		assert(approach.NaturalGround and current_scene.find_child("NaturalTrail",true,false) != null)
-		assert(not approach.get_children().any(func(n): return n.is_in_group("grind_rails")))
+		for tile in tiles:
+			if tile.has_method("GetGroundYAt") and tile.NaturalGround:
+				var bed = rock_bed(tile)
+				assert(bed.get_aabb().size.y >= 1400)
+				if DisplayServer.get_name() == "headless": continue
+				var samples = {}
+				var bottom = [0.0,0.0]
+				for v in bed.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+					if v.z == 19:
+						var x = roundi(v.x)
+						samples[x] = minf(samples.get(x,INF),-v.y-1)
+					if v.x <= 0: bottom[0] = maxf(bottom[0],-v.y)
+					if v.x >= 1280: bottom[1] = maxf(bottom[1],-v.y)
+				for x in range(0,1281,8):
+					assert(samples.has(x) and is_equal_approx(samples[x],tile.GetGroundYAt(x)))
+				for edge in 2:
+					assert(bottom[edge] >= tile.GetGroundYAt(edge*1280)+1400)
+		assert(current_scene.find_child("NaturalTrail",true,false) != null)
+		assert(current_scene.find_child("TrailShoulder",true,false).multimesh.mesh is ArrayMesh)
+		assert(approach.NaturalGround == (zone in ["Hills","Desert","Mountain","Jungle","Caves"]))
+		if approach.NaturalGround:
+			assert(not approach.get_children().any(func(n): return n.is_in_group("grind_rails")))
 		var rider = current_scene.get_node("Player")
 		rider.GodMode = true
-		rider.position = approach.position + Vector2(12,160)
+		# On manufactured approaches start on the runout after any rail line.
+		var x_start = 12 if approach.NaturalGround else 1190
+		rider.position = approach.position + Vector2(x_start,approach.GetGroundYAt(x_start)-4)
 		rider.velocity = Vector2.ZERO
 		await frames(12)
 		assert(rider.is_on_floor())
@@ -34,7 +60,9 @@ func run():
 			if not shot and rider.position.x > start.position.x+1540:
 				shot = true
 				await capture(zone)
-			if rider.position.x > start.position.x+3850: break
+			if rider.position.x > start.position.x+3850:
+				await capture("runout-" + zone)
+				break
 		Input.action_release("ui_right")
 		print(zone," distance ",rider.position.x-start.position.x," peak ",peak," airborne frames ",air)
 		assert(rider.position.x > start.position.x+3840 and peak > 290 and air == 0)

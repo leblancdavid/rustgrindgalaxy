@@ -5,6 +5,8 @@ using System.Collections.Generic;
 internal sealed class RiderModel
 {
     private readonly Node2D _body, _deck;
+    private readonly GameSettings _settings;
+    private readonly RayCast2D _floor;
     private readonly Decal _contact;
     private readonly Node3D _rider = new() { Name = "Rider" };
     private readonly Node3D _torso = new(), _head = new(), _antenna = new();
@@ -26,14 +28,33 @@ internal sealed class RiderModel
     };
     private float _lean, _crouch, _reach, _lift, _balance, _tuck, _compression, _fallSpeed;
     private bool _supported;
+    private float _glance;
+    internal float Facing => Mathf.Sign(_rider.Basis.X.X);
+
+    // Apply after the normal pose so the ghost records the same helmet movement.
+    internal void LookAhead(Vector2? threat, float dt)
+    {
+        float pitch = 0;
+        if (threat is { } point)
+        {
+            var delta = new Vector3(point.X,-point.Y,0) - _head.GlobalPosition;
+            pitch = Mathf.Clamp(Mathf.Atan2(delta.Y,Mathf.Max(45,Mathf.Abs(delta.X))),-.28f,.42f);
+        }
+        _glance = Mathf.Lerp(_glance,pitch,1-Mathf.Exp(-9*dt));
+        _head.Rotation += Vector3.Back*_glance;
+    }
     public Vector3 Position => _rider.Position;
     internal Transform3D BoardPose => _board.GlobalTransform;
     internal Vector4 BoardReflection { get; private set; }
 
     public RiderModel(Node3D view, PlayerController player, PlaceholderModels model) : this(view, model)
     {
+        _settings = view.GetNode<GameState>("/root/GameState").Settings;
         _body = player.GetNode<Node2D>("VisualContainer/PlayerSprite");
         _deck = player.GetNode<Node2D>("VisualContainer/BoardSprite");
+        // This probe follows the upright collision body, independent of airborne spins.
+        _floor = new RayCast2D { Name = "PoseClearance", TargetPosition = Vector2.Down*54, CollisionMask = 1 };
+        player.AddChild(_floor);
         _contact = model.Contact(view,68,"RiderContact");
         // Overlapping round halos follow the board's axis even during flips.
         for (int i=0; i<_glow.Length; i++)
@@ -52,19 +73,30 @@ internal sealed class RiderModel
         return new(new(pose.X.X,-pose.X.Y,0),new(-pose.Y.X,pose.Y.Y,0),Vector3.Back);
     }
 
-    private Transform3D DeckPose(PlayerController player)
+    private (Vector2 Center, Transform3D Deck) MountedPose(PlayerController player)
     {
+        var center = player.RiderCenter;
         var carrier = new Basis(Vector3.Back,-_deck.GetParent<Node2D>().GlobalRotation);
         var position = new Vector3(_deck.GlobalPosition.X,-_deck.GlobalPosition.Y,5) + carrier.Y*6;
         var basis = carrier * new Basis(Vector3.Back,-_deck.Rotation)
             * new Basis(Vector3.Up,player.BoardFlipAngles.Y) * new Basis(Vector3.Right,player.BoardFlipAngles.X);
-        return new(basis,position);
+        // An inverted helmet can reach the floor before the controller's foot does.
+        // Translate both meshes together until the recovery pose takes over.
+        if (carrier.Y.Y < .5f && !player.IsOnFloor() && !player.IsGrinding && !player.IsRecovering && _floor.IsColliding())
+        {
+            float clearance = 12+7*Mathf.Max(0,-carrier.Y.Y);
+            float lift = Mathf.Max(0,center.Y+clearance-_floor.GetCollisionPoint().Y);
+            center.Y -= lift;
+            position.Y += lift;
+        }
+        return (center,new(basis,position));
     }
 
     internal RacePose Record(PlayerController player)
     {
         Vector4 Side(int i) => new(_arms[i].Rotation.Z,_elbows[i].Rotation.Z,_hands[i].Rotation.Z,_vanes[i].Rotation.Z);
-        return new(player.RiderCenter,BodyBasis(),DeckPose(player),_torso.Transform,_head.Rotation,
+        var pose = MountedPose(player);
+        return new(pose.Center,BodyBasis(),pose.Deck,_torso.Transform,_head.Rotation,
             _antenna.Rotation.Z,Side(0),Side(1),player.BoardCharge>0);
     }
 
@@ -157,7 +189,7 @@ internal sealed class RiderModel
         _torso.AddChild(_head);
         _head.AddChild(_antenna);
         Color rust = new("bc4929"), shadow = new("622925"), edge = new("e48955"),
-            steel = new("697885"), ink = new("18212d"), ice = new("e4d6b4"), teal = new("33eeff");
+            steel = new("697885"), ink = ArmorDetails.Carbon, ice = new("e4d6b4"), teal = new("33eeff");
         var visor = new ShaderMaterial { Shader = GD.Load<Shader>("res://scripts/world/Visor.gdshader") };
         _head.Position = new(1.6f,10.9f,0);
         _head.Scale = new(.83f,.88f,.88f);
@@ -178,15 +210,28 @@ internal sealed class RiderModel
         using var helmet = new ArmorDetails();
         helmet.Plate(shadow,9.6f,4,new(-5,5),new(7,5),new(12,3.1f),new(11,2),new(-3,3));
         helmet.Bar(edge,9.8f,new(-2,3.4f),new(11,2.6f),.48f);
+        helmet.Bar(ink,9.9f,new(2,4.3f),new(6,4.3f),.72f);
+        for (int j=0;j<3;j++) helmet.Bar(edge,10,new(2.5f+j*1.3f,4),new(3+j*1.3f,4.6f),.45f);
+        helmet.Disc(ArmorDetails.Alloy,9.9f,new(8.5f,3.6f),.5f);
         helmet.Plate(steel,9.4f,3,new(-5,-1),new(2,-2),new(11,-2.7f),new(9,-6.8f),new(2,-7),new(-4,-4));
         helmet.Plate(ink,9.8f,1,new(3,-2.6f),new(11,-3),new(9,-6.5f),new(4,-6));
         for (int j=0;j<4;j++)
             helmet.Bar(steel,10,new(4+j*1.6f,-5.7f),new(4.7f+j*1.6f,-3.3f),.7f);
         helmet.Hinge(new(-5.7f,.3f),10,4.1f);
+        for (int j=0;j<5;j++)
+        {
+            var axis = Vector2.FromAngle(j*.65f+.26f);
+            helmet.Bar(j==0 ? teal : ink,10.7f,new Vector2(-5.7f,.3f)+axis*2.5f,
+                new Vector2(-5.7f,.3f)+axis*3.5f,.56f);
+        }
         helmet.Bar(ice,11,new(-6.8f,.3f),new(-4.6f,.3f),.66f);
         helmet.Bar(ink,10,new(-7,-2),new(-4,-6),1.7f);
         helmet.Bar(ink,10,new(-4,-6),new(1,-6),1.7f);
         helmet.Disc(ArmorDetails.Brass,10.4f,new(1,-5.7f),1.3f);
+        helmet.Disc(ink,10.6f,new(1,-5.7f),.72f);
+        helmet.Bar(ArmorDetails.Alloy,10.7f,new(.65f,-6.05f),new(1.35f,-5.35f),.4f);
+        helmet.Bar(ink,9.7f,new(-1,-2.7f),new(2.2f,-3.45f),.75f);
+        helmet.Bar(teal,10,new(-.7f,-2.75f),new(.6f,-3.05f),.48f);
         model.Fit(_head,helmet.Bake());
         _antenna.Position = new(-9,2,0);
         model.Box(_antenna,new(0,5,0),new(.85f,10,.85f),ink);
@@ -201,9 +246,10 @@ internal sealed class RiderModel
         using var chest = new ArmorDetails();
         chest.Plate(shadow,8,3,new(-6,3),new(7,3),new(10,-2),new(6,-8),new(-2,-7));
         chest.Plate(rust,8.7f,1,new(-5,3),new(6,3),new(9,-1),new(6,-4),new(-3,-2));
-        chest.Bar(ice,9,new(-2,2),new(4,2),.8f);
-        chest.Bar(shadow,9,new(-2,.9f),new(1,.9f),.4f);
-        chest.Bar(shadow,9,new(-2,.25f),new(0,.25f),.4f);
+        // Winged parcel seal, echoed on the shoulder and on sealed cargo.
+        chest.Bar(ice,9,new(-2,2),new(4,2),.65f);
+        chest.Bar(ice,9,new(-1.4f,1),new(.5f,1),.45f);
+        chest.Plate(ice,9.1f,.6f,new(.6f,1),new(1.7f,.1f),new(.6f,-.8f),new(-.5f,.1f));
         chest.Disc(ArmorDetails.Alloy,9,new(6.7f,1.5f),.48f);
         chest.Disc(ArmorDetails.Alloy,9,new(-2,-1),.48f);
         chest.Bar(ink,8.35f,new(0,-4),new(4,-5),.62f);
@@ -220,6 +266,11 @@ internal sealed class RiderModel
         chest.Disc(steel,9.1f,new(6,-6),.6f);
         chest.Bar(ink,8.3f,new(-6,-12),new(4,-12),2);
         chest.Bar(steel,8.7f,new(-2,-12),new(1,-12),2.3f);
+        chest.Bar(ink,9,new(-1.5f,-12),new(.5f,-12),1);
+        chest.Bar(ArmorDetails.Brass,9.2f,new(-.6f,-12.4f),new(-.6f,-11.6f),.6f);
+        chest.Bar(ink,6,new(-12,5),new(-15,3),2,6);
+        chest.Bar(steel,6.5f,new(-14,3),new(-15,-3),2.5f,4);
+        chest.Bar(ArmorDetails.Brass,7,new(-15,-3),new(-13,-6),1.4f);
         model.Fit(_torso,chest.Bake());
         model.Box(_torso,new(4.9f,-.6f,9.7f),new(1.5f,2.5f,.8f),teal);
         model.Hull(_torso,new(-1,-9,0),new(13,6,13),ink);
@@ -249,6 +300,8 @@ internal sealed class RiderModel
             joint.Bar(ArmorDetails.Brass,3.2f,new(1,-1),new(1,-8),.8f);
             joint.Plate(rust,4.6f,3,new(-5,2),new(-2,5),new(3,4),new(4,0),new(1,-3),new(-5,-2));
             joint.Bar(edge,5,new(-3,2.8f),new(2,2.3f),.58f);
+            joint.Bar(ice,5.1f,new(-2.1f,3.95f),new(.6f,3.45f),.5f);
+            joint.Plate(ice,5.1f,.6f,new(1.5f,4),new(2.2f,3.25f),new(1.5f,2.6f),new(.8f,3.25f));
             joint.Hinge(new(-.7f,0),5,2);
             joint.Disc(steel,4.9f,new(-3.6f,-.8f),.48f);
             joint.Disc(steel,4.9f,new(2.4f,1.2f),.48f);
@@ -261,6 +314,8 @@ internal sealed class RiderModel
             cuff.Hinge(default,3.8f,2.4f);
             cuff.Bar(ink,3.6f,new(-3,-5.8f),new(3,-5.8f),1.5f);
             cuff.Bar(steel,3.8f,new(-2,-6),new(1,-6),.5f);
+            cuff.Bar(ink,3.7f,new(1,-2.5f),new(2,-4.8f),1.3f);
+            cuff.Bar(ArmorDetails.Brass,3.9f,new(1.2f,-2.8f),new(1.8f,-4.4f),.56f);
             model.Fit(elbow,cuff.Bake());
             for (int j=0;j<2;j++)
                 model.Box(elbow,new(-1.5f+j*2,-3.5f,3.2f),new(.95f,2.4f,.5f),ice,-.32f);
@@ -374,13 +429,12 @@ internal sealed class RiderModel
 
     public void Update(PlayerController player,float time)
     {
-        var center = player.RiderCenter;
+        var (center,deck) = MountedPose(player);
         _rider.Position = new Vector3(center.X,-center.Y,5);
         // The shadow follows the board's centerline, independent of trick rotation.
         _contact.Position = new Vector3(player.GlobalPosition.X,-player.GlobalPosition.Y,0)+PlaceholderModels.ContactOffset;
         _contact.Visible = !player.IsDead;
         _rider.Basis = BodyBasis();
-        _rider.Visible = player.IsDead || player.InvulnerabilityTimeRemaining <= 0 || (int)(time*15)%2 == 0;
         float dt = (float)_rider.GetProcessDeltaTime();
         float ease = 1-Mathf.Exp(-16*dt);
         float speed = Mathf.Clamp(Mathf.Abs(player.Velocity.X)/350,0,1);
@@ -396,8 +450,9 @@ internal sealed class RiderModel
         _lift = Mathf.Lerp(_lift,Mathf.Clamp(-player.Velocity.Y/380,-1,1),ease);
         _reach = Mathf.Lerp(_reach,player.IsGrabbing ? 1 : 0,ease);
         _crouch = Mathf.Lerp(_crouch,player.IsGrinding ? .65f : Mathf.Max(player.JumpCharge,_reach),ease);
-        float sway = .09f*Mathf.Sin(time*5);
-        _torso.Position = new(_lean-1.4f*_balance,1-2*_crouch-2.6f*_compression+.32f*Mathf.Sin(time*3)*(1-speed),0);
+        float motionTime = _settings.ReducedMotion ? 0 : time;
+        float sway = .09f*Mathf.Sin(motionTime*5);
+        _torso.Position = new(_lean-1.4f*_balance,1-2*_crouch-2.6f*_compression+.32f*Mathf.Sin(motionTime*3)*(1-speed),0);
         _torso.Rotation = new(0,0,-.17f*_lean-.17f*_crouch-.16f*_compression+.22f*_balance);
         _head.Rotation = new(0,-.16f,.12f*_lift+.1f*_lean+sway*.32f-.18f*_balance-.12f*_tuck);
         _antenna.Rotation = new(0,0,.18f+.42f*_lean+sway);
@@ -413,20 +468,21 @@ internal sealed class RiderModel
         }
         if (player.IsRecovering) PoseRecovery(player);
         _board.Visible = player.BoardCharge > 0;
-        _board.Transform = DeckPose(player);
+        _board.Transform = deck;
         var nozzle = _torso.Transform * new Vector3(-1,-15,0);
         var contact = _rider.ToLocal(_board.GlobalPosition);
         for (int i=0;i<_rings.Length;i++)
         {
-            float t = Mathf.PosMod(time*2.8f+i/3f,1);
+            float t = Mathf.PosMod(motionTime*2.8f+i/3f,1);
             float r = 2.5f+3.3f*t;
             _rings[i].Position = nozzle.Lerp(contact,t);
             _rings[i].Scale = new(r,3,r);
             _rings[i].Visible = player.BeamCharge > 0;
             _rings[i].Transparency = 1-(1-t*t)*player.BeamCharge;
         }
-        float power = (player.IsGrinding ? 1.32f : 1) + .06f*Mathf.Sin(time*16);
-        _field.SetShaderParameter("clock",time);
+        float lightTime = _settings.ReducedFlash ? 0 : motionTime;
+        float power = (player.IsGrinding ? 1.32f : 1) + .06f*Mathf.Sin(lightTime*16);
+        _field.SetShaderParameter("clock",lightTime);
         _field.SetShaderParameter("charge",player.BoardCharge);
         _field.SetShaderParameter("power",power*player.BoardGlowStrength);
         _field.SetShaderParameter("opacity",player.BoardOpacity);
@@ -437,6 +493,6 @@ internal sealed class RiderModel
         _light.LightEnergy = 10*glow;
         foreach (var halo in _glow)
             halo.Transparency = 1 - Mathf.Clamp(glow*1.8f, 0, 1);
-        UpdateDebris(player,time);
+        UpdateDebris(player,lightTime);
     }
 }

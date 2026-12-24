@@ -189,30 +189,24 @@ internal static class GameUi
         return viewport.GetTexture();
     }
 
-    internal static Texture2D Nebula => GD.Load<Texture2D>("res://assets/materials/Nebula.png");
-
-    // Procedural stand-in for destination and title art.
-    public static Control Orbit(Color tint, int height)
+    internal static Texture2D Craft(Node parent, Node3D model, float size, int width = 512)
     {
-        var art = new Control { CustomMinimumSize = new(0,height), ClipContents = true,
-            MouseFilter = Control.MouseFilterEnum.Ignore };
-        art.Draw += () =>
-        {
-            var center = art.Size * new Vector2(.64f,.58f);
-            float radius = Mathf.Min(art.Size.X * .32f, art.Size.Y * .43f);
-            art.DrawRect(new Rect2(Vector2.Zero,art.Size),new Color("09111e"));
-            var random = new System.Random(19);
-            for (int i=0; i<150; i++)
-                art.DrawCircle(new Vector2(random.NextSingle(), random.NextSingle()) * art.Size,
-                    .4f + random.NextSingle()*.7f, new Color("68819d"));
-            for (int i=1; i<=4; i++)
-                art.DrawArc(center,radius*(1+i*.38f),0,Mathf.Tau,128,new Color(tint,.16f),1,true);
-            art.DrawCircle(center,radius,tint,true,-1,true);
-            art.DrawCircle(center + new Vector2(radius*.12f,radius*.07f),radius*.96f,tint.Darkened(.72f),true,-1,true);
-            art.DrawSetTransform(center,-.42f,new Vector2(1,.21f));
-            art.DrawArc(Vector2.Zero,radius*1.7f,-.52f,3.66f,100,new Color("ffd493"),2,true);
-            art.DrawSetTransform(Vector2.Zero,0,Vector2.One);
-        };
-        return art;
+        var viewport = PortraitView(parent,new(width,width/2));
+        viewport.AddChild(model);
+        viewport.AddChild(new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal,
+            Size = size, Position = new(0,7,100), RotationDegrees = new(-4,0,0) });
+        viewport.AddChild(new DirectionalLight3D { RotationDegrees = new(-39,-24,0), LightEnergy = 2 });
+        return viewport.GetTexture();
     }
+
+    internal static Node3D Wreck(PlaceholderModels models, ArrayMesh mesh)
+    {
+        var hull = new Node3D { Position = new(-3,-2,0) };
+        models.Fit(hull,mesh);
+        models.ApplyWear(hull,.65f);
+        models.Box(hull,new(8,4,6),new(7,1.5f,1),new("d6814a"));
+        return hull;
+    }
+
+    internal static Texture2D Nebula => GD.Load<Texture2D>("res://assets/materials/Nebula.png");
 }

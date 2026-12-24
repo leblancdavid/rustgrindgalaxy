@@ -507,7 +507,8 @@ public partial class PlayerController : CharacterBody2D
 			_visual.Texture = _baseTex;
 		}
 
-		_visual.Scale = Vector2.One * _facing;
+		// A leftward crash mirrors the rider horizontally through the remount.
+		_visual.Scale = new Vector2(_facing, 1.0f);
 		_visual.Position = _visualBasePosition;
 		_visual.Modulate = Colors.White;
 	}

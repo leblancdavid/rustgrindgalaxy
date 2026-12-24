@@ -29,7 +29,7 @@ internal partial class PatrolRig : Node3D
 
 public sealed partial class PlaceholderModels
 {
-    private ArrayMesh _scrap;
+    private ArrayMesh _scrap, _raiderArmor, _raiderGlove;
 
     private ArrayMesh ScrapGear()
     {
@@ -57,6 +57,35 @@ public sealed partial class PlaceholderModels
         Halo(root,Gold,42,42);
     }
 
+    private static ArrayMesh RaiderArmor(Color rust)
+    {
+        using var armor = new ArmorDetails();
+        armor.Plate(rust,7,3,new(-8,20),new(8,20),new(6,14),new(-4,12));
+        armor.Bar(ArmorDetails.Alloy,9,new(-5,31),new(10,30),1.6f);
+        armor.Bar(ArmorDetails.Iron,3,new(-7,26),new(-9,35),2);
+        armor.Bar(ArmorDetails.Brass,8,new(2,18),new(6,18),2);
+        armor.Hinge(new(-6,19),9,4);
+        armor.Hinge(new(-5,26),8,2.7f);
+        armor.Bar(Ink,9,new(1,22),new(8,22),2.5f);
+        for (int i=0;i<3;i++)
+            armor.Bar(ArmorDetails.Alloy,9.4f,new(2+i*2,21),new(3+i*2,23),.82f);
+        armor.Bar(Ink,8,new(-3,15),new(5,14),1);
+        armor.Bar(ArmorDetails.Iron,8,new(-1,11),new(4,11),2);
+        armor.Disc(ArmorDetails.Alloy,8,new(5,16),.7f);
+        return armor.Bake();
+    }
+
+    private static ArrayMesh RaiderGlove()
+    {
+        using var gauntlet = new ArmorDetails();
+        gauntlet.Bar(Ink,3,new(-.7f,-2),new(-.7f,-7),2);
+        gauntlet.Bar(ArmorDetails.Brass,3.3f,new(-.7f,-2),new(-.7f,-7),1);
+        gauntlet.Hinge(new(0,-8),4,2.4f);
+        for (int i=0;i<2;i++)
+            gauntlet.Bar(ArmorDetails.Alloy,4,new(-1+i*2,-14),new(i*2,-11),1);
+        return gauntlet.Bake();
+    }
+
     private PatrolRig Raider()
     {
         var bot = new PatrolRig { Name = "Raider" };
@@ -65,13 +94,7 @@ public sealed partial class PlaceholderModels
         Hull(bot,new(1,26,0),new(17,12,14),rust);
         Hull(bot,new(4,26,6),new(15,6,5),Ink);
         Hull(bot,new(6,26,9),new(9,3,2),Red).MaterialOverride = _optic;
-        using var armor = new ArmorDetails();
-        armor.Plate(rust,7,3,new(-8,20),new(8,20),new(6,14),new(-4,12));
-        armor.Bar(ArmorDetails.Alloy,9,new(-5,31),new(10,30),1.6f);
-        armor.Bar(ArmorDetails.Iron,3,new(-7,26),new(-9,35),2);
-        armor.Bar(ArmorDetails.Brass,8,new(2,18),new(6,18),2);
-        armor.Hinge(new(-6,19),9,4);
-        Fit(bot,armor.Bake());
+        Fit(bot,_raiderArmor ??= RaiderArmor(rust));
         for (int s=-1;s<=1;s+=2)
         {
             var leg = s<0 ? bot.Left : bot.Right;
@@ -86,6 +109,7 @@ public sealed partial class PlaceholderModels
         Hull(bot.Arm,new(0,-6,0),new(5,11,5),Steel);
         Hull(bot.Arm,new(2,-11,0),new(9,8,7),rust);
         Hull(bot.Arm,new(6,-11,0),new(3,9,8),Ink);
+        Fit(bot.Arm,_raiderGlove ??= RaiderGlove());
         Strip(bot.Arm,new(6,-11,4),new(2,6,1),Gold);
         return bot;
     }
@@ -98,6 +122,10 @@ public sealed partial class PlaceholderModels
         Hull(bot,new(1,0,10),new(9,5,3),Red).MaterialOverride = _optic;
         using var shell = new ArmorDetails();
         shell.Plate(ArmorDetails.Alloy,9,3,new(-10,6),new(-6,9),new(6,9),new(10,6),new(6,4),new(-6,4));
+        shell.Bar(Ink,9.5f,new(-5,6),new(5,6),2.5f);
+        for (int j=-2;j<=2;j++) shell.Bar(Steel,10,new(j*2-1,5),new(j*2,7),1);
+        shell.Bar(ArmorDetails.Iron,9,new(-6,-5),new(6,-5),2);
+        shell.Bar(ArmorDetails.Brass,9.4f,new(-3,-5),new(3,-5),1);
         for (int s=-1;s<=1;s+=2)
         {
             var rotor = s<0 ? bot.Left : bot.Right;

@@ -9,6 +9,17 @@ public sealed partial class PlaceholderModels
     private readonly Node3D[] _weeds = new Node3D[3];
     private readonly Node3D[] _bugs = new Node3D[15];
     private readonly Node3D[] _debris = new Node3D[14];
+    private ArrayMesh _windScrap;
+    private Biome? _windZone;
+
+    internal void StirPlants(PlayerController player, Vector4 mobWake)
+    {
+        if (_weather.ReducedMotion) return;
+        var p = player.GlobalPosition;
+        float push = player.IsDead || player.BoardCharge <= 0 ? 0 : Mathf.Clamp(player.Velocity.X/260,-1,1);
+        _foliage.SetShaderParameter("board_wake",new Vector4(p.X,-p.Y,push,94));
+        _foliage.SetShaderParameter("mob_wake",mobWake);
+    }
 
     private void BuildAmbientProps(Node3D view)
     {
@@ -27,32 +38,69 @@ public sealed partial class PlaceholderModels
             root.AddChild(actor);
             return actor;
         }
-        void Piece(Node3D actor,Vector3 p,Vector3 size,Color color,float angle = 0)
-            => Box(actor,p,size,color,angle).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        for (int i=0;i<_weeds.Length;i++)
+        // Reuse the same twig and wing meshes for every actor in each pool.
+        using var twigs = new ArmorDetails();
+        for (int j=0;j<11;j++)
         {
-            var weed = _weeds[i] = Actor($"Tumbleweed{i}");
-            for (int j=0;j<9;j++)
-            {
-                float a = j*Mathf.Tau/9;
-                var center = new Vector3(8*Mathf.Cos(a),8*Mathf.Sin(a),0);
-                Piece(weed,center,new(1.6f,7,2),new("d49a53"),a);
-                Piece(weed,center*.4f,new(1.4f,12,2),new("855333"),a+.52f);
-            }
+            var axis = Vector2.FromAngle(j*Mathf.Tau/11);
+            var tip = axis*(7+1.7f*Mathf.Sin(j*4));
+            var twig = axis.Rotated(.53f)*8;
+            twigs.Bar(new("895c38"),j%4-2,axis.Rotated(.63f)*-5,tip,1.25f);
+            twigs.Bar(new("ca8d46"),j%3-1,tip,twig,.94f);
+            twigs.Bar(new("e4ad63"),j%3-1,twig,axis.Rotated(.41f)*10,.91f);
         }
+        var tumbleweed = twigs.Bake();
+        for (int i=0;i<_weeds.Length;i++) Fit(_weeds[i] = Actor($"Tumbleweed{i}"),tumbleweed);
+        using var insectParts = new ArmorDetails();
+        insectParts.Bar(Ink,0,new(0,0),new(0,1.9f),1.4f);
+        for (int side=-1;side<=1;side+=2)
+            insectParts.Bar(Ice,0,new(side*.4f,.4f),new(side*2.7f,1.8f),1);
+        var wings = insectParts.Bake();
+        var light = _lighting.Lens(new("baff73"));
         for (int i=0;i<_bugs.Length;i++)
         {
             var insect = _bugs[i] = Actor($"Firefly{i}");
-            Piece(insect,default,new(2.7f,2.7f,2),new("baff73"));
-            insect.GetChild<MeshInstance3D>(0).MaterialOverride = _lighting.Lens(new("baff73"));
-            for (int side=-1;side<=1;side+=2)
-                Piece(insect,new(side*1.7f,1,0),new(2.5f,1,1),Ice,side*.62f);
+            insect.AddChild(new MeshInstance3D { Mesh = _crown, Scale = new(2.7f,2.7f,2), MaterialOverride = light,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            Fit(insect,wings);
         }
+        using var chip = new ArmorDetails();
+        chip.Bar(ArmorDetails.Iron,0,new(-3,0),new(3,0),2.4f);
+        chip.Bar(ArmorDetails.Brass,.3f,new(-2,-1),new(-1,1),1.1f);
+        chip.Bar(ArmorDetails.Alloy,.2f,new(2,0),new(4,1.5f),1.4f);
+        _windScrap = chip.Bake();
         for (int i=0;i<_debris.Length;i++)
         {
             var fleck = _debris[i] = Actor($"WindDebris{i}");
-            Piece(fleck,default,new(6+i%4,2,1),i%2==0 ? new("b99565") : new("788658"));
-            Piece(fleck,new(3,1,0),new(3,1,1),new("af976e"),.54f);
+            fleck.AddChild(new MeshInstance3D { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        }
+    }
+
+    // Keep the flight paths through a region change. Only swap the debris
+    // itself, so the snow and forest canopies stay clear of metal offcuts.
+    private void WindDebris(Biome zone)
+    {
+        _windZone = zone;
+        for (int i=0;i<_debris.Length;i++)
+        {
+            var part = _debris[i].GetChild<MeshInstance3D>(0);
+            if (i%3==0 && zone is Biome.Industrial or Biome.Station or Biome.City)
+            {
+                part.Mesh = _windScrap;
+                part.MaterialOverride = _hardware;
+                part.Scale = Vector3.One;
+                continue;
+            }
+            bool snow = zone==Biome.Mountain;
+            Color tint = zone switch
+            {
+                Biome.Mountain => i%2==0 ? Ice : new("cee5eb"),
+                Biome.Desert => i%2==0 ? new("cc864b") : new("e2b672"),
+                _ => i%2==0 ? new("b99565") : new("788658")
+            };
+            part.Mesh = snow ? Quartz : Leaf;
+            part.Scale = snow ? new(1.5f,2+i%3,1.5f) : new(3,6+i%4,2);
+            part.MaterialOverride = Paint(tint,true,snow ? FinishMap.Ice : FinishMap.Leaf);
         }
     }
 
@@ -69,6 +117,15 @@ public sealed partial class PlaceholderModels
             batch.Part(basePoint,new(22,30,16),Ink);
             batch.Part(basePoint+Vector3.Up*14,new(32,6,22),Steel);
             batch.Part(basePoint+Vector3.Up*17,new(24,2,16),Ink);
+            for (int j=-2;j<=2;j++)
+                batch.Part(basePoint+new Vector3(j*4,18,0),new(1.5f,2,16),Steel);
+            for (int side=-1;side<=1;side+=2)
+            {
+                batch.Part(basePoint+new Vector3(side*13,9,7),new(4,11,6),Steel,side*-.28f);
+                batch.Part(basePoint+new Vector3(side*12,14,12),new(2,2,2),ArmorDetails.Brass,.785f);
+            }
+            for (int j=-1;j<=1;j++)
+                batch.Part(basePoint+new Vector3(j*5,6,9),new(2.5f,6,2),ArmorDetails.Brass,-.42f);
             _vents.Add(basePoint+Vector3.Up*18);
         }
     }
@@ -95,7 +152,7 @@ public sealed partial class PlaceholderModels
         var region = MissionRoute.Regions[(int)tile.Zone];
         var body = new Color(region.Ground).Lerp(Ink,.38f);
         var trim = body.Lerp(new Color(region.Accent),.43f);
-        var batch = new Scenery(_foliage);
+        var batch = new Scenery(_foliage,GroundFinish(tile.Zone));
         // Keep tall silhouettes narrow. Wider clusters only brush the board.
         var (tall, low) = tile.Zone switch
         {
@@ -112,7 +169,7 @@ public sealed partial class PlaceholderModels
             _ => (Form.Cairn, Form.Rubble)
         };
         var placed = new List<float>();
-        bool tallInFront = rng.Next(3) != 0;
+        int tallCluster = rng.Next(3) != 0 ? 0 : 1;
         int clusters = tile.NaturalGround ? 5 : 3;
         for (int i=0; i<clusters; i++)
         for (int attempt=0; attempt<24; attempt++)
@@ -122,6 +179,7 @@ public sealed partial class PlaceholderModels
             if (placed.Exists(other => Mathf.Abs(other-x)<(tile.NaturalGround ? 155 : 210)) ||
                 clear.Exists(obstacle => Mathf.Abs(obstacle-x)<78)) continue;
             float y = tile.GetGroundYAt(x);
+            if (y < tile.LeftGroundY && tile.HasNode("UpperPlatform")) front = false;
             float left = tile.GetGroundYAt(x-40), right = tile.GetGroundYAt(x+40);
             // Accept a steady grade, but avoid sharp corners and stair risers.
             if (y == -1 || left == -1 || right == -1 || Mathf.Abs(left+right-2*y)>9 ||
@@ -130,23 +188,79 @@ public sealed partial class PlaceholderModels
 
             // Both rows share the floor height; camera pitch supplies the depth offset.
             Vector3 Foot(float localX) => new(tile.Position.X+localX,
-                -tile.Position.Y-tile.GetGroundYAt(localX)-3,front ? 23 : -22);
+                -tile.Position.Y-tile.GetGroundYAt(localX)-3,front ? 21 : -22);
             var paint = front ? body : body.Lerp(new Color(region.Ground),.65f);
-            if (i == (tallInFront ? 0 : 1) || (tile.NaturalGround && i == 4))
-                batch.Draw(tall,Foot(x)+Vector3.Down*Mathf.Abs(left-right)*.06f,
-                    rng.Next(62,87)*.01f,paint,trim);
+            if (i == tallCluster || (tile.NaturalGround && i == 4))
+            {
+                float scale = rng.Next(62,87)*.01f;
+                var ground = new Vector3(tile.Position.X+x,-tile.Position.Y-y,0);
+                batch.Draw(tall,ground+new Vector3(0,-7-Mathf.Abs(left-right)*.1f,-32),scale,paint,trim);
+                if (tile.NaturalGround && tall is (Form.Broadleaf or Form.Palm))
+                    ExposedRoots(batch,ground,slope,scale);
+            }
             float side = rng.Next(2)==0 ? -1 : 1;
             float offset = side*rng.Next(13,24);
-            batch.Draw(low,Foot(x+offset)+Vector3.Back*2,rng.Next(24,37)*.01f,paint,
+            batch.Draw(low,Foot(x+offset)+Vector3.Back*2,rng.Next(24,37)*(front ? .005f : .01f),paint,
                 low == Form.Snowbank ? Ice : trim,slope);
             batch.Draw(Packs[tile.Zone].Scatter,Foot(x-side*12)+Vector3.Back*3,.16f,paint.Darkened(.25f),paint,slope);
+            if (tile.Zone is Biome.Hills or Biome.Jungle or Biome.Underwater or Biome.Ruins)
+            {
+                var tuft = tile.Zone == Biome.Underwater ? Form.Kelp : Form.Grass;
+                for (int j=0;j<3;j++)
+                {
+                    float stem = x-side*(19+j*9);
+                    if (tile.GetGroundYAt(stem) == -1) continue;
+                    batch.Draw(tuft,Foot(stem)+Vector3.Back*j,(front ? .14f : .22f)+.08f*(j%2),
+                        paint.Lerp(trim,.3f),trim,slope);
+                }
+            }
+            if (!front && tile.NaturalGround && tile.Zone is Biome.Hills or Biome.Jungle or Biome.Desert)
+                TrailPlants(batch,Foot(x+offset),tile.Zone,slope);
             placed.Add(x);
             break;
         }
         batch.Attach(view,_armor,tile.NaturalGround ? "HillsideProps" : "DeckEdgeProps");
     }
 
-    private void UpdateAmbientProps(Vector3 focus,float time,WeatherState weather)
+    // Grow in small groups among the rear tufts. The petals share their
+    // stem's bend and phase so the tips stay attached in the wind.
+    private static void TrailPlants(Scenery batch,Vector3 foot,Biome zone,float slope)
+    {
+        float phase = Mathf.PosMod(foot.X*.17f,Mathf.Tau);
+        float lean = Mathf.Sin(phase);
+        bool desert = zone==Biome.Desert, jungle = zone==Biome.Jungle;
+        var leaf = new Color(desert ? "639585" : jungle ? "439448" : "97b749");
+        var petal = new Color(jungle ? "ee654c" : lean<0 ? "db9aba" : "f6e3ac");
+        void Blade(Vector3 origin,float tilt,float w,float h,Color tint)
+        {
+            var center = origin+new Vector3(Mathf.Sin(tilt),Mathf.Cos(tilt),0)*(.4f*h);
+            var bend = new Color(center.Y-foot.Y,30,phase,desert ? .04f : .09f);
+            batch.Leaves.Part(center,new(w,h,w),tint,-tilt,bend,yaw:.36f*Mathf.Sin(phase+h));
+        }
+        for (int i=-3;i<=3;i++)
+        {
+            float a = i*.42f+.09f*lean-slope*.6f;
+            float length = (desert ? 24 : 17)+5*Mathf.Sin(phase+i*2)-i*i*.77f;
+            Blade(foot+Vector3.Back*(i%3),a,desert ? 7 : 5,length,i%2==0 ? leaf : leaf.Darkened(.36f));
+        }
+        if (desert) return;
+        for (int i=-1;i<=1;i++)
+        {
+            float tilt = i*.41f+.23f*lean-.37f*slope;
+            float h = 24+6*Mathf.Cos(phase+i*2)-i*i*4;
+            var head = foot+new Vector3(Mathf.Sin(tilt),Mathf.Cos(tilt),0)*h;
+            Blade(foot.Lerp(head,.1f),tilt,1.9f,h*1.04f,leaf);
+            for (int j=-2;j<=2;j++)
+            {
+                float angle = tilt+j*(jungle ? .52f : Mathf.Tau/5);
+                Blade(head+Vector3.Back,angle,jungle ? 4 : 3,jungle ? 10-j*j : 5.6f,
+                    j%2==0 ? petal : petal.Darkened(.17f));
+            }
+            Blade(head+Vector3.Back*2,tilt,3,4,new("ffbb49"));
+        }
+    }
+
+    private void UpdateAmbientProps(Vector3 focus,float time,WeatherState weather,Biome zone)
     {
         int used = 0;
         foreach (var source in _vents)
@@ -201,6 +315,7 @@ public sealed partial class PlaceholderModels
             insect.Position = new(x,-tile.Position.Y-y+34+i%5*8+12*Mathf.Sin(time*3.5f+i*7),-37);
             insect.Scale = new(1,.72f+.28f*Mathf.Sin(time*24+i),1);
         }
+        if (_windZone!=zone) WindDebris(zone);
         for (int i=0;i<_debris.Length;i++)
         {
             var fleck = _debris[i];

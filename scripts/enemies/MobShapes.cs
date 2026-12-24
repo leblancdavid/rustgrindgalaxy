@@ -18,7 +18,7 @@ public static class MobShapes
                 Part(0,2,0,26,12,16,shell);
                 for (int s = -1; s <= 1; s += 2)
                 {
-                    joint?.Invoke(MobJoint.Frame);
+                    joint?.Invoke(s<0 ? MobJoint.Left : MobJoint.Right);
                     Part(s*10,-5,0,6,12,14,dark,s*.4f);
                     Part(s*12,-10,0,10,4,16,tip);
                     joint?.Invoke(MobJoint.Barrel);

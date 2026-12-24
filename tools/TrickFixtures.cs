@@ -180,7 +180,7 @@ public partial class TrickFixtures : Node
         return repair is > 4 and < 4.7f && mirror is > .55f and <= .706f && player.Cooldown("heat_screen") == 0;
     }
 
-    public void EquipEffect(PlayerController player, int index)
+    public string EquipEffect(PlayerController player, int index)
     {
         var active = SubmoduleCatalog.Actives.ElementAt(index);
         var stat = SubmoduleCatalog.PassivePool(active.Mineral)[0];
@@ -190,6 +190,7 @@ public partial class TrickFixtures : Node
                 new[] { new PassiveRoll(stat.Id, stat.Minimum) });
         var old = player.Loadout;
         player.SetLoadout(new PlayerLoadout(old.Ollie, old.Grind, flip.Build(), old.TrickFor(2), old.Ultimate));
+        return active.Id;
     }
 
     public bool CheckSubmodules()

@@ -6,6 +6,7 @@ func run():
 	await frames(10)
 	var player = current_scene.get_node("Deck/Player")
 	var deck = current_scene.get_node("Deck/ShipInterior/EnergyBoard")
+	var rider = current_scene.get_node("Deck/ShipInterior/Rider")
 	var body = player.get_node("VisualContainer/PlayerSprite")
 	var start = player.position
 	player.AirRotationRampUpTime = .01
@@ -45,6 +46,9 @@ func run():
 				break
 		assert(bounced)
 		await frames(5)
+		# The reforming board must be under the nozzle in either direction.
+		assert(rider.basis.y.y > .9 and rider.position.y > deck.position.y)
+		assert(sign(rider.basis.x.x) == sign(angle))
 		await capture("recover" + str(angle))
 		await frames(60)
 		assert(not is_instance_valid(loose))

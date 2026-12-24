@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://scripts/world/SurfaceMaps.gdshaderinc"
 #include "res://scripts/world/BattleWear.gdshaderinc"
 varying vec3 local;
 
@@ -22,7 +23,11 @@ void fragment() {
     float polish = detail*smoothstep(.959,1.,scratch);
     ALBEDO = mix(paint*(1.+detail*.27*(brush-.5)),vec3(.45,.51,.54),.38*polish);
     ROUGHNESS = .48+detail*(brush-.5)*.21-polish*.24;
-    METALLIC = .32+.36*polish;
-    EMISSION = vec3(0.);
+    float layer = round(COLOR.a*255.);
+    METALLIC = layer == CARBON ? .04 : .32+.36*polish;
+    surface_finish(p/35.,layer,.55,VERTEX,ALBEDO,NORMAL,ROUGHNESS);
+    float rim = pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),2.);
+    float key = smoothstep(.1,.85,NORMAL.y-.3*NORMAL.x);
+    EMISSION = vec3(.09,.19,.29)*rim*key + paint*.085;
     battle_wear(p,ALBEDO,ROUGHNESS,EMISSION);
 }

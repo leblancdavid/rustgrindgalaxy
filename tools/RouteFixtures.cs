@@ -104,7 +104,13 @@ public partial class RouteFixtures : Node
         var d = state.GenerateDiscovery(ProbeTier.Basic);
         d.DifficultyTier = 2;
         d.DestinationType = DestinationType.Planet;
-        d.EnvironmentTheme = zone == Biome.Mountain ? EnvironmentTheme.Frozen : EnvironmentTheme.Rocky;
+        d.EnvironmentTheme = zone switch
+        {
+            Biome.Mountain => EnvironmentTheme.Frozen,
+            Biome.City or Biome.Industrial => EnvironmentTheme.Industrial,
+            Biome.Ruins or Biome.Underwater => EnvironmentTheme.Derelict,
+            _ => EnvironmentTheme.Rocky
+        };
         for (int seed = 1; seed <= 100; seed++)
         {
             d.Seed = seed;
@@ -137,7 +143,10 @@ public partial class RouteFixtures : Node
             var line = PassageTile.Design(kind,zone);
             route.Add(new(zone,line.Name,line.Floor,false,line));
         }
-        route.Add(new(Biome.Caves,"FlatRun",LevelTile.GetDefaultFloorSegments("FlatRun"),false));
+        var gap = TraversalTile.Crossings[0];
+        route.Add(new(Biome.Hills,gap.Name,gap.Floor,false,gap));
+        route.Add(new(Biome.Jungle,"MultiLevel",LevelTile.GetDefaultFloorSegments("MultiLevel"),false));
+        route.Add(new(Biome.Ruins,"FlatRun",LevelTile.GetDefaultFloorSegments("FlatRun"),true));
         return true;
     }
 
@@ -170,10 +179,11 @@ public partial class RouteFixtures : Node
         segments.Add(flat);
         var ravine = TraversalTile.Ravine;
         segments.Add(new(flat.Zone,ravine.Name,ravine.Floor,false,ravine));
-        foreach (var crossing in TraversalTile.Crossings)
+        var terrain = new[] { Biome.Industrial, Biome.Desert, Biome.Mountain, Biome.Jungle, Biome.Underwater };
+        foreach (var (zone,crossing) in terrain.Zip(TraversalTile.Crossings))
         {
-            segments.Add(flat);
-            segments.Add(new(flat.Zone,crossing.Name,crossing.Floor,false,crossing));
+            segments.Add(flat with { Zone = zone });
+            segments.Add(new(zone,crossing.Name,crossing.Floor,false,crossing));
         }
         foreach (var tile in TraversalTile.Lines.Where(line => line.Length == 2).SelectMany(line => line))
             segments.Add(new(flat.Zone,tile.Name,tile.Floor,false,tile));

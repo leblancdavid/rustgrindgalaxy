@@ -16,8 +16,13 @@ internal sealed class ArmorDetails : IDisposable
 
     public void Dispose() => _mesh.Dispose();
 
+    internal static FinishMap Finish(Color tint) =>
+        tint == Carbon || tint == Seal ? FinishMap.Carbon : tint == Brass ? FinishMap.Copper :
+        tint == Iron || tint == Alloy ? FinishMap.Alloy : FinishMap.Enamel;
+
     public void Plate(Color tint, float z, float depth, params Vector2[] profile)
     {
+        tint = SurfaceMaps.WithFinish(tint,Finish(tint));
         Vector2 center = default;
         foreach (var p in profile) center += p;
         center /= profile.Length;
@@ -81,9 +86,9 @@ internal sealed class ArmorDetails : IDisposable
 
 public sealed partial class PlaceholderModels
 {
-    private readonly ShaderMaterial _hardware = new() {
+    private readonly ShaderMaterial _hardware = SurfaceMaps.Bind(new ShaderMaterial {
         Shader = GD.Load<Shader>("res://scripts/world/Hardware.gdshader")
-    };
+    });
 
     internal void Fit(Node3D parent, ArrayMesh mesh) =>
         parent.AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = _hardware,

@@ -42,6 +42,12 @@ public sealed partial class PlaceholderModels
             Hull(gate,new(x,23,-5),new(14,15,16),Ink);
             frame.Bar(ArmorDetails.Alloy,2,new(x,0),new(x,18),5);
             frame.Hinge(new(x,24),4,4);
+            frame.Bar(ArmorDetails.Iron,4,new(x,1),new(x,17),3.5f);
+            frame.Bar(ArmorDetails.Carbon,2,new(x+s*4,1),new(x+s*4,18),2);
+            frame.Bar(ArmorDetails.Brass,3,new(x+s*4,5),new(x+s*4,15),1);
+            frame.Bar(ArmorDetails.Alloy,4,new(x-5,-16),new(x+5,-16),1.6f);
+            for (int j=0;j<4;j++)
+                frame.Bar(ArmorDetails.Iron,3,new(s*(7+j*4),31),new(s*(8+j*4),34),2);
             for (int i=0;i<3;i++) frame.Bar(Gold,5,new(x-4,-14+i*4),new(x+4,-11+i*4),2);
             Strip(gate.On,new(x,8,3),new(2.5f,17,2),Green);
             Strip(gate.Off,new(x,8,3),new(2.5f,7,2),Gold);
@@ -49,7 +55,11 @@ public sealed partial class PlaceholderModels
             for (int i=-1;i<=1;i++)
                 Strip(gate.On,new(i*9,28+s*2,3),new(6,2,2),Green,-s*.72f);
             for (int i=0;i<3;i++)
+            {
                 Hull(gate.Off,new(s*6,-6+8*i,-5),new(13,6,4),Steel,s*.19f);
+                Box(gate.Off,new(s*6,-6+8*i,-2),new(8,1.2f,1),Ink,s*.19f);
+                Box(gate.Off,new(s*2,-7+8*i,-2),new(1.5f,3,1),Gold,s*.19f);
+            }
         }
         Fit(gate,frame.Bake());
         Halo(gate.On,Green,88,82,13);
@@ -64,14 +74,21 @@ public sealed partial class PlaceholderModels
         Hull(post,new(0,5,0),new(22,10,16),Ink);
         Hull(post,new(0,13,0),new(13,16,10),Steel);
         Hull(post,new(0,21,0),new(18,6,15),Ink);
+        using var frame = new ArmorDetails();
+        frame.Bar(ArmorDetails.Iron,8.4f,new(-8,5),new(8,5),4,2);
+        for (int i=-2;i<=2;i++) frame.Bar(Ink,9,new(i*2-1,4),new(i*2,6),1);
         for (int s=-1;s<=1;s+=2)
         {
             Hull(post,new(s*8,10,0),new(3,13,7),Steel,s*.18f);
+            frame.Hinge(new(s*8,5),8.5f,1.9f);
+            frame.Bar(ArmorDetails.Brass,5,new(s*8,9),new(s*7,17),1);
+            frame.Bar(ArmorDetails.Alloy,8,new(s*7,19),new(s*7,23),2,2);
             Strip(post.Off,new(s*3,14,6),new(7,2,1),Cyan,-s*.68f);
             Strip(post.On,new(s*4,45,0),new(1.5f,42,2),Cyan);
             Strip(post.On,new(s*4,69,0),new(10,2,2),Cyan,-s*.65f);
             Strip(post.On,new(s*4,62,0),new(10,2,2),Cyan,-s*.65f);
         }
+        Fit(post,frame.Bake());
         Strip(post,new(0,23,5),new(14,2,4),Cyan);
         Strip(post.On,new(-3,13,6),new(5,2,2),Ice,-.76f);
         Strip(post.On,new(2,14,6),new(10,2,2),Ice,.84f);
@@ -110,14 +127,22 @@ public sealed partial class PlaceholderModels
         var signal = up ? Gold : Green;
         Hull(root,default,new(w,h,22),Ink);
         Halo(root,signal,w*2,40,4);
+        var frame = new Scenery();
         for (int i=-1;i<=1;i++)
         {
             float x = i*w*.26f;
             Hull(root,new(x,h*.4f,0),new(w*.21f,4,21),Steel);
+            // Tread across each shoe, with an exposed piston on launch pads.
+            for (int j=-1;j<=1;j++)
+                frame.Part(new(x+j*w*.052f,h*.4f+2,0),new(1.5f,.6f,14),Ink,finish:FinishMap.Carbon);
+            frame.Part(new(x,h*.4f,10.6f),new(w*.18f,2,1.5f),ArmorDetails.Alloy);
+            frame.Part(new(x,h*.4f,11.4f),new(w*.12f,1,1),Ink);
+            frame.Part(new(x,-h*.45f,10),new(w*.18f,1,2),Steel);
             for (int side=-1;side<=1;side+=2)
             {
                 var point = up ? new Vector3(x+side*2,0,12) : new Vector3(x,side*2,12);
                 Strip(root,point,new(6,2,2),signal,-side*.76f);
+                if (up) frame.Part(new(x+side*2,-h*.31f,11),new(1.3f,2.8f,1.5f),ArmorDetails.Brass);
                 if (source is GrindBoost)
                     Strip(root,new(x,h*.5f,side*8),new(w*.18f,2,2),Green);
             }
@@ -126,7 +151,11 @@ public sealed partial class PlaceholderModels
         {
             float x = s*(w*.5f-3);
             Hull(root,new(x,0,0),new(5,h+2,24),Steel);
+            frame.Part(new(x,0,12),new(3.4f,h*.8f,1),Ink);
+            for (int end=-1;end<=1;end+=2)
+                frame.Part(new(x,end*h*.46f,12),new(1.5f,1.5f,2),ArmorDetails.Alloy,.785f);
             Strip(root,new(x,0,13),new(2,h*.6f,1),signal);
         }
+        frame.Attach(root,_armor,"PadHardware");
     }
 }

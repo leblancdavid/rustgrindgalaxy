@@ -6,13 +6,15 @@ Run the [3D project](../README.md) in Godot 4.6 .NET. Start a new game, ride to 
 
 ## Menus and saves
 
-New campaigns start with four animated shots. Enter, A or a left click advances; Esc or Start skips to the ship. Each shot advances automatically after eight seconds. Steady camera limits background motion. Continue and Load go directly to the ship. Read the transcript and unlocked messages in **Bridge → Log**. The active riding clock counts time in settled missions, including failures and side jobs. It excludes menus, the ship, Practice and races. Older saves begin counting from their first ride after the update.
+New campaigns start with [four animated shots](ENVIRONMENT_INVENTORY.md#title-and-opening-shots). Enter, A or a left click advances; Esc or Start skips to the ship. Each shot advances automatically after eight seconds. The closing signal is visible with sound off. Continue and Load go directly to the ship. Read the transcript and unlocked messages in **Bridge → Log**. The active riding clock counts time in settled missions, including failures and side jobs. It excludes menus, the ship, Practice and races. Older saves begin counting from their first ride after the update.
 
 **Continue** opens the most recently saved readable campaign. **New game** and **Load game** show three slots with sector, clears and timestamp. Files are `user://savegame.json`, `user://savegame-2.json` and `user://savegame-3.json`. Replacing a campaign creates a timestamped `.bak` beside that slot. Unreadable files are protected. Save on the ship; leaving a mission forfeits unbanked cargo. There is no mid-ride resume.
 
 Settings are shared across slots in `user://settings.cfg`. Assigning an occupied key swaps the bindings. Graphics and audio include window mode and size, VSync, frame limit, MSAA, 3D render scale and volume. Choose **Apply** to save. Controls below use defaults.
 
-**Controller** swaps assigned buttons. Use the left stick or D-pad to ride, A to jump, LB to grind, X/Y/RB/D-pad up for tricks and L3 for Ultimate. D-pad down operates stations, View opens inventory, R3 opens stats and Start pauses. Button prompts follow the active device. **Sound and accessibility** controls four audio buses, damage numbers, impact flashes, camera lead, rail highlights, controller vibration and tutorial hints.
+**Controller** swaps assigned buttons. Use the left stick or D-pad to ride, A to jump, LB to grind, X/Y/RB/D-pad up for tricks and L3 for Ultimate. D-pad down operates stations, View opens inventory, R3 opens stats and Start pauses. Button prompts follow the active device.
+
+**Sound and accessibility** controls four audio buses, damage numbers, rail highlights, controller vibration and tutorial hints. **Steady camera and reduce motion** fixes the camera lead, holds the opening shots still, removes the board wake and pauses decorative movement. Shockwaves appear at their full radius and fade in place. **Reduce impact flashes** dims casts and sparks and turns off the extra light from attacks and explosions. Both options steady lightning, rail glints and board lighting. Attack warnings and moving platforms remain visible.
 
 Slot previews and loading share campaign and equipment validation. Failed ship transactions, including probe launches, equip changes and purchases, roll back. If settlement cannot save, the results screen retains the earned rewards in memory. Resolve the storage issue and choose **Retry save and return** before closing the game.
 
@@ -49,7 +51,7 @@ Gold pads launch; green pads boost. A fall returns you to the last activated bea
 
 **Route and cargo:** The top right shows the objective and current segment (white). Completed segments use the biome color. The top left shows scrap and carried minerals. Above three mineral types or during a boss fight, the HUD switches to the mineral total. Open **Inventory → Materials** for the breakdown.
 
-Cast names appear below the active timers. “No target” means an aimed attack found no valid enemy. A segmented cyan shield around Ren shows protection. Gold sparks show Static Discharge is armed, and red rings warn of enemy attacks.
+Cast names appear below the active timers. “No target” means an aimed attack found no valid enemy. A segmented cyan shield around Ren shows protection, including brief immunity after a hit. Gold sparks show Static Discharge is armed, and red rings warn of enemy attacks.
 
 Tap Space just before a clean touchdown to hop again, or keep holding to continue charging. Falling past the grace window cancels a held charge. Jumping and leaving a rail do not grant another jump. The camera looks farther ahead at speed, follows reversals and lowers its aim on descents.
 
@@ -105,7 +107,7 @@ Search spares by name, type, rarity, active or mineral. The grid displays 20 res
 
 The replay stores P1’s body, joints and board pose in memory for this match only. The ghost fades near P2 and the marker reads **P1 + P2** when the riders overlap. The marker stays upright through flips. The projection casts no shadows and its board light stays off.
 
-Health bars follow wounded enemies for 2.4 seconds. Damage numbers combine rapid hits. Direct damage appears in white, criticals in gold with an exclamation mark and periodic damage in mineral colors. Cyan marks absorbed damage, salmon marks hull loss and green marks repairs.
+Health bars follow wounded enemies for 2.4 seconds. Damage numbers combine rapid hits and appear above the enemy's status and health. Direct damage appears in white, criticals in gold with an exclamation mark and periodic damage in mineral colors. Cyan marks absorbed damage, salmon marks hull loss and green marks repairs. See the [attack comparisons](ENVIRONMENT_INVENTORY.md#combat-at-ride-distance) for standard and reduced effects.
 
 When a Sentinel or guardian engages, its name and HP appear at the top center. Guardians enter phase II at half health. The Crown enters phase III below one third. Marks on the bar show these thresholds. Cargo switches to a total mineral count during the fight. Pause to review the detailed objective and HP. When the Scrap Keeper marks a rectangle, jump above it or ride outside before the white line fills. The strike widens in phase II.
 
@@ -122,7 +124,7 @@ Enemy markers: green for acid, blue for chill, purple for increased incoming dam
 
 ## Mission selection
 
-Choose a scenario beside **Launch Mission**. The terminal previews the biome order, objective and extra scrap for a successful extraction. The HUD shows the current biome, segment count and objective. Every scenario ends at the gate on the right.
+Choose a scenario beside **Launch Mission**. The [destination preview](ENVIRONMENT_INVENTORY.md#crew-deck-equipment) identifies a planet, abandoned ship or station and shows your visit and clear counts. The terminal lists the biome order, objective and extra scrap for a successful extraction. The HUD shows the current biome, segment count and objective. Every scenario ends at the gate on the right.
 
 | Scenario | Gate condition |
 | --- | --- |
@@ -163,7 +165,7 @@ Run `--headless --fixed-fps 60 --quit-after 3600 --script res://tools/EventSmoke
 - Watch for [dynamic passages](ENVIRONMENT_INVENTORY.md#dynamic-passages): falls, freight lifts, gravity inverters, phase gates and trapdoors. Worn connected grind lines share strain and collapse after 1.1 seconds of cumulative contact. They repair after four seconds.
 - Standard planet missions have a three-tile descent in the first biome, with shorter terrain profiles in later biomes. Hills have short rollers, dunes have wider crests and snow peaks have the steepest sustained grade. The curve begins and ends level, with no forced launches, rails, traps or enemy spawns along its 3,840 px length. Release the direction key to coast or charge a jump for tricks. The existing 2D simulation and the smooth-shaded 3D mesh use the same height samples every 8 px.
 - Tricking previously had no offensive contact handler. `EnemyBase` now checks the rider's trick and grind state on entry and defers damage until after the physics callback. Unstable rails increase balance noise because the current grind controller derives speed from entry momentum.
-- `MissionView3D` maps `(x, y)` to `(x, -y, z)` and follows the rider with a tilted orthographic camera. `PlaceholderModels` builds primitive meshes and extrudes collision polygons. Replace individual model builders here. Keep the board origin at the existing animation pivot; its pitch and yaw come from the trick controller. Menus and HUD remain on the canvas.
+- `MissionView3D` maps `(x, y)` to `(x, -y, z)` and follows the rider with a tilted orthographic camera. [Cliffs and piers](ENVIRONMENT_INVENTORY.md#ground-faces-and-catwalks) follow the terrain profile and deck undersides. Only the marked rail and gameplay surfaces catch the board. Keep the board origin at the existing animation pivot; its pitch and yaw come from the trick controller. Menus and HUD remain on the canvas.
 - `MobRoster` defines 86 species: six shared and eight per biome. Each biome has two regular ground and two airborne variants, a slow armored heavy, a fast runner, a pack of four ground pouncers and a flock of three diving flyers. The shared **Siege Walker** lobs a mortar at your last position. Move out from under the **Storm Carrier** before it drops a fan of shots.
 - Extra encounters rotate through these five options (the two shared heavies alternate in the fifth slot). They use spare space starting on the third tile, at least two tiles apart unless enemy density reaches 1.4. Traversal, transition, downhill and final tiles are excluded. At mission power 100, heavies have 90 HP, runners 18 and pack members 6 each. Time a Frost Nova or Blast Furnace as you reach the middle of a pack, before it scatters. Each kill counts for hunts and rolls loot.
 
@@ -206,6 +208,17 @@ Scene load took 495 ms. Opening inventory took 137 ms from input to the next pro
 
 After pagination, a repeat on the same machine measured 59 ms to open inventory, 1.39 ms median for the open grid and 570 ms for scene load. The new scene includes music synthesis and sector scenery. Profile these separately before attributing the load-time change to either.
 
+Three windowed runs on the same RTX 4070 used the settings above with the new terrain, vegetation, surface maps and lighting. Each timing column gives the median of the three runs' corresponding frame intervals in milliseconds. The draw count is the highest observed across the runs.
+
+| Scenario | Median | p95 | p99 | Peak draw calls |
+|---|---:|---:|---:|---:|
+| Ride | 2.43 | 4.10 | 5.60 | 337 |
+| Downhill | 1.74 | 2.30 | 2.89 | 248 |
+| Combat with 20 added raiders | 3.79 | 5.85 | 11.19 | 390 |
+| Inventory with 500 added items | 1.52 | 1.96 | 2.21 | 695 |
+
+Median scene load was 899 ms and median inventory opening time was 86 ms. Combat p99 ranged from 10.14 to 11.47 ms. Frame pacing on lower-end hardware and at higher resolutions remains unverified.
+
 ## Verification and remaining playtests
 
 `GhostSmoke --campaign` rides both turns, checks the overlap fade and a recorded flip, checks the winner after delaying P2 and compares the save before and after. For the gallery, run `GhostSmoke.gd` in a 16:9 window at `--fixed-fps 60` with `-- --mission-smoke --campaign`, then `python -B -c "from tools.CharacterGallery import ghost_gallery; ghost_gallery()"`. `MenuSmoke` advances and skips the prologue. `CampaignSmoke` checks the contract milestones and prestige archive, and `SectorSmoke` checks the final message on the results screen.
@@ -218,7 +231,7 @@ For the inventory and HUD examples, run `UiSmoke.gd` windowed at `--fixed-fps 60
 
 `dotnet run --project tools/LogicTests` exercises the shared trick sequence and effect timers without Godot. The runner also invokes `ReplaySmoke` with `--mission-smoke --campaign --ride-debug --ride-log` to compare regenerated layouts, check F3 and verify recorded actions and damage. Release exports exclude the C# smoke fixtures.
 
-Run `pwsh -File tools/RunTests.ps1` for the build, smoke suite and 10,000 simulated campaigns. The runner checks success markers and engine errors because a Godot assertion can exit with code zero. `SaveSmoke` intentionally blocks writes to the isolated slot and emits save warnings. `TutorialSmoke` verifies prompts, repeat power, audio resources and first Grab equipment. Omit `--headless` on that individual test for screenshots.
+Run `pwsh -File tools/RunTests.ps1` for the build, smoke suite and 10,000 simulated campaigns. The runner checks success markers and engine errors because a Godot assertion can exit with code zero. `SaveSmoke` intentionally blocks writes to the isolated slot and emits save warnings. `TutorialSmoke` verifies prompts, repeat power, audio resources and first Grab equipment. It adds a durable target to check the campaign Kickflip's Ice Lance hit and the lifetime of its blue light. Omit `--headless` on that individual test for screenshots.
 
 Run scripts sequentially. `--mission-smoke` isolates saves and settings and normally selects the full-kit fixture. Add `--campaign` for the campaign, save, tutorial and event tests. For example:
 
@@ -253,9 +266,15 @@ godot --headless --fixed-fps 60 --quit-after 10000 --script res://tools/Crossing
 
 `RouteSmoke` checks 1,000 route plans, probes both sides of deck joins in live missions, completes each objective using controlled damage and positioning, and tests timeout. The separate `--ride` mode rides right, charges jumps and balances on long crossings with damage disabled. Require `ROUTE SMOKE PASSED` for each run.
 
-`CrossingSmoke` deliberately misses the first jump before any beacon, checks the return to spawn, repositions for the rail approach and rides all five crossings at 1.05× gravity. Require `CROSSING SMOKE PASSED`.
+`CrossingSmoke` deliberately misses the first jump before any beacon, checks the return to spawn, repositions for the rail approach and rides all five crossings at 1.05× gravity. The windowed test also verifies the outlines of five rock openings across four of those layouts, including both sides of the recharge island. Require `CROSSING SMOKE PASSED`.
 
-`DownhillSmoke` rides descents in Hills, Desert, Mountain and Jungle and checks acceleration, distance and continuous ground contact through both internal seams. Omit `--headless` for screenshots. Require `DOWNHILL SMOKE PASSED`.
+`DownhillSmoke` rides descents in Hills, Desert, Mountain and Jungle and checks acceleration, distance and continuous ground contact through both internal seams. Omit `--headless` to compare each 8 px trail sample against the mesh and capture the [four descents](art/Terrain.jpg). Require `DOWNHILL SMOKE PASSED`.
+
+For a windowed check of [all nine planetary descents](art/Trails.jpg), include `--all-biomes`. This adds Caves, Underwater, Ruins, City and Industrial. The last four start the test ride at the end of the approach deck. The station itinerary has no downhill run.
+
+```sh
+godot --windowed --fixed-fps 60 --quit-after 17000 --script res://tools/DownhillSmoke.gd -- --mission-smoke --1080p --all-biomes
+```
 
 Require `MISSION SMOKE PASSED` with no script or engine errors. The script resets `user://mission-smoke.json`. Omit `--headless` for screenshots in `user://`. It exercises probe and launch, pause, movement, rail entry, contact combat, jump, fall recovery, pickups, extraction, purchases, upgraded takeoff, death and saved totals. It moves actors into position for some checks and injects scrap to exercise spending. It does not prove every generated route can be cleared by hand.
 

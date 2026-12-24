@@ -11,11 +11,19 @@ func run():
 	var spawn_x = player.position.x
 	assert(fixtures.CheckDeck(current_scene))
 	var gaps = fixtures.Gaps(current_scene)
+	var openings = 0
 	var tiles = current_scene.get_node("LevelRoot/TileLevelIndustrial/TileGenerator").get_children()
 	var tested = {}
 	for tile in tiles:
 		if not tile.has_method("GetGroundYAt") or tile.CrossingHint == "" or tested.has(tile.CrossingHint): continue
 		tested[tile.CrossingHint] = true
+		# First crossing is a steel catwalk. The other four include two
+		# unequal landings, a double gap and the long suspended span.
+		if tested.size() > 1:
+			for gap in gaps:
+				if gap.x < tile.position.x or gap.x >= tile.position.x+1280: continue
+				check_rock_gap(tile,gap)
+				openings += 1
 		var cable = tile.CrossingHint.begins_with("Long gap")
 		if cable:
 			var spans = tile.get_children().filter(func(r): return r.is_in_group("grind_rails") and r.Suspended)
@@ -73,7 +81,7 @@ func run():
 		for action in ["ui_left","ui_right","grind","ride_jump"]: hold(action,false)
 		print(tile.CrossingHint," reached ",player.position.x-tile.position.x," grind ",rail)
 		assert(ground and (not tile.CrossingHint.begins_with("Long gap") or rail))
-	assert(tested.size() == 5)
+	assert(tested.size() == 5 and openings == 5)
 	await check_seam(player, fixtures.RailSeam(current_scene))
 	var worn = get_nodes_in_group("grind_rails").filter(func(r): return r.Suspended and r.IsWorn and r.global_position.x < 2560)
 	assert(worn.size() == 10)

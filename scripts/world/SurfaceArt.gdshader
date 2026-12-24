@@ -1,9 +1,12 @@
 shader_type spatial;
-uniform sampler2D detail : filter_nearest, repeat_enable;
-uniform sampler2D alternate : filter_nearest, repeat_enable;
+#include "res://scripts/world/SurfaceMaps.gdshaderinc"
+uniform sampler2D detail : filter_linear, repeat_enable;
+uniform sampler2D alternate : filter_linear, repeat_enable;
 uniform bool metal;
 uniform bool deck;
 uniform bool frozen;
+uniform bool organic;
+uniform bool sandstone;
 uniform float rain = 0.;
 uniform float clock;
 uniform int source_count;
@@ -12,34 +15,73 @@ uniform vec4 radiance[8];
 uniform vec4 board; // center XY, projected half-width, emitted power
 varying vec3 pos;
 varying vec3 plane;
+varying float exposure;
 
 void vertex() {
     pos = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
-    plane = abs(MODEL_NORMAL_MATRIX*NORMAL);
+    vec3 face = MODEL_NORMAL_MATRIX*NORMAL;
+    plane = abs(face);
+    exposure = max(face.y,0.);
 }
 
 void fragment() {
     vec2 uv = plane.z >= max(plane.x,plane.y) ? vec2(pos.x,-pos.y) :
               (plane.y > plane.x ? pos.xz : vec2(pos.z,-pos.y));
+    vec2 material_uv = uv/(deck ? 54. : metal ? 148. : 178.);
     uv /= vec2(textureSize(detail,0)) * (metal ? 1. : 1.35);
     float swap_tile = step(.5,fract(dot(floor(uv),vec2(.38197,.75488))));
     float value = mix(texture(detail,fract(uv)).r,texture(alternate,fract(uv)).r,swap_tile);
-    if (frozen) {
+    if (!metal) {
+        // Offset two different scales of the rock grain to disguise repeated tiles.
         vec2 drift = mat2(vec2(.47,.26),vec2(-.26,.47))*uv;
-        value = mix(value,texture(alternate,drift).r,.48);
+        float broad = texture(alternate,drift*.56).r;
+        float flake = texture(detail,drift*2.7+vec2(.6,.18)*broad).r;
+        value = mix(value,.56*broad+.44*flake,.74);
     }
     float grit = clamp(value*2.,.28,1.62);
-    vec3 paint = pow(COLOR.rgb,vec3(2.2));
+    // MSAA can extrapolate the shoulder tint beyond a thin triangle.
+    // Keep the fractional power finite so a single edge pixel can't bloom.
+    vec3 paint = pow(clamp(COLOR.rgb,0.,1.),vec3(2.2));
     vec3 tint = mix(vec3(.70,.78,.96),vec3(1.19,1.10,.96),value);
-    ALBEDO = paint * tint * mix(1.,grit,deck ? .48 : .64);
+    ALBEDO = paint * tint * mix(1.,grit,deck ? .27 : .36);
     ROUGHNESS = metal ? .78-value*.39 : (frozen ? .32 : .9);
     METALLIC = metal ? .18 : 0.;
+    vec3 pigment = surface_finish(material_uv,finish_layer,deck ? .77 : 1.,VERTEX,ALBEDO,NORMAL,ROUGHNESS);
     if (!metal) {
         // Broken strata wrap from the cliff onto the shoulder of natural trails.
-        float seam = pos.y + 3.*sin(pos.x*.05) + value*3. + pos.z*.16;
-        float bed = smoothstep(.72,.98,cos(seam*.31));
-        ALBEDO *= 1. - .23*bed*(1.-plane.y);
-        if (frozen) EMISSION = vec3(.08,.16,.24)*bed*value;
+        float seam = pos.y + 6.*sin(pos.x*.035) + value*9. + pos.z*.16;
+        float strata = cos(seam*(sandstone ? .38 : .19)+sin(seam*.083));
+        float bed = smoothstep(.75,.99,strata)*(1.-plane.y);
+        ALBEDO *= 1. - .18*bed;
+        if (organic) {
+            float tufts = texture(pigments,vec3(pos.xy*vec2(.003,.002),finish_layer)).g;
+            // Patchy moss follows the rock across the ledge and over its lip.
+            // Leave some high, dry shelves bare even when they face the sun.
+            float cover = tufts*.82+.34*exposure+.095*strata+pigment.g*.51;
+            float moss = smoothstep(.43,.96,cover+.30*(value-.5))*clamp(COLOR.a,0.,1.);
+            // Bare basalt shows through where moss has not taken root.
+            vec3 stone = texture(pigments,vec3(material_uv*1.18,BASALT)).rgb;
+            vec3 rock = vec3(.134,.149,.136)*stone*(.56+.75*value)*(.37+.63*COLOR.a);
+            ALBEDO = mix(rock,ALBEDO*(.90+pigment.g*.55),moss);
+            ALBEDO += vec3(.054,.068,.012)*moss*exposure;
+        } else if (sandstone) {
+            ALBEDO *= mix(vec3(.75,.54,.58),vec3(1.22,1.05,.89),.5+.5*strata);
+        } else if (frozen) {
+            float vein = smoothstep(.95,.998,strata)*.31+smoothstep(.69,.94,pigment.r);
+            EMISSION = vec3(.16,.37,.53)*vein*(.29+value);
+            // Frost spreads the reflection on exposed facets. A mirror-like
+            // cut can otherwise turn a whole triangle white in direct sun.
+            ROUGHNESS = mix(ROUGHNESS,.46+.16*value,.58);
+            SPECULAR = .33;
+        } else if (finish_layer == REEF) {
+            float coral = smoothstep(.23,.64,pigment.r-pigment.b*.2);
+            ALBEDO += vec3(.22,.064,.027)*coral;
+            EMISSION = vec3(.003,.14,.16)*smoothstep(.59,.84,pigment.g)*value;
+        } else if (finish_layer == BASALT) {
+            float lode = smoothstep(.53,.85,value+.18*strata);
+            float cracks = 1.-smoothstep(.16,.33,pigment.g);
+            EMISSION = vec3(.19,.066,.56)*lode*cracks;
+        }
     } else if (deck) {
         // Broken streaks run toward the camera on the wet shoulder. Height
         // rejection keeps an upper platform's lamp off the lower route.
@@ -66,7 +108,12 @@ void fragment() {
             shine += vec3(.016,.86,1.24)*reach*strip*(.18+band)*board.w;
             EMISSION = shine*film*(.48+.52*smoothstep(-24.,20.,pos.z));
         }
-        if (plane.z > .95 && pos.z > 32.9) EMISSION = paint*.56;
+        if (plane.z > .95 && pos.z > 32.9) {
+            float joint = abs(mod(pos.x+32.,64.)-32.);
+            float gap = smoothstep(.65,1.8,joint);
+            ALBEDO *= .45+.55*gap;
+            EMISSION = paint*gap*(.49+.23*smoothstep(25.,31.,joint));
+        }
         // Inlaid paired slashes on the near shoulder, clear of the grind line.
         if (plane.y > .62 && pos.z > 21. && pos.z < 29.) {
             float x = mod(pos.x-pos.z*.55,48.);

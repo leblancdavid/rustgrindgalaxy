@@ -6,8 +6,9 @@ public partial class MissionView3D : Node3D
 {
     private World _world = null!;
     private const float RideViewSize = 400;
-    private readonly Camera3D _camera = new() { Projection = Camera3D.ProjectionType.Orthogonal, Size = RideViewSize, Near = 1, Far = 2400 };
-    private readonly Node3D _skyline = new();
+    internal static readonly Basis RideBasis = new(Vector3.Right,Mathf.DegToRad(-13));
+    private readonly Camera3D _camera = new() { Projection = Camera3D.ProjectionType.Orthogonal, Size = RideViewSize, Near = 1, Far = 2800 };
+    private readonly Node3D _skyline = new() { Name = "FarSkyline" };
     private Node3D? _ghost;
     private RiderModel? _replay;
     private Label3D? _ghostMarker;
@@ -19,7 +20,7 @@ public partial class MissionView3D : Node3D
     private readonly Dictionary<EnemyBase, MeshInstance3D> _warnings = new();
     private readonly Dictionary<EnemyBase, int> _armorHealth = new();
     private RiderModel _rider = null!;
-    private readonly CombatFeedback _feedback = new() { Name = "CombatFeedback", ProcessPriority = 110 };
+    private readonly CombatFeedback _feedback = new() { Name = "CombatFeedback" };
     private CombatLighting _combatLights;
     private RouteSignal _gate = null!;
     private Vector3 _focus;
@@ -44,6 +45,9 @@ public partial class MissionView3D : Node3D
         var core = Ring(color.Lerp(Colors.White, .7f));
         core.Scale = Vector3.One * .78f;
         burst.AddChild(core);
+        // Keep the mineral color but omit the radial ornaments on reduced settings.
+        _flares.Add((burst, 0, sustained ? 65 : 134, mineral, color));
+        if (_preferences.ReducedMotion || _preferences.ReducedFlash) return;
         int count = sustained ? 8 : 15;
         var shard = new CylinderMesh { TopRadius = .001f, BottomRadius = .048f, Height = .45f, RadialSegments = 5 };
         var mote = new SphereMesh { Radius = .045f, Height = .09f, RadialSegments = 8, Rings = 4 };
@@ -98,7 +102,6 @@ public partial class MissionView3D : Node3D
                     break;
             }
         }
-        _flares.Add((burst, 0, sustained ? 65 : 134, mineral, color));
     }
 
     private static MeshInstance3D Ring(Color color) => new()
@@ -119,6 +122,12 @@ public partial class MissionView3D : Node3D
 
     private static Vector3 Point(Vector2 p, float z = 0) => new(p.X, -p.Y, z);
 
+    // Different scroll speeds need separate depth ranges, even at the widest
+    // rotated crown or peak. Moving along the orthographic view axis leaves
+    // the authored silhouette and its elevation on screen unchanged.
+    internal static Vector3 BackgroundPosition(Vector3 focus,float speed,float distance)
+        => new Vector3(focus.X*(1-speed),focus.Y,0) - RideBasis.Z*distance;
+
     public void Initialize(World world, MissionRunData mission)
     {
         _world = world;
@@ -132,7 +141,7 @@ public partial class MissionView3D : Node3D
         world.Player.UltimateFlare += Flare;
         ProcessPriority = 100;
         _camera.Current = true;
-        _camera.RotationDegrees = new Vector3(-13, 0, 0);
+        _camera.Basis = RideBasis;
         AddChild(_skyline);
         _models.BuildSky(this, _skyline, mission);
         if (mission.Power > 0 && !mission.Practice) BuildSectorRig(mission);
@@ -169,6 +178,7 @@ public partial class MissionView3D : Node3D
             _models.BuildDeck(this, tiles[i], tiles[Mathf.Max(0,i-1)].Zone);
             if (i < tiles.Count-1 && tiles[i] is not PassageTile) _models.BuildDeckProps(this, tiles[i], actorXs);
         }
+        _models.BuildRockEdges(this,tiles);
         RegisterTree(world.ActiveLevel);
         GetTree().NodeAdded += Register;
         GetTree().NodeRemoved += Unregister;
@@ -249,7 +259,10 @@ public partial class MissionView3D : Node3D
     {
         _time += (float)delta;
         var player = _world.Player;
-        _combatLights.Rider = Point(player.RiderCenter);
+        _rider.Update(player,_time);
+        var visibleCenter = new Vector2(_rider.Position.X,-_rider.Position.Y);
+        _feedback.RiderPosition = visibleCenter;
+        _combatLights.Rider = Point(visibleCenter);
         UpdateSectorRig(player.CanProcess());
         _fields.Visible = _world.Events.Locked;
         if (_fields.Visible) _fields.Position = Point(_world.Events.Origin);
@@ -260,12 +273,17 @@ public partial class MissionView3D : Node3D
             float t = age / .42f;
             if (t >= 1) { burst.QueueFree(); _flares.RemoveAt(i); continue; }
             float size = mineral == MineralType.Umbra ? 1 - t * t : 1 - (1 - t) * (1 - t);
-            burst.Scale = Vector3.One * Mathf.Lerp(12, radius, size);
-            burst.RotateZ((float)delta * (mineral == MineralType.Umbra ? -5 : mineral == MineralType.Lumen ? 5 : 1));
+            burst.Scale = Vector3.One * (_preferences.ReducedMotion ? radius : Mathf.Lerp(32, radius, size));
+            if (!_preferences.ReducedMotion)
+                burst.RotateZ((float)delta * (mineral == MineralType.Umbra ? -5 : mineral == MineralType.Lumen ? 5 : 1));
             foreach (Node3D part in burst.GetChildren())
             {
-                if (part is MeshInstance3D ring) ring.Transparency = t * t;
-                else part.Scale = new Vector3(1 - t * t, 1, 1);
+                if (part is MeshInstance3D ring) ring.Transparency = Mathf.Lerp(_preferences.ReducedFlash ? .62f : 0,1,t*t);
+                else
+                {
+                    part.Visible = !_preferences.ReducedMotion && !_preferences.ReducedFlash;
+                    part.Scale = new Vector3(1 - t * t, 1, 1);
+                }
             }
             _combatLights.Offer(burst.Position,tint,radius+70,radius*.066f*(1-Mathf.SmoothStep(.08f,1,t)));
             _flares[i] = (burst, age, radius, mineral, tint);
@@ -280,7 +298,8 @@ public partial class MissionView3D : Node3D
                 ring.QueueFree();
                 continue;
             }
-            ring.Scale = Vector3.One * Mathf.Lerp(10, radius, age / 0.2f);
+            ring.Scale = Vector3.One * (_preferences.ReducedMotion ? radius : Mathf.Lerp(10, radius, age / .2f));
+            ring.Transparency = Mathf.Lerp(_preferences.ReducedFlash ? .48f : 0,1,Mathf.SmoothStep(.1f,.2f,age));
             _pulses[i] = (ring, radius, age);
         }
         // Leave the floor in frame on jumps. The lower 76 pixels belong to the HUD.
@@ -306,10 +325,9 @@ public partial class MissionView3D : Node3D
         _focus = _focus.DistanceTo(target) > 320 || delta == 0 ? target
             : _focus.Lerp(target, 1 - Mathf.Exp(-10 * (float)delta));
         _camera.Position = _focus + _camera.Basis.Z * 700;
-        _skyline.Position = new Vector3(_focus.X * 0.78f, _focus.Y, 0);
+        _skyline.Position = BackgroundPosition(_focus,.22f,1090);
         var tiles = _world.ActiveLevel.TileGenerator.ActiveTiles;
         int segment = _world.SegmentIndex;
-        _rider.Update(player,_time);
         if (_ghost != null)
         {
             var pose = _world.GhostPose;
@@ -317,8 +335,8 @@ public partial class MissionView3D : Node3D
             if (pose is {} sample)
             {
                 _ghost.Position = new(sample.Center.X,-sample.Center.Y,-9);
-                _ghostMarker!.Text = sample.Center.DistanceSquaredTo(player.RiderCenter)<16*16 ? "P1 + P2" : "P1";
-                _replay!.Playback(sample,player.RiderCenter);
+                _ghostMarker!.Text = sample.Center.DistanceSquaredTo(visibleCenter)<16*16 ? "P1 + P2" : "P1";
+                _replay!.Playback(sample,visibleCenter);
             }
         }
         _models.UpdatePassages(_time);
@@ -327,6 +345,13 @@ public partial class MissionView3D : Node3D
         _feedback.BoardPose = _rider.BoardPose;
 
         _gate.ShowState(_world.CanExtract());
+        Vector2? threat = null;
+        float bestDistance = 300*300;
+        bool lookAhead = !_preferences.ReducedMotion && !player.IsDead && !player.IsRecovering &&
+            !player.IsFlipping && !player.IsGrabbing;
+        float forward = _rider.Facing;
+        float nearestWake = 440;
+        Vector4 mobWake = default;
         foreach (var (source, model) in _moving)
         {
             var last = model.Position;
@@ -363,6 +388,26 @@ public partial class MissionView3D : Node3D
                     ((RouteSignal)model).ShowState(hazard.Suppressed <= 0);
                     break;
                 case EnemyBase enemy:
+                    if (enemy.CurrentHealth > 0 && !_preferences.ReducedMotion)
+                    {
+                        var offset = enemy.GlobalPosition-player.RiderCenter;
+                        float distance = offset.LengthSquared();
+                        // Prefer an incoming attack over an idle enemy in the same group.
+                        float score = enemy.Telegraphing ? distance*.45f : distance;
+                        if (lookAhead && forward*offset.X > 12 && distance < 300*300 && score < bestDistance)
+                        {
+                            bestDistance = score;
+                            threat = enemy.GlobalPosition;
+                        }
+                        float dx = Mathf.Abs(model.Position.X-_focus.X);
+                        if (dx < nearestWake && Mathf.Abs(enemy.Velocity.X) > 45)
+                        {
+                            nearestWake = dx;
+                            float size = enemy is BiomeMob unit ? unit.Species.Size : 1;
+                            mobWake = new(model.Position.X,model.Position.Y,
+                                Mathf.Clamp(enemy.Velocity.X/180,-1,1)*size,65*size);
+                        }
+                    }
                     if (enemy.CurrentHealth > 0 && _armorHealth.GetValueOrDefault(enemy,enemy.MaxHealth)!=enemy.CurrentHealth)
                     {
                         _armorHealth[enemy] = enemy.CurrentHealth;
@@ -453,6 +498,10 @@ public partial class MissionView3D : Node3D
                     break;
             }
         }
+        _rider.LookAhead(threat,(float)delta);
+        _models.StirPlants(player,mobWake);
+        // Use this frame's rider and board transforms for the shield, wake and cast lights.
+        _feedback.UpdateEffects((float)delta,_combatLights);
         _combatLights.Present(_preferences.ReducedFlash);
     }
 }

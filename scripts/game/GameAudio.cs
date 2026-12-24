@@ -52,11 +52,14 @@ public partial class GameAudio : Node
         Voice(Cue.Extract, 523, 1046, .65f, db: -15);
     }
 
+    internal static ReadOnlySpan<float> KnockIntervals => [.1f,.24f,.75f,.24f];
+
     internal void Signal(Node owner, bool open)
     {
         if (!_playback) return;
         var pattern = owner.CreateTween();
-        foreach (float delay in open ? new[] { .1f,.24f,.24f } : new[] { .1f,.24f,.75f,.24f })
+        ReadOnlySpan<float> intervals = open ? [.1f,.24f,.24f] : KnockIntervals;
+        foreach (float delay in intervals)
         {
             pattern.TweenInterval(delay);
             pattern.TweenCallback(Callable.From(() => Play(Cue.Knock)));

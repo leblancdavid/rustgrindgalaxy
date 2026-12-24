@@ -1,4 +1,4 @@
-"""Build the guide from 16:9 MobGallery, MobSmoke, MissionSmoke, ShipSmoke, SectorSmoke, RidingSmoke, RespawnSmoke and CombatArtSmoke captures."""
+"""Build the guide from 16:9 menu, ship, enemy, mission, riding and recovery captures."""
 import os
 from pathlib import Path
 
@@ -34,6 +34,15 @@ def console_gallery():
     strip.save(output / "HullIntegrity.png", optimize=True)
 
 
+def opening_gallery():
+    sheet = Image.new("RGB", (1280, 1146), "#111b2b")
+    sheet.paste(shot("menu-title").resize((1280, 720), Image.Resampling.LANCZOS))
+    for i, name in enumerate(["prologue", "prologue-convoy", "prologue-hull", "prologue-signal"]):
+        frame = shot(name).crop((0, 0, 1920, 620))
+        sheet.paste(frame.resize((636, 205), Image.Resampling.LANCZOS), (644*(i%2), 728+213*(i//2)))
+    sheet.save(output / "Opening.jpg", quality=94)
+
+
 def ship_gallery():
     sheet = Image.new("RGB", (1488, 916), "#111b2b")
     for i, (name, center, caption) in enumerate([
@@ -53,6 +62,13 @@ def ship_gallery():
     sheet.save(output / "CrewDeck.jpg", quality=96)
 
 
+def destination_gallery():
+    sheet = Image.new("RGB", (1028, 648), "#111b2b")
+    for i, site in enumerate([0, 3, 1, 2]):
+        sheet.paste(shot(f"destination-{site}").crop((800, 248, 1828, 404)), (0, 164*i))
+    sheet.save(output / "Destinations.jpg", quality=95)
+
+
 def ghost_gallery():
     sheet = Image.new("RGB", (1200, 975), "#111b2b")
     for name, rect, x, caption in [
@@ -61,7 +77,7 @@ def ghost_gallery():
     ]:
         sheet.paste(shot(name).crop(rect), (x, 0))
         label(sheet, x+(rect[2]-rect[0])//2, 351, caption)
-    sheet.paste(shot("ghost-flip").crop((533, 129, 1733, 671)), (0, 382))
+    sheet.paste(shot("ghost-flip").crop((533, 112, 1733, 654)), (0, 382))
     label(sheet, 600, 946, "P1 replay during a flip")
     sheet.save(output / "GhostRace.jpg", quality=96)
 
@@ -98,14 +114,23 @@ def signal_gallery():
 
 
 def riding_gallery():
-    sheet = Image.new("RGB", (1152, 400), "#111b2b")
-    for i, (name, x, y, caption) in enumerate([
+    shots = [
         ("edge-jump", 635, 410, "Takeoff"),
         ("touchdown", 810, 560, "Landing"),
         ("rail-contact", 630, 560, "Grind"),
-    ]):
-        sheet.paste(shot(name).crop((x-190, y-175, x+190, y+175)), (384*i+2, 0))
-        label(sheet, 384*i+192, 374, caption)
+    ]
+    recovery = [
+        ("hit-protection", 810, 525, "Hit protection"),
+        ("fall-90", 874, 733, "Board ejection"),
+        ("recover-90", 810, 733, "Leftward remount"),
+    ]
+    if all((source / f"smoke-{name}.png").exists() for name, *_ in recovery):
+        shots.extend(recovery)
+    sheet = Image.new("RGB", (1152, 400*(len(shots)//3)), "#111b2b")
+    for i, (name, x, y, caption) in enumerate(shots):
+        left, top = 384*(i%3), 400*(i//3)
+        sheet.paste(shot(name).crop((x-190, y-175, x+190, y+175)), (left+2, top))
+        label(sheet, left+192, top+374, caption)
     sheet.save(output / "RidingEffects.jpg", quality=96)
 
     samples = [
@@ -168,11 +193,39 @@ def combat_gallery():
     sheet.save(output / "CombatArt.jpg", quality=95)
 
 
+def attack_gallery():
+    closeup = (540, 149, 1500, 549)
+    samples = [
+        ("ice-lance", closeup, "Ice Lance"),
+        ("velocity-cannon", closeup, "Velocity Cannon"),
+        ("lightning", closeup, "Chain Lightning"),
+        ("prism", closeup, "Prism Beam"),
+        ("flamethrower", (642, 336, 1890, 856), "Flamethrower"),
+        ("perfect", (193, 350, 1153, 750), "Perfect landing with Impact Ollie"),
+        ("ultimate", (0, 0, 1920, 1080), "Blast Furnace and Halo Blades"),
+        ("ultimate-reduced", (0, 0, 1920, 1080), "Reduced motion and flashes"),
+    ]
+    if not all((source / f"smoke-{name}.png").exists() for name, *_ in samples):
+        return
+    sheet = Image.new("RGB", (1928, 1940), "#111b2b")
+    for i, (name, bounds, caption) in enumerate(samples):
+        x, y = (i%2)*968, (i//2)*450
+        frame = shot(name).crop(bounds)
+        height = round(960 * frame.height / frame.width)
+        sheet.paste(frame.resize((960, height), Image.Resampling.LANCZOS), (x, y))
+        label(sheet, x+480, y+height+23, caption)
+    sheet.save(output / "TrickEffects.jpg", quality=95)
+
+
 if __name__ == "__main__":
     if all((source / f"smoke-ui-{name}.png").exists() for name in ("sockets", "swap-parts", "correction")):
         console_gallery()
+    if (source / "smoke-prologue-signal.png").exists():
+        opening_gallery()
     if (source / "smoke-ship-upgraded.png").exists():
         ship_gallery()
+    if (source / "smoke-destination-3.png").exists():
+        destination_gallery()
     if (source / "smoke-ghost-flip.png").exists():
         ghost_gallery()
     if (source / "smoke-gate-ready.png").exists():
@@ -181,6 +234,7 @@ if __name__ == "__main__":
         riding_gallery()
     if (source / "smoke-debris.png").exists():
         combat_gallery()
+    attack_gallery()
     roster = shot("mob-gallery")
     bodies = ["Tread", "Sentry", "Cannon", "Rotor", "Beast", "Wing", "Crystal", "Mask",
               "Crab", "Idol", "Beetle", "Bloom", "Moth", "Fungus", "Serpent", "Ray",
@@ -191,7 +245,7 @@ if __name__ == "__main__":
         cx = round(960 + (i % 5 - 2) * 61 * 1080 / 196)
         cy = round(540 + (i // 5 - 1.5) * 49 * 1080 / 196 * .974)
         if body == "Siege Walker":
-            cy -= 41
+            cy -= 30
         elif body == "Moth":
             cy -= 13
         sheet.paste(roster.crop((cx-166, cy-136, cx+166, cy+124)), (x+6, y+6))
@@ -217,7 +271,7 @@ if __name__ == "__main__":
     for i, name in enumerate(bosses):
         x, y = i % 2 * 716, i // 2 * 424
         boss = shot("keeper" if i == 0 else f"guardian-{i}")
-        cx, cy = (824, 436) if i == 0 else (1030, 292)
+        cx, cy = (824, 436) if i == 0 else (1000, 289)
         sheet.paste(boss.crop((cx-352, cy-184, cx+352, cy+184)), (x+6, y))
         label(sheet, x+358, y+394, name)
     sheet.save(output / "GuardianGallery.jpg", quality=94)
@@ -226,7 +280,7 @@ if __name__ == "__main__":
     for name, bounds, size, origin in [
         ("inventory", (604, 118, 1208, 940), (510, 694), (0, 0)),
         ("packs", (630, 178, 1765, 657), (950, 401), (522, 0)),
-        ("environment-00-1", (0, 330, 1920, 898), (950, 281), (522, 413)),
+        ("environment-00-1", (0, 245, 1920, 813), (950, 281), (522, 413)),
         ("deck", (0, 86, 1920, 913), (1472, 634), (0, 706)),
     ]:
         sheet.paste(shot(name).crop(bounds).resize(size, Image.Resampling.LANCZOS), origin)

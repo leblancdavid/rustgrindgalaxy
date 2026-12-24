@@ -27,18 +27,20 @@ internal sealed class MissionWeather
     private static readonly WeatherState[] Foundry = [Rain,Overcast,Clear,Mist];
     private readonly int _seed;
     private readonly GameSettings _settings;
-    private readonly MeshInstance3D _veil, _foreground;
+    private readonly MeshInstance3D _veil, _foreground, _sky;
+    private readonly ShaderMaterial _horizon = SurfaceMaps.Sky();
     private readonly ShaderMaterial _material = new(), _near = new();
     private float _lastTime;
     public float WindTravel { get; private set; }
     internal bool SteadyLights => _settings.ReducedMotion || _settings.ReducedFlash;
     internal bool ReducedMotion => _settings.ReducedMotion;
 
-    public MissionWeather(Node3D view,int seed)
+    public MissionWeather(Node3D view,int seed,Vector3 sun)
     {
         _seed = seed;
         _settings = view.GetNode<GameState>("/root/GameState").Settings;
         _near.Shader = _material.Shader = GD.Load<Shader>("res://scripts/world/Weather.gdshader");
+        _material.SetShaderParameter("sun_slope",sun.X/Mathf.Max(.25f,sun.Y));
         _near.SetShaderParameter("foreground",true);
         var quad = new QuadMesh { Size = new(1800,540) };
         MeshInstance3D Layer(string name,ShaderMaterial material)
@@ -50,6 +52,8 @@ internal sealed class MissionWeather
         }
         _veil = Layer("Weather",_material);
         _foreground = Layer("ForegroundWeather",_near);
+        _sky = Layer("Horizon",_horizon);
+        _sky.Mesh = new QuadMesh { Size = new(3000,1000) };
     }
 
     internal static WeatherState Sample(int seed,Biome zone,float time)
@@ -73,17 +77,18 @@ internal sealed class MissionWeather
     {
         var state = Sample(_seed,previous,time).Blend(Sample(_seed,zone,time),blend);
         // Integrate wind so a new front never teleports the particles.
-        WindTravel += state.Wind*(time-_lastTime)*(1+.27f*Mathf.Sin(time*1.63f));
+        if (!ReducedMotion) WindTravel += state.Wind*(time-_lastTime)*(1+.27f*Mathf.Sin(time*1.63f));
         _lastTime = time;
         _veil.Position = focus + Vector3.Forward*48;
         _foreground.Position = focus + Vector3.Back*164;
+        _sky.Position = MissionView3D.BackgroundPosition(focus,0,1910);
         _foreground.Visible = state.Fog+state.Rain+state.Snow+state.Sand > .001f;
         void Apply(ShaderMaterial material,float speed,float wind)
         {
             material.SetShaderParameter("sky",new Vector3(state.Cloud,state.Fog,state.Sun));
             material.SetShaderParameter("storm",new Vector3(state.Rain,state.Snow,state.Sand));
             material.SetShaderParameter("travel",new Vector2(focus.X*speed-WindTravel*wind,-focus.Y*speed));
-            material.SetShaderParameter("clock",time);
+            material.SetShaderParameter("clock",ReducedMotion ? 0 : time);
         }
         Apply(_material,.69f,1);
         float Weight(Biome target) => Mathf.Lerp(previous==target ? 1 : 0,zone==target ? 1 : 0,blend);
@@ -92,6 +97,15 @@ internal sealed class MissionWeather
         var accent = new Color(MissionRoute.Regions[(int)previous].Accent)
             .Lerp(new Color(MissionRoute.Regions[(int)zone].Accent),blend);
         _material.SetShaderParameter("horizon",accent);
+        var sky = new Color(MissionRoute.Regions[(int)previous].Sky)
+            .Lerp(new Color(MissionRoute.Regions[(int)zone].Sky),blend);
+        _horizon.SetShaderParameter("zenith",sky);
+        _horizon.SetShaderParameter("dusk",accent);
+        _horizon.SetShaderParameter("weather",new Vector3(state.Cloud,state.Fog,state.Sun));
+        _horizon.SetShaderParameter("polar",Weight(Biome.Mountain));
+        _horizon.SetShaderParameter("open_sky",1-Weight(Biome.Underwater)-Weight(Biome.Caves));
+        _horizon.SetShaderParameter("travel",new Vector2(focus.X*.00024f+(_seed&255),
+            _settings.ReducedMotion ? 0 : -WindTravel*.00036f));
         if (_foreground.Visible)
         {
             Apply(_near,1.28f,1.5f);

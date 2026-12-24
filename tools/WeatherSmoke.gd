@@ -18,6 +18,8 @@ func run():
 	var tiles = current_scene.get_node("LevelRoot/TileLevelIndustrial/TileGenerator").get_children().filter(
 		func(t): return t.has_method("GetGroundYAt"))
 	var conditions = ["overcast","mist","rain","sun","sand","snow"]
+	var debris = props.get_node("WindDebris0").get_child(0)
+	var scrap_mesh
 	for zone in 6:
 		var tile = tiles[zone*4]
 		rider.ResetTransientState()
@@ -35,6 +37,10 @@ func run():
 			assert(Vector2(reflection.x,reflection.y).is_equal_approx(Vector2(board.position.x,board.position.y)))
 			assert(reflection.z > 0 and reflection.w > 0)
 		assert([sky.x,sky.y,storm.x,sky.z,storm.z,storm.y][zone] > .8)
+		if zone == 0: scrap_mesh = debris.mesh
+		if zone in [2,4,5]:
+			assert(debris.mesh != scrap_mesh)
+			assert(debris.material_override.get_shader_parameter("finish_layer") == (10.0 if zone == 5 else 13.0))
 		assert(near_layer.visible == (zone in [1,2,4,5]))
 		if near_layer.visible:
 			assert(near_layer.position.z > 0 and distant.position.z < 0)
