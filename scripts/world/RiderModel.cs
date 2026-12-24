@@ -5,6 +5,7 @@ using System.Collections.Generic;
 internal sealed class RiderModel
 {
     private readonly Node2D _body, _deck;
+    private readonly Decal _contact;
     private readonly Node3D _rider = new() { Name = "Rider" };
     private readonly Node3D _torso = new(), _head = new(), _antenna = new();
     private readonly Node3D[] _arms = { new(), new() }, _elbows = { new(), new() };
@@ -27,11 +28,13 @@ internal sealed class RiderModel
     private bool _supported;
     public Vector3 Position => _rider.Position;
     internal Transform3D BoardPose => _board.GlobalTransform;
+    internal Vector4 BoardReflection { get; private set; }
 
     public RiderModel(Node3D view, PlayerController player, PlaceholderModels model) : this(view, model)
     {
         _body = player.GetNode<Node2D>("VisualContainer/PlayerSprite");
         _deck = player.GetNode<Node2D>("VisualContainer/BoardSprite");
+        _contact = model.Contact(view,68,"RiderContact");
         // Overlapping round halos follow the board's axis even during flips.
         for (int i=0; i<_glow.Length; i++)
         {
@@ -287,6 +290,9 @@ internal sealed class RiderModel
         var carrier = new Basis(Vector3.Back,-_deck.GetParent<Node2D>().GlobalRotation);
         var center = player.RiderCenter;
         _rider.Position = new Vector3(center.X,-center.Y,5);
+        // The shadow follows the board's centerline, independent of trick rotation.
+        _contact.Position = new Vector3(player.GlobalPosition.X,-player.GlobalPosition.Y,0)+PlaceholderModels.ContactOffset;
+        _contact.Visible = !player.IsDead;
         _rider.Basis = new Basis(new(pose.X.X,-pose.X.Y,0),new(-pose.Y.X,pose.Y.Y,0),Vector3.Back);
         _rider.Visible = player.IsDead || player.InvulnerabilityTimeRemaining <= 0 || (int)(time*15)%2 == 0;
         float dt = (float)_rider.GetProcessDeltaTime();
@@ -341,6 +347,8 @@ internal sealed class RiderModel
         _field.SetShaderParameter("power",power*player.BoardGlowStrength);
         _field.SetShaderParameter("opacity",player.BoardOpacity);
         float glow = power * player.BoardGlowStrength * player.BoardOpacity * player.BoardCharge * (1 + .45f*speed);
+        float halfSpan = 22*Mathf.Abs(_board.Basis.X.X)+8*Mathf.Abs(_board.Basis.Z.X);
+        BoardReflection = new(_board.Position.X,_board.Position.Y,halfSpan,player.IsDead ? 0 : glow);
         _light.OmniRange = 84 + 24*speed;
         _light.LightEnergy = 10*glow;
         foreach (var halo in _glow)

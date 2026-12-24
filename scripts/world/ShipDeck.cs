@@ -10,6 +10,8 @@ public partial class ShipDeck : Node2D
     private readonly PlaceholderModels _models = new();
     private readonly Node3D _scene = new() { Name = "ShipInterior" };
     private readonly Node3D[] _lights = new Node3D[5];
+    private readonly OmniLight3D[] _bayLights = new OmniLight3D[5];
+    private readonly ShaderMaterial[] _shafts = new ShaderMaterial[5];
     private readonly Node3D[] _machines = new Node3D[5];
     private GameState _state = null!;
     private PlayerController _player = null!;
@@ -64,23 +66,21 @@ public partial class ShipDeck : Node2D
         {
             BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new("0b1025"),
             AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new("a8bde6"),
-            AmbientLightEnergy = .58f, GlowEnabled = true, GlowIntensity = .45f,
+            AmbientLightEnergy = .39f, GlowEnabled = true, GlowIntensity = .50f,
             GlowHdrThreshold = 1.25f, GlowStrength = .83f,
             SsaoEnabled = true, SsaoRadius = 7, SsaoIntensity = 1.1f
         };
-        _scene.AddChild(new DirectionalLight3D { RotationDegrees = new(-38,-30,0), LightEnergy = 1.25f,
+        var sun = new DirectionalLight3D { RotationDegrees = new(-38,-30,0), LightEnergy = .93f,
             LightColor = new("ffdfbd"), ShadowEnabled = true, DirectionalShadowMaxDistance = 1100,
-            ShadowOpacity = .56f, ShadowBlur = 1.5f });
+            ShadowOpacity = .56f, ShadowBlur = 1.5f };
+        _scene.AddChild(sun);
+        _scene.AddChild(new DirectionalLight3D { Name = "PlanetBounce", RotationDegrees = new(-14,139,0),
+            LightColor = new("ff9762"), LightEnergy = .82f, LightSpecular = .4f });
         var stars = new System.Random(31);
         for (int i = 0; i < 120; i++)
-            Box(stars.Next(640),-stars.Next(65,210),-260,1+(i%3)*.45f,1,1,"e6edff");
-        var bands = new ShaderMaterial { Shader = GD.Load<Shader>("res://scripts/world/Planet.gdshader") };
-        bands.SetShaderParameter("sunlit",new Color("ff9661"));
-        bands.SetShaderParameter("night",new Color("341e47"));
-        var planet = new MeshInstance3D { Mesh = new SphereMesh { Radius = 66, Height = 132 },
-            Position = new(446,-147,-212), MaterialOverride = bands };
-        _scene.AddChild(planet);
-        _models.PlanetRings(planet,Vector3.Zero,66,Mathf.DegToRad(14),new("cb8956"));
+            Box(stars.Next(640),-stars.Next(65,232),-345,1+(i%3)*.45f,1,1,"e6edff");
+        _models.Planet(_scene,new(446,-147,-212),66,new("ff9661"),new("341e47"),
+            sun.Basis.Z,Mathf.DegToRad(14),new("cb8956"));
         Box(320,-16,-24,650,40,88,"23334e");
         Box(320,-36,-30,640,3,12,"567390");
         Box(320,-235,-73,650,133,14,"172237");
@@ -113,7 +113,7 @@ public partial class ShipDeck : Node2D
         }
         for (int x = 16; x < 640; x += 32)
         {
-            Box(x,-280,0,30,4,86,"60748c");
+            Box(x,-280,0,30,4,86,"60748c").Layers |= PlaceholderModels.TrackLayer;
             Box(x,-279,40,26,3,5,"18263c");
             Box(x,-278,42,15,2,3,"64ccd7");
             Box(x,-293,45,25,8,4,"142138");
@@ -142,8 +142,14 @@ public partial class ShipDeck : Node2D
         _models.Hull(_scene,new(x,-206,-33),new(114,18,10),new("0a1526"));
         _models.Hull(_scene,new(x,-40,-18),new(68,9,12),new("172032"));
         Box(x,-43,-10,51,2,3,"bce7ff");
-        var lamp = new OmniLight3D { Position = new(x,-244,20), LightColor = new(tint),
-            OmniRange = 89, LightEnergy = 2.3f, OmniAttenuation = .4f, LightSpecular = .38f };
+        var ceiling = new Color(tint).Lerp(new Color("d8edff"),.64f);
+        _models.Halo(_scene,ceiling,104,38).Position = new(x,-44,-12);
+        var shaft = _models.LampBeam(_scene,new(x,-44,-17),ceiling,227);
+        shaft.Scale *= new Vector3(1.45f,1,1);
+        _shafts[i] = (ShaderMaterial)shaft.MaterialOverride;
+        var lamp = _bayLights[i] = new OmniLight3D { Name = $"BayLight{i}",
+            Position = new(x,-218,17), LightColor = new(tint),
+            OmniRange = 117, LightEnergy = 3, OmniAttenuation = .28f, LightSpecular = .38f };
         _scene.AddChild(lamp);
         for (int s=-1;s<=1;s+=2)
         {
@@ -227,6 +233,14 @@ public partial class ShipDeck : Node2D
         _needle.Position = new(_player.GrindBalance*20,0,2);
         int i = Mathf.Clamp(Mathf.RoundToInt((_player.Position.X-X(0))/124),0,4);
         Station? near = Mathf.Abs(_player.Position.X-X(i)) <= 53 && _player.Position.Y >= 262 ? (Station)i : null;
+        for (int n=0;n<_bayLights.Length;n++)
+        {
+            float proximity = 1-Mathf.SmoothStep(18,101,Mathf.Abs(_player.Position.X-X(n)));
+            float target = 3+proximity*(_state.Settings.ReducedFlash ? 1.5f : 4);
+            var lamp = _bayLights[n];
+            lamp.LightEnergy = Mathf.Lerp(lamp.LightEnergy,target,1-Mathf.Exp(-7*(float)delta));
+            _shafts[n].SetShaderParameter("intensity",.19f+.15f*(lamp.LightEnergy-3));
+        }
         if (near == Nearby && _pad == GameSettings.UsingPad) return;
         _pad = GameSettings.UsingPad;
         Nearby = near;

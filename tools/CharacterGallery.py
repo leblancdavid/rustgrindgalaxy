@@ -1,4 +1,4 @@
-"""Build the guide from 16:9 MobGallery, MobSmoke, MissionSmoke, ShipSmoke, SectorSmoke, RidingSmoke and CombatArtSmoke captures."""
+"""Build the guide from 16:9 MobGallery, MobSmoke, MissionSmoke, ShipSmoke, SectorSmoke, RidingSmoke, RespawnSmoke and CombatArtSmoke captures."""
 import os
 from pathlib import Path
 
@@ -19,6 +19,37 @@ def label(sheet, x, y, text):
     ImageDraw.Draw(sheet).text((x, y), text, fill="#e0e9ef", font=font, anchor="mm")
 
 
+def signal_gallery():
+    sheet = Image.new("RGB", (1448, 1070), "#111b2b")
+    for i, (name, caption) in enumerate([
+        ("patrol", "Raider, scout, live trap, scrap and mineral"),
+        ("suppressed", "Trap suppressed"),
+        ("checkpoint-idle", "Checkpoint ahead"),
+        ("checkpoint-on", "Respawn point saved"),
+        ("gate-locked", "Extraction locked"),
+        ("gate-ready", "Ready to extract"),
+    ]):
+        x, y = 728*(i%2), 358*(i//2)
+        frame = shot(name).resize((720, 405), Image.Resampling.LANCZOS)
+        top = [50, 34, 55][i//2]
+        sheet.paste(frame.crop((0, top, 720, top+308)), (x, y))
+        label(sheet, x+360, y+330, caption)
+    sheet.save(output / "RouteSignals.jpg", quality=96)
+
+    sheet = Image.new("RGB", (1448, 690), "#111b2b")
+    for i, (name, top, caption) in enumerate([
+        ("salvage", 108, "Crate, scrap pile and mineral patch"),
+        ("fragments", 0, "Debris and collectible drops"),
+    ]):
+        frame = shot(name).resize((720, 405), Image.Resampling.LANCZOS)
+        sheet.paste(frame.crop((0, top, 720, top+292)), (728*i, 0))
+        label(sheet, 728*i+360, 316, caption)
+    sheet.paste(shot("pads").crop((0, 352, 1920, 730)).resize((1448, 285), Image.Resampling.LANCZOS), (0, 348))
+    for i, caption in enumerate(["Boost", "Launch", "Grind boost"]):
+        label(sheet, 256+i*468, 660, caption)
+    sheet.save(output / "Salvage.jpg", quality=96)
+
+
 def riding_gallery():
     sheet = Image.new("RGB", (1152, 400), "#111b2b")
     for i, (name, x, y, caption) in enumerate([
@@ -30,8 +61,34 @@ def riding_gallery():
         label(sheet, 384*i+192, 374, caption)
     sheet.save(output / "RidingEffects.jpg", quality=96)
 
+    samples = [
+        ("jump-no-contact", 810, 486, "Sun shadow only"),
+        ("jump-contact", 810, 486, "Contact shadow enabled"),
+        ("passage-2", 810, 458, "Moving lift"),
+        ("wet-air", 810, 492, "Above wet metal"),
+        ("wet-no-board", 810, 540, "Board reflection off"),
+        ("wet-board", 810, 540, "Board reflection on"),
+    ]
+    if all((source / f"smoke-{name}.png").exists() for name, *_ in samples):
+        sheet = Image.new("RGB", (1152, 1008), "#111b2b")
+        for i, (name, x, y, caption) in enumerate(samples):
+            left, top = 384*(i % 3)+2, 504*(i // 3)
+            sheet.paste(shot(name).crop((x-190, y-226, x+190, y+226)), (left, top))
+            label(sheet, left+190, top+477, caption)
+        sheet.save(output / "TrackLighting.jpg", quality=97)
+
 
 def combat_gallery():
+    if (source / "smoke-combat-lit.png").exists():
+        lighting = Image.new("RGB", (1128, 354), "#111b2b")
+        for i, (name, caption) in enumerate([
+            ("combat-ambient", "Ambient and fixture lighting"),
+            ("combat-lit", "Explosion lighting enabled"),
+        ]):
+            lighting.paste(shot(name).crop((620, 365, 1180, 667)), (568*i, 0))
+            label(lighting, 568*i+280, 328, caption)
+        lighting.save(output / "CombatLighting.jpg", quality=96)
+
     sheet = Image.new("RGB", (1632, 1374), "#111b2b")
     armor = shot("armor")
     sheet.paste(armor.crop((0, 162, 1920, 628)).resize((1632, 396), Image.Resampling.LANCZOS), (0, 0))
@@ -55,6 +112,8 @@ def combat_gallery():
 
 
 if __name__ == "__main__":
+    if (source / "smoke-gate-ready.png").exists():
+        signal_gallery()
     if (source / "smoke-rail-contact.png").exists():
         riding_gallery()
     if (source / "smoke-debris.png").exists():

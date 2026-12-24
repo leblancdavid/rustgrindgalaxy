@@ -24,8 +24,21 @@ func run():
 	var lights = rig.find_children("*","OmniLight3D",false,false)
 	assert(lights.size() == 8)
 	var sun = rig.get_node("PlanetSun")
+	var rim = rig.get_node("HorizonLight")
+	var veil = current_scene.find_child("Weather",true,false).material_override
 	var sun_angle = sun.rotation
+	var worlds = current_scene.find_children("Limb","MeshInstance3D",true,false).map(
+		func(n): return n.get_parent())
+	assert(worlds.any(func(n): return n.has_node("Rings")))
+	assert(worlds.any(func(n): return not n.has_node("Rings")))
+	for planet in worlds:
+		assert(planet.material_override.get_shader_parameter("sun_dir").is_equal_approx(sun.basis.z))
+		if not planet.has_node("Rings"):
+			assert(planet.material_override.get_shader_parameter("craters").size() == 16)
 	var energies = []
+	var traffic = current_scene.find_child("LocalTraffic",true,false)
+	var vista = current_scene.find_child("MiddleDistance",true,false).find_child("VistaLights",true,false)
+	var shuttles = {0:"CargoTug",1:"StationFerry",9:"CitySkimmer"}
 	for layer in ["MiddleDistance","HighCrossings","NearRidge","ForegroundFringe","LocalTraffic","CatwalkColumns","FoundationRelief","PlatformLip","BayFrames"]:
 		assert(current_scene.find_child(layer,true,false) != null)
 	var props = current_scene.find_child("DeckEdgeProps",true,false).multimesh
@@ -50,8 +63,24 @@ func run():
 			clock = board.material_override.get_shader_parameter("clock")
 			assert(current_scene.SegmentIndex == zone*4+offset)
 			assert(sun.shadow_enabled and sun.rotation == sun_angle)
+			assert(rim.light_energy > 0 and not rim.shadow_enabled)
+			var depth = veil.get_shader_parameter("depth_light")
+			assert(depth == Vector2(float(zone == 6),float(zone == 7)))
 			assert(lights.any(func(l): return l.visible and l.light_energy > 0 and not l.shadow_enabled))
 			if offset == 0: energies.append(sun.light_energy)
+			if offset == 0 and zone in shuttles:
+				var craft = traffic.get_child(0).get_child(0)
+				assert(craft.name == shuttles[zone])
+				assert(craft.get_node("Fuselage").multimesh.instance_count >= 4)
+				assert(craft.get_node("VistaLights").material_override == vista.material_override)
+				assert(vista.material_override.get_shader_parameter("power") > 0)
+				if DisplayServer.get_name() != "headless":
+					paused = true
+					var power = vista.material_override.get_shader_parameter("power")
+					vista.material_override.set_shader_parameter("power",0.0)
+					await capture("skyline-off-%02d" % zone)
+					vista.material_override.set_shader_parameter("power",power)
+					await capture("skyline-on-%02d" % zone)
 			if offset == 0 and zone in [0,7] and DisplayServer.get_name() != "headless":
 				paused = true
 				for light in lights: light.light_cull_mask = 0
@@ -59,6 +88,10 @@ func run():
 				for light in lights: light.light_cull_mask = 0xfffff
 			await capture("environment-%02d-%d" % [zone,offset])
 			paused = false
+			if zone == 0 and offset == 0 and DisplayServer.get_name() != "headless":
+				for frame in [18,36]:
+					await frames(18)
+					await capture("vapor-%02d" % frame)
 	assert(energies[4] > energies[7]) # Desert versus caves on the same planet.
 	for direction in ["StairDescent","StairAscent"]:
 		var index = current_scene.find_child(direction,true,false).get_meta("tile_index")

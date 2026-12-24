@@ -12,6 +12,7 @@ func run():
 	var props = current_scene.find_child("AmbientProps",true,false)
 	var distant = current_scene.find_child("Weather",true,false)
 	var material = distant.material_override
+	var deck = current_scene.find_child("PlatformLip",true,false).material_override
 	var near_layer = current_scene.find_child("ForegroundWeather",true,false)
 	assert(near_layer.material_override.get_shader_parameter("foreground"))
 	var tiles = current_scene.get_node("LevelRoot/TileLevelIndustrial/TileGenerator").get_children().filter(
@@ -25,6 +26,14 @@ func run():
 		await frames(15)
 		var sky = material.get_shader_parameter("sky")
 		var storm = material.get_shader_parameter("storm")
+		assert(is_equal_approx(deck.get_shader_parameter("rain"),storm.x))
+		if zone == 2:
+			var count = deck.get_shader_parameter("source_count")
+			assert(count > 0 and count <= 8)
+			var reflection = deck.get_shader_parameter("board")
+			var board = current_scene.find_child("EnergyBoard",true,false)
+			assert(Vector2(reflection.x,reflection.y).is_equal_approx(Vector2(board.position.x,board.position.y)))
+			assert(reflection.z > 0 and reflection.w > 0)
 		assert([sky.x,sky.y,storm.x,sky.z,storm.z,storm.y][zone] > .8)
 		assert(near_layer.visible == (zone in [1,2,4,5]))
 		if near_layer.visible:
@@ -50,7 +59,30 @@ func run():
 			near_layer.visible = false
 			await capture("distant-"+conditions[zone])
 			near_layer.visible = true
+			if zone == 2:
+				deck.set_shader_parameter("rain",0.0)
+				await capture("dry-metal")
+				deck.set_shader_parameter("rain",storm.x)
 		await capture("weather-"+conditions[zone])
+		paused = false
+	# Drop onto a wet stretch away from the pack at the center of the tile.
+	var wet = tiles[8]
+	rider.ResetTransientState()
+	rider.position = wet.position + Vector2(265,wet.GetGroundYAt(265)-95)
+	rider.velocity = Vector2.ZERO
+	await frames(8)
+	var high = deck.get_shader_parameter("board")
+	assert(not rider.is_on_floor() and deck.get_shader_parameter("rain") > .99)
+	await capture("wet-air")
+	await frames(32)
+	var low = deck.get_shader_parameter("board")
+	assert(rider.is_on_floor() and high.y-low.y > 60)
+	if DisplayServer.get_name() != "headless":
+		paused = true
+		deck.set_shader_parameter("board",Vector4.ZERO)
+		await capture("wet-no-board")
+		deck.set_shader_parameter("board",low)
+		await capture("wet-board")
 		paused = false
 	# The seeded gallery has a 26-second interval. Sample four fronts on one tile.
 	if DisplayServer.get_name() == "headless":

@@ -28,6 +28,12 @@ Ren's wrists angle during grabs, the arms fold during flips, and the torso and n
 
 ![Takeoff, landing and grind from the windowed RidingSmoke test](art/RidingEffects.jpg)
 
+`PlaceholderModels.Contact` projects soft shadows onto layer 19 of the 3D track. Keep layer 1 on these receivers for the normal camera and lights. Deck lips, natural trails, ship floor panels, passage tracks, lifts and hatches receive the shadow directly on their meshes. The projection fades over the first 120 pixels below the actor. Rails and pickups stay clear. Rain adds a broken cyan reflection to metal decks, scaled by board height, projected width and power.
+
+![Contact shadows, moving lift and wet board reflection](art/TrackLighting.jpg)
+
+Run `RidingSmoke.gd`, `PassageSmoke.gd` and `WeatherSmoke.gd` sequentially at 1920×1080 with `--fixed-fps 60` and `--mission-smoke`, then run `python tools/CharacterGallery.py` with the other gallery captures available. The jump and wet landing pairs toggle only the indicated effect on a paused frame.
+
 ![Nineteen enemy body types at equal scale](art/MobGallery.jpg)
 
 ![Test poses sampled at 0.1 second intervals, with a fixed movement speed](art/MobMotion.jpg)
@@ -45,6 +51,10 @@ The gallery also saves three poses at 80 units per second with a fixed target. T
 `ProjectileModel` reads the configured projectile on its first render tick. The red center follows the collision box, and the wake follows the direction of travel through a turn or reversal. Mortars have steel bands, recall blades spin, seekers have swept fins and helix pairs leave forked tails. `BreakupModel` copies up to six panels when an enemy explodes. The panels have no collision and fade over 0.55 seconds. Reduced Motion shortens their travel and limits enemy debris to two panels. Reduced Flash dims the blast and sparks.
 
 ![Carrier hull damage, hostile shot shapes, blast and debris with standard and reduced effects](art/CombatArt.jpg)
+
+![The same paused explosion with combat lights off and on](art/CombatLighting.jpg)
+
+`CombatLighting.cs` reuses four shadowless lights for blasts, muzzle flashes, impacts and mineral-colored ultimate flares. The explosion light cools from gold to ember as the debris disperses. Sources within 48 pixels share a light, attacks near Ren receive priority, and combined energy is capped at 18. Reduced Flash disables these extra lights while retaining the dimmed effects. The comparison shows the same frame with only the combat lights toggled.
 
 Test-only comparison: run `godot --windowed --resolution 1920x1080 --fixed-fps 60 --script res://tools/CombatArtSmoke.gd -- --mission-smoke`. The fixture stages three stationary carriers and five moving shots above a live mission. The rightmost carrier uses both reduced settings at destruction. Run `python tools/CharacterGallery.py` to rebuild the sheet.
 
@@ -119,6 +129,20 @@ Units are mission pixels. The camera looks down 13°; positive Z is toward the v
 
 Atmosphere: 42 small motes wrap behind actors. Snow falls, desert grit blows sideways, underwater particles rise, jungle/hill flecks drift down and other zones have slow rising dust.
 
+### Planet lighting
+
+![Crew deck planet in normal and test lighting, a cratered moon and a gas giant](art/Planets.jpg)
+
+`PlaceholderModels.Planet` builds the same sky objects for the ship and missions. The globe, atmosphere and ring dust use the scene's sun direction. The cloud bands align with the ring plane. `RingDust.gdshaderinc` defines the gaps visible both in the rings and in their shadow. The planet also shades the dust opposite the sun. Ringless moons use seeded crater rims and rocky terrain. These effects run in the sky materials and cast no shadows onto the track.
+
+The upper right panel uses a low test sun on the planet only. `ShipSmoke.gd` restores normal lighting before visiting stations. For the gallery, run `ShipSmoke.gd` and `EnvironmentSmoke.gd` sequentially in a 16:9 window at `--fixed-fps 60` with `-- --mission-smoke` after the script path, then run `python tools/EnvironmentGallery.py`.
+
+![Industrial, station and city skyline lights off and on, followed by three frames of rising steam](art/Skyline.jpg)
+
+`VistaModels.cs` batches lit windows, stack markers, docking rings, reef tips and crystal seams with their parallax layer. `VistaLights.gdshader` adds a narrow halo around each lens. Cloud and fog lift their brightness, and direct sun lowers it. Reduced Motion or Reduced Flash holds the slow brightness variation steady. The lamps use no additional scene lights.
+
+`EnvironmentDepth.cs` gives industrial cargo tugs suspended containers, station ferries a lit passenger cabin, and city skimmers a swept fin and pink running light. These craft stay behind the playable plane. The windowed `EnvironmentSmoke.gd` captures the lighting comparison and vent sequence for `python tools/EnvironmentGallery.py`.
+
 ## Weather and animated props
 
 ![Overcast, mist, rain, sun, sandstorm and snow in six regions](art/WeatherGallery.jpg)
@@ -139,11 +163,11 @@ Atmosphere: 42 small motes wrap behind actors. Snow falls, desert grit blows sid
 
 ![Matched background-only and layered weather captures: rain, snow, sand and mist](art/WeatherDepth.jpg)
 
-`MissionLighting.cs` adjusts sunlight and ambient fill with the weather; fixtures keep their own brightness. Wind moves the particles and debris without applying forces to the rider. All weather and animated props are visual placeholders with no collision or damage.
+`MissionLighting.cs` adjusts sunlight, ambient fill and fixture brightness with the weather. Wind moves the particles and debris without applying forces to the rider. All weather and animated props are visual placeholders with no collision or damage.
 
 | Motion | Placement and behavior |
 |---|---|
-| Steam vents | Industrial, Station and City; staggered bursts expand, drift and fade. Up to 24 shared puffs. |
+| Steam vents | Industrial, Station and City; up to 24 translucent puffs expand, drift with wind and fade. `Vapor.gdshader` shapes each puff and lets it catch local light. |
 | Fireflies | Jungle, Hills and Ruins; 15 small insects hover in loose groups above the deck. |
 | Birds | Existing flocks alternate flapping and gliding. The wing joints pivot around the body. |
 | Tumbleweeds | Desert; rolling twig silhouettes follow terrain and speed up in wind. Crossing tiles are skipped. |
@@ -153,11 +177,17 @@ Atmosphere: 42 small motes wrap behind actors. Snow falls, desert grit blows sid
 
 ## Mission lighting
 
+![Active bridge lighting, underwater rays, cave shadows and a wet deck comparison](art/Ambience.jpg)
+
+On the crew deck, each station's lamp and overhead beam brighten gradually as Ren approaches. Reduced Flash limits this change. In missions a cool, shadowless backlight catches the edges of armor against darker scenery. The underwater light bands and cave haze blend across region boundaries behind the playable plane. Reduced Motion stops the underwater drift.
+
+Rain darkens exposed metal and breaks the nearby fixture colors into reflective streaks. `SurfaceArt.gdshader` uses the positions and colors of the eight pooled lights to approximate these highlights. The two bottom panels show the same paused frame with the wet finish off and on. To rebuild the sheet, run `ShipSmoke.gd`, `EnvironmentSmoke.gd` and `WeatherSmoke.gd` sequentially in a 16:9 window, then run `python tools/EnvironmentGallery.py`.
+
 ![Industrial streetlamp and cave crystals with local lights disabled and enabled](art/LightingComparison.jpg)
 
 The left column keeps the emissive lenses visible while disabling their light on surrounding surfaces. Both columns use the same planet lighting.
 
-`scripts/world/MissionLighting.cs` sets the sun angle and intensity variation from the destination seed. The planet theme tints the sun: icy blue for Frozen, peach for Derelict, amber for Industrial and warm white for Rocky. The direction stays constant across the route. The sky, ambient color and energy, and sun color and energy blend over transition tiles. Low Visibility retains 65% of ambient energy and 80% of sun energy. Lamp output stays unchanged.
+`scripts/world/MissionLighting.cs` sets the sun angle and intensity variation from the destination seed. The planet theme tints the sun: icy blue for Frozen, peach for Derelict, amber for Industrial and warm white for Rocky. The direction stays constant across the route. The sky, ambient color and energy, and sun color and energy blend over transition tiles. Low Visibility retains 65% of ambient energy and 80% of sun energy. Cloud cover and fog raise lamp output by up to 35% and 28% respectively.
 
 | Regions | Lighting direction |
 |---|---|
@@ -182,7 +212,17 @@ The generator tries four seeded locations per 1,280 px tile and skips gaps and s
 
 Streetlamps add a tapered translucent beam. Screen-space ambient occlusion darkens contact points around machinery and deck seams. The board's cyan halo and local light brighten with speed and grinding, then fade as the board dissolves. The light reaches 84–108 px depending on speed and illuminates nearby surfaces independently of the eight fixture lights. `EnvironmentSmoke` checks the board's mesh dimensions and animation clock; its ambient comparison disables only the eight fixture lights.
 
-Pickups, breakable salvage, boost and launch pads, grind boosts and respawn beacons have soft, steady halos matching their signal colors. The extraction gate glows green when ready. `PlaceholderModels.Halo` uses a shared camera-facing gradient without consuming fixture lights.
+Pickups, breakable salvage, boost and launch pads, grind boosts and respawn beacons have soft, steady halos matching their signal colors. `PlaceholderModels.Halo` uses a shared camera-facing gradient without consuming fixture lights.
+
+### Route signals and patrols
+
+![Raider, scout, trap states, pickups, checkpoint and extraction signals](art/RouteSignals.jpg)
+
+`RouteSignal.cs` reads the mission state through `MissionView3D`. A suppressed trap retracts its three red electrodes and shows a blue bar. Passing a checkpoint raises twin blue beams and reveals a check mark. When `World.CanExtract()` becomes true, the gate shutters disappear and the amber cross changes to three green arrows. A single green light spills onto the surrounding deck. These meshes have no collision.
+
+`PatrolRig.cs` drives the Raider's stride from speed and the gauntlet from its existing attack timer. The scout has counter-rotating propellers. Reduced Motion holds the walking cycle, propellers and pickup rotation still while preserving the melee strike. Scrap has brass gear teeth and a square hub; mineral drops retain their faceted shape and mineral color.
+
+The top row uses a test camera and stationary actors above the route. The remaining rows show the mission checkpoint and gate. Run `RespawnSmoke.gd` windowed at 16:9, then `python -B -c "from tools.CharacterGallery import signal_gallery; signal_gallery()"` to refresh the comparison.
 
 ## Ground faces and catwalks
 
@@ -219,7 +259,11 @@ Pickups, breakable salvage, boost and launch pads, grind boosts and respawn beac
 | Stair treatment | Roughly one in three eligible steep sections gets 16 visible treads, 16 px each. Continuous collision and rail miters keep the ride smooth. |
 | Interaction markers | Green forward chevrons on boost and grind pads, gold upward chevrons on launch pads, capped shock spikes, respawn beacon, extraction gate, transition, event and lockdown markers. |
 
-`LootProp` owns breakage, collection and rewards. The 3D view hides the model on shatter. All ten grind surfaces use `GrindRail` nodes and a gold contact strip. The wall faces and hanging details are scenery; only the marked edge catches the board. `Ravine` and `CableCrossing` use eight linked sloping spans between flat approaches. The rider follows the 88 px or 56 px dip respectively, with the pickup above the low point.
+![Crate, scrap and ore before and after collection, with the three directional pads below](art/Salvage.jpg)
+
+`LootProp` owns breakage, collection and rewards. `SalvageModel` follows the existing fragment positions, spin and fade for six crate slats, eight scrap pieces or five ore chips. Reduced Motion hides the debris. The glowing drops remain collectible. A scrap pile carries the same toothed gear as its drops. A mineral patch shows the primary and secondary colors in its crystal cluster. The comparison uses a test camera above the track; the drops vary with each run.
+
+All ten grind surfaces use `GrindRail` nodes and a gold contact strip. The wall faces and hanging details are scenery; only the marked edge catches the board. `Ravine` and `CableCrossing` use eight linked sloping spans between flat approaches. The rider follows the 88 px or 56 px dip respectively, with the pickup above the low point.
 
 ### Grind segments
 

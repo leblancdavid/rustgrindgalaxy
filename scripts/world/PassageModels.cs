@@ -18,17 +18,19 @@ public sealed partial class PlaceholderModels
         var rock = new Color(region.Ground);
         var accent = new Color(region.Accent);
         var batch = new Scenery();
+        var track = new Scenery();
         using var relief = new DeckRelief(tile.Position);
         foreach (var s in tile.FloorSegments)
         {
             float bottom = Mathf.Max(s.StartY,s.EndY)+420;
             Vector2[] edge = [new(s.StartX,-s.StartY),new(s.EndX,-s.EndY),
                 new(s.EndX,-bottom),new(s.StartX,-bottom)];
-            root.AddChild(new CsgPolygon3D { Polygon = edge, Depth = 44, Position = new(0,0,22), Material = Paint(rock) });
+            root.AddChild(new CsgPolygon3D { Polygon = edge, Depth = 44, Position = new(0,0,22),
+                Material = Paint(rock), Layers = 1 | TrackLayer });
             relief.Cliff(s.StartX,s.EndX,x => (Mathf.Lerp(s.StartY,s.EndY,(x-s.StartX)/(s.EndX-s.StartX)),bottom),tile.Zone,rock);
             var diff = edge[1]-edge[0];
             var mid = (edge[0]+edge[1])*.5f;
-            batch.Part(new(mid.X,mid.Y-4,0),new(diff.Length(),8,45),rock.Lerp(accent,.44f),diff.Angle());
+            track.Part(new(mid.X,mid.Y-4,0),new(diff.Length(),8,45),rock.Lerp(accent,.44f),diff.Angle());
         }
         relief.Attach(view,"PassageCliff",Finish(tile.Zone));
         for (int i=0; i<12; i++)
@@ -65,7 +67,7 @@ public sealed partial class PlaceholderModels
         {
             bool depot = tile.Zone is Biome.Industrial or Biome.Station;
             batch.Part(new(619,-268,-32),new(520,220,9),Ink);
-            batch.Part(new(690,-171,0),new(340,14,44),Steel);
+            track.Part(new(690,-171,0),new(340,14,44),Steel);
             batch.Part(new(690,-165,22),new(340,3,3),accent);
             for (int i=0;i<9;i++)
             {
@@ -84,7 +86,7 @@ public sealed partial class PlaceholderModels
             }
             var door = new Node3D { Name = "HatchPanel", Position = new(360,-164,0) };
             root.AddChild(door);
-            Box(door,new(80,-7,0),new(160,14,44),Ink);
+            Box(door,new(80,-7,0),new(160,14,44),Ink).Layers |= TrackLayer;
             for (int i=0;i<10;i++) Box(door,new(8+i*16,-6,23),new(8,10,2),Gold,-.48f);
             Box(door,new(80,0,0),new(158,2,42),Steel);
             _passageMotion.Add(_ => door.Rotation = new(0,0,-tile.Travel*Mathf.Pi/2));
@@ -118,7 +120,7 @@ public sealed partial class PlaceholderModels
             {
                 var deck = new Node3D { Name = "LiftCar" };
                 root.AddChild(deck);
-                Box(deck,new(0,-7,0),new(196,14,48),Steel);
+                Box(deck,new(0,-7,0),new(196,14,48),Steel).Layers |= TrackLayer;
                 Box(deck,new(0,-2,25),new(196,3,3),Cyan);
                 for (int i=-5;i<=5;i++) Box(deck,new(i*16,-9,25),new(8,9,3),Gold,-.5f);
                 _passageMotion.Add(_ => deck.Position = new(540,-164+260*Mathf.SmoothStep(0,.78f,tile.Travel),0));
@@ -136,6 +138,7 @@ public sealed partial class PlaceholderModels
                 }
             }
         }
+        track.Attach(root,_armor,"PassageTrack").Layers |= TrackLayer;
         batch.Attach(root,_armor,"PassageDressing");
     }
 }

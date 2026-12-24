@@ -8,10 +8,12 @@ internal partial class BreakupModel : Node3D
     private readonly List<Fragment> _fragments = new();
     private MeshInstance3D _blast;
     private float _age, _travel;
+    private bool _dim;
 
     internal void Assemble(PlaceholderModels models, Node3D hull, GameSettings settings)
     {
         _travel = settings.ReducedMotion ? .32f : 1;
+        _dim = settings.ReducedFlash;
         _blast = models.Blast(this,settings.ReducedFlash);
         if (hull!=null) Collect(hull,hull.GlobalPosition,models,settings.ReducedMotion ? 2 : 6);
         if (_fragments.Count==0)
@@ -48,12 +50,18 @@ internal partial class BreakupModel : Node3D
         _fragments.Add(new(piece,piece.Basis,offset,velocity));
     }
 
-    internal void Advance(float dt)
+    internal void Advance(float dt, CombatLighting lights = null)
     {
         if (!Visible) return;
         _age += dt;
         if (_age>=.55f) { Visible = false; return; }
         float t = _age/.55f;
+        if (!_dim && t < .72f && lights != null)
+        {
+            float heat = 1-Mathf.SmoothStep(.06f,.72f,t);
+            var tint = new Color("ff4914").Lerp(new Color("ffb562"),heat*heat);
+            lights.Offer(Position,tint,92+56*heat,10*heat);
+        }
         _blast.SetInstanceShaderParameter("age",t);
         for (int i=0;i<_fragments.Count;i++)
         {

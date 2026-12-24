@@ -31,15 +31,83 @@ func run():
 	assert(generator.BeaconInterval == 6)
 	assert(beacons.size() == floori((generator.GeneratedTileCount - 1) / 6.0))
 	var beacon = beacons[0]
-	player.global_position = beacon.global_position + Vector2(100, -100)
+	var view = root.get_camera_3d().get_parent()
+	var gate = view.get_node("ExtractionGate")
+	var post = view.get_node("Checkpoint")
+	assert(post.get_node("Off").visible)
+	var actors = world.get_node("LevelRoot/TileLevelIndustrial/SpawnedActors")
+	var camera = Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 106
+	camera.rotation_degrees.x = -13
+	world.add_child(camera)
+	camera.current = true
+	for layer in world.find_children("*","CanvasLayer",true,false):
+		layer.visible = false
+	var trap = load("res://scenes/world/ShockHazard.tscn").instantiate()
+	var devices = [RAIDER.instantiate(), load("res://scenes/enemies/Drone.tscn").instantiate(),
+		trap, load("res://scripts/world/LootPickup.cs").new(), load("res://scenes/world/MineralPickup.tscn").instantiate()]
+	devices[3].PickupType = 1
+	var models = []
+	for i in devices.size():
+		var index = view.get_child_count()
+		devices[i].process_mode = Node.PROCESS_MODE_DISABLED
+		actors.add_child(devices[i])
+		devices[i].global_position = Vector2([-71,-28,17,48,74][i],-5000-[0,22,5,12,12][i])
+		models.append(view.get_child(index))
+	await frames(3)
+	assert(models[2].get_node("On").visible and models[3].name == "ScrapGear")
+	camera.position = Vector3(0,5016,0)+camera.basis.z*500
+	await capture("patrol")
+	trap.Suppressed = 2
+	await frames(3)
+	assert(models[2].get_node("Off").visible and not models[2].get_node("On").visible)
+	await capture("suppressed")
+	var options = load("res://tools/MobFixtures.cs").new()
+	world.add_child(options)
+	options.SetVisualOptions(true)
 	await frames(2)
+	var rotor = models[1].get_children().filter(func(n): return n.get_class() == "Node3D")[0]
+	var angle = rotor.rotation
+	await frames(5)
+	assert(rotor.rotation == angle and models[3].rotation == Vector3.ZERO)
+	options.SetVisualOptions(false)
+	await frames(3)
+	assert(rotor.rotation != angle)
+	for device in devices:
+		device.queue_free()
+	for i in 3:
+		var kind = ["BoostPad", "LaunchPad", "GrindBoost"][i]
+		var pad = load("res://scripts/world/%s.cs" % kind).new()
+		pad.position = Vector2(61*(i-1),-5016)
+		var index = view.get_child_count()
+		actors.add_child(pad)
+		var body = view.get_child(index).get_child(0)
+		assert(is_equal_approx(body.scale.x,pad.PadWidth))
+		assert(is_equal_approx(body.scale.y,pad.PadHeight))
+	await frames(2)
+	await capture("pads")
+	camera.position = post.position+Vector3.UP*32+camera.basis.z*500
+	await capture("checkpoint-idle")
+	player.global_position = beacon.global_position + Vector2(100, -100)
+	await frames(4)
 	assert(beacon.Activated)
+	assert(post.get_node("On").visible)
+	await capture("checkpoint-on")
 	world.MissionMaterialTarget = 4
 	assert(not world.CanExtract())
+	camera.position = gate.position+Vector3.UP*12+camera.basis.z*500
+	await frames(2)
+	assert(gate.get_node("Off").visible)
+	await capture("gate-locked")
 	world.CollectMineral(0, 3)
 	world.CollectMineral(1, 1)
 	world.CollectScrap(5)
 	assert(world.CanExtract())
+	await frames(2)
+	assert(gate.get_node("On").visible and not gate.get_node("Off").visible)
+	await capture("gate-ready")
+	camera.current = false
 	player.TakeDamage(999)
 	assert(player.IsDead)
 	await frames(65)
@@ -53,4 +121,32 @@ func run():
 	await frames(4)
 	assert(player.global_position.y < beacon.global_position.y)
 	assert(world.GetTotalCollectedMinerals() == 2 and world.ScrapCollected == 3)
+	camera.current = true
+	camera.position = Vector3(0,5218,0)+camera.basis.z*500
+	var props = []
+	var salvage = []
+	for i in 3:
+		var prop = load("res://scripts/world/LootProp.cs").new()
+		prop.Initialize(i,30,24,3,3,5)
+		prop.SetMinerals(1,2)
+		prop.position = Vector2(58*(i-1),-5200)
+		var index = view.get_child_count()
+		actors.add_child(prop)
+		props.append(prop)
+		salvage.append(view.get_child(index))
+	await frames(3)
+	await capture("salvage")
+	for prop in props:
+		prop.CollectAndShatter(player)
+	await frames(11)
+	for i in 3:
+		assert(not salvage[i].get_node("Intact").visible)
+		assert(salvage[i].get_child_count() == 1+[6,8,5][i])
+	await capture("fragments")
+	options.SetVisualOptions(true)
+	await frames(3)
+	assert(not salvage[0].visible)
+	options.SetVisualOptions(false)
+	await frames(65)
+	assert(not is_instance_valid(salvage[0]))
 	await finish("Respawn smoke passed")

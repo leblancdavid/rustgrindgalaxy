@@ -147,6 +147,6 @@ public static class DownhillRun
         }
         tool.Index();
         return new MeshInstance3D { Name = "NaturalTrail", Mesh = tool.Commit(), Position = new(tile.Position.X,-tile.Position.Y,0),
-            MaterialOverride = finish };
+            MaterialOverride = finish, Layers = 1 | PlaceholderModels.TrackLayer };
     }
 }

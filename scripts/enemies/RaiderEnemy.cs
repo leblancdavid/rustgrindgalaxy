@@ -15,6 +15,9 @@ public partial class RaiderEnemy : EnemyBase
     private Polygon2D? _bodyVisual;
     private Polygon2D? _headVisual;
     private float _attackAnimTimer;
+    internal float Strike => CurrentState == EnemyState.Attack && _attackAnimTimer > 0
+        ? Mathf.Sin(_attackAnimTimer * Mathf.Pi / .25f) : 0;
+    internal float LookDirection => FacingNode?.Transform.X.X < 0 ? -1 : 1;
 
     public override void _Ready()
     {

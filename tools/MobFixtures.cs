@@ -35,7 +35,10 @@ public partial class MobFixtures : Node
         return _roster.Count;
     }
 
-    public override void _ExitTree() => GetTree().NodeAdded -= CountShot;
+    public override void _ExitTree()
+    {
+        if (_roster.Count > 0) GetTree().NodeAdded -= CountShot;
+    }
 
     private void CountShot(Node node)
     {

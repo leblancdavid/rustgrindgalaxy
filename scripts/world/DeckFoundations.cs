@@ -126,8 +126,9 @@ public sealed partial class PlaceholderModels
                 }
             }
         }
-        hardware.Attach(view,_box,"DeckHardware");
-        rim.Attach(view,"PlatformLip",Finish(tile.Zone,true));
+        var joints = hardware.Attach(view,_box,"DeckHardware");
+        if (joints != null) joints.Layers |= TrackLayer;
+        rim.Attach(view,"PlatformLip",Finish(tile.Zone,true),1 | TrackLayer);
     }
 
     private static void MachineBays(Scenery frame,DeckRelief relief,Vector2 offset,float left,float right,

@@ -22,6 +22,8 @@ func run():
 		var start = view.get_child_count()
 		var mob = fixtures.Spawn(i, player, actors)
 		var shell = view.get_child(start).get_node("Shell")
+		var contact = view.get_child(start).get_node("EnemyContact")
+		assert(is_equal_approx(contact.size.x,52*fixtures.BodyScale(i)))
 		var sensor = shell.get_node("Sensor")
 		await frames(10)
 		assert(fixtures.Warning(), mob.name)

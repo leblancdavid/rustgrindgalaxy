@@ -8,6 +8,8 @@ uniform float clock;
 uniform bool foreground = false;
 uniform vec3 rider;
 uniform vec3 horizon : source_color;
+uniform vec2 depth_light; // reef, cave
+uniform float drift;
 
 float hash(vec2 p) {
     vec3 a = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973));
@@ -55,6 +57,8 @@ vec4 distant_weather(vec2 screen) {
     }
     vec3 dust = vec3(.86,.43,.13);
     vec3 mist = mix(vec3(.32,.42,.54),horizon,.19);
+    mist = mix(mist,vec3(.059,.046,.135),depth_light.y);
+    mist = mix(mist,vec3(.013,.12,.19),depth_light.x);
     vec3 color = vec3(.095,.13,.19)*cover + mix(mist,dust,storm.z)*fog
         + dust*sand + vec3(1.,.85,.5)*shafts + mix(vec3(.69,.84,1.),dust,storm.z)*flakes;
     float skyline = smoothstep(-155.,15.,screen.y+28.*wisps);
@@ -62,6 +66,18 @@ vec4 distant_weather(vec2 screen) {
     vec3 glow = mix(vec3(.08,.14,.28),horizon*.46, .25+.52*wisps);
     color += air*glow;
     float alpha = cover+fog+sand+shafts+flakes+air;
+    if (depth_light.x > .001) {
+        // Refracted light fans out from the surface behind the playable plane.
+        float u = (screen.x+travel.x*.43+screen.y*.36)*.024;
+        float wave = u+.32*sin(u*1.76+drift*.59)+.16*sin(u*3.7-drift*.44);
+        float band = pow(.5+.5*cos(wave*2.),4.)+.35*pow(.5+.5*sin(wave*7.),6.);
+        float caustic = depth_light.x*band*smoothstep(-160.,255.,-screen.y)*(.17+.26*wisps);
+        color += vec3(.11,.69,.84)*caustic;
+        alpha += caustic;
+    }
+    float shade = depth_light.y*(.17+.25*smoothstep(-120.,145.,screen.y));
+    color += shade*vec3(.013,.009,.042);
+    alpha += shade;
     return vec4(color/max(alpha,.001),min(alpha,.92));
 }
 

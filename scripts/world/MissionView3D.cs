@@ -17,14 +17,15 @@ public partial class MissionView3D : Node3D
     private readonly Dictionary<EnemyBase, int> _armorHealth = new();
     private RiderModel _rider = null!;
     private readonly CombatFeedback _feedback = new() { Name = "CombatFeedback", ProcessPriority = 110 };
-    private Node3D _gate = null!;
+    private CombatLighting _combatLights;
+    private RouteSignal _gate = null!;
     private Node3D _balance = null!, _needle = null!;
     private Vector3 _focus;
     private GameSettings _preferences;
     private float _takeoffY;
     private float _time;
     private readonly List<(MeshInstance3D Ring, float Radius, float Age)> _pulses = new();
-    private readonly List<(Node3D Burst, float Age, float Radius, MineralType Mineral)> _flares = new();
+    private readonly List<(Node3D Burst, float Age, float Radius, MineralType Mineral, Color Tint)> _flares = new();
 
     private void Flare(Vector2 position, MineralType mineral, SubmoduleRole role, bool sustained)
     {
@@ -95,7 +96,7 @@ public partial class MissionView3D : Node3D
                     break;
             }
         }
-        _flares.Add((burst, 0, sustained ? 65 : 134, mineral));
+        _flares.Add((burst, 0, sustained ? 65 : 134, mineral, color));
     }
 
     private static MeshInstance3D Ring(Color color) => new()
@@ -119,6 +120,7 @@ public partial class MissionView3D : Node3D
     public void Initialize(World world, MissionRunData mission)
     {
         _world = world;
+        _combatLights = new CombatLighting(this);
         AddChild(_camera);
         _preferences = GetNode<GameState>("/root/GameState").Settings;
         world.HudLayer.AddChild(_feedback);
@@ -205,6 +207,11 @@ public partial class MissionView3D : Node3D
         var model = _models.For(source);
         if (model == null) return;
         AddChild(model);
+        if (source is EnemyBase)
+        {
+            float size = source is BiomeMob mob ? mob.Species.Size : 1;
+            _models.Contact(model,52*size,"EnemyContact");
+        }
         if (model is BreakupModel burst && source is ExplosionEffect fx)
         {
             var hull = fx.SourceHull is {} enemy ? _moving.GetValueOrDefault(enemy) : null;
@@ -249,12 +256,13 @@ public partial class MissionView3D : Node3D
     {
         _time += (float)delta;
         var player = _world.Player;
+        _combatLights.Rider = Point(player.RiderCenter);
         UpdateSectorRig(player.CanProcess());
         _fields.Visible = _world.Events.Locked;
         if (_fields.Visible) _fields.Position = Point(_world.Events.Origin);
         for (int i = _flares.Count - 1; i >= 0 && player.CanProcess(); i--)
         {
-            var (burst, age, radius, mineral) = _flares[i];
+            var (burst, age, radius, mineral, tint) = _flares[i];
             age += (float)delta;
             float t = age / .42f;
             if (t >= 1) { burst.QueueFree(); _flares.RemoveAt(i); continue; }
@@ -266,7 +274,8 @@ public partial class MissionView3D : Node3D
                 if (part is MeshInstance3D ring) ring.Transparency = t * t;
                 else part.Scale = new Vector3(1 - t * t, 1, 1);
             }
-            _flares[i] = (burst, age, radius, mineral);
+            _combatLights.Offer(burst.Position,tint,radius+70,radius*.066f*(1-Mathf.SmoothStep(.08f,1,t)));
+            _flares[i] = (burst, age, radius, mineral, tint);
         }
         for (int i = _pulses.Count - 1; i >= 0 && player.CanProcess(); i--)
         {
@@ -319,14 +328,14 @@ public partial class MissionView3D : Node3D
             }
         }
         _models.UpdatePassages(_time);
-        _feedback.RideWeather = _models.UpdateLandscape(_focus, _rider.Position, _time, tiles[segment], tiles[Mathf.Max(0,segment-1)].Zone,
+        _feedback.RideWeather = _models.UpdateLandscape(_focus, _rider, _time, tiles[segment], tiles[Mathf.Max(0,segment-1)].Zone,
             (player.Position.X - tiles[segment].Position.X) / MissionRoute.Width);
         _feedback.BoardPose = _rider.BoardPose;
 
         _balance.Visible = player.IsGrinding && !player.IsDead;
         _balance.Position = Point(player.Position, 18) + Vector3.Up * 56;
         _needle.Position = new Vector3(player.GrindBalance * 20, 0, 2);
-        _gate.GetChild<Node3D>(0).Visible = _world.CanExtract();
+        _gate.ShowState(_world.CanExtract());
         foreach (var (source, model) in _moving)
         {
             var last = model.Position;
@@ -346,15 +355,21 @@ public partial class MissionView3D : Node3D
                     ((ProjectileModel)model).Follow(_models,shot,(float)delta,_preferences.ReducedMotion);
                     break;
                 case MineralPickup or LootPickup:
-                    float phase = _time * 3 + source.GlobalPosition.X * .07f;
+                    float phase = _preferences.ReducedMotion ? 0 : _time * 3 + source.GlobalPosition.X * .07f;
                     model.Position += Vector3.Up * (2 + 1.8f*Mathf.Sin(phase));
-                    model.Rotation = new Vector3(0, 2 * _time, .13f*Mathf.Sin(phase));
+                    float turn = source is LootPickup { PickupType: LootPickupType.Scrap }
+                        ? .55f*Mathf.Sin(phase) : 2*_time;
+                    model.Rotation = _preferences.ReducedMotion ? Vector3.Zero : new(0,turn,.13f*Mathf.Sin(phase));
                     break;
                 case LootProp loot:
-                    model.Visible = !loot.IsShattered;
+                    if (loot.IsShattered)
+                        ((SalvageModel)model).Shatter(_models,loot,_preferences.ReducedMotion);
                     break;
                 case RespawnBeacon beacon:
-                    model.GetChild<Node3D>(0).Visible = beacon.Activated;
+                    ((RouteSignal)model).ShowState(beacon.Activated);
+                    break;
+                case ShockHazard hazard:
+                    ((RouteSignal)model).ShowState(hazard.Suppressed <= 0);
                     break;
                 case EnemyBase enemy:
                     if (enemy.CurrentHealth > 0 && _armorHealth.GetValueOrDefault(enemy,enemy.MaxHealth)!=enemy.CurrentHealth)
@@ -391,6 +406,11 @@ public partial class MissionView3D : Node3D
                             rig.Animate(drone,_time,(float)delta,_preferences.ReducedMotion);
                     }
                     float facing = enemy.Velocity.X < 0 ? -1 : 1;
+                    if (model is PatrolRig patrol)
+                    {
+                        if (enemy is RaiderEnemy raider) facing = raider.LookDirection;
+                        patrol.Pose(enemy,(float)delta,_preferences.ReducedMotion);
+                    }
                     if (enemy is BiomeMob mob)
                     {
                         facing = mob.Facing;
@@ -420,10 +440,11 @@ public partial class MissionView3D : Node3D
                             (enemy is CombatDroneEnemy { IsGuardian: true } ? enemy.Scale.Y : 1));
                     break;
                 case ExplosionEffect:
-                    ((BreakupModel)model).Advance((float)delta);
+                    ((BreakupModel)model).Advance((float)delta,_combatLights);
                     break;
                 case MuzzleFlash or HitSpark:
                     float progress = source is HitSpark spark ? spark.Progress : ((MuzzleFlash)source).Progress;
+                    _combatLights.Offer(model.Position,new Color("ff994d"),74,3.4f*(1-progress));
                     model.Rotation = new(0,0,-source.GlobalRotation);
                     for (int j=0;j<5;j++)
                     {
@@ -437,5 +458,6 @@ public partial class MissionView3D : Node3D
                     break;
             }
         }
+        _combatLights.Present(_preferences.ReducedFlash);
     }
 }

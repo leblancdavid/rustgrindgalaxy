@@ -4,6 +4,12 @@ uniform sampler2D alternate : filter_nearest, repeat_enable;
 uniform bool metal;
 uniform bool deck;
 uniform bool frozen;
+uniform float rain = 0.;
+uniform float clock;
+uniform int source_count;
+uniform vec4 sources[8];
+uniform vec4 radiance[8];
+uniform vec4 board; // center XY, projected half-width, emitted power
 varying vec3 pos;
 varying vec3 plane;
 
@@ -35,6 +41,31 @@ void fragment() {
         ALBEDO *= 1. - .23*bed*(1.-plane.y);
         if (frozen) EMISSION = vec3(.08,.16,.24)*bed*value;
     } else if (deck) {
+        // Broken streaks run toward the camera on the wet shoulder. Height
+        // rejection keeps an upper platform's lamp off the lower route.
+        if (plane.y > .62 && rain > .001) {
+            float grain = texture(alternate,pos.xz*vec2(.019,.18)).r;
+            float film = rain*smoothstep(.07,.54,grain+.22*value);
+            ALBEDO *= 1.-.36*film;
+            ROUGHNESS = mix(ROUGHNESS,.19,film);
+            float ripple = sin(pos.z*1.3+clock*3.+value*12.)*1.6;
+            vec3 shine = vec3(0.);
+            for (int i=0; i<source_count; i++) {
+                vec3 d = sources[i].xyz-pos;
+                float range_px = sources[i].w;
+                float falloff = 1.-smoothstep(.42,1.,length(d)/range_px);
+                float dx = abs(d.x+ripple+(grain-.5)*10.);
+                float trail = .42*(1.-smoothstep(2.,19.,dx))+.12*(1.-smoothstep(7.,48.,dx));
+                shine += radiance[i].rgb*(radiance[i].w*.14)*falloff*trail;
+            }
+            float height = board.y-pos.y;
+            float reach = smoothstep(-6.,2.,height)*(1.-smoothstep(6.,62.,height));
+            float across = abs(board.x-pos.x+ripple+(grain-.5)*6.);
+            float strip = 1.-smoothstep(board.z*.62,board.z+6.,across);
+            float band = 1.-smoothstep(1.,13.,abs(pos.z-9.-height*.53+ripple));
+            shine += vec3(.016,.86,1.24)*reach*strip*(.18+band)*board.w;
+            EMISSION = shine*film*(.48+.52*smoothstep(-24.,20.,pos.z));
+        }
         if (plane.z > .95 && pos.z > 32.9) EMISSION = paint*.56;
         // Inlaid paired slashes on the near shoulder, clear of the grind line.
         if (plane.y > .62 && pos.z > 21. && pos.z < 29.) {

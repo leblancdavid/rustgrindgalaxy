@@ -67,16 +67,21 @@ public sealed partial class PlaceholderModels
         }
     }
 
-    internal WeatherState UpdateLandscape(Vector3 focus, Vector3 rider, float time, LevelTile tile, Biome previous, float fraction)
+    internal WeatherState UpdateLandscape(Vector3 focus, RiderModel rider, float time, LevelTile tile, Biome previous, float fraction)
     {
         var zone = tile.Zone;
         float blend = tile.Transition ? Mathf.SmoothStep(0,1,fraction) : 1;
-        var weather = _weather.Update(focus,rider,time,previous,zone,blend);
+        var weather = _weather.Update(focus,rider.Position,time,previous,zone,blend);
+        _vistaLights.SetShaderParameter("clock",_weather.SteadyLights ? 0 : time);
+        _vistaLights.SetShaderParameter("power",.64f+.23f*weather.Cloud+.22f*weather.Fog-.18f*weather.Sun);
         _lighting.SetRegion(previous,zone,blend,weather);
         UpdateAmbientProps(focus,time,weather);
         _middle.Position = new(focus.X * .44f, focus.Y, 0);
         MoveDepthLayers(focus, time, zone);
-        _lighting.UpdateFixtures(focus,time);
+        _finishes.TryGetValue("grate",out var deck);
+        _lighting.UpdateFixtures(focus,time,weather,deck);
+        if (deck != null && weather.Rain > .001f)
+            deck.SetShaderParameter("board",rider.BoardReflection);
         // Wrap a camera-sized band. Keep particles behind actors and smaller than pickups.
         var drift = zone switch
         {
@@ -399,17 +404,19 @@ public sealed partial class PlaceholderModels
                 for (int i=-1; i<=1; i++)
                     Box(root,new(i*11,3,0),new(8,14,13),i == 0 ? Gold : Steel,i*.54f);
                 Box(root,new(0,-3,8),new(34,3,2),Gold);
-                Hull(root,new(-8,5,7),new(10,10,4),Steel,.36f);
-                Hull(root,new(-8,5,9),new(5,5,2),Ink,.36f);
-                for (int i=0;i<5;i++)
-                    Hull(root,new(-13+i*6,(i+variant)%3,10),new(6,6+i%3,4),i%2==0 ? Steel : body,.5f*i);
+                var cog = new Node3D { Position = new(-8,5,10), Rotation = new(.18f,.3f,.36f) };
+                root.AddChild(cog);
+                Fit(cog,ScrapGear());
+                for (int i=0;i<3;i++)
+                    Hull(root,new(i*6,(i+variant)%3,10),new(6,6+i%3,4),i%2==0 ? Steel : body,.5f*i);
                 break;
             case LootType.MineralPatch:
                 Box(root,new(0,-4,0),new(24,10,16),body);
                 for (int i=-1; i<=1; i++)
                 {
-                    Hull(root,new(i*7,3,0),new(5,i == 0 ? 21 : 13,7),Cyan,-i*.48f);
-                    Box(root,new(i*9,8,3.6f),new(1.4f,i==0 ? 9 : 4,1),Ice,-i*.48f);
+                    Color ore = loot.OreColor(i+1);
+                    Hull(root,new(i*7,3,0),new(6,i == 0 ? 21 : 13,7),ore,-i*.48f);
+                    Strip(root,new(i*9,8,3.6f),new(1.4f,i==0 ? 9 : 4,1),ore.Lightened(.28f),-i*.48f);
                 }
                 for (int i=-1;i<=1;i++)
                     Hull(root,new(i*8,-3,8),new(9,9,7),body.Lightened(.16f),i*.42f);
@@ -421,6 +428,8 @@ public sealed partial class PlaceholderModels
     private sealed class Scenery
     {
         private readonly List<(Transform3D Pose, Color Color)> _pieces = new();
+        public void Lamp(Vector3 center, float width, float height, Color tint, float angle = 0)
+            => Part(center,new(width+10,height+10,1),tint,angle);
         public void Part(Vector3 center, Vector3 size, Color color, float angle = 0)
         {
             var basis = new Basis(Vector3.Back, angle) * Basis.FromScale(size);

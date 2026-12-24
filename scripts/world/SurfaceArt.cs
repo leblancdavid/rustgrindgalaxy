@@ -7,16 +7,51 @@ public sealed partial class PlaceholderModels
     private readonly Dictionary<string,Texture2D> _art = new();
     private ShaderMaterial _railCap;
 
-    internal void PlanetRings(Node3D parent,Vector3 center,float radius,float tilt,Color tint)
+    internal void Planet(Node3D parent,Vector3 center,float radius,Color day,Color night,
+        Vector3 sun,float? tilt,Color dust)
     {
-        foreach (var (inner,outer,brightness) in new[] { (1.18f,1.26f,.54f), (1.29f,1.57f,.88f), (1.66f,1.72f,1f) })
-            parent.AddChild(new MeshInstance3D {
-                Mesh = new TorusMesh { InnerRadius = radius*inner, OuterRadius = radius*outer, Rings = 80, RingSegments = 6 },
-                Position = center, Rotation = new(.1f,0,tilt), Scale = new(1,.09f,1),
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                MaterialOverride = new StandardMaterial3D { AlbedoColor = tint.Darkened(1-brightness),
-                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded }
-            });
+        ShaderMaterial Finish(string name)
+        {
+            var mat = new ShaderMaterial { Shader = GD.Load<Shader>($"res://scripts/world/{name}.gdshader") };
+            mat.SetShaderParameter("sun_dir",sun);
+            return mat;
+        }
+        var bands = Finish("Planet");
+        bands.SetShaderParameter("sunlit",day);
+        bands.SetShaderParameter("night",night);
+        var globe = new MeshInstance3D { Name = "Planet", Position = center,
+            Mesh = new SphereMesh { Radius = radius, Height = 2*radius, RadialSegments = 64, Rings = 32 },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = bands };
+        parent.AddChild(globe);
+        var air = Finish("Atmosphere");
+        air.SetShaderParameter("tint",day.Lerp(new Color("9ad8ff"),.48f));
+        globe.AddChild(new MeshInstance3D { Name = "Limb", Mesh = _halo,
+            Scale = Vector3.One*(2.54f*radius), MaterialOverride = air,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        if (tilt is not float angle)
+        {
+            // Use a separate seed so adding surface features never moves other landmarks.
+            var rng = new System.Random(_landscapeSeed ^ (int)center.X);
+            var craters = new Vector4[16];
+            for (int i=0;i<craters.Length;i++)
+            {
+                float a = rng.NextSingle()*Mathf.Tau;
+                float z = .08f+.91f*rng.NextSingle();
+                float d = Mathf.Sqrt(1-z*z);
+                craters[i] = new(d*Mathf.Cos(a),d*Mathf.Sin(a),z,
+                    i<3 ? .14f+.1f*rng.NextSingle() : .035f+.079f*rng.NextSingle());
+            }
+            bands.SetShaderParameter("craters",craters);
+            bands.SetShaderParameter("terrain_offset",new Vector2(rng.NextSingle(),rng.NextSingle())*35);
+            return;
+        }
+        var orbit = new Basis(Vector3.Back,angle)*new Basis(Vector3.Right,.12f);
+        bands.SetShaderParameter("ring_normal",orbit.Y);
+        var rings = Finish("Rings");
+        rings.SetShaderParameter("dust",dust);
+        globe.AddChild(new MeshInstance3D { Name = "Rings", Basis = orbit.Scaled(Vector3.One*radius),
+            Mesh = new PlaneMesh { Size = Vector2.One*3.6f }, MaterialOverride = rings,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     }
 
     private Texture2D Artwork(string path)

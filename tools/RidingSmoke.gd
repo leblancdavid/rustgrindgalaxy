@@ -11,11 +11,22 @@ func run():
 	rider.GodMode = true
 	assert(rider.is_on_floor())
 	var floor_y = rider.position.y
+	var contact = current_scene.find_child("RiderContact",true,false)
+	var deck = current_scene.find_child("PlatformLip",true,false)
+	assert(contact is Decal and contact.cull_mask & deck.layers)
+	assert(not contact.cull_mask & current_scene.find_child("EnergyBoard",true,false).layers)
 	# Isolate contact spray from the perfect-landing attack below.
 	rider.position.y -= 72
 	rider.velocity = Vector2(0, 210)
 	await frames(2)
 	assert(not rider.is_on_floor())
+	if DisplayServer.get_name() != "headless":
+		paused = true
+		contact.hide()
+		await capture("jump-no-contact")
+		contact.show()
+		await capture("jump-contact")
+		paused = false
 	for i in 45:
 		if rider.is_on_floor(): break
 		await physics_frame

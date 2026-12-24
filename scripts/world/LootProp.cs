@@ -23,6 +23,10 @@ public partial class LootProp : Area2D
     private MineralType _secondaryMineral = MineralType.Azure;
     private bool _shattered;
     public bool IsShattered => _shattered;
+    internal int FragmentCount => _debris?.Count ?? 0;
+    internal Sprite2D Fragment(int index) => _debris[index].Node;
+    internal Color OreColor(int index) => LevelColorPalette.GetMineralLight(
+        index % 3 == 2 ? _secondaryMineral : _primaryMineral);
     private float _groundOffset;
 
     private struct FragmentState

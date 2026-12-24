@@ -14,13 +14,10 @@ public sealed partial class PlaceholderModels
     {
         var root = new Node3D { Name = "AmbientProps" };
         view.AddChild(root);
-        var cloud = new SphereMesh { Radius = .5f, Height = 1, RadialSegments = 7, Rings = 4 };
-        var vapor = new StandardMaterial3D { AlbedoColor = new("c5e2ea"),
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
+        var vapor = new ShaderMaterial { Shader = GD.Load<Shader>("res://scripts/world/Vapor.gdshader") };
         for (int i=0;i<_steam.Length;i++)
         {
-            _steam[i] = new MeshInstance3D { Name = $"Steam{i}", Mesh = cloud, MaterialOverride = vapor,
+            _steam[i] = new MeshInstance3D { Name = $"Steam{i}", Mesh = _halo, MaterialOverride = vapor,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
             root.AddChild(_steam[i]);
         }
@@ -161,9 +158,10 @@ public sealed partial class PlaceholderModels
                 if (age>=1) continue;
                 var puff = _steam[used++];
                 puff.Visible = true;
-                puff.Position = source+new Vector3(age*(weather.Wind*.8f+8*Mathf.Sin(i+time)),age*99,0);
-                puff.Scale = Vector3.One*(7+age*29);
-                puff.Transparency = .52f+.48f*age;
+                float drift = weather.Wind*age*.8f;
+                puff.Position = source+new Vector3(drift+age*9*Mathf.Sin(time*1.7f+i*.62f),age*99,0);
+                puff.Scale = new(19+age*54,24+age*57,1);
+                puff.SetInstanceShaderParameter("flow",new Vector2(age,Mathf.PosMod(source.X*.011f+i*2.37f,31)));
             }
         }
         while (used<_steam.Length) _steam[used++].Visible = false;

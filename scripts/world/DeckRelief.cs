@@ -33,14 +33,14 @@ internal sealed class DeckRelief : IDisposable
         Triangle(c,d,a);
     }
 
-    public void Attach(Node3D view, string name, Material finish)
+    public void Attach(Node3D view, string name, Material finish, uint layers = 1)
     {
         if (!_hasFaces) return;
         _mesh.Index();
         view.AddChild(new MeshInstance3D
         {
             Name = name, Mesh = _mesh.Commit(), Position = new(_origin.X,-_origin.Y,0),
-            MaterialOverride = finish
+            MaterialOverride = finish, Layers = layers
         });
     }
 

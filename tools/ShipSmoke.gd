@@ -12,7 +12,27 @@ func run():
 	change_scene_to_file("res://scenes/game/MissionTerminal.tscn")
 	await scene_changed
 	await frames()
+	var deck = current_scene.get_node("Deck/ShipInterior")
+	await frames(12)
+	assert(deck.get_node("BayLight2").light_energy > deck.get_node("BayLight1").light_energy)
 	await capture("deck")
+	var planet = deck.get_node("Planet")
+	var rings = planet.get_node("Rings")
+	var normal = planet.material_override.get_shader_parameter("ring_normal")
+	assert(normal.is_equal_approx(rings.basis.y.normalized()))
+	var sun = planet.material_override.get_shader_parameter("sun_dir")
+	for part in planet.get_children():
+		assert(part.material_override.get_shader_parameter("sun_dir").is_equal_approx(sun))
+	if DisplayServer.get_name() != "headless":
+		# A low test sun puts both cast shadows in view. Restore the ship lighting.
+		paused = true
+		var pieces = [planet, rings, planet.get_node("Limb")]
+		for part in pieces:
+			part.material_override.set_shader_parameter("sun_dir",Vector3(-1,-.7,.05).normalized())
+		await capture("ring-shadow")
+		for part in pieces:
+			part.material_override.set_shader_parameter("sun_dir",sun)
+		paused = false
 	await open_bridge()
 	current_scene.get_node(MENU + "ProbeButtons/BasicButton").pressed.emit()
 	await tap(KEY_ESCAPE)
@@ -21,6 +41,10 @@ func run():
 	await frames(22)
 	Input.action_release("ui_left")
 	assert(player.position.x < 300)
+	player.position = Vector2(196,278)
+	player.velocity = Vector2.ZERO
+	await frames(15)
+	assert(deck.get_node("BayLight1").light_energy > deck.get_node("BayLight2").light_energy)
 	await visit(196)
 	assert(current_scene.has_node("Augments/TrickWorkshop"))
 	await capture("augments")

@@ -49,6 +49,22 @@ public sealed partial class PlaceholderModels
     private MissionWeather _weather = null!;
 
     private readonly QuadMesh _halo = new() { Size = Vector2.One };
+    // Keep layer 1 for the camera and lights. Layer 19 receives contact shading.
+    internal const uint TrackLayer = 1u << 18;
+    internal static readonly Vector3 ContactOffset = new(0,-48,3);
+
+    internal Decal Contact(Node3D parent, float width, string name)
+    {
+        var shadow = new Decal
+        {
+            Name = name, TextureAlbedo = _haloTexture, CullMask = TrackLayer,
+            Modulate = new Color(.015f,.026f,.064f,.83f),
+            Size = new(width,144,46), Position = ContactOffset,
+            UpperFade = .01f, LowerFade = 1.35f, NormalFade = .56f
+        };
+        parent.AddChild(shadow);
+        return shadow;
+    }
     private readonly Dictionary<Color, StandardMaterial3D> _haloMaterials = new();
     private readonly GradientTexture2D _haloTexture = new()
     {
@@ -127,24 +143,6 @@ public sealed partial class PlaceholderModels
         return root;
     }
 
-    public Node3D Gate()
-    {
-        var root = new Node3D();
-        var ready = new Node3D { Name = "ReadySignal" };
-        root.AddChild(ready);
-        Box(ready, new(0, 27, 0), new(36, 5, 20), Green);
-        Halo(ready, Green, 84, 48, 27);
-        foreach (var side in new[] { -1, 1 })
-        {
-            Hull(root, new(side * 16, 4, -7), new(8, 42, 10), Steel);
-            Box(root, new(side * 16, 8, -1), new(3, 22, 2), Ice);
-            Hull(root,new(side*16,-11,-5),new(12,14,15),Ink);
-            for (int i=0;i<3;i++) Box(root,new(side*16,-14+i*4,3),new(7,2,1),Gold,-side*.27f);
-        }
-        Box(root, new(0, 23, -6), new(36, 4, 12), Ink);
-        return root;
-    }
-
     public Node3D BalanceMeter(out Node3D needle)
     {
         var root = new Node3D();
@@ -163,6 +161,17 @@ public sealed partial class PlaceholderModels
             or RespawnBeacon or ExplosionEffect or HitSpark or MuzzleFlash)) return null;
         if (source is BulletProjectile) return new ProjectileModel();
         if (source is ExplosionEffect) return new BreakupModel();
+        if (source is ShockHazard) return ShockTrap();
+        if (source is RespawnBeacon) return Checkpoint();
+        if (source is RaiderEnemy) return Raider();
+        if (source is DroneEnemy) return Scout();
+        if (source is LootProp loot)
+        {
+            var salvage = new SalvageModel();
+            BuildBreakable(salvage.Intact,loot);
+            Halo(salvage.Intact,loot.Type == LootType.MineralPatch ? loot.OreColor(0) : Gold,80,66,3);
+            return salvage;
+        }
         var root = source is CombatDroneEnemy { IsWarden:true } ? new WardenRig() : new Node3D();
         switch (source)
         {
@@ -244,16 +253,6 @@ public sealed partial class PlaceholderModels
                     Box(root,new(j*4,-6,10),new(2,4,1),Ink,-.42f);
                 Hull(root,new(0,17,0),new(4,4,4),Red).MaterialOverride = _lighting.Lens(Red);
                 break;
-            case DroneEnemy:
-                Hull(root, default, new(21, 15, 14), Steel);
-                Hull(root,new(0,0,7),new(15,9,3),Ink);
-                Hull(root, new(0, 0, 9), new(10, 4, 3), Red);
-                foreach (var side in new[] { -1, 1 })
-                {
-                    Box(root, new(side * 13, 3, 0), new(6, 12, 12), Ink, side * 0.3f);
-                    Box(root, new(side * 13, 10, 0), new(14, 2, 14), Gold);
-                }
-                break;
             case EnemyBase:
                 var bot = Robot();
                 bot.Position = new(0, 14, 0);
@@ -302,48 +301,13 @@ public sealed partial class PlaceholderModels
                 }
                 break;
             case BoostPad or LaunchPad or GrindBoost:
-                Hull(root, default, new(48, 10, 22), Ink);
-                var signal = source is LaunchPad ? Gold : Green;
-                Halo(root, signal, 100, 46, 4);
-                for (int i = -1; i <= 1; i++)
-                {
-                    Hull(root,new(i*13,4,0),new(9,4,21),Steel);
-                    foreach (int side in new[]{-1,1})
-                    {
-                        bool up = source is LaunchPad;
-                        var point = up ? new Vector3(i*13+side*2,0,12) : new Vector3(i*13,side*2,12);
-                        Box(root,point,new(6,2,2),signal,side*-.76f).MaterialOverride = _lighting.Lens(signal);
-                    }
-                }
+                BuildPad(root,source);
                 break;
-            case ShockHazard:
-                Hull(root,new(0,-4,0),new(26,9,13),Ink);
-                for (int i = -1; i <= 1; i++)
-                {
-                    Hull(root,new(i*8,0,0),new(6,14,10),Red,.32f);
-                    Box(root,new(i*8-1,5,4),new(3,4,3),Ice,.32f);
-                }
-                break;
-            case RespawnBeacon:
-                Box(root, new(0, 32, 0), new(3, 64, 3), Cyan);
-                Hull(root, new(0, 10, 0), new(10, 20, 10), Steel);
-                Hull(root,new(0,5,0),new(17,10,15),Ink);
-                for (int side=-1;side<=1;side+=2)
-                    Box(root,new(side*3,11,6),new(7,2,1),Cyan,-side*.78f);
-                Box(root, new(0, 18, 0), new(13, 4, 13), Cyan);
-                Halo(root, Cyan, 54, 60, 18);
-                break;
-            case LootProp loot:
-                BuildBreakable(root, loot);
-                Halo(root, loot.Type == LootType.MineralPatch ? Cyan : Gold, 80, 66, 3);
+            case LootPickup { PickupType: LootPickupType.Scrap }:
+                BuildScrap(root);
                 break;
             case MineralPickup or LootPickup:
-                var tint = source switch
-                {
-                    MineralPickup m => LevelColorPalette.GetMineralLight(m.Mineral),
-                    LootPickup l when l.PickupType == LootPickupType.Mineral => LevelColorPalette.GetMineralLight(l.Mineral),
-                    _ => Gold
-                };
+                var tint = LevelColorPalette.GetMineralLight(source is MineralPickup m ? m.Mineral : ((LootPickup)source).Mineral);
                 Halo(root, tint, 46, 46);
                 foreach (int sign in new[] { -1, 1 })
                     root.AddChild(new MeshInstance3D {
@@ -458,7 +422,6 @@ public sealed partial class PlaceholderModels
         using var rng = new RandomNumberGenerator { Seed = (ulong)mission.RunSeed };
         float span = mission.Route.Segments.Count * MissionRoute.Width * .22f;
         // Larger landmarks move with the distant layer, visible for several seconds at a time.
-        var planetShader = GD.Load<Shader>("res://scripts/world/Planet.gdshader");
         for (float x = 220; x < span; x += rng.RandfRange(910,1660))
         {
             var zone = mission.Route.Segments[(int)(x / (.22f*MissionRoute.Width))].Zone;
@@ -490,17 +453,11 @@ public sealed partial class PlaceholderModels
             }
             float r = rng.RandfRange(45,95);
             center.Y += 22;
-            var bands = new ShaderMaterial { Shader = planetShader };
-            bands.SetShaderParameter("sunlit",tint);
-            bands.SetShaderParameter("night",dusk);
-            skyline.AddChild(new MeshInstance3D {
-                Mesh = new SphereMesh { Radius = r, Height = 2*r, RadialSegments = 24, Rings = 12 },
-                Position = center, MaterialOverride = bands });
-            if (rng.Randf() < .65f)
-                PlanetRings(skyline,center,r,rng.RandfRange(-.6f,.6f),dusk.Lerp(tint,.8f));
+            float? tilt = rng.Randf() < .65f ? rng.RandfRange(-.6f,.6f) : null;
+            Planet(skyline,center,r,tint,dusk,_lighting.SunDirection,tilt,dusk.Lerp(tint,.8f));
         }
         for (int i = 0; i < span/13; i++)
-            Box(skyline, new(rng.RandfRange(-500, span+500), rng.RandfRange(-180, 50), -600),
+            Box(skyline, new(rng.RandfRange(-500, span+500), rng.RandfRange(-180, 50), -680),
                 Vector3.One * rng.RandfRange(0.7f, 2), Ice);
         var peak = new CylinderMesh { TopRadius = 0, BottomRadius = 1, Height = 1, RadialSegments = 7 };
         for (float x = -550; x < span+550; x += rng.RandfRange(72,114))

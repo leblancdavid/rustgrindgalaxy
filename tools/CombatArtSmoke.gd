@@ -59,7 +59,12 @@ func run():
 				burst = node
 		assert(burst.get_child_count()==(7 if i==0 else 3))
 		units[i] = burst
+	fixtures.SetVisualOptions(false)
+	var rig = view.get_node("CombatLighting")
+	var lights = rig.get_children()
+	assert(lights.size() == 4)
 	await frames(5)
+	assert(lights.filter(func(l): return l.visible and l.position.y > 4900).size() == 1)
 	await capture("breakup")
 	await frames(9)
 	await capture("debris")
@@ -67,5 +72,39 @@ func run():
 	assert(not units[0].visible and not units[2].visible)
 	await frames(32)
 	assert(not is_instance_valid(units[0]) and not is_instance_valid(units[2]))
+	# Hold the same frame with and without reflected light on the actual track.
+	camera.current = false
+	var blast = preload("res://scenes/effects/ExplosionEffect.tscn")
+	for x in [50,55,2400]:
+		var effect = blast.instantiate()
+		actors.add_child(effect)
+		effect.global_position = player.global_position + Vector2(x,-23)
+	await frames(5)
+	assert(lights.filter(func(l): return l.visible).size() == 1)
+	assert(abs(lights[0].position.x-player.global_position.x-50) < 6)
+	if DisplayServer.get_name() != "headless":
+		paused = true
+		rig.hide()
+		await capture("combat-ambient")
+		rig.show()
+		await capture("combat-lit")
+		paused = false
+	for x in [-120,-50,125,190,255]:
+		var effect = blast.instantiate()
+		actors.add_child(effect)
+		effect.global_position = player.global_position + Vector2(x,-23)
+	await frames(3)
+	var energy = 0.0
+	for light in lights:
+		assert(light.visible and not light.shadow_enabled)
+		energy += light.light_energy
+	assert(energy <= 18.001)
+	assert(lights.any(func(l): return abs(l.position.x-player.global_position.x-50) < 6))
+	fixtures.SetVisualOptions(true)
+	await frames(3)
+	assert(lights.all(func(l): return not l.visible))
+	await frames(36)
 	fixtures.SetVisualOptions(false)
+	await frames(2)
+	assert(lights.all(func(l): return not l.visible))
 	await finish("COMBATART SMOKE PASSED")

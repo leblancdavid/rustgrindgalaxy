@@ -201,16 +201,63 @@ public sealed partial class PlaceholderModels
                 }
                 else
                 {
-                    Box(actor,default,new(45,7,10),hull);
-                    Box(actor,new(dir*8,5,0),new(16,5,8),hull);
-                    Box(actor,new(dir*11,5,5),new(7,2,2),light);
-                    Box(actor,new(-dir*29,0,0),new(15,2,4),light);
-                    if (zone == Biome.Industrial)
-                        for (int k=-1;k<=1;k++) Box(actor,new(12*k,-6,0),new(10,7,7),hull);
+                    BuildShuttle(actor,zone,dir,hull,light);
+                    continue;
                 }
                 foreach (MeshInstance3D piece in actor.GetChildren())
                     piece.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             }
         }
+    }
+
+    private void BuildShuttle(Node3D actor,Biome zone,int dir,Color hull,Color trim)
+    {
+        var body = new Scenery();
+        var lamps = new Scenery();
+        var steel = hull.Lightened(.17f);
+        var glass = new Color("a9dcff");
+        Vector3 P(float x,float y,float z=0) => new(x*dir,y,z);
+        if (zone == Biome.Industrial)
+        {
+            actor.Name = "CargoTug";
+            body.Part(P(0,0),new(54,6,12),hull);
+            body.Part(P(18,5),new(15,9,10),steel);
+            body.Part(P(25,3),new(5,9,8),hull,-dir*.4f);
+            lamps.Lamp(P(21,6,6),8,2,new("ffc286"));
+            for (int k=-1;k<=1;k++)
+            {
+                body.Part(P(k*14,-7),new(13,11,11),k==0 ? trim.Darkened(.42f) : steel);
+                for (int s=-1;s<=1;s+=2)
+                    body.Part(P(k*14+s*4,-7,6),new(2,11,1),hull);
+            }
+            body.Part(P(-20,6),new(5,10,5),steel,.42f*dir);
+            lamps.Lamp(P(-22,11,3),2,2,new("ff965b"));
+        }
+        else if (zone == Biome.Station)
+        {
+            actor.Name = "StationFerry";
+            body.Part(default,new(50,12,12),hull);
+            body.Part(P(0,6),new(37,3,10),steel);
+            body.Part(P(24,0),new(8,11,9),steel,.42f*dir);
+            body.Part(P(-9,-7),new(27,4,9),steel);
+            for (int i=0;i<7;i++) lamps.Lamp(P(-16+i*6,2,7),3,2,glass);
+            lamps.Lamp(P(23,3,6),6,3,new("ffca8c"),-.22f*dir);
+        }
+        else
+        {
+            actor.Name = "CitySkimmer";
+            body.Part(default,new(45,5,9),hull);
+            body.Part(P(7,3),new(16,6,8),steel,-dir*.14f);
+            body.Part(P(19,0),new(14,4,8),steel,-dir*.17f);
+            body.Part(P(-17,5),new(5,11,5),hull,.63f*dir);
+            lamps.Lamp(P(8,4,5),10,2,glass,-dir*.14f);
+            lamps.Lamp(P(-5,-1,6),21,1.5f,new("ef8fd2"));
+        }
+        int rear = zone == Biome.City ? -21 : -25;
+        body.Part(P(rear,0),new(8,8,13),steel);
+        lamps.Lamp(P(rear-5,0,2),2.5f,6,glass);
+        lamps.Lamp(P(rear-11,0,1),10,1.4f,new("619fcd"));
+        body.Attach(actor,_armor,"Fuselage");
+        AttachLights(lamps,actor);
     }
 }

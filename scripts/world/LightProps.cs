@@ -6,16 +6,18 @@ public sealed partial class PlaceholderModels
     private readonly CylinderMesh _cone = new() { TopRadius = 10, BottomRadius = 43, Height = 88, RadialSegments = 16 };
     private readonly System.Collections.Generic.Dictionary<Color, ShaderMaterial> _beams = new();
 
-    private void LampBeam(Node3D view,Vector3 lamp,Color color)
+    internal MeshInstance3D LampBeam(Node3D view,Vector3 lamp,Color color,float height=88)
     {
         if (!_beams.TryGetValue(color,out var beam))
         {
             _beams[color] = beam = new ShaderMaterial { Shader = _beamShader };
             beam.SetShaderParameter("tint",color);
         }
-        view.AddChild(new MeshInstance3D { Name = "LampBeam", Mesh = _cone,
-            Position = lamp+Vector3.Down*44, MaterialOverride = beam,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        var cone = new MeshInstance3D { Name = "LampBeam", Mesh = _cone,
+            Position = lamp+Vector3.Down*(height*.5f), Scale = new(1,height/88,1), MaterialOverride = beam,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        view.AddChild(cone);
+        return cone;
     }
     private enum Fixture { Streetlamp, Beacon, DeckStrip, Crystal, Bloom, Lantern }
 
@@ -64,7 +66,8 @@ public sealed partial class PlaceholderModels
                     Part(0,64,3,8,5,7,Ink);
                     for (int i=0;i<3;i++) Part(0,9+i*5,7,10,2,2,metal,-.27f);
                     Lens(foot+new Vector3(25,88,13),new(23,4,4),white);
-                    LampBeam(view,foot+new Vector3(25,87,0),white);
+                    LampBeam(view,foot+new Vector3(25,87,12),white);
+                    Halo(view,white,82,48).Position = foot+new Vector3(25,87,10);
                     _lighting.Register(foot+new Vector3(25,78,45),white,169,8.5f);
                     break;
                 case Fixture.Beacon:

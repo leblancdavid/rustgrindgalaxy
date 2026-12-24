@@ -26,14 +26,17 @@ internal sealed class MissionWeather
     private static readonly WeatherState[] Reef = [Haze,new(Fog:.48f,Sun:.46f),Mist,Haze];
     private static readonly WeatherState[] Foundry = [Rain,Overcast,Clear,Mist];
     private readonly int _seed;
+    private readonly GameSettings _settings;
     private readonly MeshInstance3D _veil, _foreground;
     private readonly ShaderMaterial _material = new(), _near = new();
     private float _lastTime;
     public float WindTravel { get; private set; }
+    internal bool SteadyLights => _settings.ReducedMotion || _settings.ReducedFlash;
 
     public MissionWeather(Node3D view,int seed)
     {
         _seed = seed;
+        _settings = view.GetNode<GameState>("/root/GameState").Settings;
         _near.Shader = _material.Shader = GD.Load<Shader>("res://scripts/world/Weather.gdshader");
         _near.SetShaderParameter("foreground",true);
         var quad = new QuadMesh { Size = new(1800,540) };
@@ -82,6 +85,9 @@ internal sealed class MissionWeather
             material.SetShaderParameter("clock",time);
         }
         Apply(_material,.69f,1);
+        float Weight(Biome target) => Mathf.Lerp(previous==target ? 1 : 0,zone==target ? 1 : 0,blend);
+        _material.SetShaderParameter("depth_light",new Vector2(Weight(Biome.Underwater),Weight(Biome.Caves)));
+        _material.SetShaderParameter("drift",_settings.ReducedMotion ? 0 : time);
         var accent = new Color(MissionRoute.Regions[(int)previous].Accent)
             .Lerp(new Color(MissionRoute.Regions[(int)zone].Accent),blend);
         _material.SetShaderParameter("horizon",accent);
