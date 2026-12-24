@@ -78,9 +78,9 @@ public sealed class DiscoveryGenerator
         };
     }
 
-    public MissionRunData CreateMissionRun(DiscoveryRecord discovery)
+    public MissionRunData CreateMissionRun(DiscoveryRecord discovery, long? seed = null)
     {
-        var runSeed = NextSeed() ^ discovery.Seed ^ discovery.TimesVisited;
+        var runSeed = seed ?? (NextSeed() ^ discovery.Seed ^ discovery.TimesVisited);
         var seededRng = new RandomNumberGenerator { Seed = (ulong)runSeed };
         var profile = EnvironmentCatalog.GetProfile(discovery.EnvironmentTheme);
         var gravityScale = EnvironmentCatalog.RollGravityScale(discovery.EnvironmentTheme, seededRng);

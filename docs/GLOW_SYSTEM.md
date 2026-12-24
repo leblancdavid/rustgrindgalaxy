@@ -1,5 +1,7 @@
 # Glow System
 
+> **Archived 2D reference only.** The 3D build uses emissive materials, a board light and pooled fixture lights. See [mission lighting](ENVIRONMENT_INVENTORY.md#mission-lighting).
+
 Two glow families live here: **`RectGlow` border glow** (below) for interactable props, and the **baked-Gaussian sprite glow** (see §Soft Emission Glow) for objects that emit light themselves.
 
 Per-object border glow for interactable props. Renders a soft luminous outline that follows the object's shape, with configurable color, thickness, and corner rounding.

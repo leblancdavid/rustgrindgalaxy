@@ -1,0 +1,44 @@
+# Rust Grind Galaxy
+
+**Develop the 3D side-scroller on `main`.** The playable game uses 3D models, lighting and cameras for the ship and missions. The rider and enemies move on a plane. Godot's 2D physics, pose transforms and screen-space UI remain part of this build. The previous 2D presentation and its sandboxes are reference only.
+
+![Rider and ship in the 3D build](docs/art/RidePreview.jpg)
+
+## Run the game
+
+Use Godot 4.6 .NET with Forward Plus and the .NET SDK. From this directory:
+
+```sh
+dotnet build
+godot --path .
+```
+
+Alternatively, open `project.godot` in the .NET editor and press **F5**. The project starts at `scenes/ui/GameMenu.tscn`. Choose **New game**, pick a slot, ride to the **Bridge**, press **E** and send a **Basic Probe**. Select the discovery and launch the opening extraction.
+
+Play as Ren, a rail courier whose seal let raiders board the mining fleet. Follow a signal from Ren’s missing sister Iva through six sectors. **Bridge → Log** keeps the transmissions you’ve uncovered.
+
+Open **Inventory → Race** aboard ship to take turns racing a friend’s ghost. **Practice** lets you try equipment against stationary and moving targets. **Manage** stores five loadouts and protects favorite items. See the [playtest guide](docs/GAMEPLAY_REVIEW.md) for controls and accessibility options.
+
+## Verify the game
+
+Run `pwsh -File tools/RunTests.ps1` with PowerShell 7 for the build, rider logic tests, sequential Godot checks and seeded balance simulation. Use `-Godot "path/to/godot"` to select a Godot 4.6 .NET executable. See [verification](docs/GAMEPLAY_REVIEW.md#verification-and-remaining-playtests) for individual runs.
+
+For a debug mission with an F3 overlay, run `godot --path . -- --ride-debug`. See [ride diagnostics](docs/GAMEPLAY_REVIEW.md#ride-diagnostics) for optional local logging, seed replay and performance benchmarks.
+
+## Current documentation
+
+| Guide | What it covers |
+| --- | --- |
+| [Vision](docs/GAME_VISION.md) · [Development priorities](docs/FEATURE_ROADMAP.md) | Product scope, implementation status and open playtests |
+| [Gameplay and verification](docs/GAMEPLAY_REVIEW.md) | Controls, saves, objectives, encounters, recovery and smoke tests |
+| [Campaign and ship](docs/CAMPAIGN_LOOP.md#current-build) | Stations, discoveries, cargo, six sectors, guardians and prestige |
+| [Tricks and equipment](docs/TRICK_SUBMODULES.md) | Loadout, sockets, combat, workshop and effect catalogs |
+| [3D environment](docs/ENVIRONMENT_INVENTORY.md) | Rider, terrain, biome art, weather, lighting, grind lines and passages |
+| [Balance simulations](docs/SIMULATION.md) · [Soundtrack](docs/MUSIC_PLAN.md) | Power benchmarks, campaign forecasts and music production status |
+| [Contributor guide](AGENTS.md) | Runtime ownership, editing conventions and checks |
+
+## Reference material
+
+The [game plan](docs/GAME_PLAN.md), [original slice](docs/VERTICAL_SLICE.md), [discovery](docs/LEVEL_DISCOVERY_PLAN.md), [ship](docs/SHIP_SYSTEM.md), [progression](docs/PROGRESSION_SYSTEM.md) and [module design](docs/MODULE_SYSTEM.md) preserve proposals. Check the guides above before treating any proposal as implemented. The [property pools](docs/MODULE_PROPERTY_POOLS.md) also describe effects still used by Ollie and older gear.
+
+For historical context only: [2D implementation notes](docs/LEGACY_2D_NOTES.md), [tile design](docs/TILE_DESIGN.md), [level references](docs/LEVEL_DESIGN_REFERENCES.md), [props](docs/PROP_CATALOG.md), [palettes](docs/COLOR_PALETTE_SYSTEM.md), [glow](docs/GLOW_SYSTEM.md), [sprite style](docs/art/ART_STYLE.md), [PixelLab guide](docs/art/PIXELLAB_MCP_GUIDE.md) and [prompts](docs/art/PIXELLAB_PROMPT_RULES.md).

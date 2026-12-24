@@ -1,5 +1,7 @@
 # Rust Grind Galaxy Module Property Pools
 
+> **Compatibility reference.** Ollie and older gear still use built-in properties in the 3D game. For new socket effects, follow the [trick catalog](TRICK_SUBMODULES.md#catalog-in-code). Preserve existing property IDs when changing save handling.
+
 ## Purpose
 
 This document defines the first-pass property catalog for modules.

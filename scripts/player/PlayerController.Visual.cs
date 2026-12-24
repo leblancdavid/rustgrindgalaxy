@@ -170,7 +170,7 @@ public partial class PlayerController : CharacterBody2D
 		return 1.0f;
 	}
 
-	private float GetBoardAngle()
+	internal float GetBoardAngle()
 	{
 		if (_activeRail != null)
 		{

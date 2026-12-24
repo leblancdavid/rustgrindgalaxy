@@ -59,7 +59,7 @@ public partial class TileLevelGenerator : Node2D
     [Export] public int MinLevelTiles = 15;
     [Export] public int TilesAheadOfPlayer = 5;
     [Export] public float RemoveBehindDistance = 2560.0f;
-    [Export] public int BeaconInterval = 5;
+    [Export(PropertyHint.Range, "6,50,1,or_greater")] public int BeaconInterval = 6;
     [Export] public bool CycleAllTilesBeforeRepeat = false;
 
     /// <summary>Preview override for ground textures using theme preset name; null = per-tile default.</summary>
@@ -106,7 +106,6 @@ public partial class TileLevelGenerator : Node2D
         public float LeftGroundY;
         public float RightGroundY;
         public float Weight;
-        public FloorSegment[] FloorSegments;
         public string ThemePreset; // e.g., "Industrial", "Catwalk", "Derelict", "Surface"
     }
 
@@ -306,7 +305,7 @@ public partial class TileLevelGenerator : Node2D
             tile.ApplyTextureTheme(themePair);
         }
 
-        if (tile.CrossingHint.Length > 0 || GeneratedTileCount > 0 && GeneratedTileCount % BeaconInterval == BeaconInterval - 1)
+        if (GeneratedTileCount < MinLevelTiles && (GeneratedTileCount + 1) % Mathf.Max(6, BeaconInterval) == 0)
             PlaceBeacon(tile);
 
         _activeTiles.Add(tile);

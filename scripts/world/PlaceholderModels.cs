@@ -19,6 +19,44 @@ public sealed partial class PlaceholderModels
 
     private MissionWeather _weather = null!;
 
+    private readonly QuadMesh _halo = new() { Size = Vector2.One };
+    private readonly Dictionary<Color, StandardMaterial3D> _haloMaterials = new();
+    private readonly GradientTexture2D _haloTexture = new()
+    {
+        Width = 64, Height = 64, Fill = GradientTexture2D.FillEnum.Radial,
+        FillFrom = new(.5f, .5f), FillTo = new(1, .5f),
+        Gradient = new Gradient
+        {
+            Offsets = new[] { 0f, .4f, .75f, 1f },
+            Colors = new[] { Colors.White, new Color(1,1,1,.65f), new Color(1,1,1,.1f), new Color(1,1,1,0) }
+        }
+    };
+
+    // Keep the halo behind the opaque faces and let the model own its visibility.
+    internal MeshInstance3D Halo(Node3D root, Color tint, float width, float height, float y = 0)
+    {
+        if (!_haloMaterials.TryGetValue(tint, out var material))
+        {
+            material = new StandardMaterial3D
+            {
+                AlbedoTexture = _haloTexture, AlbedoColor = new Color(tint, .28f),
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+                BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled, BillboardKeepScale = true
+            };
+            _haloMaterials.Add(tint, material);
+        }
+        var halo = new MeshInstance3D
+        {
+            Name = "Halo", Mesh = _halo, MaterialOverride = material,
+            Scale = new(width, height, 1), Position = new(0, y, 0),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        };
+        root.AddChild(halo);
+        return halo;
+    }
+
     private StandardMaterial3D Paint(Color color)
     {
         if (_materials.TryGetValue(color, out var material)) return material;
@@ -64,7 +102,10 @@ public sealed partial class PlaceholderModels
     public Node3D Gate()
     {
         var root = new Node3D();
-        Box(root, new(0, 27, 0), new(36, 5, 20), Green);
+        var ready = new Node3D { Name = "ReadySignal" };
+        root.AddChild(ready);
+        Box(ready, new(0, 27, 0), new(36, 5, 20), Green);
+        Halo(ready, Green, 84, 48, 27);
         foreach (var side in new[] { -1, 1 })
         {
             Hull(root, new(side * 16, 4, -7), new(8, 42, 10), Steel);
@@ -112,6 +153,24 @@ public sealed partial class PlaceholderModels
                 Hull(root,new(2,0,10),new(9,3,2),Red).MaterialOverride = _lighting.Lens(Red);
                 if (source is CombatDroneEnemy { IsGuardian: true } guardian)
                 {
+                    if (guardian.IsWarden)
+                    {
+                        Color accent = new(new[] { "ffaf37","74edff","9cef55","ff6230","bc82ff","ffe7a6" }[guardian.Sector]);
+                        int fins = 3 + guardian.Sector;
+                        for (int i = 0; i < fins; i++)
+                        {
+                            float a = Mathf.Pi * (i+1)/(fins+1);
+                            Hull(root,new(20*Mathf.Cos(a),19*Mathf.Sin(a),-3),new(4,12,6),accent,a-Mathf.Pi/2);
+                        }
+                        if (guardian.Sector == 0)
+                            foreach (int side in new[]{-1,1})
+                            {
+                                Hull(root,new(side*26,-8,6),new(10,21,11),Steel,side*.16f);
+                                Box(root,new(side*25,-17,9),new(16,7,11),Gold);
+                                for (int i = -1; i <= 1; i++)
+                                    Box(root,new(side*25+i*5,-17,15),new(2,7,1),Ink,-.35f);
+                            }
+                    }
                     Box(root, new(0, 0, 12), new(10, 4, 3), Red);
                     for (int side = -1; side <= 1; side += 2)
                     {
@@ -193,6 +252,7 @@ public sealed partial class PlaceholderModels
             case BoostPad or LaunchPad or GrindBoost:
                 Hull(root, default, new(48, 10, 22), Ink);
                 var signal = source is LaunchPad ? Gold : Green;
+                Halo(root, signal, 100, 46, 4);
                 for (int i = -1; i <= 1; i++)
                 {
                     Hull(root,new(i*13,4,0),new(9,4,21),Steel);
@@ -219,9 +279,11 @@ public sealed partial class PlaceholderModels
                 for (int side=-1;side<=1;side+=2)
                     Box(root,new(side*3,11,6),new(7,2,1),Cyan,-side*.78f);
                 Box(root, new(0, 18, 0), new(13, 4, 13), Cyan);
+                Halo(root, Cyan, 54, 60, 18);
                 break;
             case LootProp loot:
                 BuildBreakable(root, loot);
+                Halo(root, loot.Type == LootType.MineralPatch ? Cyan : Gold, 80, 66, 3);
                 break;
             case MineralPickup or LootPickup:
                 var tint = source switch
@@ -230,6 +292,7 @@ public sealed partial class PlaceholderModels
                     LootPickup l when l.PickupType == LootPickupType.Mineral => LevelColorPalette.GetMineralLight(l.Mineral),
                     _ => Gold
                 };
+                Halo(root, tint, 46, 46);
                 foreach (int sign in new[] { -1, 1 })
                     root.AddChild(new MeshInstance3D {
                         Mesh = _crystal, Position = new(0,sign*3.5f,0),

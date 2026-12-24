@@ -5,7 +5,7 @@ using System.Linq;
 public partial class PlayerController
 {
     public RiderStats Stats { get; } = new();
-    private readonly Dictionary<string, (float Value, float Until)> _timed = new();
+    private readonly EffectTimers _timers = new();
     // Q runs alongside the current trick. Keep timers, barriers and hit history separate.
     private sealed class Channel
     {
@@ -30,28 +30,16 @@ public partial class PlayerController
     private HashSet<ulong> _affected => Running.Affected;
     private float _channelTime => Running.Time;
     private readonly Dictionary<string, float> _pendingGround = new();
-    private float _clock, _approachSpeed;
+    private float _clock => _timers.Clock;
+    private float _approachSpeed;
     private float _shield, _bankedSpeed;
-    private readonly Dictionary<string, float> _cooldowns = new();
-    private static readonly string[] CooldownIds = { "repair_nanites", "ice_aegis", "mirror_coil", "backdraft", "heat_screen", "hardlight_shield" };
-    internal float Cooldown(string id) => _cooldowns.GetValueOrDefault(id);
+    internal float Cooldown(string id) => _timers.Cooldown(id);
     private void StartCooldown(string id, float seconds) =>
-        _cooldowns[id] = seconds * (1 + Stats["cooldown_time"]);
-    private void AdvanceCooldowns(float dt, bool relayPulse = false)
-    {
-        foreach (var id in CooldownIds)
-        {
-            float left = Cooldown(id);
-            if (left <= 0) continue;
-            float speed = relayPulse ? 1 : 1 + Buff("relay") + (id == "hardlight_shield" ? Stats["shield_recharge"] : 0);
-            _cooldowns[id] = Mathf.Max(0, left - dt * speed);
-        }
-    }
+        _timers.StartCooldown(id, seconds * (1 + Stats["cooldown_time"]));
     private Vector2 _sanctuary;
     private EnemyBase _lock;
     private float _travelLeft, _flameTick, _scanTick;
     private float _leechBudget, _leechReset;
-    private bool _comboExtended;
     public float ChannelPower => Intensity(_normal);
     public float UltimateChannelPower => Intensity(_ultimate);
     internal IEnumerable<string> CurrentEffects()
@@ -59,13 +47,13 @@ public partial class PlayerController
         foreach (var channel in new[] { _normal, _ultimate })
             if (channel.Item != null)
                 yield return $"{channel.Item.Active.Name}   ×{Intensity(channel):0.##}   {channel.Time:0.0}s elapsed";
-        foreach (var (id, effect) in _timed)
+        foreach (var (id, effect) in _timers.Buffs)
             if (effect.Until > _clock)
                 yield return id.Replace('_', ' ') + (float.IsInfinity(effect.Until) ? "   ready" : $"   {effect.Until-_clock:0.0}s");
         foreach (var id in _pendingGround.Keys)
             yield return $"{id}   stored until grounded";
-        foreach (var id in CooldownIds)
-            if (Cooldown(id) > 0) yield return $"{SubmoduleCatalog.Active(id).Name}   {Cooldown(id):0.0}s cooldown";
+        foreach (var (id, left) in _timers.Cooldowns)
+            if (left > 0) yield return $"{SubmoduleCatalog.Active(id).Name}   {left:0.0}s cooldown";
     }
     public bool DischargeReady => Timed("discharge") > 0 || _normal.Item?.ActiveId == "static_discharge"
         || _ultimate.Item?.ActiveId == "static_discharge";
@@ -75,43 +63,41 @@ public partial class PlayerController
         ? Loadout?.TrickFor(ActiveTrickKey) : Loadout?.GetModule(type);
     private float TrickSeconds(ModuleType type) => Host(type)?.Trick?.Duration(type, Stats["trick_speed"]) ?? 0;
     private float GrabPhaseTime(float time) => Host(ModuleType.Grab)?.Trick == null ? time : time * TrickSeconds(ModuleType.Grab) / .22f;
-    private float Output(ModuleType type, SubmoduleItem item) => item.Strength * Host(type).Trick.Rating(type) / 100;
+    public int RepeatSlot => _sequence.RepeatSlot;
+    public float NextRepeatPower => _sequence.NextPower;
+    private float Output(ModuleType type, SubmoduleItem item) => item.Strength * Host(type).Trick.Rating(type) / 100
+        * (type == ModuleType.Ultimate ? 1 : _sequence.Power);
     private float FrictionScale => Mathf.Max(.05f, 1 + Stats["coasting_friction"] - Buff("lubricant"));
-    private float Timed(string id) => _timed.TryGetValue(id, out var b) && b.Until > _clock ? b.Value : 0;
+    private float Timed(string id) => _timers.Value(id);
     private float Sustained(string id) => Mathf.Max(_normal.Held.GetValueOrDefault(id), _ultimate.Held.GetValueOrDefault(id));
     private float Buff(string id) => Mathf.Max(Timed(id), Sustained(id));
-    private void Store(string id, float value, float seconds = 1.5f)
-    {
-        float until = _clock + seconds;
-        if (_timed.TryGetValue(id, out var prior) && prior.Until > _clock)
-        {
-            value = Mathf.Max(prior.Value, value);
-            until = Mathf.Max(prior.Until, until);
-        }
-        _timed[id] = (value, until);
-    }
-    private float Consume(string id)
-    {
-        float value = Timed(id);
-        _timed.Remove(id);
-        return value;
-    }
+    private void Store(string id, float value, float seconds = 1.5f) =>
+        _timers.Store(id, value, seconds, !_castingUltimate && _sequence.Power < 1);
+    private float Consume(string id) => _timers.Consume(id);
 
     private void ClearSockets()
     {
+        _sequence.ResetRepeat();
         StopChannel();
         _ultimate.Stop();
         _overclockRemaining = 0;
-        _timed.Clear();
+        _timers.Clear();
         _pendingGround.Clear();
         _zones.Clear();
-        _cooldowns.Clear();
         _shield = _bankedSpeed = _leechReset = _leechBudget = 0;
         _lock = null;
     }
 
     private void FireSlot(ModuleType type, TrickTrigger slot)
     {
+        if (slot == TrickTrigger.OnStart)
+            _sounds?.Play(type == ModuleType.Grind ? GameAudio.Cue.Grind :
+                type == ModuleType.Ultimate ? GameAudio.Cue.Ultimate : GameAudio.Cue.Trick);
+        // Count starts even with an empty start socket or a canceled trick.
+        if (slot == TrickTrigger.OnStart && type != ModuleType.Ultimate)
+        {
+            _sequence.Start(type == ModuleType.Grind ? -1 : ActiveTrickKey, Stats.ComboSeconds);
+        }
         var item = Host(type)?.Trick?.Slots.GetValueOrDefault(slot);
         if (item != null) Activate(item.Active, Output(type, item), false, 0);
     }
@@ -160,7 +146,8 @@ public partial class PlayerController
 
     private void TickSockets(float dt)
     {
-        _clock += dt;
+        _timers.Advance(dt);
+        if (!HasActiveTrick() && !IsGrinding) _sequence.TickRepeat(dt);
         if (_clock >= _leechReset) { _leechBudget = .1f * _capacity; _leechReset = _clock + 1; }
         _approachSpeed = Velocity.X;
         if (IsOnFloor() && !IsGrinding && _pendingGround.Count > 0)
@@ -177,7 +164,7 @@ public partial class PlayerController
                 else if (!IsFlipping || _channelTime < TrickSeconds(ModuleType.Flip) - .00001f) RunChannel(dt);
             }
         }
-        AdvanceCooldowns(dt);
+        _timers.Recharge(dt, Buff("relay"), Stats["shield_recharge"]);
         Repair(_capacity * dt * (Stats["life_regen"] + Buff("regen")));
         if (Timed("barrier") == 0) _shield = 0;
         if (Timed("travel") > 0)
@@ -316,7 +303,7 @@ public partial class PlayerController
                 break;
             case "relay":
                 if (held) _held[id] = .25f * p;
-                else AdvanceCooldowns(.5f * p, true);
+                else _timers.Recharge(.5f * p);
                 break;
             case "target_lock":
                 _lock = Aim();
@@ -325,7 +312,7 @@ public partial class PlayerController
                 break;
             case "combo_keeper":
                 if (held) _held[id] = .35f * p;
-                else if (!_comboExtended) { _comboExtended = true; _comboWindow += .5f * p; }
+                else _sequence.Extend(.5f * p);
                 break;
             case "threat_fade":
                 Apply(id, p, 2 * p);

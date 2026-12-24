@@ -19,11 +19,18 @@ public partial class MobFixtures : Node
             var alternate = MobRoster.Alternates[zone];
             _roster.Add((alternate.Ground, false));
             _roster.Add((alternate.Air, true));
+            var extra = MobRoster.Reinforcements[zone];
+            _roster.Add((extra.Heavy, false));
+            _roster.Add((extra.Runner, false));
+            _roster.Add((extra.Swarm, true));
+            _roster.Add((MobRoster.GroundPacks[zone], false));
         }
         _roster.Add((MobRoster.CommonGround, false));
         _roster.Add((MobRoster.CommonAir, true));
         _roster.Add((MobRoster.CommonRunner, false));
         _roster.Add((MobRoster.CommonFlyer, true));
+        _roster.Add((MobRoster.SiegeWalker, false));
+        _roster.Add((MobRoster.Carrier, true));
         GetTree().NodeAdded += CountShot;
         return _roster.Count;
     }
@@ -41,13 +48,37 @@ public partial class MobFixtures : Node
         _shots = 0;
         _mob = GD.Load<PackedScene>("res://scenes/enemies/BiomeMob.tscn").Instantiate<BiomeMob>();
         _mob.Configure(species, air);
-        _mob.Position = player.Position + new Vector2(62, air ? -90 : -14);
+        _mob.Position = player.Position + new Vector2(62, air ? -90 : -14 * species.Size);
         _start = _mob.Position;
         actors.AddChild(_mob);
         return _mob;
     }
 
     public bool Warning() => _mob.Telegraphing;
+
+    public bool CheckFormation(Node2D actors)
+    {
+        var tile = actors.GetParent<TileLevelIndustrial>().TileGenerator.ActiveTiles[0];
+        var pool = MobRoster.Reinforcements[tile.Zone];
+        bool Check(MobSpecies species, int x, int count, int hp)
+        {
+            int start = actors.GetChildCount();
+            if (!TileLevelIndustrial.SpawnReinforcement(actors, species, tile, x, 100)
+                || actors.GetChildCount() != start + count) return false;
+            var center = tile.Position + new Vector2(x, tile.GetGroundYAt(x));
+            for (int i = start; i < start + count; i++)
+            {
+                var mob = actors.GetChild<BiomeMob>(i);
+                var body = mob.GetNode<CollisionShape2D>("CollisionShape2D").Shape;
+                if (mob.CurrentHealth != hp || body != mob.GetNode<CollisionShape2D>("HurtArea/CollisionShape2D").Shape
+                    || ((RectangleShape2D)body).Size.X != 24 * species.Size
+                    || count > 1 && mob.Position.DistanceTo(center) > 80) return false;
+            }
+            return true;
+        }
+        return Check(MobRoster.GroundPacks[tile.Zone], 240, 4, 6) && Check(pool.Swarm, 240, 3, 6)
+            && Check(MobRoster.SiegeWalker, 350, 1, 90) && Check(MobRoster.Carrier, 350, 1, 90);
+    }
 
     public BulletProjectile ThrowAtFloor(PlayerController player, Node2D actors)
     {

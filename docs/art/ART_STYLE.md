@@ -1,5 +1,7 @@
 # Rust Grind Galaxy - Art Style Guide
 
+> **Archived 2D sprite reference only.** Use the [3D rider, board and environment guide](../ENVIRONMENT_INVENTORY.md) for art direction and model placement.
+
 > **Prompt rules are NOT in this doc.** For generating art with PixelLab (templates, tool choice, iteration budget) see **[`PIXELLAB_PROMPT_RULES.md`](PIXELLAB_PROMPT_RULES.md)**. This doc defines what the art must look like; that doc defines how to get it out of the generator.
 
 ## Visual Direction

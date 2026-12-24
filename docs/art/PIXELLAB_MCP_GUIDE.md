@@ -1,5 +1,7 @@
 # Rust Grind Galaxy - PixelLab MCP Guide
 
+> **Archived 2D tooling reference only.** The active [3D production workflow](../ENVIRONMENT_INVENTORY.md) uses shared models, shaders and procedural geometry.
+
 > Adapted from KBTV project. For prompt templates and generation rules, see **[`PIXELLAB_PROMPT_RULES.md`](PIXELLAB_PROMPT_RULES.md)**.
 
 ## MCP Server Connection

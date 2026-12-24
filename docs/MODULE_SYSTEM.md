@@ -1,5 +1,7 @@
 # Rust Grind Galaxy Module System
 
+> **Earlier design.** The [3D campaign](CAMPAIGN_LOOP.md#discoveries-and-cargo) banks equipment at extraction. Its seven equipment positions are Ollie, Grind, four numbered aerial bindings and Ultimate. Available techniques depend on progression.
+
 > **Current design:** [Trick modules and submodules](TRICK_SUBMODULES.md) covers Flip, Grab, Grind and dedicated Ultimate equipment, power ratings, channeled grabs, plasma upgrades and terminal modification. The rest of this document describes the earlier property-based model.
 
 ## Purpose

@@ -58,10 +58,21 @@ public partial class MissionResults : Control
 		bool campaign = _gameState.Data.CampaignVersion > 0;
 		if (campaign && result.Succeeded) ShowLoot(result);
 		else _detailsLabel.Text = result.Succeeded ? $"Mods: {result.ModifierSummary}" : "Unbanked cargo lost.";
+		if (result.Transmission.Length > 0)
+		{
+			_summaryLabel.Text = result.Transmission;
+			if (Campaign.Finished(_gameState.Data)) _gameState.Sounds.Signal(this,true);
+			_summaryLabel.Modulate = new Color("92e5ff");
+			_summaryLabel.AddThemeFontSizeOverride("font_size",16);
+		}
 		_totalsLabel.Text = campaign
 			? $"Campaign   /   {(result.Succeeded ? result.Progress : Campaign.Title(_gameState.Data))}"
 			: $"Modules kept: {_gameState.GearFound}";
-		if (_gameState.SaveError.Length > 0) _totalsLabel.Text += "\n" + _gameState.SaveError;
+		if (_gameState.SaveError.Length > 0)
+		{
+			_totalsLabel.Text += "\n" + _gameState.SaveError;
+			GetNode<Button>("Panel/Margin/VBox/Return").Text = "Retry save and return";
+		}
 	}
 
 	private void ShowLoot(MissionResultData result)
@@ -95,6 +106,7 @@ public partial class MissionResults : Control
 
 	private void ReturnToTerminal()
 	{
+		if (_gameState.SaveError.Length > 0 && !_gameState.SaveCampaign()) return;
 		_gameState.ClearLastMissionResult();
 		var terminalScene = GD.Load<PackedScene>("res://scenes/game/MissionTerminal.tscn");
 		GetTree().ChangeSceneToPacked(terminalScene);

@@ -1,5 +1,7 @@
 # Rust Grind Galaxy Game Plan
 
+> **Long-term proposal.** The [3D game](../README.md) is the active implementation. See [campaign status](CAMPAIGN_LOOP.md#current-build) for shipped mechanics in this workspace. Story and system proposals below remain design material.
+
 ## High Concept
 
 Rust Grind Galaxy is a side-scrolling action RPG with 3D graphics where the player is a robot fugitive escaping a hostile galactic corporation. The game mixes fast traversal, movement-driven combat, mission-based progression, and gear upgrades built from scavenged materials.

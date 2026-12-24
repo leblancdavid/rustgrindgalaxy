@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../RustGrindGalaxy.csproj" />
+    <Compile Include="../../scripts/player/TrickSequence.cs" Link="TrickSequence.cs" />
   </ItemGroup>
 </Project>

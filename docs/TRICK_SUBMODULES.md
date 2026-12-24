@@ -1,20 +1,21 @@
 # Trick modules, submodules and effect catalog
 
-**Playable first pass:** Flip, Grab, Grind and Ultimate use the same three submodule slots. Ollie and pre-existing gear keep their [original properties](MODULE_PROPERTY_POOLS.md). Old trick items also gain empty sockets. Saves without Ultimate equipment receive starter Overclock.
+**3D campaign:** Flip, Grab, Grind and Ultimate share three trigger slots. Ollie and older gear retain [original properties](MODULE_PROPERTY_POOLS.md). A new rider starts with Kickflip (Ice Lance on completion) and Grind (Hardlight Shield on entry). The first extraction awards Nose Grab with Chain Lightning. Entering Verdant Rift adds Overclock. The full-kit test fixture starts with all seven slots populated.
 
 The tables below describe the design targets. The live numbers, controls and current approximations are summarized here for playtesting.
 
 ## Playing and balancing the first build
 
-- **Inventory (I):** Bind any flip or grab independently to 1–4. Defaults: Kickflip, Nose Grab, Varial, Tail Grab. Hold the assigned key to channel a grab. A physical module bound to several keys contributes passives once. Space jumps, Shift grinds and Q activates the Ultimate. Enter is reserved for menus.
+- **Inventory (I):** Bind any available flip or grab independently to 1–4. Hold the assigned key to channel a grab. A physical module bound to several keys contributes passives once. Space jumps, Shift grinds and Q activates the Ultimate. Controls are remappable.
+- **Repeat scaling:** Consecutive starts on the same trick key inside the combo window scale active output to 100%, 50%, then 25% for all further repeats. The gold **Next** label on the HUD previews the next use of that key. Grind has its own key. Empty Start sockets and canceled tricks count. Switching keys or letting the window expire restores full output. The timer runs while neither tricking nor grinding. A weaker repeat cannot prolong a stronger timed buff. Ultimate output is independent.
 - **Character (C):** The terminal preview uses the player scene and the same equipment and upgrade calculations as the mission. A mission snapshot includes fractional life, barrier, speed, charge and temporary effects. The four passive pages show upgraded contributions, including the Ultimate multiplier, then apply caps to the sum. Intrinsic flip and grab properties apply to their own techniques. A mixed strike applies each mineral bonus to its own damage component.
 - **Timing:** A trick pressed up to 200 ms before starting a jump is buffered. Trick buffer extends this interval and the grind input window. Repair, Heat Screen, Hardlight Shield and individual reactive defenses have separate cooldowns. Relay advances these timers; shield recharge affects Hardlight and Adaptive Shell.
 - **Power:** Start at 100 and add 10 per level above one. Multiply by the technique's difficulty and its authored time relative to the family baseline (Flip 0.50 s, Grab 0.22 s, Grind 0.30 s, Ultimate 4 s). Divide power by 100 to get the active multiplier. The workshop displays this as an output rating, not HP. Repeated flip attacks split a fixed budget across their ticks.
 - **Grab:** During power grows from 1× to 2× over one second of established grip. Reach and recovery are outside the channel. **Grind:** Start on rail entry, sustain while moving, and complete on a controlled exit after the technique's minimum time. Short exits and lost balance skip completion. Linked rails preserve progress.
 - **Ground storage:** Airborne Afterburner and Lubricant Burst keep the strongest pending value through rail transitions until grounded. Their 1.5 s timers start then. Respawning or dying clears stored effects.
-- **Drops:** The first defeat awards a module and a loose submodule. Later defeats roll 35% for a module and independently 30% for a loose submodule. Each defeat also rolls 5% for a tuner. Trick levels vary by one around mission tier with a minimum of one.
+- **Drops:** [Campaign cargo](CAMPAIGN_LOOP.md#discoveries-and-cargo) scales with mission Power and requires extraction. The full-kit test fixture uses the earlier independent module, loose part and tuner rolls.
 - **Augments:** Complete a mission, then unlock the station for one extractor and two installers. Craft replacements at the Foundry for three and two scrap respectively. Keep at least one submodule installed. Salvage destroys a submodule for one scrap. Extracted items retain rank, identity and original rolls.
-- **Plasma:** Convert one matching mineral to one plasma. Rank `n` costs `n` plasma, up to rank 10. Each rank adds 10% of the original active strength and 8% of the original passive values. Aggregate limits include 35% dodge, 60% critical chance, 15% life leech, 50% trick speed and 50% passive damage reduction. Other stats have an 85% safety limit. Core capacity is future work.
+- **Plasma:** Convert one matching mineral to one plasma. Rank `n` costs `n` plasma, up to rank 10. Each rank adds 10% of the original active strength and 8% of the original passive values. Aggregate limits include 35% dodge, 60% critical chance, 15% life leech, 50% trick speed and 50% passive damage reduction. Other stats have an 85% safety limit. The ship's core governs reactor and armor capacity.
 
 ## Ultimate tricks
 
@@ -22,7 +23,7 @@ Only a module of type **Ultimate** fits the seventh equipment slot. The submodul
 
 | Parameter | First playtest value |
 | --- | --- |
-| Acquisition | Starter Overclock; 10% of equipment drops are Ultimates |
+| Acquisition | Overclock on entering sector three; Ultimate rolls become eligible from that sector. |
 | Active | 3× base rating before technique, level, tuning and injection adjustments |
 | Passive | 2× upgraded values while equipped, including while Q is charging; rider caps still apply |
 | Timing | Q at full charge fires Start, sustains During independently of normal tricks and fires Complete at expiry. Trick speed leaves the Q window intact. |

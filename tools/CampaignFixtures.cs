@@ -5,9 +5,106 @@ using System.Linq;
 
 public partial class CampaignFixtures : Node
 {
+    public bool CheckOrganizer(GameState state)
+    {
+        if (!GameState.Smoke || state.Data.CompletedMissionCount != 0) return false;
+        var items = Enumerable.Range(1,4).Select(i => Campaign.Host(105,ModuleType.Grab,new Random(i))).ToArray();
+        state.Data.Inventory.AddRange(items);
+        state.Equip(items[0].Build(),2);
+        state.Preset(1,"Store");
+        state.Equip(items[1].Build(),2);
+        state.Mark(items[1].Id,true);
+        state.Mark(items[2].Id,false);
+        state.Call("LoadData");
+        Check(state.SalePrice(items[0].Id) == 0 && state.SalePrice(items[2].Id) == 0,"protected");
+        state.Preset(1,"Use");
+        Check(state.Loadout().TrickFor(2)?.InstanceId == items[0].Id && state.SalePrice(items[1].Id) == 0,"restore");
+        state.SellItems(items.Select(i => i.Id));
+        Check(state.Data.Inventory.Count == 4,"atomic sale");
+        state.Mark(items[1].Id,true);
+        int before = state.Data.Scrap;
+        int price = state.SalePrice(items[1].Id)+state.SalePrice(items[3].Id);
+        state.SellItems(new[]{items[1].Id,items[3].Id});
+        state.Call("LoadData");
+        return state.Data.Inventory.Count == 2 && state.Data.Scrap == before + price && price > 0;
+    }
+
+    public bool LaunchFirstSector(GameState state, int index)
+    {
+        if (!GameState.Smoke || state.Data.Sector != 0 || state.Data.Objective != index) return false;
+        var site = state.Data.Discoveries.FirstOrDefault() ?? state.GenerateDiscovery(ProbeTier.Basic);
+        return state.PrepareMission(site.Id,Campaign.Goal(state.Data));
+    }
+
+    public bool FinishFirstSector(GameState state) => GameState.Smoke && state.Data.Medals.Contains("Scrap Keeper")
+        && state.Data.RideSeconds > 0 && CampaignStory.Archive(state.Data).Count() == 7
+        && Campaign.Gate(state.Data) && state.Travel().StartsWith("Sector reached") && state.Data.Sector == 1;
+
+    public bool CheckStory(GameState state, int cleared)
+    {
+        bool milestone = cleared is 1 or 7 or 14 or 20 or 21;
+        var transmission = state.LastMissionResult?.Transmission;
+        return state.Data.Objective == cleared && transmission != null && (transmission.Length > 0) == milestone &&
+            (!milestone || CampaignStory.Archive(state.Data).First().Text == transmission);
+    }
+
+    public bool LaunchGuardian(GameState state, int sector)
+    {
+        if (!GameState.Smoke || state.ActiveMission != null || sector is < 1 or > Campaign.Last) return false;
+        state.Data.Sector = sector;
+        state.Data.Objective = Campaign.Objectives-1;
+        var site = state.GenerateDiscovery(ProbeTier.Basic);
+        return state.PrepareMission(site.Id,MissionGoal.Boss);
+    }
+
     private static void Check(bool ok,string reason)
     {
         if (!ok) throw new InvalidOperationException(reason);
+    }
+
+    public bool CheckSaveFailures(GameState state)
+    {
+        if (!GameState.Smoke || state.Slot != 1 || state.Data.CompletedMissionCount != 0) return false;
+        var site = state.GenerateDiscovery(ProbeTier.Basic);
+        state.Data.Scrap = 10;
+        Check(state.SaveCampaign(), "seed save");
+        string path = ProjectSettings.GlobalizePath("user://mission-smoke.json");
+        string original = System.IO.File.ReadAllText(path);
+        void RejectInvalid(Action<GameData> corrupt)
+        {
+            var copy = System.Text.Json.JsonSerializer.Deserialize<GameData>(original)!;
+            corrupt(copy);
+            try
+            {
+                System.IO.File.WriteAllText(path,System.Text.Json.JsonSerializer.Serialize(copy));
+                Check(state.Preview(1).Time == -1,"corrupt slot protected");
+            }
+            finally { System.IO.File.WriteAllText(path,original); }
+        }
+        RejectInvalid(d => d.TrickKeys[2] = "missing");
+        RejectInvalid(d => d.Discoveries[0].PrimaryMineral = (MineralType)999);
+        RejectInvalid(d => d.Discoveries.Add(d.Discoveries[0]));
+        void BlockWrite(Action action)
+        {
+            // Occupy only the smoke save's staging path. Always release it, even on assertion failure.
+            System.IO.Directory.CreateDirectory(path + ".tmp");
+            try { action(); }
+            finally { System.IO.Directory.Delete(path + ".tmp"); }
+        }
+        BlockWrite(() =>
+        {
+            state.Purchase(GameState.Upgrade.Hull);
+            Check(state.Data.HullLevel == 0 && state.Data.Scrap == 10 && state.SaveError.Length > 0, "purchase rollback");
+            state.Equip(state.Loadout().TrickFor(1), 2);
+            Check(state.Loadout().TrickFor(2) == null, "equipment rollback");
+            Check(state.GenerateDiscovery(ProbeTier.Basic) == null && state.Data.ProbeLaunchCount == 1, "probe rollback");
+            Check(!state.PrepareMission(site.Id) && state.ActiveMission == null && state.GetDiscovery(site.Id).TimesVisited == 0, "launch rollback");
+            Check(System.IO.File.ReadAllText(path) == original, "original save preserved");
+        });
+        Check(state.PrepareMission(site.Id), "launch retry");
+        BlockWrite(() => state.CompleteActiveMission(new Dictionary<MineralType,int>(), 4));
+        Check(state.SaveError.Length > 0 && state.Data.CompletedMissionCount == 1, "retain earned rewards");
+        return true;
     }
 
     public bool ReachFinale(GameState state)
@@ -43,6 +140,7 @@ public partial class CampaignFixtures : Node
             Check(state.ActiveMission!.CampaignObjective,"objective flag");
             if (i == total - 1) return state.ActiveMission.Finale;
             state.CompleteActiveMission(minerals,0);
+            Check(CheckStory(state,i%Campaign.Objectives+1),"transmission milestone");
             var result = state.LastMissionResult!;
             Check(result.TotalCollected == 8 + result.MineralBonus && result.Scrap == result.ScrapReward, "extraction rewards");
             if (i is >= 2 and <= 6)
@@ -79,6 +177,7 @@ public partial class CampaignFixtures : Node
         Check(state.PrepareMission(site.Id,MissionGoal.Boss) && state.ActiveMission!.Power == 525,"prestige entry");
         state.CompleteActiveMission(new Dictionary<MineralType,int>(),0);
         Check(d.Prestige == 1 && Campaign.Challenge(d) == 550,"prestige scaling");
+        Check(state.LastMissionResult?.Transmission == "" && CampaignStory.Archive(d).Count() == 37,"prestige keeps the ending");
         var random = new Random(271828);
         foreach (int power in new[] {100,250,500,700})
         {

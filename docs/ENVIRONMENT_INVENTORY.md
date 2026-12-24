@@ -1,10 +1,16 @@
 # Mission environment inventory
 
-The mission view and crew deck share the articulated 3D rider and energy board. The [2D prop catalog](PROP_CATALOG.md) covers the separate test scenes.
+This is the active art and level guide for the [3D game](../README.md). The mission view and crew deck share the articulated rider and energy board. The [2D prop catalog](PROP_CATALOG.md) is historical reference.
+
+## Building for the ride camera
+
+Use `MissionView3D.Point`'s mapping `(x, y) → (x, -y, z)` when matching meshes to simulation coordinates. Preserve the ride surface and board pivot through slope changes. Author decoration in depth layers; keep the route, warning cues and rewards readable through the tilted orthographic camera. Verify ship and mission poses with the shared `RiderModel`.
+
+`MissionRoute` chooses segment types. `TileLevelGenerator` places the gameplay surfaces. Pair `PassageTile` transfers with `PassageModels` visuals, and use the same samples for `DownhillRun` collision and deck relief. Check that moving platforms, broken lines and their replacements appear at the positions where the rider can actually interact. For role-specific trick cues, see the [combat playtest](GAMEPLAY_REVIEW.md#trick-combat-and-loot).
 
 ![3D rider, energy board, biome lighting and crew deck](art/RidePreview.jpg)
 
-`RiderModel.cs` follows the controller's body and board transforms. The helmet, antenna, shoulders and elbows move independently. `EnergyBoard.gdshader` runs on a curved mesh whose cross-sections taper toward both ends. Local coordinates keep the animated filaments attached through flips. The hover rings and cyan light follow the board and nozzle.
+`RiderModel.cs` follows the controller's body and board transforms. The helmet, antenna, shoulders and elbows move independently. `EnergyBoard.gdshader` runs on a curved mesh whose cross-sections taper toward both ends. The translucent field keeps a brighter rim and moving filaments anchored in local coordinates through flips. The hover rings and cyan light follow the board and nozzle.
 
 `VistaModels.cs` batches the middle-distance scenery by mesh shape. `SurfaceArt.gdshader` projects grayscale material textures onto the deck and foundation faces in world coordinates. `RailCap.gdshader` uses local distance so the highlights follow the rails through inclines. The moving glints, projected light cones and board light have no collision geometry.
 
@@ -140,7 +146,9 @@ The left column keeps the emissive lenses visible while disabling their light on
 
 The generator tries four seeded locations per 1,280 px tile and skips gaps and steep grades. Eight reusable `OmniLight3D` nodes light nearby surfaces, fading out 500–680 px horizontally from camera focus. Only the sun casts shadows, so local light can pass through thin structures. Lenses share emissive materials and a mild glow pass. The ship screen keeps its own lighting.
 
-Streetlamps add a tapered translucent beam. Screen-space ambient occlusion darkens contact points around machinery and deck seams. The cyan board light follows the player independently of the eight fixture lights. `EnvironmentSmoke` checks the board's mesh dimensions and animation clock; its ambient comparison disables only the eight fixture lights.
+Streetlamps add a tapered translucent beam. Screen-space ambient occlusion darkens contact points around machinery and deck seams. The board's cyan halo and local light brighten with speed and grinding, then fade as the board dissolves. The light reaches 84–108 px depending on speed and illuminates nearby surfaces independently of the eight fixture lights. `EnvironmentSmoke` checks the board's mesh dimensions and animation clock; its ambient comparison disables only the eight fixture lights.
+
+Pickups, breakable salvage, boost and launch pads, grind boosts and respawn beacons have soft, steady halos matching their signal colors. The extraction gate glows green when ready. `PlaceholderModels.Halo` uses a shared camera-facing gradient without consuming fixture lights.
 
 ## Ground faces and catwalks
 

@@ -1,5 +1,7 @@
 # Level Discovery And Generation Plan
 
+> **Design history.** The 3D campaign implements three probe tiers, persistent site Power ranges, repeatable routes and eleven objectives. See [discovery and cargo](CAMPAIGN_LOOP.md#discoveries-and-cargo), [route generation](GAMEPLAY_REVIEW.md#route-generation-and-encounters) and [3D environment construction](ENVIRONMENT_INVENTORY.md) for live behavior.
+
 ## Goal
 
 Add a lightweight galaxy discovery loop that lets the player:

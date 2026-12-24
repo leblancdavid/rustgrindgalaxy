@@ -77,6 +77,7 @@ public partial class PlayerController : CharacterBody2D
 		ClearQueuedTrick();
 		if (newGrind)
 		{
+			CancelJumpCharge();
 			_struck.Clear();
 			_olliePending = false;
 			PublishTrickStart(GetInstalledTrickName(ModuleType.Grind));
@@ -181,7 +182,7 @@ public partial class PlayerController : CharacterBody2D
 		{
 			var rail = _activeRail!;
 
-			if (TryReleaseJump(ref velocity, inputDirection, false, true))
+			if (TryReleaseJump(ref velocity, inputDirection, true))
 			{
 				return;
 			}
@@ -317,7 +318,8 @@ public partial class PlayerController : CharacterBody2D
 		railProgress = 0.0f;
 
 		float snap = 1 + Stats["rail_snap"] + Buff("rail_magnet");
-		if (_nearbyRail != null && _nearbyRail.TryGetSweepSnap(fromBoardContactPoint, toBoardContactPoint, out railProgress, snap))
+		float extra = Velocity.Y > 0 && Input.IsActionPressed(GrindAction) ? RailCatchExtraPixels : 0;
+		if (_nearbyRail != null && _nearbyRail.TryGetSweepSnap(fromBoardContactPoint, toBoardContactPoint, out railProgress, snap, extra))
 		{
 			rail = _nearbyRail;
 			return true;
@@ -330,7 +332,7 @@ public partial class PlayerController : CharacterBody2D
 				continue;
 			}
 
-			if (candidate.TryGetSweepSnap(fromBoardContactPoint, toBoardContactPoint, out railProgress, snap))
+			if (candidate.TryGetSweepSnap(fromBoardContactPoint, toBoardContactPoint, out railProgress, snap, extra))
 			{
 				rail = candidate;
 				return true;

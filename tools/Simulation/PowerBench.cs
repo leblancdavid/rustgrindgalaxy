@@ -53,6 +53,19 @@ static class PowerBench
         var data = new GameData { CampaignVersion = 1 };
         var kit = Kit();
         var baseline = Measure(data, kit, 1);
+        double Chain(bool alternate)
+        {
+            var sequence = new TrickSequence();
+            double total = 0;
+            for (int i = 0; i < 10; i++)
+            {
+                sequence.Start(alternate ? 1 + i % 2 : 1, 2);
+                total += sequence.Power;
+            }
+            return total;
+        }
+        Console.WriteLine($"10 consecutive starts, full-strength hit equivalents: old decay {2*(1-Math.Pow(.5,10)):F3}, " +
+            $"repeat {Chain(false):F3}, alternating {Chain(true):F3}");
         void Check(bool pass, string label)
         {
             if (!pass) throw new InvalidOperationException($"Power regression: {label}");

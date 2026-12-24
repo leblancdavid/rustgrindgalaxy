@@ -139,6 +139,19 @@ func run():
 	await capture("inventory-prestige")
 	var inventory = current_scene.get_node("Loadout")
 	var spares = inventory.find_child("SpareItems",true,false)
+	var first_id = spares.get_child(0).get_meta("id")
+	assert(spares.get_child_count() == 20)
+	inventory.find_child("NextPage",true,false).pressed.emit()
+	await frames()
+	assert(spares.get_child(0).get_meta("id") != first_id)
+	var search = inventory.find_child("Search",true,false)
+	search.text = "no such mineral"
+	search.text_changed.emit(search.text)
+	assert(spares.get_child_count() == 0)
+	search.text = ""
+	search.text_changed.emit(search.text)
+	await frames()
+	assert(spares.get_child(0).get_meta("id") == first_id)
 	var spare = spares.get_children().filter(func(b): return b.get_meta("category",0) in [2,3])[0]
 	var spare_id = spare.get_meta("id")
 	spare.grab_focus()

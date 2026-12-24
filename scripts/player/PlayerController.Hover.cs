@@ -175,6 +175,11 @@ public partial class PlayerController : CharacterBody2D
 		_wasOnFloor = onFloor;
 
 		_hoverTime += deltaSeconds;
+		if (IsRecovering && !IsDead)
+		{
+			ApplyRecoveryPose(deltaSeconds);
+			return;
+		}
 		_facing = GetVisualTravelDirection() >= 0.0f ? 1 : -1;
 
 		UpdateBoardVisual(deltaSeconds, onFloor, grinding);
@@ -443,7 +448,7 @@ public partial class PlayerController : CharacterBody2D
 
 		if (_boardGlow != null)
 		{
-			var glowColor = new Color(BoardGlowColor.R, BoardGlowColor.G, BoardGlowColor.B, BoardGlowColor.A * BoardGlowStrength);
+			var glowColor = new Color(BoardGlowColor.R, BoardGlowColor.G, BoardGlowColor.B, BoardGlowColor.A * BoardGlowStrength * BoardCharge);
 			_boardGlow.SelfModulate = glowColor;
 			var glowScale = BoardGlowBaseScale * BoardGlowScale;
 			_boardGlow.Scale = new Vector2(glowScale, glowScale);

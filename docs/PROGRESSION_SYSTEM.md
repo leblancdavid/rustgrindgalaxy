@@ -1,5 +1,7 @@
 # Rust Grind Galaxy Progression System
 
+> **Design history.** The [3D campaign](CAMPAIGN_LOOP.md#sectors-and-progression) implements contracts, guardian gates, engine travel, reactor, armor, core, medals and prestige. Use [balance simulations](SIMULATION.md) for the current Power model and its limitations.
+
 ## Status
 
 Vision ideas, partially settled. The decisions below are agreed direction but still revisitable; open questions are flagged at the end.

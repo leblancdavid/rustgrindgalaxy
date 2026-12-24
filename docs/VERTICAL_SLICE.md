@@ -1,5 +1,7 @@
 # Rust Grind Galaxy Vertical Slice
 
+> **Original milestone, retained for reference.** The playable 3D build now includes a six-sector campaign, rideable ship, procedural biome missions and socketed trick combat. Use the [current roadmap](FEATURE_ROADMAP.md) for development and [playtest guide](GAMEPLAY_REVIEW.md) for acceptance checks.
+
 ## Goal
 
 Build a compact first playable slice that proves the game's core promise:

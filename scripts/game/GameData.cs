@@ -2,6 +2,14 @@ using System.Collections.Generic;
 
 public sealed class GameData
 {
+    public sealed class Outfit
+    {
+        public Dictionary<ModuleType,string> Equipment { get; set; } = new();
+        public Dictionary<int,string> Keys { get; set; } = new();
+    }
+    public Dictionary<int,Outfit> Presets { get; set; } = new();
+    public HashSet<string> Favorites { get; set; } = new();
+    public HashSet<string> Locked { get; set; } = new();
     public int CampaignVersion { get; set; }
     public int Sector { get; set; }
     public int Objective { get; set; }
@@ -30,6 +38,7 @@ public sealed class GameData
     public Dictionary<string, int> RecoveredMinerals { get; set; } = new();
 
     public int CompletedMissionCount { get; set; }
+    public double RideSeconds { get; set; }
 
     public int FailedMissionCount { get; set; }
 

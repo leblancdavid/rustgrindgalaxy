@@ -8,11 +8,6 @@ public partial class PlayerController : CharacterBody2D
 		return tangent.X < 0.0f ? -tangent : tangent;
 	}
 
-	private float GetBoardAngleDifferenceForSurface(Vector2 floorNormal)
-	{
-		return GetAngleDifference(GetSlopeTangent(floorNormal).Angle(), GetBoardAngle());
-	}
-
 	private bool IsWithinLandingTolerance(float surfaceAngle)
 	{
 		return Mathf.Abs(GetAngleDifference(surfaceAngle, GetBoardAngle())) <= GetLandingToleranceRadians();
@@ -38,5 +33,6 @@ public partial class PlayerController : CharacterBody2D
 		return Mathf.PosMod(angle + Mathf.Pi, Mathf.Tau) - Mathf.Pi;
 	}
 
-	private static float RideAxis() => Input.GetAxis(GameSettings.LeftAction, GameSettings.RightAction);
+	private static float RideAxis() => GameSettings.UsingPad ? Input.GetAxis("ride_left","ride_right")
+		: Input.GetAxis(GameSettings.LeftAction, GameSettings.RightAction);
 }

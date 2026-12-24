@@ -15,6 +15,8 @@ public partial class GameMenu : CanvasLayer
     private bool _pause, _waitingForRelease;
     private int _capture = -1;
     private Key[] _draft = Array.Empty<Key>();
+    private JoyButton[] _padDraft = Array.Empty<JoyButton>();
+    private bool _padPage;
     private readonly Button[] _bindings = new Button[GameSettings.Controls.Length];
 
     public static void Pause(Node scene)
@@ -68,6 +70,7 @@ public partial class GameMenu : CanvasLayer
     {
         var button = new Button { Text = text, CustomMinimumSize = new(0,34), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             Alignment = parent == null ? HorizontalAlignment.Left : HorizontalAlignment.Center };
+        button.Pressed += () => _state.Sounds.Play(GameAudio.Cue.Click);
         button.Pressed += press;
         (parent ?? _page).AddChild(button);
         if (focus) button.GrabFocus();
@@ -124,7 +127,11 @@ public partial class GameMenu : CanvasLayer
 
     private void Start(int slot, bool create, long expectedTime)
     {
-        if (_state.OpenSlot(slot,create,expectedTime)) GetTree().ChangeSceneToFile(ShipScene);
+        if (_state.OpenSlot(slot,create,expectedTime))
+        {
+            if (create) OpeningSequence.Play(this, () => GetTree().ChangeSceneToFile(ShipScene));
+            else GetTree().ChangeSceneToFile(ShipScene);
+        }
         else _message.Text = _state.SaveError.Length > 0 ? _state.SaveError : "Could not open or back up this slot. Choose another.";
     }
 
@@ -155,7 +162,9 @@ public partial class GameMenu : CanvasLayer
     {
         Page("Settings","Changes apply to all campaigns.",Home);
         Add("Controls",Controls,true);
+        Add("Controller",() => Bindings(true));
         Add("Graphics and audio",Display);
+        Add("Sound and accessibility",Comfort);
         Add("Back   [Esc]",Home);
     }
 
@@ -217,10 +226,56 @@ public partial class GameMenu : CanvasLayer
         Add("Back   [Esc]",Options);
     }
 
-    private void Controls()
+    private void Comfort()
     {
-        Page("Controls","Select an action and press a key. Shared keys swap. Esc cancels.",Options);
+        Page("Sound and accessibility","Adjust the mix and ride assists. Apply to save.",Options);
+        var grid = new GridContainer { Columns = 2 };
+        _page.AddChild(grid);
+        var mix = (int[])Settings.Mix.Clone();
+        for (int i=0;i<mix.Length;i++)
+        {
+            int index = i;
+            var label = new Label { Text = $"{GameSettings.Buses[i]}   {mix[i]}%", CustomMinimumSize = new(245,30) };
+            var slider = new HSlider { Value = mix[i], CustomMinimumSize = new(240,30) };
+            grid.AddChild(label);
+            grid.AddChild(slider);
+            if (i == 0) slider.GrabFocus();
+            slider.ValueChanged += n => { mix[index]=(int)n; label.Text = $"{GameSettings.Buses[index]}   {n}%"; };
+        }
+        CheckBox Toggle(string name, bool value)
+        {
+            var box = new CheckBox { Text = name, ButtonPressed = value };
+            grid.AddChild(box);
+            return box;
+        }
+        var numbers = Toggle("Damage numbers",Settings.Numbers);
+        var flash = Toggle("Reduce impact flashes",Settings.ReducedFlash);
+        var motion = Toggle("Steady camera lead",Settings.ReducedMotion);
+        var rumble = Toggle("Controller vibration",Settings.Vibration);
+        var hints = Toggle("Ride lessons",Settings.Hints);
+        var contrast = Toggle("Highlight rails",Settings.Contrast);
+        Add("Apply",() =>
+        {
+            Settings.Numbers = numbers.ButtonPressed;
+            Settings.ReducedFlash = flash.ButtonPressed;
+            Settings.ReducedMotion = motion.ButtonPressed;
+            Settings.Vibration = rumble.ButtonPressed;
+            Settings.Hints = hints.ButtonPressed;
+            Settings.Contrast = contrast.ButtonPressed;
+            mix.CopyTo(Settings.Mix,0);
+            _message.Text = Settings.SaveComfort() ? "Settings saved." : "Settings applied for this session only.";
+        });
+        Add("Back   [Esc]",Options);
+    }
+
+    private void Controls() => Bindings(false);
+    private void Bindings(bool pad)
+    {
+        _padPage = pad;
+        Page(pad ? "Controller" : "Controls",pad ? "Select an action and press a button to swap. B cancels." :
+            "Select an action and press a key. Shared keys swap. Esc cancels.",Options);
         _draft = (Key[])Settings.Keys.Clone();
+        _padDraft = (JoyButton[])Settings.Buttons.Clone();
         var grid = new GridContainer { Columns = 2 };
         grid.AddThemeConstantOverride("h_separation",16);
         grid.AddThemeConstantOverride("v_separation",6);
@@ -231,32 +286,43 @@ public partial class GameMenu : CanvasLayer
             _bindings[i] = Add("", () =>
             {
                 _capture = index;
-                _message.Text = $"Press a key for {GameSettings.Controls[index].Label}. Esc cancels.";
+                _message.Text = $"Press a {(pad ? "button" : "key")} for {GameSettings.Controls[index].Label}. Esc cancels.";
             },i == 0,grid);
         }
         RefreshKeys();
         var row = new HBoxContainer();
         _page.AddChild(row);
-        Add("Restore defaults", () => { _draft = GameSettings.Defaults(); RefreshKeys(); _message.Text = "Apply to save defaults."; },false,row);
-        Add("Apply", () => _message.Text = Settings.Bind((Key[])_draft.Clone()) ? "Controls saved." : "Could not save. Controls apply this session.",false,row);
+        Add("Restore defaults", () => { if (pad) _padDraft = GameSettings.PadDefaults(); else _draft = GameSettings.Defaults(); RefreshKeys(); _message.Text = "Apply to save defaults."; },false,row);
+        Add("Apply", () => _message.Text = Settings.Bind((Key[])_draft.Clone(),(JoyButton[])_padDraft.Clone()) ? "Controls saved." : "Could not save. Controls apply this session.",false,row);
         Add("Back   [Esc]",Options);
     }
 
     private void RefreshKeys()
     {
         for (int i = 0; i < _draft.Length; i++)
-            _bindings[i].Text = $"{GameSettings.Controls[i].Label}    [ {GameSettings.KeyName(_draft[i])} ]";
+            _bindings[i].Text = $"{GameSettings.Controls[i].Label}    [ {(_padPage ? Settings.ButtonName(_padDraft[i]) : GameSettings.KeyName(_draft[i]))} ]";
     }
 
     public override void _Input(InputEvent e)
     {
         if (_capture < 0) return;
         GetViewport().SetInputAsHandled();
-        if (e is InputEventMouseButton { Pressed: true } || e is InputEventKey { Keycode: Key.Escape, Pressed: true })
+        if (e is InputEventMouseButton { Pressed: true } || e.IsActionPressed("ui_cancel"))
         {
             _capture = -1;
             _waitingForRelease = true;
             _message.Text = "Binding cancelled.";
+            return;
+        }
+        if (_padPage)
+        {
+            if (e is not InputEventJoypadButton { Pressed:true } button) return;
+            int swap = Array.IndexOf(_padDraft,button.ButtonIndex);
+            if (swap < 0) { _message.Text = "Reserved button. Choose a listed button."; return; }
+            (_padDraft[swap],_padDraft[_capture]) = (_padDraft[_capture],_padDraft[swap]);
+            _capture = -1;
+            RefreshKeys();
+            _message.Text = "Apply to save your changes.";
             return;
         }
         if (e is not InputEventKey { Pressed: true, Echo: false } key) return;
@@ -271,6 +337,7 @@ public partial class GameMenu : CanvasLayer
 
     public override void _Process(double delta)
     {
+        if (_pause && GetParent() is World ride) ride.Player.Diagnostics?.Menu(delta);
         if (_waitingForRelease) { _waitingForRelease = Input.IsActionPressed("ui_cancel"); return; }
         if (_capture < 0 && Input.IsActionJustPressed("ui_cancel")) _back?.Invoke();
     }

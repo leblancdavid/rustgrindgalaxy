@@ -1,5 +1,7 @@
 # Prop Catalog
 
+> **Archived 2D reference only.** Develop new scenery and interactions in the [3D biome packs](ENVIRONMENT_INVENTORY.md#biome-packs).
+
 For the playable 3D missions, see the [environment inventory and screenshot gallery](ENVIRONMENT_INVENTORY.md).
 This catalog covers the 2D test scenes and references for future pixel art.
 

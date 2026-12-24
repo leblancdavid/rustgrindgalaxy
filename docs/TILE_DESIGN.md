@@ -1,5 +1,7 @@
 # Tile Design Guide
 
+> **Archived 2D reference only.** Some floor and rail geometry remains shared with the 3D simulation. Verify current consumers in `MissionRoute`, `TileLevelGenerator` and `LevelTile`. Follow the [3D environment guide](ENVIRONMENT_INVENTORY.md) for all new tiles.
+
 ## Overview
 
 Levels are assembled from individual tile scenes placed side-by-side. Each tile is 1280px wide and defines:

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 public partial class Prop : Node2D
 {
-    private const bool DebugLabels = false;
+    private static readonly bool DebugLabels = OS.IsDebugBuild() && System.Array.Exists(OS.GetCmdlineUserArgs(), arg => arg == "--prop-labels");
 
     public enum PropLayer { Background, Default, Foreground }
 
@@ -123,7 +123,7 @@ public partial class Prop : Node2D
         _debugLabel.Position = new Vector2(-8, -PropHeight / 2f - 14);
         _debugLabel.Size = new Vector2(16, 12);
         _debugLabel.Modulate = Colors.Yellow;
-        _debugLabel.ZIndex = int.MaxValue;
+        _debugLabel.ZIndex = (int)RenderingServer.CanvasItemZMax;
         AddChild(_debugLabel);
     }
 

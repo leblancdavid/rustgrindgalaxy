@@ -126,6 +126,7 @@ public partial class TrickFixtures : Node
         SubmoduleItem Item(string id, string stat, int value) => new(id, ModuleRarity.Common, id, new[] { new PassiveRoll(stat, value) });
         grind.Trick.Slots[TrickTrigger.OnComplete] = Item("frost_nova", "rail_snap", 8);
         flip.Trick.Slots[TrickTrigger.OnComplete] = Item("afterburner", "ground_acceleration", 6);
+        grab.Trick.Slots[TrickTrigger.OnStart] = Item("chain_lightning", "rail_snap", 8);
         grab.Trick.Slots[TrickTrigger.During] = Item("mirror_coil", "trick_speed", 8);
         player.SetLoadout(new PlayerLoadout(player.Loadout.Ollie, grind, flip, grab, loadout[ModuleType.Ultimate]));
     }

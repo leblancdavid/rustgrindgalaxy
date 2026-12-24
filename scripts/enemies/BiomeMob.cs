@@ -4,7 +4,7 @@ public partial class BiomeMob : EnemyBase
 {
     public MobSpecies Species { get; private set; } = MobRoster.CommonGround;
     public int Facing { get; private set; } = -1;
-    public float WarningRadius => Species.Attack is MobAttack.Pulse or MobAttack.Mark ? Species.Speed : 22;
+    public float WarningRadius => Species.Attack is MobAttack.Pulse or MobAttack.Mark ? Species.Speed : 22 * Species.Size;
     public Vector2 WarningCenter => Species.Attack == MobAttack.Mark ? _lock : GlobalPosition;
     public Vector2 AttackPath => Species.Attack switch
     {
@@ -17,6 +17,7 @@ public partial class BiomeMob : EnemyBase
     public float Charge => Telegraphing ? Mathf.Clamp(1 - _windup / Species.Windup, 0, 1) : 0;
     internal override bool Telegraphing => CurrentState == EnemyState.Attack && _windup > 0;
     private bool _air;
+    internal bool IsFlyer => _air;
     private bool Rooted => !_air && Species.Body is MobBody.Bloom or MobBody.Idol or MobBody.Sentry
         or MobBody.Fungus or MobBody.Crystal or MobBody.Cannon or MobBody.Mask;
     private Vector2 _home, _aim, _lock;
@@ -24,17 +25,30 @@ public partial class BiomeMob : EnemyBase
     private int _shots;
     private PackedScene _bullet = null!;
 
-    public void Configure(MobSpecies species, bool air)
+    public void Configure(MobSpecies species, bool air, int power = 0)
     {
         Species = species;
         Name = species.Name;
         _air = air;
-        KnockbackResistance = Rooted ? 1 : .15f;
+        KnockbackResistance = Rooted ? 1 : species.Role == MobRole.Heavy ? .8f : .15f;
+        int baseHp = species.Role switch
+        {
+            MobRole.Heavy => 90, MobRole.Runner => 18, MobRole.Swarm or MobRole.PackRunner => 6, _ => air ? 20 : 40
+        };
+        MaxHealth = power > 0 ? Mathf.Max(1, Mathf.RoundToInt(baseHp * power / 100f))
+            : species.Role switch { MobRole.Heavy => 5, MobRole.Runner or MobRole.Swarm or MobRole.PackRunner => 1, _ => 2 };
+        if (species.Size != 1)
+        {
+            var shape = new RectangleShape2D { Size = new Vector2(24, 22) * species.Size };
+            GetNode<CollisionShape2D>("CollisionShape2D").Shape = shape;
+            GetNode<CollisionShape2D>("HurtArea/CollisionShape2D").Shape = shape;
+        }
     }
 
     public override void _Ready()
     {
         base._Ready();
+        FacingNode!.Scale = Vector2.One * Species.Size;
         _home = GlobalPosition;
         _bullet = GD.Load<PackedScene>("res://scenes/projectiles/BulletProjectile.tscn");
         MobShapes.Build(Species, (center, size, tint, tilt) =>
@@ -119,7 +133,7 @@ public partial class BiomeMob : EnemyBase
             float spacing = Species.Attack == MobAttack.Rain ? 0 : _air ? 118 : 48;
             dx = Target.X - Facing * spacing;
         }
-        float vx = Rooted ? 0 : Mathf.Clamp(dx * 2, -85, 85);
+        float vx = Rooted ? 0 : Mathf.Clamp(dx * 2, -Species.MoveSpeed, Species.MoveSpeed);
         _desiredHorizontalVelocity = new(vx, 0);
         if (_air)
         {

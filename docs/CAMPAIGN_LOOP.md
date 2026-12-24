@@ -1,10 +1,30 @@
 # Campaign and ship terminal
 
-**Playable campaign, first balance pass.** The sections below distinguish the current build from longer-term design targets. The introductory cinematic and tutorial are deferred.
+**Playable campaign, first balance pass.** A skippable animated prologue introduces Ren and Iva. The first extraction includes contextual lessons, a stationary practice target and guidance for equipping the first Grab.
+
+## Story progression
+
+Ren delivered the orders that let raiders board the mining fleet. The captains trusted Ren’s seal. When a familiar pair of knocks comes through the hull, Ren takes a board out onto the freight lines to find Iva and learn who sent those orders.
+
+**Bridge → Log** shows the latest message and a newest-first archive. Each sector has an arrival message, then transmissions on story clears 1, 7, 14, 20 and 21. Side jobs, failures and prestige never advance the story. The archive derives all 36 messages and the prologue transcript from saved sector and objective progress, so an existing campaign can catch up without replaying missions.
+
+<details>
+<summary>Six-sector plot and ending (spoilers)</summary>
+
+| Sector | What changes |
+| --- | --- |
+| Rust Belt | Ren follows a frequency hidden in salvage receipts and learns that someone is still signing orders with the stolen seal. |
+| Glass Reach | Iva answers. Miners pass knocks along the rails to warn the fleet. Two tugs are missing. |
+| Verdant Rift | Both crews escape the Spore Engine. Ren chooses to stay and help Iva protect the colonies. |
+| Solar Foundry | Foundry workers redirect a solar weapon while keeping the colony heaters running. |
+| Hollow Crown | The siblings use a physical signal to expose the decoy fleet. Ren tells the captains the truth about the raid. |
+| Last Orbit | Ren destroys the master seal. Two knocks mean wait, as they did when the sisters were children. Three release the docks under local control. |
+
+</details>
 
 ## Current build
 
-Start aboard the ship. Ride to **Bridge**, press **E**, then launch a basic probe. The selected mission defaults to the current objective. A campaign launch advances the story when you extract. Side missions provide loot and resources. The Campaign log shows progress, sector conditions and medals. Older saves retain their gear; **Campaign → New campaign** backs up the current save as a timestamped `.bak` beside `user://savegame.json` before starting over.
+Select a [save slot](GAMEPLAY_REVIEW.md#menus-and-saves) at the title screen. Aboard the 3D ship, ride to a station and press **E**. The Bridge defaults to the current objective. Extract from that objective in the current sector to advance. Side missions provide loot and resources. The Campaign log shows progress, sector conditions and medals.
 
 | Station | Current functions |
 | --- | --- |
@@ -15,6 +35,12 @@ Start aboard the ship. Ride to **Bridge**, press **E**, then launch a basic prob
 | Hangar | Deploy drills or dispatch a mining ship. After one successful mission, collect its primary mineral. Yield is two plus the mining ship level at dispatch. |
 
 A drill costs four scrap and requires a cleared site. It pays that site's secondary mineral for five clears, at two plus the zero-based sector index per clear. Only one drill site can be active at once.
+
+### Discoveries and cargo
+
+`Campaign.Survey` fixes a discovery's Power range at approximately ±10% of rider Power, bounded by sector limits. Probe tier and sector set difficulty from 1 to 5. Extraction uses the low end; Hunt, Miniboss, Vault, Siege and Bounty use the high end. Other ordinary missions use the midpoint. Boss and prestige ratings follow the progression below. `MissionRoute` preserves the site's geography while each launch rolls a route.
+
+Mission Power sets a seeded gear budget. The first eligible defeat rolls cargo; subsequent defeats have an 8% chance while budget remains. Extraction fills any remaining rolls. Each roll can also add a tuner (12%). Hosts, loose parts and tuners enter storage on a successful extraction. The test fixture's immediate drops use different rules.
 
 ### Materials and spending
 
@@ -45,7 +71,7 @@ There are **126 required clears** across six sectors. Each uses 21 contracts ass
 | Hollow Crown | Unstable rails | The Hollow | 400 |
 | Last Orbit | More combat drones | Crown of Rust | 500 |
 
-Guardians share the Warden model and encounter logic, with sector-specific attack or movement variations. The Crown has a third phase. After victory, challenge it again at Power 525, increasing by 25 per prestige clear. Medals reward 1, 10 and 25 prestige victories, clearing without hull damage and winning below 80% of the challenge rating.
+Guardians share a Warden chassis with sector-specific crests, attack patterns and movement. The Scrap Keeper alternates volleys with a marked ground press. The Crown has a third phase. Each guardian's first objective clear adds one guaranteed tuner and lights a trophy on the ship. After victory, challenge the Crown again at Power 525, increasing by 25 per prestige clear. Medals reward 1, 10 and 25 prestige victories, clearing without hull damage and winning below 80% of the challenge rating.
 
 The opening is a short 12-segment extraction with a basic jump, a Kickflip that fires Ice Lance, and a grind that grants a two-second Hardlight Shield worth 20% of hull. First extraction guarantees a Nose Grab with Chain Lightning. Unlock Augments after one clear. Spend refined plasma on the reactor (attack), armor (hull), core (system capacity) or submodules. Entering Verdant Rift unlocks Overclock.
 
@@ -53,7 +79,7 @@ Death restores full hull at the last activated beacon or the mission start. The 
 
 Current `Campaign.Rating` estimates offense from the best equipped aerial attack, intermittent rail and Ultimate attacks, and rider bonuses. Survival uses hull, defense effects, mitigation and dodge. The weighted geometric mean starts at 100. Probe ranges are frozen within sector limits. The boss and prestige objectives have separate ratings shown before launch. The detailed rotation test below is a proposed refinement.
 
-The ship, robot, board, planets, mission scenery, enemies and attack effects use Godot 3D mesh rendering. `ShipDeck` and `MissionView3D` share `PlaceholderModels`. Movement and collision still run in the XY simulation, and hidden 2D transforms drive posing. Text, inventory icons and HUD remain screen-space UI.
+`ShipDeck` and `MissionView3D` share the 3D model builders and articulated rider. Movement and collision run in the XY simulation, and hidden transforms drive posing. The camera projects rider and target positions for screen-space combat cues. See the [environment inventory](ENVIRONMENT_INVENTORY.md) for the rendering pipeline.
 
 ### Validation
 
@@ -91,7 +117,7 @@ Keep both starters recoverable and protected from sale, salvage and extraction o
 
 The robot starts at the bridge and returns there after mission results. Use the arrow keys to ride, Space to jump and Shift to grind. Approach a station on the deck and press E, then Esc to return. Inventory (I) and Stats (C) also work anywhere on deck.
 
-The [stations](#current-build) are listed left to right. Open Inventory to compare, equip or sell gear. Equipped items cannot be sold. Loose parts sell for one scrap; gear pays one plus its installed part count.
+The [stations](#current-build) are listed left to right. Open Inventory to compare, equip or sell gear. Equipped items, favorites, locks, saved bindings and hosts containing protected parts cannot be sold. Loose parts sell for one scrap; gear pays one plus its installed part count. **Manage** applies bulk sales across the full filtered list in one save transaction.
 
 The first pass uses a flat deck with an optional overhead rail. Station lights show workshop unlock and robot upgrades. The hangar shows whether the ship is docked. Dispatch is free and locks in 2 primary minerals plus 1 per mining ship upgrade. One successful mission anywhere brings the ship back. Failed attempts leave it away. Collect before dispatching again. Mining ship levels cost 6, 10, 14, 18 and 22 scrap. Mission-count timing is a prototype for the longer industry loop below.
 

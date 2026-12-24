@@ -15,7 +15,11 @@ public partial class CombatFeedback : Node2D
     private bool _building;
     private PlayerController _player;
     private readonly List<(Cue Cue, float Born)> _shots = new();
-    private readonly List<(ulong Id, Vector2 Point, int Amount, int Left, int Max, Color Color, float Born, uint Sequence, Impact Style)> _hits = new();
+    private readonly List<(ulong Id, Vector2 Point, int Amount, int Left, Color Color, float Born, uint Sequence, Impact Style, bool Critical, bool Periodic)> _hits = new();
+    private readonly List<(EnemyBase Enemy, float Until)> _bars = new();
+    private readonly List<(string Kind, float Amount, float Born)> _hull = new();
+    private GameSettings _settings;
+    private CombatDroneEnemy _boss;
     private float _time;
     private readonly List<(string Id, bool Ultimate, string Text, Color Color, float Until)> _captions = new();
     private static readonly Color Ink = new("13101f"), Hot = new("fff9ce");
@@ -25,6 +29,9 @@ public partial class CombatFeedback : Node2D
         _camera = camera;
         camera.GetParent().AddChild(new MeshInstance3D { Name = "AttackGeometry", Mesh = _effects });
         _player = player;
+        _settings = GetNode<GameState>("/root/GameState").Settings;
+        _boss = player.GetParentOrNull<World>()?.ActiveLevel.Boss;
+        player.HullFeedback += Hull;
         _contact = player.GetNode<Marker2D>("BoardContact");
         player.AttackShown += OnCast;
         player.DamageDealt += OnDamage;
@@ -35,6 +42,7 @@ public partial class CombatFeedback : Node2D
         if (_player == null) return;
         _player.AttackShown -= OnCast;
         _player.DamageDealt -= OnDamage;
+        _player.HullFeedback -= Hull;
     }
 
     private static Color Tint(MineralType? mineral) => mineral switch
@@ -66,8 +74,22 @@ public partial class CombatFeedback : Node2D
         _shots.Add((cue, _time));
     }
 
-    private void OnDamage(EnemyBase enemy, Vector2 point, int amount, int left, int max, MineralType? mineral)
+    private void Hull(float amount, string kind)
     {
+        if (kind == "hit") _settings.Rumble();
+        for (int i = _hull.Count-1; i >= 0; i--)
+            if (_hull[i].Kind == kind)
+            {
+                if (_time - _hull[i].Born < .25f) amount += _hull[i].Amount;
+                _hull.RemoveAt(i);
+            }
+        _hull.Add((kind,amount,_time));
+    }
+
+    private void OnDamage(EnemyBase enemy, Vector2 point, int amount, int left, int max, MineralType? mineral, bool critical, bool periodic)
+    {
+        _bars.RemoveAll(b => b.Enemy == enemy);
+        if (left > 0 && enemy != _boss) _bars.Add((enemy,_time + 2.4f));
         ulong id = enemy.GetInstanceId();
         Color color = Tint(mineral);
         for (int i = _hits.Count - 1; i >= 0; i--)
@@ -77,17 +99,23 @@ public partial class CombatFeedback : Node2D
             if (hit.Sequence == _player.TrickStartSequence && _time - hit.Born < .32f && (hit.Color == color || mineral == null))
             {
                 amount += hit.Amount;
+                critical |= hit.Critical;
+                periodic &= hit.Periodic;
                 if (mineral == null) color = hit.Color;
             }
             _hits.RemoveAt(i);
         }
-        _hits.Add((id, point, amount, left, max, color, _time, _player.TrickStartSequence, ImpactFor(enemy)));
+        _hits.Add((id, point, amount, left, color, _time, _player.TrickStartSequence, ImpactFor(enemy), critical, periodic));
     }
 
     public override void _Process(double delta)
     {
         if (!_player.CanProcess()) return;
         _time += (float)delta;
+        for (int i = _bars.Count-1; i >= 0; i--)
+            if (_bars[i].Until <= _time || !IsInstanceValid(_bars[i].Enemy)) _bars.RemoveAt(i);
+        for (int i = _hull.Count-1; i >= 0; i--)
+            if (_time - _hull[i].Born > .8f) _hull.RemoveAt(i);
         for (int i = _captions.Count - 1; i >= 0; i--)
             if (_captions[i].Until <= _time) _captions.RemoveAt(i);
         for (int i = _shots.Count - 1; i >= 0; i--)
@@ -177,20 +205,26 @@ public partial class CombatFeedback : Node2D
     public override void _Draw()
     {
         if (!IsInstanceValid(_camera)) return;
+        DrawHealth();
+        if (_settings.Numbers)
+        foreach (var (kind, amount, born) in _hull)
+        {
+            int line = kind == "block" ? 0 : kind == "hit" ? 1 : 2;
+            Color color = line == 0 ? Ion : line == 1 ? Colors.Salmon : Colors.LightGreen;
+            string prefix = line == 0 ? "BLOCK " : line == 1 ? "−" : "+";
+            Text($"{prefix}{amount:0.#}", Project(_player.RiderCenter) + new Vector2(-58,-55 + 16*line - 22*(_time-born)),
+                14, Fade(color, (.8f - (_time-born))*5));
+        }
+        if (_settings.Numbers)
         foreach (var hit in _hits)
         {
             float age = _time - hit.Born;
             Vector2 point = Project(hit.Point);
             float alpha = Mathf.Min(1, (.64f - age) * 6);
-            if (hit.Left > 0)
-            {
-                var bar = (point + new Vector2(-14, -27)).Round();
-                DrawRect(new Rect2(bar, 28, 5), Fade(Ink, alpha));
-                DrawRect(new Rect2(bar + Vector2.One, 26f * hit.Left / hit.Max, 3), Fade(hit.Color, alpha));
-            }
             var pos = point + new Vector2(5, -30 - 24 * age);
             pos.Y = Mathf.Max(16, pos.Y);
-            Text($"−{hit.Amount}", pos, age < .1f ? 17 : 14, Fade(hit.Color.Lerp(Colors.White, .4f), alpha));
+            Text($"−{hit.Amount}" + (hit.Critical ? "!" : ""), pos, hit.Critical ? 20 : hit.Periodic ? 11 : age < .1f ? 17 : 14,
+                Fade(hit.Critical ? Gold : hit.Periodic ? hit.Color : Colors.White, alpha));
         }
         for (int i = 0; i < _captions.Count; i++)
         {

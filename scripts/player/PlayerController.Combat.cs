@@ -17,7 +17,8 @@ public partial class PlayerController
     public float StrikeRadius => IsFlipping ? 36 + 18 * Power(ArcWidth) + 7 * Power(PrecisionArc)
         : IsGrinding ? 25 : OverclockActive ? 27 : 0;
     public event System.Action<Vector2, float, Color> CombatPulse;
-    public event System.Action<EnemyBase, Vector2, int, int, int, MineralType?> DamageDealt;
+    public event System.Action<EnemyBase, Vector2, int, int, int, MineralType?, bool, bool> DamageDealt;
+    internal event System.Action<float, string> HullFeedback;
 
     private void UpdateStrikes()
     {
@@ -75,7 +76,7 @@ public partial class PlayerController
     {
         var before = enemy.CurrentHealth;
         if (before <= 0 || enemy.IsQueuedForDeletion()) return false;
-        amount = ScaleHit(enemy, amount, elementalBonus ?? Stats.ElementBonus(mineral), periodic);
+        amount = ScaleHit(enemy, amount, elementalBonus ?? Stats.ElementBonus(mineral), periodic, out bool critical);
         enemy.DamageRemainder += amount * _attackScale;
         int whole = Mathf.FloorToInt(enemy.DamageRemainder + .00001f);
         enemy.DamageRemainder -= whole;
@@ -84,7 +85,13 @@ public partial class PlayerController
         if (enemy.CurrentHealth >= before) return false;
         ChargeUltimate(0.05f * (before - enemy.CurrentHealth) / _attackScale);
         int dealt = before - enemy.CurrentHealth;
-        DamageDealt?.Invoke(enemy, AimPoint(enemy), dealt, enemy.CurrentHealth, enemy.MaxHealth, mineral);
+        if (Diagnostics is { } telemetry)
+        {
+            string ability = telemetry.Attack ?? (periodic ? "periodic" : "other");
+            var hits = telemetry.Stats.Damage;
+            hits[ability] = hits.GetValueOrDefault(ability) + dealt;
+        }
+        DamageDealt?.Invoke(enemy, AimPoint(enemy), dealt, enemy.CurrentHealth, enemy.MaxHealth, mineral, critical, periodic);
         float leech = Mathf.Min(_leechBudget, dealt * Buff("leech"));
         _leechBudget -= leech;
         Repair(dealt * ((periodic ? 0 : Stats["life_leech"]) + Consume("siphon")) + leech);
@@ -130,7 +137,9 @@ public partial class PlayerController
     private void Repair(float amount)
     {
         if (amount <= 0 || _life >= _capacity || IsDead) return;
+        float before = _life;
         _life = Mathf.Min(_capacity, _life + amount * (1 + Stats["healing_received"]));
+        HullFeedback?.Invoke(_life - before, "repair");
     }
 
     private bool MobNearby(float radius)
@@ -174,6 +183,8 @@ public partial class PlayerController
 
     private void BeginOllie()
     {
+        if (Diagnostics != null) Diagnostics.Stats.Jumps++;
+        _sounds.Play(GameAudio.Cue.Jump);
         _olliePending = true;
         _evade = Mathf.Max(_evade, 0.24f * Power(EvasiveLift));
         ControlFor(0.45f * Power(AirCorrectionWindow));

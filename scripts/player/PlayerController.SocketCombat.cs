@@ -45,7 +45,7 @@ public partial class PlayerController
         return result.Count == 0;
     }
 
-    private float ScaleHit(EnemyBase e, float damage, float elementalBonus, bool periodic)
+    private float ScaleHit(EnemyBase e, float damage, float elementalBonus, bool periodic, out bool critical)
     {
         float bonus = Stats["all_damage"] + elementalBonus;
         if (periodic) bonus += Stats["damage_over_time"];
@@ -58,7 +58,8 @@ public partial class PlayerController
         if (Shielded) bonus += Stats["shielded_damage"];
         if (e.Marked > 0) bonus += Stats["marked_damage"];
         if (e.Curse > 0) bonus += e.CurseStrength;
-        if (Stats["critical_chance"] > 0 && GD.Randf() < Stats["critical_chance"])
+        critical = Stats["critical_chance"] > 0 && GD.Randf() < Stats["critical_chance"];
+        if (critical)
             damage *= 1.5f + Stats["critical_damage"];
         float extra = e.Judgment * (1 + Stats.DamageBonus(MineralType.Lumen));
         e.Judgment = 0;
@@ -102,6 +103,15 @@ public partial class PlayerController
     }
 
     private void Attack(SubmoduleActive a, float p, bool held)
+    {
+        if (Diagnostics == null) { ResolveAttack(a, p, held); return; }
+        string? previous = Diagnostics.Attack;
+        Diagnostics.Attack = a.Id;
+        try { ResolveAttack(a, p, held); }
+        finally { Diagnostics.Attack = previous; }
+    }
+
+    private void ResolveAttack(SubmoduleActive a, float p, bool held)
     {
         var mineral = a.Mineral;
         float damage = p * (held && a.Mode == DuringMode.Pulse ? 1.6f : 2);

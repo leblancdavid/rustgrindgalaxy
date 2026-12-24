@@ -1,8 +1,24 @@
-# Gameplay integration review
+# 3D development roadmap
 
-**Status update:** This document records the original planning review. The gameplay milestone now includes all 72 trick properties, persistent randomized gear, terminal comparisons, scrap drops, combo charging, Combat Drone and BombBot. See the [playtest guide](GAMEPLAY_REVIEW.md) for current behavior. The elevated pickup line and wider progression proposals below remain future work.
+The [3D campaign](../README.md) is the sole development target. Use this checklist to decide what to verify when a system changes.
 
-**Recommended next playable change: give the rider a choice between two grind modules, then put a reward on a rail that makes the choice matter.** A player should be able to try the same section twice and explain how their equipment changed the ride.
+| Implemented | Remaining checks |
+| --- | --- |
+| Title, pause, three slots, shared settings and scalable menus | Verify save replacement, restart, rebinding and readability at smaller window sizes. |
+| Rideable ship, five stations, probes, industry, upgrades, guardians and prestige | Compare new campaigns with migrated saves. Check spending and unlock timing against [simulation results](SIMULATION.md). |
+| Ten biomes, trails, descents, crossings, moving passages, events and collapsing lines | Ride generated combinations by hand. Check alternate paths, respawn safety and objective reachability. |
+| Articulated rider, energy board, layered scenery, weather and seeded lighting | Check silhouettes, warnings and rail wear at speed in each [environment](ENVIRONMENT_INVENTORY.md). |
+| Trick combat, socketed equipment, workshop, enemy variants and cargo recovery | Check repeated tricks, concurrent Ultimate effects and cargo settlement with the [playtest guide](GAMEPLAY_REVIEW.md). |
+
+The first extraction has contextual lessons. The ship inventory now offers Practice, temporary gear trials, protected sales and five presets. All sectors have guardian health and phase feedback, a themed gantry, ship trophies and a synthesized score. See [soundtrack notes](MUSIC_PLAN.md) for the mix and reference tracks.
+
+The [campaign story](CAMPAIGN_LOOP.md#story-progression) keeps 126 required clears and adds a skippable prologue, six chapters and a transmission archive. Inventory offers a two-player local ghost race. Compare the campaign log’s active riding clock with total session time when evaluating pacing.
+
+The automated [sector check](GAMEPLAY_REVIEW.md#verification-and-remaining-playtests) exercises the 21 Rust Belt contract transitions and six guardian arenas. The next review should distinguish this coverage from a full unaided playthrough. Check first-time equipment choices, the timing of the Keeper's press, controller navigation on hardware and sustained audio comfort.
+
+## Archived integration review
+
+Everything below records earlier recommendations and assumptions. Current behavior and priorities are described above.
 
 This review compares the current mission code and [playtest guide](GAMEPLAY_REVIEW.md) with the [game plan](GAME_PLAN.md), [slice milestones](VERTICAL_SLICE.md), [discovery](LEVEL_DISCOVERY_PLAN.md), [modules](MODULE_SYSTEM.md), [properties](MODULE_PROPERTY_POOLS.md), [progression](PROGRESSION_SYSTEM.md), [ship](SHIP_SYSTEM.md) and the local Reqwizit feature records. It groups related requirements by player experience. Some records describe different revisions of the same rule. Recommendations below are proposals.
 

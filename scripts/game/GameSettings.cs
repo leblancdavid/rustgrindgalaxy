@@ -27,12 +27,48 @@ public sealed class GameSettings
         Key.Capslock => "Caps", Key.Scrolllock => "ScrLk", Key.Numlock => "NumLk",
         Key.Print => "PrtSc", _ => OS.GetKeycodeString(key)
     };
-    public string NameOf(int index) => KeyName(Keys[index]);
+    public static JoyButton[] PadDefaults() => new[] { JoyButton.DpadLeft, JoyButton.DpadRight, JoyButton.A,
+        JoyButton.LeftShoulder, JoyButton.X, JoyButton.Y, JoyButton.RightShoulder, JoyButton.DpadUp,
+        JoyButton.LeftStick, JoyButton.DpadDown, JoyButton.Back, JoyButton.RightStick };
+    public JoyButton[] Buttons { get; private set; } = PadDefaults();
+    public int Pad { get; private set; } = -1;
+    private bool _sony;
+    public string ButtonName(JoyButton b) => b switch
+    {
+        JoyButton.A => _sony ? "×" : "A", JoyButton.X => _sony ? "□" : "X", JoyButton.Y => _sony ? "△" : "Y",
+        JoyButton.LeftShoulder => _sony ? "L1" : "LB", JoyButton.RightShoulder => _sony ? "R1" : "RB",
+        JoyButton.LeftStick => "L3", JoyButton.RightStick => "R3", JoyButton.Back => _sony ? "Share" : "View",
+        JoyButton.DpadLeft => "←", JoyButton.DpadRight => "→", JoyButton.DpadUp => "↑", JoyButton.DpadDown => "↓",
+        _ => b.ToString()
+    };
+    public string NameOf(int index) => Pad < 0 ? KeyName(Keys[index]) : ButtonName(Buttons[index]);
+    public void Device(InputEvent e)
+    {
+        int pad = e switch
+        {
+            InputEventJoypadButton { Pressed:true } or InputEventJoypadMotion { AxisValue: > .45f or < -.45f } => e.Device,
+            InputEventKey { Pressed:true } or InputEventMouseButton { Pressed:true } => -1,
+            _ => Pad
+        };
+        if (pad == Pad) return;
+        Pad = pad;
+        var name = pad < 0 ? "" : Input.GetJoyName(pad).ToLowerInvariant();
+        _sony = name.Contains("sony") || name.Contains("playstation") || name.Contains("dual");
+        for (int i=2;i<=8;i++) EquipmentArt.Keys[i-2] = NameOf(i);
+    }
+    public void Rumble()
+    {
+        if (Vibration && Pad >= 0) Input.StartJoyVibration(Pad,.28f,.42f,.12f);
+    }
     public static string LeftAction { get; private set; } = "ui_left";
+    public static bool UsingPad { get; set; }
     public static string RightAction { get; private set; } = "ui_right";
     public static readonly int[] Scales = { 50, 67, 75, 85, 100 };
     public int Mode, Resolution = 1, Limit, Samples = 2, Volume = 100, RenderScale = 4;
     public bool Vsync = true;
+    public bool Numbers = true, ReducedFlash, ReducedMotion, Vibration = true, Hints = true, Contrast;
+    public static readonly string[] Buses = { "Music","SFX","Ambience","UI" };
+    public int[] Mix { get; } = { 65,100,60,90 };
 
     public void Initialize(Window window)
     {
@@ -48,20 +84,33 @@ public sealed class GameSettings
             RenderScale = Read("scale",4,Scales.Length-1);
             Volume = Read("volume",100,100);
             Vsync = Read("vsync",1,1) == 1;
+            Numbers = Read("numbers",1,1) == 1;
+            ReducedFlash = Read("flash",0,1) == 1;
+            ReducedMotion = Read("motion",0,1) == 1;
+            Vibration = Read("vibration",1,1) == 1;
+            Contrast = Read("contrast",0,1) == 1;
+            Hints = Read("hints",1,1) == 1;
+            for (int i=0;i<Mix.Length;i++) Mix[i] = Read(Buses[i],Mix[i],100);
+            for (int i=0;i<Buttons.Length;i++)
+                Buttons[i] = (JoyButton)_file.GetValue("pad",Controls[i].Action,(int)Buttons[i]).AsInt32();
+            if (!Buttons.Order().SequenceEqual(PadDefaults().Order())) Buttons = PadDefaults();
             for (int i = 0; i < Keys.Length; i++)
                 Keys[i] = (Key)_file.GetValue("keys",Controls[i].Action,(long)Keys[i]).AsInt64();
             if (Keys.Distinct().Count() != Keys.Length || Keys.Any(k => !Allowed(k))) Keys = Defaults();
             ApplyDisplay();
         }
+        ApplyMix();
         Bind();
+        InputMap.ActionAddEvent("ui_cancel",new InputEventJoypadButton { ButtonIndex = JoyButton.Start });
     }
 
     public static bool Allowed(Key key) => key is not (Key.None or Key.Unknown or Key.Escape or Key.Tab or Key.Enter or Key.KpEnter)
         && KeyName(key).Length is > 0 and <= 7;
 
-    public bool Bind(Key[]? keys = null)
+    public bool Bind(Key[]? keys = null, JoyButton[]? pad = null)
     {
         if (keys != null) Keys = keys;
+        if (pad != null) Buttons = pad;
         LeftAction = Keys[0] == Key.Left ? "ui_left" : "ride_left";
         RightAction = Keys[1] == Key.Right ? "ui_right" : "ride_right";
         for (int i = 0; i < Keys.Length; i++)
@@ -70,10 +119,37 @@ public sealed class GameSettings
             if (!InputMap.HasAction(action)) InputMap.AddAction(action);
             InputMap.ActionEraseEvents(action);
             InputMap.ActionAddEvent(action,new InputEventKey { Keycode = Keys[i] });
+            InputMap.ActionAddEvent(action,new InputEventJoypadButton { ButtonIndex = Buttons[i] });
+            if (i < 2) InputMap.ActionAddEvent(action,new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = i == 0 ? -1 : 1 });
+            _file.SetValue("pad",action,(int)Buttons[i]);
             _file.SetValue("keys",action,(long)Keys[i]);
             if (i is >= 2 and <= 8) EquipmentArt.Keys[i-2] = NameOf(i);
         }
-        return keys == null || _file.Save(Path) == Error.Ok;
+        return keys == null && pad == null || _file.Save(Path) == Error.Ok;
+    }
+
+    private void ApplyMix()
+    {
+        for (int i=0;i<Mix.Length;i++)
+        {
+            int bus = AudioServer.GetBusIndex(Buses[i]);
+            if (bus < 0) continue;
+            AudioServer.SetBusMute(bus,Mix[i] == 0);
+            AudioServer.SetBusVolumeDb(bus,Mathf.LinearToDb(Math.Max(1,Mix[i])/100f));
+        }
+    }
+
+    public bool SaveComfort()
+    {
+        for (int i=0;i<Mix.Length;i++) _file.SetValue("settings",Buses[i],Mix[i]);
+        _file.SetValue("settings","numbers",Numbers ? 1 : 0);
+        _file.SetValue("settings","motion",ReducedMotion ? 1 : 0);
+        _file.SetValue("settings","flash",ReducedFlash ? 1 : 0);
+        _file.SetValue("settings","vibration",Vibration ? 1 : 0);
+        _file.SetValue("settings","contrast",Contrast ? 1 : 0);
+        _file.SetValue("settings","hints",Hints ? 1 : 0);
+        ApplyMix();
+        return _file.Save(Path) == Error.Ok;
     }
 
     public bool SaveDisplay()

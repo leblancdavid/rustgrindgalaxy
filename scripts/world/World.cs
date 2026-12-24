@@ -34,10 +34,16 @@ public partial class World : Node2D
     public float Remaining { get; private set; }
     public bool TimedOut { get; private set; }
     public RideEvents Events { get; private set; } = null!;
-    public string EventStatus() => Events.Status;
+    private float _practiceTime;
+    private int _practiceDamage;
+    private Node2D _movingTarget;
+    public string EventStatus() => _mission.Race != null ? "Ghost race   ·   Fastest time to the green gate wins" : _mission.Practice ?
+        $"Practice   ·   {(GameSettings.UsingPad ? "Start" : "Esc")} to return   ·   No rewards" : Events.Status;
     public int SegmentIndex => Mathf.Clamp((int)(Player.Position.X / MissionRoute.Width), 0, _mission.Route.Segments.Count-1);
     public string Objective()
     {
+        if (_mission.Race != null) return $"P{_mission.Race.Turn}   ·   {RaceTime(_raceTick)}";
+        if (_mission.Practice) return $"{_practiceDamage} damage   ·   {_practiceDamage / Mathf.Max(.1f,_practiceTime):0.0} DPS";
         if (TimedOut) return "Time expired";
         var goal = _mission.Goal;
         string clock = MissionRoute.Timed(goal) ? $"  {TimeSpanText(Remaining)}" : "";
@@ -60,11 +66,18 @@ public partial class World : Node2D
     }
 
     private Vector2 _respawnPosition;
+    private RideDiagnostics? _diagnostics;
+    public override void _ExitTree()
+    {
+        _diagnostics?.Finish("left");
+        _gameState?.Sounds.StopScore();
+    }
 
     public override void _Ready()
     {
         _gameState = GetNode<GameState>("/root/GameState");
         _mission = _gameState.ActiveMission ?? MissionRunData.CreateFallback();
+        _gameState.Sounds.StartScore(_mission.Sector,false);
         Player = GetNode<PlayerController>("Player");
         HudLayer = GetNode<Hud>("Hud");
         ActiveLevel = GD.Load<PackedScene>(IndustrialLevelScenePath).Instantiate<TileLevelIndustrial>();
@@ -73,14 +86,26 @@ public partial class World : Node2D
         _respawnPosition = Player.GlobalPosition;
 
         Player.ConfigureRider(_gameState.Loadout(), _gameState.Data, Mathf.Max(1, _mission.Power));
-        Player.LandedTricks += count => HudLayer.Notify($"Clean landing   ×{count}", 0.8f);
+        Player.LandedTricks += count =>
+        {
+            if (Player.LastLandingPerfect) _mission.PerfectCount++;
+            _mission.LongestCombo = Mathf.Max(_mission.LongestCombo,count);
+            HudLayer.Notify(Player.LastLandingPerfect ? $"Perfect landing   ×{count}" : $"Clean landing   ×{count}", .8f);
+        };
         Player.GravityScale = _mission.GravityScale;
         MissionMaterialTarget = _mission.MaterialTarget;
         Remaining = MissionRoute.TimeLimit(_mission.Goal,_mission.DifficultyTier);
         ApplyMissionModifiers();
         _mission.MaterialTarget = MissionMaterialTarget;
         ActiveLevel.ApplyMission(_mission);
+        if (_mission.Practice)
+        {
+            Player.GodMode = true;
+            if (_mission.Race == null) _movingTarget = ActiveLevel.GetNode<Node2D>("SpawnedActors/MovingTarget");
+            Player.DamageDealt += (_,_,amount,_,_,_,_,_) => _practiceDamage += amount;
+        }
         Events = new RideEvents(this,_mission);
+        if (_mission.Opening) HudLayer.StartTutorial(_gameState.Settings);
 
         foreach (var mineral in System.Enum.GetValues<MineralType>())
         {
@@ -92,12 +117,22 @@ public partial class World : Node2D
         var view = new MissionView3D();
         AddChild(view);
         view.Initialize(this, _mission);
+        if (_mission.Race != null) PrepareRace(_mission.Race);
+        if (!_mission.Practice) _diagnostics = RideDiagnostics.Start(this, _gameState, _mission);
     }
 
     private bool _inventoryOpen, _closedInventory;
 
     public override void _Input(InputEvent e)
     {
+        if (_mission.Race != null) { RaceInput(e); return; }
+        if (_diagnostics != null && !_inventoryOpen && e is InputEventKey { Keycode: Key.F3, Pressed: true, Echo: false }
+            && !_gameState.Settings.Keys.Contains(Key.F3))
+        {
+            _diagnostics.Toggle();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (_inventoryOpen || Player.IsDead || _missionComplete || TimedOut ||
             !(e.IsActionPressed("inventory") || e.IsActionPressed("stats"))) return;
         GetViewport().SetInputAsHandled();
@@ -115,7 +150,27 @@ public partial class World : Node2D
 
     public override void _Process(double delta)
     {
-        if (_inventoryOpen || _closedInventory) { _closedInventory = false; return; }
+        if (_mission.Race != null && !_racing) return;
+        if (_inventoryOpen || _closedInventory)
+        {
+            _diagnostics?.Menu(delta);
+            _closedInventory = false;
+            return;
+        }
+        if (!_missionComplete && !TimedOut)
+        {
+            _diagnostics?.Tick(delta);
+            if (!_mission.Practice) _mission.RideSeconds += delta;
+        }
+        _gameState.Sounds.RideSound(Player,IsInstanceValid(ActiveLevel.Boss) && ActiveLevel.Boss.Engaged,
+            _mission.Route.Segments[SegmentIndex].Zone,(float)delta);
+        if (_mission.Practice && _mission.Race == null)
+        {
+            if (_practiceDamage > 0) _practiceTime += (float)delta;
+            if (IsInstanceValid(_movingTarget))
+                _movingTarget.Position = new(660 + 95 * Mathf.Sin((float)Engine.GetPhysicsFrames() / 40),_movingTarget.Position.Y);
+            Player.RefillPracticeUltimate();
+        }
         HudLayer.UpdatePlayerState(Player);
         if (TimedOut)
         {
@@ -125,7 +180,8 @@ public partial class World : Node2D
 
         if (!Player.IsDead && !_missionComplete && Input.IsActionJustPressed("ui_cancel"))
         {
-            GameMenu.Pause(this);
+            if (_mission.Practice) LeavePractice();
+            else GameMenu.Pause(this);
             return;
         }
 
@@ -136,6 +192,7 @@ public partial class World : Node2D
             if (!Events.Locked && MissionRoute.Timed(_mission.Goal) && (Remaining -= (float)delta) <= 0)
             {
                 TimedOut = true;
+                _diagnostics?.Finish("timeout");
                 SetSimulationEnabled(false);
                 UpdateExtractionState();
                 return;
@@ -188,30 +245,43 @@ public partial class World : Node2D
 
     public void EnemyDefeated(EnemyBase enemy)
     {
+        if (_mission.Practice) return;
         if (_missionComplete || Player.IsDead || TimedOut || _gameState.ActiveMission == null) return;
         Defeated++;
         Events.Defeated(enemy);
-        if (enemy == ActiveLevel.Boss) _guardianDown = true;
+        if (enemy == ActiveLevel.Boss)
+        {
+            _guardianDown = true;
+            _mission.BossPerfect = _mission.Goal == MissionGoal.Boss && !Player.HullDamaged && !Player.GodMode;
+        }
         UpdateExtractionState();
         LootPickup.Spawn(ActiveLevel, enemy.GlobalPosition, Player, LootPickupType.Scrap, MineralType.Cinder,
             enemy.Tagged > 0 || GD.Randf() < Player.Stats["extra_scrap"] ? 2 : 1);
         Player.SpreadSpores(enemy);
         var reward = _gameState.DropEquipment(_mission.DifficultyTier);
-        if (reward.Length > 0) HudLayer.Notify(reward);
+        if (enemy is CombatDroneEnemy { IsWarden:true } warden)
+            HudLayer.Notify($"{Campaign.Guardians[warden.Sector]} defeated   ·   Extract to claim rewards",3);
+        else if (reward.Length > 0) HudLayer.Notify(reward);
     }
 
     public void CollectMineral(MineralType mineral, int amount)
     {
+        if (_mission.Practice) return;
         if (_missionComplete || Player.IsDead) return;
         CollectedMinerals[mineral] = CollectedMinerals.GetValueOrDefault(mineral) + amount;
         _mineralsFound += amount;
+        if (_diagnostics != null) _diagnostics.Stats.MineralsFound += amount;
+        _gameState.Sounds.Play(GameAudio.Cue.Loot);
         UpdateExtractionState();
     }
 
     public void CollectScrap(int amount)
     {
+        if (_mission.Practice) return;
         if (_missionComplete || Player.IsDead) return;
         ScrapCollected += amount;
+        if (_diagnostics != null) _diagnostics.Stats.ScrapFound += amount;
+        _gameState.Sounds.Play(GameAudio.Cue.Loot);
     }
 
     public int GetTotalCollectedMinerals()
@@ -229,16 +299,36 @@ public partial class World : Node2D
         return collected.Count > 0 ? string.Join(" ", collected) : "None";
     }
 
+    internal void TryPracticeKit(PlayerLoadout kit)
+    {
+        if (!_mission.Practice || !_inventoryOpen) return;
+        Player.ResetTransientState();
+        Player.SetLoadout(kit);
+        Player.Position = _respawnPosition;
+        Player.Velocity = Vector2.Zero;
+        _practiceTime = _practiceDamage = 0;
+    }
+
+    private void LeavePractice()
+    {
+        _gameState.EndPractice();
+        GetTree().ChangeSceneToFile("res://scenes/game/MissionTerminal.tscn");
+    }
+
     public void TryCompleteMission()
     {
+        if (_mission.Race != null) return; // Races use the same finish plane at any jump height.
+        if (_mission.Practice) { LeavePractice(); return; }
         if (_missionComplete || Player.IsDead || CanExtract() == false)
         {
             return;
         }
 
         _missionComplete = true;
+        _gameState.Sounds.Play(GameAudio.Cue.Extract);
         _mission.Undamaged = !Player.HullDamaged && !Player.GodMode;
         _gameState.CompleteActiveMission(CollectedMinerals, ScrapCollected);
+        _diagnostics?.Finish("extracted");
         Callable.From(() => SetSimulationEnabled(false)).CallDeferred();
     }
 
@@ -303,6 +393,7 @@ public partial class World : Node2D
 
     private void RespawnAtBeacon()
     {
+        _diagnostics?.Respawn(Player.IsDead);
         if (!Player.IsDead)
         {
             Player.ResetTransientState();
@@ -333,5 +424,6 @@ public partial class World : Node2D
     public void SetRespawnPoint(Vector2 position)
     {
         _respawnPosition = position;
+        if (_diagnostics != null) _diagnostics.Stats.Checkpoint = (int)(position.X / MissionRoute.Width) + 1;
     }
 }

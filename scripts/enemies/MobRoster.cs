@@ -8,14 +8,95 @@ public enum MobAttack
 public enum MobBody
 {
     Tread, Sentry, Wing, Bloom, Beast, Moth, Ray, Bell, Idol,
-    Cannon, Rotor, Fungus, Crab, Serpent, Beetle, Crystal, Mask
+    Cannon, Rotor, Fungus, Crab, Serpent, Beetle, Crystal, Mask, SiegeWalker, Carrier
 }
 
+public enum MobRole { Standard, Heavy, Runner, Swarm, PackRunner }
+
 public record MobSpecies(string Name, MobBody Body, string Shell, MobAttack Attack,
-    float Range, float Windup, float Recovery, float Speed);
+    float Range, float Windup, float Recovery, float Speed, MobRole Role = MobRole.Standard)
+{
+    public float Size => Role switch { MobRole.Heavy => 1.6f, MobRole.Runner => .78f, MobRole.Swarm or MobRole.PackRunner => .6f, _ => 1 };
+    public float MoveSpeed => Role switch { MobRole.Heavy => 42, MobRole.Runner => 185, MobRole.Swarm => 105, MobRole.PackRunner => 135, _ => 85 };
+}
 
 public static class MobRoster
 {
+    public static readonly MobSpecies SiegeWalker = new("Siege Walker", MobBody.SiegeWalker, "da6939",
+        MobAttack.Mortar, 310, .74f, 2.35f, 225, MobRole.Heavy);
+    public static readonly MobSpecies Carrier = new("Storm Carrier", MobBody.Carrier, "728ec9",
+        MobAttack.Rain, 180, .72f, 2.4f, 175, MobRole.Heavy);
+
+    private static MobSpecies PackRunner(string name, MobBody body, string color) =>
+        new(name, body, color, MobAttack.Pounce, 135, .34f, 1.55f, 215, MobRole.PackRunner);
+
+    public static readonly Dictionary<Biome, MobSpecies> GroundPacks = new()
+    {
+        [Biome.Industrial] = PackRunner("Bolt Mite", MobBody.Tread, "ffad32"),
+        [Biome.Station] = PackRunner("Cable Louse", MobBody.Beetle, "d895ff"),
+        [Biome.Jungle] = PackRunner("Leaf Cutter", MobBody.Crab, "83ef58"),
+        [Biome.Hills] = PackRunner("Briar Kit", MobBody.Beast, "f4df68"),
+        [Biome.Desert] = PackRunner("Dust Tick", MobBody.Beetle, "edaa50"),
+        [Biome.Mountain] = PackRunner("Snow Pup", MobBody.Beast, "8de1ff"),
+        [Biome.Underwater] = PackRunner("Reef Nipper", MobBody.Crab, "ff7d91"),
+        [Biome.Caves] = PackRunner("Glow Grub", MobBody.Beetle, "d296ff"),
+        [Biome.Ruins] = PackRunner("Urn Spider", MobBody.Crab, "f1c86a"),
+        [Biome.City] = PackRunner("Curb Hopper", MobBody.Tread, "48efff")
+    };
+
+    private static MobSpecies Heavy(string name, MobBody body, string color, MobAttack attack) =>
+        new(name, body, color, attack, 152, .62f, 2.1f, attack == MobAttack.Pulse ? 114 : 175, MobRole.Heavy);
+
+    private static MobSpecies Runner(string name, MobBody body, string color, MobAttack attack) =>
+        new(name, body, color, attack, 205, .29f, 1.15f, 410, MobRole.Runner);
+
+    private static MobSpecies Swarm(string name, MobBody body, string color) =>
+        new(name, body, color, MobAttack.Dive, 185, .44f, 1.8f, 285, MobRole.Swarm);
+
+    public static readonly Dictionary<Biome, (MobSpecies Heavy, MobSpecies Runner, MobSpecies Swarm)> Reinforcements = new()
+    {
+        [Biome.Industrial] = (
+            Heavy("Foundry Plow", MobBody.Tread, "be5229", MobAttack.Ram),
+            Runner("Spark Rat", MobBody.Beast, "ffb435", MobAttack.Pounce),
+            Swarm("Weld Flea", MobBody.Rotor, "ffe158")),
+        [Biome.Station] = (
+            Heavy("Bulkhead Warden", MobBody.Tread, "985ccf", MobAttack.Pulse),
+            Runner("Breach Claw", MobBody.Crab, "ff638f", MobAttack.RushShot),
+            Swarm("Scan Bit", MobBody.Idol, "dc96ff")),
+        [Biome.Jungle] = (
+            Heavy("Canopy Ox", MobBody.Beast, "449c62", MobAttack.Stomp),
+            Runner("Thorn Scarab", MobBody.Beetle, "c1ec39", MobAttack.Ram),
+            Swarm("Nectar Gnat", MobBody.Moth, "ff8360")),
+        [Biome.Hills] = (
+            Heavy("Mossback", MobBody.Beetle, "7da347", MobAttack.Ram),
+            Runner("Burr Fox", MobBody.Beast, "f38455", MobAttack.RushShot),
+            Swarm("Clover Midge", MobBody.Moth, "e0ff74")),
+        [Biome.Desert] = (
+            Heavy("Mesa Crusher", MobBody.Crab, "c36939", MobAttack.Stomp),
+            Runner("Flint Jackal", MobBody.Beast, "ffce76", MobAttack.Pounce),
+            Swarm("Sand Needle", MobBody.Wing, "ff9554")),
+        [Biome.Mountain] = (
+            Heavy("Avalanche Ram", MobBody.Beast, "729ed1", MobAttack.Ram),
+            Runner("Ice Skipper", MobBody.Crab, "adfffa", MobAttack.Pounce),
+            Swarm("Sleet Sprite", MobBody.Crystal, "90e5ff")),
+        [Biome.Underwater] = (
+            Heavy("Trench King", MobBody.Crab, "467fb7", MobAttack.Pulse),
+            Runner("Jet Shrimp", MobBody.Crab, "ff946b", MobAttack.Ram),
+            Swarm("Flash Fry", MobBody.Ray, "74ffcc")),
+        [Biome.Caves] = (
+            Heavy("Geode Shell", MobBody.Beetle, "7c569d", MobAttack.Pulse),
+            Runner("Cinder Tick", MobBody.Beetle, "fc798b", MobAttack.Pounce),
+            Swarm("Gloom Pup", MobBody.Ray, "c797ff")),
+        [Biome.Ruins] = (
+            Heavy("Temple Scarab", MobBody.Beetle, "b78348", MobAttack.Stomp),
+            Runner("Gilt Hound", MobBody.Beast, "ffde71", MobAttack.Ram),
+            Swarm("Rune Chip", MobBody.Mask, "ffbc55")),
+        [Biome.City] = (
+            Heavy("Riot Crawler", MobBody.Tread, "4966c5", MobAttack.Pulse),
+            Runner("Lane Cutter", MobBody.Tread, "ff469b", MobAttack.RushShot),
+            Swarm("Traffic Bug", MobBody.Wing, "4ffaff"))
+    };
+
     public static readonly MobSpecies CommonGround = new("Scrap Springer", MobBody.Tread, "e96938", MobAttack.Pounce, 170, .38f, 1.4f, 235);
     public static readonly MobSpecies CommonAir = new("Relay Skiff", MobBody.Wing, "92a7c5", MobAttack.Fork, 290, .44f, 1.6f, 245);
     public static readonly MobSpecies CommonRunner = new("Salvage Hound", MobBody.Crab, "f27640", MobAttack.RushShot, 240, .4f, 1.55f, 285);

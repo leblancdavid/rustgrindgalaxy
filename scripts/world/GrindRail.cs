@@ -202,7 +202,7 @@ public partial class GrindRail : Node2D
         return localPoint.X >= minX && localPoint.X <= maxX && Mathf.Abs(localPoint.Y) <= allowedDistance;
     }
 
-    public bool TryGetSweepSnap(Vector2 fromPoint, Vector2 toPoint, out float progress, float snapScale = 1)
+    public bool TryGetSweepSnap(Vector2 fromPoint, Vector2 toPoint, out float progress, float snapScale = 1, float extra = 0)
     {
         if (IsCollapsed) { progress = 0; return false; }
         if (TryGetSnapProgress(toPoint, out progress))
@@ -219,8 +219,8 @@ public partial class GrindRail : Node2D
         var localTo = ToLocal(toPoint);
         var minX = -Width * 0.5f;
         var maxX = Width * 0.5f;
-        var minY = -SnapDistanceAbove * snapScale;
-        var maxY = SnapDistanceBelow * snapScale;
+        var minY = -SnapDistanceAbove * snapScale - extra;
+        var maxY = SnapDistanceBelow * snapScale + extra;
 
         if (TryClipSegmentToRect(localFrom, localTo, minX, maxX, minY, maxY, out var entryT) == false)
         {

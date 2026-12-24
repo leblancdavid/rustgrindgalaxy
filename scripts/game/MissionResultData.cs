@@ -4,6 +4,7 @@ using System.Linq;
 public sealed class MissionResultData
 {
     public string Progress { get; set; } = "";
+    public string Transmission { get; set; } = "";
     public IReadOnlyList<GearItem> Gear { get; set; } = System.Array.Empty<GearItem>();
     public IReadOnlyList<SubmoduleItem> Parts { get; set; } = System.Array.Empty<SubmoduleItem>();
     public bool Succeeded { get; set; }

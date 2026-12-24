@@ -1,0 +1,51 @@
+using Godot;
+
+public partial class CombatFeedback
+{
+    private void DrawHealth()
+    {
+        if (_settings.Contrast && _player.GetParent() is World world)
+        {
+            var tiles = world.ActiveLevel.TileGenerator.ActiveTiles;
+            for (int i = Mathf.Max(0,world.SegmentIndex-1); i <= Mathf.Min(tiles.Count-1,world.SegmentIndex+1); i++)
+                foreach (var node in tiles[i].GetChildren())
+                    if (node is GrindRail rail && !rail.IsCollapsed)
+                    {
+                        var start = Project(rail.StartPoint);
+                        var end = Project(rail.EndPoint);
+                        DrawLine(start,end,Ink,6);
+                        DrawLine(start,end,rail.IsWorn ? Colors.OrangeRed : Colors.Yellow,3);
+                    }
+        }
+        foreach (var (enemy, until) in _bars)
+        {
+            if (!IsInstanceValid(enemy) || enemy.CurrentHealth <= 0) continue;
+            float size = enemy is BiomeMob mob ? mob.Species.Size : 1;
+            float width = Mathf.Round(36 * size);
+            var at = Project(enemy.GlobalPosition) + new Vector2(-width / 2, enemy is RaiderEnemy ? -53 : -32 * size);
+            float alpha = Mathf.Min(1,(until-_time)*4);
+            DrawRect(new(at, new(width,6)),Fade(Ink,alpha));
+            DrawRect(new(at+Vector2.One,new((width-2)*enemy.CurrentHealth/enemy.MaxHealth,4)),Fade(Colors.Salmon,alpha));
+            string status = enemy.AcidTicks > 0 ? "ACID" : enemy.SlowRemaining > 0 ? "SLOW" :
+                enemy.Marked > 0 ? "MARK" : enemy.WeaknessRemaining > 0 ? "WEAK" : "";
+            if (status != "") Text(status,at-Vector2.Down*3,10,Fade(Hot,alpha));
+        }
+        if (!IsInstanceValid(_boss) || !_boss.Engaged || _boss.CurrentHealth <= 0) return;
+        var origin = new Vector2(GetViewportRect().Size.X/2-140,72);
+        string name = _boss.IsWarden ? Campaign.Guardians[_boss.Sector] : "Sentinel";
+        string phase = !_boss.IsWarden ? "" : _boss.IsCrown && _boss.CurrentHealth*3 < _boss.MaxHealth
+            ? "   III" : _boss.Enraged ? "   II" : "   I";
+        Text($"{name}{phase}    {_boss.CurrentHealth} / {_boss.MaxHealth}",origin-Vector2.Down*5,14,Hot);
+        DrawRect(new(origin,new(280,10)),Ink);
+        DrawRect(new(origin+Vector2.One,new(278f*_boss.CurrentHealth/_boss.MaxHealth,8)),_boss.Enraged ? Colors.Salmon : Gold);
+        if (_boss.IsWarden) DrawLine(origin+Vector2.Right*140,origin+new Vector2(140,10),Ink,2);
+        if (!_boss.PressWarning) return;
+        var p = _boss.PressPoint;
+        var extent = new Vector2(_boss.PressRadius,0);
+        var rect = new Rect2(Project(p-extent-Vector2.Down*42),Project(p+extent)-Project(p-extent-Vector2.Down*42));
+        DrawRect(rect,Fade(Colors.OrangeRed,.17f + .27f*_boss.PressProgress));
+        DrawRect(rect,Gold,false,2);
+        DrawLine(rect.Position,rect.Position+Vector2.Right*rect.Size.X*_boss.PressProgress,Colors.White,4);
+        Text("JUMP OR MOVE",rect.Position-Vector2.Down*7,13,Hot);
+    }
+}

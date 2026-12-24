@@ -2,8 +2,11 @@
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <EnableDynamicLoading>true</EnableDynamicLoading>
+    <Nullable>annotations</Nullable>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="tools/Simulation/**/*.cs" />
+    <Compile Remove="tools/LogicTests/**/*.cs" />
+    <Compile Remove="tools/*.cs" Condition="'$(Configuration)' == 'ExportRelease'" />
   </ItemGroup>
 </Project>

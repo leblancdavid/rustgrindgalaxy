@@ -1,5 +1,7 @@
 # Level Design References
 
+> **Archived 2D reference only.** Use [3D route generation](GAMEPLAY_REVIEW.md#route-generation-and-encounters) and [environment construction](ENVIRONMENT_INVENTORY.md) for new work. The following catalog and instructions describe the earlier sandbox.
+
 Quick reference for all level design work done so far. Use this when designing new tiles, tilesets, or levels.
 
 ---

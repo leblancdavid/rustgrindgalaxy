@@ -117,6 +117,14 @@ public partial class RouteFixtures : Node
         return false;
     }
 
+    public void FillBenchmarkInventory(GameState state)
+    {
+        if (!GameState.Smoke || state.ActiveMission == null) return;
+        var rng = new System.Random(731);
+        for (int i = 0; i < 500; i++)
+            state.Data.Inventory.Add(TrickModule.Drop(i % 2 == 0 ? ModuleType.Grab : ModuleType.Flip, 4, rng));
+    }
+
     public bool PreparePassages(GameState state)
     {
         if (!PrepareGallery(state)) return false;

@@ -8,6 +8,7 @@ func run():
 	await scene_changed
 	await frames(10)
 	var player = current_scene.get_node("Player")
+	var spawn_x = player.position.x
 	assert(fixtures.CheckDeck(current_scene))
 	var gaps = fixtures.Gaps(current_scene)
 	var tiles = current_scene.get_node("LevelRoot/TileLevelIndustrial/TileGenerator").get_children()
@@ -34,7 +35,11 @@ func run():
 				if player.position.y > tile.position.y+300: fell = true
 				if fell and player.position.x < tile.position.x+100: break
 			Input.action_release("ui_right")
-			assert(fell and player.position.x < tile.position.x+160 and player.position.x >= tile.position.x)
+			# The first crossing precedes beacon six. A miss returns to spawn.
+			assert(fell and abs(player.position.x-spawn_x) < 16)
+			player.ResetTransientState()
+			player.position = tile.position+Vector2(60,154)
+			player.velocity = Vector2.ZERO
 			await frames(24)
 			# Also check the alternate crossing from ground level without jumping.
 			var caught = false

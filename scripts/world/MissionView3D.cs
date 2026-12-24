@@ -8,6 +8,7 @@ public partial class MissionView3D : Node3D
     private const float RideViewSize = 400;
     private readonly Camera3D _camera = new() { Projection = Camera3D.ProjectionType.Orthogonal, Size = RideViewSize, Near = 1, Far = 2400 };
     private readonly Node3D _skyline = new();
+    private Node3D? _ghost;
     private readonly Node3D _fields = new();
     private readonly PlaceholderModels _models = new();
     private readonly Dictionary<Node2D, Node3D> _moving = new();
@@ -17,6 +18,7 @@ public partial class MissionView3D : Node3D
     private Node3D _gate = null!;
     private Node3D _balance = null!, _needle = null!;
     private Vector3 _focus;
+    private GameSettings _preferences;
     private float _takeoffY;
     private float _time;
     private readonly List<(MeshInstance3D Ring, float Radius, float Age)> _pulses = new();
@@ -116,6 +118,7 @@ public partial class MissionView3D : Node3D
     {
         _world = world;
         AddChild(_camera);
+        _preferences = GetNode<GameState>("/root/GameState").Settings;
         var attacks = new CombatFeedback { Name = "CombatFeedback", ProcessPriority = 110 };
         world.HudLayer.AddChild(attacks);
         world.HudLayer.MoveChild(attacks, 0);
@@ -127,6 +130,7 @@ public partial class MissionView3D : Node3D
         _camera.RotationDegrees = new Vector3(-13, 0, 0);
         AddChild(_skyline);
         _models.BuildSky(this, _skyline, mission);
+        if (mission.Power > 0 && !mission.Practice) BuildSectorRig(mission);
         AddChild(_fields);
         foreach (float x in new[] { RideEvents.Left, RideEvents.Right })
         {
@@ -136,6 +140,23 @@ public partial class MissionView3D : Node3D
         }
 
         _rider = new RiderModel(this,world.Player,_models);
+        if (mission.Race is { Turn:2 })
+        {
+            _ghost = new Node3D { Name = "Ghost", Visible = false };
+            AddChild(_ghost);
+            RiderModel.Preview(_ghost);
+            var hologram = new StandardMaterial3D { AlbedoColor = new("58ecff"),
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
+            foreach (MeshInstance3D mesh in _ghost.FindChildren("*","MeshInstance3D",true,false))
+            {
+                mesh.MaterialOverride = hologram;
+                mesh.Transparency = .66f;
+                mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            }
+            _ghost.GetNode<OmniLight3D>("EnergyBoard/BoardLight").Visible = false;
+            _ghost.AddChild(new Label3D { Text = "P1", PixelSize = .27f, Position = new(0,32,0),
+                Modulate = new Color("58ecff"), Billboard = BaseMaterial3D.BillboardModeEnum.Enabled });
+        }
         _gate = _models.Gate();
         _balance = _models.BalanceMeter(out _needle);
         AddChild(_balance);
@@ -221,6 +242,7 @@ public partial class MissionView3D : Node3D
     {
         _time += (float)delta;
         var player = _world.Player;
+        UpdateSectorRig(player.CanProcess());
         _fields.Visible = _world.Events.Locked;
         if (_fields.Visible) _fields.Position = Point(_world.Events.Origin);
         for (int i = _flares.Count - 1; i >= 0 && player.CanProcess(); i--)
@@ -255,14 +277,23 @@ public partial class MissionView3D : Node3D
         // Leave the floor in frame on jumps. The lower 76 pixels belong to the HUD.
         if (delta == 0 || player.IsOnFloor() || player.IsGrinding) _takeoffY = player.Position.Y;
         float rise = Mathf.Clamp(_takeoffY - player.Position.Y, 0, 120);
-        float lead = 55 + 30 * Mathf.Clamp(player.Velocity.X / 280f, -1, 1);
-        var target = Point(player.Position) + new Vector3(lead, 20 - .58f * rise, 0);
+        // Offset follow lag at speed and reveal the runout on downhill terrain.
+        float lead = 55 + Mathf.Clamp(player.Velocity.X * .32f, -160, 94);
+        float downhill = player.IsOnFloor() || player.IsGrinding
+            ? Mathf.Clamp(player.GetRealVelocity().Y * .18f, 0, 32) : 0;
+        if (_preferences.ReducedMotion) { lead = 55; downhill = 0; }
+        var target = Point(player.Position) + new Vector3(lead, 20 - .58f * rise - downhill, 0);
+        var boss = _world.ActiveLevel.Boss;
+        bool arena = IsInstanceValid(boss) && boss.Engaged;
+        if (arena && !_preferences.ReducedMotion)
+            target.X = player.Position.X + Mathf.Clamp((boss.Position.X-player.Position.X)*.4f,-115,115);
         if (_fields.Visible)
         {
             target.X = _fields.Position.X + 640;
             target.Y = _fields.Position.Y - 110 + rise*.32f;
         }
-        _camera.Size = Mathf.Lerp(_camera.Size,_fields.Visible ? RideViewSize + 14 : RideViewSize,1-Mathf.Exp(-7*(float)delta));
+        float zoom = arena && !_preferences.ReducedMotion ? 48 : _fields.Visible ? 14 : 0;
+        _camera.Size = Mathf.Lerp(_camera.Size,RideViewSize + zoom,1-Mathf.Exp(-7*(float)delta));
         _focus = _focus.DistanceTo(target) > 320 || delta == 0 ? target
             : _focus.Lerp(target, 1 - Mathf.Exp(-10 * (float)delta));
         _camera.Position = _focus + _camera.Basis.Z * 700;
@@ -270,6 +301,16 @@ public partial class MissionView3D : Node3D
         var tiles = _world.ActiveLevel.TileGenerator.ActiveTiles;
         int segment = _world.SegmentIndex;
         _rider.Update(player,_time);
+        if (_ghost != null)
+        {
+            var pose = _world.GhostPosition;
+            _ghost.Visible = pose.HasValue;
+            if (pose is {} sample)
+            {
+                _ghost.Position = new(sample.X,-sample.Y,-3);
+                _ghost.Rotation = new(0,0,-sample.Z);
+            }
+        }
         _models.UpdatePassages(_time);
         _models.UpdateLandscape(_focus, _rider.Position, _time, tiles[segment], tiles[Mathf.Max(0,segment-1)].Zone,
             (player.Position.X - tiles[segment].Position.X) / MissionRoute.Width);
@@ -341,7 +382,7 @@ public partial class MissionView3D : Node3D
                         var shell = model.GetChild<Node3D>(0);
                         float cycle = _time*6+mob.GetInstanceId()%29;
                         float squash = .13f*mob.Charge;
-                        shell.Scale = new(1+squash,1-squash,1);
+                        shell.Scale = new Vector3(1+squash,1-squash,1) * mob.Species.Size;
                         shell.Rotation = new(0,0,mob.Species.Body == MobBody.Rotor
                             ? _time*3 : .045f*Mathf.Sin(cycle)-.17f*mob.Charge);
                         shell.Position = new(-3*mob.Charge,.65f*Mathf.Sin(cycle)-squash*8,0);
@@ -364,8 +405,9 @@ public partial class MissionView3D : Node3D
                             }
                         }
                     }
-                    model.Basis = new Basis(Vector3.Up, -0.25f)
-                        * Basis.FromScale(new Vector3(facing, 1, 1) *
+                    float recoil = enemy.Recoil * .12f;
+                    model.Basis = new Basis(Vector3.Up, -0.25f + recoil)
+                        * Basis.FromScale(new Vector3(facing * (1 + recoil), 1 - recoil, 1) *
                             (enemy is CombatDroneEnemy { IsGuardian: true } ? enemy.Scale.Y : 1));
                     break;
                 case ExplosionEffect fx:

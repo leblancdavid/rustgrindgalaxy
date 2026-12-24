@@ -65,6 +65,8 @@ func run():
 		Input.action_release("ui_right")
 		print("Event ",tile.Event," scrap delta ",world.ScrapCollected-before)
 		assert(world.EventStatus() == "" and world.ScrapCollected > before)
+		if tile.Event == 1:
+			assert(world.ScrapCollected >= before + 5)
 	assert(checked == 2)
 	await finish("EVENT SMOKE PASSED")
 

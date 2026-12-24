@@ -123,6 +123,8 @@ func run():
 	await frames(36)
 	assert(current_scene.ScrapCollected >= 1)
 	for i in 6:
+		# This checks full-strength Frost Nova; SocketSmoke covers rapid repeats.
+		if i > 0: await frames(130)
 		Input.action_press("ride_jump")
 		await frames(31)
 		Input.action_release("ride_jump")
@@ -156,7 +158,7 @@ func run():
 		assert(player.is_on_floor())
 		await frames(3)
 		if i == 0:
-			assert(is_equal_approx(player.UltimateCharge, 0.55))
+			assert(player.LastLandingPerfect and is_equal_approx(player.UltimateCharge, 0.60))
 		if i == 1:
 			await capture("charging")
 		if player.UltimateCharge == 1.0:

@@ -5,6 +5,10 @@ public partial class ModuleBar : Control
     private PlayerLoadout _loadout;
     private int _hp = -1, _maxHp, _active;
     private float _charge;
+    private int _repeatSlot = -1;
+    private float _nextPower = 1;
+    private bool _pad;
+    private string RepeatLabel => _nextPower < .01f ? "Next <1%" : $"Next {_nextPower:0.#%}";
     private static readonly Color Ink = new("090e18"), Gold = new("ffc364");
 
     public void UpdateState(PlayerController player)
@@ -20,7 +24,10 @@ public partial class ModuleBar : Control
         int active = (player.JumpCharge > 0 ? 1 : 0) | (player.IsGrinding ? 2 : 0)
             | (player.ActiveTrickKey > 0 ? 1 << (player.ActiveTrickKey + 1) : 0)
             | (player.OverclockActive ? 64 : 0);
-        if (_loadout == player.Loadout && _charge == charge && _active == active) return;
+        if (_pad == GameSettings.UsingPad && _loadout == player.Loadout && _charge == charge && _active == active &&
+            _repeatSlot == player.RepeatSlot && _nextPower == player.NextRepeatPower) return;
+        _pad = GameSettings.UsingPad;
+        (_repeatSlot, _nextPower) = (player.RepeatSlot, player.NextRepeatPower);
         (_loadout, _charge, _active) = (player.Loadout, charge, active);
         QueueRedraw();
     }
@@ -33,7 +40,8 @@ public partial class ModuleBar : Control
         if (_loadout == null || i >= 7) return "";
         if (EquipmentArt.Slot(_loadout,i) is not { } item) return i == 6 ? "Ultimate offline" : "Empty trick slot";
         var settings = GetNode<GameState>("/root/GameState").Settings;
-        return $"{EquipmentArt.Keys[i]}   /   {item.ModuleType}\n{GearItem.Describe(item)}\n[{settings.NameOf(10)}] Inventory";
+        string repeat = i == _repeatSlot ? $"\n{RepeatLabel} power. Switch tricks or wait to restore full power." : "";
+        return $"{EquipmentArt.Keys[i]}   /   {item.ModuleType}{repeat}\n{GearItem.Describe(item)}\n[{settings.NameOf(10)}] Inventory";
     }
 
     public override void _Draw()
@@ -56,7 +64,12 @@ public partial class ModuleBar : Control
             void Caption(string text, int y, Color tint, int size) =>
                 DrawString(ThemeDB.FallbackFont, new(x+1,y), text, HorizontalAlignment.Center, 66, size, tint);
             Caption(EquipmentArt.Keys[i] + (item?.ModuleType == ModuleType.Grab ? "  HOLD" : ""), 19, color, 10);
-            if (item?.Trick != null) EquipmentArt.Sockets(this,item.Trick,new(x+34,55));
+            if (i == _repeatSlot && item?.Trick != null)
+            {
+                DrawRect(new Rect2(x+2,46,64,14), Ink);
+                Caption(RepeatLabel, 57, Gold, 10);
+            }
+            else if (item?.Trick != null) EquipmentArt.Sockets(this,item.Trick,new(x+34,55));
             else Caption(item != null ? "Jump" : i == 6 ? "Offline" : "Empty", 57, color, 10);
         }
         if (_loadout.Ultimate == null) return;

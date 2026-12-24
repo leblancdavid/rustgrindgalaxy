@@ -2,6 +2,11 @@ using System.Collections.Generic;
 
 public sealed class MissionRunData
 {
+    public bool Practice { get; set; }
+    internal GhostRace? Race;
+    internal double RideSeconds;
+    public int PerfectCount, LongestCombo;
+    public bool BossPerfect;
     public MissionGoal Goal { get; set; }
     public int Power { get; set; }
     public int Sector { get; set; }

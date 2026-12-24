@@ -17,6 +17,8 @@ func run():
 	var config = "user://smoke-settings.cfg"
 	if "--verify-menu" in OS.get_cmdline_user_args():
 		assert(InputMap.action_get_events("interact")[0].keycode == KEY_F)
+		assert(InputMap.action_get_events("trick_flip")[1].button_index == JOY_BUTTON_Y)
+		assert(AudioServer.is_bus_mute(AudioServer.get_bus_index("Music")))
 		assert(is_equal_approx(root.scaling_3d_scale,0.75))
 		change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 		await scene_changed
@@ -49,6 +51,24 @@ func run():
 	await tap(KEY_F)
 	await press("Apply")
 	await press("Back")
+	await press("Controller")
+	await press("Trick 1")
+	var button = InputEventJoypadButton.new()
+	button.button_index = JOY_BUTTON_Y
+	button.pressed = true
+	Input.parse_input_event(button)
+	await frames()
+	button = button.duplicate()
+	button.pressed = false
+	Input.parse_input_event(button)
+	await frames()
+	await press("Apply")
+	await press("Back")
+	await press("Sound and accessibility")
+	current_scene.find_children("*","HSlider",true,false)[0].value = 0
+	await capture("comfort")
+	await press("Apply")
+	await press("Back")
 	await press("Graphics")
 	current_scene.find_children("*","OptionButton",true,false)[5].select(2)
 	await capture("menu-display")
@@ -60,6 +80,14 @@ func run():
 	await capture("menu-slots")
 	await press("Slot 2")
 	assert(FileAccess.file_exists(path))
+	assert(current_scene.has_node("Prologue/Signal"))
+	await capture("prologue")
+	await tap(KEY_ENTER)
+	await tap(KEY_ENTER)
+	await tap(KEY_ENTER)
+	await frames(90)
+	await tap(KEY_ESCAPE)
+	await frames()
 	assert(current_scene.name == "MissionTerminal")
 	await tap(KEY_F)
 	assert(current_scene.get_node("Panel").visible)

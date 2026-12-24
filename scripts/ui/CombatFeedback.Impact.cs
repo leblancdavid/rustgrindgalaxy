@@ -33,13 +33,19 @@ public partial class CombatFeedback
     private void DrawImpact(Vector2 point, Impact impact, float born, bool lethal)
     {
         float age = _time - born;
+        if (lethal && age < .55f)
+            for (int i = 0; i < 9; i++)
+            {
+                var v = Vector2.FromAngle(i * 2.4f) * (52 + 14*(i%4)) + Vector2.Up * 56;
+                Mote(point + v*age + Vector2.Down*200*age*age, (3+i%3)*(1-age/.55f), i%2 == 0 ? impact.Tint : Gold);
+            }
         float t = age / (impact.Kind == ImpactKind.Spore ? .38f : .26f);
         if (t >= 1) return;
         float size = lethal ? 1.35f : 1;
         float fade = 1 - t * t;
         var tint = Fade(impact.Tint, fade);
         var core = Fade(Hot, fade);
-        if (age < .09f) Mote(point, 10 * size * (1 - age / .09f), Hot);
+        if (!_settings.ReducedFlash && age < .09f) Mote(point, 10 * size * (1 - age / .09f), Hot);
         int count = impact.Kind == ImpactKind.Arc ? 5 : impact.Kind == ImpactKind.Rune ? 6 : 10;
         for (int i = 0; i < count; i++)
         {

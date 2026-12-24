@@ -76,6 +76,7 @@ public abstract partial class EnemyBase : CharacterBody2D
     protected Node2D? VisualContainer { get; private set; }
     protected Node2D? FacingNode { get; private set; }
     protected float HurtFlashTimer;
+    internal float Recoil => HurtFlashTimer / .15f;
     protected bool IsHurtFlashing => HurtFlashTimer > 0.0f;
     private float _collisionHalfWidth;
 

@@ -13,6 +13,26 @@ public static class MobShapes
 
         switch (species.Body)
         {
+            case MobBody.SiegeWalker:
+                Part(0,2,0,26,12,16,shell);
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    Part(s*10,-5,0,6,12,14,dark,s*.4f);
+                    Part(s*12,-10,0,10,4,16,tip);
+                    Part(5,15,s*5,22,7,7,shell,.85f);
+                    Part(12,23,s*5,5,9,9,dark,.85f);
+                }
+                break;
+            case MobBody.Carrier:
+                Part(0,0,0,32,13,16,shell);
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    Part(s*15,4,0,12,9,18,dark);
+                    Part(s*15,9,0,18,3,20,tip);
+                    Part(s*15,-2,0,8,3,10,glow);
+                }
+                for (int i = -1; i <= 1; i++) Part(i*6,-8,0,4,9,8,tip);
+                break;
             case MobBody.Cannon:
                 Part(0,-8,0,28,7,16,dark);
                 Part(-3,0,0,18,14,14,shell);
@@ -151,6 +171,16 @@ public static class MobShapes
                 }
                 break;
         }
+        if (species.Role == MobRole.Heavy)
+        {
+            // Segmented back plates and a reinforced front bumper.
+            for (int i = 0; i < 3; i++)
+                Part(-11+i*7,9,3,6,9,16, i == 1 ? tip : shell,.24f);
+            Part(13,-4,4,6,10,15,dark,.18f);
+            Part(16,-4,5,3,8,16,tip,.18f);
+        }
+        if (species.Role == MobRole.Runner)
+            for (int i = 0; i < 2; i++) Part(-11,5+i*5,8,16,3,4,tip,-.35f);
         Part(4,2,8,13,8,4,dark);
         Part(7,2,11,6,4,2,glow);
         if (species.Attack == MobAttack.Snipe) Part(14,1,4,17,4,5,tip);

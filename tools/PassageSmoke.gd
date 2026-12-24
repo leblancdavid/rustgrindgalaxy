@@ -20,10 +20,11 @@ func run():
 		await physics_frame
 		if rider.position.x-tiles[5].position.x>=292: break
 	Input.action_release("ride_jump")
-	for tick in 160:
+	# Holding right in the air can trigger a slide and remount before the exit.
+	for tick in 240:
 		await physics_frame
 		if rider.position.x-tiles[5].position.x>740: break
-	assert(rider.position.x-tiles[5].position.x>740 and rider.position.y-tiles[5].position.y<170)
+	assert(rider.position.x-tiles[5].position.x>740 and rider.position.y-tiles[5].position.y<170, str(rider.position-tiles[5].position))
 	assert(tiles[5].Travel == 0)
 	Input.action_release("ui_right")
 	rider.ResetTransientState()

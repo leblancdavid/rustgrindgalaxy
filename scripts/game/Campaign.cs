@@ -6,15 +6,6 @@ public static class Campaign
     public static readonly string[] Sectors = { "Rust Belt", "Glass Reach", "Verdant Rift", "Solar Foundry", "Hollow Crown", "Last Orbit" };
     public static readonly string[] Guardians = { "Scrap Keeper", "Glass Fang", "Spore Engine", "Sun Eater", "The Hollow", "Crown of Rust" };
     public static readonly int[] BossPower = { 130, 180, 245, 315, 400, 500 };
-    public static readonly string[] Briefings =
-    {
-        "Raiders stripped the jump drive. Recover the parts and break the Scrap Keeper's blockade.",
-        "A distress signal echoes under the ice. Follow it through the mines and disable Glass Fang.",
-        "The mining fleet is stranded. Clear the overgrowth and shut down the Spore Engine.",
-        "The foundry is building a solar weapon. Steal its fuel and intercept the Sun Eater.",
-        "A decoy fleet guards the orbital relay. Hunt its pilots and silence the Hollow.",
-        "The relay points to the Crown of Rust. Breach the final orbit and free the mining colonies."
-    };
     public static readonly string[] Conditions =
     {
         "Salvage yards · extra mineral seams", "Ice fields · reduced gravity", "Overgrowth · more raiders",

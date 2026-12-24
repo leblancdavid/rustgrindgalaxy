@@ -11,20 +11,51 @@ public partial class GameState
 
     public int SalePrice(string id)
     {
+        if (Protected(id)) return 0;
         if (Data.Loose.Any(s => s.InstanceId == id)) return 1;
         var item = Data.Inventory.FirstOrDefault(g => g.Id == id);
-        if (item == null || Data.Equipped.ContainsValue(id) || Data.TrickKeys.ContainsValue(id)) return 0;
+        if (item == null || Data.Equipped.ContainsValue(id) || Data.TrickKeys.ContainsValue(id) ||
+            item.Trick?.Slots.Values.Any(s => Protected(s.InstanceId)) == true) return 0;
         return 1 + (item.Trick?.Slots.Count ?? 0);
     }
 
-    public string SellItem(string id)
+    internal bool Protected(string id) => Data.Favorites.Contains(id) || Data.Locked.Contains(id) ||
+        Data.Presets.Values.Any(p => p.Equipment.ContainsValue(id) || p.Keys.ContainsValue(id));
+
+    internal string Mark(string id, bool favorite)
     {
-        int price = SalePrice(id);
-        if (price == 0) return "Only unequipped loot can be sold.";
+        if (FindGear(id) == null && !Data.Loose.Any(s => s.InstanceId == id)) return "Select an item.";
+        var set = favorite ? Data.Favorites : Data.Locked;
+        return SaveShipChange(() => { if (!set.Remove(id)) set.Add(id); }, "Protection updated.");
+    }
+
+    internal string Preset(int index, string action)
+    {
+        if (index is < 1 or > 5) return "Invalid preset.";
+        if (action == "Store") return SaveShipChange(() =>
+            Data.Presets[index] = new() { Equipment = new(Data.Equipped), Keys = new(Data.TrickKeys) }, $"Stored loadout {index}.");
+        if (!Data.Presets.TryGetValue(index, out var preset)) return "Empty preset.";
+        if (action == "Clear") return SaveShipChange(() => Data.Presets.Remove(index), $"Cleared loadout {index}.");
+        if (action != "Use") return "Invalid action.";
         return SaveShipChange(() =>
         {
-            Data.Inventory.RemoveAll(g => g.Id == id);
-            Data.Loose.RemoveAll(s => s.InstanceId == id);
+            Data.Equipped = new(preset.Equipment);
+            Data.TrickKeys = new(preset.Keys);
+        }, $"Equipped loadout {index}.");
+    }
+
+    public string SellItem(string id) => SellItems(new[] { id });
+
+    internal string SellItems(IEnumerable<string> selection)
+    {
+        var ids = selection.ToHashSet();
+        var prices = ids.Select(SalePrice).ToArray();
+        if (prices.Length == 0 || prices.Contains(0)) return "Only unprotected, unequipped loot can be sold.";
+        int price = prices.Sum();
+        return SaveShipChange(() =>
+        {
+            Data.Inventory.RemoveAll(g => ids.Contains(g.Id));
+            Data.Loose.RemoveAll(s => ids.Contains(s.InstanceId));
             Data.Scrap += price;
         }, $"Sold for {price} scrap.");
     }
@@ -95,9 +126,14 @@ public partial class GameState
         if (_unreadable || ActiveMission != null) return "Ship controls unavailable.";
         string before = JsonSerializer.Serialize(Data);
         change();
+        return CommitShipChange(before, message);
+    }
+
+    private string CommitShipChange(string before, string message)
+    {
         SaveData();
         if (SaveError.Length == 0) return message;
         Data = JsonSerializer.Deserialize<GameData>(before)!;
-        return "Could not save. Change canceled.";
+        return SaveError = "Could not save. Change canceled.";
     }
 }

@@ -26,7 +26,11 @@ func run():
 	assert(world.GetTotalCollectedMinerals() == 0 and world.ScrapCollected == 0)
 	await frames(60)
 
-	var beacon = get_nodes_in_group("route_beacons")[0]
+	var generator = world.get_node("LevelRoot/TileLevelIndustrial/TileGenerator")
+	var beacons = get_nodes_in_group("route_beacons")
+	assert(generator.BeaconInterval == 6)
+	assert(beacons.size() == floori((generator.GeneratedTileCount - 1) / 6.0))
+	var beacon = beacons[0]
 	player.global_position = beacon.global_position + Vector2(100, -100)
 	await frames(2)
 	assert(beacon.Activated)

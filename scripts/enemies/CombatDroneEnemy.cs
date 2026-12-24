@@ -21,6 +21,14 @@ public partial class CombatDroneEnemy : EnemyBase
     public int Sector { get; private set; }
     public bool IsCrown => IsWarden && Sector == Campaign.Last;
     private int _volley;
+    public bool Enraged => IsWarden && CurrentHealth * 2 <= MaxHealth;
+    public bool Engaged => IsGuardian && Player != null && Mathf.Abs(Player.Position.X - _anchor.X) <= 600;
+    public bool PressWarning => _pressTime > 0;
+    public Vector2 PressPoint { get; private set; }
+    public float PressRadius => Enraged ? 74 : 57;
+    public float PressProgress => 1 - _pressTime / .95f;
+    private float _pressTime;
+    private bool _introduced, _phaseTwo;
     public void ConfigureBoss(bool warden, int tier, int sector = 0)
     {
         IsGuardian = true;
@@ -41,9 +49,32 @@ public partial class CombatDroneEnemy : EnemyBase
         if (!IsGuardian) { base.UpdateState(delta); return; }
         if (CurrentState == EnemyState.Stagger) SetState(EnemyState.Patrol);
         if (DistractionRemaining > 0) return;
-        if (Player == null || Player.IsDead || Mathf.Abs(Player.Position.X - _anchor.X) > 600) return;
+        if (!Engaged || Player.IsDead) { _pressTime = 0; return; }
+        if (!_introduced || Enraged && !_phaseTwo)
+        {
+            _introduced = true;
+            _phaseTwo = Enraged;
+            _burstTimer = 1.6f;
+            GetNode<GameState>("/root/GameState").Sounds.Play(GameAudio.Cue.Alarm);
+            if (Player.GetParent() is World world)
+                world.HudLayer.Notify((IsWarden ? Campaign.Guardians[Sector] : "Sentinel") +
+                    (Enraged ? "   /   Phase 2" : "   /   Incoming"), 1.35f);
+        }
+        if (_pressTime > 0)
+        {
+            _pressTime -= delta * AttackRate;
+            if (_pressTime <= 0)
+            {
+                if (Mathf.Abs(Player.GlobalPosition.X - PressPoint.X) <= PressRadius &&
+                    Mathf.Abs(Player.GlobalPosition.Y - PressPoint.Y) < 42)
+                    Player.ReceiveHit(1,this,hazard:true);
+                GetNode<GameState>("/root/GameState").Sounds.Play(GameAudio.Cue.Break);
+                _burstTimer = Enraged ? .95f : 1.35f;
+            }
+            return;
+        }
         _time += delta;
-        bool enraged = IsWarden && CurrentHealth * 2 <= MaxHealth;
+        bool enraged = Enraged;
         float sweep = IsWarden && Sector == 2 ? 155 : 105;
         float lift = IsWarden && Sector == 1 ? 65 : 35;
         var point = _anchor + new Vector2(Mathf.Clamp(Player.Position.X-_anchor.X,-420,420) +
@@ -53,6 +84,19 @@ public partial class CombatDroneEnemy : EnemyBase
         if (_burstTimer > 0 || Position.DistanceTo(Player.Position) > 330) return;
         int spread = IsWarden ? (enraged ? 2 : 1) : 0;
         _volley++;
+        if (IsWarden && Sector == 0 && _volley % 2 == 0 && Player.GetParent() is World arena)
+        {
+            var tile = arena.ActiveLevel.TileGenerator.ActiveTiles[arena.SegmentIndex];
+            float x = Player.Position.X;
+            float y = tile.GetGroundYAt(x - tile.Position.X);
+            if (y != -1)
+            {
+                PressPoint = new(x,tile.Position.Y+y);
+                _pressTime = .95f;
+                GetNode<GameState>("/root/GameState").Sounds.Play(GameAudio.Cue.Alarm);
+                return;
+            }
+        }
         if (IsWarden && (IsCrown && CurrentHealth * 3 < MaxHealth || Sector == 3 && _volley % 2 == 0))
         {
             float offset = (_volley % 2 == 0 ? .5f : 0) * Mathf.Tau / 12;
@@ -74,6 +118,7 @@ public partial class CombatDroneEnemy : EnemyBase
     internal override bool Telegraphing => BurstWarning;
     internal override void Interrupt(float seconds)
     {
+        _pressTime = 0;
         _isFiring = false;
         _shotsFired = 0;
         _burstTimer = BurstCooldown;

@@ -98,12 +98,14 @@ public partial class MissionTerminal : Control
         _travel = GetNode<Button>($"{ContentRoot}/Travel");
         _travel.Pressed += () =>
         {
+            int previous = _gameState.Data.Sector;
             var message = _gameState.Travel();
             _goal.Select((int)Campaign.Goal(_gameState.Data));
             PopulateSectors();
             RefreshCatalog();
             ShowPage(false);
             _statusLabel.Text = message;
+            if (_gameState.Data.Sector != previous) OpenLog();
         };
         _miningShip = UpgradeRow("MiningShip", "+1 mineral per expedition", "Only scrap can pay for this upgrade. Applies to the next dispatch.");
         foreach (var (system,effect,tip) in new[]
@@ -184,15 +186,15 @@ public partial class MissionTerminal : Control
         var d = _gameState.Data;
         var dialog = new AcceptDialog { Title = "Campaign log", OkButtonText = "Back", DialogAutowrap = true, Theme = Theme };
         AddChild(dialog);
-        string story = Campaign.Finished(d) ? "The colonies are free. Defeat stronger echoes of the Crown for prestige." : Campaign.Briefings[d.Sector];
-        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
         dialog.AddChild(scroll);
         var rows = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         scroll.AddChild(rows);
         void Line(string text, string color) => rows.AddChild(new Label {
             Text = text, Modulate = new Color(color), AutowrapMode = TextServer.AutowrapMode.WordSmart });
         Line($"{Campaign.Title(d)}    /    {Campaign.Conditions[d.Sector]}","79e4f8");
-        Line(story,"c0cfdf");
+        var archive = CampaignStory.Archive(d).ToArray();
+        Line(archive[0].Text,"c0cfdf");
         var sectors = new GridContainer { Columns = 4 };
         sectors.AddThemeConstantOverride("v_separation",7);
         rows.AddChild(sectors);
@@ -209,8 +211,17 @@ public partial class MissionTerminal : Control
             Cell(clear ? "Clear" : i == d.Sector ? $"{d.Objective} / {Campaign.Objectives}" : "Locked",color);
         }
         Line($"Best power   {d.BestPowerCleared}      Clears   {d.CompletedMissionCount}      Lost   {d.FailedMissionCount}      Prestige   {d.Prestige}","ffd493");
+        Line($"Active riding   /   {(int)(d.RideSeconds/3600)}h {(int)(d.RideSeconds/60)%60:00}m {(int)d.RideSeconds%60:00}s   ·   Completed and failed rides","94a6bd");
         Line($"Medals   /   {string.Join(", ", d.Medals.DefaultIfEmpty("None"))}","c0cfdf");
+        Line("Ride medals   /   Extract with three perfect landings, a three-trick combo or a guardian kill without hull damage.","94a6bd");
         Line("Prestige medals   /   1, 10 or 25 wins, no hull damage or under 80% Power.","94a6bd");
+        Line("TRANSMISSIONS   /   Newest first","79e4f8");
+        foreach (var entry in archive)
+        {
+            Line(entry.Title,"ffd493");
+            Line(entry.Text,"c0cfdf");
+            rows.GetChild<Control>(-1).FocusMode = FocusModeEnum.All;
+        }
         dialog.AddButton("New campaign",true,"restart");
         dialog.CustomAction += _ =>
         {
@@ -220,7 +231,7 @@ public partial class MissionTerminal : Control
             AddChild(confirm);
             confirm.Confirmed += () =>
             {
-                if (_gameState.StartNewCampaign()) GetTree().ReloadCurrentScene();
+                if (_gameState.StartNewCampaign()) OpeningSequence.Play(this, () => GetTree().ReloadCurrentScene());
                 else _statusLabel.Text = "Could not back up or save. Current campaign kept.";
             };
             confirm.VisibilityChanged += () => { if (!confirm.Visible) confirm.QueueFree(); };
@@ -287,6 +298,9 @@ public partial class MissionTerminal : Control
         if (d.CampaignVersion > 0)
         {
             intro.Text = Campaign.Title(d) + (d.Discoveries.Any(s => s.Sector == d.Sector) ? "" : "    /    Launch a probe");
+            if (d.CompletedMissionCount == 0)
+                intro.Text = discovery ? "First flight   /   Send a free Basic Probe to find a destination."
+                    : "First flight   /   Choose Extraction and launch your campaign mission.";
             if (!upgrades && Campaign.Gate(d))
                 intro.Text = $"Sector cleared. Travel to {Campaign.Sectors[d.Sector+1]} or run side missions for scrap.";
         }
@@ -305,7 +319,7 @@ public partial class MissionTerminal : Control
 
     public override void _Input(InputEvent e)
     {
-        if (e is not InputEventKey { Pressed: true, Echo: false } key) return;
+        if (e is not (InputEventKey { Pressed: true, Echo: false } or InputEventJoypadButton { Pressed: true })) return;
         if (HasNode("Augments") && e.IsActionPressed("ui_cancel"))
         {
             GetViewport().SetInputAsHandled();
@@ -318,12 +332,12 @@ public partial class MissionTerminal : Control
             GetViewport().SetInputAsHandled();
             OpenGear(e.IsActionPressed("stats"));
         }
-        else if (_panel.Visible && key.Keycode == Key.Escape)
+        else if (_panel.Visible && e.IsActionPressed("ui_cancel"))
         {
             GetViewport().SetInputAsHandled();
             ReturnToDeck();
         }
-        else if (_deck.Visible && key.Keycode == Key.Escape)
+        else if (_deck.Visible && e.IsActionPressed("ui_cancel"))
         {
             GetViewport().SetInputAsHandled();
             GameMenu.Pause(this);
@@ -356,6 +370,8 @@ public partial class MissionTerminal : Control
     {
         _scanning = false;
         var discovery = _gameState.GenerateDiscovery(probeTier);
+        if (discovery == null) { _statusLabel.Text = _gameState.SaveError; return; }
+        _gameState.Sounds.Play(GameAudio.Cue.Probe);
         PopulateSectors();
         _sector.Select(_sector.GetItemIndex(discovery.Sector+1));
         if (!Campaign.Gate(_gameState.Data)) _goal.Select((int)Campaign.Goal(_gameState.Data));
@@ -509,6 +525,7 @@ public partial class MissionTerminal : Control
             return;
         }
 
+        _gameState.Sounds.Play(GameAudio.Cue.Launch);
         var worldScene = GD.Load<PackedScene>("res://scenes/world/World.tscn");
         GetTree().ChangeSceneToPacked(worldScene);
     }

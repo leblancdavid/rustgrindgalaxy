@@ -111,6 +111,8 @@ public partial class GameState
     {
         result.CarriedTuners = run.Tuners;
         while (run.GearRolled < run.GearBudget) RollCargo(run,true);
+        // Each sector guardian funds one guaranteed tuning opportunity on first clear.
+        if (run.CampaignObjective && run.Goal == MissionGoal.Boss && !Campaign.Finished(Data)) run.Tuners++;
         Data.Inventory.AddRange(run.Cargo);
         Data.Loose.AddRange(run.Parts);
         Data.Tuners += run.Tuners;
@@ -133,6 +135,9 @@ public partial class GameState
             if (!Data.Medals.Contains(name)) Data.Medals.Add(name);
         }
         if (Data.CompletedMissionCount == 0) Medal("First landing");
+        if (run.PerfectCount >= 3) Medal("Triple precision");
+        if (run.LongestCombo >= 3) Medal("Air show");
+        if (run.BossPerfect) Medal("Untouchable guardian");
         if (run.CampaignObjective)
         {
             if (Campaign.Finished(Data))
@@ -147,6 +152,7 @@ public partial class GameState
             else
             {
                 Data.Objective++;
+                result.Transmission = CampaignStory.At(Data.Sector,Data.Objective);
                 if (run.Goal == MissionGoal.Boss) Medal(Campaign.Guardians[Data.Sector]);
             }
         }

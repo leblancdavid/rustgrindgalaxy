@@ -1,5 +1,7 @@
 # Rust Grind Galaxy - PixelLab Prompt Rules
 
+> **Archived 2D prompt reference only.** These instructions apply to the old sprite experiments. Use the [3D environment guide](../ENVIRONMENT_INVENTORY.md) for current art.
+
 > This doc defines **how** to generate art with PixelLab. For what the art must **look like**, see **[`ART_STYLE.md`](ART_STYLE.md)**.
 
 ## Tool Selection Matrix

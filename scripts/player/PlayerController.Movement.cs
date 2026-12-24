@@ -69,39 +69,44 @@ public partial class PlayerController : CharacterBody2D
 		velocity.X = Mathf.MoveToward(velocity.X, targetSpeed, acceleration * deltaSeconds);
 	}
 
+	private float _edgeGrace, _jumpBuffer, _bufferedHold;
+
 	private void UpdateJumpCharge(float deltaSeconds, bool onFloor, bool onRail)
 	{
-		if (HasActiveTrick())
+		bool pressed = Input.IsActionJustPressed("ride_jump");
+		bool supported = onFloor || onRail;
+		bool canCharge = !HasActiveTrick() && (supported || _edgeGrace > 0);
+		if (supported) _edgeGrace = 0;
+		if (!canCharge)
 		{
-			CancelJumpCharge();
+			if (_isChargingJump) CancelJumpCharge();
+			_edgeGrace = 0;
+			if (pressed && !supported && Velocity.Y >= 0)
+			{
+				_jumpBuffer = JumpBufferSeconds;
+				_bufferedHold = 0;
+			}
+			if (_jumpBuffer > 0 && Input.IsActionPressed("ride_jump")) _bufferedHold += deltaSeconds;
+			_jumpBuffer = Mathf.Max(0, _jumpBuffer - deltaSeconds);
 			return;
 		}
 
-		if (Input.IsActionJustPressed("ride_jump") && (onFloor || onRail))
+		if (pressed || (onFloor && _jumpBuffer > 0))
 		{
 			ClearQueuedTrick();
 			if (_clock <= _bufferUntil) _queuedTrick = _bufferedKey;
 			_bufferedKey = TrickKind.None;
 			_grindIntentTimeRemaining = 0.0f;
 			_isChargingJump = true;
-			_jumpChargeTime = 0.0f;
+			_jumpChargeTime = pressed ? 0 : Mathf.Min(_bufferedHold, MaxJumpHoldTime);
 		}
-
-		if (_isChargingJump == false)
-		{
-			return;
-		}
-
-		if (onFloor == false && onRail == false)
-		{
-			CancelJumpCharge();
-			return;
-		}
-
-		_jumpChargeTime = Mathf.Min(_jumpChargeTime + deltaSeconds, MaxJumpHoldTime);
+		_jumpBuffer = _bufferedHold = 0;
+		_edgeGrace = _edgeGrace > deltaSeconds + .00001f ? _edgeGrace - deltaSeconds : 0;
+		if (_isChargingJump)
+			_jumpChargeTime = Mathf.Min(_jumpChargeTime + deltaSeconds, MaxJumpHoldTime);
 	}
 
-	private bool TryReleaseJump(ref Vector2 velocity, float inputDirection, bool onFloor, bool onRail)
+	private bool TryReleaseJump(ref Vector2 velocity, float inputDirection, bool onRail)
 	{
 		// Space may have been released while the inventory paused physics.
 		if (!_isChargingJump || Input.IsActionPressed("ride_jump"))
@@ -128,11 +133,6 @@ public partial class PlayerController : CharacterBody2D
 			ExitRail(true);
 			velocity.Y *= 1 + Consume("launch");
 			return true;
-		}
-
-		if (onFloor == false)
-		{
-			return false;
 		}
 
 		RegisterCompletedTrickName(GetInstalledTrickName(ModuleType.Ollie));
@@ -189,11 +189,12 @@ public partial class PlayerController : CharacterBody2D
 
 	private void CancelJumpCharge()
 	{
+		_edgeGrace = _jumpBuffer = _bufferedHold = 0;
 		_isChargingJump = false;
 		_jumpChargeTime = 0.0f;
 	}
 
-	private bool RejectInvalidLanding(bool wasOnFloor, ref Vector2 velocity)
+	private bool RejectInvalidLanding(bool wasOnFloor, Vector2 incoming, ref Vector2 velocity)
 	{
 		if (wasOnFloor || IsOnFloor() == false)
 		{
@@ -203,59 +204,40 @@ public partial class PlayerController : CharacterBody2D
 		if (IsFlipping && Power(TrickEffect.QuickReset) > 0 &&
 			GetTrickDefinition(_activeTrick).DurationSeconds - _trickElapsed <= 0.075f * Power(TrickEffect.QuickReset))
 			CompleteActiveTrick();
-		if (HasActiveTrick())
-		{
-			CancelActiveTrick();
-			FailCurrentCombo();
-			ApplyFailedLanding(ref velocity, GetBoardAngleDifferenceForSurface(GetFloorNormal()));
-			return true;
-		}
-
+		// MoveAndSlide has already switched GetBoardAngle to the previous ground tilt.
 		var floorAngle = GetSlopeTangent(GetFloorNormal()).Angle();
-
-		if (IsWithinLandingTolerance(floorAngle))
+		var error = GetAngleDifference(floorAngle, _airRotation);
+		bool clean = !HasActiveTrick() && Mathf.Abs(error) <= GetLandingToleranceRadians();
+		LastLandingPerfect = clean && _sequence.AirTricks > 0 && Mathf.Abs(error) <= Mathf.DegToRad(PerfectLandingDegrees);
+		Diagnostics?.Landing(error, clean);
+		if (clean)
 		{
+			if (incoming.Y > 100) _sounds.Play(GameAudio.Cue.Land);
 			FinalizeSuccessfulLandingCombo();
 			ClearFailedLandingState();
 			if (Mathf.Abs(_approachSpeed) > Mathf.Abs(velocity.X) && _approachSpeed * velocity.X >= 0)
 				velocity.X += (_approachSpeed - velocity.X) * Stats["landing_retention"];
 			velocity.X = RestoreMomentum(velocity.X);
+			if (LastLandingPerfect)
+			{
+				_sounds.Play(GameAudio.Cue.Perfect);
+				float headroom = Mathf.Max(0, GroundSpeed * 1.6f - Mathf.Abs(velocity.X));
+				velocity.X += Mathf.Sign(velocity.X) * Mathf.Min(PerfectSpeedBonus, headroom);
+				ChargeUltimate(PerfectChargeBonus);
+				if (Diagnostics != null) Diagnostics.Stats.PerfectLandings++;
+			}
 			float bounce = Consume("bounce");
 			if (bounce > 0 && Input.IsActionPressed("ride_jump"))
+			{
+				CancelJumpCharge();
 				velocity.Y = JumpVelocity * Mathf.Min(1.3f, bounce * (1 + Stats["rebound_height"]));
+			}
 			Velocity = velocity;
 			return false;
 		}
 
-		FailCurrentCombo();
-		ApplyFailedLanding(ref velocity, GetAngleDifference(floorAngle, GetBoardAngle()));
+		BeginRecovery(incoming, floorAngle, error);
 		return true;
-	}
-
-	private void ApplyFailedLanding(ref Vector2 velocity, float landingAngleDifference)
-	{
-		var floorNormal = GetFloorNormal();
-		var floorTangent = GetSlopeTangent(floorNormal);
-		var tangentialSpeed = Velocity.Dot(floorTangent);
-		var fallSpeed = Mathf.Max(Velocity.Dot(-floorNormal), FailedLandingFallSpeed)
-			* (1 + Stats["landing_recovery"]) * (Consume("softfall") > 0 ? .5f : 1);
-		var failureDirection = Mathf.Sign(landingAngleDifference);
-
-		if (Mathf.IsZeroApprox(failureDirection))
-		{
-			failureDirection = Mathf.Sign(Velocity.X);
-		}
-
-		if (Mathf.IsZeroApprox(failureDirection))
-		{
-			failureDirection = 1;
-		}
-
-		_isFailedLandingFalling = true;
-		_failedLandingDirection = failureDirection;
-		velocity = (floorTangent * tangentialSpeed) + (-floorNormal * fallSpeed);
-		GlobalPosition += floorNormal * FailedLandingSeparation;
-		_airRotation = _visualContainer.Rotation;
 	}
 
 	private void UpdateGroundRotationState()

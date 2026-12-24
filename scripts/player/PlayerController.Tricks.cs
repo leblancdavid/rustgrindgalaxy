@@ -1,16 +1,10 @@
-using System.Collections.Generic;
-using System.Text;
 using Godot;
 
 public partial class PlayerController : CharacterBody2D
 {
 	private void UpdateTrickState(float deltaSeconds, bool wasOnFloor)
 	{
-		if (_comboWindow > 0 && !IsGrinding)
-		{
-			_comboWindow -= deltaSeconds * Mathf.Max(.1f, 1 - Buff("combo_keeper"));
-			if (_comboWindow <= 0) ClearCurrentCombo();
-		}
+		if (!IsGrinding && _sequence.Expired(deltaSeconds, Buff("combo_keeper"))) ClearCurrentCombo();
 		CaptureQueuedTrickInput(wasOnFloor);
 
 		if (HasActiveTrick())
@@ -129,6 +123,7 @@ public partial class PlayerController : CharacterBody2D
 
 	private void StartFlipTrick(TrickKind trick)
 	{
+		if (Diagnostics != null) Diagnostics.Stats.Attempts++;
 		_struck.Clear();
 		ClearQueuedTrick();
 		_activeTrick = trick;
@@ -146,6 +141,7 @@ public partial class PlayerController : CharacterBody2D
 
 	private void StartGrabTrick()
 	{
+		if (Diagnostics != null) Diagnostics.Stats.Attempts++;
 		_grabEntrySpeed = Velocity.X;
 		ClearQueuedTrick();
 		_activeTrick = TrickKind.Grab;
@@ -167,6 +163,7 @@ public partial class PlayerController : CharacterBody2D
 
 	private void CompleteActiveTrick()
 	{
+		if (Diagnostics != null) Diagnostics.Stats.Completed++;
 		StopChannel();
 		FireSlot(IsGrabbing ? ModuleType.Grab : ModuleType.Flip, TrickTrigger.OnComplete);
 		if (IsGrabbing)
@@ -267,36 +264,26 @@ public partial class PlayerController : CharacterBody2D
 
 	private void RegisterCompletedTrick(TrickKind trick)
 	{
-		_completedAirTricks++;
-		var trickName = GetCompletedTrickName(trick);
-		RegisterCompletedTrickName(trickName);
+		_sequence.Complete(GetCompletedTrickName(trick), Stats.ComboSeconds, true);
 	}
 
 	private void RegisterCompletedTrickName(string trickName)
 	{
-
-		if (string.IsNullOrWhiteSpace(trickName))
-		{
-			return;
-		}
-
-		_comboTrickSequence.Add(trickName);
-		_comboWindow = Mathf.Max(_comboWindow, Stats.ComboSeconds);
-		CurrentComboSummary = BuildComboSummary(_comboTrickSequence);
+		_sequence.Complete(trickName, Stats.ComboSeconds, false);
 	}
 
 	private void FinalizeSuccessfulLandingCombo()
 	{
-		if (_comboTrickSequence.Count == 0)
+		if (_sequence.Names.Count == 0)
 		{
 			return;
 		}
 
 		LandingEffects();
-		if (_completedAirTricks > 0)
+		if (_sequence.AirTricks > 0)
 		{
-			ChargeUltimate(0.15f * _completedAirTricks + 0.025f * _completedAirTricks * (_completedAirTricks - 1));
-			LandedTricks?.Invoke(_completedAirTricks);
+			ChargeUltimate(_sequence.LandingCharge);
+			LandedTricks?.Invoke(_sequence.AirTricks);
 		}
 		LastLandedComboSummary = CurrentComboSummary;
 		LandedComboDisplayTimeRemaining = LandedComboDisplaySeconds;
@@ -310,19 +297,14 @@ public partial class PlayerController : CharacterBody2D
 		LandedComboDisplayTimeRemaining = 0.0f;
 	}
 
-	private int _completedAirTricks;
-	private float _comboWindow;
 	public event System.Action<int> LandedTricks;
+	public bool LastLandingPerfect { get; private set; }
 
 	private void ClearCurrentCombo()
 	{
-		_completedAirTricks = 0;
-		_comboExtended = false;
-		_comboWindow = 0;
+		_sequence.ClearCombo();
 		_olliePending = false;
 		_flipPending = _grabPending = false;
-		_comboTrickSequence.Clear();
-		CurrentComboSummary = string.Empty;
 	}
 
 	private void ClearFailedLandingState()
@@ -332,6 +314,7 @@ public partial class PlayerController : CharacterBody2D
 
 	private void ResetComboAndFallState()
 	{
+		ResetRecovery();
 		ClearCurrentCombo();
 		LastLandedComboSummary = string.Empty;
 		LandedComboDisplayTimeRemaining = 0.0f;
@@ -358,6 +341,8 @@ public partial class PlayerController : CharacterBody2D
 
 	public void ResetTransientState()
 	{
+		LastLandingPerfect = false;
+		_airRotation = _groundTilt = _visualContainer.Rotation = 0;
 		_bufferedKey = TrickKind.None;
 		ClearSockets();
 		_guard = _evade = _control = _threat = _salvage = _railCharge = _touchdownRecovery = 0;
@@ -382,45 +367,4 @@ public partial class PlayerController : CharacterBody2D
 		};
 	}
 
-	private static string BuildComboSummary(IReadOnlyList<string> trickSequence)
-	{
-		if (trickSequence.Count == 0)
-		{
-			return string.Empty;
-		}
-
-		var orderedNames = new List<string>();
-		var counts = new Dictionary<string, int>();
-		foreach (var trickName in trickSequence)
-		{
-			if (counts.TryGetValue(trickName, out var count))
-			{
-				counts[trickName] = count + 1;
-				continue;
-			}
-
-			counts[trickName] = 1;
-			orderedNames.Add(trickName);
-		}
-
-		var summary = new StringBuilder();
-		for (var i = 0; i < orderedNames.Count; i++)
-		{
-			var trickName = orderedNames[i];
-			if (i > 0)
-			{
-				summary.Append(", ");
-			}
-
-			summary.Append(trickName);
-			var count = counts[trickName];
-			if (count > 1)
-			{
-				summary.Append(" x");
-				summary.Append(count);
-			}
-		}
-
-		return summary.ToString();
-	}
 }

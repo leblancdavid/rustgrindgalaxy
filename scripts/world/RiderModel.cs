@@ -1,4 +1,5 @@
 using Godot;
+using System.Collections.Generic;
 
 // The two controller anchors supply position and facing only. All visible parts are meshes.
 internal sealed class RiderModel
@@ -8,6 +9,8 @@ internal sealed class RiderModel
     private readonly Node3D _torso = new(), _head = new(), _antenna = new();
     private readonly Node3D[] _arms = { new(), new() }, _elbows = { new(), new() };
     private readonly MeshInstance3D[] _rings = new MeshInstance3D[3];
+    private readonly MeshInstance3D[] _glow = new MeshInstance3D[3];
+    private readonly List<MeshInstance3D> _debris = new();
     private readonly ShaderMaterial _field = new() { Shader = GD.Load<Shader>("res://scripts/world/EnergyBoard.gdshader") };
     private readonly MeshInstance3D _board = new()
     {
@@ -25,6 +28,12 @@ internal sealed class RiderModel
     {
         _body = player.GetNode<Node2D>("VisualContainer/PlayerSprite");
         _deck = player.GetNode<Node2D>("VisualContainer/BoardSprite");
+        // Overlapping round halos follow the board's axis even during flips.
+        for (int i=0; i<_glow.Length; i++)
+        {
+            _glow[i] = model.Halo(_board, _light.LightColor, 56, 56);
+            _glow[i].Position = new((i-1)*15, 0, 0);
+        }
     }
 
     public static void Preview(Node3D view)
@@ -137,6 +146,62 @@ internal sealed class RiderModel
         return mesh.Commit();
     }
 
+    private void PoseRecovery(PlayerController player)
+    {
+        float t = player.RecoveryProgress;
+        float brace = PlayerController.Phase(.32f,.52f,t);
+        float weight = 1-PlayerController.Phase(.72f,.92f,t);
+        float roll = -_body.Rotation * Mathf.Sign(_body.Scale.X);
+        float height = 4-_body.Position.Y;
+        _torso.Position *= 1-weight;
+        _torso.Rotation *= 1-weight;
+        _head.Rotation = _head.Rotation.Lerp(new(0,-.22f,-.32f+brace*.54f),weight);
+        _antenna.Rotation = new(0,0,.18f+weight*.68f*Mathf.Sin(t*21));
+        for (int i=0; i<2; i++)
+        {
+            int side = i==0 ? -1 : 1;
+            // Solve each 6 + 9 unit arm in the floor frame, keeping the palms planted
+            // as the shoulders rise. Bend elbows away from the chest.
+            var shoulder = _arms[i].Position;
+            var reach = new Vector2(side*10,1-height) - new Vector2(shoulder.X,shoulder.Y).Rotated(roll);
+            float d = Mathf.Clamp(reach.Length(),3.01f,15);
+            float elbow = -side*Mathf.Acos(Mathf.Clamp((d*d-117)/108,-1,1));
+            float arm = reach.Angle()+Mathf.Pi/2-roll-Mathf.Atan2(9*Mathf.Sin(elbow),6+9*Mathf.Cos(elbow));
+            float flail = side*(1.25f+.6f*Mathf.Sin(t*13))-roll*.35f;
+            _arms[i].Rotation = new(0,0,Mathf.LerpAngle(_arms[i].Rotation.Z,Mathf.LerpAngle(flail,arm,brace),weight));
+            _elbows[i].Rotation = new(0,0,Mathf.LerpAngle(_elbows[i].Rotation.Z,Mathf.LerpAngle(-side*.48f,elbow,brace),weight));
+        }
+    }
+
+    private void UpdateDebris(PlayerController player,float time)
+    {
+        while (_debris.Count > player.LooseBoards.Count)
+        {
+            _debris[^1].QueueFree();
+            _debris.RemoveAt(_debris.Count-1);
+        }
+        for (int i=0; i<player.LooseBoards.Count; i++)
+        {
+            if (i == _debris.Count)
+            {
+                var mesh = new MeshInstance3D { Mesh = _board.Mesh, MaterialOverride = (ShaderMaterial)_field.Duplicate(),
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+                _board.GetParent().AddChild(mesh);
+                _debris.Add(mesh);
+            }
+            var loose = player.LooseBoards[i];
+            var part = _debris[i];
+            var pos = loose.Body.GlobalPosition;
+            part.Position = new(pos.X,-pos.Y,5);
+            part.Basis = new Basis(Vector3.Back,-loose.Body.GlobalRotation)
+                * new Basis(Vector3.Up,loose.Flip.Y) * new Basis(Vector3.Right,loose.Flip.X+loose.Age*5);
+            var field = (ShaderMaterial)part.MaterialOverride;
+            field.SetShaderParameter("clock",time);
+            field.SetShaderParameter("charge",loose.Charge);
+            field.SetShaderParameter("power",loose.Charge);
+        }
+    }
+
     public void Update(PlayerController player,float time)
     {
         var pose = _body.GlobalTransform;
@@ -160,6 +225,8 @@ internal sealed class RiderModel
         _arms[1].Rotation = new(0,0,.21f+.47f*_lean-.32f*_lift);
         _elbows[0].Rotation = new(0,0,.62f+.18f*_lean-.74f*_reach);
         _elbows[1].Rotation = new(0,0,.53f+.52f*_crouch);
+        if (player.IsRecovering) PoseRecovery(player);
+        _board.Visible = player.BoardCharge > 0;
         _board.Position = new Vector3(_deck.GlobalPosition.X,-_deck.GlobalPosition.Y,5) + carrier.Y*6;
         _board.Basis = carrier * new Basis(Vector3.Back,-_deck.Rotation)
             * new Basis(Vector3.Up,player.BoardFlipAngles.Y) * new Basis(Vector3.Right,player.BoardFlipAngles.X);
@@ -171,12 +238,19 @@ internal sealed class RiderModel
             float r = 2.5f+3.3f*t;
             _rings[i].Position = nozzle.Lerp(contact,t);
             _rings[i].Scale = new(r,3,r);
-            _rings[i].Transparency = t*t;
+            _rings[i].Visible = player.BeamCharge > 0;
+            _rings[i].Transparency = 1-(1-t*t)*player.BeamCharge;
         }
         float power = (player.IsGrinding ? 1.32f : 1) + .06f*Mathf.Sin(time*16);
         _field.SetShaderParameter("clock",time);
+        _field.SetShaderParameter("charge",player.BoardCharge);
         _field.SetShaderParameter("power",power*player.BoardGlowStrength);
         _field.SetShaderParameter("opacity",player.BoardOpacity);
-        _light.LightEnergy = power*player.BoardGlowStrength*player.BoardOpacity*2;
+        float glow = power * player.BoardGlowStrength * player.BoardOpacity * player.BoardCharge * (1 + .45f*speed);
+        _light.OmniRange = 84 + 24*speed;
+        _light.LightEnergy = 10*glow;
+        foreach (var halo in _glow)
+            halo.Transparency = 1 - Mathf.Clamp(glow*1.8f, 0, 1);
+        UpdateDebris(player,time);
     }
 }

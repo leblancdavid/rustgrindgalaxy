@@ -8,19 +8,19 @@ public partial class GameState
     private readonly Random _loot = new();
     public GearItem FindGear(string id) => Data.Inventory.Concat(Data.StarterTricks).FirstOrDefault(g => g.Id == id);
 
-    private void ValidateEquipment()
+    private static void ValidateEquipment(GameData data)
     {
         var ids = new HashSet<string>();
-        foreach (var starter in Data.CampaignVersion > 0 ? TrickModule.CampaignKit() : TrickModule.Starters())
-            if (!Data.StarterTricks.Any(g => g.Id == starter.Id)) Data.StarterTricks.Add(starter);
+        foreach (var starter in data.CampaignVersion > 0 ? TrickModule.CampaignKit() : TrickModule.Starters())
+            if (!data.StarterTricks.Any(g => g.Id == starter.Id)) data.StarterTricks.Add(starter);
         // Keep explicit numbered bindings when migrating the old separate grab slot.
-        foreach (var (key, id) in Data.FlipKeys)
-            if (key is >= 1 and <= 4) Data.TrickKeys.TryAdd(key, id);
-        Data.FlipKeys.Clear();
-        if (Data.Equipped.Remove(ModuleType.Flip, out var flip)) Data.TrickKeys.TryAdd(1, flip);
-        if (Data.Equipped.Remove(ModuleType.Grab, out var grab))
+        foreach (var (key, id) in data.FlipKeys)
+            if (key is >= 1 and <= 4) data.TrickKeys.TryAdd(key, id);
+        data.FlipKeys.Clear();
+        if (data.Equipped.Remove(ModuleType.Flip, out var flip)) data.TrickKeys.TryAdd(1, flip);
+        if (data.Equipped.Remove(ModuleType.Grab, out var grab))
             for (int key = 2; key <= 4; key++)
-                if (Data.TrickKeys.TryAdd(key, grab)) break;
+                if (data.TrickKeys.TryAdd(key, grab)) break;
         void Validate(SubmoduleItem sub)
         {
             if (!ids.Add(sub.InstanceId) || sub.Rank is < 0 or > SubmoduleItem.MaxRank ||
@@ -34,7 +34,7 @@ public partial class GameState
                 }))
                 throw new JsonException("Invalid submodule.");
         }
-        foreach (var gear in Data.Inventory.Concat(Data.StarterTricks))
+        foreach (var gear in data.Inventory.Concat(data.StarterTricks))
         {
             if (!ids.Add(gear.Id)) throw new JsonException("Repeated equipment ID.");
             // Pre-socket gear retains its original rolls as intrinsic bonuses.
@@ -49,11 +49,12 @@ public partial class GameState
             }
             gear.Build();
         }
-        foreach (var sub in Data.Loose) Validate(sub);
+        foreach (var sub in data.Loose) Validate(sub);
     }
 
     public string DropEquipment(int tier)
     {
+        if (ActiveMission?.Practice == true) return "";
         if (ActiveMission == null) return "";
         if (Data.CampaignVersion > 0) return RollCargo(ActiveMission);
         bool first = GearFound == 0;
@@ -106,6 +107,8 @@ public partial class GameState
         if (gear?.Trick is not { } trick) return "Choose a trick.";
         if (!Data.WorkshopUnlocked && action != Work.Unlock) return "Unlock workshop technology first.";
         var sub = trick.Slots.GetValueOrDefault(slot);
+        if (action == Work.Salvage && sub != null && (Protected(sub.InstanceId) || Data.Locked.Contains(gearId)))
+            return "Remove protection before salvaging.";
         if (Data.CampaignVersion > 0 && action is Work.Extract or Work.Salvage &&
             sub?.InstanceId is "basic-Flip" or "basic-Grind")
             return "The starter attack and shield stay installed.";
@@ -147,9 +150,6 @@ public partial class GameState
                 break;
             default: return failure;
         }
-        SaveData();
-        if (SaveError.Length == 0) return $"{action} complete.";
-        Data = JsonSerializer.Deserialize<GameData>(before);
-        return "Could not save. Modification canceled.";
+        return CommitShipChange(before, $"{action} complete.");
     }
 }

@@ -1,5 +1,7 @@
 # Color Palette System
 
+> **Archived 2D reference only.** For 3D terrain, regional color and sun changes, use [mission lighting](ENVIRONMENT_INVENTORY.md#mission-lighting).
+
 ## Goal
 
 Give every mission level a distinct color identity based on the minerals present at its destination, without requiring separate art assets for each possible palette.

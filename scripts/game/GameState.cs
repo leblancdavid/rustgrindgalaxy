@@ -12,6 +12,7 @@ public partial class GameState : Node
         + (slot == 1 ? "" : $"-{slot}") + ".json";
     private string SavePath => PathFor(Slot);
     public GameSettings Settings { get; } = new();
+    public GameAudio Sounds { get; } = new() { Name = "Sounds" };
 
     public (long Time, string Summary) Preview(int slot)
     {
@@ -19,8 +20,7 @@ public partial class GameState : Node
         if (!FileAccess.FileExists(path)) return (0, "Empty");
         try
         {
-            using var file = FileAccess.Open(path, FileAccess.ModeFlags.Read);
-            var data = JsonSerializer.Deserialize<GameData>(file.GetAsText())!;
+            var data = ReadSlot(path);
             var date = System.IO.File.GetLastWriteTimeUtc(ProjectSettings.GlobalizePath(path));
             return (date.Ticks, $"{Campaign.Sectors[data.Sector]}   ·   {data.CompletedMissionCount} clears   ·   {date.ToLocalTime():g}");
         }
@@ -66,6 +66,7 @@ public partial class GameState : Node
             {
                 ActiveMission = mission;
                 Data.FailedMissionCount--;
+                Data.RideSeconds -= mission.RideSeconds;
                 LastMissionResult = null;
             }
         }
@@ -121,19 +122,17 @@ public partial class GameState : Node
         if (item.ModuleType is ModuleType.Flip or ModuleType.Grab)
         {
             if (key is < 1 or > 4 || FindGear(item.InstanceId)?.Type != item.ModuleType) return;
-            Data.TrickKeys[key] = item.InstanceId;
+            SaveShipChange(() => Data.TrickKeys[key] = item.InstanceId, "Equipped.");
         }
         else if (Data.Inventory.Any(i => i.Id == item.InstanceId && i.Type == item.ModuleType))
-            Data.Equipped[item.ModuleType] = item.InstanceId;
+            SaveShipChange(() => Data.Equipped[item.ModuleType] = item.InstanceId, "Equipped.");
         else if (item.InstanceId == $"starter-{item.ModuleType}")
-            Data.Equipped.Remove(item.ModuleType);
-        else return;
-        SaveData();
+            SaveShipChange(() => Data.Equipped.Remove(item.ModuleType), "Equipped.");
     }
 
     public void AwardGear(GearItem gear)
     {
-        if (ActiveMission == null) return;
+        if (ActiveMission == null || ActiveMission.Practice) return;
         Data.Inventory.Add(gear);
         GearFound++;
         SaveData();
@@ -141,10 +140,50 @@ public partial class GameState : Node
 
     public MissionRunData? ActiveMission { get; private set; }
 
+    public bool StartPractice()
+    {
+        if (ActiveMission != null || _unreadable) return false;
+        var run = MissionRunData.CreateFallback();
+        run.Practice = true;
+        run.MissionTitle = "Training deck";
+        run.Power = Campaign.Rating(Data,Loadout());
+        var segments = run.Route.Segments;
+        segments.Clear();
+        var flat = new MissionRoute.Segment(Biome.Industrial,"FlatRun",LevelTile.GetDefaultFloorSegments("FlatRun"),false);
+        segments.Add(flat);
+        foreach (var tile in TraversalTile.Lines.First(line => line.Length == 2))
+            segments.Add(new(flat.Zone,tile.Name,tile.Floor,false,tile));
+        segments.Add(flat);
+        ActiveMission = run;
+        return true;
+    }
+
+    public void EndPractice()
+    {
+        if (ActiveMission?.Practice == true) ActiveMission = null;
+    }
+
+    internal bool StartRace()
+    {
+        if (!StartPractice()) return false;
+        var run = ActiveMission!;
+        run.Race = new GhostRace();
+        run.MissionTitle = "Ghost race";
+        run.RunSeed = 731;
+        return true;
+    }
+
     public MissionResultData? LastMissionResult { get; private set; }
+
+    public override void _Input(InputEvent e)
+    {
+        Settings.Device(e);
+        GameSettings.UsingPad = Settings.Pad >= 0;
+    }
 
     public override void _Ready()
     {
+        AddChild(Sounds);
         Settings.Initialize(GetWindow());
         LoadData();
         EnsureRecoveredMineralKeys();
@@ -164,10 +203,12 @@ public partial class GameState : Node
         {
             Campaign.Survey(Data, discovery, Power);
         }
-        Data.Discoveries.Add(discovery);
-        Data.ProbeLaunchCount += 1;
-        SaveData();
-        return discovery;
+        SaveShipChange(() =>
+        {
+            Data.Discoveries.Add(discovery);
+            Data.ProbeLaunchCount++;
+        }, "Discovered.");
+        return Data.Discoveries.Contains(discovery) ? discovery : null;
     }
 
     public DiscoveryRecord? GetDiscovery(string discoveryId)
@@ -185,9 +226,7 @@ public partial class GameState : Node
 
         GearFound = 0;
         discovery.TimesVisited += 1;
-        ActiveMission = _generator.CreateMissionRun(discovery);
-        ActiveMission.Goal = goal;
-        if (Data.CampaignVersion > 0) BeginContract(discovery, ActiveMission);
+        ActiveMission = BuildRun(discovery, goal);
         SaveData();
         if (SaveError.Length > 0)
         {
@@ -196,6 +235,14 @@ public partial class GameState : Node
             return false;
         }
         return true;
+    }
+
+    private MissionRunData BuildRun(DiscoveryRecord discovery, MissionGoal goal, long? seed = null)
+    {
+        var run = _generator.CreateMissionRun(discovery, seed);
+        run.Goal = goal;
+        if (Data.CampaignVersion > 0) BeginContract(discovery, run);
+        return run;
     }
 
     public enum Upgrade { Hull, Ollie }
@@ -207,7 +254,12 @@ public partial class GameState : Node
 
     public void Purchase(Upgrade upgrade)
     {
-        if (!CanUpgrade(upgrade)) return;
+        if (!Enum.IsDefined(upgrade) || !CanUpgrade(upgrade)) return;
+        SaveShipChange(() => ApplyUpgrade(upgrade), "Upgraded.");
+    }
+
+    private void ApplyUpgrade(Upgrade upgrade)
+    {
         var spent = Math.Min(Cost(upgrade), Data.Scrap);
         Data.Scrap -= spent;
         var remaining = Cost(upgrade) - spent;
@@ -220,11 +272,11 @@ public partial class GameState : Node
         }
         if (upgrade == Upgrade.Hull) Data.HullLevel++;
         else Data.OllieLevel++;
-        SaveData();
     }
 
     public void CompleteActiveMission(IReadOnlyDictionary<MineralType, int> collectedMinerals, int scrap)
     {
+        if (ActiveMission?.Practice == true) { EndPractice(); return; }
         if (ActiveMission == null)
         {
             return;
@@ -253,12 +305,14 @@ public partial class GameState : Node
 
         if (Data.CampaignVersion > 0) SettleContract(ActiveMission, LastMissionResult);
         Data.CompletedMissionCount += 1;
+        Data.RideSeconds += ActiveMission.RideSeconds;
         ActiveMission = null;
         SaveData();
     }
 
     public void FailActiveMission()
     {
+        if (ActiveMission?.Practice == true) { EndPractice(); return; }
         if (ActiveMission == null)
         {
             return;
@@ -267,6 +321,7 @@ public partial class GameState : Node
         LastMissionResult = CreateMissionResult(false, new Dictionary<MineralType, int>());
 
         Data.FailedMissionCount += 1;
+        Data.RideSeconds += ActiveMission.RideSeconds;
         ActiveMission = null;
         SaveData();
     }
@@ -294,6 +349,38 @@ public partial class GameState : Node
         return parts.Count > 0 ? string.Join(" ", parts) : "None";
     }
 
+    private GameData ReadSlot(string path)
+    {
+        using var file = FileAccess.Open(path, FileAccess.ModeFlags.Read);
+        return ValidateSlot(JsonSerializer.Deserialize<GameData>(file.GetAsText(), _jsonOptions) ?? throw new JsonException());
+    }
+
+    private static GameData ValidateSlot(GameData data)
+    {
+        if (data.Inventory == null || data.Equipped == null || data.Discoveries == null || data.RecoveredMinerals == null ||
+            data.Plasma == null || data.ExpeditionDestination == null ||
+            data.CampaignVersion is < 0 or > 1 || data.Sector is < 0 or > Campaign.Last ||
+            data.Objective is < 0 or > Campaign.Objectives || data.Prestige < 0 || data.Medals == null ||
+            data.Discoveries.Any(site => site.Sector is < 0 or > Campaign.Last || string.IsNullOrWhiteSpace(site.Id) ||
+                !Enum.IsDefined(site.EnvironmentTheme) || !Enum.IsDefined(site.ProbeTier) ||
+                !Enum.IsDefined(site.DestinationType) || !Enum.IsDefined(site.PrimaryMineral) ||
+                !Enum.IsDefined(site.SecondaryMineral)) ||
+            data.Discoveries.DistinctBy(site => site.Id).Count() != data.Discoveries.Count)
+            throw new JsonException("Invalid campaign progress.");
+        ValidateEquipment(data);
+        bool ValidBindings(Dictionary<ModuleType,string> equipment, Dictionary<int,string> keys) =>
+            equipment != null && keys != null &&
+            keys.All(k => k.Key is >= 1 and <= 4 && data.Inventory.Concat(data.StarterTricks)
+                .Any(g => g.Id == k.Value && g.Type is ModuleType.Grab or ModuleType.Flip)) &&
+            equipment.All(k => k.Key is not (ModuleType.Flip or ModuleType.Grab) &&
+                data.Inventory.Any(g => g.Id == k.Value && g.Type == k.Key));
+        if (!ValidBindings(data.Equipped,data.TrickKeys) || data.Favorites == null || data.Locked == null ||
+            data.Presets == null || data.Presets.Any(p => p.Key is < 1 or > 5 || p.Value == null ||
+                !ValidBindings(p.Value.Equipment,p.Value.Keys)))
+            throw new JsonException("Invalid equipment bindings.");
+        return data;
+    }
+
     private void LoadData()
     {
         if (FileAccess.FileExists(SavePath) == false)
@@ -305,16 +392,7 @@ public partial class GameState : Node
 
         try
         {
-            using var file = FileAccess.Open(SavePath, FileAccess.ModeFlags.Read);
-            var json = file.GetAsText();
-            Data = JsonSerializer.Deserialize<GameData>(json, _jsonOptions) ?? throw new JsonException();
-            if (Data.Inventory == null || Data.Equipped == null || Data.Discoveries == null || Data.RecoveredMinerals == null)
-                throw new JsonException();
-            if (Data.CampaignVersion is < 0 or > 1 || Data.Sector is < 0 or > Campaign.Last ||
-                Data.Objective is < 0 or > Campaign.Objectives || Data.Prestige < 0 || Data.Medals == null ||
-                Data.Discoveries.Any(site => site.Sector is < 0 or > Campaign.Last))
-                throw new JsonException("Invalid campaign progress.");
-            ValidateEquipment();
+            Data = ReadSlot(SavePath);
             if (!LegacyFixture && Data.CampaignVersion == 0)
             {
                 Data.CampaignVersion = 1;

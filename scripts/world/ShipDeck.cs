@@ -18,6 +18,9 @@ public partial class ShipDeck : Node2D
     private float _time;
     private string _title = "", _stock = "";
     public Station? Nearby { get; private set; }
+    private readonly MeshInstance3D[] _badges = new MeshInstance3D[Campaign.Last+1];
+    private bool _pad;
+    public override void _ExitTree() => _state?.Sounds.StopScore();
     private static int X(int i) => 72 + i * 124;
 
     public override void _Ready()
@@ -115,6 +118,13 @@ public partial class ShipDeck : Node2D
                 Box(x+v*6,-293,48,2,6,2,"435978").Rotation = new(0,0,-.4f);
         }
         for (int i = 0; i < 5; i++) StationModel(i);
+        for (int i=0;i<_badges.Length;i++)
+        {
+            int x = 260+i*24;
+            Box(x,-55,-42,17,17,3,"101d32").RotationDegrees = new(0,0,45);
+            _badges[i] = Box(x,-55,-39,12,12,4,"ffbd55");
+            _badges[i].RotationDegrees = new(0,0,45);
+        }
     }
 
     private MeshInstance3D Box(float x,float y,float z,float w,float h,float d,string color) =>
@@ -179,6 +189,8 @@ public partial class ShipDeck : Node2D
     public void Resume()
     {
         var d = _state.Data;
+        _state.Sounds.StartScore(d.Sector,true);
+        for (int i=0;i<_badges.Length;i++) _badges[i].Visible = d.Medals.Contains(Campaign.Guardians[i]);
         _player.ConfigureRider(_state.Loadout(), d);
         _machines[4].Visible = d.ExpeditionDestination.Length == 0 || _state.ExpeditionReady;
         _machines[4].Scale = Vector3.One * (1 + d.MiningShipLevel * .08f);
@@ -212,7 +224,8 @@ public partial class ShipDeck : Node2D
         _needle.Position = new(_player.GrindBalance*20,0,2);
         int i = Mathf.Clamp(Mathf.RoundToInt((_player.Position.X-X(0))/124),0,4);
         Station? near = Mathf.Abs(_player.Position.X-X(i)) <= 53 && _player.Position.Y >= 262 ? (Station)i : null;
-        if (near == Nearby) return;
+        if (near == Nearby && _pad == GameSettings.UsingPad) return;
+        _pad = GameSettings.UsingPad;
         Nearby = near;
         for (int n = 0; n < 5; n++) _lights[n].Visible = near == (Station)n;
         QueueRedraw();
@@ -232,6 +245,12 @@ public partial class ShipDeck : Node2D
         Label(460,17,180,_stock,"cedeec");
         string K(int i) => _state.Settings.NameOf(i);
         Label(0,328,640,Nearby is Station s ? $"[{K(9)}]   {Names[(int)s]}    /    {Actions[(int)s]}" : "Approach a station","ffda92",11);
-        Label(0,348,640,$"{K(0)} / {K(1)}  Ride      {K(10)}  Inventory      {K(11)}  Stats      Esc  Menu","adc2db",9);
+        var d = _state.Data;
+        string tip = $"{K(0)} / {K(1)}  Ride      {K(10)}  Inventory      {K(11)}  Stats      Esc  Menu";
+        if (d.CampaignVersion > 0 && d.CompletedMissionCount == 0)
+            tip = $"Ride with {K(0)} / {K(1)} to the Bridge. Press [{K(9)}] to plan your first flight.";
+        else if (d.CampaignVersion > 0 && d.CompletedMissionCount == 1 && d.Inventory.Exists(g => g.Name == "Nose grab" && !d.TrickKeys.ContainsValue(g.Id)))
+            tip = $"Open [{K(10)}] Inventory and equip Nose grab on a second key to alternate attacks.";
+        Label(0,348,640,tip,"adc2db",9);
     }
 }

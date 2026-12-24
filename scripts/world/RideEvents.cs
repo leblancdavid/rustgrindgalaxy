@@ -12,6 +12,7 @@ public sealed class RideEvents(World world, MissionRunData mission)
     private LevelTile _tile = null!;
     private float _seconds;
     private int _waves, _crystals, _drones;
+    private bool _huntAir, _huntComplete;
     public RideEvent Active { get; private set; }
     public bool Locked => Active == RideEvent.Lockdown;
     public bool Pending(int index) => !_visited.Contains(index);
@@ -19,6 +20,8 @@ public sealed class RideEvents(World world, MissionRunData mission)
     public Vector2 Origin => _tile.Position;
     public string Status => Active switch
     {
+        RideEvent.Lockdown when !mission.Opening && !_huntComplete =>
+            $"LOCKDOWN   •   Survive {Mathf.CeilToInt(_seconds)}s   •   +1 scrap: defeat a {(_huntAir ? "flyer" : "ground unit")}",
         RideEvent.Lockdown => $"LOCKDOWN   •   Survive {Mathf.CeilToInt(_seconds)}s or clear the waves",
         RideEvent.Relay => $"RELAY   •   Reach the cyan gate   {_seconds:0.0}s",
         RideEvent.Crystals => $"CRYSTAL RUN   •   Collect 4 before the gate   {_crystals}/4",
@@ -29,6 +32,9 @@ public sealed class RideEvents(World world, MissionRunData mission)
     public void Defeated(EnemyBase enemy)
     {
         if (Active == RideEvent.Intercept && _actors.Contains(enemy)) _drones++;
+        if (Locked && !mission.Opening && !_huntComplete && _wave.Contains(enemy) &&
+            enemy is BiomeMob mob && mob.IsFlyer == _huntAir)
+            _huntComplete = true;
     }
 
     public void Update(float dt)
@@ -49,6 +55,8 @@ public sealed class RideEvents(World world, MissionRunData mission)
                 world.HudLayer.Notify("Lockdown   •   Jump and use tricks to fight",1.5f);
                 _seconds = mission.Opening ? 8 : 14;
                 _waves = 0;
+                _huntComplete = false;
+                _huntAir = tile.Zone is Biome.Station or Biome.Mountain or Biome.City or Biome.Jungle or Biome.Underwater;
                 foreach (float side in new[] { Left, Right })
                 {
                     var barrier = new StaticBody2D { Position = Origin+new Vector2(side,-320), CollisionMask = 6 };
@@ -139,7 +147,7 @@ public sealed class RideEvents(World world, MissionRunData mission)
 
     private void End(bool success)
     {
-        int bonus = Locked ? 4 : 2;
+        int bonus = Locked ? (_huntComplete ? 5 : 4) : 2;
         foreach (var node in world.GetTree().GetNodesInGroup("hostile_bullets"))
             if (node is BulletProjectile bullet && _actors.Contains(bullet.Shooter)) bullet.QueueFree();
         foreach (var actor in _actors)

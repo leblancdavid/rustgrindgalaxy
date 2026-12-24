@@ -44,12 +44,15 @@ func run():
 	for mob in get_nodes_in_group("mobs"):
 		mob.process_mode = Node.PROCESS_MODE_DISABLED
 	fixtures.EquipSocketTest(player)
-	player.GravityScale = 0.1
+	# Keep the extra minimum-power cast in the air with the same target in reach.
+	player.GravityScale = 0.05
 	player.position = Vector2(80, -140)
 	player.velocity = Vector2.ZERO
 	await frames(3)
+	var lightning_target = dummy(player, Vector2(110, 0), 20)
 	Input.action_press("trick_grab")
 	await frames(12)
+	assert(lightning_target.CurrentHealth == 18)
 	var initial = player.ChannelPower
 	assert(initial >= 1.0 and initial < 1.2)
 	await frames(42)
@@ -59,6 +62,16 @@ func run():
 	assert(player.ChannelPower == 0.0)
 	await frames(10)
 	assert(not player.IsGrabbing)
+	var repeated_damage = 0.0
+	for scale in [0.5, 0.25, 0.25]:
+		Input.action_press("trick_grab")
+		await frames(12)
+		assert(is_equal_approx(player.ChannelPower, initial * scale))
+		repeated_damage += 2 * scale
+		assert(lightning_target.CurrentHealth == 18 - floori(repeated_damage))
+		Input.action_release("trick_grab")
+		await frames(12)
+	lightning_target.queue_free()
 	Input.action_press("trick_slot_4")
 	await frames(3)
 	Input.action_release("trick_slot_4")
@@ -66,6 +79,16 @@ func run():
 	await frames(27)
 	assert(not player.IsFlipping)
 	await capture("trick-movement")
+	# Switching tricks restores full power, as does leaving the combo window idle.
+	player.GravityScale = 0.001
+	player.velocity = Vector2.ZERO
+	for delay in [0, 130]:
+		await frames(delay)
+		Input.action_press("trick_grab")
+		await frames(12)
+		assert(is_equal_approx(player.ChannelPower, initial))
+		Input.action_release("trick_grab")
+		await frames(12)
 	player.GravityScale = 1
 	player.position = Vector2(470, 80)
 	player.velocity = Vector2(180, 100)
@@ -121,15 +144,19 @@ func run():
 	for i in 9:
 		if player.UltimateCharge >= 1.0:
 			break
+		Input.action_press("trick_grab")
+		await frames(2)
+		Input.action_release("trick_grab")
+		await frames(20)
 		Input.action_press("trick_slot_4")
 		await frames(2)
 		Input.action_release("trick_slot_4")
 		await frames(30)
 	assert(player.UltimateCharge == 1.0)
 	battery.position = player.position + Vector2(110, 0)
-	var hp = battery.CurrentHealth
 	Input.action_press("trick_grab")
 	await frames(10)
+	var hp = battery.CurrentHealth
 	Input.action_press("ultimate")
 	await frames(6)
 	Input.action_release("ultimate")

@@ -1,5 +1,13 @@
 # Rust Grind Galaxy soundtrack
 
+> **3D campaign production notes.** The recordings under `docs/music/` are reference tracks. The proposed arrangements below describe planned work. Use the [mission and event guide](GAMEPLAY_REVIEW.md#route-events) for gameplay context.
+
+## Live effects
+
+`GameAudio` synthesizes 19 short cues. Menu selections, scans, launch and rail knocks use UI. The opening plays two pairs of knocks; the finale answers with three. Movement, combat, warnings, breaks, recovery and extraction use SFX. A continuous board tone follows speed, charge and rail contact. Ambience carries filtered wind with biome and speed variation.
+
+The current original score uses a 16-bar synth sequence and a four-bar percussion loop. Each sector changes the key, melodic offset and tempo (104–124 BPM). The ship lowers the melody and percussion; an engaged guardian accelerates both stems and brings up the drums. Adjust Music, Ambience, SFX and UI under **Sound and accessibility**. Headless tests skip playback. Check transitions and rapid hits on speakers and headphones.
+
 ## Approved templates
 
 Play the 30-second clips below to hear the target sound. Each JSON contains the original Eleven Music prompt, settings and source song ID. BPM values are prompt targets. These references live outside Godot's import pipeline; the local `_staging` folder is optional.
