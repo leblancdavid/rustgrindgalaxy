@@ -130,7 +130,7 @@ public partial class PlayerController
     public bool Evading => _evade > 0;
     public float SalvagePower => Mathf.Max(Buff("magnet"), Mathf.Max(_salvage > 0 ? 1 : 0,
         Mathf.Max(IsGrinding ? Power(SalvageSweep) : 0, HoldingGrab ? Power(ScavengerHold) : 0)));
-    public float AttractionRadius => (75 + 45 * SalvagePower) * (1 + Stats["pickup_radius"]);
+    public float AttractionRadius => (75 + Mathf.Max(45 * SalvagePower, Buff("magnet_radius"))) * (1 + Stats["pickup_radius"]);
     private void Guard(float duration) => _guard = Mathf.Max(_guard, duration);
     private void ControlFor(float duration) => _control = Mathf.Max(_control, duration);
 

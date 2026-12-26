@@ -61,9 +61,34 @@ internal static class EquipmentArt
     };
 
     public static string Unit(SubmodulePassive stat) => stat.Unit == BonusUnit.Percent ? "%" : " pp";
-    public static string SocketSummary(TrickModule trick) => string.Join("\n",
+    public static string SocketSummary(ModuleInstance item) =>
+        (item.Synergy == null ? "" : $"Synergy · {item.Synergy.Describe(item.Trick)}\n") + string.Join("\n",
         System.Enum.GetValues<TrickTrigger>().Select(slot => $"{Trigger(slot)}   " +
-            (trick.Slots.TryGetValue(slot,out var part) ? $"{part.Mineral} · {part.Active.Name}" : "Empty")));
+            (item.Trick.Slots.TryGetValue(slot,out var part) ? $"{part.Mineral} · {part.Active.Name} · {part.UpgradeLabel}" : "Empty")));
+
+    public static void SynergyMark(Control canvas, Vector2 center)
+    {
+        canvas.DrawColoredPolygon([center+Vector2.Up*6,center+Vector2.Right*5,center+Vector2.Down*6,center+Vector2.Left*5],GameUi.Amber);
+        canvas.DrawCircle(center,2,GameUi.Ink);
+    }
+
+    // Inventory shows possible matches; the ride bar uses the actual combo snapshot.
+    public static IEnumerable<ComboSynergy> PotentialSources(PlayerLoadout loadout, ModuleInstance item)
+    {
+        if (item.Synergy is { Payoff: true } payoff && payoff.Missing(item.Trick) == "") yield return payoff;
+        foreach (var source in loadout.GetAllModules())
+            if (source?.Synergy is { Payoff: false } setup && setup.Missing(source.Trick) == "") yield return setup;
+    }
+
+    public static int PotentialBonuses(PlayerLoadout loadout, ModuleInstance item)
+    {
+        if (item?.Trick == null || item.ModuleType == ModuleType.Ultimate) return 0;
+        int mask = 0;
+        foreach (var source in PotentialSources(loadout,item))
+            foreach (var (slot, part) in item.Trick.Slots)
+                if (source.Targets(item.ModuleType,slot,part)) mask |= 1 << (int)slot;
+        return mask;
+    }
 
     public static Color HullColor(float integrity) =>
         integrity <= .25f ? new("ff735e") : integrity <= .5f ? GameUi.Amber : GameUi.Mint;
@@ -77,7 +102,7 @@ internal static class EquipmentArt
     public static string Name(ModuleInstance module) =>
         module.Trick?.Technique(module.ModuleType).Name ?? module.DisplayName;
 
-    public static void Sockets(Control canvas, TrickModule host, Vector2 center, float spacing = 12)
+    public static void Sockets(Control canvas, TrickModule host, Vector2 center, float spacing = 12, int highlights = 0)
     {
         if (host == null) return;
         for (int i = 0; i < 3; i++)
@@ -94,6 +119,8 @@ internal static class EquipmentArt
             canvas.DrawRect(new Rect2(p-new Vector2(4,3),8,6),color);
             canvas.DrawRect(new Rect2(p-new Vector2(4,3),8,1),color.Lightened(.6f));
             canvas.DrawRect(new Rect2(p+new Vector2(-4,1),8,2),color.Darkened(.35f));
+            if ((highlights & (1 << i)) != 0)
+                canvas.DrawRect(new Rect2(p-new Vector2(5,5),10,10),GameUi.Amber,false,1);
         }
     }
 

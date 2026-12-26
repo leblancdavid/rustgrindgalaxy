@@ -157,10 +157,10 @@ public partial class IndustryPanel : PanelContainer
             Cell("Plasma",56,true);
             Cell("",84);
             Cell("",84);
-            foreach (var mineral in Enum.GetValues<MineralType>())
+            foreach (var mineral in MineralWheel.Order)
             {
                 int count = data.RecoveredMinerals.GetValueOrDefault(mineral.ToString());
-                int plasma = data.Plasma.GetValueOrDefault(mineral);
+                var plasma = data.Plasma.GetValueOrDefault(mineral);
                 Cell(mineral.ToString(),0);
                 var label = table.GetChild<Label>(-1);
                 label.AddThemeColorOverride("font_color",EquipmentArt.Mineral(mineral));

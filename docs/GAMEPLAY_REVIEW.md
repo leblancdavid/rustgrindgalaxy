@@ -86,6 +86,7 @@ Collect magnetic scrap from defeated machines. Extract to bank [campaign gear, l
 - **Changes** compares rider power, output, timing and effective bonuses before and after the swap. Mint marks a gain, including less damage taken. Red marks a loss. Duration changes appear in cyan.
 - **Parts** groups the outgoing and incoming contributions by stat. Each heading shows equipped totals before and after the swap, with caps applied to both totals and the net change on the right. In the [full-kit example](art/InventorySwap.jpg), losing Flamethrower (−10%) and adding Blast Furnace (+14%) takes explosion radius from 30% to 34%. Press **Replace** with **Parts** open to keep the breakdown on screen. The heading changes from **Preview** to **Equipped**.
 - **Details** keeps all three trick sockets in view: **Start**, **During** and **Complete**. Select a socket to read its effect, quality and rank. Press Down to read the whole trick’s bonuses and scroll longer lists. An [empty socket](art/TrickSockets.jpg) shows a plus sign and **Empty**. Select it to see when it triggers. With Augments unlocked, use **Choose part…** aboard ship to preview an installation.
+- **[Combo synergies](COMBO_SYNERGIES.md)** appear as a gold diamond on occasional drops. Search spares for `synergy`. Gold borders show potential matches in inventory and current matches during a ride. The percentage above the sockets shows the largest boost; **Next** still previews repeat power. In Practice, compare the same trick alone and after its setup. Look for the before/after readout with the names of contributing rolls.
 
 Drag an equipped flip or grab to another numbered slot to bind it to both keys. **Shared** means another key keeps that module active. Its bonuses count once. The module returns to the grid when you replace its last binding.
 
@@ -112,6 +113,8 @@ Health bars follow wounded enemies for 2.4 seconds. Damage numbers combine rapid
 When a Sentinel or guardian engages, its name and HP appear at the top center. Guardians enter phase II at half health. The Crown enters phase III below one third. Marks on the bar show these thresholds. Cargo switches to a total mineral count during the fight. Pause to review the detailed objective and HP. When the Scrap Keeper marks a rectangle, jump above it or ride outside before the white line fills. The strike widens in phase II.
 
 **Augment** opens the selected socket at the Augments station. You can also press Enter or controller A while the socket has focus. After one clear, unlock modifications, refining and crafting. Extract a part to keep its upgrades or salvage it for scrap. Drag a loose crystal onto an equipped trick to preview an empty trigger, or select the trigger and part at Augments. Only **Install** spends an installer. Returning to inventory shows the updated socket. Craft tools at the Foundry. See [Trick modules](TRICK_SUBMODULES.md#playing-and-balancing-the-first-build) for timing, scaling and caps.
+
+Check **Next** at Augments for the item's next tier and level. The wheel lights the required plasma types. Read **stored / cost** and look for shortages in red. Focus, Triad, Pentad and Convergence each have ten levels. [Chromatic](COMBO_SYNERGIES.md#five-submodule-upgrade-tiers) has no gameplay cap. Record how many successful missions it takes to reach Focus 10 from empty storage; the initial target is 5–8.
 
 The [original properties](MODULE_PROPERTY_POOLS.md) remain available on Ollie and previously rolled items:
 
@@ -254,6 +257,7 @@ dotnet build
 godot --headless --fixed-fps 60 --quit-after 1800 --script res://tools/MissionSmoke.gd -- --mission-smoke
 godot --headless --fixed-fps 60 --quit-after 1800 --script res://tools/TrickSmoke.gd -- --mission-smoke
 godot --headless --fixed-fps 60 --quit-after 4000 --script res://tools/SocketSmoke.gd -- --mission-smoke --all-effects
+godot --headless --fixed-fps 60 --quit-after 5000 --script res://tools/SynergySmoke.gd -- --mission-smoke --campaign
 
 godot --headless --fixed-fps 60 --quit-after 4000 --script res://tools/RouteSmoke.gd -- --mission-smoke
 
@@ -279,5 +283,7 @@ godot --windowed --fixed-fps 60 --quit-after 17000 --script res://tools/Downhill
 Require `MISSION SMOKE PASSED` with no script or engine errors. The script resets `user://mission-smoke.json`. Omit `--headless` for screenshots in `user://`. It exercises probe and launch, pause, movement, rail entry, contact combat, jump, fall recovery, pickups, extraction, purchases, upgraded takeoff, death and saved totals. It moves actors into position for some checks and injects scrap to exercise spending. It does not prove every generated route can be cleared by hand.
 
 The mission test also checks starter trick hits, protection, a two-trick chain, Ultimate charging, enemy warnings, burst fire, self-destruction, gear selection and save reload. Run the tests sequentially because they share the isolated save. Require `TRICK SMOKE PASSED` for the second test. It checks all 72 legacy properties for resolution and display, samples 512 item rolls, and exercises six fixed loadouts. The third test requires `ALL EFFECTS DISPATCHED` and `SOCKET SMOKE PASSED`. It checks catalog rolls, workshop transactions, legacy migration, grab channeling, grind exit, simultaneous Q and grab, and dispatch of each active through all three slots. Dispatch coverage does not verify every effect magnitude or environmental interaction.
+
+`SynergySmoke` checks recipes around all six wheel positions, old ranks, large prices, atomic spending, eligibility, all 15 patterns and shared bindings. The test slot contains deterministic gear. The ride checks a queued grab, damage, shields, mitigation limits, grace, repeat power, timeout, interruption, a transfer between two rails and independent Ultimate output. Require `SYNERGY SMOKE PASSED`. Headless runs also measure Blast Lift and Salvage Magnet and require `ALL BOOSTED EFFECTS DISPATCHED` for the 72 actives with two stacked bonuses. Windowed runs save `user://smoke-synergy-{bag,wheel,ride}.png`.
 
 Playtest wide gaps, steep rail transitions and late checkpoints across tiers. Check if jump charge, landing tolerance, hazards and drone fire are readable at speed. The 3D blockout still uses the hidden sprite transforms for poses and does not reproduce every 2D animation or particle effect.

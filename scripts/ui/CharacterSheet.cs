@@ -181,8 +181,13 @@ public partial class CharacterSheet : Control
             row.AddChild(sockets);
             if (trick != null)
             {
-                sockets.TooltipText = SocketSummary(trick);
-                sockets.Draw += () => Sockets(sockets,trick,new(43,12));
+                sockets.TooltipText = SocketSummary(m);
+                sockets.Draw += () => Sockets(sockets,trick,new(43,12),highlights: PotentialBonuses(gear,m));
+            }
+            if (m?.Synergy != null)
+            {
+                if (trick == null) sockets.TooltipText = m.Synergy.Describe(null);
+                sockets.Draw += () => SynergyMark(sockets,new(11,12));
             }
             Cell(row,trick == null ? "—" : $"{trick.Rating(m.ModuleType):0.#}",Paper,67,true);
             string duration = trick == null ? "—" : $"{trick.Duration(m.ModuleType,s["trick_speed"]):0.00}s" +
@@ -193,7 +198,7 @@ public partial class CharacterSheet : Control
         page.AddChild(Heading("DAMAGE BONUS",15));
         var grid = new GridContainer { Columns = 3 };
         page.AddChild(grid);
-        foreach (var mineral in Enum.GetValues<MineralType>())
+        foreach (var mineral in MineralWheel.Order)
         {
             var tile = Row(grid,43);
             tile.SizeFlagsHorizontal = SizeFlags.ExpandFill;

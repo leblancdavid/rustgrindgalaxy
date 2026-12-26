@@ -12,6 +12,7 @@ public partial class InventoryScreen
         TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
     private readonly Control _sockets = new() { Name = "TrickSockets" };
     private ModuleInstance _detailHost;
+    private PlayerLoadout _detailLoadout;
     private TrickTrigger? _selectedSocket;
     private TrickTrigger _shownSocket;
     private Control DetailsFocus => _detailHost == null ? _info : _sockets.GetChild<Button>((int)_shownSocket);
@@ -73,6 +74,8 @@ public partial class InventoryScreen
         {
             Symbol(button,"Socket",center,36,Mineral(part.Mineral).Darkened(.4f));
             Crystal(button,center,part.Mineral);
+            if ((PotentialBonuses(_detailLoadout,_detailHost) & (1 << (int)slot)) != 0)
+                button.DrawCircle(center,17,Gold,false,1.5f,true);
         }
     }
 
@@ -95,9 +98,10 @@ public partial class InventoryScreen
         _work.Text = empty && _state.Data.WorkshopUnlocked ? "Choose part…" : "Augment";
     }
 
-    private void ShowTrick(ModuleInstance item,float speed)
+    private void ShowTrick(ModuleInstance item,float speed,PlayerLoadout projected)
     {
         _detailHost = item;
+        _detailLoadout = projected;
         var trick = item.Trick;
         var type = item.ModuleType;
         string time = type == ModuleType.Grind ? "Min. time" : "Duration";
@@ -130,9 +134,12 @@ public partial class InventoryScreen
         if (trick.Slots.TryGetValue(slot,out var part))
         {
             text = Section(part.Active.Name,Mineral(part.Mineral)) + $"   ·   {part.Mineral}   /   {part.Active.Role}\n" +
-                Paint(Grade(part.Quality),Gold) + $"   ·   Rank {part.Rank} / {SubmoduleItem.MaxRank}";
+                Paint(Grade(part.Quality),Gold) + $"   ·   {part.UpgradeLabel}";
             if (part.Rank > 0) text += $"   ·   Output {trick.Rating(type)*part.Strength:0.#}";
             text += "\n" + part.Active.Describe(slot);
+            var matches = PotentialSources(_detailLoadout,_detailHost).Where(s => s.Targets(type,slot,part)).Select(s => s.Name).Distinct();
+            string sources = string.Join(", ",matches);
+            if (sources.Length > 0) text += Paint($"\nCan gain: {sources}",Gold);
         }
         else
         {
@@ -143,6 +150,8 @@ public partial class InventoryScreen
                 !_state.Data.WorkshopUnlocked ? "Unlock Augments after your first clear." :
                 $"Loose parts: {_state.Data.Loose.Count}    Installers: {_state.Data.Installers}    Cost: 1 installer",Muted);
         }
+        if (_detailHost.Synergy is { } line)
+            text = Paint($"Synergy   /   {line.Describe(trick)}",Gold) + "\n" + text;
         if (type == ModuleType.Grind) text += Paint("\nGrind for the minimum time and exit cleanly to trigger Complete.",Muted);
         if (type == ModuleType.Ultimate && trick.Variant == 0) text += Paint("\nImmune to damage while active.",GameUi.Cyan);
         if (trick.Slots.Count > 0)

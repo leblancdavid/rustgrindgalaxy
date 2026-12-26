@@ -377,6 +377,7 @@ public partial class PlayerController : CharacterBody2D
 		float missing = _capacity - _life;
 		bool dead = _capacity > 0 && IsDead;
 		Loadout = loadout;
+		ResetSynergies();
 		Stats.Resolve(loadout);
 		_resolvedEffects = ModuleEffectResolver.Resolve(loadout);
 		for (int key = 1; key <= 4; key++)

@@ -112,6 +112,7 @@ public partial class World : Node2D
         if (_mission.Practice)
         {
             Player.GodMode = true;
+            Player.PracticeFeedback = _mission.Race == null;
             if (_mission.Race == null) _movingTarget = ActiveLevel.GetNode<Node2D>("SpawnedActors/MovingTarget");
             Player.DamageDealt += (_,_,amount,_,_,_,_,_) => _practiceDamage += amount;
         }

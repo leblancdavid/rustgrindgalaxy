@@ -27,7 +27,7 @@ try {
     $failed = @()
     # These cases share one isolated save. Keep restart immediately after keep-menu.
     foreach ($case in 'Menu --keep-menu','Menu --verify-menu','Save --campaign','Tutorial --campaign','Campaign --campaign','Event --campaign',
-        'Replay --campaign','Sector --campaign','Ghost --campaign','Mission','Ui','Trick','Socket --all-effects','Ship','Mob','CombatArt','Recovery','Respawn','Passage',
+        'Replay --campaign','Sector --campaign','Ghost --campaign','Mission','Ui','Trick','Socket --all-effects','Synergy --campaign','Ship','Mob','CombatArt','Recovery','Respawn','Passage',
         'Riding','Crossing','Downhill','Route','Route --ride','Environment','Weather') {
         $test,$flag = $case.Split(' ')
         $frames = switch ($case) { 'Weather' { 8000 } 'Mob' { 10000 } 'Route --ride' { 39000 } 'Crossing' { 10000 } default { 5000 } }
@@ -41,7 +41,8 @@ try {
         }
         $log = & $Godot --headless --fixed-fps 60 --quit-after $frames --script "res://tools/${test}Smoke.gd" -- @options 2>&1
         if ($LASTEXITCODE -or $log -notcontains $marker -or ($log -match 'ERROR:|Assertion failed|leaked at exit') -or
-            ($test -eq 'Socket' -and $log -notcontains 'ALL EFFECTS DISPATCHED')) {
+            ($test -eq 'Socket' -and $log -notcontains 'ALL EFFECTS DISPATCHED') -or
+            ($test -eq 'Synergy' -and $log -notcontains 'ALL BOOSTED EFFECTS DISPATCHED')) {
             $failed += $case
             Write-Host "FAIL  $case"
             $log | Select-Object -Last 25 | Out-Host

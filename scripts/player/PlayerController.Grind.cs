@@ -141,9 +141,10 @@ public partial class PlayerController : CharacterBody2D
 		}
 	}
 
-	private void ExitRail(bool jumping = false, bool failed = false)
+	private bool ExitRail(bool jumping = false, bool failed = false)
 	{
 		bool completed = !failed && _channelTime >= TrickSeconds(ModuleType.Grind);
+		if (failed) _chain.Clear();
 		StopChannel();
 		BreakNearby(Power(TrickEffect.FurnaceExit));
 		ControlFor(0.55f * Power(TrickEffect.GlideTransfer));
@@ -172,6 +173,7 @@ public partial class PlayerController : CharacterBody2D
 			_balanceIndicator.Visible = false;
 		}
 		Rotation = 0.0f;
+		return completed;
 	}
 
 	private void HandleGrinding(ref Vector2 velocity, float inputDirection, float deltaSeconds, float gravity)

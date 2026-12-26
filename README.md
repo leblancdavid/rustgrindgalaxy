@@ -35,6 +35,7 @@ For a debug mission with an F3 overlay, run `godot --path . -- --ride-debug`. Se
 | [Gameplay and verification](docs/GAMEPLAY_REVIEW.md) | Controls, saves, objectives, encounters, recovery and smoke tests |
 | [Campaign and ship](docs/CAMPAIGN_LOOP.md#current-build) | Stations, discoveries, cargo, six sectors, guardians and prestige |
 | [Tricks and equipment](docs/TRICK_SUBMODULES.md) | Loadout, sockets, combat, workshop and effect catalogs |
+| [Combo synergies and the mineral wheel](docs/COMBO_SYNERGIES.md) | All 15 rolls, matching sockets, plasma recipes and Chromatic progression |
 | [3D environment](docs/ENVIRONMENT_INVENTORY.md) | Rider, terrain, biome art, weather, lighting, grind lines and passages |
 | [Balance simulations](docs/SIMULATION.md) · [Soundtrack](docs/MUSIC_PLAN.md) | Power benchmarks, campaign forecasts and music production status |
 | [Contributor guide](AGENTS.md) | Runtime ownership, editing conventions and checks |

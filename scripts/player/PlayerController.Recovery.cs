@@ -77,9 +77,11 @@ public partial class PlayerController
 		_boardVisual.Position = _boardVisualBasePosition;
 		_boardVisual.Rotation = 0;
 		_boardVisual.Hide();
-		bool soft = Consume("softfall") > 0;
+		float softfall = Consume("softfall");
+		bool soft = softfall > 0;
+		float saved = .35f * Mathf.Max(softfall, _touchdownRecovery > 0 ? 1 : 0);
 		_recoveryDuration = Mathf.Clamp((.85f + Mathf.Abs(_impactAngle)*.08f)
-			* (1 + Stats["landing_recovery"]) * (soft || _touchdownRecovery > 0 ? .65f : 1), .5f, 1.4f);
+			* (1 + Stats["landing_recovery"]) * (1 - saved), .5f, 1.4f);
 		RecoveryProgress = 0;
 		Velocity = tangent * (speed * .68f + _fallSide * 32)
 			+ normal * (Mathf.Clamp(impact * .28f, 45, 145) * (soft ? .5f : 1));

@@ -453,7 +453,7 @@ public partial class MissionTerminal : Control
             if (data.CampaignVersion == 0) return;
             var b = _systems.GetNode<Button>(name);
             int cost = _gameState.SystemCost(level);
-            b.Disabled = level >= cap || data.Plasma.Values.Sum() < cost;
+            b.Disabled = level >= cap || data.TotalPlasma < cost;
             _systems.GetNode<Label>(name+"Level").Text = $"{name}   {level}/{cap}";
             b.Text = level >= cap ? (name == "Core" ? "Advance campaign" : "Upgrade core first") :
                 b.Disabled ? $"Requires {cost} plasma" : $"Upgrade · {cost} plasma";

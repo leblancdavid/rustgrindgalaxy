@@ -1,4 +1,9 @@
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Numerics;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 public sealed class GameData
 {
@@ -25,7 +30,37 @@ public sealed class GameData
     public List<GearItem> Inventory { get; set; } = new();
     public List<GearItem> StarterTricks { get; set; } = TrickModule.Starters();
     public List<SubmoduleItem> Loose { get; set; } = new();
-    public Dictionary<MineralType, int> Plasma { get; set; } = new();
+    [JsonConverter(typeof(PlasmaConverter))]
+    public Dictionary<MineralType, BigInteger> Plasma { get; set; } = new();
+    [JsonIgnore] public BigInteger TotalPlasma => Plasma.Values.Aggregate(BigInteger.Zero, (sum, value) => sum + value);
+
+    // Keep the existing integer JSON format for old slots, replays and transaction snapshots.
+    private sealed class PlasmaConverter : JsonConverter<Dictionary<MineralType, BigInteger>>
+    {
+        public override Dictionary<MineralType, BigInteger> Read(ref Utf8JsonReader reader, System.Type type, JsonSerializerOptions options)
+        {
+            var values = JsonSerializer.Deserialize<Dictionary<MineralType, JsonElement>>(ref reader, options);
+            var result = new Dictionary<MineralType, BigInteger>();
+            foreach (var (mineral, value) in values)
+            {
+                if (!System.Enum.IsDefined(mineral) || !BigInteger.TryParse(value.GetRawText(),
+                    NumberStyles.None, CultureInfo.InvariantCulture, out var amount)) throw new JsonException("Invalid plasma stock.");
+                result.Add(mineral, amount);
+            }
+            return result;
+        }
+
+        public override void Write(Utf8JsonWriter writer, Dictionary<MineralType, BigInteger> values, JsonSerializerOptions options)
+        {
+            writer.WriteStartObject();
+            foreach (var (mineral, amount) in values)
+            {
+                writer.WritePropertyName(mineral.ToString());
+                writer.WriteRawValue(amount.ToString(CultureInfo.InvariantCulture));
+            }
+            writer.WriteEndObject();
+        }
+    }
     public bool WorkshopUnlocked { get; set; }
     public int Extractors { get; set; }
     public int Installers { get; set; }

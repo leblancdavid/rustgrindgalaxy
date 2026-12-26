@@ -23,7 +23,7 @@ public partial class GameState
                 if (data.TrickKeys.TryAdd(key, grab)) break;
         void Validate(SubmoduleItem sub)
         {
-            if (!ids.Add(sub.InstanceId) || sub.Rank is < 0 or > SubmoduleItem.MaxRank ||
+            if (!ids.Add(sub.InstanceId) || sub.Rank is < 0 or int.MaxValue ||
                 sub.Passives.Length != SubmoduleCatalog.PassiveCount(sub.Quality) ||
                 sub.Passives.DistinctBy(p => p.Id).Count() != sub.Passives.Length ||
                 sub.Passives.Any(p =>
@@ -37,6 +37,7 @@ public partial class GameState
         foreach (var gear in data.Inventory.Concat(data.StarterTricks))
         {
             if (!ids.Add(gear.Id)) throw new JsonException("Repeated equipment ID.");
+            if (gear.Synergy != null && !gear.Synergy.ValidFor(gear.Type)) throw new JsonException("Invalid combo synergy.");
             // Pre-socket gear retains its original rolls as intrinsic bonuses.
             if (SubmoduleCatalog.Supports(gear.Type))
             {
@@ -62,10 +63,12 @@ public partial class GameState
         if (first || _loot.NextDouble() < .35)
         {
             var type = _loot.NextDouble() < .1 ? ModuleType.Ultimate : (ModuleType)_loot.Next(4);
-            var item = type == ModuleType.Ollie ? GearItem.Roll(type) : TrickModule.Drop(type, tier, _loot);
+            var item = type == ModuleType.Ollie ? GearItem.Roll(type, _loot) : TrickModule.Drop(type, tier, _loot);
+            if (!first) item = item with { Synergy = ComboSynergy.Roll(type, item.Trick, 100 * tier, _loot) };
             Data.Inventory.Add(item);
             GearFound++;
             rewards.Add(item.Trick == null ? item.Name : $"{item.Name} Lv {item.Trick.Level}");
+            if (item.Synergy != null) rewards.Add($"Synergy: {item.Synergy.Name}");
         }
         if (first || _loot.NextDouble() < .3)
         {
@@ -137,11 +140,15 @@ public partial class GameState
                 Data.Loose.Remove(loose);
                 trick.Slots.Add(slot, loose);
                 break;
-            case Work.Inject when sub != null && sub.Rank < SubmoduleItem.MaxRank:
-                if (Data.Plasma.GetValueOrDefault(sub.Mineral) < sub.Cost) return $"Need {sub.Cost} {sub.Mineral} plasma.";
-                Data.Plasma[sub.Mineral] -= sub.Cost;
+            case Work.Inject when sub != null:
+                var recipe = MineralWheel.NextRecipe(sub,Data.TotalPlasma);
+                if (recipe == null) return "Insufficient plasma for this Chromatic level.";
+                foreach (var (mineral, amount) in recipe)
+                    if (Data.Plasma.GetValueOrDefault(mineral) < amount)
+                        return $"Need {amount} {mineral} plasma.";
+                foreach (var (mineral, amount) in recipe) Data.Plasma[mineral] -= amount;
                 sub.Rank++;
-                break;
+                return CommitShipChange(before, $"{sub.Active.Name} upgraded to {sub.UpgradeLabel}.");
             case Work.Power or Work.Speed when Data.Tuners > 0:
                 int next = trick.Tune + (action == Work.Power ? 1 : -1);
                 if (Math.Abs(next) > 2) return "Tuning limit reached.";

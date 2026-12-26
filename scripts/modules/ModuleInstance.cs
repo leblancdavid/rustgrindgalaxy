@@ -31,6 +31,7 @@ public sealed class ModuleInstance
 
     public string InstanceId { get; }
     public TrickModule Trick { get; init; }
+    public ComboSynergy? Synergy { get; init; }
 
     public ModuleType ModuleType { get; }
 

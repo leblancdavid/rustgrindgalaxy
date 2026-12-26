@@ -11,7 +11,7 @@ public static class MaterialTable
         var scrap = $"{EquipmentArt.Inline("Scrap",21)} {data.Scrap} scrap";
         if (hangar) return $"{scrap}     Mining ship Lv {data.MiningShipLevel}";
         return $"{scrap}     {EquipmentArt.Inline("Minerals",21)} {state.GetTotalRecoveredMinerals()} raw" +
-            $"     {EquipmentArt.Inline("Plasma",21)} {data.Plasma.Values.Sum()} plasma";
+            $"     {EquipmentArt.Inline("Plasma",21)} {data.TotalPlasma} plasma";
     }
 
     public static GridContainer Build(GameState state, World world = null, MissionResultData result = null)
@@ -54,8 +54,8 @@ public static class MaterialTable
             if (icon != null) EquipmentArt.Prefix(label,icon,21);
             grid.AddChild(label);
         }
-        void Count(int value, Color color) => Cell(value.ToString(), value == 0 ? muted : color);
-        void Row(string name, Color color, string element, int carried, int reward, int drill, int stored, int? plasma = null)
+        void Count(System.Numerics.BigInteger value, Color color) => Cell(value.ToString(), value == 0 ? muted : color);
+        void Row(string name, Color color, string element, int carried, int reward, int drill, int stored, System.Numerics.BigInteger? plasma = null)
         {
             Cell(name,color,name == "Tuners" ? "Tuner" : name);
             if (!receipt) Cell(element, muted);
@@ -86,7 +86,7 @@ public static class MaterialTable
             result?.ScrapReward ?? 0, 0, data.Scrap);
         Row("Tuners", GameUi.Cyan, "—", result?.CarriedTuners ?? state.ActiveMission?.Tuners ?? 0,
             result?.RewardTuners ?? 0, 0, data.Tuners);
-        foreach (var type in Enum.GetValues<MineralType>())
+        foreach (var type in MineralWheel.Order)
         {
             string key = type.ToString();
             int bonus = result?.PrimaryMineral == type ? result.MineralBonus : 0;
@@ -97,7 +97,7 @@ public static class MaterialTable
                 data.RecoveredMinerals.GetValueOrDefault(key), data.Plasma.GetValueOrDefault(type));
         }
         Row("Minerals", green, "—", world?.GetTotalCollectedMinerals() ?? (result?.TotalCollected - result?.MineralBonus ?? 0),
-            result?.MineralBonus ?? 0, result?.DrillYield ?? 0, state.GetTotalRecoveredMinerals(), data.Plasma.Values.Sum());
+            result?.MineralBonus ?? 0, result?.DrillYield ?? 0, state.GetTotalRecoveredMinerals(), data.TotalPlasma);
         return grid;
     }
 }

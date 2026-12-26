@@ -9,6 +9,8 @@ public partial class TrickWorkshop : ScrollContainer
     private readonly VBoxContainer _rows = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
     private readonly Label _header = GameUi.Heading("",17);
     private readonly RichTextLabel _stock = new() { BbcodeEnabled = true, FitContent = true, ScrollActive = false };
+    private readonly Control _wheel = new() { Name = "MineralWheel", CustomMinimumSize = new(0,124) };
+    private SubmoduleItem _wheelPart;
     private readonly Label _guidance = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = new Color("afc5de") };
     private readonly VBoxContainer _sockets = new(), _tools = new();
     private Button _manage, _tune;
@@ -32,7 +34,7 @@ public partial class TrickWorkshop : ScrollContainer
         _state = state;
         _id = id;
         FollowFocus = true;
-        _rows.AddThemeConstantOverride("separation",10);
+        _rows.AddThemeConstantOverride("separation",6);
         _details.AddThemeConstantOverride("line_separation",2);
         HorizontalScrollMode = ScrollMode.Disabled;
         AddChild(_rows);
@@ -78,7 +80,7 @@ public partial class TrickWorkshop : ScrollContainer
                 margin.AddThemeConstantOverride("margin_"+side,10);
             panel.AddChild(margin);
             var content = new VBoxContainer();
-            content.AddThemeConstantOverride("separation",10);
+            content.AddThemeConstantOverride("separation",7);
             margin.AddChild(content);
             return content;
         }
@@ -88,7 +90,7 @@ public partial class TrickWorkshop : ScrollContainer
         var picker = new OptionButton { Name = "Host", FitToLongestItem = false };
         var equipped = state.Loadout().GetAllModules().Select(m => m.InstanceId).ToHashSet();
         foreach (var host in hosts)
-            picker.AddItem($"{(equipped.Contains(host.Id) ? "✓  " : "")}{host.Trick.Technique(host.Type).Name}   ·   Lv {host.Trick.Level}   ·   {host.Rarity}");
+            picker.AddItem($"{(equipped.Contains(host.Id) ? "✓  " : "")}{(host.Synergy != null ? "◆ " : "")}{host.Trick.Technique(host.Type).Name}   ·   Lv {host.Trick.Level}   ·   {host.Rarity}");
         picker.Select(Array.FindIndex(hosts,h => h.Id == id));
         picker.ItemSelected += i =>
         {
@@ -117,6 +119,8 @@ public partial class TrickWorkshop : ScrollContainer
             tab.AddThemeConstantOverride("h_separation",10);
             _tabs.Add(slot,tab);
         }
+        _wheel.Draw += DrawWheel;
+        sockets.AddChild(_wheel);
         _sockets.AddChild(_loose);
         _loose.ItemSelected += _ => Refresh();
         _sockets.AddChild(_details);
@@ -141,6 +145,29 @@ public partial class TrickWorkshop : ScrollContainer
         _tools.Visible = _tune.ButtonPressed = tools;
         _sockets.Visible = _manage.ButtonPressed = !tools;
         Refresh();
+    }
+
+    private void DrawWheel()
+    {
+        if (_wheelPart == null) return;
+        var center = _wheel.Size / 2;
+        var tier = MineralWheel.Tier(_wheelPart.Rank + 1);
+        Vector2 Point(int i) => center + Vector2.Up.Rotated(i * Mathf.Tau / 6) * 43;
+        for (int i = 0; i < 6; i++)
+            _wheel.DrawLine(Point(i),Point(i+1),new Color("506979"),2,true);
+        for (int i = 0; i < 6; i++)
+        {
+            var mineral = MineralWheel.Order[i];
+            bool needed = MineralWheel.Includes(_wheelPart.Mineral,tier,mineral);
+            var color = needed ? EquipmentArt.Mineral(mineral) : GameUi.Muted.Darkened(.35f);
+            var pos = Point(i);
+            if (mineral == _wheelPart.Mineral) _wheel.DrawCircle(pos,15,color,false,1.5f,true);
+            EquipmentArt.Symbol(_wheel,mineral.ToString(),pos,24,needed ? Colors.White : new Color(1,1,1,.35f));
+            bool left = i >= 4;
+            _wheel.DrawString(GameUi.Body,pos + new Vector2(left ? -88 : 17,5),mineral.ToString(),
+                left ? HorizontalAlignment.Right : HorizontalAlignment.Left,71,14,color);
+        }
+        _wheel.DrawString(GameUi.Display,center+new Vector2(-33,5),"NEXT",HorizontalAlignment.Center,66,12,GameUi.Muted);
     }
 
     private void Run(Work op)
@@ -172,15 +199,18 @@ public partial class TrickWorkshop : ScrollContainer
         _stock.Text = $"{EquipmentArt.Inline("Extractor",22)} Extractors  {Data.Extractors}      " +
             $"{EquipmentArt.Inline("Installer",22)} Installers  {Data.Installers}      " +
             $"{EquipmentArt.Inline("Tuner",22)} Tuners  {Data.Tuners}      Tune {trick.Tune:+0;-0;0}";
+        if (Gear.Synergy is { } synergy)
+            _stock.Text += $"\n[color=#ffcf82]Synergy   /   {synergy.Describe(trick)}[/color]";
         _status.Text = message;
         _tune.GetParent<Control>().Visible = !locked;
-        static string PartName(SubmoduleItem item) => item.Active.Name + (item.Rank > 0 ? $"  +{item.Rank}" : "");
+        static string PartName(SubmoduleItem item) => item.Active.Name + (item.Rank > 0 ? $"  ·  {item.UpgradeLabel}" : "");
         foreach (var (slot, button) in _tabs)
         {
             string trigger = EquipmentArt.Trigger(slot);
             var part = trick.Slots.GetValueOrDefault(slot);
             button.Text = part == null ? $"{trigger}   /   Empty" :
-                $"{trigger}   /   {part.Mineral}\n{PartName(part)}";
+                $"{trigger}   /   {MineralWheel.Tier(part.Rank)} {MineralWheel.Level(part.Rank)}\n{part.Active.Name}";
+            button.TooltipText = part?.Describe() ?? "";
             button.Icon = EquipmentArt.Icon(part == null ? "EmptySocket" : part.Mineral.ToString());
             button.CustomMinimumSize = new(0,56);
             button.ButtonPressed = slot == _slot;
@@ -193,15 +223,19 @@ public partial class TrickWorkshop : ScrollContainer
         if (Data.Loose.Count > 0) _loose.Select(Math.Min(index, Data.Loose.Count - 1));
         _loose.Visible = sub == null && Data.Loose.Count > 0;
         var shown = sub ?? Data.Loose.ElementAtOrDefault(_loose.Selected);
+        _wheelPart = shown;
+        _wheel.Visible = shown != null && _sockets.Visible;
+        _wheel.QueueRedraw();
+        bool affordable = false;
         _details.Text = "Empty socket   /   Extract a part or recover one on a mission.";
         if (shown != null)
         {
-            bool preview = !locked && sub != null && sub.Rank < SubmoduleItem.MaxRank;
+            bool preview = !locked && sub != null;
             var next = shown with { Rank = shown.Rank + 1 };
             string Output(SubmoduleItem s) => $"{s.Strength * trick.Rating(type):0.#}";
             var scale = type == ModuleType.Ultimate ? TrickModule.UltimatePassive : 1;
             bool equipped = loadout.GetAllModules().Any(m => m.InstanceId == _id);
-            var text = $"[color=#ffbe68]{EquipmentArt.Grade(shown.Quality)}[/color]   ·   {shown.Mineral}   ·   {shown.Active.Role}    Rank {shown.Rank}/{SubmoduleItem.MaxRank}    Output {Output(shown)}";
+            var text = $"[color=#ffbe68]{EquipmentArt.Grade(shown.Quality)}[/color]   ·   {shown.Mineral}   ·   {shown.Active.Role}   ·   {shown.UpgradeLabel}    Output {Output(shown)}";
             if (preview) text += $" → {Output(next)}";
             if (type == ModuleType.Ultimate) text += "\nUltimate slot only · 3× base power · 2× passives (included)";
             text += $"\n[b][color=#79eff4]{EquipmentArt.Trigger(_slot).ToUpperInvariant()}   /   {shown.Active.Name}[/color][/b]\n{shown.Active.Describe(_slot)}";
@@ -220,7 +254,19 @@ public partial class TrickWorkshop : ScrollContainer
                 if (preview && equipped && Math.Abs(stats.Raw(roll.Id) + gain) > cap)
                     text += $" · effective change {Math.Max(0, cap - Math.Abs(stats[roll.Id])) * Math.Sign(gain) * 100:0.##}{unit}";
             }
-            if (sub != null) text += $"\n{EquipmentArt.Inline(shown.Mineral.ToString())} {shown.Mineral}: {Data.RecoveredMinerals.GetValueOrDefault(shown.Mineral.ToString())} raw    {EquipmentArt.Inline("Plasma")} {Data.Plasma.GetValueOrDefault(shown.Mineral)} plasma";
+            var recipe = MineralWheel.NextRecipe(shown,Data.TotalPlasma);
+            affordable = recipe != null && recipe.All(pair => Data.Plasma.GetValueOrDefault(pair.Key) >= pair.Value);
+            text += $"\n[b][color=#ffcf82]NEXT   /   {next.UpgradeLabel}[/color][/b]     {EquipmentArt.Inline("Plasma")} Plasma   ·   stored / cost";
+            if (recipe == null) text += "\nInsufficient plasma for this Chromatic level.";
+            int column = 0;
+            foreach (var (mineral, cost) in recipe ?? [])
+            {
+                var have = Data.Plasma.GetValueOrDefault(mineral);
+                text += (column++ % 3 == 0 ? "\n" : "     ") + $"{EquipmentArt.Inline(mineral.ToString())} {mineral} " +
+                    $"[color=#{(have >= cost ? "8aefbb" : "ff9680")}]{have} / {cost}[/color]";
+            }
+            _wheel.TooltipText = recipe == null ? "" : $"Plasma for {next.UpgradeLabel} · Refine raw minerals 1:1 at the Foundry.\n" +
+                string.Join("\n",recipe.Select(pair => $"{pair.Key}: {Data.RecoveredMinerals.GetValueOrDefault(pair.Key.ToString())} raw · {Data.Plasma.GetValueOrDefault(pair.Key)} / {pair.Value} plasma"));
             _details.Text = text;
         }
         void Set(Work op, string label, bool enabled, bool visible = true)
@@ -231,8 +277,8 @@ public partial class TrickWorkshop : ScrollContainer
             button.Visible = visible && (op == Work.Unlock ? locked : !locked);
         }
         Set(Work.Unlock, Data.CompletedMissionCount > 0 ? "Unlock Augments & Foundry   ·   Free starter tools" : "Locked   /   Clear one mission", Data.CompletedMissionCount > 0);
-        Set(Work.Inject, sub?.Rank == SubmoduleItem.MaxRank ? "Max rank" : $"Upgrade · {sub?.Cost} plasma",
-            sub != null && sub.Rank < SubmoduleItem.MaxRank && Data.Plasma.GetValueOrDefault(sub.Mineral) >= sub.Cost, sub != null);
+        Set(Work.Inject, "Upgrade", sub != null && affordable, sub != null);
+        _buttons[Work.Inject].TooltipText = _wheel.TooltipText;
         bool removable = trick.Slots.Count > 1 && sub?.InstanceId is not ("basic-Flip" or "basic-Grind");
         Set(Work.Extract, "Extract · 1 tool", Data.Extractors > 0 && removable, sub != null);
         Set(Work.Install, "Install · 1 installer", Data.Installers > 0 && shown != null, sub == null);
@@ -242,6 +288,9 @@ public partial class TrickWorkshop : ScrollContainer
         _guidance.Text = locked ? "" : sub == null ? "Craft installers at the Foundry."
             : !removable ? "Starter effects and the last part stay installed."
             : "Extract keeps the part. Salvage destroys it. Craft tools at the Foundry.";
+        if (!locked && removable && sub != null && Gear.Synergy is { } line && line.Missing(trick) == "" &&
+            line.Missing(trick,_slot) is { Length: > 0 } requirement)
+            _guidance.Text = $"Removing this part disables {line.Name} until you restore a {requirement}.";
         foreach (int direction in new[] { -1, 1 })
         {
             int n = trick.Tune + direction;

@@ -303,6 +303,7 @@ public partial class PlayerController : CharacterBody2D
 	private void ClearCurrentCombo()
 	{
 		_sequence.ClearCombo();
+		_chain.Clear();
 		_olliePending = false;
 		_flipPending = _grabPending = false;
 	}

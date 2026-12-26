@@ -105,11 +105,12 @@ public partial class MissionResults : Control
 		foreach (var gear in result.Gear)
 		{
 			var item = gear.Build();
-			Card(EquipmentArt.Name(item),$"{gear.Rarity}   /   {gear.Type}",gear.Rarity,EquipmentArt.Accent(item),
+			Card(EquipmentArt.Name(item),gear.Synergy == null ? $"{gear.Rarity}   /   {gear.Type}" : $"Synergy: {gear.Synergy.Name}",gear.Rarity,EquipmentArt.Accent(item),
 				GearItem.Describe(item),c =>
 				{
 					EquipmentArt.Glyph(c,new(24,28),item,1);
 					EquipmentArt.Sockets(c,item.Trick,new(24,47));
+					if (gear.Synergy != null) EquipmentArt.SynergyMark(c,new(43,13));
 				});
 		}
 		foreach (var part in result.Parts)

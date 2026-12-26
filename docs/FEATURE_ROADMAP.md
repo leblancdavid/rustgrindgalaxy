@@ -9,6 +9,7 @@ The [3D campaign](../README.md) is the sole development target. Use this checkli
 | Ten biomes, trails, descents, crossings, moving passages, events and collapsing lines | Ride generated combinations by hand. Check alternate paths, respawn safety and objective reachability. |
 | Articulated rider, energy board, layered scenery, weather and seeded lighting | Check silhouettes, warnings and rail wear at speed in each [environment](ENVIRONMENT_INVENTORY.md). |
 | Trick combat, socketed equipment, workshop, enemy variants and cargo recovery | Check repeated tricks, concurrent Ultimate effects and cargo settlement with the [playtest guide](GAMEPLAY_REVIEW.md). |
+| [Combo synergies and the mineral wheel](COMBO_SYNERGIES.md) | Track clears between drops, time to Focus 10, shortages by mineral and the cost of later Chromatic levels. |
 
 The first extraction has contextual lessons. The ship inventory now offers Practice, temporary gear trials, protected sales and five presets. All sectors have guardian health and phase feedback, a themed gantry, ship trophies and a synthesized score. See [soundtrack notes](MUSIC_PLAN.md) for the mix and reference tracks.
 

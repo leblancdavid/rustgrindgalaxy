@@ -16,8 +16,9 @@ The tables below describe the design targets. The live numbers, controls and cur
 - **Grab:** During power grows from 1× to 2× over one second of established grip. Reach and recovery are outside the channel. **Grind:** Start on rail entry, sustain while moving, and complete on a controlled exit after the technique's minimum time. Short exits and lost balance skip completion. Linked rails preserve progress.
 - **Ground storage:** Airborne Afterburner and Lubricant Burst keep the strongest pending value through rail transitions until grounded. Their 1.5 s timers start then. Respawning or dying clears stored effects.
 - **Drops:** [Campaign cargo](CAMPAIGN_LOOP.md#discoveries-and-cargo) scales with mission Power and requires extraction. The full-kit test fixture uses the earlier independent module, loose part and tuner rolls.
+- **[Combo synergies](COMBO_SYNERGIES.md):** Random Flip, Grab and Grind drops have a 5% chance of a bonus line, Ollies 25%. A gold diamond marks the host. Complete the listed condition in a combo to boost matching active sockets, up to +50% per socket. A trick locks in its bonus on start. Passives, Ultimate, base contact attacks and loadout Power are independent of these temporary bonuses.
 - **Augments:** Complete a mission, then unlock the station for one extractor and two installers. Craft replacements at the Foundry for three and two scrap respectively. Keep at least one submodule installed. Salvage destroys a submodule for one scrap. Extracted items retain rank, identity and original rolls.
-- **Plasma:** Convert one matching mineral to one plasma. Rank `n` costs `n` plasma, up to rank 10. Each rank adds 10% of the original active strength and 8% of the original passive values. Aggregate limits include 35% dodge, 60% critical chance, 15% life leech, 50% trick speed and 50% passive damage reduction. Other stats have an 85% safety limit. The ship's core governs reactor and armor capacity.
+- **Plasma:** Refine one raw mineral into one matching plasma. The first ten ranks are Focus 1–10, with the original prices and bonuses. Triad, Pentad and Convergence each add ten more levels. Chromatic continues indefinitely. See [recipes](COMBO_SYNERGIES.md#five-submodule-upgrade-tiers) and [gains per level](COMBO_SYNERGIES.md#strength-per-level). Aggregate limits include 35% dodge, 60% critical chance, 15% life leech, 50% trick speed and 50% passive damage reduction. Other stats have an 85% safety limit. The ship's core governs reactor and armor capacity.
 
 ## Ultimate tricks
 
@@ -100,11 +101,11 @@ Aim for roughly comparable sustained damage per second at equal level, with the 
 
 **Illustrative comparison:** with the same On Complete attack, a 0.5 s flip dealing 50 damage and a 1.0 s flip dealing 100 damage both deliver 100 DPS under ideal conditions. The shorter flip can fit a smaller gap. The longer flip can defeat a tougher enemy in one hit.
 
-Proposed starting calculation:
+For a direct hit:
 
-1. `trick rating = base power at level × difficulty/time modifier`
-2. `active output = effect base magnitude × normalized trick rating × submodule upgrade multiplier`
-3. Apply relevant character bonuses and effect-specific caps. For repeated effects, budget the **total** over the expected execution window before dividing it into ticks. Giving each tick the full one-shot value would reward long tricks twice.
+1. `trick rating = base power at level × difficulty/time modifier × tuning multiplier` (also ×3 for an Ultimate).
+2. `socket power = trick rating / 100 × submodule upgrade multiplier × repeat power`. A held grab ramps up over the first second of grip. A flip divides the attack budget of a pulsing or continuous channel across its expected ticks.
+3. `hit = base hit × socket power × (1 + socket synergy)` before character and target modifiers. [Other effects](COMBO_SYNERGIES.md#scaling-guide-for-the-72-actives) apply the bonus to a specific quantity, such as shield HP, range or duration. Existing limits still apply.
 
 Use authored timing for the difficulty modifier. A speed bonus lets the player perform a trick faster without reducing its base rating.
 
@@ -134,9 +135,9 @@ Proposed safeguards: keep the strongest pending instance of the same effect, con
 
 ## Plasma upgrades and stat limits
 
-Inject a submodule with **plasma of its own mineral**. A Cinder submodule takes Cinder plasma even when its host trick contains Solar and Lumen items. The investment belongs to that submodule. Extraction and reinstallation preserve it.
+Inject a submodule with plasma from its [mineral wheel](COMBO_SYNERGIES.md#wheel-of-elements). A Cinder part uses Cinder alone in Focus and adds Lumen and Solar in Triad. Its host's other sockets have no effect on the recipe. Extraction and reinstallation preserve the investment.
 
-- Injection improves the item's existing passive values and increases its active's strength. Preserve the rolled identity and quality. The price curve, upgrade ceiling, scaling per injection and relationship to [core capacity](PROGRESSION_SYSTEM.md#core-capacity-model) need balancing.
+- Injection improves the item's existing passive values and increases its active's strength. Identity and quality stay fixed. The price curve and strength gains need campaign playtesting.
 - Apply character stat limits **after** aggregating all equipped bonuses. Several items must not bypass the dodge cap. Distinguish a passive's initial roll range, its upgraded value and the final character cap. The candidate caps below remain provisional.
 - Preview the old and new passive values, active output on the current trick, plasma cost and any bonus lost to a cap. For example, with a proposed 35% dodge cap, adding 3 percentage points at 34% yields only 1 effective point.
 

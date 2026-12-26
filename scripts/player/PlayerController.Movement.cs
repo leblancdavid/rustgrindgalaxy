@@ -114,6 +114,7 @@ public partial class PlayerController : CharacterBody2D
 			return false;
 		}
 
+		bool fullyCharged = _jumpChargeTime >= MaxJumpHoldTime;
 		var chargedJumpVelocity = GetChargedJumpVelocity() * Mathf.Sqrt(1 + Stats["launch_height"]);
 		CancelJumpCharge();
 
@@ -130,13 +131,15 @@ public partial class PlayerController : CharacterBody2D
 			velocity.X = launchVelocity.X;
 			velocity.Y += launchVelocity.Y;
 			StartOllieTakeoffTilt(Mathf.Sign(launchVelocity.X));
-			ExitRail(true);
+			bool completedGrind = ExitRail(true);
+			_chain.Takeoff(Loadout?.Ollie, fullyCharged, completedGrind);
 			velocity.Y *= 1 + Consume("launch");
 			return true;
 		}
 
 		RegisterCompletedTrickName(GetInstalledTrickName(ModuleType.Ollie));
 		BeginOllie();
+		_chain.Takeoff(Loadout?.Ollie, fullyCharged, false);
 		velocity.Y = chargedJumpVelocity * (1 + Consume("launch")) - _resolvedEffects.LaunchHeightBonus;
 		velocity.X = ApplyTakeoffBonus(velocity.X, inputDirection);
 		StartOllieTakeoffTilt(GetRequestedDirection(inputDirection, velocity.X));

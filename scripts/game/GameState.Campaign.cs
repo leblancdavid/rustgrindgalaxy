@@ -92,7 +92,7 @@ public partial class GameState
         GearItem item;
         if (first)
         {
-            item = Campaign.Host(100,ModuleType.Grab,rng);
+            item = Campaign.Host(100,ModuleType.Grab,rng, guaranteed: true);
             item.Trick.Variant = 0;
             item.Trick.Slots.Clear();
             item.Trick.Slots[TrickTrigger.OnStart] = new(Guid.NewGuid().ToString("N"),ModuleRarity.Common,
@@ -101,10 +101,11 @@ public partial class GameState
         }
         else
         {
-            item = type == ModuleType.Ollie ? GearItem.Roll(ModuleType.Ollie) : Campaign.Host(run.Power,type.Value,rng);
+            item = Campaign.Host(run.Power,type.Value,rng);
         }
         run.Cargo.Add(item);
-        return $"Cargo: {item.Name} · Extract to keep";
+        string bonus = item.Synergy is { } synergy ? $" · Synergy: {synergy.Name}" : "";
+        return $"Cargo: {item.Name}{bonus} · Extract to keep";
     }
 
     private void SettleContract(MissionRunData run, MissionResultData result)
@@ -181,12 +182,12 @@ public partial class GameState
         if (level < 0 || (system == "Core" ? level >= Data.Sector + 1 + Data.Prestige : level >= SystemLimit))
             return "System at capacity.";
         int cost = SystemCost(level);
-        if (Data.Plasma.Values.Sum() < cost) return "Refine minerals at the Foundry first.";
+        if (Data.TotalPlasma < cost) return "Refine minerals at the Foundry first.";
         return SaveShipChange(() =>
         {
             foreach (var key in Data.Plasma.Keys.OrderByDescending(k => Data.Plasma[k]).ToArray())
             {
-                int spent = Math.Min(cost,Data.Plasma[key]);
+                int spent = (int)System.Numerics.BigInteger.Min(cost,Data.Plasma[key]);
                 Data.Plasma[key] -= spent;
                 cost -= spent;
             }

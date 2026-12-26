@@ -6,23 +6,25 @@ using Godot;
 public sealed record GearItem(string Id, ModuleType Type, ModuleRarity Rarity, string Name, RolledModuleProperty[] Rolls)
 {
     public TrickModule Trick { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public ComboSynergy? Synergy { get; init; }
 
     public ModuleInstance Build()
     {
-        var module = new ModuleInstance(Id, Type, Rarity, Rolls, Name) { Trick = Trick };
+        var module = new ModuleInstance(Id, Type, Rarity, Rolls, Name) { Trick = Trick, Synergy = Synergy };
         ModuleCategoryResolver.UpdateCategory(module);
         return module;
     }
 
-    public static GearItem Roll(ModuleType type)
+    public static GearItem Roll(ModuleType type, Random? rng = null)
     {
-        if (type == ModuleType.Ultimate) return TrickModule.Drop(type, 1, Random.Shared);
-        var chance = GD.Randf();
+        if (type == ModuleType.Ultimate) return TrickModule.Drop(type, 1, rng ?? Random.Shared);
+        var chance = rng?.NextSingle() ?? GD.Randf();
         var rarity = chance < 0.4f ? ModuleRarity.Uncommon : chance < 0.85f ? ModuleRarity.Rare : ModuleRarity.Epic;
         var pool = ModulePropertyCatalog.GetDefinitions(type).ToList();
         // Guarantee an attack, then a different role. Rare and Epic cover all three.
         var rolls = new RolledModuleProperty[(int)rarity + 1];
-        var second = GD.Randf() < 0.5f ? ModuleVariantType.Defensive : ModuleVariantType.Utility;
+        var second = (rng?.NextSingle() ?? GD.Randf()) < 0.5f ? ModuleVariantType.Defensive : ModuleVariantType.Utility;
         for (int i = 0; i < rolls.Length; i++)
         {
             var choices = i switch
@@ -32,9 +34,9 @@ public sealed record GearItem(string Id, ModuleType Type, ModuleRarity Rarity, s
                 2 => pool.Where(p => p.Variant != second && p.Variant != ModuleVariantType.Offensive).ToList(),
                 _ => pool
             };
-            var chosen = choices[GD.RandRange(0, choices.Count - 1)];
+            var chosen = choices[rng?.Next(choices.Count) ?? GD.RandRange(0, choices.Count - 1)];
             pool.Remove(chosen);
-            var power = (float)GD.RandRange(0.55, 1.25) + 0.1f * (int)rarity;
+            var power = (rng == null ? (float)GD.RandRange(0.55, 1.25) : .55f + rng.NextSingle() * .7f) + 0.1f * (int)rarity;
             rolls[i] = new RolledModuleProperty(chosen.Id, Mathf.Snapped(power, 0.01f));
         }
         var prefix = ModulePropertyCatalog.GetDefinition(rolls[0].PropertyId).Mineral;
@@ -43,13 +45,14 @@ public sealed record GearItem(string Id, ModuleType Type, ModuleRarity Rarity, s
 
     public static string Describe(ModuleInstance module)
     {
+        string synergy = module.Synergy is { } line ? $"\nSynergy · {line.Describe(module.Trick)}" : "";
         if (module.Trick is { } trick)
         {
             var type = module.ModuleType;
             var form = trick.Technique(type);
             var name = type == ModuleType.Flip ? $"{form.Name} ({form.X}/{form.Y}/{form.Z})" : form.Name;
             string special = type == ModuleType.Ultimate ? (trick.Variant == 0 ? " · Immune" : " · 2× passives") : "";
-            return $"{name} · Lv {trick.Level}{special}\n{trick.Rating(type):0} power   {trick.Duration(type):0.00}s" +
+            return $"{name} · Lv {trick.Level}{special}{synergy}\n{trick.Rating(type):0} power   {trick.Duration(type):0.00}s" +
                 string.Concat(Enum.GetValues<TrickTrigger>().Select(slot =>
                     $"\n{slot}: {trick.Slots.GetValueOrDefault(slot)?.Active.Name ?? "Empty"}"));
         }
@@ -78,7 +81,7 @@ public sealed record GearItem(string Id, ModuleType Type, ModuleRarity Rarity, s
                 or TrickEffect.AcidVentRelease or TrickEffect.ShieldHold or TrickEffect.HangTime) continue;
             lines.Add($"{def.DisplayName}: {effects[def.Effect]:0%}");
         }
-        return $"{module.DisplayName}  /  {module.Rarity}\n" + string.Join("\n", lines);
+        return $"{module.DisplayName}  /  {module.Rarity}{synergy}\n" + string.Join("\n", lines);
     }
 
     public static string Details(ModuleInstance module) => (module.Trick == null ? "" :

@@ -345,7 +345,7 @@ public partial class InventoryScreen : ColorRect
         Text(data.WorkshopUnlocked ? "Foundry   /   1 raw → 1 matching plasma."
             : "After one clear, unlock Augments to refine at the Foundry (1:1).",598,224,Colors.White,314);
         Part("Plasma","PLASMA",598,294);
-        Text("Inject matching plasma to rank up a submodule. Reactor, armor and core upgrades accept any type.",598,323,Colors.White,314);
+        Text("Focus uses matching plasma. Higher tiers add neighbors on the wheel. Reactor, armor and core accept any type.",598,323,Colors.White,314);
         Part("Tuner","TUNERS",598,407);
         Text("At Augments, tune a trick for power or speed.",598,436,Colors.White,314);
     }
@@ -502,8 +502,9 @@ public partial class InventoryScreen : ColorRect
             };
             if (show && query.Length > 0)
             {
-                string text = b.Item == null ? $"{b.Part.Active.Name} {b.Part.Mineral} {b.Part.Quality}" :
+                string text = b.Item == null ? $"{b.Part.Active.Name} {b.Part.Mineral} {b.Part.Quality} {b.Part.UpgradeLabel}" :
                     $"{EquipmentArt.Name(b.Item)} {b.Item.Rarity} {b.Item.ModuleType} " +
+                    (b.Item.Synergy == null ? "" : $"Synergy {b.Item.Synergy.Describe(b.Item.Trick)} ") +
                     (b.Item.Trick == null ? "" : string.Join(" ", b.Item.Trick.Slots.Values.Select(s => $"{s.Active.Name} {s.Mineral}")));
                 return text.Contains(query, StringComparison.OrdinalIgnoreCase);
             }
@@ -596,14 +597,15 @@ public partial class InventoryScreen : ColorRect
                 if (item?.Trick != null) Label($"Lv {item.Trick.Level}",4,14,11,Muted,34);
                 if (sub != null)
                 {
-                    if (sub.Rank > 0) Label($"+{sub.Rank}",4,14,11,Muted);
+                    if (sub.Rank > 0) Label(MineralWheel.ShortLabel(sub.Rank),4,14,11,Muted,34);
                     string role = sub.Active.Role switch { SubmoduleRole.Offense => "ATK", SubmoduleRole.Defense => "DEF",
                         SubmoduleRole.Movement => "MOVE", _ => "UTIL" };
                     b.DrawString(GameUi.Display,new(0,56),role,HorizontalAlignment.Center,b.Size.X,11,Muted);
                 }
             }
             if (!empty) QualityBolt(b,item?.Rarity ?? sub.Quality,new(b.Size.X-11,11));
-            Sockets(b,item?.Trick,new(center.X,row ? 49 : 52));
+            Sockets(b,item?.Trick,new(center.X,row ? 49 : 52), highlights: PotentialBonuses(_loadout,item));
+            if (item?.Synergy != null) SynergyMark(b,new(b.Size.X-9,28));
             string id = item?.InstanceId ?? sub?.InstanceId;
             if (_state.Data.Favorites.Contains(id)) Label("★",3,26,12,Gold);
             if (_state.Data.Locked.Contains(id)) Label("L",3,39,11,Colors.Cyan);
@@ -703,7 +705,7 @@ public partial class InventoryScreen : ColorRect
         ResetComparison();
         if (loose != null)
         {
-            _info.Text = Paint(Grade(loose.Quality),Gold) + $"   ·   Rank {loose.Rank} / {SubmoduleItem.MaxRank}\n" +
+            _info.Text = Paint(Grade(loose.Quality),Gold) + $"   ·   {loose.UpgradeLabel}\n" +
                 $"{Inline(loose.Mineral.ToString())} {loose.Mineral}   /   {loose.Active.Role}\n\n" +
                 Section("START OR COMPLETE",GameUi.Cyan) + "\n" + loose.Active.OneShot + "\n" +
                 Section("DURING",GameUi.Cyan) + "\n" + loose.Active.During +
@@ -717,7 +719,7 @@ public partial class InventoryScreen : ColorRect
         var projected = replace ? PreviewLoadout(item,target-1) : _loadout;
         afterStats.Resolve(projected);
         _grade.Text = Grade(item.Rarity) + (item.Trick == null ? "" : $"   ·   Lv {item.Trick.Level}");
-        if (item.Trick != null) ShowTrick(item,afterStats["trick_speed"]);
+        if (item.Trick != null) ShowTrick(item,afterStats["trick_speed"],projected);
         else
         {
             var keys = Bindings(item);

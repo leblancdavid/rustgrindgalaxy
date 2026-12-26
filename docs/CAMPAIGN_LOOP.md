@@ -50,11 +50,13 @@ Open **Inventory → Materials** on the ship or during a ride. **Carried** is at
 | --- | --- | --- |
 | Scrap | Defeated machines, pickups, mission reward, equipment sales and salvaging installed parts (1 each) | Hull and ollie upgrades, engine travel, mining ship upgrades, drills (4), extractors (3) and installers (2) |
 | Raw minerals | Route pickups, patches, crates, mining ship and drills. Extract with at least one raw unit to earn `floor(sqrt(mission Power / 100))` extra primary units. | Hull and ollie spend scrap first, then the largest raw stacks. Foundry: 1 raw → 1 matching plasma. |
-| Plasma | Refining only | Inject matching plasma into an installed submodule for its next rank (1 through 10). Reactor, armor and core spend any plasma, largest stacks first. |
+| Plasma | Refining only | At Augments, upgrade a part using its [mineral recipe](COMBO_SYNERGIES.md#five-submodule-upgrade-tiers). Reactor, armor and core spend any plasma, largest stacks first. |
 | Tuners | Campaign cargo rolls, including rolls at extraction | Each tuning adjustment at Augments costs one tuner. Move a trick toward power or speed, up to two steps from neutral. |
 | Extractors and installers | Unlock Augments after one clear for 1 extractor and 2 installers; craft replacements at the Foundry. | Spend an extractor to keep a removed part and its ranks. Spend an installer to fit a loose part in an empty socket. |
 
-All six minerals follow the same rules. Their submodule affinities are **Cinder** (fire), **Verdant** (acid), **Azure** (cold), **Solar** (shock), **Lumen** (radiant) and **Umbra** (void). For example, an Azure submodule needs Azure plasma even if you have plenty of Cinder. Check the matching stack before buying a system upgrade. Refining also reduces what you can spend on hull and ollie.
+The wheel runs **Cinder** (fire) → **Solar** (shock) → **Umbra** (void) → **Azure** (cold) → **Verdant** (acid) → **Lumen** (radiant) → **Cinder**. Focus uses only the part's own plasma. Triad adds its two neighbors, Pentad adds the next two, and Convergence adds the opposite. After ten levels of each, Chromatic levels continue with growing costs in all six minerals. Check the next recipe before buying a system upgrade. Refining also reduces what you can spend on hull and ollie.
+
+Random trick drops can carry [combo synergies](COMBO_SYNERGIES.md#roll-catalog). Power 180 opens Ollie drops and Pentad reach. At Power 350, some mineral rolls can cover the whole wheel. Guaranteed starter gear and the first Nose Grab have no synergy.
 
 **Finding specific minerals:** Industrial sites produce Cinder as their primary mineral, Rocky sites Solar, Frozen sites Azure and Derelict sites Umbra. Any other mineral can roll as the secondary. **Verdant and Lumen are secondary only**, so use route pickups or a drill at a matching discovery. Mining ships and the Power bonus yield only primary minerals.
 

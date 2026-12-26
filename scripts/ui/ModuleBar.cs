@@ -6,6 +6,8 @@ public partial class ModuleBar : Control
     private int _hp = -1, _maxHp, _active, _barrier;
     private float _charge, _jump, _integrity;
     private int _repeatSlot = -1;
+    private int _revision = -1;
+    private readonly TrickBonuses[] _bonuses = new TrickBonuses[7];
     private float _nextPower = 1;
     private bool _pad;
     private string RepeatLabel => _nextPower < .01f ? "Next <1%" : $"Next {_nextPower:0.#%}";
@@ -41,7 +43,13 @@ public partial class ModuleBar : Control
             | (player.OverclockActive ? 64 : 0);
         if (_integrity == integrity && _barrier == barrier && _pad == GameSettings.UsingPad &&
             _loadout == player.Loadout && _charge == charge && _jump == player.JumpCharge && _active == active &&
-            _repeatSlot == player.RepeatSlot && _nextPower == player.NextRepeatPower) return;
+            _repeatSlot == player.RepeatSlot && _nextPower == player.NextRepeatPower && _revision == player.SynergyRevision) return;
+        if (player.Loadout != null && (_revision != player.SynergyRevision || _active != active || _loadout != player.Loadout))
+        {
+            _revision = player.SynergyRevision;
+            for (int i = 1; i <= 5; i++)
+                _bonuses[i] = player.SocketBonuses(EquipmentArt.Slot(player.Loadout,i), (active & (1 << i)) != 0);
+        }
         (_integrity,_barrier) = (integrity,barrier);
         _pad = GameSettings.UsingPad;
         _jump = player.JumpCharge;
@@ -59,7 +67,10 @@ public partial class ModuleBar : Control
         var settings = GetNode<GameState>("/root/GameState").Settings;
         string repeat = i == _repeatSlot ? $"\n{RepeatLabel} power. Switch tricks or wait to restore full power." : "";
         string special = i == 6 ? "\nLand tricks, hit enemies or grind to charge." : "";
-        string sockets = item.Trick == null ? GearItem.Describe(item) : EquipmentArt.SocketSummary(item.Trick);
+        string sockets = item.Trick == null ? GearItem.Describe(item) : EquipmentArt.SocketSummary(item);
+        foreach (var slot in System.Enum.GetValues<TrickTrigger>())
+            if (_bonuses[i][slot] is { Percent: > 0 } bonus)
+                sockets += $"\n{EquipmentArt.Trigger(slot)} +{bonus.Percent}%   /   {bonus.Sources}";
         return $"{EquipmentArt.Keys[i]}   /   {EquipmentArt.Name(item)}   ·   {item.ModuleType}\n{EquipmentArt.Grade(item.Rarity)}{repeat}{special}\n{sockets}\n[{settings.NameOf(10)}] Inventory";
     }
 
@@ -108,8 +119,11 @@ public partial class ModuleBar : Control
             {
                 EquipmentArt.Glyph(this,new(x+20,43),item,.88f,lit);
                 EquipmentArt.QualityBolt(this,item.Rarity,new(x+64,21));
-                EquipmentArt.Sockets(this,item.Trick,new(x+54,46),11);
-                if (item.ModuleType == ModuleType.Grab)
+                var bonus = _bonuses[i];
+                EquipmentArt.Sockets(this,item.Trick,new(x+54,46),11,bonus.Mask);
+                if (bonus.Peak > 0)
+                    DrawString(GameUi.Display,new(x+35,38),$"+{bonus.Peak}%",HorizontalAlignment.Center,38,11,Gold);
+                else if (item.ModuleType == ModuleType.Grab)
                     DrawString(GameUi.Display,new(x+36,38),"HOLD",HorizontalAlignment.Center,36,10,GameUi.Muted);
             }
             else DrawString(GameUi.Body,new(x,48),"+",HorizontalAlignment.Center,76,22,new("637884"));

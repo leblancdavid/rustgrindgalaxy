@@ -41,11 +41,10 @@ public sealed record SubmoduleItem(
     string InstanceId, ModuleRarity Quality, string ActiveId, PassiveRoll[] Passives)
 {
     public int Rank { get; set; }
-    public const int MaxRank = 10;
-    [JsonIgnore] public float Strength => 1 + .10f * Rank;
-    [JsonIgnore] public int Cost => Rank + 1;
-    public decimal Upgraded(PassiveRoll roll) => roll.Value * (1 + .08m * Rank);
-    public string Describe() => $"{Mineral} · {Quality} · {Active.Name} +{Rank}\n" +
+    [JsonIgnore] public float Strength => 1 + .10f * (float)MineralWheel.EffectiveRanks(Rank);
+    [JsonIgnore] public string UpgradeLabel => MineralWheel.Label(Rank);
+    public decimal Upgraded(PassiveRoll roll) => roll.Value * (1 + .08m * MineralWheel.EffectiveRanks(Rank));
+    public string Describe() => $"{Mineral} · {Quality} · {Active.Name} · {UpgradeLabel}\n" +
         string.Join("\n", Passives.Select(p => $"{SubmoduleCatalog.Passive(p.Id).Stat}: {Upgraded(p):+0.##;-0.##;0}" +
             (SubmoduleCatalog.Passive(p.Id).Unit == BonusUnit.Percent ? "%" : " pp")));
     [JsonIgnore] public SubmoduleActive Active => SubmoduleCatalog.Active(ActiveId);

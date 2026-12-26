@@ -129,8 +129,10 @@ public static class Campaign
         return power >= 180 && rng.NextDouble() < .08 ? ModuleType.Ollie : type;
     }
 
-    public static GearItem Host(int power, ModuleType type, Random rng)
+    public static GearItem Host(int power, ModuleType type, Random rng, bool guaranteed = false)
     {
+        if (type == ModuleType.Ollie)
+            return GearItem.Roll(type, rng) with { Synergy = guaranteed ? null : ComboSynergy.Roll(type, null, power, rng) };
         int level = power < 120 ? 1 : Math.Max(1, 1 + (power - 100) / 20 + rng.Next(-1,2));
         var trick = TrickModule.RollTechnique(type,level,rng);
         double p = Math.Clamp((power - 100) / 400d, 0, 1.2);
@@ -145,6 +147,7 @@ public static class Campaign
             trick.Slots.Add(slot, part);
         }
         return new GearItem(Guid.NewGuid().ToString("N"),type,(ModuleRarity)(count - 1),
-            trick.Technique(type).Name,Array.Empty<RolledModuleProperty>()) { Trick = trick };
+            trick.Technique(type).Name,Array.Empty<RolledModuleProperty>()) { Trick = trick,
+                Synergy = guaranteed ? null : ComboSynergy.Roll(type, trick, power, rng) };
     }
 }
