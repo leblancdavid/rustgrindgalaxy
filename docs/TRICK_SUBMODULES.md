@@ -31,7 +31,7 @@ Only a module of type **Ultimate** fits the seventh equipment slot. The submodul
 | Passive | 2× upgraded values while equipped, including while Q is charging; rider caps still apply |
 | Timing | Q at full charge fires Start, sustains During independently of normal tricks and fires Complete at expiry. Trick speed leaves the Q window intact. |
 | Forms | Overclock: 4 s, immune. Supernova: 3 s, 1.25 difficulty. Event Horizon: 5 s, 1.0 difficulty. All support contact attacks. Only Overclock grants inherent immunity. |
-| Presentation | Mineral-colored bursts on trigger, with larger attack areas for cones, novas and orbiting blades. Fire trails, ice spikes, shock arcs, radiant blades, acid motes and collapsing void spirals share the 3D placeholder renderer. |
+| Presentation | Mineral-colored bursts on trigger, with larger attack areas for cones, novas and orbiting blades. The Ultimate can light the ship or mission while Ren continues a normal trick. |
 
 Starter Overclock opens with **Blast Furnace**, sustains **Halo Blades**, and finishes with **Frost Nova**. Releasing a grab, finishing a flip or leaving a rail does not cancel Q. The meter cannot refill during its active window. Check for weak combinations such as charge gain during Q, defense during immunity and movement effects that hit safety limits.
 
@@ -85,11 +85,17 @@ Starting a queued follow-up resolves the previous trick's completion first. Deat
 
 Two tricks in the same family can be different pieces of equipment even when their submodules are identical. Compare the trick's **level, variant, execution time and power rating** alongside its installed effects.
 
+The [riding catalog](../scripts/modules/TrickModule.Forms.cs) has **24 flips, 24 grabs and 24 grinds or slides**. Each can roll as a campaign drop. A saved variant is an index within its family. Keep the original six flip, four grab and four grind indices in place. The three Ultimate forms have their own indices. The **72 active abilities** are a separate set: [Offense](art/OffenseEffects.jpg), [Defense](art/DefenseEffects.jpg), [Movement](art/MovementEffects.jpg) and [Utility](art/UtilityEffects.jpg), 18 each.
+
 | Family | What distinguishes the trick | What to time |
 | --- | --- | --- |
-| Flip | Number of half-turns around each of the X, Y and Z axes. For example, `(2, 0, 0)` is one full X rotation; `(2, 2, 0)` adds a full Y rotation. | Time from starting the spin to completing all required rotations. Account for simultaneous axes when rating difficulty. |
-| Grab | Nose, tail, near edge and far edge. The blockout represents each grip with board tilt. | Rate the authored reach and release times separately from the player's variable hold time. |
-| Grind | 50-50, nose grind, tail grind and boardslide. | Distinguish the minimum execution time from the time the player chooses to stay on a rail. |
+| [Flip](art/FlipLibrary.jpg) | Signed half-turns about the deck’s long, upright and depth axes. Kickflip `(2, 0, 0)` and Heelflip `(−2, 0, 0)` roll opposite ways. Shoulders, elbows and wrists open and tuck at different points in the rotation. | 0.34–0.78 s from release into the spin to the catch. All axes finish together. |
+| [Grab](art/GrabLibrary.jpg) | Hand, grip point, lean, lift, tilt, roll and yaw. Compare a rear-hand Indy with a lead-hand Weddle, or try both hands on the nose in Rocket air. | 0.17–0.31 s for reach and release together. Add the time spent holding the board. |
+| [Grind or slide](art/GrindLibrary.jpg) | Contact point, pitch, yaw, roll and counterbalance. Compare the level 50-50, a crooked nose, a sideways slide and the inverted Darkslide. | 0.30–0.48 s minimum for Complete. Keep balancing as long as the line lasts. |
+
+These are base times before tuning and speed bonuses. To compare poses without socket effects, open **Inventory → Practice** on the ship, then **I → Trick library**. Choose a family, search by name or sort by base time. Bind a sample to a numbered key or the Grind slot. **My gear** returns to owned spares. The library is confined to Practice; its temporary copies cannot be sold, upgraded, saved into presets or brought into a race.
+
+**Movement references.** [Skatephone](https://skatephone.com/skateboard-trick-list), [SkateboardHere](https://skateboardhere.com/skateboard-trick-list.html) and [Fillow](https://fillow.net/en/tricks) informed the choices of spin direction, flip combinations, grind contact and slide entries. The [FIS snowboard trick list](https://www.fis-ski.com/DB/v2/tricks?discipline=SB&event=HP) and [Whitelines grab guide](https://whitelines.com/snowboarding-advice/basics/indys-tindys-essential-guide-grabs) informed hand and edge placement. Ren rides a hovering deck: the nozzle and arms provide body counterweight, telescoping forearms cover the long reaches, and rail contact moves along the underside where a skateboard would use its trucks.
 
 **Level sets base power.** Apply a difficulty and execution-time modifier to get the trick's power rating. At equal level, harder, longer tricks deliver stronger individual effects. Quick tricks trade strength per use for more opportunities to act, easier timing and less exposure before completion.
 

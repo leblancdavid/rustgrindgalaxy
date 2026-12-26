@@ -17,16 +17,29 @@ func run():
 	current_scene.add_child(fixtures)
 	var count = fixtures.Prepare()
 	assert(count == 86)
+	assert(fixtures.CheckSignalColors())
 	var view = root.get_camera_3d().get_parent()
 	var helmet = view.get_node("Rider").find_child("Visor",true,false).get_parent()
+	var shells = {"Beetle":24,"Crab":24,"Moth":25,"Bloom":25,"Fungus":26,"Ray":27,"Bell":27}
 	fixtures.SetVisualOptions(false)
 	for i in count:
 		var start = view.get_child_count()
-		var mob = fixtures.Spawn(i, player, actors)
+		var mob = fixtures.SpawnPainted(i, player, actors, i%6)
+		assert(fixtures.HasPaint(mob,i%6))
 		var shell = view.get_child(start).get_node("Shell")
 		var contact = view.get_child(start).get_node("EnemyContact")
 		assert(is_equal_approx(contact.size.x,52*fixtures.BodyScale(i)))
 		var sensor = shell.get_node("Sensor")
+		var eye = sensor.get_node("Optic")
+		assert(eye.material_override.shader.resource_path.ends_with("Optic.gdshader"))
+		assert(shell.find_children("Optic","MeshInstance3D",true,false).size() == 1)
+		if fixtures.BodyName(i) == "Sentry": assert(eye.scale.y > eye.scale.x)
+		if fixtures.BodyName(i) in shells:
+			var layer = shells[fixtures.BodyName(i)]
+			assert(shell.find_children("*","MeshInstance3D",true,false).any(func(n):
+				var mat = n.material_override
+				if not mat is ShaderMaterial or not mat.shader.resource_path.ends_with("Enamel.gdshader"): return false
+				return mat.get_shader_parameter("finish_layer") == layer))
 		await frames(10)
 		assert(fixtures.Warning(), mob.name)
 		if i == 1: # First airborne target after a ground enemy.

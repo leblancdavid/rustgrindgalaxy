@@ -47,6 +47,29 @@ func capture(label):
 		print(ProjectSettings.globalize_path("user://smoke-" + label + ".png"))
 		await physics_frame
 
+# Sample every other frame in a windowed 60 Hz run for CharacterGallery.playback.
+func motion_frame(prefix, take, tick):
+	await RenderingServer.frame_post_draw
+	var image = root.get_texture().get_image()
+	image.resize(640,360,Image.INTERPOLATE_LANCZOS)
+	assert(image.save_png("user://smoke-%s-%d-%02d.png"%[prefix,take,tick/2])==OK)
+
+func check_layer_depth(view):
+	# Only the horizontal and vertical offsets change as the rider moves.
+	# Check the widest rotated crown or capstone against the flight lanes.
+	var back = -190.0
+	for name in ["NearRidge","LocalTraffic","MiddleDistance","HighCrossings","FarSkyline","Orbit"]:
+		var layer = view.get_node(name)
+		var near_z = -INF
+		var far_z = INF
+		for part in layer.find_children("*","GeometryInstance3D",true,false):
+			var bounds = part.global_transform*part.get_aabb()
+			far_z = minf(far_z,bounds.position.z)
+			near_z = maxf(near_z,bounds.end.z)
+		assert(far_z < near_z and near_z < back, "Overlapping scenery: %s %s vs %s" % [layer.name,near_z,back])
+		back = far_z
+	assert(view.get_node("Horizon").position.z < back)
+
 func rock_bed(tile):
 	var origin = Vector3(tile.position.x,-tile.position.y,0)
 	var meshes = root.get_camera_3d().get_parent().get_children().filter(

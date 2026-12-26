@@ -36,7 +36,7 @@ func run():
 		assert(gate.get_parent().get_node("FieldCoils").multimesh.instance_count == 12)
 	var lift = current_scene.find_child("LiftCar",true,false)
 	var hatch = current_scene.find_child("HatchPanel",true,false)
-	assert(lift.get_node("GuideRollers").cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	assert(lift.get_node("GuideRollers").cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
 	assert(hatch.get_node("HatchHinge").multimesh.instance_count > 0)
 	var hollow = current_scene.find_child("Hollow",true,false)
 	assert(hollow.material_override.get_shader_parameter("finish_layer") == 7.0)
@@ -118,7 +118,9 @@ func run():
 		if rider.position.y-tiles[6].position.y >= 526: break
 	assert(rider.position.y-tiles[6].position.y >= 526)
 	await capture("rock-fall")
-	assert(view.get_node("ForegroundFringe").position.y <= view.get_node("Rider").position.y+20.01)
+	var up = root.get_camera_3d().basis.y
+	var edge = up.dot(view.get_node("ForegroundFringe").position)
+	assert(edge <= up.y*(view.get_node("Rider").position.y+20.01))
 	rider.ResetTransientState()
 	# Ride under the upper slab, with a pier directly behind the rider.
 	rider.position = tiles[7].position+Vector2(380,160)

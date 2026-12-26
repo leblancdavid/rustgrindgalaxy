@@ -27,10 +27,10 @@ try {
     $failed = @()
     # These cases share one isolated save. Keep restart immediately after keep-menu.
     foreach ($case in 'Menu --keep-menu','Menu --verify-menu','Save --campaign','Tutorial --campaign','Campaign --campaign','Event --campaign',
-        'Replay --campaign','Sector --campaign','Ghost --campaign','Mission','Ui','Trick','Socket --all-effects','Synergy --campaign','Ship','Mob','CombatArt','Recovery','Respawn','Passage',
-        'Riding','Crossing','Downhill','Route','Route --ride','Environment','Weather') {
+        'Replay --campaign','Sector --campaign','Ghost --campaign','Mission','Ui','Trick','Technique','Socket --all-effects','Synergy --campaign','Ship','Mob','CombatArt','Recovery','Respawn','Passage',
+        'Riding','Lighting','Crossing','Downhill','Route','Route --ride','Environment','Weather') {
         $test,$flag = $case.Split(' ')
-        $frames = switch ($case) { 'Weather' { 8000 } 'Mob' { 10000 } 'Route --ride' { 39000 } 'Crossing' { 10000 } default { 5000 } }
+        $frames = switch ($case) { 'Weather' { 8000 } 'Mob' { 10000 } 'Socket --all-effects' { 9000 } 'Route --ride' { 39000 } 'Crossing' { 10000 } default { 5000 } }
         $options = @('--mission-smoke')
         if ($flag) { $options += $flag }
         if ($test -eq 'Replay') { $options += '--ride-debug','--ride-log' }

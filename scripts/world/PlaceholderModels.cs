@@ -11,7 +11,7 @@ public sealed partial class PlaceholderModels
     {
         TopRadius = 1, BottomRadius = 6, Height = 7, RadialSegments = 6, Rings = 0
     };
-    private readonly Dictionary<(Color,bool,FinishMap), ShaderMaterial> _materials = new();
+    private readonly Dictionary<(Color,bool,FinishMap,bool), ShaderMaterial> _materials = new();
     private readonly Shader _enamel = GD.Load<Shader>("res://scripts/world/Enamel.gdshader");
     private readonly ShaderMaterial _optic = new() { Shader = GD.Load<Shader>("res://scripts/world/Optic.gdshader") };
 
@@ -51,16 +51,16 @@ public sealed partial class PlaceholderModels
     private readonly QuadMesh _halo = new() { Size = Vector2.One };
     // Keep layer 1 for the camera and lights. Layer 19 receives contact shading.
     internal const uint TrackLayer = 1u << 18;
-    internal static readonly Vector3 ContactOffset = new(0,-48,3);
+    internal static readonly Vector3 ContactOffset = new(0,-6,2);
 
     internal Decal Contact(Node3D parent, float width, string name)
     {
         var shadow = new Decal
         {
-            Name = name, TextureAlbedo = _haloTexture, CullMask = TrackLayer,
-            Modulate = new Color(.015f,.026f,.064f,.83f),
-            Size = new(width,144,46), Position = ContactOffset,
-            UpperFade = .01f, LowerFade = 1.35f, NormalFade = .56f
+            Name = name, TextureAlbedo = _haloTexture, CullMask = TrackLayer, TopLevel = true,
+            Modulate = new Color(.012f,.018f,.043f,.94f),
+            Size = new(width,186,32), Position = ContactOffset,
+            UpperFade = 16, LowerFade = 1.26f, NormalFade = .72f
         };
         parent.AddChild(shadow);
         return shadow;
@@ -84,7 +84,7 @@ public sealed partial class PlaceholderModels
         {
             material = new StandardMaterial3D
             {
-                AlbedoTexture = _haloTexture, AlbedoColor = new Color(tint, .28f),
+                AlbedoTexture = _haloTexture, AlbedoColor = new Color(tint, .17f),
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                 BlendMode = BaseMaterial3D.BlendModeEnum.Add,
@@ -102,16 +102,31 @@ public sealed partial class PlaceholderModels
         return halo;
     }
 
-    private ShaderMaterial Paint(Color color, bool unitPart = false, FinishMap map = FinishMap.Enamel)
+    private ShaderMaterial Paint(Color color, bool unitPart = false, FinishMap map = FinishMap.Enamel,
+        bool signal = true)
     {
-        if (_materials.TryGetValue((color,unitPart,map), out var material)) return material;
-        material = SurfaceMaps.Bind(new ShaderMaterial { Shader = _enamel },map);
+        bool lamp = signal && (color == Cyan || color == Green || color == Gold || color == Red);
+        var key = (color,unitPart,map,lamp);
+        if (_materials.TryGetValue(key, out var material)) return material;
+        material = SurfaceMaps.Armor(_enamel,map);
         material.SetShaderParameter("pigment",color);
         material.SetShaderParameter("unit_part",unitPart);
-        if (color == Cyan || color == Green || color == Gold || color == Red)
-            material.SetShaderParameter("lamp",.65f);
-        _materials.Add((color,unitPart,map), material);
+        if (lamp) material.SetShaderParameter("lamp",1.78f);
+        _materials.Add(key, material);
         return material;
+    }
+
+    // A faction may pick the exact hue of a signal lamp. Keep its paint
+    // opaque and separate from the lenses and gameplay warnings.
+    private MeshInstance3D Plating(Node3D parent,Vector3 p,Vector3 size,Color color,float tilt=0,
+        FinishMap finish=FinishMap.Armor,MobShape shape=MobShape.Block)
+    {
+        var part = new MeshInstance3D {
+            Mesh = ChassisMesh(shape), MaterialOverride = Paint(color,true,finish,signal:false),
+            Position = p, Rotation = new(0,0,tilt), Scale = size
+        };
+        parent.AddChild(part);
+        return part;
     }
 
     internal MeshInstance3D Box(Node3D root, Vector3 center, Vector3 size, Color color, float tilt = 0,
@@ -128,21 +143,21 @@ public sealed partial class PlaceholderModels
         return mesh;
     }
 
-    private Node3D Robot()
+    private Node3D Robot(RobotPaint? colors)
     {
         var root = new Node3D();
-        var shell = new Color("c14b36");
+        var shell = colors?.Primary ?? new Color("c14b36");
         var light = Red;
-        Box(root, new(0, 7, 0), new(19, 14, 14), shell);
+        Plating(root, new(0, 7, 0), new(19, 14, 14), shell);
         Box(root, new(3, 7, 1), new(16, 8, 14), Ink);
         Box(root, new(6, 8, 8), new(8, 3, 2), light);
         Box(root, new(-6, 16, 0), new(2, 7, 2), Steel);
         Box(root, new(-6, 20, 0), new(4, 3, 4), light);
         Box(root, new(-1, -6, 0), new(14, 10, 12), Ink);
-        Box(root, new(-1, -5, 0), new(12, 6, 13), shell);
+        Plating(root, new(-1, -5, 0), new(12, 6, 13), colors?.Secondary ?? shell);
         Box(root, new(-1, -12, 0), new(8, 3, 8), light);
-        Box(root, new(-10, -5, 4), new(6, 12, 7), shell, -0.32f);
-        Box(root, new(9, -6, -4), new(6, 10, 7), shell, 0.38f);
+        Plating(root, new(-10, -5, 4), new(6, 12, 7), shell, -0.32f);
+        Plating(root, new(9, -6, -4), new(6, 10, 7), shell, 0.38f);
         return root;
     }
 
@@ -155,16 +170,17 @@ public sealed partial class PlaceholderModels
         if (source is ExplosionEffect) return new BreakupModel();
         if (source is ShockHazard) return ShockTrap();
         if (source is RespawnBeacon) return Checkpoint();
-        if (source is RaiderEnemy) return Raider();
-        if (source is DroneEnemy) return Scout();
+        var colors = (source as EnemyBase)?.RobotColors;
+        if (source is RaiderEnemy) return Raider(colors);
+        if (source is DroneEnemy) return Scout(colors);
         if (source is LootProp loot)
         {
             var salvage = new SalvageModel();
             BuildBreakable(salvage.Intact,loot);
-            Halo(salvage.Intact,loot.Type == LootType.MineralPatch ? loot.OreColor(0) : Gold,80,66,3);
+            Halo(salvage.Intact,SalvageTint(loot),56,44,3);
             return salvage;
         }
-        if (source is BombBot) return Bomb();
+        if (source is BombBot) return Bomb(colors);
         Node3D root = source switch {
             CombatDroneEnemy { IsWarden:true } => new WardenRig(),
             CombatDroneEnemy => new OrdnanceRig { Name = "Gunner" },
@@ -173,11 +189,12 @@ public sealed partial class PlaceholderModels
         switch (source)
         {
             case BiomeMob mob:
-                root.AddChild(MobModel(mob.Species));
+                root.AddChild(MobModel(mob.Species,colors));
                 break;
             case CombatDroneEnemy:
-                Hull(root, default, new(24, 14, 14), new("b47b35"));
-                FitDrone(root,source is CombatDroneEnemy { IsGuardian: true });
+                if (source is CombatDroneEnemy { IsWarden:true } warden) colors ??= Wardens[warden.Sector];
+                Plating(root, default, new(24, 14, 14), colors?.Primary ?? new Color("b47b35"));
+                FitDrone(root,source is CombatDroneEnemy { IsGuardian: true },colors);
                 Hull(root, new(0, 0, 8), new(18, 8, 4), Ink);
                 var gunner = (OrdnanceRig)root;
                 gunner.Eye = Hull(root,new(2,0,11),new(10,3.6f,2),Red);
@@ -186,9 +203,8 @@ public sealed partial class PlaceholderModels
                 {
                     if (guardian.IsWarden)
                     {
-                        Color accent = new(new[] { "ffaf37","74edff","9cef55","ff6230","bc82ff","ffe7a6" }[guardian.Sector]);
                         var rig = (WardenRig)root;
-                        FitWarden(rig,guardian.Sector,accent);
+                        FitWarden(rig,guardian.Sector,colors ?? Wardens[guardian.Sector]);
                         if (guardian.Sector == 0)
                             foreach (int side in new[]{-1,1})
                             {
@@ -202,13 +218,13 @@ public sealed partial class PlaceholderModels
                     }
                     for (int side = -1; side <= 1; side += 2)
                     {
-                        Hull(root, new(side*19, 9, 0), new(6, 20, 12), guardian.IsWarden ? new Color("8e372e") : Cyan, side * -.55f);
+                        Plating(root, new(side*19, 9, 0), new(6, 20, 12), colors?.Primary ?? Cyan, side * -.55f);
                         Box(root, new(side*22, -5, 2), new(13, 5, 9), Ink);
                     }
                 }
                 foreach (var side in new[] { -1, 1 })
                 {
-                    Hull(root, new(side * 15, 1, 0), new(8, 19, 12), Steel, side * 0.5f);
+                    Plating(root, new(side * 15, 1, 0), new(8, 19, 12), colors?.Secondary ?? Steel, side * 0.5f);
                     Hull(root,new(side*15,2,6),new(5,9,3),Ink,side*.5f);
                     var pod = new Node3D { Name = side<0 ? "Port" : "Starboard" };
                     root.AddChild(pod);
@@ -216,41 +232,47 @@ public sealed partial class PlaceholderModels
                     Hull(pod,new(0,6,-1),new(4,10,5),ArmorDetails.Alloy);
                     Hull(pod,new(0,5,0),new(6,2,6),Steel);
                     Hull(pod,default,new(8,9,8),Ink);
-                    Hull(pod,new(0,-2,4),new(7,5,3),ArmorDetails.Iron);
+                    Plating(pod,new(0,-2,4),new(7,5,3),colors?.Primary ?? ArmorDetails.Iron);
                     Strip(pod,new(0,-2,6),new(4,2,1),Red);
                     Hull(pod,new(0,1,5),new(7,1.4f,2),ArmorDetails.Brass);
                 }
                 break;
             case EnemyBase:
-                var bot = Robot();
+                var bot = Robot(colors);
                 bot.Position = new(0, 14, 0);
                 root.AddChild(bot);
                 break;
             case RailFragment piece:
                 root.Position = new(0,0,-5);
-                var broken = new Node3D { Position = Vector3.Up * 4 };
+                var broken = new Node3D { Name = "BrokenSpan", Position = Vector3.Up * 4 };
                 root.AddChild(broken);
-                BuildGrindSurface(broken, piece.GetParent<GrindRail>(), piece.Width);
+                BuildRailDebris(broken,piece.GetParent<GrindRail>().RenderedFinish,piece.Width);
                 break;
             case GrindRail rail:
-                root.Position = new(0, 0, -5);
+                root.Position = new(0, 0, RailDepth);
                 BuildGrindSurface(root, rail);
                 if (rail.Suspended && rail.PrevRail != null && rail.NextRail != null) break;
                 if (rail.GetParent() is LevelTile tile)
                 {
                     var mounts = new Scenery();
+                    // The posts stand upright even when the beam is pitched.
+                    // Seat the full 13 px post below the descending edge,
+                    // keeping its foot on the original floor sample.
+                    float angle = rail.Angle;
+                    float inset = 1+6.5f*Mathf.Abs(Mathf.Tan(angle));
                     for (float x = 24; x < rail.Width; x += 120)
                     {
                         var p = tile.ToLocal(rail.StartPoint.Lerp(rail.EndPoint, x / rail.Width));
                         var floor = tile.GetGroundYAt(p.X);
-                        if (floor <= p.Y) continue;
-                        var length = floor - p.Y;
-                        var center = new Vector2(x - rail.Width / 2, 0) + new Vector2(0, -length / 2).Rotated(rail.Angle);
+                        var length = floor - p.Y - inset;
+                        if (length <= 0) continue;
+                        var center = new Vector2(x - rail.Width / 2, 0) + new Vector2(0, -length / 2-inset).Rotated(angle);
                         void Part(float dx,float y,float z,float width,float height,float depth,Color color,FinishMap map)
                         {
-                            var at = center+new Vector2(dx,y).Rotated(rail.Angle);
-                            mounts.Part(new(at.X,at.Y,z),new(width,height,depth),color,rail.Angle,finish:map);
+                            var at = center+new Vector2(dx,y).Rotated(angle);
+                            mounts.Part(new(at.X,at.Y,z),new(width,height,depth),color,angle,finish:map);
                         }
+                        if (NaturalRailMount(mounts,center,rail.RenderedFinish,length,angle)) continue;
                         Part(0,0,-3,5,length,5,Steel,FinishMap.Alloy);
                         if (length<=17) continue;
                         float foot = -length*.5f+4;
@@ -266,22 +288,26 @@ public sealed partial class PlaceholderModels
                             Part(0,y,1,5,2,2,Steel,FinishMap.Alloy);
                         }
                     }
-                    mounts.Attach(root,_armor,"RailMounts");
+                    mounts.Attach(root,_armor,"RailMounts",castShadow:true);
                 }
                 break;
             case Prop prop:
                 root.Position = new(0, 0, prop.Layer == Prop.PropLayer.Background ? -55 : -18);
                 float w = prop.PropWidth, h = prop.PropHeight;
                 Hull(root, default, new(w,h,14), Ink.Lerp(_palette.PrimaryMedium, 0.35f),finish:FinishMap.Panel);
-                Box(root, new(0,h*.32f,7),new(w*.8f,3,3),
-                    prop.IsLighting ? _palette.SecondaryLight : Steel);
+                if (prop.IsLighting)
+                {
+                    Strip(root,new(0,h*.32f,7),new(w*.8f,3,3),_palette.SecondaryLight);
+                    SignalLight(root,new(0,h*.32f,14),_palette.SecondaryLight,58);
+                }
+                else Box(root,new(0,h*.32f,7),new(w*.8f,3,3),Steel);
                 if (w >= 20 && h >= 16)
                 {
                     var panel = new Scenery();
                     panel.Part(new(0,-h*.08f,7),new(w*.74f,h*.45f,2),Ink);
                     for (int i=-2;i<=2;i++)
                         panel.Part(new(w*i*.12f,-h*.08f,8),new(w*.06f,h*.32f,2),Steel,-.18f);
-                    panel.Attach(root,_box,"Louvers");
+                    panel.Attach(root,_box,"Louvers",castShadow:true);
                 }
                 break;
             case BoostPad or LaunchPad or GrindBoost:
@@ -291,8 +317,8 @@ public sealed partial class PlaceholderModels
                 BuildScrap(root);
                 break;
             case MineralPickup or LootPickup:
-                var tint = LevelColorPalette.GetMineralLight(source is MineralPickup m ? m.Mineral : ((LootPickup)source).Mineral);
-                Halo(root, tint, 46, 46);
+                var tint = SalvageTint(source);
+                Halo(root, tint, 25, 29);
                 foreach (int sign in new[] { -1, 1 })
                     root.AddChild(new MeshInstance3D {
                         Mesh = _crystal, Position = new(0,sign*3.5f,0),
@@ -306,38 +332,56 @@ public sealed partial class PlaceholderModels
                     facet.Rotation = new(0,-a,.55f);
                 }
                 break;
-            case HitSpark or MuzzleFlash:
-                for (int i=-2; i<=2; i++)
-                    Hull(root,default,Vector3.One,Gold,i*(source is HitSpark ? .63f : .34f))
-                        .MaterialOverride = _lighting.Lens(i==0 ? new Color("ffedac") : new Color("ff7431"));
-                break;
         }
         return root;
     }
 
     // Also used by the opening convoy, which has no mission lighting rig.
-    internal MobShell MobModel(MobSpecies species)
+    internal MobShell MobModel(MobSpecies species,RobotPaint? colors=null)
     {
         var shell = new MobShell { Name = "Shell" };
         Material lights = _lighting != null ? _lighting.Lens(Red) : Paint(Red,true);
+        var casing = species.Body switch
+        {
+            MobBody.Mask or MobBody.Idol => FinishMap.Inlay,
+            MobBody.Crystal => FinishMap.Crystal,
+            MobBody.Beetle or MobBody.Crab => FinishMap.Chitin,
+            MobBody.Moth or MobBody.Bloom => FinishMap.Membrane,
+            MobBody.Bell or MobBody.Ray => FinishMap.Nacre,
+            MobBody.Fungus => FinishMap.Spore,
+            MobBody.Serpent => FinishMap.Scales,
+            _ => FinishMap.Armor
+        };
+        var palette = colors ?? RobotPaint.Native(species);
         Node3D mount = shell;
-        MobShapes.Build(species, (center, size, tint, tilt) => {
-            var part = Hull(mount,center,size,tint == Red ? Red : tint.Lerp(new Color("343c46"),.21f),tilt);
-            if (tint != Red) return;
-            if (mount == shell.Joint(MobJoint.Sensor))
+        MobShapes.Build(species, (center, size, coat, tilt, shape) => {
+            var material = coat == MobCoat.Seal ? FinishMap.Carbon :
+                shape==MobShape.Cylinder && casing is FinishMap.Spore or FinishMap.Nacre ? FinishMap.Alloy : casing;
+            var part = Plating(mount,center,size,palette.Resolve(coat),tilt,material,shape);
+            if (coat == MobCoat.Optic)
             {
                 shell.Optic = part;
+                part.Name = "Optic";
                 part.MaterialOverride = _optic;
+                int aperture = species.Attack switch
+                {
+                    MobAttack.Ram or MobAttack.Pounce or MobAttack.Dive or MobAttack.Stomp => 1,
+                    MobAttack.Pulse or MobAttack.Nova or MobAttack.Spiral or MobAttack.Helix => 2,
+                    MobAttack.Snipe or MobAttack.Mark or MobAttack.Seeker => 3,
+                    MobAttack.Volley or MobAttack.Fan or MobAttack.Fork or MobAttack.Rain => 4,
+                    _ => 0
+                };
+                part.SetInstanceShaderParameter("aperture_kind",aperture);
             }
-            else part.MaterialOverride = lights;
+            else if (coat==MobCoat.Thruster) part.MaterialOverride = lights;
         },joint => mount = shell.Joint(joint));
-        FitMob(shell,species);
+        FitMob(shell,species,palette);
         if (species.Role == MobRole.Swarm)
             Hull(shell.Joint(MobJoint.Sensor),new(-4,1,13),new(2,2,1),Red).MaterialOverride = lights;
         return shell;
     }
 
-    public void BuildDeck(Node3D view, LevelTile tile, Biome previous)
+    public void BuildDeck(Node3D view, LevelTile tile, Biome previous,List<float>? actorXs)
     {
         if (tile is PassageTile passage)
         {
@@ -345,8 +389,6 @@ public sealed partial class PlaceholderModels
             BuildPassage(view,passage);
             return;
         }
-        bool stairs = DressDeck(view, tile);
-        if (!tile.NaturalGround) BuildRim(view,tile,stairs,previous);
         var region = MissionRoute.Regions[(int)tile.Zone];
         var surface = new Color(region.Ground);
         var trim = new Color(region.Accent);
@@ -357,6 +399,7 @@ public sealed partial class PlaceholderModels
             foreach (float x in stations)
             {
                 var p = new Vector3(tile.Position.X+x,-tile.Position.Y-tile.GetGroundYAt(x),-42);
+                ReserveSignal(p.X,19);
                 var light = tile.Event == RideEvent.Lockdown ? Red : tile.Transition ? trim : Cyan;
                 Box(view,p+new Vector3(0,92,0),new(22,228,18),Ink);
                 Box(view,p+new Vector3(0,92,10),new(4,216,2),light);
@@ -365,6 +408,8 @@ public sealed partial class PlaceholderModels
                 Box(view,p+new Vector3(0,0,42),new(24,7,76),light);
             }
         }
+        bool stairs = DressDeck(view, tile, actorXs);
+        if (!tile.NaturalGround) BuildRim(view,tile,stairs,previous);
         if (tile.NaturalGround)
         {
             var layer = GroundFinish(tile.Zone);
@@ -424,7 +469,7 @@ public sealed partial class PlaceholderModels
         }
     }
 
-    public void BuildSky(Node3D view, Node3D skyline, MissionRunData mission)
+    public void BuildSky(Node3D view, MissionRunData mission)
     {
         BuildLandscape(view, mission.Route);
         _palette = LevelColorPalette.FromMinerals(mission.PrimaryMineral, mission.SecondaryMineral);
@@ -432,12 +477,14 @@ public sealed partial class PlaceholderModels
         _weather = new MissionWeather(view,mission.Route.LandscapeSeed,_lighting.SunDirection);
         BuildAmbientProps(view);
         using var rng = new RandomNumberGenerator { Seed = (ulong)mission.RunSeed };
-        float span = mission.Route.Segments.Count * MissionRoute.Width * .22f;
+        BuildOrbit(mission.Route);
+        var skyline = _skyline;
+        float span = mission.Route.Segments.Count * MissionRoute.Width * SkylineSpeed;
         var distant = new Scenery();
         // Larger landmarks move with the distant layer, visible for several seconds at a time.
         for (float x = 220; x < span; x += rng.RandfRange(910,1660))
         {
-            var zone = mission.Route.Segments[(int)(x / (.22f*MissionRoute.Width))].Zone;
+            var zone = mission.Route.Segments[(int)(x / (SkylineSpeed*MissionRoute.Width))].Zone;
             var region = MissionRoute.Regions[(int)zone];
             var tint = new Color(region.Accent);
             var dusk = new Color(region.Sky);
@@ -445,22 +492,12 @@ public sealed partial class PlaceholderModels
             if (zone is Biome.Station or Biome.Industrial or Biome.City && rng.Randf() < .65f)
             {
                 var hull = dusk.Lerp(new Color(region.Ground),.52f);
-                Box(skyline,center,new(212,26,38),hull);
-                Box(skyline,center+new Vector3(18,20,0),new(126,19,28),hull,.08f);
-                Box(skyline,center+new Vector3(55,35,0),new(36,24,25),hull);
-                for (int k = -2; k <= 2; k++)
-                {
-                    Box(skyline,center+new Vector3(36*k,-18,0),new(31,21,26),hull);
-                    Box(skyline,center+new Vector3(36*k,1,20),new(22,3,2),dusk.Lerp(tint,.55f));
-                }
-                for (int k = -1; k <= 1; k++)
-                    Box(skyline,center+new Vector3(-123,k*9,0),new(47-12*Mathf.Abs(k),4,8),dusk.Lerp(tint,.46f));
+                Freighter(center,hull,dusk.Lerp(tint,.55f),zone);
                 continue;
             }
             if (zone is Biome.Caves or Biome.Underwater)
             {
                 // Anchor the distant crystal and reef fans below the horizon.
-                // Keep the existing random draws so the next planet stays put.
                 var map = zone == Biome.Caves ? FinishMap.Crystal : FinishMap.Reef;
                 for (int i = 0; i < 9; i++)
                 {
@@ -474,21 +511,14 @@ public sealed partial class PlaceholderModels
                     if (zone==Biome.Underwater)
                         distant.Leaves.Part(tip+Vector3.Down*28,new(27,73,22),color,angle*1.6f,finish:map);
                 }
-                continue;
             }
-            float r = rng.RandfRange(45,95);
-            center.Y += 22;
-            float? tilt = rng.Randf() < .65f ? rng.RandfRange(-.6f,.6f) : null;
-            Planet(skyline,center,r,tint,dusk,_lighting.SunDirection,tilt,dusk.Lerp(tint,.8f),_landscapeSeed);
         }
-        for (int i = 0; i < span/13; i++)
-            Box(skyline, new(rng.RandfRange(-500, span+500), rng.RandfRange(-180, 50), -680),
-                Vector3.One * rng.RandfRange(0.7f, 2), Ice);
         var ridges = new Scenery();
         var hills = new Scenery();
-        for (float x = -550; x < span+550; x += rng.RandfRange(72,114))
+        var buildings = new SceneryRow();
+        for (float x = -550; x < span+550; x += rng.RandfRange(92,114))
         {
-            int index = Mathf.Clamp((int)(x / (.22f*MissionRoute.Width)),0,mission.Route.Segments.Count-1);
+            int index = Mathf.Clamp((int)(x / (SkylineSpeed*MissionRoute.Width)),0,mission.Route.Segments.Count-1);
             var zone = mission.Route.Segments[index].Zone;
             var region = MissionRoute.Regions[(int)zone];
             var h = rng.RandfRange(145, 320);
@@ -497,6 +527,14 @@ public sealed partial class PlaceholderModels
             var light = wall.Lerp(new Color(region.Accent),.48f);
             float y = h-320;
             float lean = Mathf.Sin(x*.573f);
+            // Station roofs project beyond the body of the tower. Carry
+            // their footprints across skyline changes as well.
+            if (zone is Biome.Station or Biome.City or Biome.Industrial or Biome.Ruins)
+            {
+                buildings.Advance(x);
+                float reach = zone==Biome.Station ? 70 : zone==Biome.Ruins ? 38 : 44;
+                if (!buildings.Reserve(x,reach,reach)) continue;
+            }
             switch (zone)
             {
                 case Biome.Mountain:
@@ -516,7 +554,7 @@ public sealed partial class PlaceholderModels
                         var tip = new Vector3(x+k*29-h*.061f*lean,y-Mathf.Abs(k)*16,z+15);
                         if (zone==Biome.Jungle)
                             hills.Part(tip,new(101,63+18*lean,68),k==0 ? wall.Lightened(.06f) : wall,
-                                -.31f*k,finish:FinishMap.Leaf,yaw:x+k);
+                                -.31f*k,finish:FinishMap.Canopy,yaw:x+k);
                         else
                         {
                             // The outer fronds can turn edge-on. Join each to
@@ -531,7 +569,7 @@ public sealed partial class PlaceholderModels
                     break;
                 case Biome.Caves:
                     distant.Shards.Part(new(x,y-35-h*.5f,z),new(151,h,117),wall,lean*.16f,finish:FinishMap.Basalt,yaw:x);
-                    float inside = CaveDepth(mission.Route,index,x,.22f);
+                    float inside = CaveDepth(mission.Route,index,x,SkylineSpeed);
                     var roof = new Vector3(x,278-(111-y*.36f)*inside,z);
                     distant.Rocks.Part(roof,new(158,128+75*inside,115),wall,.36f*lean,yaw:x);
                     for (int j=-1;j<=1;j++)
@@ -556,9 +594,9 @@ public sealed partial class PlaceholderModels
                     }
                     break;
                 default:
-                    Box(skyline,new(x,y-h/2,z),new(82,h,70),wall);
-                    var facade = new Scenery();
+                    var facade = new Scenery(finish:FinishMap.Panel);
                     var sill = wall.Lightened(.08f);
+                    facade.Part(new(x,y-h/2,z),new(82,h,70),wall);
                     facade.Part(new(x,y-4,z),new(87,6,75),sill);
                     facade.Part(new(x+27,y+10,z),new(2,29,3),sill);
                     facade.Part(new(x+27,y+25,z),new(3,3,4),light);
@@ -574,13 +612,44 @@ public sealed partial class PlaceholderModels
                                 pattern%5 == 0 ? light : sill);
                         }
                     }
-                    facade.Attach(skyline,_box,"ServiceFloors");
                     if (zone == Biome.Station)
-                        Box(skyline,new(x,y,z),new(138,14,74),wall.Lightened(.06f),.19f);
+                    {
+                        // The apron hinges on the upper deck. Its landing
+                        // lights, edge and braces follow the same tilt.
+                        float angle = lean*.19f;
+                        var origin = new Vector3(x,y+1,z);
+                        Vector3 Apron(float u,float v,float depth) =>
+                            origin+new Vector3(u,v,depth).Rotated(Vector3.Back,angle);
+                        facade.Part(origin,new(136,12,74),sill,angle);
+                        facade.Part(Apron(0,-5,37),new(136,3,3),wall,angle);
+                        for (int k=-4;k<=4;k++)
+                            facade.Part(Apron(k*14,1,38),new(10,2,3),light,angle);
+                        for (int s=-1;s<=1;s+=2)
+                            facade.Branch(Apron(60*s,-4,0),new(x+37*s,y-34,z),6,wall,FinishMap.Alloy);
+                    }
                     else if (zone == Biome.City)
-                        Box(skyline,new(x,y-74,z+37),new(5,145,4),light);
-                    else Box(skyline,new(x+12,y+19,z),new(17,48,32),wall);
-                    for (int j=0;j<4;j++) Box(skyline,new(x-20,y-16-j*13,z+36),new(24,3,2),light);
+                    {
+                        facade.Part(new(x-4,y-74,z+37),new(3,145,4),light);
+                        if (lean>.12f)
+                        {
+                            facade.Part(new(x-7,y+8,z),new(52,21,49),wall);
+                            facade.Part(new(x-7,y+19,z),new(54,3,52),sill);
+                            for (int j=-1;j<=1;j++)
+                                facade.Part(new(x-7+j*12,y+10,z+25),new(9,5,2),light);
+                        }
+                    }
+                    else
+                    {
+                        for (int j=0;j<(lean>0 ? 2 : 1);j++)
+                        {
+                            float top = y+37+lean*16-j*9;
+                            facade.Part(new(x+12-j*27,(top+y)/2,z),new(16,top-y+4,28),wall);
+                            facade.Part(new(x+12-j*27,top,z),new(21,5,32),sill);
+                            facade.Part(new(x+12-j*27,top-7,z),new(17,3,29),light);
+                        }
+                    }
+                    for (int j=0;j<4;j++) facade.Part(new(x-20,y-16-j*13,z+36),new(24,3,2),light);
+                    facade.Attach(skyline,_box,"ServiceFloors");
                     break;
             }
         }

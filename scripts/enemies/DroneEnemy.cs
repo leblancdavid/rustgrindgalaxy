@@ -168,6 +168,7 @@ public partial class DroneEnemy : EnemyBase
 
         // Visual feedback
         _firePulseTimer = 0.15f;
+        if (Player.GetParent() is World) return;
         var flash = new MuzzleFlash();
         AddChild(flash);
         flash.GlobalPosition = GlobalPosition + dir * 12;

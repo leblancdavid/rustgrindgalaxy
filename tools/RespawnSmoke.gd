@@ -16,6 +16,15 @@ func run():
 	var start = player.position
 	await frames(15)
 	player.position.x += 60
+	# Die with an existing scorch while its texture would still be visible.
+	var suit = root.get_camera_3d().get_parent().get_node("Rider")
+	var armor = suit.find_children("*","MeshInstance3D",true,false)
+	var marked = func(part):
+		var wear = part.get_instance_shader_parameter("impact_state")
+		return wear!=null and wear.x>0
+	player.ReceiveHit(1,null,false,false,true)
+	await frames(ceili(player.RecoveryProtection*60)+2)
+	assert(armor.any(marked))
 	player.TakeDamage(999)
 	assert(player.IsDead)
 	await accept()
@@ -23,6 +32,7 @@ func run():
 	await frames(60)
 	assert(current_scene == world and not player.IsDead)
 	assert(is_equal_approx(player.position.x, start.x))
+	assert(not armor.any(marked))
 	assert(world.GetTotalCollectedMinerals() == 0 and world.ScrapCollected == 0)
 	await frames(60)
 
@@ -141,13 +151,13 @@ func run():
 		var prop = load("res://scripts/world/LootProp.cs").new()
 		prop.Initialize(i,30,24,3,3,5)
 		prop.SetMinerals(1,2)
-		prop.position = Vector2(58*(i-1),-5200)
+		prop.position = Vector2(57*(i-1),-5200)
 		var index = view.get_child_count()
 		actors.add_child(prop)
 		props.append(prop)
 		salvage.append(view.get_child(index))
 		var batch = salvage[i].get_node("Intact/"+("OreSplinters" if i == 2 else "SalvageHardware"))
-		assert(batch.multimesh.instance_count >= 6 and batch.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		assert(batch.multimesh.instance_count >= 6 and batch.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
 	await frames(3)
 	await capture("salvage")
 	for prop in props:
@@ -164,4 +174,24 @@ func run():
 	options.SetVisualOptions(false)
 	await frames(65)
 	assert(not is_instance_valid(salvage[0]))
+	camera.size = 126
+	camera.position = Vector3(0,5400,0)+camera.basis.z*500
+	# The three columns share the same X remainder, selecting the same
+	# design in each row. Check the actual hull materials behind the seals.
+	for row in 3:
+		for i in 3:
+			var prop = load("res://scripts/world/LootProp.cs").new()
+			prop.Initialize(i,30,24,3,3,5)
+			prop.SetMinerals(2*row,2*row+1)
+			prop.position = Vector2(66*(i-1)+row,-5400+(row-1)*42)
+			var index = view.get_child_count()
+			actors.add_child(prop)
+			var model = view.get_child(index).get_node("Intact")
+			if i == 0:
+				var mat = model.get_child(0).material_override
+				assert(mat.get_shader_parameter("finish_layer") == [5,17,6][row]) # Carbon, canvas, copper.
+			if i == 2:
+				assert(model.get_node("OreSplinters").multimesh.instance_count >= 15)
+	await frames(3)
+	await capture("salvage-types")
 	await finish("Respawn smoke passed")

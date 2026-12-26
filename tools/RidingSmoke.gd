@@ -1,5 +1,28 @@
 extends "res://tools/MissionSmoke.gd"
 
+func check_wake():
+	if DisplayServer.get_name()=="headless": return
+	var mesh = root.get_camera_3d().get_parent().get_node("AttackGeometry").mesh
+	var arrays = mesh.surface_get_arrays(0)
+	var vertices = arrays[Mesh.ARRAY_VERTEX]
+	var uv = arrays[Mesh.ARRAY_TEX_UV]
+	var brushes = arrays[Mesh.ARRAY_TEX_UV2]
+	# Follow the two textured strips from the deck back through the jump.
+	# Each bend must share both corners and the texture coordinate.
+	var strips = 0
+	var joins = 0
+	var last = -1
+	for i in range(0,vertices.size(),3):
+		if brushes[i].x != 1 or vertices[i].z >= 16 or uv[i].y != -1: continue
+		if is_zero_approx(uv[i].x):
+			strips += 1
+		else:
+			assert(last >= 0 and uv[last+2].x == uv[i].x)
+			assert(vertices[last+2] == vertices[i+1] and vertices[last+4] == vertices[i])
+			joins += 1
+		last = i
+	assert(strips == 2 and joins >= 12)
+
 func run():
 	var fixtures = load("res://tools/RouteFixtures.cs").new()
 	root.add_child(fixtures)
@@ -11,6 +34,7 @@ func run():
 	rider.GodMode = true
 	assert(rider.is_on_floor())
 	var floor_y = rider.position.y
+	var shoulders = root.get_camera_3d().get_parent().get_node("Rider/Torso")
 	var contact = current_scene.find_child("RiderContact",true,false)
 	var deck = current_scene.find_child("PlatformLip",true,false)
 	assert(contact is Decal and contact.cull_mask & deck.layers)
@@ -31,9 +55,21 @@ func run():
 		if rider.is_on_floor(): break
 		await physics_frame
 	assert(rider.is_on_floor())
-	await frames(6)
+	# The rider also lands at spawn. Measure this landing from first
+	# contact through the bottom of the stroke, rebound and idle band.
+	var contact_height = shoulders.position.y
+	await frames(2)
+	var low = shoulders.position.y
+	assert(low < contact_height-.6 and low < -1.2)
+	await frames(4)
+	var dust = root.get_camera_3d().get_parent().get_node("SmokeGeometry").mesh
+	assert(dust.get_surface_count()==1)
+	assert(shoulders.position.y>low+.8)
 	await capture("touchdown")
-	await frames(24)
+	await frames(6)
+	assert(shoulders.position.y>1.3)
+	await frames(18)
+	assert(absf(shoulders.position.y-1)<.5)
 	# An early tap must expire. A tap just before touchdown must launch once.
 	for early in [true, false]:
 		Input.action_press("ride_jump")
@@ -56,6 +92,10 @@ func run():
 	# A level moving flip earns the bonus once, on contact.
 	Input.action_press("ride_jump")
 	await frames(32)
+	var camera = root.get_camera_3d()
+	var ridge = camera.get_parent().get_node("NearRidge")
+	var initial_y = camera.basis.y.dot(ridge.position-camera.position)
+	var rise = 0.0
 	Input.action_release("ride_jump")
 	await frames(3)
 	Input.action_press("trick_flip")
@@ -65,9 +105,11 @@ func run():
 	var incoming = 0.0
 	for i in 100:
 		if rider.is_on_floor(): break
+		rise = maxf(rise,initial_y-camera.basis.y.dot(ridge.position-camera.position))
 		incoming = rider.velocity.x
 		await physics_frame
 	assert(rider.is_on_floor() and rider.LastLandingPerfect)
+	assert(rise > 8 and rise < 85)
 	assert(is_equal_approx(rider.velocity.x, incoming + rider.PerfectSpeedBonus))
 	assert(current_scene.get_node("Hud/Notice").text.contains("Perfect landing"))
 	await capture("perfect")
@@ -97,6 +139,7 @@ func run():
 			assert(rider.velocity.y < -200)
 			await frames(10)
 			assert(root.get_camera_3d().global_position.x > rider.position.x + 80)
+			check_wake()
 			await capture("edge-jump")
 
 	# Descend just below a rail, beyond its normal underside tolerance.

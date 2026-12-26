@@ -15,6 +15,9 @@ public enum EnemyState
 
 public abstract partial class EnemyBase : CharacterBody2D
 {
+    internal RobotPaint? RobotColors { get; set; }
+    internal event Action<EnemyBase,Vector2,float> AreaReleased;
+    protected void ReleaseArea(Vector2 center, float radius) => AreaReleased?.Invoke(this,center,radius);
     private const float ScreenReference = 640f;
 
     [Export] public int MaxHealth = 2;

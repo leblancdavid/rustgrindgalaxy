@@ -13,6 +13,87 @@ public sealed partial class PlaceholderModels
     private static ArrayMesh CactusStem => _cactus ??= RibbedStem();
     private static ArrayMesh Sprig => _sprig ??= EvergreenSprig();
     private static ArrayMesh Sponge => _sponge ??= TubeSponge();
+    private static ArrayMesh _bough, _vessel, _cap;
+    private static ArrayMesh Bough => _bough ??= TaperedLimb();
+    private static ArrayMesh Vessel => _vessel ??= ShellProfile(false,(-.5f,0,0),(-.5f,.24f,0),
+        (-.46f,.42f,0),(-.37f,.5f,0),(.37f,.5f,0),(.46f,.42f,0),(.5f,.24f,0),(.5f,0,0));
+    private static ArrayMesh Cap => _cap ??= MushroomCap();
+
+    // The furrows twist from the flared heel to the thinner branch tip.
+    private static ArrayMesh TaperedLimb()
+    {
+        using var mesh = new SurfaceTool();
+        mesh.Begin(Mesh.PrimitiveType.Triangles);
+        mesh.SetSmoothGroup(uint.MaxValue);
+        const int sides = 9;
+        Vector2[] profile = [new(.5f,-.5f),new(.422f,-.31f),new(.39f,.14f),new(.29f,.5f)];
+        void Point(int row,int side)
+        {
+            float a = side%sides*Mathf.Tau/sides;
+            var ring = profile[row];
+            float flute = Mathf.Sin(a*4+row*.56f);
+            float r = ring.X*(1+.105f*flute);
+            a += row*.093f;
+            float value = .86f+.13f*flute;
+            mesh.SetColor(new(value,value,value));
+            mesh.AddVertex(new(r*Mathf.Cos(a),ring.Y,r*Mathf.Sin(a)));
+        }
+        for (int j=0;j<sides;j++)
+        {
+            int last = profile.Length-1;
+            for (int i=0;i<last;i++)
+            {
+                Point(i,j); Point(i,j+1); Point(i+1,j+1);
+                Point(i,j); Point(i+1,j+1); Point(i+1,j);
+            }
+            Point(0,j+1); Point(0,j); mesh.AddVertex(Vector3.Down*.5f);
+            Point(last,j); Point(last,j+1); mesh.AddVertex(Vector3.Up*.5f);
+        }
+        mesh.GenerateNormals();
+        mesh.Index();
+        return mesh.Commit();
+    }
+
+    private static readonly Vector2[] CapRings = [
+        new(0,-.49f),new(.17f,-.36f),new(.46f,-.33f),new(.5f,-.18f),
+        new(.44f,.09f),new(.29f,.35f),new(.13f,.46f),new(0,.5f)
+    ];
+
+    private static Vector2 FoldCap(Vector2 ring,float angle)
+    {
+        float fold = .04f*Mathf.Cos(3*angle)+.034f*Mathf.Sin(5*angle);
+        return new(ring.X*(1+fold*.58f),ring.Y+fold*ring.X*2);
+    }
+
+    // Pleated gills run from the stem to a wavy rolled edge. Above the
+    // edge the same rings form a smooth dome with a sunlit crown.
+    private static ArrayMesh MushroomCap()
+    {
+        using var mesh = new SurfaceTool();
+        mesh.Begin(Mesh.PrimitiveType.Triangles);
+        mesh.SetSmoothGroup(uint.MaxValue);
+        const int sides = 32;
+        void Point(int row,int j)
+        {
+            float a = j%sides*Mathf.Tau/sides;
+            var ring = FoldCap(CapRings[row],a);
+            float pleat = row is 1 or 2 && j%2==1 ? 1 : 0;
+            float y = ring.Y+.09f*pleat;
+            float r = ring.X;
+            float light = row<3 ? .84f-.38f*pleat : row==3 ? 1 : .84f+.16f*ring.Y;
+            mesh.SetColor(new(light,light*(row<4 ? .87f : 1),light*(row<4 ? .72f : 1)));
+            mesh.AddVertex(new(r*Mathf.Cos(a),y,r*Mathf.Sin(a)));
+        }
+        for (int i=0;i<CapRings.Length-1;i++)
+        for (int j=0;j<sides;j++)
+        {
+            if (i>0) { Point(i,j); Point(i,j+1); Point(i+1,j+1); }
+            if (i<CapRings.Length-2) { Point(i,j); Point(i+1,j+1); Point(i+1,j); }
+        }
+        mesh.GenerateNormals();
+        mesh.Index();
+        return mesh.Commit();
+    }
 
     // Follow the skin up to a rolled, uneven lip and back down the inside.
     // The opening stays recessed even when a colony leans toward the camera.
@@ -257,7 +338,7 @@ public sealed partial class PlaceholderModels
         var lit = shade.Lerp(accent,.23f);
         var shadow = shade.Darkened(.34f);
         var solid = new Scenery(finish:LandscapeFinish(zone));
-        var round = new Scenery(finish:zone is Biome.Jungle or Biome.Hills ? FinishMap.Leaf : LandscapeFinish(zone));
+        var round = new Scenery(finish:zone is Biome.Jungle or Biome.Hills ? FinishMap.Canopy : LandscapeFinish(zone));
         var peaks = new Scenery(finish:zone is Biome.Caves ? FinishMap.Crystal : LandscapeFinish(zone));
         var lamps = new Scenery();
         float height = random.Next(128,224);
@@ -269,7 +350,10 @@ public sealed partial class PlaceholderModels
                 for (int j=-1;j<=1;j++)
                 {
                     float h = height+random.Next(-54,36);
-                    var top = foot+new Vector3(j*56,h,j*5);
+                    // A station ring sweeps 56 px either side of its spindle.
+                    // Adjacent 83 px landing platforms must clear that disc.
+                    float spacing = zone==Biome.Station ? 103 : zone==Biome.Industrial ? 62 : 57;
+                    var top = foot+new Vector3(j*spacing,h,j*5);
                     float support = h+142;
                     float variation = Mathf.Sin(top.X*.71f);
                     if (zone == Biome.City)
@@ -381,16 +465,19 @@ public sealed partial class PlaceholderModels
                         }
                     }
                 }
-                solid.Part(foot+new Vector3(0,69,29),new(247,8,9),shade);
-                solid.Part(foot+new Vector3(0,83,29),new(247,2,3),shade);
-                for (int i=-7;i<=7;i++) solid.Part(foot+new Vector3(i*16,76,29),new(2,14,3),shade);
-                for (int i=-2;i<=2;i++) lamps.Lamp(foot+new Vector3(i*48,69,35),7,1.5f,new("ba966a"));
+                float deck = zone==Biome.Station ? 238 : 173;
+                for (int s=-1;s<=1;s+=2)
+                    solid.Part(foot+new Vector3(s*(deck/2-16),69,15),new(7,8,32),shade);
+                solid.Part(foot+new Vector3(0,69,34),new(deck,8,9),shade);
+                solid.Part(foot+new Vector3(0,83,34),new(deck,2,3),shade);
+                for (int i=-7;i<=7;i++) solid.Part(foot+new Vector3(i*deck/15,76,34),new(2,14,3),shade);
+                for (int i=-2;i<=2;i++) lamps.Lamp(foot+new Vector3(i*deck/5,69,40),7,1.5f,new("ba966a"));
                 break;
             case Biome.Jungle:
             case Biome.Hills:
                 for (int i=-1;i<=1;i++)
                 {
-                    var tree = foot+new Vector3(i*78,0,i*9);
+                    var tree = foot+new Vector3(i*78+random.Next(-25,26),0,i*9);
                     float h = height+random.Next(-55,29);
                     float lean = Mathf.Sin(tree.X*.057f);
                     bool jungle = zone==Biome.Jungle;
@@ -399,31 +486,44 @@ public sealed partial class PlaceholderModels
                         lean<-.54f ? new Color("b47935") : new Color("9aab46");
                     var greens = rock.Lerp(foliage,.32f+.22f*Mathf.Abs(lean));
                     float spread = random.Next(64,123)*.01f;
-                    int forks = random.Next(1,3);
-                    peaks.Part(tree+new Vector3(6*lean,h*.46f,0),new(29,h*1.32f,24),bark,-.1f*lean);
+                    int forks = random.Next(3,6);
+                    float radius = random.Next(13,20);
+                    peaks.Part(tree+new Vector3(6*lean,h*.46f,0),new(radius*2,h*1.32f,24),bark,-.1f*lean);
                     // Split limbs at different heights along the tapered trunk.
                     // A short elbow keeps each bough connected to its crown.
                     Vector3 Trunk(float y) => tree+new Vector3(6*lean+(y-h*.46f)*Mathf.Tan(.1f*lean),y,0);
-                    solid.Branch(Trunk(-143),Trunk(-h*.12f),25,bark);
-                    for (int j=0;j<3;j++)
+                    solid.Branch(Trunk(-143),Trunk(-h*.12f),radius*1.76f,bark);
+                    int scars = random.Next(1,5);
+                    for (int j=0;j<scars;j++)
                     {
-                        float y = h*(.23f+.17f*j);
+                        float y = h*(.12f+.57f*(j+random.NextSingle())/scars);
                         float side = j%2==0 ? 1 : -1;
-                        var knot = Trunk(y)+new Vector3(side*3,0,8-j*1.4f);
-                        solid.Part(knot,new(7,12-j,4),bark.Darkened(.31f),side*.42f,finish:FinishMap.Bark);
-                        solid.Part(knot+Vector3.Back*2,new(3,6-j,2),bark.Lightened(.13f),side*.42f,finish:FinishMap.Bark);
+                        var knot = Trunk(y)+new Vector3(side*2,0,9-8*y/h);
+                        if (j==0 && lean>-.14f)
+                        {
+                            // Small shelf fungi cluster in the shade at a scar.
+                            for (int k=0;k<3;k++)
+                                round.Part(knot+new Vector3(side*(3+k*2),k*3,1),
+                                    new(15-k*3,4,8),bark.Lerp(new Color("df9056"),.48f),side*.21f,finish:FinishMap.Reef);
+                        }
+                        else
+                        {
+                            solid.Part(knot,new(6,12-j,4),bark.Darkened(.31f),side*.42f,finish:FinishMap.Bark);
+                            solid.Part(knot+Vector3.Back*2,new(3,6-j,2),bark.Lightened(.13f),side*.42f,finish:FinishMap.Timber);
+                        }
                     }
-                    for (int b=-forks;b<=forks;b++)
+                    for (int branch=0;branch<forks;branch++)
                     {
-                        float wave = Mathf.Sin(tree.X*.13f+b*7);
-                        float x = b*(jungle ? 32 : 26)*spread+lean*14;
+                        float b = branch-(forks-1)*.5f;
+                        float wave = 2*random.NextSingle()-1;
+                        float x = b*(jungle ? 32 : 26)*spread+lean*14+random.Next(-10,11);
                         float drop = b*b*(jungle ? 6 : 11)+14*wave;
                         var p = tree+new Vector3(x,h-drop,b*7);
                         var joint = Trunk(h*(.44f+.12f*wave));
                         var elbow = joint.Lerp(p,.57f)+new Vector3(10*wave,-7*lean,3);
                         solid.Branch(joint,elbow,9,bark);
                         solid.Branch(elbow,p,6,bark.Lightened(.06f));
-                        if (b!=0 && wave>-.35f)
+                        if (Mathf.Abs(b)>.5f && wave>-.35f)
                         {
                             var sprig = elbow+new Vector3(Mathf.Sign(b)*(17+9*spread),10+wave*7,4);
                             solid.Branch(elbow,sprig,4,bark);
@@ -440,7 +540,7 @@ public sealed partial class PlaceholderModels
                         int sprays = jungle || lean>0 ? 4 : 2;
                         for (int k=-sprays;k<=sprays;k++)
                         {
-                            float angle = k*1.81f/sprays+wave*.31f;
+                            float angle = (k+random.NextSingle()*.63f)*1.81f/sprays+wave*.31f;
                             float span = Mathf.Lerp(width,49,Mathf.Abs(Mathf.Sin(lean*3)));
                             var shoot = new Vector3(Mathf.Sin(angle)*span*.36f,Mathf.Cos(angle)*depth*.41f+4,13);
                             if (k%2==0 && !jungle)
@@ -448,7 +548,7 @@ public sealed partial class PlaceholderModels
                             solid.Leaves.Part(p+shoot,new(11,17+8*Mathf.Cos(k+wave),11),
                                 k%2==0 ? tips : greens,-angle-.34f*lean,yaw:wave+k*.32f);
                         }
-                        if (!jungle) continue;
+                        if (!jungle || random.Next(3)==0) continue;
                         float vine = 47+wave*29;
                         solid.Part(p+new Vector3(15,-vine*.5f,14),new(2,vine,2),shade,.08f*lean);
                         for (int j=-1;j<=1;j++)
@@ -464,15 +564,18 @@ public sealed partial class PlaceholderModels
                 for (int s=-1;s<=1;s+=2)
                     solid.Rocks.Part(foot+new Vector3(s*43,-52,0),new(174,205,91),shadow,
                         s*.14f,finish:GroundFinish(zone),yaw:.41f*Mathf.Sin(foot.X+s));
-                for (int i=-3;i<=3;i++)
+                int shoots = random.Next(5,10);
+                for (int i=0;i<shoots;i++)
                 {
                     float h = random.Next(63,194);
-                    float angle = i*.12f+.18f*Mathf.Sin(foot.X+i*3);
-                    var p = foot+new Vector3(i*22,h/2,i*4);
+                    float f = 2f*i/(shoots-1)-1;
+                    float angle = f*.36f+random.NextSingle()*.38f-.19f;
+                    var p = foot+new Vector3(f*69+random.Next(-8,9),h/2,random.Next(-13,14));
                     if (zone==Biome.Caves)
                     {
                         var axis = new Vector3(Mathf.Sin(angle),Mathf.Cos(angle),0);
-                        peaks.Part(p,new(36,h,35),i%2==0 ? rock : shade,-angle);
+                        float width = random.Next(28,48);
+                        peaks.Part(p,new(width,h,35),i%2==0 ? rock : shade,-angle,yaw:f);
                         peaks.Part(p+new Vector3(14,-24,13),new(15,h*.57f,14),lit,-angle-.23f);
                         var ceiling = new Vector3(p.X,roof+14*Mathf.Sin(p.X*.06f),p.Z);
                         solid.Rocks.Part(ceiling,new(81,107,73),shadow,.37f*angle,yaw:h);
@@ -491,6 +594,23 @@ public sealed partial class PlaceholderModels
                         float width = 34+9*wave;
                         var flesh = (i%2==0 ? rock : shade).Lerp(new Color("c56174"),.19f+.16f*wave);
                         var rim = lit.Lerp(new Color("fc987a"),.21f+.18f*wave);
+                        if (wave<-.31f)
+                        {
+                            // Broad plates grow in stands between the open tubes.
+                            solid.Branch(p-axis*(h*.55f),tip,13,flesh,FinishMap.Reef);
+                            int plates = random.Next(2,5);
+                            for (int j=0;j<plates;j++)
+                            {
+                                float side = j%2==0 ? 1 : -1;
+                                var joint = tip-axis*(h*.59f*j/plates);
+                                float reach = random.Next(36,79);
+                                var shelf = joint+new Vector3(side*reach*.21f,0,6);
+                                float lean = random.NextSingle()*.48f-.24f;
+                                round.Part(shelf,new(reach,13,38),rim,lean,finish:FinishMap.Nacre);
+                                round.Part(shelf+Vector3.Up*4,new(reach*.84f,13,31),flesh,lean);
+                            }
+                            continue;
+                        }
                         peaks.Part(p,new(width,h,width),flesh.Lerp(rim,.52f),-angle,yaw:wave);
                         for (int s=-1;s<=1;s+=2)
                         {
@@ -516,14 +636,24 @@ public sealed partial class PlaceholderModels
             case Biome.Mountain:
                 for (int i=-1;i<=1;i++)
                 {
-                    float h = random.Next(145,256);
-                    var basePoint = foot+new Vector3(i*103,0,i*12);
+                    float h = random.Next(133,256);
+                    var basePoint = foot+new Vector3(i*103+random.Next(-22,23),0,i*12);
                     h *= .64f+.36f*Mathf.SmoothStep(10,128,Mathf.Abs(basePoint.X-landmarkX));
-                    var snow = shade.Lerp(Ice,.54f);
-                    float tilt = .16f*Mathf.Cos(basePoint.X*.24f);
-                    peaks.Part(basePoint+Vector3.Up*h*.46f,new(172+i*24,h,118),snow,tilt,yaw:basePoint.X);
-                    peaks.Part(basePoint+new Vector3(-53,h*.29f,24),new(107,h*.74f,78),snow.Darkened(.19f),-.14f-tilt,yaw:h);
-                    peaks.Part(basePoint+new Vector3(39,h*.24f,41),new(89,h*.58f,69),snow.Darkened(.23f),tilt+.12f,yaw:tilt*7);
+                    var snow = shade.Lerp(Ice,.39f+random.NextSingle()*.23f);
+                    float tilt = random.NextSingle()*.34f-.17f;
+                    peaks.Part(basePoint+Vector3.Up*h*.46f,new(random.Next(136,195),h,118),snow,tilt,yaw:basePoint.X);
+                    // The exposed shoulder may have a single buttress or a
+                    // broken line of smaller summits below the snow line.
+                    int shoulders = random.Next(1,4);
+                    float side = random.Next(2)*2-1;
+                    for (int j=0;j<shoulders;j++)
+                    {
+                        float rise = h*(.42f+random.NextSingle()*.38f);
+                        var shoulder = basePoint+new Vector3(side*random.Next(27,63),rise*.36f,21+j*11);
+                        peaks.Part(shoulder,new(random.Next(74,111),rise,73),snow.Darkened(.13f+j*.07f),
+                            tilt-side*.15f,yaw:rise);
+                        side = -side;
+                    }
                 }
                 break;
             case Biome.Ruins:
@@ -531,7 +661,7 @@ public sealed partial class PlaceholderModels
                 for (int i=-1;i<=1;i++)
                 {
                     float h = height+random.Next(-75,10);
-                    var basePoint = foot+new Vector3(i*85,0,i*9);
+                    var basePoint = foot+new Vector3(i*85+(zone==Biome.Desert ? random.Next(-17,18) : 0),0,i*9);
                     // Leave a valley visible through the arch and behind its dwellings.
                     if (zone==Biome.Desert)
                         h *= .39f+.61f*Mathf.SmoothStep(37,135,Mathf.Abs(basePoint.X-landmarkX));
@@ -546,11 +676,18 @@ public sealed partial class PlaceholderModels
                         solid.Part(basePoint+Vector3.Up*(h*.5f-18),new(64,h+32,37),shade);
                     solid.Rocks.Part(basePoint+Vector3.Down*63,new(176,212,84),shadow,
                         Mathf.Sin(h)*.17f,finish:GroundFinish(zone),yaw:h);
-                    for (int j=0;j<5;j++)
+                    int beds = zone==Biome.Desert ? random.Next(3,7) : 5;
+                    float drop = 0;
+                    for (int j=0;j<beds;j++)
                     {
                         if (zone==Biome.Desert)
-                            solid.Rocks.Part(basePoint+Vector3.Up*(h-16*j),new(78+j*6,34,63),j==0 ? lit : rock,
+                        {
+                            float thickness = random.Next(19,41);
+                            var bed = basePoint+new Vector3(random.Next(-11,12),h-drop,0);
+                            solid.Rocks.Part(bed,new(random.Next(64,92)+j*6,thickness,63),j==0 ? lit : rock,
                                 .16f*Mathf.Sin(h+j),finish:FinishMap.Sandstone,yaw:j+h);
+                            drop += thickness*.51f;
+                        }
                         else solid.Part(basePoint+Vector3.Up*(h-16*j),new(58+j*4,18,40),j==0 ? lit : rock,j*.022f);
                     }
                     if (zone==Biome.Ruins)

@@ -18,6 +18,10 @@ public partial class ShipDeck : Node2D
     private PlayerController _player = null!;
     private bool _showBalance;
     private RiderModel _rider = null!;
+    // The ship has its own station UI and balance meter. Only the shared 3D
+    // geometry and lights are needed here, so keep the combat HUD hidden.
+    private readonly CombatFeedback _feedback = new() { Visible = false };
+    private CombatLighting _combatLights = null!;
     private float _time;
     private string _title = "";
     public Station? Nearby { get; private set; }
@@ -39,7 +43,7 @@ public partial class ShipDeck : Node2D
         Wall(320,12,640,24);
         Wall(0,150,24,300);
         Wall(640,150,24,300);
-        var rail = GD.Load<PackedScene>("res://scenes/world/GrindRail.tscn").Instantiate<GrindRail>();
+        var rail = GrindRail.Create();
         rail.Position = new(320,166);
         rail.Width = 494;
         rail.Hide();
@@ -51,27 +55,31 @@ public partial class ShipDeck : Node2D
         AddChild(_player);
         AddChild(_scene);
         _rider = new RiderModel(_scene,_player,_models);
-        BuildInterior();
+        BuildInterior(rail);
         Resume();
     }
 
-    private void BuildInterior()
+    private void BuildInterior(GrindRail line)
     {
         var camera = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = 360,
             Far = 2200, Position = new(320,-55,790), RotationDegrees = new(-9,0,0) };
         _scene.AddChild(camera);
         camera.Current = true;
+        AddChild(_feedback);
+        _feedback.Initialize(camera,_player,_rider);
+        _combatLights = new CombatLighting(_scene);
         camera.Environment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new("0b1025"),
             AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new("a8bde6"),
-            AmbientLightEnergy = .39f, GlowEnabled = true, GlowIntensity = .50f,
-            GlowHdrThreshold = 1.25f, GlowStrength = .83f,
-            SsaoEnabled = true, SsaoRadius = 7, SsaoIntensity = 1.1f
+            AmbientLightEnergy = .39f, SsaoEnabled = true, SsaoRadius = 7, SsaoIntensity = 1.48f
         };
-        var sun = new DirectionalLight3D { RotationDegrees = new(-38,-30,0), LightEnergy = .93f,
-            LightColor = new("ffdfbd"), ShadowEnabled = true, DirectionalShadowMaxDistance = 1100,
-            ShadowOpacity = .56f, ShadowBlur = 1.5f };
+        MissionLighting.Glow(camera.Environment);
+        var sun = MissionLighting.Sun("DeckSun",1100);
+        sun.RotationDegrees = new(-44,-55,0);
+        sun.LightColor = new("ffdfbd");
+        sun.LightEnergy = 1.04f;
+        sun.ShadowOpacity = .86f;
         _scene.AddChild(sun);
         _scene.AddChild(new DirectionalLight3D { Name = "PlanetBounce", RotationDegrees = new(-14,139,0),
             LightColor = new("ff9762"), LightEnergy = .82f, LightSpecular = .4f });
@@ -93,15 +101,9 @@ public partial class ShipDeck : Node2D
         Box(320,-36,-30,640,3,12,"567390");
         Box(320,-235,-73,650,133,14,"172237");
         Box(320,-291,-8,650,26,104,"34455b");
-        var rail = new Node3D { Position = new(320,-164,1) };
+        var rail = new Node3D { Position = new(line.Position.X,-line.Position.Y,PlaceholderModels.RailDepth) };
         _scene.AddChild(rail);
-        _models.RailCap(rail,494);
-        Box(320,-169,0,494,4,7,"445b72");
-        for (int x=80;x<=560;x+=48)
-        {
-            Box(x,-170,4,9,7,5,"19243b");
-            Box(x,-170,7,4,2,2,"ffa440");
-        }
+        _models.BuildGrindSurface(rail,line);
         using var frames = new ArmorDetails();
         for (int x = 10; x <= 630; x += 124)
         {
@@ -178,7 +180,7 @@ public partial class ShipDeck : Node2D
         _shafts[i] = (ShaderMaterial)shaft.MaterialOverride;
         var lamp = _bayLights[i] = new OmniLight3D { Name = $"BayLight{i}",
             Position = new(x,-218,17), LightColor = new(tint),
-            OmniRange = 117, LightEnergy = 3, OmniAttenuation = .28f, LightSpecular = .38f };
+            OmniRange = 117, LightEnergy = 3, OmniAttenuation = .23f, LightSpecular = .46f };
         _scene.AddChild(lamp);
         for (int s=-1;s<=1;s+=2)
         {
@@ -233,8 +235,11 @@ public partial class ShipDeck : Node2D
         AnimateEquipment((float)delta);
         _tug.Position = new(Mathf.PosMod(112+_equipmentTime*13,728)-44,
             -137+6*Mathf.Sin(_equipmentTime*.45f),-129);
-        _models.UpdateHighlights(_state.Settings.ReducedFlash ? 0 : _equipmentTime);
-        _rider.Update(_player,_time);
+        _models.UpdateHighlights(_state.Settings.ReducedFlash || _state.Settings.ReducedMotion ? 0 : _equipmentTime);
+        _rider.Update(_player,_time,_feedback);
+        _combatLights.Rider = _rider.Position;
+        _feedback.UpdateEffects(_combatLights);
+        _combatLights.Present(_state.Settings.ReducedFlash);
         if (_showBalance || _player.IsGrinding) QueueRedraw();
         _showBalance = _player.IsGrinding;
         int i = Mathf.Clamp(Mathf.RoundToInt((_player.Position.X-X(0))/124),0,4);

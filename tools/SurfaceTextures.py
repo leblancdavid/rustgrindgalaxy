@@ -33,9 +33,9 @@ def fbm(nx, ny=None, x=X, y=Y, layers=5):
     return sum(noise(nx << k, (ny or nx) << k, x, y) * .54**k for k in range(layers))
 
 
-def cells(n, m, x=X, y=Y):
+def cells(n, m, x=X, y=Y, source=rng):
     """Distance to each cell's seed and its fracture boundary, plus a mineral id."""
-    px, py, mineral = rng.uniform(.12, .88, (3, m, n))
+    px, py, mineral = source.uniform(.12, .88, (3, m, n))
     u, v = x*n, y*m
     i, j = np.floor(u).astype(int), np.floor(v).astype(int)
     d1 = d2 = np.full_like(x, 99.)
@@ -175,9 +175,140 @@ def bake():
     glint = ramp(.043, .001, edge)
     add(paint("301d67", "e9d9ff", .09+.59*mineral+.21*radius+.38*glint+.06*dirt),
         mineral*.45-radius*.42-.12*glint, .23+.16*mineral, 1.6)
-    assert len(colors) == len(relief) == 16
+    # Overlapping scalloped scales. Select the lower lip of two offset rows;
+    # the highlight follows the arc, leaving a recessed seam underneath.
+    sx, sy = X*6+.03*patina, Y*4+.034*dirt
+    scallop = np.minimum(border(sy-.83*border(sx)**2),
+                         border(sy+.5-.83*border(sx+.5)**2))
+    hollow = ramp(.058, .009, scallop)
+    lacquer = ramp(.076, .016, np.abs(scallop-.087))
+    scale = paint("182334", "d6efec", .49+.12*dirt+.058*grain+.24*lacquer-.39*hollow)
+    add(glaze(scale, "d1a877", ramp(.45, .92, patina)*lacquer),
+        .21*lacquer-.38*hollow+.061*fleck, .36+.21*hollow-.15*lacquer+.08*patina, 1.28)
+
+    # Canvas webbing with alternating threads and two lines of topstitching.
+    yarn = wave(19*X-17*Y)*wave(19*Y+17*X)
+    piping = ramp(.059, .024, border(2*Y))
+    thread = ramp(.026, .009, np.abs(border(2*Y)-.092))*ramp(.46, .21, border(13*X))
+    fabric = paint("233043", "cebab1", .49+.19*yarn+.12*grain+.08*patina-.29*piping)
+    add(glaze(fabric, "e7d7ba", thread), .095*yarn-.17*piping+.21*thread+.06*grain,
+        .81+.069*grain-.17*thread, 1.16)
+
+    # Stamped armor panels. Offset the seam so small helmet faces keep a
+    # clear central field, with the bare metal concentrated around fasteners.
+    u, v = X+.19, Y+.16
+    joint = np.minimum(border(u), border(v+.19*ramp(.16, .35, border(u))))
+    bevel = ramp(.021, .002, np.abs(joint-.032))
+    hole = np.hypot(border(u)-.068, border(v)-.073)
+    bolt = ramp(.027, .013, hole)
+    cut = np.maximum(ramp(.021, .002, joint), ramp(.042, .027, hole)-.75*bolt)
+    chip = ramp(.43, .78, .42*patina+.29*fleck+.31*grain+.22*bevel)
+    coat = paint("1a1d2d", "ebd6c2", .59+.072*dirt+.046*grain+.093*brush+.23*bevel-.5*cut)
+    add(glaze(coat, "98a2af", chip+bolt+.47*score),
+        .11*bevel-.39*cut-.17*chip-.15*score+.039*brush, .43+.14*dirt-.22*chip-.14*bolt, 1.3)
+
+    # Incised stone with tarnished metal diamond inlay.
+    u, v = border(2*X+.5), border(2*Y+.5)
+    channel = np.minimum(np.abs(u+v-.37), np.abs(np.maximum(u,v)-.46))
+    channel = np.minimum(channel, np.abs(np.maximum(u,v)-.13))
+    groove = ramp(.052, .022, channel)
+    metal = ramp(.026, .008, channel)*(1-ramp(.54, .95, dirt+.4*grain))
+    tablet = paint("212132", "c8c1ac", .66+.11*dirt+.08*fleck-.41*groove-.18*pits)
+    add(glaze(tablet, "f2bb58", metal), .08*fleck-.31*groove+.24*metal-.17*pits,
+        .77+.095*patina-.53*metal, 1.46)
+
+    # A canopy of overlapping sprays. Draw leaves across both boundaries
+    # in toroidal coordinates so even the painted rims wrap at the edges.
+    # Keep this generator separate from the existing sheets and sky.
+    garden = np.random.default_rng(2014)
+    canopy = .26+.11*dirt
+    for i in range(104):
+        x, y = garden.random(2)
+        a = garden.uniform(-1.2, 1.2)
+        c, s = np.cos(a), np.sin(a)
+        dx, dy = (X-x+.5) % 1-.5, (Y-y+.5) % 1-.5
+        width = garden.uniform(.037, .083)
+        u, v = (dx*c-dy*s)/width, (dy*c+dx*s)/(width*1.74)
+        u += .16*v*v
+        d = np.abs(u)+v*v+.065*fleck
+        vein = ramp(.125, .02, np.abs(u))*ramp(.9, .31, np.abs(v))
+        rim = ramp(.71, .91, d)*ramp(1., .9, d)*ramp(.6, -.42, v)
+        face = garden.uniform(.4, .68)-.15*v-.095*u+.16*vein+.24*rim
+        canopy += (face-canopy)*ramp(1.04, .94, d)
+    add(paint("102736", "e1ed9a", canopy+.048*grain), canopy*.66+.037*grain,
+        .81-.28*canopy+.06*dirt, 1.17)
+
+    # Lichen rosettes with pale scalloped margins in spreading patches.
+    radius, edge, mineral = cells(13, 13, wx+.021*patina, wy+.016*fleck, source=garden)
+    growth = radius-.16*dirt-.058*grain+.11*mineral
+    mat = ramp(.49, .35, growth)
+    rim = ramp(.072, .016, np.abs(growth-.39))*ramp(.03, .18, edge)
+    lichen = paint("152634", "95af50", .22+.56*mat+.16*mineral+.08*grain)
+    add(glaze(lichen, "f6d780", rim*.81), .27*mat+.16*rim-.12*radius+.05*grain,
+        .87-.16*rim+.05*fleck, 1.35)
+
+    # Exposed heartwood. The grain splits around two knots and rejoins
+    # on the other side. X follows a timber's length.
+    flow = Y+.018*dirt+.031*wave(X)
+    eye = 0.
+    for x, y in ((.23, .72), (.71, .23)):
+        dy = (Y-y+.5) % 1-.5
+        d = np.hypot(1.28*border(X-x), dy)
+        flow += .133*ramp(.31, .08, d)*np.tanh(13*dy)
+        eye += ramp(.095, .031, d)+.54*ramp(.012, .003, np.abs(d-.108))
+    lines = .27*wave(5*flow)+.19*wave(11*flow)+.12*wave(23*flow+.15*patina)
+    grain_cut = ramp(.13, .02, border(11*flow+.21*patina))
+    timber = paint("451c25", "ffdf90", .64+lines*.68-.22*grain_cut-.52*eye+.08*brush)
+    add(timber, .4*lines-.16*grain_cut-.28*eye+.055*brush, .71+.18*grain_cut+.05*grain, 1.4)
+
+    # Opposing bundles of fibres twist over and under at each crossing.
+    u, v = 3*X+2*Y, 3*X-2*Y
+    pick = (np.floor(u)+np.floor(v)) % 2 == 0
+    cable = np.where(pick, u, v)
+    ridge = ramp(0., .39, border(cable))
+    fiber = wave(7*cable+.24*patina)
+    add(paint("2e2732", "f5dfab", .31+.42*ridge+.11*fiber+.07*dirt+.04*grain),
+        .43*ridge+.063*fiber+.03*grain, .86-.18*ridge+.05*dirt, 1.45)
+
+    # Creature finishes. Separate seeds keep changes here out of the sky map.
+    shells = np.random.default_rng(427)
+    # Lacquered wing cases, pierced with rows of pinprick pits.
+    arc = X+.072*wave(Y)+.009*dirt
+    seam = ramp(.041, .009, border(2*arc))
+    stripe = ramp(.022, .006, border(2*arc-.073))
+    rib = wave(11*arc)
+    pit = ramp(.23, .11, np.hypot(border(11*arc+.5)*1.42, border(8*Y+.12*rib)))
+    case = paint("262043", "cad8cc", .59+.065*rib+.046*grain-.51*seam-.38*pit)
+    add(glaze(case, "d8deb7", stripe*.78), .055*rib-.23*seam-.18*pit+.08*stripe,
+        .22+.28*seam+.11*pit+.05*brush, 1.12)
+
+    # Long cells between the forked veins in translucent wings and petals.
+    radius, edge, tone = cells(6, 3, X+.11*wave(Y)+.014*dirt, Y+.04*wave(2*X), source=shells)
+    vein = ramp(.117, .019, edge)
+    glint = ramp(.025, .003, np.abs(edge-.128))
+    film = paint("30213f", "ffe7cb", .4+.39*tone-.27*vein+.14*glint+.055*grain)
+    add(film, .17*vein-.18*radius+.032*grain, .46-.16*glint+.06*patina, 1.32)
+
+    # A mix of small, raised speckles and large, cream-ringed spots.
+    radius, _, size = cells(5, 5, X+.01*dirt, Y+.016*patina, source=shells)
+    d = radius-.29*size-.044*fleck
+    spot = ramp(.039, -.017, d)
+    rim = ramp(.035, .003, np.abs(d+.008))
+    cap = paint("352136", "eca891", .46+.16*dirt+.054*grain-.19*ramp(.14, .05, d))
+    add(glaze(cap, "fff6bd", .72*spot+.33*rim), .18*spot+.06*rim+.04*grain,
+        .69-.35*spot+.04*fleck, 1.35)
+
+    # Opalescent layers follow the flow lines in the reef machines.
+    flow = Y+.061*wave(2*X-Y)+.023*dirt
+    band = wave(4*flow)
+    pearl = ramp(.109, .013, border(4*flow+.029*fleck))
+    shell = paint("4c4366", "8cbebf", .49+.27*band+.11*wave(10*flow)+.072*grain)
+    add(glaze(shell, "fce3bb", pearl*.84), .09*band+.12*pearl+.023*grain,
+        .29+.085*band-.073*pearl, 1.34)
+
+    assert len(colors) == len(relief) == 28
     for name, tiles in (("Surfaces", colors), ("Relief", relief)):
-        sheet = np.vstack([np.hstack(tiles[i:i+4]) for i in range(0, 16, 4)])
+        sheet = np.vstack([np.hstack(tiles[i:i+4]) for i in range(0, len(tiles), 4)])
         Image.fromarray(sheet).save(OUTPUT / f"{name}.png", optimize=True)
 
 

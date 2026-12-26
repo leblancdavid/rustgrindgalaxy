@@ -73,8 +73,8 @@ public sealed partial class PlaceholderModels
                 }
             }
         }
-        supports.Attach(view,_armor,"CatwalkColumns");
-        framing.Attach(view,_box,"BayFrames");
+        supports.Attach(view,_armor,"CatwalkColumns",castShadow:true);
+        framing.Attach(view,_box,"BayFrames",castShadow:true);
         var layer = rock ? RockFinish(tile.Zone) : GroundFinish(tile.Zone);
         relief.Attach(view,rock ? "RockBed" : "FoundationRelief",Finish(layer));
     }
@@ -146,7 +146,7 @@ public sealed partial class PlaceholderModels
                 }
             }
         }
-        var joints = hardware.Attach(view,_box,"DeckHardware");
+        var joints = hardware.Attach(view,_box,"DeckHardware",castShadow:true);
         if (joints != null) joints.Layers |= TrackLayer;
         rim.Attach(view,"PlatformLip",Finish(FinishMap.Grate),1 | TrackLayer);
     }

@@ -24,13 +24,17 @@ func check_landscape(tiles):
 	assert(boulders[0].multimesh.mesh is ArrayMesh)
 	for group in boulders:
 		assert(group.multimesh.mesh == boulders[0].multimesh.mesh)
-		assert(group.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-	for name in ["CactusStems","EvergreenSprigs","SpongeTubes"]:
+		assert(group.cast_shadow == group.get_parent().cast_shadow)
+	for name in ["CatwalkColumns","DeckHardware","DeckDressing","CrystalTips","BloomPetals"]:
+		assert(current_scene.find_child(name,true,false).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+	for name in ["Grove","Fringe","DistantScenery"]:
+		assert(current_scene.find_child(name,true,false).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	for name in ["CactusStems","EvergreenSprigs","SpongeTubes","Branches","MushroomCaps","Vessels","KelpBlades"]:
 		var batches = current_scene.find_children(name,"MultiMeshInstance3D",true,false)
 		assert(batches.size() > 1 and batches[0].multimesh.mesh is ArrayMesh, "Missing shared mesh: " + name)
 		for group in batches:
 			assert(group.multimesh.mesh == batches[0].multimesh.mesh)
-			if name == "EvergreenSprigs": assert(group.multimesh.use_custom_data)
+			if name in ["EvergreenSprigs","KelpBlades"]: assert(group.multimesh.use_custom_data)
 	if DisplayServer.get_name() == "headless": return
 	var finishes = {}
 	for i in columns.multimesh.instance_count:
@@ -46,36 +50,45 @@ func check_landscape(tiles):
 			sizes[roundi(pose.basis.x.length())] = true
 			angles[roundi(pose.basis.x.normalized().z*10)] = true
 	assert(sizes.size() >= 12 and angles.size() >= 10)
+	var surfaces = {"Crowns":20,"Boulders":21,"BloomPetals":25,"MushroomCaps":26,"SpongeTubes":27}
+	for name in surfaces:
+		var layer = surfaces[name]
+		var seen = false
+		for node in current_scene.find_children(name,"MultiMeshInstance3D",true,false):
+			for i in node.multimesh.instance_count:
+				if roundi(node.multimesh.get_instance_color(i).a*255) == layer:
+					seen = true
+					break
+			if seen: break
+		assert(seen, "Missing foliage finish on " + name)
 	check_parallax(root.get_camera_3d())
 
 func check_parallax(camera):
 	var view = camera.get_parent()
-	# Even a broad, rotated crown must clear the layer in front throughout
-	# the ride. Only horizontal and vertical offsets change with the camera.
-	var back = -190.0
-	for name in ["NearRidge","MiddleDistance","HighCrossings","FarSkyline"]:
-		var layer = view.get_node(name)
-		var near_z = -INF
-		var far_z = INF
-		for part in layer.find_children("*","GeometryInstance3D",true,false):
-			var bounds = part.global_transform*part.get_aabb()
-			far_z = minf(far_z,bounds.position.z)
-			near_z = maxf(near_z,bounds.end.z)
-		assert(far_z < near_z and near_z < back, "Overlapping scenery: %s %s vs %s" % [layer.name,near_z,back])
-		back = far_z
-	var horizon = view.get_node("Horizon")
-	assert(horizon.position.z < back)
-	var sky_bounds = camera.global_transform.affine_inverse()*horizon.global_transform*horizon.get_aabb()
-	assert(-sky_bounds.position.z < camera.far)
+	check_layer_depth(view)
 	# The widest arena view is 448 px tall. Both corners must still see sky.
 	var half_view = Vector3(224.0*root.size.x/root.size.y,224,0)
-	assert(sky_bounds.position.x < -half_view.x and sky_bounds.end.x > half_view.x)
-	assert(sky_bounds.position.y < -half_view.y and sky_bounds.end.y > half_view.y)
+	for name in ["CloudBank","Horizon"]:
+		var layer = view.get_node(name)
+		var sky_bounds = camera.global_transform.affine_inverse()*layer.global_transform*layer.get_aabb()
+		assert(-sky_bounds.position.z < camera.far)
+		assert(sky_bounds.position.x < -half_view.x and sky_bounds.end.x > half_view.x)
+		assert(sky_bounds.position.y < -half_view.y and sky_bounds.end.y > half_view.y)
 	# On a fast fall the foreground can be 20 px above rider center. Allow
 	# for the width of a spinning board and the pitch of the riding camera.
 	var fringe = view.get_node("ForegroundFringe")
+	var front = 0.0
+	for part in view.find_children("*","MultiMeshInstance3D",true,false):
+		# The fixed decoration is attached directly to the view, with
+		# child batches for rocks, leaves and other specialized shapes.
+		var parent = part.get_parent()
+		if parent == view or (parent is MultiMeshInstance3D and parent.get_parent() == view):
+			front = maxf(front,(part.global_transform*part.get_aabb()).end.z)
+	var weather = view.get_node("ForegroundWeather").position.z
 	var highest = -INF
 	for part in fringe.find_children("*","MultiMeshInstance3D",true,false):
+		var world = part.global_transform*part.get_aabb()
+		assert(world.position.z > front and world.end.z < weather, "Fringe crosses a fixed prop or weather layer: %s" % part.name)
 		var batch = part.multimesh
 		var bounds = batch.mesh.get_aabb()
 		var layer = fringe.global_transform.affine_inverse()*part.global_transform
@@ -84,6 +97,66 @@ func check_parallax(camera):
 			for k in 8:
 				highest = maxf(highest,camera.basis.y.dot(pose*bounds.get_endpoint(k)))
 	assert(is_finite(highest) and highest < -60, "Foreground intrudes into the riding lane: %s" % highest)
+
+func check_camera_travel(tile, rider, options):
+	# Stop the controller on a flat stretch. Keep the real camera, its
+	# smoothing and the scenery running through a pan, rise and reversal.
+	# Remove combatants from this last comparison so attacks can't obscure
+	# the fixed landmarks used to line up the first and last frames.
+	call_group("mobs","queue_free")
+	call_group("hostile_bullets","queue_free")
+	await process_frame
+	var camera = root.get_camera_3d()
+	var view = camera.get_parent()
+	var speeds = {"ForegroundFringe":1.16,"NearRidge":.79,"MiddleDistance":.56,
+		"HighCrossings":.38,"FarSkyline":.22,"Orbit":.047}
+	# The controller origin is at the feet. Keep the helmet clear of the
+	# overhead rail while the disabled controller is on the lower deck.
+	var origin = tile.position+Vector2(480,tile.LeftGroundY)
+	var bank = view.get_node("CloudBank").material_override
+	var horizon = view.get_node("Horizon").material_override
+	rider.process_mode = Node.PROCESS_MODE_DISABLED
+	rider.velocity = Vector2.ZERO
+	var full_rise = 0.0
+	for reduced in [false,true]:
+		options.SetVisualOptions(reduced)
+		var baseline = {}
+		var start
+		var wind
+		var traffic = view.get_node("LocalTraffic").get_child(1)
+		var group_x
+		for step in 4:
+			rider.position = origin+[Vector2.ZERO,Vector2(155,0),Vector2(155,-100),Vector2.ZERO][step]
+			await frames(43)
+			var inv = camera.global_transform.affine_inverse()
+			if step == 0:
+				start = camera.position
+				wind = bank.get_shader_parameter("wind")
+				group_x = traffic.position.x
+			var pan = bank.get_shader_parameter("pan")
+			assert(pan == horizon.get_shader_parameter("pan"))
+			assert(abs(pan.x*400-camera.position.x) < .01)
+			assert(view.get_node("ForegroundFringe").visible != reduced)
+			var dx = camera.position.x-start.x
+			assert(abs(dx-(155 if step in [1,2] else 0)) < 1)
+			if reduced:
+				assert(wind == bank.get_shader_parameter("wind"))
+				assert(abs(wrapf(traffic.position.x-group_x+.67*dx,-685,685)) < .01)
+			for label in speeds:
+				var p = inv*view.get_node(label).global_position
+				if step == 0: baseline[label] = p
+				var change = baseline[label]-p
+				assert(abs(change.x-dx*speeds[label]) < .01, label)
+				if step != 2:
+					assert(abs(change.y) < 1, label)
+				elif label != "ForegroundFringe":
+					var rise = change.y/speeds[label]
+					if label == "NearRidge" and not reduced:
+						full_rise = rise
+						assert(full_rise > 30 and full_rise < 95)
+					assert(abs(rise-full_rise*(.34 if reduced else 1)) < .04, label)
+			if not reduced: await capture("parallax-%d" % step)
+	options.SetVisualOptions(false)
 
 func check_cave_roof(landmark, camera):
 	# The primary crystals start at the center of their broad end. Test
@@ -132,6 +205,30 @@ func capture_detail(tile, zone):
 	current_scene.get_node("Hud").hide()
 	paused = true
 	await capture(("grove-%02d" if grove else "pier-%02d") % zone)
+	if not grove:
+		# Look over the same pier at the working district behind it.
+		var views = {0:Vector2(254,-12),1:Vector2(634,-22),8:Vector2(1468,18),9:Vector2(1067,-29)}
+		var point = views[zone]
+		var ridge = camera.get_parent().get_node("NearRidge")
+		lens.size = 211
+		lens.near = 560
+		lens.position = ridge.position+Vector3((tile.position.x+point.x)*.79,point.y,0)+lens.basis.z*568
+		await capture("works-%02d" % zone)
+	if zone == 6:
+		# The taller kelp on the next shelf is hidden by the deck at ride height.
+		var ridge = camera.get_parent().get_node("NearRidge")
+		var leaves = ridge.get_children().filter(func(n): return n is MultiMeshInstance3D and n.multimesh.use_custom_data)
+		var foliage = leaves[0].material_override
+		var breeze = foliage.get_shader_parameter("breeze")
+		assert(breeze.y > 0)
+		lens.size = 96
+		lens.position = ridge.position+Vector3(tile.position.x*.79+268,-37,0)+lens.basis.z*568
+		foliage.set_shader_parameter("breeze",Vector2.ZERO)
+		await capture("kelp-still")
+		# Sample a fixed moment of the wave, away from its zero crossing.
+		foliage.set_shader_parameter("breeze",Vector2(3.6,breeze.y))
+		await capture("kelp-current")
+		foliage.set_shader_parameter("breeze",breeze)
 	paused = false
 	current_scene.get_node("Hud").show()
 	camera.current = true
@@ -140,6 +237,19 @@ func capture_detail(tile, zone):
 func check_traffic(traffic, zone, options):
 	var camera = root.get_camera_3d()
 	var groups = traffic.get_children()
+	if DisplayServer.get_name() != "headless":
+		# The three groups can cross at the same X. Check every part of a
+		# convoy, including its engines and the last fish's moving tail.
+		var back = INF
+		for lane in groups:
+			var far_z = INF
+			var near_z = -INF
+			for part in lane.find_children("*","GeometryInstance3D",true,false):
+				var bounds = part.global_transform*part.get_aabb()
+				far_z = minf(far_z,bounds.position.z)
+				near_z = maxf(near_z,bounds.end.z)
+			assert(far_z < near_z and near_z < back, "Intersecting traffic lanes in zone %d" % zone)
+			back = far_z
 	groups.sort_custom(func(a,b): return abs(a.position.x) < abs(b.position.x))
 	var group = groups[0]
 	var count = group.get_child_count()
@@ -149,29 +259,37 @@ func check_traffic(traffic, zone, options):
 		var joint = actor.get_child(0)
 		assert(joint.mesh is ArrayMesh and joint.mesh == group.get_child(0).get_child(0).mesh)
 		assert(joint.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-		if zone in [2,6]:
-			options.SetVisualOptions(true)
-			await frames(3)
-			var pose = joint.transform
-			await frames(4)
-			assert(joint.transform == pose)
-			options.SetVisualOptions(false)
-			await frames(4)
-			assert(joint.transform != pose)
+		assert(not is_equal_approx(actor.basis.x.length(),group.get_child(0).basis.x.length()))
+		options.SetVisualOptions(true)
+		await frames(3)
+		var pose = joint.transform
+		var body = actor.transform
+		await frames(4)
+		assert(joint.transform == pose and actor.transform == body)
+		options.SetVisualOptions(false)
+		await frames(4)
+		# A bird can hold its wings level during the glide between flaps.
+		if zone == 2 and joint.transform == pose: await frames(78)
+		assert(joint.transform != pose and actor.transform != body)
 	if DisplayServer.get_name() == "headless": return
 	# Frame the actual group behind the track, retaining the more distant scenery.
 	paused = true
 	var lens = Camera3D.new()
 	lens.projection = Camera3D.PROJECTION_ORTHOGONAL
-	lens.size = 49 if count == 1 else 37
-	lens.near = 490
+	lens.size = 49 if count == 1 else (82 if count == 9 else 66)
+	lens.rotation = camera.rotation
+	lens.near = 486
 	current_scene.add_child(lens)
-	lens.position = actor.global_position + Vector3.BACK*500
-	if count > 1: lens.position.y = group.global_position.y
+	var center = actor.global_position
+	if count > 1: center.y = group.global_position.y
+	lens.position = center + lens.basis.z*500
 	lens.current = true
 	var layers = current_scene.find_children("*","CanvasLayer",true,false).filter(func(n): return n.visible)
 	for layer in layers: layer.visible = false
+	# A second flock can cross the frame while we photograph the first.
+	for other in groups: other.visible = other == group
 	await capture("traffic-%02d" % zone)
+	for other in groups: other.visible = true
 	for layer in layers: layer.visible = true
 	camera.current = true
 	lens.queue_free()
@@ -191,11 +309,12 @@ func check_machine(kind, options):
 	var angle = machine.rotation.z
 	var lens = Camera3D.new()
 	lens.projection = Camera3D.PROJECTION_ORTHOGONAL
+	lens.rotation = camera.rotation
 	lens.size = scale.x*124
-	lens.near = 484
+	lens.near = 460
 	var offset = Vector3(-26,-29,0) if kind == "Hoist" else Vector3(0,-14,0)
 	ridge.add_child(lens)
-	lens.position = pivot + offset*scale.x + Vector3.BACK*500
+	lens.position = pivot + offset*scale.x + lens.basis.z*500
 	lens.current = true
 	var layers = current_scene.find_children("*","CanvasLayer",true,false).filter(func(n): return n.visible)
 	for layer in layers: layer.visible = false
@@ -229,9 +348,11 @@ func check_machine(kind, options):
 func run():
 	var fixtures = load("res://tools/RouteFixtures.cs").new()
 	root.add_child(fixtures)
+	assert(fixtures.CheckScenery())
 	assert(fixtures.PrepareGallery(root.get_node("GameState")))
 	change_scene_to_file("res://scenes/world/World.tscn")
 	await scene_changed
+	current_scene.get_node("Hud/ModuleBar").mouse_filter = Control.MOUSE_FILTER_IGNORE
 	await frames(8)
 	var rider = current_scene.get_node("Player")
 	rider.GodMode = true
@@ -260,7 +381,7 @@ func run():
 	assert(deck_material.get_shader_parameter("finish_layer") == 3.0)
 	for uniform in ["pigments","relief_map"]:
 		var library = deck_material.get_shader_parameter(uniform)
-		assert(library is Texture2DArray and library.get_layers() == 16)
+		assert(library is Texture2DArray and library.get_layers() == 28)
 		assert(library.get_width() == 256 and library.get_height() == 256 and library.has_mipmaps())
 		assert(library.get_format() == Image.FORMAT_RGBA8)
 	var sun_angle = sun.rotation
@@ -346,7 +467,9 @@ func run():
 			if offset == 0 and zone in shuttles:
 				var craft = traffic.get_child(0).get_child(0)
 				assert(craft.name == shuttles[zone])
-				assert(craft.get_node("Fuselage").multimesh.instance_count >= 4)
+				assert(craft.get_child_count() == 2)
+				assert(craft.get_node("Fuselage").multimesh.instance_count >= 20)
+				assert(craft.get_node("VistaLights").multimesh.instance_count >= 4)
 				assert(craft.get_node("VistaLights").material_override == vista.material_override)
 				assert(vista.material_override.get_shader_parameter("power") > 0)
 				if DisplayServer.get_name() != "headless":
@@ -376,17 +499,6 @@ func run():
 				await check_machine(moving[zone],options)
 			if offset == 0 and zone in [0,1,2,6,7,9]:
 				await check_traffic(traffic,zone,options)
-			if zone == 6 and offset == 0 and DisplayServer.get_name() != "headless":
-				var ridge = current_scene.find_child("NearRidge",true,false)
-				var leaves = ridge.get_children().filter(func(n): return n is MultiMeshInstance3D and n.multimesh.use_custom_data)
-				var foliage = leaves[0].material_override
-				var breeze = foliage.get_shader_parameter("breeze")
-				paused = true
-				foliage.set_shader_parameter("breeze",Vector2.ZERO)
-				await capture("kelp-still")
-				foliage.set_shader_parameter("breeze",breeze)
-				await capture("kelp-current")
-				paused = false
 	assert(energies[4] > energies[7]) # Desert versus caves on the same planet.
 	if DisplayServer.get_name() != "headless":
 		var framing = {
@@ -428,5 +540,6 @@ func run():
 		await frames(12)
 		assert(rider.is_on_floor())
 		await capture("rock-entry" if index == 8 else "rock-join")
+	await check_camera_travel(tiles[12],rider,options)
 	fixtures.queue_free()
 	await finish("ENVIRONMENT SMOKE PASSED")

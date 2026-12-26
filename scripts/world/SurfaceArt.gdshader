@@ -1,5 +1,7 @@
 shader_type spatial;
 #include "res://scripts/world/SurfaceMaps.gdshaderinc"
+#include "res://scripts/world/ValueNoise.gdshaderinc"
+#include "res://scripts/world/Sunlight.gdshaderinc"
 uniform sampler2D detail : filter_linear, repeat_enable;
 uniform sampler2D alternate : filter_linear, repeat_enable;
 uniform bool metal;
@@ -10,8 +12,8 @@ uniform bool sandstone;
 uniform float rain = 0.;
 uniform float clock;
 uniform int source_count;
-uniform vec4 sources[8];
-uniform vec4 radiance[8];
+uniform vec4 sources[14];
+uniform vec4 radiance[14];
 uniform vec4 board; // center XY, projected half-width, emitted power
 varying vec3 pos;
 varying vec3 plane;
@@ -47,6 +49,21 @@ void fragment() {
     ROUGHNESS = metal ? .78-value*.39 : (frozen ? .32 : .9);
     METALLIC = metal ? .18 : 0.;
     vec3 pigment = surface_finish(material_uv,finish_layer,deck ? .77 : 1.,VERTEX,ALBEDO,NORMAL,ROUGHNESS);
+    if (sunlight.z > .001) {
+        float gap = light_gap(pos.xy);
+        float amount = (.39+.61*exposure)*sunlight.z;
+        ALBEDO *= mix(vec3(1.),mix(vec3(.68,.74,.87),vec3(1.54,1.36,1.14),gap),amount);
+        ROUGHNESS = max(.16,ROUGHNESS-gap*.13*amount);
+    }
+    if (sunlight.w > .001) {
+        // Uneven, intersecting arcs of refracted light on shallow shelves.
+        vec2 q = vec2(pos.x+.33*pos.y,pos.z-.48*pos.y)/28.;
+        q += sunlight.y*vec2(.21,.09);
+        float a = noise_at(q);
+        float b = noise_at(q.yx*1.42+vec2(4.,1.7)*a);
+        float focus = 1.-smoothstep(.013,.096,abs(a-b));
+        ALBEDO *= 1.+vec3(.35,1.1,1.3)*sunlight.w*focus*(.49+.51*exposure);
+    }
     if (!metal) {
         // Broken strata wrap from the cliff onto the shoulder of natural trails.
         float seam = pos.y + 6.*sin(pos.x*.035) + value*9. + pos.z*.16;

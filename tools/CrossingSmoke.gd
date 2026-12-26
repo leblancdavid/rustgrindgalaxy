@@ -1,5 +1,86 @@
 extends "res://tools/RouteSmoke.gd"
 
+func check_edges():
+	var view = root.get_camera_3d().get_parent()
+	var edges = {}
+	for edge in view.find_children("GrindEdge","MeshInstance3D",true,false):
+		var p = edge.get_parent().position
+		edges[Vector2(p.x,-p.y)] = edge
+	var joints = 0
+	for rail in get_nodes_in_group("grind_rails"):
+		var edge = edges[rail.global_position]
+		check_profile_clearance(edge.get_parent())
+		assert(is_equal_approx(edge.scale.x,rail.Width))
+		assert(is_zero_approx(edge.position.y+edge.scale.y*.5))
+		var section = edge.get_instance_shader_parameter("section")
+		assert((section.z == 1) == (rail.PrevRail == null))
+		assert((section.w == 1) == (rail.NextRail == null))
+		assert(edge.get_instance_shader_parameter("worn") == rail.IsWorn)
+		if rail.NextRail == null: continue
+		var next = edges[rail.NextRail.global_position]
+		var other = next.get_instance_shader_parameter("section")
+		assert(abs(section.x+rail.Width-other.x)<.01 and section.y==other.y)
+		# The lower corners move inward on the steep side of a bend. Both
+		# must still meet after applying the cut from RailCap.gdshader.
+		var a = edge.get_instance_shader_parameter("miter").y
+		var b = next.get_instance_shader_parameter("miter").x
+		var right = edge.get_parent().transform * Vector3(rail.Width*.5-a*edge.scale.y,-edge.scale.y,0)
+		var left = next.get_parent().transform * Vector3(-next.scale.x*.5-b*next.scale.y,-next.scale.y,0)
+		assert(right.distance_to(left) < .025, "Open rail joint: %s -> %s" % [right,left])
+		if abs(a)>.01: joints += 1
+	assert(joints > 10)
+
+func check_profile_clearance(profile):
+	# Test in the beam's local frame: the rider grinds at y = 0. Only
+	# inspect vertices if a tilted part's bounding box reaches that plane.
+	var inverse = profile.global_transform.affine_inverse()
+	for node in profile.find_children("*","GeometryInstance3D",true,false):
+		if node.name == "GrindEdge": continue
+		var local = inverse*node.global_transform
+		var batch = node.multimesh if node is MultiMeshInstance3D else null
+		var mesh = batch.mesh if batch else node.mesh
+		var bounds = mesh.get_aabb()
+		for i in (batch.instance_count if batch else 1):
+			var pose = local*batch.get_instance_transform(i) if batch else local
+			if (pose*bounds).end.y < 0: continue
+			for v in mesh.get_faces():
+				assert((pose*v).y < .01, "%s: %s above the grind line by %.2f at %s" % [profile.name,node.name,(pose*v).y,profile.position])
+
+func rail_gallery(fixtures):
+	paused = true
+	var camera = root.get_camera_3d()
+	var gallery = Node3D.new()
+	current_scene.add_child(gallery)
+	gallery.position = Vector3(0,5000,0)
+	for layer in current_scene.find_children("*","CanvasLayer",true,false):
+		layer.visible = false
+	assert(fixtures.RailGallery(gallery) == 16)
+	assert(gallery.find_children("GrindEdge","MeshInstance3D",true,false).size() == 16)
+	var strands = gallery.get_node("Rope/TwistedStrands").multimesh
+	assert(strands.mesh is ArrayMesh and strands.mesh == gallery.get_node("Vine/TwistedStrands").multimesh.mesh)
+	var links = gallery.get_node("Chain/ForgedLinks").multimesh
+	assert(links.mesh is ArrayMesh and links.mesh != strands.mesh and links.instance_count > 1)
+	if DisplayServer.get_name() == "headless":
+		paused = false
+		return # The dummy renderer discards mesh vertices and instance data.
+	for profile in gallery.get_children():
+		check_profile_clearance(profile)
+	# The end rings of the three helices have to match the next repeat.
+	var vertices = strands.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var seam = 0
+	for v in vertices:
+		if not is_equal_approx(v.x,-.5): continue
+		assert(vertices.has(v+Vector3.RIGHT))
+		seam += 1
+	assert(seam >= 18)
+	assert(roundi(strands.get_instance_color(0).a*255) == 23)
+	assert(gallery.get_node("Timber/GrindEdge").get_instance_shader_parameter("section").y == 22)
+	camera.size = 236
+	for page in 2:
+		camera.global_position = gallery.position + camera.global_basis.z*500 + Vector3.DOWN*page*232
+		await capture("surfaces-"+str(page))
+	paused = false
+
 func run():
 	var fixtures = load("res://tools/RouteFixtures.cs").new()
 	root.add_child(fixtures)
@@ -10,6 +91,7 @@ func run():
 	var player = current_scene.get_node("Player")
 	var spawn_x = player.position.x
 	assert(fixtures.CheckDeck(current_scene))
+	if DisplayServer.get_name() != "headless": check_edges()
 	var gaps = fixtures.Gaps(current_scene)
 	var openings = 0
 	var tiles = current_scene.get_node("LevelRoot/TileLevelIndustrial/TileGenerator").get_children()
@@ -100,6 +182,9 @@ func run():
 	for action in ["ui_left","ui_right","grind"]: hold(action,false)
 	var fragments = get_nodes_in_group("rail_fragments")
 	assert(fragments.size() >= worn.size())
+	var view = root.get_camera_3d().get_parent()
+	var chips = view.find_children("BrokenSpan","Node3D",true,false)
+	assert(chips.size() == fragments.size() and chips.all(func(n): return not n.has_node("GrindEdge")))
 	for piece in fragments:
 		assert(piece is RigidBody2D and is_equal_approx(piece.gravity_scale,player.GravityScale))
 		piece.max_contacts_reported = 6
@@ -170,5 +255,6 @@ func run():
 		assert(player.position.x >= deck.position.x+1290 and player.position.y < deck.position.y+400)
 		hold("ui_right",false)
 	print("Grind gallery: caught rails and rode lower decks in 10 biomes")
+	await rail_gallery(fixtures)
 	fixtures.queue_free()
 	await finish("CROSSING SMOKE PASSED")

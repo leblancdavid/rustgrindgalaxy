@@ -15,13 +15,15 @@ public sealed partial class PlaceholderModels
             var zone = route.Segments[i].Zone;
             var region = MissionRoute.Regions[(int)zone];
             var rng = new System.Random(unchecked(_landscapeSeed ^ (i+1)*153791));
-            var origin = new Vector3((i*MissionRoute.Width+rng.Next(390,890))*.56f,
+            var origin = new Vector3((i*MissionRoute.Width+rng.Next(390,890))*MiddleSpeed,
                 rng.Next(-7,23),-143);
             // The broad arch and observatory bases would otherwise poke
             // through the trees on the faster ridge. Preserve screen height.
             if (zone is Biome.Desert or Biome.Mountain) origin += new Vector3(0,-13.4f,-58);
-            // Keep the solar dial and its lamps clear of the lintels behind it.
-            if (zone==Biome.Ruins) origin += MissionView3D.RideBasis.Z*83;
+            // Keep the dial, arrays and house lamps in front of nearby
+            // lintels, dishes and windblown tree crowns.
+            if (zone is Biome.Ruins or Biome.Industrial or Biome.Station or Biome.City or Biome.Jungle or Biome.Hills)
+                origin += MissionView3D.RideBasis.Z*83;
             centers[i] = origin.X;
             float scale = rng.Next(85,114)*.01f;
             int direction = rng.Next(2)==0 ? 1 : -1;
@@ -282,8 +284,8 @@ public sealed partial class PlaceholderModels
                     {
                         // Lift both the rock and its crystals near open sky.
                         // The stone above every socket continues past the camera.
-                        float x = j*28, wave = Mathf.Sin(variation+j*2.4f);
-                        float shift = 265*(1-CaveDepth(route,i,P(x,0,0).X,.56f))/scale;
+                        float x = j*28+rng.Next(-8,9), wave = Mathf.Sin(variation+j*2.4f);
+                        float shift = 265*(1-CaveDepth(route,i,P(x,0,0).X,MiddleSpeed))/scale;
                         float y = rng.Next(10,96)+shift;
                         var socket = P(x,162+19*wave+shift,0);
                         art.Rocks.Part(socket+Vector3.Up*83,new Vector3(83*scale,228,62*scale),
@@ -304,15 +306,18 @@ public sealed partial class PlaceholderModels
                 case Biome.Underwater: // Branching coral fans.
                     art.Rocks.Part(P(0,-217,1),new Vector3(188,286,86)*scale,shade,
                         variation*.12f,finish:FinishMap.Reef,yaw:variation);
-                    for (int j=-3;j<=3;j++)
+                    int arms = rng.Next(5,10);
+                    for (int j=0;j<arms;j++)
                     {
-                        var basePoint = new Vector2(j*12,-126);
-                        var tip = new Vector2(j*45,rng.Next(76,122)-j*j*9);
+                        float spread = j*2f/(arms-1)-1;
+                        var basePoint = new Vector2(spread*36,-126);
+                        var tip = new Vector2(spread*135+rng.Next(-16,17),rng.Next(68,122)-spread*spread*81);
                         Line(basePoint,tip,12,shade);
-                        for (int k=0;k<5;k++)
+                        int forks = rng.Next(3,7);
+                        for (int k=0;k<forks;k++)
                         {
                             float side = (k+j)%2==0 ? 1 : -1;
-                            var a = basePoint.Lerp(tip,.4f+k*.13f);
+                            var a = basePoint.Lerp(tip,.34f+(k+rng.NextSingle())*.63f/forks);
                             var b = a+new Vector2(side*rng.Next(10,30),rng.Next(12,32));
                             Line(a,b,6,stone,6);
                             Block(b.X,b.Y,7,8,edge,-side*.37f,9);

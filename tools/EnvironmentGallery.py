@@ -27,6 +27,63 @@ sheet.save(output, quality=91)
 if "--biomes-only" in sys.argv:
     sys.exit(0)
 
+if (source / "smoke-parallax-3.png").exists():
+    motion = Image.new("RGB", (1612, 990), "#111b2b")
+    draw = ImageDraw.Draw(motion)
+    for i, title in enumerate(["START", "155 PX RIGHT", "100 PX UP", "BACK AT START"]):
+        x, y = i%2*812, i//2*500
+        draw.text((x+8, y+5), title, font=font, fill="#ffc572")
+        with Image.open(source / f"smoke-parallax-{i}.png") as image:
+            motion.paste(image.resize((800, 450), Image.Resampling.LANCZOS), (x, y+40))
+    motion.save(output.with_name("Parallax.jpg"), quality=96)
+
+if all((source / f"smoke-{name}.png").exists()
+       for name in ("surfaces-0", "surfaces-1", "rail-contact", "worn-rail")):
+    # Same physical span, projection and lighting for every surface.
+    profiles = ["Girder", "Pipe", "Cable", "Stone", "Neon", "Wall", "Ledge", "Vine",
+                "Ice shelf", "Rope", "Truss", "Timber", "Geode", "Spine", "Chain", "Induction"]
+    rails = Image.new("RGB", (1804, 8*282+356), "#111b2b")
+    draw = ImageDraw.Draw(rails)
+    for page in range(2):
+        with Image.open(source / f"smoke-surfaces-{page}.png") as image:
+            frame = image.resize((1920, 1080), Image.Resampling.LANCZOS)
+            for i in range(8):
+                col, row = i%2, i//2
+                x, y = col*908, (page*4+row)*282
+                cx = round(960+(col*2-1)*103*1080/236)
+                line = round(540-(104-row*58)*.974*1080/236)
+                draw.text((x+10, y+4), profiles[page*8+i].upper(), font=font, fill="#ffc572")
+                rails.paste(frame.crop((cx-448, line-24, cx+448, line+216)), (x, y+36))
+    for col, (sample, title) in enumerate([("rail-contact", "BOARD CONTACT"), ("worn-rail", "WORN CROSSING")]):
+        x, y = col*908, 8*282
+        draw.text((x+10, y+4), title, font=font, fill="#ffc572")
+        with Image.open(source / f"smoke-{sample}.png") as image:
+            frame = image.resize((1920, 1080), Image.Resampling.LANCZOS)
+            # Show the sparks at the lip up close and the stripes across the full dip.
+            crop = (52, 397, 1117, 769) if col == 0 else (0, 296, 1680, 883)
+            rails.paste(frame.crop(crop).resize((896, 313), Image.Resampling.LANCZOS), (x, y+36))
+    rails.save(output.with_name("GrindSurfaces.jpg"), quality=96)
+
+# CrossingSmoke rides the eight layouts, then repeats two suspended
+# crossings in different biomes. Keep the lower route in the frame.
+lines = [
+    "RUINS  /  WALL RUN", "CITY  /  LEDGE TRANSFER",
+    "STATION  /  SUSPENSION BRIDGE", "DESERT  /  CRUMBLING CROSSING",
+    "MOUNTAIN  /  FROZEN DESCENT", "JUNGLE  /  CANOPY RUN",
+    "CAVES  /  SPLIT PATH", "FOUNDRY  /  COLLAPSED VIADUCT",
+    "REEF  /  CANOPY RUN", "HILLS  /  SUSPENSION BRIDGE",
+]
+if all((source / f"smoke-grind-line-{i}.png").exists() for i in range(len(lines))):
+    riding = Image.new("RGB", (1612, 358*(len(lines)//2)), "#111b2b")
+    draw = ImageDraw.Draw(riding)
+    for i, title in enumerate(lines):
+        x, y = i%2*812, i//2*358
+        draw.text((x+10, y+5), title, font=font, fill="#ffc572")
+        with Image.open(source / f"smoke-grind-line-{i}.png") as image:
+            frame = image.resize((1920, 1080), Image.Resampling.LANCZOS)
+            riding.paste(frame.crop((320, 213, 1920, 833)).resize((800, 310), Image.Resampling.LANCZOS), (x, y+40))
+    riding.save(output.with_name("GrindLines.jpg"), quality=96)
+
 # The same point on the second rolling tile in each planetary starting region.
 trails = ["Hills", "Jungle", "Desert", "Mountain", "Caves", "Underwater", "Ruins", "Industrial", "City"]
 if all((source / f"smoke-{name}.png").exists() for name in trails):
@@ -80,17 +137,25 @@ if all((source / f"smoke-pier-{zone:02}.png").exists() for zone, _ in piers):
             detail.paste(crop.resize((360, 600), Image.Resampling.LANCZOS), (x, 40))
     detail.save(output.with_name("Piers.jpg"), quality=96)
 
-groves = ["JUNGLE  /  PALMS", "HILLS  /  BROADLEAVES", "DESERT  /  SANDSTONE AND CACTI",
-          "MOUNTAIN  /  FIR AND PINE", "REEF  /  TUBE SPONGES", "CAVES  /  CRYSTALS"]
-if all((source / f"smoke-grove-{zone:02}.png").exists() for zone in range(2, 8)):
-    detail = Image.new("RGB", (1612, 1490), "#111b2b")
+def ridge_gallery(filename, prefix, views):
+    if not all((source / f"smoke-{prefix}-{zone:02}.png").exists() for zone, _ in views):
+        return
+    detail = Image.new("RGB", (1612, 500*(len(views)//2)-10), "#111b2b")
     draw = ImageDraw.Draw(detail)
-    for i, title in enumerate(groves):
+    for i, (zone, title) in enumerate(views):
         x, y = i%2*812, i//2*500
         draw.text((x+10, y+4), title, font=font, fill="#ffc572")
-        with Image.open(source / f"smoke-grove-{i+2:02}.png") as image:
+        with Image.open(source / f"smoke-{prefix}-{zone:02}.png") as image:
             detail.paste(image.resize((800, 450), Image.Resampling.LANCZOS), (x, y+40))
-    detail.save(output.with_name("Groves.jpg"), quality=96)
+    detail.save(output.with_name(filename), quality=96)
+
+
+ridge_gallery("Groves.jpg", "grove", [
+    (2, "JUNGLE  /  PALMS"), (3, "HILLS  /  BROADLEAVES"), (4, "DESERT  /  SANDSTONE AND CACTI"),
+    (5, "MOUNTAIN  /  FIR AND PINE"), (6, "REEF  /  TUBE SPONGES"), (7, "CAVES  /  CRYSTALS")])
+ridge_gallery("Structures.jpg", "works", [
+    (0, "FOUNDRY  /  CARGO HOIST"), (1, "STATION  /  DOCKING RINGS"),
+    (8, "RUINS  /  SOLAR GATE"), (9, "CITY  /  ROOFTOPS")])
 
 if (source / "smoke-traffic-09.png").exists():
     traffic = Image.new("RGB", (1356, 1152), "#111b2b")
@@ -135,8 +200,7 @@ if (source / "smoke-kelp-current.png").exists():
         for col, state in enumerate(("still","current") if name == "kelp" else ("rest","move")):
             with Image.open(source / f"smoke-{name}-{state}.png") as image:
                 frame = image.resize((1920,1080), Image.Resampling.LANCZOS)
-                crop = (711,300,1391,746) if name == "kelp" else (190,32,1730,1042)
-                motion.paste(frame.crop(crop).resize((680,446),Image.Resampling.LANCZOS), (688*col,y+40))
+                motion.paste(frame.crop((190,32,1730,1042)).resize((680,446),Image.Resampling.LANCZOS), (688*col,y+40))
     motion.save(output.with_name("LandmarkMotion.jpg"),quality=96)
 
 if (source / "smoke-fixture-Lantern.png").exists():
@@ -173,20 +237,21 @@ for column, title in enumerate(["PLANET LIGHT ONLY", "PLANET + LOCAL LIGHTS"]):
             lighting.paste(scene.resize((700, 264), Image.Resampling.LANCZOS), (column * 712, 48 + row * 276))
 lighting.save(output.with_name("LightingComparison.jpg"), quality=95)
 
-if (source / "smoke-ring-shadow.png").exists():
+if (source / "smoke-ring-shadow.png").exists() and (source / "smoke-parallax-2.png").exists():
     planets = Image.new("RGB", (1372, 1072), "#111b2b")
     draw = ImageDraw.Draw(planets)
     for i, (name, caption, left, top) in enumerate([
         ("deck", "CREW DECK", 1000, 100),
         ("ring-shadow", "LOW SUN  /  TEST ONLY", 1000, 100),
-        ("environment-06-0", "CRATERED MOON  /  REEF", 0, 98),
-        ("environment-08-1", "GAS GIANT  /  RUINS", 450, 96),
+        ("environment-00-2", "CRATERED MOON  /  FOUNDRY", 600, 4),
+        ("parallax-2", "GAS GIANT  /  HILLS", 868, 8),
     ]):
         x, y = 692*(i%2), 536*(i//2)
         draw.text((x+10, y+8), caption, font=font, fill="#ffc572")
         with Image.open(source / f"smoke-{name}.png") as image:
             frame = image.resize((1920, 1080), Image.Resampling.LANCZOS)
-            planets.paste(frame.crop((left, top, left+680, top+480)), (x, y+44))
+            w, h = (612, 432) if name == "environment-00-2" else (680, 480)
+            planets.paste(frame.crop((left, top, left+w, top+h)).resize((680, 480), Image.Resampling.LANCZOS), (x, y+44))
     planets.save(output.with_name("Planets.jpg"), quality=96)
 
 if (source / "smoke-vapor-36.png").exists():

@@ -100,16 +100,4 @@ public sealed partial class PlaceholderModels
         return mat;
     }
 
-    internal void RailCap(Node3D root,float width,bool worn=false)
-    {
-        if (_railCap == null)
-        {
-            _railCap = SurfaceMaps.Bind(new ShaderMaterial { Shader = GD.Load<Shader>("res://scripts/world/RailCap.gdshader") },FinishMap.Rail);
-            _railCap.SetShaderParameter("rail",Artwork("tiles/rail_00"));
-        }
-        var cap = Box(root,new(0,-.8f,0),new(width,worn ? 6 : 3.6f,10),Gold);
-        cap.MaterialOverride = _railCap;
-        if (worn) cap.SetInstanceShaderParameter("worn",true);
-    }
-
 }

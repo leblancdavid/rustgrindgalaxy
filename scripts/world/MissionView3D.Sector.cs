@@ -11,6 +11,7 @@ public partial class MissionView3D
         var tiles = _world.ActiveLevel.TileGenerator.ActiveTiles;
         var ink = new Color("172639");
         var steel = new Color("4a5f6c");
+        const float width = 425, postOffset = 184;
         Color paint = new(new[] { "db773d","67cdeb","81bb61","ed4f28","a277e2","e5c369" }[run.Sector]);
         foreach (int index in new[]{ 0,tiles.Count-1 })
         {
@@ -20,10 +21,11 @@ public partial class MissionView3D
             var rig = new Node3D { Name = $"SectorRig{index}",
                 Position = Point(tile.Position + new Vector2(x,tile.LeftGroundY),-64) };
             AddChild(rig);
+            _models.ReserveGantry(rig.Position.X,width,postOffset);
             using var fittings = new ArmorDetails();
             foreach (int side in new[]{ -1,1 })
             {
-                float post = side*184;
+                float post = side*postOffset;
                 _models.Box(rig,new(post,91,0),new(17,230,15),ink,finish:FinishMap.Panel);
                 _models.Box(rig,new(side*150,171,0),new(9,91,8),paint,-side*.8f,FinishMap.Enamel);
                 fittings.Bar(steel,9,new(post,8),new(post,195),7,4);
@@ -49,8 +51,8 @@ public partial class MissionView3D
                 }
             }
             _models.Fit(rig,fittings.Bake());
-            _models.Box(rig,new(0,201,0),new(425,14,18),ink,finish:FinishMap.Grate);
-            _models.Box(rig,new(0,211,0),new(425,5,18),paint);
+            _models.Box(rig,new(0,201,0),new(width,14,18),ink,finish:FinishMap.Grate);
+            _models.Box(rig,new(0,211,0),new(width,5,18),paint);
             float sign = index == 0 ? -69 : 0; // Leave room for the hoist on the starting rig.
             _models.Box(rig,new(sign,155,3),new(170,30,5),ink,finish:FinishMap.Carbon);
             foreach (int hanger in new[]{-63,63})

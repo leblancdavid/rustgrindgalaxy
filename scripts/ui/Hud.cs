@@ -132,7 +132,7 @@ public partial class Hud : CanvasLayer
         if (segment == 5 || segment == 4 && player.Position.X > 4.65f * MissionRoute.Width)
             return $"Gap ahead: release a charged {Key(2)} near the edge or hold {Key(3)} for the rail.";
         if (segment == 2 || segment == 1 && player.Position.X > 1.6f * MissionRoute.Width)
-            return $"Jump toward the gold rail. Hold {Key(3)} as you descend to grind and gain a shield.";
+            return $"Jump toward the glowing edge. Hold {Key(3)} as you descend to grind and gain a shield.";
         if (player.JumpCharge > 0)
             return player.JumpCharge >= .98f ? $"Release {Key(2)}, then tap {Key(4)} in the air." : $"Hold {Key(2)} to charge   {player.JumpCharge:0%}";
         if (player.IsFlipping) return "Let the flip finish. Level the board before touchdown.";

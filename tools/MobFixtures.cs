@@ -49,18 +49,50 @@ public partial class MobFixtures : Node
     public float BodyScale(int index) => _roster[index].Species.Size;
 
     // Paused gallery only: sample the same articulated rig at a fixed travel speed.
-    public void PoseShell(Node3D shell, BiomeMob mob, float time, float dt)
+    public void PoseShell(Node3D shell, BiomeMob mob, float time, float dt, bool reduced=false)
     {
         mob.Velocity = new Vector2(mob.Facing*80,0);
-        ((MobShell)shell).Animate(mob,mob.GlobalPosition+new Vector2(-100,-35),time,dt,false);
+        mob.GlobalPosition += mob.Velocity*dt;
+        ((MobShell)shell).Animate(mob,mob.GlobalPosition+new Vector2(-100,-35),time,dt,reduced);
     }
 
-    public BiomeMob Spawn(int index, PlayerController player, Node2D actors)
+    public void SetMissionPaint(GameState state,int mineral)
+    {
+        if (GameState.Smoke) state.ActiveMission.RobotColors = RobotPaint.FromMineral((MineralType)mineral);
+    }
+
+    public bool HasPaint(EnemyBase enemy,int mineral) =>
+        enemy.RobotColors == RobotPaint.FromMineral((MineralType)mineral);
+
+    public bool CheckSignalColors()
+    {
+        var colors = new RobotPaint(new("ff4356"),new("33eeff"),new("52ff98"),new("ffb43c"));
+        var models = new PlaceholderModels();
+        var shell = models.MobModel(MobRoster.SiegeWalker,colors);
+        int count = 0;
+        bool valid = true;
+        foreach (var node in shell.FindChildren("*","MeshInstance3D",true,false))
+        {
+            var part = (MeshInstance3D)node;
+            if (!models.IsPanel(part)) continue;
+            var material = (ShaderMaterial)part.MaterialOverride;
+            if (material.GetShaderParameter("lamp").AsSingle()!=0) valid = false;
+            count++;
+        }
+        shell.Free();
+        return valid && count>=5;
+    }
+
+    public BiomeMob Spawn(int index, PlayerController player, Node2D actors) =>
+        SpawnPainted(index,player,actors,-1);
+
+    public BiomeMob SpawnPainted(int index, PlayerController player, Node2D actors,int mineral)
     {
         var (species, air) = _roster[index];
         _shots = 0;
         _mob = GD.Load<PackedScene>("res://scenes/enemies/BiomeMob.tscn").Instantiate<BiomeMob>();
         _mob.Configure(species, air);
+        if (mineral>=0) _mob.RobotColors = RobotPaint.FromMineral((MineralType)mineral);
         _mob.Position = player.Position + new Vector2(62, air ? -90 : -14 * species.Size);
         _start = _mob.Position;
         actors.AddChild(_mob);
@@ -69,13 +101,16 @@ public partial class MobFixtures : Node
 
     public bool Warning() => _mob.Telegraphing;
 
-    public void SetVisualOptions(bool reduced)
+    public void SetVisualOptions(bool reduced) => SetFeedback(reduced,reduced);
+
+    public void SetFeedback(bool motion, bool flash)
     {
         var settings = GetNode<GameState>("/root/GameState").Settings;
-        settings.ReducedFlash = settings.ReducedMotion = reduced;
+        settings.ReducedMotion = motion;
+        settings.ReducedFlash = flash;
     }
 
-    public void SampleShot(Node2D actors, Vector2 position, int kind, PlayerController player)
+    public BulletProjectile SampleShot(Node2D actors, Vector2 position, int kind, PlayerController player)
     {
         var shot = GD.Load<PackedScene>("res://scenes/projectiles/BulletProjectile.tscn").Instantiate<BulletProjectile>();
         actors.AddChild(shot);
@@ -87,6 +122,31 @@ public partial class MobFixtures : Node
             case 3: shot.SeekTarget = player; break;
             case 4: shot.Weave = 17; break;
         }
+        return shot;
+    }
+
+    public bool CheckTrail(Node3D visual, int kind, bool motion, bool flash)
+    {
+        var shot = (ProjectileModel)visual;
+        if (Mathf.Abs(shot.GetChild<MeshInstance3D>(1).Transparency-(flash ? .65f : 0))>.01f) return false;
+        if (motion) return shot.Samples==0;
+        var points = shot.History;
+        var camera = shot.GetViewport().GetCamera3D();
+        var head = camera.UnprojectPosition(new(points[0].X,-points[0].Y,16));
+        if (shot.Samples!=points.Length || head.DistanceTo(camera.UnprojectPosition(shot.GlobalPosition))>.05f)
+            return false;
+        // Every point must match the flight path. A tangent extruded backwards
+        // from the most recent sample would also be straight on a turning shot.
+        var chord = points[0]-points[^1];
+        float bend = Mathf.Abs(chord.Normalized().Cross(points[4]-points[0]));
+        return chord.Length()>24 && (kind is 0 or 2 ? bend<.01f : bend>.2f);
+    }
+
+    public bool HitFrom(PlayerController player, EnemyBase enemy, int mineral, int side)
+    {
+        var direction = Vector2.Right*side;
+        return player.HitMob(enemy,2,(MineralType)mineral,incoming:direction)
+            && enemy.Velocity.Dot(direction)>0;
     }
 
     public bool CheckFormation(Node2D actors)

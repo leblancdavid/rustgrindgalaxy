@@ -5,7 +5,7 @@ public sealed partial class PlaceholderModels
 {
     private readonly record struct Machine(Node3D Mount, float X, float Speed, Form Kind, float Phase);
     private readonly List<Machine> _machines = new();
-    private float _lastLandscapeTime, _machineTime, _bladeAngle;
+    private float _bladeAngle;
 
     // Moving parts share their frame's parallax parent and scale. Each assembly
     // uses one batch, with all its pieces authored relative to the bearing.
@@ -33,26 +33,31 @@ public sealed partial class PlaceholderModels
             frame.Part(foot+Vector3.Up*3,new(24*scale,2,23*scale),accent);
         }
         frame.Draw(kind,foot,scale,body,accent);
+        var rng = SiteRandom(foot,(int)kind);
+        var steel = body.Lerp(new Color("8397a8"),.47f);
         Vector3 pivot;
         string name;
         if (kind == Form.Windmill)
         {
             name = "Turbine";
             pivot = new(0,66,13);
-            for (int i=0;i<3;i++)
+            int blades = rng.Next(4)==0 ? 4 : 3;
+            for (int i=0;i<blades;i++)
             {
-                float a = i*Mathf.Tau/3;
+                float a = i*Mathf.Tau/blades;
                 var axis = new Vector3(-Mathf.Sin(a),Mathf.Cos(a),0);
-                parts.Part(axis*7,new(3,14,4),dark,a);
-                parts.Part(axis*18,new(6,20,3),accent,a);
-                parts.Part(axis*31,new(4,12,3),edge,a);
-                parts.Part(axis*36,new(4,3,4),dark,a);
                 var cross = new Vector3(axis.Y,-axis.X,0);
+                // Swept trailing edge, overlapping spars and a painted tip.
+                parts.Part(axis*7,new(3,14,4),dark,a);
+                parts.Part(axis*18,new(7,20,3),accent,a+.08f,finish:FinishMap.Enamel);
+                parts.Part(axis*19-cross*3,new(3,18,2),steel,a-.13f,finish:FinishMap.Panel);
+                parts.Part(axis*31-cross*1.5f,new(4,12,3),edge,a+.11f);
+                parts.Part(axis*35-cross*2,new(4.5f,4,4),dark,a+.11f);
                 parts.Part(axis*11+Vector3.Back*2,new(7,3,2),body,a);
-                parts.Part(axis*20+cross*2+Vector3.Back*1.6f,new(1,13,1),edge,a);
+                parts.Part(axis*20+cross*2+Vector3.Back*1.6f,new(1,13,1),edge,a+.08f);
                 for (int j=0;j<2;j++)
-                    parts.Part(axis*(26+j*3)+Vector3.Back*2,new(4,1.5f,1),body,a+.21f);
-                lights.Lamp(axis*35+Vector3.Back*2.5f,2.5f,1.5f,new("ffc18c"),a);
+                    parts.Part(axis*(26+j*3)-cross+Vector3.Back*2,new(4,1.5f,1),body,a+.21f);
+                lights.Lamp(axis*35-cross*2+Vector3.Back*2.5f,2.5f,1.5f,new("ffc18c"),a);
             }
         }
         else if (kind == Form.Dock)
@@ -60,6 +65,15 @@ public sealed partial class PlaceholderModels
             name = "DockRing";
             pivot = new(0,65,11);
             DockRing(parts,lights,body,accent);
+            for (int j=0;j<4;j++)
+            {
+                float a = (j+.5f)*Mathf.Pi*.5f;
+                var axis = new Vector3(-Mathf.Sin(a),Mathf.Cos(a),0);
+                parts.Part(axis*19,new(10,3,4),steel,a);
+                parts.Part(axis*20,new(2,9,3),dark,a);
+                parts.Part(axis*20+Vector3.Back*2,new(6,1,1),edge,a);
+                lights.Lamp(axis*19+Vector3.Back*3,4,1,new("ffaf66"),a);
+            }
         }
         else
         {
@@ -77,8 +91,18 @@ public sealed partial class PlaceholderModels
             parts.Part(new(0,-21,0),new(7,5,5),accent);
             parts.Part(new(0,-21,3),new(4,4,2),dark,.785f);
             parts.Part(new(0,-21,4),new(2,2,2),edge,.785f);
-            parts.Part(new(0,-35,0),new(24,12,15),accent);
-            for (int i=-1;i<=1;i++) parts.Part(new(6*i,-35,8),new(3,11,2),dark,-.3f);
+            var freight = accent.Lerp(new Color("c26a34"),.46f);
+            parts.Part(new(0,-35,0),new(24,12,15),freight,finish:FinishMap.Panel);
+            if (rng.Next(2)==0)
+            {
+                for (int i=-1;i<=1;i++) parts.Part(new(6*i,-35,8),new(3,11,2),dark,-.3f);
+            }
+            else
+            {
+                for (int i=-3;i<=3;i++) parts.Part(new(3*i,-35,8),new(1.6f,10,2),steel,finish:FinishMap.Grate);
+                parts.Part(new(0,-35,10),new(7,7,2),dark,.785f);
+                parts.Part(new(0,-35,11),new(4,4,2),edge,.785f);
+            }
             for (int s=-1;s<=1;s+=2) parts.Part(new(0,-35+s*5,9),new(21,1.4f,2),body);
         }
         var mount = parts.Attach(layer,_armor ??= ArmorMesh(),name);
@@ -174,21 +198,18 @@ public sealed partial class PlaceholderModels
     private float Angle(Form kind,float phase) => kind switch
     {
         Form.Windmill => phase-_bladeAngle,
-        Form.Dock => phase+_machineTime*.19f,
-        _ => .087f*Mathf.Sin(phase+_machineTime*1.14f)
+        Form.Dock => phase+_motionTime*.19f,
+        _ => .087f*Mathf.Sin(phase+_motionTime*1.14f)
     };
 
-    private void MoveLandmarks(Vector3 focus,float time,float wind)
+    private void MoveLandmarks(Vector3 focus,float dt,float wind)
     {
-        float dt = time-_lastLandscapeTime;
-        _lastLandscapeTime = time;
         if (_weather.ReducedMotion)
         {
             _foliage.SetShaderParameter("breeze",Vector2.Zero);
             return;
         }
-        _machineTime += dt;
-        _foliage.SetShaderParameter("breeze",new Vector2(_machineTime,Mathf.Clamp(wind/65,.14f,1)));
+        _foliage.SetShaderParameter("breeze",new Vector2(_motionTime,Mathf.Clamp(wind/65,.14f,1)));
         _bladeAngle += dt*(.42f+Mathf.Min(1.4f,Mathf.Abs(wind)*.015f));
         foreach (var machine in _machines)
         {

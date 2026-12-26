@@ -15,6 +15,18 @@ const float REEF = 12.;
 const float LEAF = 13.;
 const float BARK = 14.;
 const float CRYSTAL = 15.;
+const float SCALES = 16.;
+const float CANVAS = 17.;
+const float ARMOR = 18.;
+const float INLAY = 19.;
+const float CANOPY = 20.;
+const float LICHEN = 21.;
+const float TIMBER = 22.;
+const float BRAID = 23.;
+const float CHITIN = 24.;
+const float MEMBRANE = 25.;
+const float SPORE = 26.;
+const float NACRE = 27.;
 
 vec3 surface_finish(vec2 uv, float layer, float amount, vec3 position,
                     inout vec3 paint, inout vec3 normal, inout float roughness) {

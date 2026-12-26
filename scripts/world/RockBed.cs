@@ -43,7 +43,7 @@ public sealed partial class PlaceholderModels
                 stones.Part(origin+new Vector3(offset,-10,25),new Vector3(29,24,22)*size,rock.Darkened(.16f),
                     rng.NextSingle()*.47f-.24f,finish:map,yaw:j+size);
             }
-            stones.Attach(view,Boulder,"TrailShoulder");
+            stones.Attach(view,Boulder,"TrailShoulder",castShadow:true);
         }
 
         // Interleave the two rock types across a change of geology. Otherwise
@@ -71,7 +71,7 @@ public sealed partial class PlaceholderModels
                 }
                 depth += height*.65f;
             }
-            batch.Attach(view,_armor,"RockJoin");
+            batch.Attach(view,_armor,"RockJoin",castShadow:true);
         }
 
         void Edge(LevelTile tile,float x,float y,int side)
@@ -201,7 +201,8 @@ public sealed partial class PlaceholderModels
                 }
                 if ((green || tile.Zone==Biome.Mountain) && rng.Next(4)!=0)
                     dressing.Rocks.Part(p+new Vector3(-axis.Y,axis.X,0)*(7*size)+Vector3.Back*(front-33),
-                        new(ledge*(.66f+.18f*lean),10*size,24),cap,angle,finish:finish,yaw:.21f*Mathf.Sin(x*.2f));
+                        new(ledge*(.66f+.18f*lean),10*size,24),cap,angle,
+                        finish:green && lean<.37f ? FinishMap.Lichen : finish,yaw:.21f*Mathf.Sin(x*.2f));
                 // Damp patches support a run of vines, leaving bare stretches
                 // between them. The same patch continues across a tile seam.
                 float damp = Mathf.Sin(p.X*.017f)+.53f*Mathf.Cos(p.X*.039f);
@@ -251,7 +252,7 @@ public sealed partial class PlaceholderModels
             }
             first = last+1;
         }
-        dressing.Attach(view,_armor,"Outcrops");
+        dressing.Attach(view,_armor,"Outcrops",castShadow:true);
     }
 
     // Start beneath a planted trunk. The roots emerge through the shoulder,

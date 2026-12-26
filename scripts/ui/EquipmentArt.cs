@@ -102,6 +102,23 @@ internal static class EquipmentArt
     public static string Name(ModuleInstance module) =>
         module.Trick?.Technique(module.ModuleType).Name ?? module.DisplayName;
 
+    // The small equipped cells and ride bar share short labels. The inspector,
+    // search, tooltips and combo readout keep the catalog names.
+    internal static string SlotName(ModuleInstance module) => Name(module) switch
+    {
+        "Double heelflip" => "2× heel", "Triple heelflip" => "3× heel", "Triple kickflip" => "3× kick",
+        "Frontside shove-it" => "FS shove", "Frontside 360 shove" => "FS 360 shove",
+        "360 shove-it" => "360 shove", "540 shove-it" => "540 shove",
+        "Varial kickflip" => "Varial kick", "Varial heelflip" => "Varial heel",
+        "Inward heelflip" => "Inward heel", "360 inward heel" => "360 inward",
+        "360 hardflip" => "360 hard", "Double hardflip" => "2× hard",
+        "Nightmare flip" => "Nightmare", "Flip to 50-50" => "Flip 50-50",
+        "Shove-it slide" => "Shove slide", "Revert 50-50" => "Revert 50",
+        "Event Horizon" => "Horizon",
+        var name when name.Length>11 && name.EndsWith(" grind") => name[..^6],
+        var name => name
+    };
+
     public static void Sockets(Control canvas, TrickModule host, Vector2 center, float spacing = 12, int highlights = 0)
     {
         if (host == null) return;
@@ -129,7 +146,6 @@ internal static class EquipmentArt
         var type = module.ModuleType;
         var c = Accent(module);
         if (lit) c = c.Lightened(.18f);
-        int variant = module.Trick?.Variant ?? 0;
         canvas.DrawSetTransform(center, 0, Vector2.One * scale);
         canvas.DrawTextureRect(Icon(type.ToString()),new Rect2(-14,-14,28,28),false,c);
         // Keep the silhouette stable; only the board angle and motion lines vary.
@@ -138,18 +154,32 @@ internal static class EquipmentArt
         switch (type)
         {
             case ModuleType.Grind:
-                int slope = variant switch { 1 => 5, 2 => -4, 3 => 0, _ => 3 };
-                Line(-12,7+slope,13,7-slope,3);
+                var rail = TrickModule.Technique(type,module.Trick?.Variant ?? 0).Grind;
+                float slope = Mathf.Clamp(rail.Pitch*20,-5,5);
+                float span = 7+5*Mathf.Abs(Mathf.Cos(rail.Yaw));
+                Line(-span,7+slope,span,7-slope,3);
+                if (rail.Roll>0) Line(-span,11+slope,span,11-slope);
                 break;
             case ModuleType.Flip:
-                var axis = Vector2.FromAngle(variant switch { 2 => .62f, 4 => 0, 5 => 1.57f, _ => -.5f }) * 6;
-                if (variant is 1 or 3) Line(-axis.X,-axis.Y-3,axis.X,axis.Y-3);
+                var flip = TrickModule.Technique(type,module.Trick?.Variant ?? 0);
+                float angle = flip.Z!=0 ? Mathf.Pi*.5f : flip.X==0 ? 0 : -.58f*Mathf.Sign(flip.X);
+                var axis = Vector2.FromAngle(angle)*6;
+                for (int i=1;i<Mathf.Abs(flip.X)/2;i++)
+                    Line(-axis.X,-axis.Y-3*i,axis.X,axis.Y-3*i);
                 Line(-axis.X,-axis.Y,axis.X,axis.Y,3);
-                if (variant == 3) Line(-axis.X,axis.Y,axis.X,-axis.Y);
+                if (flip.Y!=0) Line(-6,flip.Y*2,6,-flip.Y*2);
                 break;
             case ModuleType.Grab:
-                Line(-10,variant == 1 ? 8 : 12,10,variant == 1 ? 12 : 8);
-                if (variant >= 2) Line(variant == 2 ? -10 : 10,7,variant == 2 ? -10 : 10,13);
+                var grab = TrickModule.Technique(type,module.Trick?.Variant ?? 0);
+                float tilt = Mathf.Clamp(grab.Tilt*.13f,-4,4);
+                Line(-10,10+tilt,10,10-tilt);
+                void Mark(float x)
+                {
+                    float y = 10-tilt*x/18;
+                    Line(x*.55f,y-3,x*.55f,y+2,3);
+                }
+                Mark(grab.Grip.X);
+                if (grab.Grip.OtherX is float x) Mark(x);
                 break;
         }
         canvas.DrawSetTransform(Vector2.Zero, 0, Vector2.One);

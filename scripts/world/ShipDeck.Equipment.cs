@@ -17,7 +17,7 @@ public partial class ShipDeck
         var machine = _machines[(int)station] = new Node3D { Name = "Equipment" };
         bay.AddChild(machine);
         var glass = new StandardMaterial3D { AlbedoColor = tint, EmissionEnabled = true,
-            Emission = tint, EmissionEnergyMultiplier = 1.35f, Roughness = .24f };
+            Emission = tint, EmissionEnergyMultiplier = 2.12f, Roughness = .24f };
         void Lit(Node3D parent,Vector3 p,Vector3 size,float angle=0)
         {
             var lamp = _models.Hull(parent,p,size,tint,angle);

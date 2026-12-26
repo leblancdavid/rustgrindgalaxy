@@ -6,6 +6,7 @@ internal partial class OrdnanceRig : Node3D
     internal Node3D Wheel;
     internal readonly MeshInstance3D[] Gauge = new MeshInstance3D[5];
     internal readonly Node3D[] Pods = new Node3D[2];
+    internal readonly float[] Kick = new float[2];
     private float _roll, _extension;
 
     internal void Roll(BombBot bot, float dt, GameSettings settings)
@@ -33,8 +34,9 @@ internal partial class OrdnanceRig : Node3D
         {
             int side = i*2-1;
             float open = _extension*(settings.ReducedMotion ? .35f : 1);
-            Pods[i].Position = new(side*(13+2*open),-7-3*open,6);
-            Pods[i].Rotation = Vector3.Back*(side*.18f*open);
+            Kick[i] = settings.ReducedMotion ? 0 : Kick[i]*Mathf.Exp(-17*dt);
+            Pods[i].Position = new(side*(13+2*open-3*Kick[i]),-7-3*open+2*Kick[i],6);
+            Pods[i].Rotation = Vector3.Back*(side*(.18f*open-.39f*Kick[i]));
         }
     }
 }
@@ -43,7 +45,7 @@ public sealed partial class PlaceholderModels
 {
     private ArrayMesh _tread;
 
-    private OrdnanceRig Bomb()
+    private OrdnanceRig Bomb(RobotPaint? colors)
     {
         var bot = new OrdnanceRig { Name = "Roller", Wheel = new Node3D { Name = "Tread" } };
         bot.AddChild(bot.Wheel);
@@ -55,17 +57,27 @@ public sealed partial class PlaceholderModels
             {
                 var axis = Vector2.FromAngle(i*Mathf.Tau/16);
                 rim.Bar(i%4==0 ? ArmorDetails.Brass : ArmorDetails.Iron,8,axis*9,axis*12.5f,3.9f,16);
+                var tooth = axis.Orthogonal();
+                rim.Bar(ArmorDetails.Carbon,8.22f,axis*10.5f-tooth,axis*11.5f+tooth,.72f,1);
+                if (i%4==0) rim.Bar(ArmorDetails.Alloy,8.4f,axis*11-tooth,axis*12+tooth,.53f);
             }
             _tread = rim.Bake();
         }
         Fit(bot.Wheel,_tread);
-        Hull(bot,default,new(17,16,19),new("ae3827"));
+        Plating(bot,default,new(19,19,19),colors?.Secondary ?? new Color("ae3827"),shape:MobShape.Orb);
         using var shell = new ArmorDetails();
         shell.Disc(ArmorDetails.Iron,10,default,9.8f,2);
-        shell.Disc(new("bd452d"),10.6f,default,8.7f,1);
+        shell.Disc(colors?.Primary ?? new Color("bd452d"),10.6f,default,8.7f,1);
         shell.Bar(Ink,11,new(-6,-4),new(6,-4),4);
-        for (int s=-1;s<=1;s+=2) shell.Hinge(new(s*8,1),11,2.2f);
-        shell.Bar(ArmorDetails.Alloy,11,new(-4,6),new(4,6),1.3f);
+        for (int s=-1;s<=1;s+=2)
+        {
+            shell.Hinge(new(s*8,1),11,2.2f);
+            shell.Bar(ArmorDetails.Carbon,11,new(s*3,6),new(s*7,3),1.42f);
+            shell.Bar(ArmorDetails.Brass,11.3f,new(s*4,5.3f),new(s*6,3.8f),.74f);
+            shell.Bar(ArmorDetails.Iron,11.3f,new(s*6,-2),new(s*5,-6),1.5f);
+        }
+        shell.Bar(ArmorDetails.Carbon,11,new(-3,-7),new(3,-7),1);
+        shell.Bar(colors?.Trim ?? ArmorDetails.Alloy,11,new(-4,6),new(4,6),1.3f);
         Fit(bot,shell.Bake());
         Hull(bot,new(0,1,11),new(13,5,3),Ink);
         bot.Eye = Hull(bot,new(0,1,13),new(8,3,2),Red);

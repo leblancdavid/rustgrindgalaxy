@@ -6,6 +6,14 @@
 
 [Opening](docs/art/Opening.jpg) · [Destinations](docs/art/Destinations.jpg) · [Ten biomes](docs/art/EnvironmentGallery.jpg) · [Plants and rocks](docs/art/Groves.jpg) · [Terrain and bridges](docs/art/Terrain.jpg) · [Piers](docs/art/Piers.jpg) · [Passages](docs/art/Passages.jpg) · [Trick effects](docs/art/TrickEffects.jpg) · [Guardians](docs/art/GuardianGallery.jpg)
 
+[Parallax](docs/art/Parallax.jpg) · [Buildings and machinery](docs/art/Structures.jpg) · [Moving landmarks](docs/art/LandmarkMotion.jpg) · [Grind surfaces](docs/art/GrindSurfaces.jpg) · [Grind routes](docs/art/GrindLines.jpg) · [Enemy silhouettes](docs/art/MobGallery.jpg) · [Robot paint tests](docs/art/RobotPaint.jpg)
+
+[Rider poses](docs/art/RidingEffects.jpg) · [Watch four tricks at half speed](docs/art/TrickPlayback.webp) · [Pose sequences](docs/art/TrickMotion.jpg) · [Practice library](docs/art/PracticeLibrary.jpg) · [Enemy movement](docs/art/MobMotion.jpg) · [Salvage and pads](docs/art/Salvage.jpg) · [Wildlife and vehicles](docs/art/Traffic.jpg)
+
+[24 flips](docs/art/FlipLibrary.jpg) · [24 grabs](docs/art/GrabLibrary.jpg) · [24 grinds and slides](docs/art/GrindLibrary.jpg) · [Offense](docs/art/OffenseEffects.jpg) · [Defense](docs/art/DefenseEffects.jpg) · [Movement](docs/art/MovementEffects.jpg) · [Utility](docs/art/UtilityEffects.jpg) · [Elemental hits](docs/art/ElementalHits.jpg) · [Watch impacts and smoke](docs/art/ImpactPlayback.webp)
+
+[Watch a landing, cooling armor, Flamethrower and grind sparks](docs/art/LightingPlayback.webp) · [Lighting and shadow comparisons](docs/art/LightAndShadow.jpg) · [Scorched armor as it cools](docs/art/BattleWear.jpg) · [Wet deck reflections](docs/art/CombatLighting.jpg)
+
 ## Run the game
 
 Use Godot 4.6 .NET with Forward Plus and the .NET SDK. From this directory:
@@ -19,7 +27,9 @@ Alternatively, open `project.godot` in the .NET editor and press **F5**. The pro
 
 Play as Ren, a rail courier whose seal let raiders board the mining fleet. Follow a signal from Ren’s missing sister Iva through six sectors. **Bridge → Log** keeps the transmissions you’ve uncovered.
 
-Open **Inventory → Race** aboard ship to take turns racing a friend’s ghost. **Practice** lets you try equipment against stationary and moving targets. **Manage** stores five loadouts and protects favorite items. See the [playtest guide](docs/GAMEPLAY_REVIEW.md) for controls and accessibility options.
+To try all 72 riding techniques, choose **Inventory → Practice** aboard ship. Press **I → Trick library**, pick a flip, grab or grind and equip it. These copies have empty sockets and disappear when you leave Practice. Switch to **My gear** to test your own abilities against stationary and moving targets.
+
+Open **Inventory → Race** aboard ship to take turns racing a friend’s ghost. **Manage** stores five loadouts and protects favorite items. See the [playtest guide](docs/GAMEPLAY_REVIEW.md) for controls and accessibility options.
 
 ## Verify the game
 

@@ -1,5 +1,21 @@
 extends "res://tools/MissionSmoke.gd"
 
+func check_intercept(mesh, contact):
+	# The two triangles of the flash should be centered on the round.
+	var camera = root.get_camera_3d()
+	var arrays = mesh.surface_get_arrays(0)
+	var center = Vector3.ZERO
+	var count = 0
+	var data = arrays[Mesh.ARRAY_TEX_UV2]
+	for i in data.size():
+		if is_equal_approx(data[i].x, 7):
+			center += arrays[Mesh.ARRAY_VERTEX][i]
+			count += 1
+	assert(count == 6)
+	var screen = camera.unproject_position(Vector3(contact.x,-contact.y,0))
+	var flash = camera.unproject_position(center/count)
+	assert(screen.distance_to(flash) < .05, "Heat Screen: round %s, flash %s" % [screen,flash])
+
 func run():
 	var fixtures = load("res://tools/TrickFixtures.cs").new()
 	root.add_child(fixtures)
@@ -36,6 +52,8 @@ func run():
 	await frames()
 	current_scene.get_node(MENU + "Actions/LaunchButton").pressed.emit()
 	await scene_changed
+	# A parked pointer over a trick can obscure the whole attack comparison.
+	current_scene.get_node("Hud/ModuleBar").mouse_filter = Control.MOUSE_FILTER_IGNORE
 	await frames(40)
 	var player = current_scene.get_node("Player")
 	var probe = dummy(player, Vector2(100, 0), 50)
@@ -175,6 +193,7 @@ func run():
 	await frames(2)
 	var geometry = view.get_node("AttackGeometry").mesh
 	assert(geometry.get_surface_count() == 1)
+	assert(view.get_node("SmokeGeometry").mesh.get_surface_count()==0)
 	assert(lights.all(func(l): return not l.visible))
 	await capture("ultimate-reduced")
 	if DisplayServer.get_name() != "headless":
@@ -184,7 +203,6 @@ func run():
 		await frames(3)
 		assert(abs(geometry.get_aabb().size.x - diameter) < 1)
 	options.SetVisualOptions(false)
-	options.queue_free()
 	await frames(10 if DisplayServer.get_name() != "headless" else 14)
 	assert(player.ChannelPower == 0 and player.UltimateChannelPower == 3)
 	await frames(225)
@@ -205,6 +223,10 @@ func run():
 	await frames(2)
 	assert(player.IsGrabbing and player.ActiveTrickKey == 3)
 	assert(player.Life == life and attacker.CurrentHealth == 9)
+	# A reflected round can scar the attacker, but never the protected rider.
+	for part in view.get_node("Rider").find_children("*","MeshInstance3D",true,false):
+		var wear = part.get_instance_shader_parameter("impact_state")
+		assert(wear==null or wear.x==0)
 	assert(fixtures.IndependentCooldowns(player))
 	await capture("trick-defense")
 	Input.action_release("trick_alt_flip")
@@ -232,30 +254,92 @@ func run():
 	if "--all-effects" in OS.get_cmdline_user_args():
 		var samples = {"ice_lance": "ice-lance", "chain_lightning": "lightning",
 			"velocity_cannon": "velocity-cannon", "prism_beam": "prism"}
+		var rendered := DisplayServer.get_name() != "headless"
+		var camera = Camera3D.new()
+		current_scene.add_child(camera)
+		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+		camera.rotation_degrees.x = -13
+		var layers = current_scene.find_children("*","CanvasLayer",true,false).filter(func(l): return l.visible)
+		var impacts = view.get_node("ImpactGeometry").mesh
+		# UV2.x selects the brush; each of these should exercise its own
+		# texture treatment even when all geometry shares a single draw.
+		var brushes = {"prism_beam":1,"flamethrower":2,"ice_lance":3,"blast_furnace":4,
+			"hardlight_shield":5,"acid_spit":6,"velocity_cannon":7,"thermal_scan":8}
+		var last = ""
 		for i in 72:
 			player.ResetTransientState()
 			var active: String = fixtures.EquipEffect(player, i)
 			# Let the preceding flip's completion effect and damage number fade.
-			if active in samples:
-				await frames(40)
+			await frames(125 if last in ["caustic_wake","sanctuary"] else 65 if last=="gravity_well" else 40)
+			last = active
 			player.position = Vector2(80, -300)
 			player.velocity = Vector2.ZERO
 			await frames(2)
-			var mob = dummy(player, Vector2(25, 0), 500)
-			if active in samples:
-				mob.position.x += 120
+			var aimed = active in samples or active in ["flamethrower","cinder_mortar","acid_spit","spore_bloom",
+				"judgment_mark","executioner","smelter","target_lock"]
+			var close = active in ["caustic_wake","static_discharge","void_rupture"]
+			var index = view.get_child_count()
+			var mob = dummy(player, Vector2(145 if aimed else 25 if close else 62, 0), 500)
+			var shell = view.get_child(index)
+			var hazard
+			if active=="cryo_lock":
+				hazard = preload("res://scenes/world/ShockHazard.tscn").instantiate()
+				hazard.position = player.position+Vector2(57,4)
+				current_scene.add_child(hazard)
+			var bullet
+			var contacts: Array[Vector2] = []
+			if active=="heat_screen":
+				bullet = options.SampleShot(mob.get_parent(),player.position+Vector2(-48,-9),0,player)
+				# The round can advance between spawning and the flip's first tick.
+				bullet.tree_exiting.connect(func(): contacts.append(bullet.global_position))
+			if active=="shatter": mob.Chill(2)
 			Input.action_press("trick_slot_4")
 			await frames(3)
 			Input.action_release("trick_slot_4")
 			assert(player.IsFlipping and player.ChannelPower > 0)
+			assert(geometry.get_surface_count()==1,active)
+			if active in ["cryo_lock","smelter"]:
+				var destination = hazard if active=="cryo_lock" else mob
+				assert(fixtures.UtilityApplied(destination),active)
+				if rendered: assert(geometry.get_aabb().end.x >= destination.global_position.x+8,active)
+			if active=="heat_screen":
+				assert(not is_instance_valid(bullet) and contacts.size()==1 and impacts.get_surface_count()==1)
+				if rendered: check_intercept(impacts, contacts[0])
 			if active in samples:
 				assert(mob.CurrentHealth < 500, active)
+				assert(impacts.get_surface_count()==1 and shell.position.x>mob.position.x,active)
 				await capture(samples[active])
 			if i == 10:
 				await capture("trick-utility")
+			if rendered:
+				assert(geometry.get_aabb().is_finite(),active)
+				if active in brushes:
+					var params = geometry.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+					var found = false
+					for uv in params:
+						if is_equal_approx(uv.x,brushes[active]):
+							found = true
+							break
+					assert(found,"Missing brush: "+active)
+				for layer in layers: layer.hide()
+				var offensive = i%12 < 3
+				var utility = i%12 >= 9
+				shell.visible = offensive or utility and active in ["target_lock","null_signal","smelter","entropy_tag"]
+				camera.current = true
+				camera.size = 158 if offensive or aimed or active=="sanctuary" else 126
+				await frames(3)
+				camera.position = view.get_node("Rider").position+camera.basis.z*500+Vector3(62 if aimed else 0,-6,0)
+				if aimed and offensive: assert(fixtures.CheckOrigin(view,mob),"palm "+active)
+				await RenderingServer.frame_post_draw
+				var frame = root.get_texture().get_image()
+				frame.resize(640,360,Image.INTERPOLATE_LANCZOS)
+				frame.save_png("user://smoke-active-%s.png"%active)
+				camera.current = false
+				for layer in layers: layer.show()
 			await frames(32)
 			assert(not player.IsFlipping and player.ChannelPower == 0)
 			mob.queue_free()
+			if hazard: hazard.queue_free()
 		print("ALL EFFECTS DISPATCHED")
 	fixtures.queue_free()
 	await finish("SOCKET SMOKE PASSED")

@@ -27,11 +27,14 @@ internal sealed class MissionWeather
     private static readonly WeatherState[] Foundry = [Rain,Overcast,Clear,Mist];
     private readonly int _seed;
     private readonly GameSettings _settings;
-    private readonly MeshInstance3D _veil, _foreground, _sky;
+    private readonly MeshInstance3D _veil, _foreground, _sky, _clouds;
     private readonly ShaderMaterial _horizon = SurfaceMaps.Sky();
+    private readonly ShaderMaterial _bank = new() { Shader = GD.Load<Shader>("res://scripts/world/CloudBank.gdshader") };
     private readonly ShaderMaterial _material = new(), _near = new();
     private float _lastTime;
+    private readonly float _sunSlope;
     public float WindTravel { get; private set; }
+    public Vector4 Sunlight { get; private set; }
     internal bool SteadyLights => _settings.ReducedMotion || _settings.ReducedFlash;
     internal bool ReducedMotion => _settings.ReducedMotion;
 
@@ -40,7 +43,10 @@ internal sealed class MissionWeather
         _seed = seed;
         _settings = view.GetNode<GameState>("/root/GameState").Settings;
         _near.Shader = _material.Shader = GD.Load<Shader>("res://scripts/world/Weather.gdshader");
-        _material.SetShaderParameter("sun_slope",sun.X/Mathf.Max(.25f,sun.Y));
+        _sunSlope = sun.X/Mathf.Max(.25f,sun.Y);
+        _bank.SetShaderParameter("sun_slope",_sunSlope);
+        _bank.SetShaderParameter("seed_offset",seed&255);
+        _horizon.SetShaderParameter("seed_offset",seed&255);
         _near.SetShaderParameter("foreground",true);
         var quad = new QuadMesh { Size = new(1800,540) };
         MeshInstance3D Layer(string name,ShaderMaterial material)
@@ -53,7 +59,9 @@ internal sealed class MissionWeather
         _veil = Layer("Weather",_material);
         _foreground = Layer("ForegroundWeather",_near);
         _sky = Layer("Horizon",_horizon);
-        _sky.Mesh = new QuadMesh { Size = new(3000,1000) };
+        _clouds = Layer("CloudBank",_bank);
+        _sky.Mesh = _clouds.Mesh = new QuadMesh { Size = new(3000,1000) };
+        _sky.Basis = _clouds.Basis = MissionView3D.RideBasis;
     }
 
     internal static WeatherState Sample(int seed,Biome zone,float time)
@@ -73,15 +81,18 @@ internal sealed class MissionWeather
         return pattern[index].Blend(pattern[(index+1)&3],mix);
     }
 
-    public WeatherState Update(Vector3 focus,Vector3 rider,float time,Biome previous,Biome zone,float blend)
+    public WeatherState Update(Vector3 focus,float elevation,Vector3 rider,float time,Biome previous,Biome zone,float blend)
     {
         var state = Sample(_seed,previous,time).Blend(Sample(_seed,zone,time),blend);
         // Integrate wind so a new front never teleports the particles.
         if (!ReducedMotion) WindTravel += state.Wind*(time-_lastTime)*(1+.27f*Mathf.Sin(time*1.63f));
         _lastTime = time;
         _veil.Position = focus + Vector3.Forward*48;
-        _foreground.Position = focus + Vector3.Back*164;
-        _sky.Position = MissionView3D.BackgroundPosition(focus,0,1910);
+        // Keep the particles in front of the entire moving fringe. The view
+        // axis offset leaves the rider fade and the low fog in the same place.
+        _foreground.Position = focus + Vector3.Back*164 + MissionView3D.RideBasis.Z*150;
+        _sky.Position = focus-MissionView3D.RideBasis.Z*2120;
+        _clouds.Position = focus-MissionView3D.RideBasis.Z*1700;
         _foreground.Visible = state.Fog+state.Rain+state.Snow+state.Sand > .001f;
         void Apply(ShaderMaterial material,float speed,float wind)
         {
@@ -93,22 +104,35 @@ internal sealed class MissionWeather
         Apply(_material,.69f,1);
         float Weight(Biome target) => Mathf.Lerp(previous==target ? 1 : 0,zone==target ? 1 : 0,blend);
         _material.SetShaderParameter("depth_light",new Vector2(Weight(Biome.Underwater),Weight(Biome.Caves)));
+        // Keep the beam and its footprint on the trail in world coordinates.
+        float land = 1-Weight(Biome.Caves)-Weight(Biome.Underwater)-Weight(Biome.Station);
+        Sunlight = new(_sunSlope,WindTravel*.24f+(_seed&255)*23,
+            land*(.36f+.64f*state.Sun)*(1-.79f*state.Cloud),Weight(Biome.Underwater));
+        _material.SetShaderParameter("sunlight",Sunlight);
         _material.SetShaderParameter("drift",_settings.ReducedMotion ? 0 : time);
         var accent = new Color(MissionRoute.Regions[(int)previous].Accent)
             .Lerp(new Color(MissionRoute.Regions[(int)zone].Accent),blend);
         _material.SetShaderParameter("horizon",accent);
         var sky = new Color(MissionRoute.Regions[(int)previous].Sky)
             .Lerp(new Color(MissionRoute.Regions[(int)zone].Sky),blend);
-        _horizon.SetShaderParameter("zenith",sky);
-        _horizon.SetShaderParameter("dusk",accent);
-        _horizon.SetShaderParameter("weather",new Vector3(state.Cloud,state.Fog,state.Sun));
+        // Express movement in the same projected units used by the sky
+        // shaders. Wind only moves clouds, never the dust band or the stars.
+        var pan = new Vector2(focus.X,-elevation*MissionView3D.RideBasis.Y.Y)/400;
+        void SkyLayer(ShaderMaterial surface)
+        {
+            surface.SetShaderParameter("zenith",sky);
+            surface.SetShaderParameter("dusk",accent);
+            surface.SetShaderParameter("weather",new Vector3(state.Cloud,state.Fog,state.Sun));
+            surface.SetShaderParameter("open_sky",1-Weight(Biome.Underwater)-Weight(Biome.Caves));
+            surface.SetShaderParameter("pan",pan);
+        }
+        SkyLayer(_horizon);
+        SkyLayer(_bank);
         _horizon.SetShaderParameter("polar",Weight(Biome.Mountain));
-        _horizon.SetShaderParameter("open_sky",1-Weight(Biome.Underwater)-Weight(Biome.Caves));
-        _horizon.SetShaderParameter("travel",new Vector2(focus.X*.00024f+(_seed&255),
-            _settings.ReducedMotion ? 0 : -WindTravel*.00036f));
+        _bank.SetShaderParameter("wind",-WindTravel*.00036f);
         if (_foreground.Visible)
         {
-            Apply(_near,1.28f,1.5f);
+            Apply(_near,1.16f,1.5f);
             _near.SetShaderParameter("rider",rider);
         }
         return state;

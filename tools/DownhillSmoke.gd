@@ -11,6 +11,7 @@ func run():
 		assert(fixtures.PrepareSlope(root.get_node("GameState"),zone))
 		change_scene_to_file("res://scenes/world/World.tscn")
 		await scene_changed
+		current_scene.get_node("Hud").hide()
 		await frames(8)
 		assert(fixtures.CheckDeck(current_scene))
 		assert(current_scene.find_child("HillsideProps",true,false) != null)
@@ -51,8 +52,20 @@ func run():
 		var peak = 0.0
 		var air = 0
 		var shot = false
+		var camera = root.get_camera_3d()
+		if DisplayServer.get_name() != "headless":
+			check_layer_depth(camera.get_parent())
+		var ridge = camera.get_parent().get_node("NearRidge")
+		var offset = camera.basis.y.dot(ridge.position-camera.position)
+		var low = offset
+		var high = offset
 		for i in 1650:
 			await physics_frame
+			var y = camera.basis.y.dot(ridge.position-camera.position)
+			assert(abs(y) <= 81 and abs(y-offset) < 12, "Ridge lost the grade in "+zone)
+			low = minf(low,y)
+			high = maxf(high,y)
+			offset = y
 			peak = max(peak,rider.velocity.x)
 			if not rider.is_on_floor():
 				if air < 4: print("Lost contact ",rider.position-start.position," v ",rider.velocity," snap ",rider.floor_snap_length," idx ",current_scene.SegmentIndex)
@@ -64,7 +77,8 @@ func run():
 				await capture("runout-" + zone)
 				break
 		Input.action_release("ui_right")
-		print(zone," distance ",rider.position.x-start.position.x," peak ",peak," airborne frames ",air)
+		assert(high-low > 8)
+		print(zone," distance ",rider.position.x-start.position.x," peak ",peak," airborne frames ",air," ridge ",low," to ",high)
 		assert(rider.position.x > start.position.x+3840 and peak > 290 and air == 0)
 		root.get_node("GameState").FailActiveMission()
 	fixtures.queue_free()

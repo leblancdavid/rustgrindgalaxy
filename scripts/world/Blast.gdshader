@@ -2,34 +2,39 @@ shader_type spatial;
 render_mode unshaded, depth_draw_never, shadows_disabled, cull_disabled;
 instance uniform float age = 0.;
 instance uniform bool dim = false;
+uniform sampler2D flow_map : repeat_enable, filter_linear_mipmap;
+varying vec2 shift;
 
-float hash(vec2 p) {
-    vec3 q = fract(p.xyx*vec3(.1031,.103,.0973));
-    q += dot(q,q.yzx+33.33);
-    return fract((q.x+q.y)*q.z);
-}
-
-float density(vec2 p) {
-    vec2 i = floor(p);
-    vec2 t = smoothstep(vec2(0.),vec2(1.),fract(p));
-    return mix(mix(hash(i),hash(i+vec2(1.,0.)),t.x),
-               mix(hash(i+vec2(0.,1.)),hash(i+1.),t.x),t.y);
+void vertex() {
+    shift = fract(MODEL_MATRIX[3].xy*vec2(.147,.081));
 }
 
 void fragment() {
     vec2 p = UV*2.-1.;
-    p.y += age*.27;
+    p.y += age*.31;
     float r = length(p);
-    vec2 uv = p/(.23+sqrt(age)) + vec2(3.,age*.8);
-    vec2 twist = mat2(vec2(.8,.6),vec2(-.6,.8))*uv;
-    float curl = density(uv*3.)*.53+density(twist*7.)*.29+density(uv*15.)*.18;
-    float front = .13+.55*(1.-exp(-age*7.));
-    float d = r+(curl-.48)*.83-front;
-    float smoke = (1.-smoothstep(-.23,.16,d))*smoothstep(-.8,-.36,d);
-    float hot = (1.-smoothstep(-.36,.01,d))*(1.-smoothstep(.04,.52,age));
-    float coal = smoothstep(.52,.75,curl)*(1.-smoothstep(-.22,.025,d))*(1.-smoothstep(.18,.65,age));
-    vec3 soot = mix(vec3(.018,.017,.026),vec3(.22,.17,.15),smoothstep(.27,.73,curl));
-    ALBEDO = soot + (vec3(1.,.16,.018)*(hot+coal)+vec3(.82,.51,.13)*hot*hot)*(dim ? .28 : 1.32);
-    ALPHA = clamp(.84*smoke+hot+coal,0.,1.)*(1.-smoothstep(.4,1.,age))*(dim ? .65 : 1.)
-            *(1.-smoothstep(.82,1.,length(UV*2.-1.)));
+    float expansion = 1.-exp(-age*8.);
+    vec2 uv = p/(.86+1.35*expansion)+shift+vec2(0.,age*.22);
+    vec2 fold = texture(flow_map,uv).rg;
+    vec2 fine = texture(flow_map,uv*1.93+fold*.2-vec2(age*.24,0.)).rg;
+    float curl = dot(fold,vec2(.55,.15))+dot(fine,vec2(.21,.09));
+    float angle = atan(p.y,p.x+.00001);
+    float rays = pow(abs(sin(angle*7.+sin(angle*5.)+shift.x*6.)),14.);
+    float kick = 1.-smoothstep(.05,.32,age);
+    float front = .11+.51*expansion;
+    float d = front-r+(curl-.46)*1.32+kick*rays*.22;
+    float body = smoothstep(-.1,.055,d);
+    float fire = smoothstep(.01,.19,d-.52*age+.43*(fine.g-.42));
+    float heat = (1.-smoothstep(.09,.55,age))*fire;
+    float core = (1.-smoothstep(.12,.37,r-.15*curl))*kick;
+    float coal = smoothstep(.6,.77,fine.g)*smoothstep(.08,.25,d)*(1.-smoothstep(.31,.8,age));
+    vec3 ash = mix(vec3(.024,.021,.037),vec3(.24,.18,.19),smoothstep(.39,.64,curl));
+    vec3 flame = mix(vec3(1.3,.078,.009),vec3(2.1,.73,.072),smoothstep(.36,.67,curl));
+    // A thin pressure front outruns the hot core and breaks into scallops.
+    float rim = abs(length(UV*2.-1.)-.18-.73*expansion+.027*(fine.r-.5));
+    float arc = (1.-smoothstep(.005,.028,rim))*kick*smoothstep(.2,.58,fold.g);
+    vec3 hot = flame*heat + vec3(1.3,.13,.018)*coal + vec3(1.85,1.6,.72)*(core+arc);
+    ALBEDO = ash + hot*(dim ? .18 : 1.);
+    ALPHA = clamp(body*(.81+heat+coal)+arc,0.,1.)*(1.-smoothstep(.43,1.,age))
+            *(dim ? .62 : 1.)*(1.-smoothstep(.88,1.,length(UV*2.-1.)));
 }

@@ -17,8 +17,10 @@ public partial class PlayerController
     public float StrikeRadius => IsFlipping ? 36 + 18 * Power(ArcWidth) + 7 * Power(PrecisionArc)
         : IsGrinding ? 25 : OverclockActive ? 27 : 0;
     public event System.Action<Vector2, float, Color> CombatPulse;
-    public event System.Action<EnemyBase, Vector2, int, int, int, MineralType?, bool, bool> DamageDealt;
+    public event System.Action<EnemyBase, Vector2, int, int, int, MineralType?, bool, bool, Vector2> DamageDealt;
     internal event System.Action<float, string> HullFeedback;
+    internal event System.Action<Vector2, MineralType?, bool> HullImpact;
+    internal event System.Action<Vector2, Vector2> Intercepted;
 
     private void UpdateStrikes()
     {
@@ -67,12 +69,15 @@ public partial class PlayerController
         {
             if (!IsInstanceValid(enemy) || enemy.CurrentHealth <= 0 || enemy.IsQueuedForDeletion()) return;
             if (!HitMob(enemy, amount, mineral, elementalBonus: elemental / amount)) return;
+            ShowAttack("strike", RiderCenter, AimPoint(enemy), life: .21f, tint: mineral.HasValue
+                ? EquipmentArt.Mineral(mineral.Value) : Colors.LightCyan);
             if (flip) FlipHit(enemy);
             if (grind) RailHit(enemy);
         }).CallDeferred();
     }
 
-    internal bool HitMob(EnemyBase enemy, float amount, MineralType? mineral = null, bool periodic = false, float? elementalBonus = null)
+    internal bool HitMob(EnemyBase enemy, float amount, MineralType? mineral = null, bool periodic = false,
+        float? elementalBonus = null, Vector2? incoming = null)
     {
         var before = enemy.CurrentHealth;
         if (before <= 0 || enemy.IsQueuedForDeletion()) return false;
@@ -83,6 +88,10 @@ public partial class PlayerController
         if (whole < 1) return false;
         enemy.TakeDamage(whole, this);
         if (enemy.CurrentHealth >= before) return false;
+        // A relay, blast or gravity well may hit from the opposite side to Ren.
+        // Preserve the impulse that survived the enemy's knockback resistance.
+        if (enemy.CurrentHealth > 0 && incoming is { } travel && travel != Vector2.Zero)
+            enemy.Velocity = travel.Normalized()*enemy.Velocity.Length();
         ChargeUltimate(0.05f * (before - enemy.CurrentHealth) / _attackScale);
         int dealt = before - enemy.CurrentHealth;
         if (Diagnostics is { } telemetry)
@@ -91,7 +100,9 @@ public partial class PlayerController
             var hits = telemetry.Stats.Damage;
             hits[ability] = hits.GetValueOrDefault(ability) + dealt;
         }
-        DamageDealt?.Invoke(enemy, AimPoint(enemy), dealt, enemy.CurrentHealth, enemy.MaxHealth, mineral, critical, periodic);
+        var point = AimPoint(enemy);
+        DamageDealt?.Invoke(enemy, point, dealt, enemy.CurrentHealth, enemy.MaxHealth, mineral, critical, periodic,
+            incoming ?? (periodic ? Vector2.Up : RiderCenter.DirectionTo(point)));
         float leech = Mathf.Min(_leechBudget, dealt * Buff("leech"));
         _leechBudget -= leech;
         Repair(dealt * ((periodic ? 0 : Stats["life_leech"]) + Consume("siphon")) + leech);
@@ -250,7 +261,10 @@ public partial class PlayerController
             if (node is not EnemyBase other || other == enemy) continue;
             var offset = other.GlobalPosition - enemy.GlobalPosition;
             if (offset.X * direction is >= 0 and <= 100 && Mathf.Abs(offset.Y) <= 18)
-                HitMob(other, Mathf.Max(1, 2 * Power(RadiantCutline)), MineralType.Lumen);
+            {
+                ShowAttack("cut", AimPoint(enemy), AimPoint(other), life: .22f, tint: Colors.LightYellow, relayed: true);
+                HitMob(other, Mathf.Max(1, 2 * Power(RadiantCutline)), MineralType.Lumen, incoming: offset.Normalized());
+            }
         }
     }
 }

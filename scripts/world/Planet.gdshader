@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded;
+render_mode unshaded, fog_disabled;
 #include "res://scripts/world/RingDust.gdshaderinc"
 #include "res://scripts/world/ValueNoise.gdshaderinc"
 uniform vec3 sunlit : source_color;

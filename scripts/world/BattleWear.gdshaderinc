@@ -1,5 +1,17 @@
 // Only damaged actors bind a worn variant of their original material.
 uniform float damage = 0.;
+uniform sampler2D impact_map : filter_linear_mipmap, repeat_disable;
+// Local projections captured at the instant of contact. The same mark can
+// span several plates and stay attached when their joints separate.
+instance uniform vec4 impact_u = vec4(0.);
+instance uniform vec4 impact_v = vec4(0.);
+instance uniform vec3 impact_state = vec3(0.); // coverage, residual heat, mineral + 1
+varying vec2 impact_uv;
+
+vec2 impact_coords(vec3 point) {
+    vec4 v = vec4(point,1.);
+    return vec2(dot(impact_u,v),dot(impact_v,v));
+}
 
 float pit(vec2 cell) {
     vec3 p = fract(cell.xyx*vec3(.1031,.103,.0973));
@@ -7,7 +19,7 @@ float pit(vec2 cell) {
     return fract((p.x+p.y)*p.z);
 }
 
-void battle_wear(vec2 p, inout vec3 coat, inout float rough, inout vec3 heat) {
+void battle_wear(vec2 p, inout vec3 coat, inout float rough, inout float metal, inout vec3 heat) {
     if (damage > .0) {
         float grit = pit(floor(p*2.2));
         vec2 uv = vec2(p.x*.65,p.y+.46*p.x);
@@ -22,5 +34,49 @@ void battle_wear(vec2 p, inout vec3 coat, inout float rough, inout vec3 heat) {
         coat = mix(coat,vec3(.46,.42,.37),scratch*grit);
         rough = mix(rough,.92,soot);
         heat += vec3(2.1,.24,.012)*smoothstep(.47,.9,damage)*scratch*grit;
+    }
+    if (impact_state.x > 0.) {
+        vec3 mark = texture(impact_map,impact_uv).rgb;
+        float soot = mark.r;
+        float crack = mark.g;
+        float chip = mark.b;
+        float mask = clamp(soot*.96+.63*crack,0.,1.)*impact_state.x;
+        int kind = int(impact_state.z);
+        vec3 base = vec3(.018,.014,.021);
+        vec3 lip = vec3(.58,.52,.46);
+        vec3 glow = vec3(1.35,.49,.095);
+        float gouge = .97*chip+.27*crack;
+        float energy = .44*chip+.33*crack;
+        float matte = .87;
+        if (kind == 1) { // Cinder: a black core, blistered copper and hot cracks.
+            base = vec3(.012,.005,.008)+vec3(.12,.024,.004)*(1.-soot);
+            lip = vec3(.31,.075,.019);
+            glow = vec3(3.1,.39,.016);
+            energy = .026*soot+1.23*crack+.48*chip;
+        } else if (kind == 2) { // Verdant: etched paint and a wet, pitted rim.
+            base = vec3(.023,.072,.011);
+            lip = vec3(.39,.62,.038);
+            gouge = .41*crack+.97*chip;
+            glow = vec3(.51,1.38,.019);
+            energy = .42*crack+.87*chip+.36*(1.-soot);
+            matte = .32;
+        } else if (kind == 3) { // Azure: hoarfrost with a network of bright faults.
+            base = vec3(.085,.31,.58);
+            lip = vec3(.73,.93,1.);
+            gouge = 1.5*crack+.32*chip;
+            glow = vec3(.21,1.12,1.74);
+            energy = .64*crack+.2*soot;
+            matte = .39;
+        } else if (kind >= 4) {
+            glow = kind == 4 ? vec3(2.4,.93,.04) :
+                (kind == 5 ? vec3(1.73,1.45,.86) : vec3(.79,.13,2.18));
+            lip = .39*glow;
+            gouge = 1.23*crack;
+            energy = 1.31*crack+.23*chip;
+        }
+        coat = mix(coat,mix(base,lip,min(1.,gouge)),mask);
+        rough = mix(rough,matte-.21*chip,mask);
+        metal = mix(metal,.05+.56*chip,mask);
+        heat = heat*(1.-mask*.94)+glow*mask*energy*impact_state.y;
     }
 }

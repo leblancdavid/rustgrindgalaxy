@@ -16,6 +16,6 @@ void fragment() {
     float filament = exp(-16.*abs(local.x+.13));
     float core = smoothstep(.0,.85,facing)*(1.-smoothstep(.12,.54,abs(local.y)));
     vec3 color = glass_tint.rgb;
-    ALBEDO = color*(.28+.85*core+.64*edge+.54*filament)
-        + vec3(.82,.95,1.)*(.42*reflection+.14*edge+.22*core*filament);
+    ALBEDO = color*(.34+1.34*core+1.15*edge+1.22*filament)
+        + vec3(.82,.95,1.)*(.62*reflection+.14*edge+.42*core*filament);
 }

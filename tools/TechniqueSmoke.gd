@@ -1,0 +1,219 @@
+extends "res://tools/MissionSmoke.gd"
+
+func picture(camera,body,label):
+	if DisplayServer.get_name()=="headless": return
+	camera.position = body.position+Vector3.DOWN*5+camera.basis.z*500
+	await RenderingServer.frame_post_draw
+	var frame = root.get_texture().get_image()
+	var n = roundi(frame.get_height()*.78)
+	var region = Rect2i((frame.get_size()-Vector2i(n,n))/2,Vector2i(n,n))
+	var image = frame.get_region(region)
+	image.resize(370,370,Image.INTERPOLATE_LANCZOS)
+	image.save_png("user://smoke-"+label+".png")
+
+# Optional slow-motion reference. Record alternate frames of the live 60 Hz
+# simulation so attack timing, balance and the grip solver run at normal speed.
+func record_motion(camera,body,rider,kit,rail,mark):
+	for take in 4:
+		rider.ResetTransientState()
+		rider.rotation = 0
+		rider.position = Vector2(450,-455)
+		rider.velocity = Vector2.ZERO
+		match take:
+			0: kit.EquipForm(rider,"Flip",3,false)
+			1: kit.EquipForm(rider,"Grab",10,true)
+			2: kit.EquipForm(rider,"Grind",22,false)
+			3: assert(kit.EquipEffect(rider,24)=="ice_lance")
+		await frames(40)
+		var aimed = take in [1,3]
+		camera.size = 120 if aimed else 92
+		rider.velocity = Vector2(28 if aimed else 104,0)
+		mark.position = rider.position+Vector2(119 if aimed else 300,-8)
+		if take==2:
+			rider.position = rail.position+Vector2(-90,-19)
+			rider.velocity = Vector2(150,100)
+		var action = ["trick_flip","trick_grab","grind","trick_flip"][take]
+		for tick in 60:
+			if tick==4: Input.action_press(action)
+			if tick==[7,39,59,7][take]: Input.action_release(action)
+			if take==1:
+				if tick==18: Input.action_press("ui_right")
+				if tick==30: Input.action_release("ui_right")
+			if take==2:
+				if tick==15: Input.action_press("ui_right")
+				if tick==27:
+					Input.action_release("ui_right")
+					Input.action_press("ui_left")
+				if tick==51: Input.action_release("ui_left")
+			if tick%2==0:
+				await RenderingServer.frame_pre_draw
+				camera.position = body.position+Vector3(54 if aimed else 0,-5,0)+camera.basis.z*500
+				# The pose has settled, but deferred transform updates for this
+				# frame have already run. Apply the camera cut before recording.
+				camera.force_update_transform()
+				await motion_frame("motion",take,tick)
+			await physics_frame
+			if tick==20:
+				assert(rider.IsGrinding if take==2 else rider.IsGrabbing if take==1 else rider.IsFlipping)
+
+# Use live equipment, input, rig and rail contact. A second camera is used only
+# for the optional windowed gallery; headless runs check the same joint poses.
+func run():
+	var route = load("res://tools/RouteFixtures.cs").new()
+	var kit = load("res://tools/TrickFixtures.cs").new()
+	var options = load("res://tools/MobFixtures.cs").new()
+	for node in [route,kit,options]: root.add_child(node)
+	assert(route.PrepareGallery(root.get_node("GameState")))
+	change_scene_to_file("res://scenes/world/World.tscn")
+	await scene_changed
+	await frames(8)
+	options.SetVisualOptions(false)
+	var rider = current_scene.get_node("Player")
+	rider.GodMode = true
+	rider.GravityScale = .001
+	var view = root.get_camera_3d().get_parent()
+	var body = view.get_node("Rider")
+	var board = view.get_node("EnergyBoard")
+	var camera = Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 116
+	camera.rotation_degrees.x = -13
+	current_scene.add_child(camera)
+	camera.current = true
+	for layer in current_scene.find_children("*","CanvasLayer",true,false): layer.visible = false
+	for mob in get_nodes_in_group("mobs"): mob.process_mode = Node.PROCESS_MODE_DISABLED
+	var rails = []
+	var caps = []
+	for slope in [.0,.15,-.16]:
+		var rail = load("res://scenes/world/GrindRail.tscn").instantiate()
+		rail.Width = 400
+		rail.position = Vector2(450,-110-110*rails.size())
+		rail.rotation = slope
+		var index = view.get_child_count()
+		current_scene.add_child(rail)
+		rails.append(rail)
+		caps.append(view.get_child(index).find_child("GrindEdge",true,false))
+	var mark = dummy(rider,Vector2.ZERO,100000)
+	var rendered = DisplayServer.get_name()!="headless"
+	for family in ["Flip","Grab","Grind"]:
+		var count = kit.Forms(family)
+		assert(count>=24)
+		var seen = {}
+		for i in count:
+			rider.ResetTransientState()
+			rider.rotation = 0
+			rider.position = Vector2(450,-455)
+			var casting = family=="Grab" and i in [1,10,19]
+			var duration = kit.EquipForm(rider,family,i,casting)
+			rider.velocity = Vector2(-70 if i%5==3 else 70,0)
+			mark.position = rider.position+Vector2(122,-25)
+			camera.position = Vector3(450,465,5)+camera.basis.z*500
+			await frames(6)
+			var start = kit.ArmAngles(view,rider)
+			if family=="Grind":
+				var rail = rails[i%3]
+				rider.position = rail.position-Vector2(0,12)
+				if i==0:
+					rider.position.x -= 100
+					# Isolate deliberate corrections from the random rail drift.
+					rider.BalanceNoiseMagnitude = 0
+					rider.BalanceDriftRate = 0
+					rider.BalanceMaxDriftRate = 0
+				rider.velocity = Vector2(150 if i%4!=2 else -150,100)
+				await frames(1)
+				Input.action_press("grind")
+				await frames(5)
+				assert(rider.IsGrinding, str(i))
+				assert(kit.CheckGrind(view,caps[i%3]),str("entry ",i))
+				if i==0: await picture(camera,body,"balance-entry")
+				await frames(10)
+				assert(kit.CheckGrind(view,caps[i%3]),str("hold ",i))
+			elif family=="Grab":
+				Input.action_press("trick_grab")
+				await frames(5)
+				if i==10: await picture(camera,body,"crail-reach")
+				await frames(8)
+				assert(rider.IsGrabbing and kit.CheckGrip(view,rider),str("grip ",i))
+				if casting:
+					assert(view.get_node("AttackGeometry").mesh.get_surface_count()>0)
+					assert(view.get_node("CombatLighting").get_children().any(func(l):return l.visible))
+					if rendered: assert(kit.CheckOrigin(view,mark),str("emitter ",i))
+			else:
+				Input.action_press("trick_flip")
+				await frames(2)
+				Input.action_release("trick_flip")
+				await frames(3)
+				if i==3: await picture(camera,body,"cork-start")
+				await frames(roundi(60*duration*.34)-4)
+				assert(rider.IsFlipping and board.basis.is_finite() and not board.basis.is_equal_approx(Basis.IDENTITY))
+				assert(kit.ArmAngles(view,rider).distance_to(start)>.2,str("open ",i))
+			var title: String = rider.LastStartedTrickName
+			assert(not seen.has(title),title)
+			seen[title] = true
+			await picture(camera,body,"pose-%s-%02d"%[family,i])
+			if family=="Grind":
+				if i==0:
+					var settled = board.basis
+					var middle = kit.ArmAngles(view,rider)
+					for direction in ["ui_right","ui_left","ui_right"]:
+						Input.action_press(direction)
+						await frames(24 if direction=="ui_left" else 12)
+						Input.action_release(direction)
+						assert(rider.IsGrinding and kit.CheckGrind(view,caps[0]) and board.basis.is_equal_approx(settled))
+						if abs(rider.GrindBalance)>.3:
+							assert(kit.ArmAngles(view,rider).distance_to(middle)>.18)
+							await picture(camera,body,"balance-"+direction)
+				Input.action_release("grind")
+				Input.action_press("ride_jump")
+				await frames(ceili(duration*60))
+				Input.action_release("ride_jump")
+				await frames(8)
+				assert(not rider.IsGrinding)
+			elif family=="Grab":
+				if casting:
+					Input.action_press("ui_right")
+					await frames(13)
+					assert(kit.CheckGrip(view,rider))
+					if rendered: assert(kit.CheckOrigin(view,mark),str("rotated emitter ",i))
+					if i==10: await picture(camera,body,"crail-turn")
+					Input.action_release("ui_right")
+					await capture("grab-cast-"+str(i))
+				Input.action_release("trick_grab")
+				await frames(6)
+				if i==10: await picture(camera,body,"crail-release")
+				await frames(10)
+				assert(not rider.IsGrabbing)
+				for node in body.find_children("Extension","Node3D",true,false): assert(not node.visible)
+			else:
+				var open = kit.ArmAngles(view,rider)
+				await frames(roundi(60*duration*.33))
+				assert(kit.ArmAngles(view,rider).distance_to(open)>.1,str("catch ",i))
+				if i==3: await picture(camera,body,"cork-tuck")
+				await frames(roundi(60*duration*.24))
+				if i==3: await picture(camera,body,"cork-catch")
+				await frames(ceili(60*duration*.09)+2)
+				assert(not rider.IsFlipping)
+		print("Checked ",count," ",family," techniques")
+	# Below the wake speed, the sole effect during a free turn is the steering jet.
+	var geometry = view.get_node("AttackGeometry").mesh
+	for action in ["ui_left","ui_right"]:
+		rider.ResetTransientState()
+		rider.position = Vector2(450,-455)
+		rider.rotation = 0
+		rider.velocity = Vector2.ZERO
+		await frames(35)
+		assert(geometry.get_surface_count()==0)
+		Input.action_press(action)
+		await frames(14)
+		assert(geometry.get_surface_count()==1 and abs(board.basis.x.y)>.1)
+		assert(kit.CheckJet(view,1 if action=="ui_right" else -1),action)
+		await picture(camera,body,"jet-"+action)
+		options.SetFeedback(true,false)
+		await frames(2)
+		assert(geometry.get_surface_count()==0)
+		Input.action_release(action)
+		options.SetVisualOptions(false)
+	if rendered and "--motion" in OS.get_cmdline_user_args():
+		await record_motion(camera,body,rider,kit,rails[0],mark)
+	for node in [route,kit,options]: node.queue_free()
+	await finish("TECHNIQUE SMOKE PASSED")

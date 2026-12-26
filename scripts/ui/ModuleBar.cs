@@ -127,7 +127,7 @@ public partial class ModuleBar : Control
                     DrawString(GameUi.Display,new(x+36,38),"HOLD",HorizontalAlignment.Center,36,10,GameUi.Muted);
             }
             else DrawString(GameUi.Body,new(x,48),"+",HorizontalAlignment.Center,76,22,new("637884"));
-            string label = item == null ? (i == 6 ? "Offline" : "Empty") : EquipmentArt.Name(item);
+            string label = item == null ? (i == 6 ? "Offline" : "Empty") : EquipmentArt.SlotName(item);
             if (i == 0) label = _jump > 0 ? $"Jump {_jump:0%}" : "Jump";
             if (i == 6 && item != null)
             {
@@ -136,7 +136,7 @@ public partial class ModuleBar : Control
                 ink = active ? GameUi.Cyan : Gold;
             }
             if (i == _repeatSlot && item?.Trick != null) { label = RepeatLabel; ink = Gold; }
-            DrawString(GameUi.Body,new(x+1,70),label,HorizontalAlignment.Center,74,14,ink);
+            DrawString(GameUi.Body,new(x+1,70),label,HorizontalAlignment.Center,74,label.Length>10 ? 12 : 14,ink);
             if (item == null || i != 6 && (i != 0 || _jump == 0)) continue;
             DrawRect(new Rect2(x+2,73,72,4),Ink);
             DrawRect(new Rect2(x+2,73,72*(i == 6 ? _charge : _jump),4),i == 0 || (_active & 64) != 0 ? GameUi.Cyan : Gold);

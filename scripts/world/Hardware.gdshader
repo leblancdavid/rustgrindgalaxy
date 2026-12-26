@@ -2,9 +2,12 @@ shader_type spatial;
 #include "res://scripts/world/SurfaceMaps.gdshaderinc"
 #include "res://scripts/world/BattleWear.gdshaderinc"
 varying vec3 local;
+varying vec3 plane;
 
 void vertex() {
+    impact_uv = impact_coords(VERTEX);
     local = VERTEX;
+    plane = abs(NORMAL);
 }
 
 float grain(vec2 cell) {
@@ -15,7 +18,8 @@ float grain(vec2 cell) {
 
 void fragment() {
     // Resolve brush marks only in close-ups; fade to satin metal at ride distance.
-    vec2 p = local.xy + vec2(.18,-.09)*local.z;
+    vec2 p = plane.z >= max(plane.x,plane.y) ? local.xy :
+        (plane.y > plane.x ? local.xz : local.zy);
     float detail = 1.-smoothstep(.09,.46,length(fwidth(p)));
     float brush = grain(floor(p*vec2(1.5,11.)));
     float scratch = grain(floor(vec2(p.x*.65,(p.y-.32*p.x)*8.)));
@@ -25,9 +29,17 @@ void fragment() {
     ROUGHNESS = .48+detail*(brush-.5)*.21-polish*.24;
     float layer = round(COLOR.a*255.);
     METALLIC = layer == CARBON ? .04 : .32+.36*polish;
-    surface_finish(p/35.,layer,.55,VERTEX,ALBEDO,NORMAL,ROUGHNESS);
+    float pitch = layer == CARBON ? 12. : 23.;
+    vec3 tint = surface_finish(p/pitch,layer,.72,VERTEX,ALBEDO,NORMAL,ROUGHNESS);
+    if (layer == COPPER) {
+        float patina = smoothstep(.02,.19,tint.g-tint.r);
+        ALBEDO = mix(ALBEDO,vec3(.052,.19,.16),patina*.52);
+        METALLIC = .64-.43*patina;
+    }
     float rim = pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),2.);
     float key = smoothstep(.1,.85,NORMAL.y-.3*NORMAL.x);
-    EMISSION = vec3(.09,.19,.29)*rim*key + paint*.085;
-    battle_wear(p,ALBEDO,ROUGHNESS,EMISSION);
+    float bevel = smoothstep(.09,.53,1.-plane.z)*key;
+    float polish_edge = (layer == CARBON ? .14 : .52)*bevel;
+    EMISSION = vec3(.12,.25,.36)*(rim*key+polish_edge)+paint*(.079+.083*key);
+    battle_wear(p,ALBEDO,ROUGHNESS,METALLIC,EMISSION);
 }

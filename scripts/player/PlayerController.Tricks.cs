@@ -2,6 +2,28 @@ using Godot;
 
 public partial class PlayerController : CharacterBody2D
 {
+	// Read-only animation inputs. The same clocks drive the sockets, landing
+	// checks and the board, including faster gear and early grab releases.
+	internal TrickModule.Form VisualForm(ModuleType type) =>
+		Host(type)?.Trick?.Technique(type) ?? TrickModule.Technique(type,0);
+	internal float FlipProgress => IsFlipping
+		? Mathf.Clamp(_trickElapsed/GetTrickDefinition(_activeTrick).DurationSeconds,0,1) : 0;
+	internal float Grip => !IsGrabbing ? 0 : _activeTrickPhase switch
+	{
+		TrickPhase.Startup => Mathf.SmoothStep(0,GrabPhaseTime(GrabSetupDurationSeconds),_trickElapsed),
+		TrickPhase.Active => 1,
+		_ => 1-Mathf.SmoothStep(0,GrabPhaseTime(GrabReleaseDurationSeconds),_trickElapsed)
+	};
+	internal float GrabTilt => GrabHoldAngleRadians;
+	internal float TurnThrust => IsGrinding || IsOnFloor() || IsRecovering || IsDead ? 0
+		: _airRotationRamp*_airRotationRampDirection;
+	// The difficulty clock drops at each joint. The channel clock runs for the whole line.
+	internal float GrindEntry => Mathf.SmoothStep(0,.17f,_normal.Time);
+	internal float RailSlope => _activeRail?.Angle ?? 0;
+	internal Vector2 RailPivot => _boardContact.GlobalPosition;
+	internal float RailShake(float time) => _activeRail?.Shake(time) ?? 0;
+	internal int RideFacing => _facing;
+
 	private void UpdateTrickState(float deltaSeconds, bool wasOnFloor)
 	{
 		if (!IsGrinding && _sequence.Expired(deltaSeconds, Buff("combo_keeper"))) ClearCurrentCombo();

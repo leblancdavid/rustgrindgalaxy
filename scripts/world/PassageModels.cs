@@ -39,7 +39,7 @@ public sealed partial class PlaceholderModels
             else
                 relief.Cliff(s.StartX,s.EndX,Section,tile.Zone,rock);
         }
-        frames.Attach(root,_box,"ServiceBays");
+        frames.Attach(root,_box,"ServiceBays",castShadow:true);
         var layer = natural ? RockFinish(tile.Zone) : GroundFinish(tile.Zone);
         relief.Attach(view,natural ? "RockBed" : "PassageCliff",Finish(layer));
         for (int i=0; i<12; i++)
@@ -135,7 +135,7 @@ public sealed partial class PlaceholderModels
             }
             for (int j=0;j<3;j++)
                 hinge.Part(new(2,-5,26+j),new Vector3(16-j*5,16-j*5,2),j==1 ? Steel : Ink,.785f);
-            hinge.Attach(door,_armor,"HatchHinge");
+            hinge.Attach(door,_armor,"HatchHinge",castShadow:true);
             _passageMotion.Add(_ => door.Rotation = new(0,0,-tile.Travel*Mathf.Pi/2));
         }
         else if (tile.Kind == Passage.Portal)
@@ -168,7 +168,7 @@ public sealed partial class PlaceholderModels
                     ring.Part(dir*44+Vector3.Back*10,new(7,7,2),Ink,a+.785f);
                     amber.Part(dir*44+Vector3.Back*11,new(3,3,1),Ice,a+.785f);
                 }
-                ring.Attach(gate,_armor,"PhaseRim");
+                ring.Attach(gate,_armor,"PhaseRim",castShadow:true);
                 blue.Attach(gate,_box,"FieldCoils").MaterialOverride = Paint(Cyan,true);
                 amber.Attach(gate,_box,"Locks").MaterialOverride = Paint(Gold,true);
                 _passageMotion.Add(time => gate.Rotation = new(0,0,_weather.SteadyLights ? 0 : time*1.8f));
@@ -231,7 +231,7 @@ public sealed partial class PlaceholderModels
                         lift.Part(new(side*90,-10,27+j),new(w,w,3),j==1 ? Steel : Ink,.785f);
                     }
                 }
-                lift.Attach(deck,_armor,"GuideRollers");
+                lift.Attach(deck,_armor,"GuideRollers",castShadow:true);
                 _passageMotion.Add(_ => deck.Position = new(540,-164+260*Mathf.SmoothStep(0,.78f,tile.Travel),0));
             }
             else
@@ -249,7 +249,7 @@ public sealed partial class PlaceholderModels
                 }
             }
         }
-        batch.Attach(root,_armor,"PassageDressing");
+        batch.Attach(root,_armor,"PassageDressing",castShadow:true);
     }
 
     private void CrystalHollow(Node3D root, PassageTile tile, Scenery batch)

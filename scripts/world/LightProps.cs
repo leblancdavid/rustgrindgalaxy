@@ -60,6 +60,8 @@ public sealed partial class PlaceholderModels
             if (tile.Downhill || tile.Transition || tile.CrossingHint.Length>0 || tile.Event != RideEvent.None)
                 kind = Fixture.DeckStrip;
             var foot = new Vector3(tile.Position.X+x,-tile.Position.Y-ground,-27);
+            if (kind!=Fixture.DeckStrip && !_deckProps.Reserve(foot.X,24,kind==Fixture.Streetlamp ? 41 : 24))
+                continue;
             void Part(float dx,float y,float z,float w,float h,float depth,Color c,float angle=0)
                 => batch.Part(foot+new Vector3(dx,y,z),new(w,h,depth),c,angle);
             void Lens(Vector3 at,Vector3 size,Color tint,float angle=0,Mesh shape=null)
@@ -143,6 +145,7 @@ public sealed partial class PlaceholderModels
                     // clear run. A split deck carries its lamp below the rider.
                     if (tile.CrossingHint.Length > 0 &&
                         (tile.GetGroundYAt(x-71)==-1 || tile.GetGroundYAt(x+90)==-1)) continue;
+                    if (!_frontLip.Reserve(foot.X,19,19)) continue;
                     if (tile.HasNode("UpperPlatform")) foot.Y = -tile.Position.Y-tile.LeftGroundY;
                     float slope = Mathf.Atan2(left-right,48);
                     var socket = new Vector3(foot.X,foot.Y-7,36);
@@ -160,50 +163,69 @@ public sealed partial class PlaceholderModels
                     _lighting.Register(socket+Vector3.Back*14,accent,98,4.6f);
                     break;
                 case Fixture.Crystal:
-                    Part(0,4,0,29,14,18,metal,.12f);
+                {
+                    // Leave site selection on its own seed. Limit the lean of
+                    // the two side crystals to the fixture's 24 px reservation.
+                    var growth = SiteRandom(foot,(int)kind);
+                    float tilt = growth.NextSingle()*.32f-.16f;
+                    Part(0,4,0,29,14,18,metal,tilt);
                     for (int j=-1;j<=1;j++)
                     {
-                        float h = j==0 ? 40 : 24+j*4;
-                        float angle = -j*.42f+.07f;
+                        float h = j==0 ? growth.Next(34,45) : growth.Next(18,32);
+                        float angle = j==0 ? tilt : -j*(.21f+.22f*growth.NextSingle());
                         var up = new Vector3(-Mathf.Sin(angle),Mathf.Cos(angle),0);
-                        var start = foot+new Vector3(j*5,6,1);
+                        var start = foot+new Vector3(j*4.3f,6,j==0 ? 0 : 2);
                         var center = start+up*h*.5f;
-                        var prism = Hull(view,center,new(11,h,10),accent,angle);
+                        float width = j==0 ? 11 : 7+growth.NextSingle()*3;
+                        var prism = Hull(view,center,new(width,h,10),accent,angle);
                         prism.Mesh = Quartz;
                         prism.MaterialOverride = _luminousGlass;
-                        prism.SetInstanceShaderParameter("glass_tint",accent.SrgbToLinear());
-                        facets.Part(start+up*(h*.24f)+new Vector3(4,0,6),new(6,h*.47f,6),
-                            accent.Darkened(.38f),angle-.23f);
-                        facets.Part(start+new Vector3(j*3,4,12),new(4,10+j*3,4),accent,-j*.45f);
+                        var tint = accent.Darkened(j==0 ? .05f : .17f+.13f*growth.NextSingle());
+                        prism.SetInstanceShaderParameter("glass_tint",tint.SrgbToLinear());
+                        facets.Part(start+up*(h*.24f)+new Vector3(3,0,6),new(6,h*.47f,6),
+                            tint.Darkened(.38f),angle-.23f);
+                        facets.Part(start+new Vector3(j*4,4,12),new(4,growth.Next(7,15),4),tint,-j*.45f);
                         Lens(center-up*(h*.12f)+new Vector3(-1,0,4),new(1.4f,h*.53f,2),accent,angle);
                         Part(j*8,7,7,11,11-j*2,9,metal.Lightened(.1f),j*.46f);
                     }
                     Halo(view,accent,58,70).Position = foot+new Vector3(0,27,3);
                     _lighting.Register(foot+new Vector3(0,29,34),accent,127,5.8f,.1f);
                     break;
+                }
                 case Fixture.Bloom:
+                {
+                    var growth = SiteRandom(foot,(int)kind);
+                    var leaf = metal.Lerp(accent,.26f);
+                    float lean = growth.NextSingle()*6-3;
                     for (int j=-1;j<=1;j++)
                     {
-                        float h = j==0 ? 60 : 33+j*6;
-                        Part(j*6,h/2-2,0,4,h+6,5,metal,-j*.36f);
-                        var bud = foot+new Vector3(j*12,h,0);
-                        var leaf = metal.Lerp(accent,.26f);
-                        petals.Part(bud,new(15,10,11),Ink);
+                        float h = j==0 ? growth.Next(53,64) : growth.Next(26,44);
+                        float tip = j==0 ? lean : j*(10+growth.NextSingle()*1.6f);
+                        var bud = foot+new Vector3(tip,h,j==0 ? -2 : 1);
+                        var elbow = foot+new Vector3(tip*.75f-lean*.67f,h*.48f,0);
+                        batch.Branch(foot+new Vector3(j*2,-4,0),elbow,4,metal,FinishMap.Leaf);
+                        batch.Branch(elbow,bud,2.8f,leaf,FinishMap.Leaf);
+                        petals.Part(bud,new(13,10,11),metal);
+                        var baseLeaf = elbow.Lerp(foot,.45f);
                         for (int s=-1;s<=1;s+=2)
                         {
-                            petals.Part(bud+new Vector3(s*7,2,1),new(7,19,6),leaf,-s*.7f);
-                            petals.Part(bud+new Vector3(s*4,0,6),new(6,13,4),metal,-s*.46f);
-                            petals.Part(bud+new Vector3(s*6,-3,4),new(4,11,4),accent.Darkened(.32f),Mathf.Pi+s*1.26f);
-                            petals.Part(foot+new Vector3(j*8+s*6,h*.52f,1),new(7,21,5),leaf,-s*.85f);
-                            petals.Part(foot+new Vector3(j*5+s*6,h*.32f,3),new(6,18,6),metal,-s*1.1f);
-                            Part(j*12+s*2,h+11,2,1,5,1,leaf,-s*.29f);
-                            Part(j*12+s*3,h+14,2,2,2,2,accent,.785f);
+                            float angle = -s*(.41f+.35f*growth.NextSingle());
+                            var outer = leaf.Lerp(accent,.19f+.25f*growth.NextSingle());
+                            petals.Part(bud+new Vector3(s*4,2,1),new(6,growth.Next(14,19),6),outer,angle,finish:FinishMap.Membrane);
+                            petals.Part(bud+new Vector3(s*4,0,6),new(6,13,4),metal,angle*.72f);
+                            petals.Part(bud+new Vector3(s*5,-3,4),new(4,11,4),accent.Darkened(.32f),Mathf.Pi+s*1.26f);
+                            petals.Part(elbow+new Vector3(s*4,2,1),new(6,growth.Next(14,19),5),leaf,-s*.85f);
+                            petals.Part(baseLeaf+new Vector3(s*5,2,3),new(6,growth.Next(12,19),6),metal,-s*1.1f);
+                            var anther = bud+new Vector3(s*(2+growth.NextSingle()*2),growth.Next(12,16),2);
+                            batch.Branch(bud+new Vector3(s,7,2),anther,1,leaf,FinishMap.Leaf);
+                            batch.Part(anther,new(2,2,2),accent,.785f);
                         }
-                        Lens(bud+new Vector3(0,5,3),new(11,11,9),accent,.17f*j,_crown);
+                        Lens(bud+new Vector3(0,5,3),new(10,j==0 ? 13 : 10,9),accent,-.17f*j,_crown);
                         Halo(view,accent,37,37).Position = bud+new Vector3(0,6,7);
                     }
                     _lighting.Register(foot+new Vector3(0,41,35),accent,132,6.2f,.18f);
                     break;
+                }
                 case Fixture.Lantern:
                     Part(0,14,0,17,36,17,metal);
                     Part(0,30,0,26,6,23,Ink);
@@ -237,7 +259,7 @@ public sealed partial class PlaceholderModels
                     break;
             }
         }
-        facets.Attach(view,Quartz,"CrystalTips");
-        petals.Attach(view,Leaf,"BloomPetals");
+        facets.Attach(view,Quartz,"CrystalTips",castShadow:true);
+        petals.Attach(view,Leaf,"BloomPetals",castShadow:true);
     }
 }

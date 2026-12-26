@@ -2,6 +2,8 @@ using System.Collections.Generic;
 
 public sealed class MissionRunData
 {
+    // Optional visual override for the entire patrol, including reinforcements.
+    internal RobotPaint? RobotColors { get; set; }
     public bool Practice { get; set; }
     internal GhostRace? Race;
     internal double RideSeconds;

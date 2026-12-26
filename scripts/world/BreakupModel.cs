@@ -8,11 +8,12 @@ internal partial class BreakupModel : Node3D
     private readonly List<Fragment> _fragments = new();
     private MeshInstance3D _blast;
     private float _age, _travel;
-    private bool _dim;
+    private bool _dim, _still;
 
     internal void Assemble(PlaceholderModels models, Node3D hull, GameSettings settings)
     {
-        _travel = settings.ReducedMotion ? .32f : 1;
+        _still = settings.ReducedMotion;
+        _travel = _still ? .32f : 1;
         _dim = settings.ReducedFlash;
         _blast = models.Blast(this,settings.ReducedFlash);
         if (hull!=null) Collect(hull,hull.GlobalPosition,models,settings.ReducedMotion ? 2 : 6);
@@ -50,9 +51,13 @@ internal partial class BreakupModel : Node3D
         _fragments.Add(new(piece,piece.Basis,offset,velocity));
     }
 
-    internal void Advance(float dt, CombatLighting lights = null)
+    internal void Advance(float dt, CombatLighting lights = null, CombatFeedback feedback = null)
     {
         if (!Visible) return;
+        // The owner positions the effect after NodeAdded. Wait for its first
+        // real render tick before releasing debris smoke in world space.
+        if (_age==0 && dt>0 && !_still) feedback?.BlastParticles(Position);
+        int tick = Mathf.FloorToInt(_age*18);
         _age += dt;
         if (_age>=.55f) { Visible = false; return; }
         float t = _age/.55f;
@@ -60,7 +65,7 @@ internal partial class BreakupModel : Node3D
         {
             float heat = 1-Mathf.SmoothStep(.06f,.72f,t);
             var tint = new Color("ff4914").Lerp(new Color("ffb562"),heat*heat);
-            lights.Offer(Position,tint,92+56*heat,10*heat);
+            lights.Offer(Position,tint,92+65*heat,12*heat);
         }
         _blast.SetInstanceShaderParameter("age",t);
         for (int i=0;i<_fragments.Count;i++)
@@ -70,13 +75,15 @@ internal partial class BreakupModel : Node3D
             var shift = f.Velocity*_age + Vector3.Down*(310*_age*_age);
             f.Part.Transform = new((spin*f.Rest).Scaled(Vector3.One*(1-.68f*t*t)),f.Offset+shift*_travel);
             f.Part.Transparency = Mathf.SmoothStep(.48f,1,t);
+            if (!_still && i<3 && _age<.27f && Mathf.FloorToInt(_age*18)>tick)
+                feedback?.FragmentSmoke(f.Part.GlobalPosition,f.Velocity+Vector3.Down*(620*_age));
         }
     }
 }
 
 public sealed partial class PlaceholderModels
 {
-    private readonly ShaderMaterial _blastMaterial = new() { Shader = GD.Load<Shader>("res://scripts/world/Blast.gdshader") };
+    private readonly ShaderMaterial _blastMaterial = SurfaceMaps.Effect("Blast");
 
     internal bool IsPanel(MeshInstance3D part) =>
         part.MaterialOverride is ShaderMaterial mat && mat.Shader==_enamel &&
@@ -85,7 +92,7 @@ public sealed partial class PlaceholderModels
     internal MeshInstance3D Blast(Node3D root,bool reduced)
     {
         var sprite = new MeshInstance3D { Mesh = _halo, MaterialOverride = _blastMaterial,
-            Scale = new(76,76,1), Position = new(0,0,-6),
+            Scale = new(92,92,1), Position = new(0,0,-6),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         root.AddChild(sprite);
         sprite.SetInstanceShaderParameter("dim",reduced);

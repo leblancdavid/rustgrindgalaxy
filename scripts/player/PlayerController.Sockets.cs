@@ -200,7 +200,8 @@ public partial class PlayerController
             {
                 float p = Consume("discharge");
                 ShowAttack("static_discharge", RiderCenter, AimPoint(enemy), 55);
-                foreach (var target in Nearby(55, enemy.GlobalPosition)) HitMob(target, 2 * p, MineralType.Solar);
+                foreach (var target in Nearby(55, enemy.GlobalPosition))
+                    HitMob(target, 2 * p, MineralType.Solar, incoming: AimPoint(enemy).DirectionTo(AimPoint(target)));
                 break;
             }
         if (_clock >= _scanTick)
@@ -273,9 +274,10 @@ public partial class PlayerController
 
     public bool BonusMaterial() => Consume("crate") > 0 || GD.Randf() < Stats["extra_crate_material"] + Buff("reclaimer");
 
-    private void Utility(string id, float normal, bool held, SocketBonus bonus)
+    private Node2D? Utility(string id, float normal, bool held, SocketBonus bonus)
     {
         float p = normal * bonus.Factor;
+        Node2D? destination = null;
         void Apply(string key, float value, float seconds)
         {
             if (held) _held[key] = value;
@@ -291,6 +293,7 @@ public partial class PlayerController
             case "smelter":
                 var mark = held ? Nearby(80).FirstOrDefault(e => e.Tagged <= 0) : Aim();
                 if (mark != null) mark.Tagged = 4 * p * (1 + Stats["mark_duration"]);
+                destination = mark;
                 break;
             case "thermal_scan": case "prospector": case "trajectory_lens": case "survey_pulse":
                 Apply(id, held && id == "thermal_scan" ? p : normal,
@@ -316,6 +319,7 @@ public partial class PlayerController
                     .OrderBy(h => GlobalPosition.DistanceSquaredTo(h.GlobalPosition)))
                 {
                     hazard.Suppressed = Mathf.Max(hazard.Suppressed, held ? .1f : 3 * p);
+                    destination ??= hazard;
                     if (!held) break;
                 }
                 break;
@@ -335,6 +339,7 @@ public partial class PlayerController
                 break;
             case "target_lock":
                 _lock = Aim(rangeScale: held ? bonus.Factor : 1);
+                destination = _lock;
                 Apply("lock", p, 3 * p);
                 if (_lock != null) _lock.Marked = Mathf.Max(_lock.Marked, (held ? .1f : 3 * p) * (1 + Stats["mark_duration"]));
                 break;
@@ -348,19 +353,30 @@ public partial class PlayerController
                 break;
             case "null_signal":
                 float delay = p * (1 + Stats["interrupt_delay"]);
-                if (!held) Aim(eligible: e => e.Telegraphing)?.Interrupt(delay);
+                if (!held)
+                {
+                    var caster = Aim(eligible: e => e.Telegraphing);
+                    caster?.Interrupt(delay);
+                    destination = caster;
+                }
                 else foreach (var mob in Nearby(80))
-                    if (_affected.Add(mob.GetInstanceId())) mob.Distract(.45f * delay);
+                    if (_affected.Add(mob.GetInstanceId()))
+                    {
+                        mob.Distract(.45f * delay);
+                        destination ??= mob;
+                    }
                 break;
             case "entropy_tag":
                 foreach (var mob in held ? Nearby(80) : new[] { Aim() })
                 {
                     if (mob == null) break;
+                    destination ??= mob;
                     mob.Curse = Mathf.Max(mob.Curse, (held ? .05f : 3) * (1 + Stats["curse_duration"]));
                     mob.CurseStrength = (held ? .12f : .2f) * p;
                 }
                 break;
         }
+        return destination;
     }
 
     private void Activate(SubmoduleActive a, float power, bool held, float dt, SocketBonus bonus)
@@ -373,21 +389,23 @@ public partial class PlayerController
         // Continuous slots run every physics tick. Give each channel its own visual cadence.
         bool needsCue = a.Role != SubmoduleRole.Offense || a.Id == "static_discharge" || held && a.Id == "void_rupture";
         if (a.Id == "repair_nanites" && !held && Cooldown(a.Id) > 0) return;
-        if (needsCue && (!held || Running.Time >= Running.NextVisual))
-        {
-            if (held) Running.NextVisual = Running.Time + .48f;
-            var center = RiderCenter;
-            ShowAttack(a.Id, center, center + Vector2.Right * GetVisualTravelDirection(),
-                life: .48f, follow: true, activation: true);
-        }
+        bool emit = needsCue && (!held || Running.Time >= Running.NextVisual);
+        var center = RiderCenter;
+        var direction = GetVisualTravelDirection();
+        Node2D? destination = null;
         _firstHit = 0;
         if (a.Role == SubmoduleRole.Offense) Attack(a, power, held, bonus.Factor);
         else if (a.Role == SubmoduleRole.Movement) MoveEffect(a.Id, power, held, dt, bonus);
         else if (a.Role == SubmoduleRole.Defense) Protection(a.Id, power, held, dt, bonus);
-        else Utility(a.Id, power, held, bonus);
+        else destination = Utility(a.Id, power, held, bonus);
         if (bonus.Percent > 0 && (!held || !Running.Ran) &&
             (a.Id != "ghost_descent" || held || !IsGrinding && Velocity.Y > 0))
             AnnounceSynergy(a, power, held, bonus);
+        if (!emit) return;
+        if (held) Running.NextVisual = Running.Time + .48f;
+        bool field = a.Id == "sanctuary" && !held;
+        ShowAttack(a.Id, center, field ? _sanctuary : center + Vector2.Right * direction,
+            life: field ? 2 : .48f, follow: !field, activation: true, target: destination, held: held);
     }
 
     private void Thrust(float amount)

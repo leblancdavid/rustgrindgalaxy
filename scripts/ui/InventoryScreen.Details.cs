@@ -98,6 +98,8 @@ public partial class InventoryScreen
         _work.Text = empty && _state.Data.WorkshopUnlocked ? "Choose part…" : "Augment";
     }
 
+    private bool IsSample(ModuleInstance item) => _practice && item.InstanceId.StartsWith("practice-",StringComparison.Ordinal);
+
     private void ShowTrick(ModuleInstance item,float speed,PlayerLoadout projected)
     {
         _detailHost = item;
@@ -108,7 +110,7 @@ public partial class InventoryScreen
         _timing.Text = $"{type}    Output {trick.Rating(type):0.#}    {time} {trick.Duration(type,speed):0.00}s" +
             (type == ModuleType.Grab ? " + hold" : "");
         var keys = Bindings(item);
-        _bound.Text = keys.Length == 0 ? "In inventory" : $"Equipped   {keys}";
+        _bound.Text = keys.Length == 0 ? IsSample(item) ? "Trick library" : "In inventory" : $"Equipped   {keys}";
         _bound.TooltipText = _bound.Text;
         foreach (var slot in Enum.GetValues<TrickTrigger>())
         {
@@ -146,7 +148,8 @@ public partial class InventoryScreen
             string when = slot switch { TrickTrigger.OnStart => "Triggers when the trick starts.",
                 TrickTrigger.During => "Runs while the trick is active.", _ => "Triggers when the trick finishes." };
             text = Section($"{Trigger(slot)}   /   Empty",GameUi.Cyan) + $"\n{when}\n";
-            text += Paint(_mission ? "Install parts at Augments aboard ship." :
+            text += Paint(IsSample(_detailHost) ? "Practice copies have empty sockets. Extract the trick as cargo to customize it." :
+                _mission ? "Install parts at Augments aboard ship." :
                 !_state.Data.WorkshopUnlocked ? "Unlock Augments after your first clear." :
                 $"Loose parts: {_state.Data.Loose.Count}    Installers: {_state.Data.Installers}    Cost: 1 installer",Muted);
         }

@@ -127,7 +127,9 @@ public partial class PlayerController : CharacterBody2D
 			_boardIdleFrames = LoadFrames(BoardAnimRoot + "/idle", "board_");
 			_boardGrindFrames = LoadFrames(BoardAnimRoot + "/grind", "board_");
 			_boardMoveFrames = LoadFrames(BoardAnimRoot + "/move", "board_");
-			if (_boardVisual != null)
+			// Keep the board transform for posing. The ship and missions both
+			// draw the glow, dust, sparks and wake in their shared 3D view.
+			if (_boardVisual != null && GetParent() is not (World or ShipDeck))
 			{
 				_boardVisual.TextureFilter = CanvasItem.TextureFilterEnum.Linear;
 				if (_boardGlow == null && ResourceLoader.Exists(BoardGlowTexPath))
@@ -147,8 +149,7 @@ public partial class PlayerController : CharacterBody2D
 						_boardVisual.AddChild(_boardGlow);
 					}
 				}
-				// Missions generate their trails in the 3D view.
-				if (GetParent() is not World) InitBoardFx();
+				InitBoardFx();
 			}
 			_animInit = true;
 		}

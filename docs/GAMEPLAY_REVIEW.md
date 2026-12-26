@@ -14,7 +14,7 @@ Settings are shared across slots in `user://settings.cfg`. Assigning an occupied
 
 **Controller** swaps assigned buttons. Use the left stick or D-pad to ride, A to jump, LB to grind, X/Y/RB/D-pad up for tricks and L3 for Ultimate. D-pad down operates stations, View opens inventory, R3 opens stats and Start pauses. Button prompts follow the active device.
 
-**Sound and accessibility** controls four audio buses, damage numbers, rail highlights, controller vibration and tutorial hints. **Steady camera and reduce motion** fixes the camera lead, holds the opening shots still, removes the board wake and pauses decorative movement. Shockwaves appear at their full radius and fade in place. **Reduce impact flashes** dims casts and sparks and turns off the extra light from attacks and explosions. Both options steady lightning, rail glints and board lighting. Attack warnings and moving platforms remain visible.
+**Sound and accessibility** controls four audio buses, damage numbers, rail highlights, controller vibration and tutorial hints. **Steady camera and reduce motion** fixes the camera lead, holds the opening shots still, softens landing compression and removes the board wake, steering jets, long projectile trails, drifting smoke, hit recoil animation and loose impact particles. Shockwaves appear at their full radius and fade in place. Board rotations, grips, balance corrections, actual knockback and attack warnings remain readable. **Reduce impact flashes** dims casts, sparks and glowing smoke. It suppresses the glow in damaged armor, the extra light from grinds and combat, and the corresponding wet-deck reflections. Both options steady lightning, rail glints and board lighting.
 
 Slot previews and loading share campaign and equipment validation. Failed ship transactions, including probe launches, equip changes and purchases, roll back. If settlement cannot save, the results screen retains the earned rewards in memory. Resolve the storage issue and choose **Retry save and return** before closing the game.
 
@@ -30,7 +30,7 @@ Follow the Bridge prompts to launch Extraction. The guide above the trick bar us
 | --- | --- |
 | Left / Right | Accelerate, rotate in the air, or correct balance on a rail. Release to coast. |
 | Space | Hold up to half a second on ground or rail, then release to ollie. Release up to 0.10 s after riding off an edge. Press up to 0.12 s before landing to queue the next jump. |
-| Shift | Hold while descending onto a gold rail for 3 extra pixels of catch range above and below it. Keep the white needle centered. Ollie to leave early. |
+| Shift | Hold while descending onto a glowing edge for 3 extra pixels of catch range above and below it. Keep the white needle centered. Ollie to leave early. |
 | 1–4 | Tap for a flip, hold for a grab, according to the equipped technique. Level the board before landing. |
 | I | Inspect inventory. During a mission, this pauses the ride. Press I or Esc to resume. |
 | C | Open character stats at the terminal or pause to inspect the current rider. I switches to inventory; C or Esc closes the sheet. |
@@ -49,6 +49,8 @@ Gold pads launch; green pads boost. A fall returns you to the last activated bea
 
 **Rail balance:** Keep the white needle inside the green brackets above Ren. They mark the middle half of the meter, where Radiant Edge works. The taller amber and red marks show increasing drift. A prompt on the side to steer toward shows the assigned correction control. Reaching either end throws Ren off the rail.
 
+**Watch the trick:** [Play four clips at half speed](art/TrickPlayback.webp) or compare the [lift, tuck and catch](art/TrickMotion.jpg) on a Corkscrew. Hold a Crail to see the rear hand reach across to the nose, then steer in the air. A short jet fires from the vane on the side that lifts. Try a 50-50 and alternate corrections: Ren's shoulders and arms move while the deck stays planted. A slide can put the nose or tail beside the rail.
+
 **Route and cargo:** The top right shows the objective and current segment (white). Completed segments use the biome color. The top left shows scrap and carried minerals. Above three mineral types or during a boss fight, the HUD switches to the mineral total. Open **Inventory → Materials** for the breakdown.
 
 Cast names appear below the active timers. “No target” means an aimed attack found no valid enemy. A segmented cyan shield around Ren shows protection, including brief immunity after a hit. Gold sparks show Static Discharge is armed, and red rings warn of enemy attacks.
@@ -65,7 +67,17 @@ Offense, Defense, Movement and Utility show all 72 possible passives with equipp
 
 Open **Inventory (I) → Materials** to compare carried cargo with ship storage and check [material uses](CAMPAIGN_LOOP.md#materials-and-spending). Press **Esc** to return to gear. After extraction, compare each material's carried count, reward and drill output against the gain and new storage balance.
 
-**New campaign:** Complete Kickflip to fire Ice Lance. Enter a grind to gain Hardlight Shield. Extract once for Nose Grab with Chain Lightning. Overclock unlocks in sector three. The table below shows the **full-kit smoke fixture**.
+**New campaign:** Complete Kickflip to fire Ice Lance. Enter a grind to gain Hardlight Shield. Extract once for Nose Grab with Chain Lightning. Overclock unlocks in sector three.
+
+Look for a small wrist, visor or nozzle movement as the socket fires. A held grab keeps both the grip and the board angle. Compare [offensive attacks](art/OffenseEffects.jpg), [defenses](art/DefenseEffects.jpg), [movement assists](art/MovementEffects.jpg) and [utility effects](art/UtilityEffects.jpg). A tracking attack follows its target. Instant hits apply damage on release; the moving crest shows the path. A shield block flashes cyan at the shield. Heat Screen flashes orange and leaves a puff of smoke where it intercepts a round. On an unblocked hit, look for [recoil and elemental debris](art/ElementalHits.jpg).
+
+In the [half-speed impact playback](art/ImpactPlayback.webp), watch the sparks slow and fall, the fire lift off the armor, and the smoke drift away from the tumbling carrier panels. In a live ride, check that the red optic, attack warning and landing surface stay visible during a burst. A smoking hull signals low health. Smoke and debris do no damage.
+
+[Watch the landing and grind at half speed](art/LightingPlayback.webp), then compare the [light on nearby surfaces](art/LightAndShadow.jpg). Look for the shoulders to dip on landing and the helmet to settle a little later. Grind sparks should light the fasteners below the board. A beam should light the track between the glove and the target. Check that shadows stay under the rider and patrols on slopes, stairs and lifts.
+
+After a hit, watch [Ren and a raider cool down](art/BattleWear.jpg). The cracks lose their glow within 1.24 seconds and the temporary marks fade completely by 4.2 seconds. A block should leave the armor clean. Fading marks do not restore hull points. Scratches from low enemy health remain visible.
+
+**Full-kit smoke fixture:** These bindings are supplied by the test runner.
 
 | Fixture equipment | Attack | Protection | Movement |
 | --- | --- | --- | --- |
@@ -101,6 +113,8 @@ The HUD shows up to three live effects or cooldowns; see **Stats → Properties*
 Search spares by name, type, rarity, active or mineral. The grid displays 20 results per page. **Manage** protects a selected item with a favorite star or lock and saves five sets of bindings. Presets reference the actual items; tuning an item changes it in every preset. Bulk sale includes eligible matches on every page. Read the confirmation carefully.
 
 **Practice** starts a separate four-segment deck with two harmless targets and a rail line. The damage clock starts on the first hit. Open inventory to try a different binding and reset the meter. An equipped Ultimate refills between activations. Esc or the gate returns to the ship. Practice changes, rewards, deaths and clears never enter the campaign.
+
+**Try any trick:** Open **Inventory → Practice** aboard ship, then press **I → [Trick library](art/PracticeLibrary.jpg)**. Pick **Flips**, **Grabs** or **Grinds**. Each has three pages of eight techniques. Search by name or sort by name or base time. Select a sample and use **Equip** or **Replace**, then close inventory. Tap its number for a flip, hold it for a grab, or catch a rail with Shift for a grind. Library samples have empty sockets. Choose **My gear** to compare a trick with your own equipped effects. Compact slots abbreviate some names; the inspector shows the full name.
 
 **Inventory → Race** starts a local two-player time trial on a fixed four-segment course. Press Enter or A for a three-second countdown. Cross the green gate within 120 seconds; jumping over it counts. After P1 finishes, pass the controls and confirm the handoff. P2 races a cyan ghost of P1. The fastest time wins; equal times tie. Esc or Start leaves the match. Both turns use the ship’s equipped kit, with no equipment changes, rewards or penalties.
 
@@ -165,7 +179,8 @@ Run `--headless --fixed-fps 60 --quit-after 3600 --script res://tools/EventSmoke
 - Ten shared layouts include flat connectors, ramps, split platforms, half-pipes and gaps with rail crossings. Each biome adds a distinct terrain profile, its reverse and its vertical inversion, with rails following the terrain. The generator aligns floor heights and limits elevation drift.
 - Each full mission draws one traversal challenge near extraction. Spillway → Roller Exit links a boosted downhill grind into rolling rails. Viaduct → Drop Steps connects a high transfer route to descending rail steps. Launch Catch uses a gold pad to reach an overhead rail. Pump Track has short, separated grinds. Split Bowl offers a high shortcut above a lower rail chain. Kicker pairs a speed pad and uphill takeoff with an elevated catch. Look for the secondary mineral above each line. Missing a transfer leaves a continuous lower deck.
 - Full missions draw from five gap crossings: the introductory rail gap, a raised landing, two jumps with a recharge island, a 510 px cable crossing or a long jump to a lower shelf. Jump onto the cable with Shift held and use left/right to balance. Gold stripes mark takeoff and cyan marks the landing. Crossings offer a mineral reward and omit enemy and hazard spawns.
-- Watch for [dynamic passages](ENVIRONMENT_INVENTORY.md#dynamic-passages): falls, freight lifts, gravity inverters, phase gates and trapdoors. Worn connected grind lines share strain and collapse after 1.1 seconds of cumulative contact. They repair after four seconds.
+- Look for a fine amber edge and paired marks at each end of a [grindable surface](ENVIRONMENT_INVENTORY.md#grind-surfaces). Enable **Highlight rails** for a stronger outline. Red stripes warn of wear. Connected worn lines share strain and collapse after 1.1 seconds of cumulative contact. They repair after four seconds. Fallen pieces cannot catch the board.
+- Watch for [dynamic passages](ENVIRONMENT_INVENTORY.md#dynamic-passages): falls, freight lifts, gravity inverters, phase gates and trapdoors.
 - Standard planet missions have a three-tile descent in the first biome, with shorter terrain profiles in later biomes. Hills have short rollers, dunes have wider crests and snow peaks have the steepest sustained grade. The curve begins and ends level, with no forced launches, rails, traps or enemy spawns along its 3,840 px length. Release the direction key to coast or charge a jump for tricks. The existing 2D simulation and the smooth-shaded 3D mesh use the same height samples every 8 px.
 - Tricking previously had no offensive contact handler. `EnemyBase` now checks the rider's trick and grind state on entry and defers damage until after the physics callback. Unstable rails increase balance noise because the current grind controller derives speed from entry momentum.
 - `MissionView3D` maps `(x, y)` to `(x, -y, z)` and follows the rider with a tilted orthographic camera. [Cliffs and piers](ENVIRONMENT_INVENTORY.md#ground-faces-and-catwalks) follow the terrain profile and deck undersides. Only the marked rail and gameplay surfaces catch the board. Keep the board origin at the existing animation pivot; its pitch and yaw come from the trick controller. Menus and HUD remain on the canvas.
@@ -220,15 +235,91 @@ Three windowed runs on the same RTX 4070 used the settings above with the new te
 | Combat with 20 added raiders | 3.79 | 5.85 | 11.19 | 390 |
 | Inventory with 500 added items | 1.52 | 1.96 | 2.21 | 695 |
 
-Median scene load was 899 ms and median inventory opening time was 86 ms. Combat p99 ranged from 10.14 to 11.47 ms. Frame pacing on lower-end hardware and at higher resolutions remains unverified.
+Median scene load was 899 ms and median inventory opening time was 86 ms. Combat p99 ranged from 10.14 to 11.47 ms.
+
+The next comparison starts with the parallax, grind surface and robot updates. Each cell shows **before → after** adding the more varied vegetation, rocks, building details and rail fittings. Both versions used three windowed runs on the same RTX 4070 with the seed and settings above. Frame times are medians across runs in milliseconds. Draw calls and node counts are peaks across runs.
+
+| Scenario | Median | p95 | p99 | Draw calls | Nodes |
+|---|---:|---:|---:|---:|---:|
+| Ride | 1.54 → 1.62 | 2.17 → 2.43 | 3.96 → 4.06 | 319 → 324 | 2,734 → 2,845 |
+| Downhill | 1.37 → 1.52 | 1.63 → 1.88 | 2.03 → 2.30 | 246 → 256 | 2,594 → 2,709 |
+| Combat with 20 added raiders | 3.08 → 3.30 | 4.60 → 5.12 | 8.81 → 9.12 | 385 → 394 | 3,204 → 3,319 |
+| Inventory with 500 added items | 1.29 → 1.33 | 1.70 → 1.75 | 1.86 → 2.05 | 708 → 710 | 3,402 → 3,517 |
+
+Median scene load rose from 912 to 918 ms and median inventory opening time from 83 to 85 ms. Combat p99 ranged from 8.42 to 10.09 ms after the vegetation update. Inventory p99 was 1.81 and 2.05 ms in two runs and 8.68 ms in the third.
+
+The rider, enemy, salvage and wildlife updates added four surface textures and more moving parts. Three more windowed runs used the same RTX 4070, settings and seed. The rider finished each scenario within 0.01 px of the previous runs. Times are in milliseconds; draw calls and nodes are peaks.
+
+| Scenario | Median | p95 | p99 | Draw calls | Nodes |
+|---|---:|---:|---:|---:|---:|
+| Ride | 1.71 | 2.70 | 4.28 | 321 | 2,841 |
+| Downhill | 1.51 | 1.87 | 2.20 | 256 | 2,711 |
+| Combat with 20 added raiders | 3.54 | 5.28 | 9.64 | 397 | 3,321 |
+| Inventory with 500 added items | 1.36 | 1.86 | 2.09 | 706 | 3,519 |
+
+Compared with the vegetation update, median frame time increased by 0.09 ms on the ride and 0.25 ms in combat. Combat p99 ranged from 9.37 to 9.76 ms. Median scene load rose from 918 to 946 ms. Inventory still took about 85 ms to open.
+
+**Tricks and combat effects.** Six windowed runs used the same RTX 4070, settings and seed. Each time below is the median of the six runs' corresponding percentiles, in milliseconds. Draw calls and nodes are peaks. All four end positions stayed within 0.01 px of the previous build.
+
+| Scenario | Median | p95 | p99 | Draw calls | Nodes |
+|---|---:|---:|---:|---:|---:|
+| Ride | 1.74 | 2.41 | 4.31 | 325 | 2,860 |
+| Downhill | 1.51 | 1.80 | 2.30 | 256 | 2,720 |
+| Combat with 20 added raiders | 3.32 | 4.78 | 9.29 | 394 | 3,330 |
+| Inventory with 500 added items | 1.38 | 1.68 | 1.88 | 710 | 3,536 |
+
+Median scene load was 943 ms and inventory took 86 ms to open. Combat p99 ranged from 8.96 to 9.80 ms. The first three runs included a downhill p99 of 3.38 ms and an inventory p99 of 11.02 ms. The repeat set measured 2.25–2.30 ms and 1.74–2.06 ms respectively.
+
+**Textured trails, impacts and smoke.** Six more runs used the same RTX 4070, 1280×720 settings and seed. The table gives the median of each percentile in milliseconds and the peak draw and node counts. All four end positions matched the preceding six runs within 0.01 px.
+
+| Scenario | Median | p95 | p99 | Draw calls | Nodes |
+|---|---:|---:|---:|---:|---:|
+| Ride | 1.73 | 3.14 | 4.41 | 326 | 2,869 |
+| Downhill | 1.53 | 1.97 | 2.39 | 257 | 2,721 |
+| Combat with 20 added raiders | 3.38 | 4.82 | 9.09 | 397 | 3,331 |
+| Inventory with 500 added items | 1.38 | 1.73 | 1.92 | 707 | 3,537 |
+
+Median combat frame time rose by 0.06 ms and peak combat draws rose by three. Ride p95 rose from 2.41 to 3.14 ms and varied from 2.41 to 3.96 ms across the six runs. Median scene load rose from 943 to 985 ms. Inventory took 85 ms to open.
+
+**Local lighting, shadows, animation and armor damage.** Six windowed runs on the same RTX 4070 used seed 731 and the 1280×720 settings above. Times are medians across runs in milliseconds. Draw calls and nodes are peaks. All four end positions matched the preceding six runs within 0.01 px.
+
+| Scenario | Median | p95 | p99 | Draw calls | Nodes |
+|---|---:|---:|---:|---:|---:|
+| Ride | 1.66 | 2.36 | 4.34 | 305 | 2,867 |
+| Downhill | 1.49 | 1.79 | 2.20 | 263 | 2,727 |
+| Combat with 20 added raiders | 3.32 | 4.92 | 9.27 | 341 | 3,337 |
+| Inventory with 500 added items | 1.38 | 1.83 | 2.04 | 644 | 3,543 |
+
+Ride p95 ranged from 2.27 to 3.04 ms. Combat p99 rose from 9.09 to 9.27 ms while peak combat draws fell from 397 to 341. Median scene load was 970 ms and inventory took 87 ms to open.
+
+### Crowded combat at 1080p
+
+```sh
+godot --path . --windowed --fixed-fps 60 --script res://tools/EffectBenchmark.gd -- --mission-smoke --1080p
+```
+
+The ride benchmark repeats a starter flip against raiders. This separate [staged volley](art/EffectVolley.jpg) holds Ren and six targets in place on an industrial deck. Every 15 ticks it launches five types of hostile round and, eight ticks later, hits the targets with all six minerals. Three blasts go off every 18 ticks. The camera, projectiles, debris, lights and smoke update in the live mission. Each of three passes warms up for 60 ticks and samples 240 real frame intervals. Run it separately from other tests and require `EFFECT BENCHMARK PASSED` with no engine or script errors.
+
+On the same RTX 4070 at 1920×1080, 100% render scale and 4× MSAA, the original textured effects measured 7.79–8.70 ms median, 9.51–12.05 ms p95 and 10.93–13.11 ms p99 over three passes, with a peak of 367 draw calls.
+
+With the new lighting, shadows and armor damage, two runs gave the following frame times. Each cell lists the three passes in order, in milliseconds.
+
+| Run | Median | p95 | p99 | Peak draw calls |
+|---|---|---|---|---:|
+| First | 4.65 / 5.12 / 5.29 | 6.05 / 11.15 / 8.10 | 6.73 / 22.35 / 14.74 | 311 |
+| Repeat | 5.01 / 5.41 / 4.95 | 6.50 / 6.97 / 7.14 | 7.04 / 7.94 / 8.80 | 311 |
+
+The second pass exceeded the 16.67 ms frame budget for 60 fps at p99. This did not recur in the repeat run. All six passes peaked at 23 hostile rounds, ended with all 96 smoke plumes in use and cleared every round, impact and plume within 156 ticks after firing stopped. The first pass saves `user://smoke-effect-volley.png`. Run `combat_gallery()` after the [other combat captures](ENVIRONMENT_INVENTORY.md#combat-at-ride-distance) to refresh the image.
+
+These timings cover one machine. Simultaneous Ultimates and tricks, lower-end hardware and resolutions above 1080p still need separate performance checks.
 
 ## Verification and remaining playtests
 
 `GhostSmoke --campaign` rides both turns, checks the overlap fade and a recorded flip, checks the winner after delaying P2 and compares the save before and after. For the gallery, run `GhostSmoke.gd` in a 16:9 window at `--fixed-fps 60` with `-- --mission-smoke --campaign`, then `python -B -c "from tools.CharacterGallery import ghost_gallery; ghost_gallery()"`. `MenuSmoke` advances and skips the prologue. `CampaignSmoke` checks the contract milestones and prestige archive, and `SectorSmoke` checks the final message on the results screen.
 
-`SectorSmoke --campaign` checks protected sales, preset reload, controller input, practice gear and save isolation, all 21 first-sector contracts, the Keeper's marked strike, travel and the five later guardian arenas. It supplies quota items and defeats enemies by script. Human playtesting is still needed for route difficulty, attack readability, controller comfort and music mix.
+`SectorSmoke --campaign` checks protected sales, preset reload, controller input, all nine Practice library pages, temporary bindings, save isolation, all 21 first-sector contracts, the Keeper's marked strike, travel and the five later guardian arenas. Windowed runs check scenery against both gantries and the full swing of the entrance hoist on each route. The test supplies quota items and defeats enemies by script. Human playtesting is still needed for route difficulty, attack readability, controller comfort and music mix.
 
-`RidingSmoke` checks buffered jump expiry and launch, a moving perfect landing, camera lead, charged releases inside and outside the edge window, and a descending rail catch. Run windowed for `smoke-perfect.png` and `smoke-edge-jump.png`. In ride logs, `PerfectLandings` is a subset of `CleanLandings`.
+`RidingSmoke` checks buffered jump expiry and launch, landing compression and rebound, dust, a moving perfect landing, camera lead, charged releases inside and outside the edge window, and a descending rail catch. Run windowed to check that the two wake ribbons stay connected through takeoff and save `smoke-perfect.png` and `smoke-edge-jump.png`. In ride logs, `PerfectLandings` is a subset of `CleanLandings`.
 
 For the inventory and HUD examples, run `UiSmoke.gd` windowed at `--fixed-fps 60` with `-- --mission-smoke --4k`, then run `python -B -c "from tools.CharacterGallery import console_gallery; console_gallery()"`. The test adds spare modules, a loose submodule and an installer to the isolated full-kit save.
 
@@ -247,16 +338,21 @@ godot --headless --fixed-fps 60 --script res://tools/CampaignSmoke.gd -- --missi
 | `CampaignSmoke.gd`, `EventSmoke.gd`, `SaveSmoke.gd`, `TutorialSmoke.gd` | `--mission-smoke --campaign` | Opening, progression, prestige, events, write failures and onboarding |
 | `MenuSmoke.gd` | `--mission-smoke --keep-menu`, then `--mission-smoke --verify-menu` | Saves and settings across restarts |
 | `UiSmoke.gd` | `--mission-smoke` | Full-kit inventory, swap previews and applied results, shared bindings, caps, empty and filled sockets, installation, mixed minerals, stat tabs, simulated controller input, hull warnings and rail correction. Windowed runs use 960×540 by default. Add `--1080p` or `--4k` to check the same layouts at higher resolution. |
-| `ShipSmoke.gd`, `MobSmoke.gd` | `--mission-smoke` | Ship stations, Reduced Motion, expedition indicators and both upgrade meters. Windowed ship runs supply the [crew deck gallery](ENVIRONMENT_INVENTORY.md#crew-deck-equipment). Allow 10,000 frames for MobSmoke. It checks all 86 attacks, pack spacing, HP and collision sizes. Windowed runs save `smoke-packs.png`. |
-| `CombatArtSmoke.gd` | `--mission-smoke` | Checks armor wear, five hostile shot shapes, debris cleanup, overlapping blast lights, rider priority and Reduced Flash. Run windowed for the [combat comparison](ENVIRONMENT_INVENTORY.md#combat-at-ride-distance). |
-| `RespawnSmoke.gd`, `RecoverySmoke.gd` | `--mission-smoke` | Cargo penalties, beacons and failed landings. Respawn also checks trap suppression, pad dimensions, scrap, extraction signals, debris cleanup and Reduced Motion. Run windowed for the [route comparison](ENVIRONMENT_INVENTORY.md#route-signals-and-patrols). |
-| `PassageSmoke.gd`, `EnvironmentSmoke.gd`, `WeatherSmoke.gd` | `--mission-smoke` | Transfers, deck geometry and weather. See [windowed checks](ENVIRONMENT_INVENTORY.md#verification-and-replacement). |
+| `ShipSmoke.gd`, `MobSmoke.gd` | `--mission-smoke` | Ship stations, a midair flip with effects and lighting, Reduced Motion, expedition indicators and both upgrade meters. Windowed ship runs supply the [crew deck gallery](ENVIRONMENT_INVENTORY.md#crew-deck-equipment). Allow 10,000 frames for MobSmoke. It checks attacks for all 86 species, shell materials, optics, pack spacing, HP and collision sizes. Windowed runs save `smoke-packs.png`. |
+| `TechniqueSmoke.gd` | `--mission-smoke` | All 72 forms, compact names, arm movement, grip contact, free-hand and two-handed casting, steering jets, balance and rail clearance on flat, uphill and downhill lines. Use `--1080p` in a window for the pose galleries. |
+| `LightingSmoke.gd` | `--mission-smoke` | Checks rail light alignment, ricochets, pickup lights, raider foot placement, shared paint, temporary damage and accessibility settings. Add `--1080p` in a window to check shadows from Ren, a crate and a raider, spark filaments on hits and grinds, bloom, Flamethrower, impact lighting and cooled paint. Add `--motion` for the [half-speed close-ups](ENVIRONMENT_INVENTORY.md#mission-lighting). |
+| `CombatArtSmoke.gd` | `--mission-smoke` | Mission paint, armor wear, five projectile paths, reversal, six elemental hits, opposing knockback, recoil and return, light limits and both accessibility switches independently. An 18-blast stress case checks cleanup. Windowed runs check the shared texture, visibility, plume rise and 96-puff cap. Add `--motion` for the [impact playback](ENVIRONMENT_INVENTORY.md#combat-at-ride-distance). |
+| `MobGallery.gd` | `--mission-smoke --1080p` | Windowed fixture for 19 body types and the [robot paint comparison](ENVIRONMENT_INVENTORY.md#robot-paint-templates). Checks fan, claw and tail hinges, Reduced Motion and reuse of fittings within each palette. |
+| `RespawnSmoke.gd`, `RecoverySmoke.gd` | `--mission-smoke` | Cargo penalties, beacons and failed landings. Respawn also checks trap suppression, pad dimensions, container materials, ore clusters, extraction signals, debris cleanup and Reduced Motion. Run windowed for the [route comparison](ENVIRONMENT_INVENTORY.md#route-signals-and-patrols). |
+| `PassageSmoke.gd`, `EnvironmentSmoke.gd`, `WeatherSmoke.gd` | `--mission-smoke` | Transfers, deck geometry, material layers, wildlife motion, vehicle batches, weather and reflected combat lighting on wet metal. See [windowed checks](ENVIRONMENT_INVENTORY.md#verification-and-replacement). |
 
 ```sh
 dotnet build
 godot --headless --fixed-fps 60 --quit-after 1800 --script res://tools/MissionSmoke.gd -- --mission-smoke
 godot --headless --fixed-fps 60 --quit-after 1800 --script res://tools/TrickSmoke.gd -- --mission-smoke
-godot --headless --fixed-fps 60 --quit-after 4000 --script res://tools/SocketSmoke.gd -- --mission-smoke --all-effects
+godot --headless --fixed-fps 60 --quit-after 5000 --script res://tools/TechniqueSmoke.gd -- --mission-smoke
+godot --windowed --fixed-fps 60 --quit-after 1500 --script res://tools/LightingSmoke.gd -- --mission-smoke --1080p
+godot --headless --fixed-fps 60 --quit-after 9000 --script res://tools/SocketSmoke.gd -- --mission-smoke --all-effects
 godot --headless --fixed-fps 60 --quit-after 5000 --script res://tools/SynergySmoke.gd -- --mission-smoke --campaign
 
 godot --headless --fixed-fps 60 --quit-after 4000 --script res://tools/RouteSmoke.gd -- --mission-smoke
@@ -270,9 +366,9 @@ godot --headless --fixed-fps 60 --quit-after 10000 --script res://tools/Crossing
 
 `RouteSmoke` checks 1,000 route plans, probes both sides of deck joins in live missions, completes each objective using controlled damage and positioning, and tests timeout. The separate `--ride` mode rides right, charges jumps and balances on long crossings with damage disabled. Require `ROUTE SMOKE PASSED` for each run.
 
-`CrossingSmoke` deliberately misses the first jump before any beacon, checks the return to spawn, repositions for the rail approach and rides all five crossings at 1.05× gravity. The windowed test also verifies the outlines of five rock openings across four of those layouts, including both sides of the recharge island. Require `CROSSING SMOKE PASSED`.
+`CrossingSmoke` deliberately misses the first jump before any beacon, checks the return to spawn, repositions for the rail approach and rides all five crossings at 1.05× gravity. It checks transfers and lower routes in [all ten biomes](art/GrindLines.jpg). The windowed test verifies the outlines of five rock openings across four of those layouts, including both sides of the recharge island. It checks the rail joints, matching strand ends and clearance beneath the grind line, including the tops of upright supports on slopes. It also photographs [all 16 grind profiles](art/GrindSurfaces.jpg). Require `CROSSING SMOKE PASSED`.
 
-`DownhillSmoke` rides descents in Hills, Desert, Mountain and Jungle and checks acceleration, distance and continuous ground contact through both internal seams. Omit `--headless` to compare each 8 px trail sample against the mesh and capture the [four descents](art/Terrain.jpg). Require `DOWNHILL SMOKE PASSED`.
+`DownhillSmoke` rides descents in Hills, Desert, Mountain and Jungle and checks acceleration, distance and continuous ground contact through both internal seams. Omit `--headless` to compare each 8 px trail sample against the mesh, check the separation between the near ridge, passing traffic and more distant scenery, and capture the [four descents](art/Terrain.jpg). Require `DOWNHILL SMOKE PASSED`.
 
 For a windowed check of [all nine planetary descents](art/Trails.jpg), include `--all-biomes`. This adds Caves, Underwater, Ruins, City and Industrial. The last four start the test ride at the end of the approach deck. The station itinerary has no downhill run.
 
@@ -282,8 +378,8 @@ godot --windowed --fixed-fps 60 --quit-after 17000 --script res://tools/Downhill
 
 Require `MISSION SMOKE PASSED` with no script or engine errors. The script resets `user://mission-smoke.json`. Omit `--headless` for screenshots in `user://`. It exercises probe and launch, pause, movement, rail entry, contact combat, jump, fall recovery, pickups, extraction, purchases, upgraded takeoff, death and saved totals. It moves actors into position for some checks and injects scrap to exercise spending. It does not prove every generated route can be cleared by hand.
 
-The mission test also checks starter trick hits, protection, a two-trick chain, Ultimate charging, enemy warnings, burst fire, self-destruction, gear selection and save reload. Run the tests sequentially because they share the isolated save. Require `TRICK SMOKE PASSED` for the second test. It checks all 72 legacy properties for resolution and display, samples 512 item rolls, and exercises six fixed loadouts. The third test requires `ALL EFFECTS DISPATCHED` and `SOCKET SMOKE PASSED`. It checks catalog rolls, workshop transactions, legacy migration, grab channeling, grind exit, simultaneous Q and grab, and dispatch of each active through all three slots. Dispatch coverage does not verify every effect magnitude or environmental interaction.
+The mission test also checks starter trick hits, protection, a two-trick chain, Ultimate charging, enemy warnings, burst fire, self-destruction, gear selection and save reload. Run the tests sequentially because they share the isolated save. Require `TRICK SMOKE PASSED` for the legacy property checks, 512 item rolls and six fixed loadouts. `TechniqueSmoke` requires `TECHNIQUE SMOKE PASSED`. `SocketSmoke` requires `ALL EFFECTS DISPATCHED` and `SOCKET SMOKE PASSED`. It checks catalog rolls and reload, workshop transactions, legacy migration, grab channeling, grind exit, simultaneous Q and grab, Heat Screen interception, Smelter tagging, Cryo Lock suppression and dispatch of each active through all three slots. Windowed runs also check the eight shader brushes, the alignment of aimed casts with Ren's palm and the center of Heat Screen's flash against the intercepted round. Dispatch coverage does not verify every effect magnitude or environmental interaction.
 
 `SynergySmoke` checks recipes around all six wheel positions, old ranks, large prices, atomic spending, eligibility, all 15 patterns and shared bindings. The test slot contains deterministic gear. The ride checks a queued grab, damage, shields, mitigation limits, grace, repeat power, timeout, interruption, a transfer between two rails and independent Ultimate output. Require `SYNERGY SMOKE PASSED`. Headless runs also measure Blast Lift and Salvage Magnet and require `ALL BOOSTED EFFECTS DISPATCHED` for the 72 actives with two stacked bonuses. Windowed runs save `user://smoke-synergy-{bag,wheel,ride}.png`.
 
-Playtest wide gaps, steep rail transitions and late checkpoints across tiers. Check if jump charge, landing tolerance, hazards and drone fire are readable at speed. The 3D blockout still uses the hidden sprite transforms for poses and does not reproduce every 2D animation or particle effect.
+Playtest wide gaps, steep rail transitions and late checkpoints across tiers. Check if jump charge, landing tolerance, hazards and drone fire are readable at speed. Try a two-handed grab during an Ultimate, then switch to a slide on a worn line. Check that the grip, strike direction and balance prompt remain legible against rain and bright scenery.

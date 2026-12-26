@@ -19,7 +19,6 @@ public partial class ExplosionEffect : AnimatedSprite2D
 
     public override void _Ready()
     {
-        BuildSpriteFrames();
         Scale = new Vector2(0.21f, 0.21f);
         ZIndex = 10;
 
@@ -41,7 +40,13 @@ public partial class ExplosionEffect : AnimatedSprite2D
         timer.Timeout += QueueFree;
         AddChild(timer);
 
-        Play();
+        // MissionView3D hides the sprite, but still uses this node's
+        // transform, damage area and timer to drive the blast.
+        if (Visible)
+        {
+            BuildSpriteFrames();
+            Play();
+        }
     }
 
     private void BuildSpriteFrames()

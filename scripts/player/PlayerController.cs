@@ -124,7 +124,7 @@ public partial class PlayerController : CharacterBody2D
 			SpinSpeed = spinSpeed;
 		}
 
-		public readonly int MaxHalfTurns => Mathf.Max(HalfTurnsX, Mathf.Max(HalfTurnsY, HalfTurnsZ));
+		public readonly int MaxHalfTurns => Mathf.Max(Mathf.Abs(HalfTurnsX), Mathf.Max(Mathf.Abs(HalfTurnsY), Mathf.Abs(HalfTurnsZ)));
 
 		public readonly float DurationSeconds
 		{
@@ -141,7 +141,8 @@ public partial class PlayerController : CharacterBody2D
 		if (Loadout?.TrickFor((int)trick)?.Trick is { } host)
 		{
 			var f = host.Technique(ModuleType.Flip);
-			return new TrickDefinition(f.X, f.Y, f.Z, Mathf.Max(f.X, Mathf.Max(f.Y, f.Z)) / TrickSeconds(ModuleType.Flip));
+			int turns = new TrickDefinition(f.X, f.Y, f.Z).MaxHalfTurns;
+			return new TrickDefinition(f.X, f.Y, f.Z, turns / TrickSeconds(ModuleType.Flip));
 		}
 		return trick switch
 		{
@@ -353,8 +354,8 @@ public partial class PlayerController : CharacterBody2D
 	public override void _Ready()
 	{
 		_sounds = GetNode<GameState>("/root/GameState").Sounds;
-		AttackShown += cue => { if (!cue.Activation && !cue.Miss) _sounds.Play(GameAudio.Cue.Cast); };
-		DamageDealt += (_, _, _, left, _, _, _, _) => _sounds.Play(left == 0 ? GameAudio.Cue.Break : GameAudio.Cue.Hit);
+		AttackShown += cue => { if (!cue.Activation && !cue.Miss && cue.Id is not ("cut" or "strike")) _sounds.Play(GameAudio.Cue.Cast); };
+		DamageDealt += (_, _, _, left, _, _, _, _, _) => _sounds.Play(left == 0 ? GameAudio.Cue.Break : GameAudio.Cue.Hit);
 		AddToGroup("player");
 		_boardContact = GetNode<Marker2D>("BoardContact");
 		_visualContainer = GetNode<Node2D>("VisualContainer");
@@ -551,6 +552,11 @@ public partial class PlayerController : CharacterBody2D
 	public void TakeDamage(int amount) => ReceiveHit(amount, null);
 
 	public void ReceiveHit(int amount, EnemyBase? source, bool bullet = false, bool hazard = false, bool explosion = false)
+		=> ReceiveImpact(amount, source, bullet, hazard, explosion,
+			source == null ? Vector2.Up : AimPoint(source).DirectionTo(RiderCenter));
+
+	internal void ReceiveImpact(int amount, EnemyBase? source, bool bullet, bool hazard, bool explosion,
+		Vector2 incoming, MineralType? element = null)
 	{
 		if (amount <= 0 || IsDead || _evade > 0 || _invulnerabilityTimeRemaining > 0.0f)
 			return;
@@ -564,16 +570,26 @@ public partial class PlayerController : CharacterBody2D
 		amount -= LegacyArmor;
 
 		if (amount <= 0)
+		{
+			HullImpact?.Invoke(incoming, null, true);
 			return;
+		}
 
 		float shield = Barrier;
 		float damage = Defend(Mathf.RoundToInt(amount * _hitScale), source, bullet, hazard, explosion);
+		element ??= explosion ? MineralType.Cinder : hazard ? MineralType.Solar : null;
 		if (Barrier < shield) HullFeedback?.Invoke(shield - Barrier, "block");
-		if (damage <= 0 || OverclockImmune) return;
+		if (damage <= 0 || OverclockImmune)
+		{
+			HullImpact?.Invoke(incoming, element, true);
+			return;
+		}
 		HullDamaged = true;
 		_sounds?.Play(GameAudio.Cue.Damage);
 		float before = _life;
 		_life = Mathf.Max(0, before - damage);
+		// The impact listener needs the final hull state to identify a lethal hit.
+		HullImpact?.Invoke(incoming, element, false);
 		HullFeedback?.Invoke(before - _life, "hit");
 		if (Diagnostics is { } telemetry)
 		{
@@ -585,7 +601,8 @@ public partial class PlayerController : CharacterBody2D
 		if (!IsDead && (source != null || bullet) && Buff("safety_net") == 0)
 		{
 			if (HasActiveTrick()) { CancelActiveTrick(); ClearQueuedTrick(); }
-			float direction = source == null ? -GetVisualTravelDirection() : Mathf.Sign(GlobalPosition.X - source.GlobalPosition.X);
+			float direction = Mathf.Abs(incoming.X) > .01f ? Mathf.Sign(incoming.X)
+				: source == null ? -GetVisualTravelDirection() : Mathf.Sign(GlobalPosition.X - source.GlobalPosition.X);
 			float push = direction * 70 * (1 + Stats["knockback_received"]);
 			if (IsGrinding) _balanceValue += push / 280;
 			else _pendingBoostImpulse.X += push;

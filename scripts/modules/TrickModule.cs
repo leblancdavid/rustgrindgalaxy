@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Serialization;
 
-public sealed class TrickModule
+public sealed partial class TrickModule
 {
     public int Level { get; set; } = 1;
     public int Variant { get; set; }
@@ -11,24 +11,12 @@ public sealed class TrickModule
     public Dictionary<TrickTrigger, SubmoduleItem> Slots { get; set; } = new();
 
     public sealed record Form(string Name, float Seconds, float Difficulty,
-        int X = 0, int Y = 0, int Z = 0, float Tilt = 0);
-
-    private static readonly Form[] Flips =
+        int X = 0, int Y = 0, int Z = 0, float Tilt = 0)
     {
-        new("Kickflip", .50f, 1, 2), new("Double flip", .68f, 1.04f, 4),
-        new("Varial", .58f, 1.05f, 2, 2), new("Corkscrew", .78f, 1.09f, 4, 2, 2),
-        new("Shove-it", .34f, .97f, 0, 1), new("Barrel roll", .55f, 1, 0, 0, 2)
-    };
-    private static readonly Form[] Grabs =
-    {
-        new("Nose grab", .22f, 1, Tilt: 15), new("Tail grab", .24f, 1, Tilt: -22),
-        new("Near edge", .17f, .98f, Tilt: 6), new("Far edge", .31f, 1.07f, Tilt: -12)
-    };
-    private static readonly Form[] Grinds =
-    {
-        new("50-50", .30f, 1), new("Nose grind", .40f, 1.05f, Tilt: -10),
-        new("Tail grind", .35f, 1.03f, Tilt: 10), new("Boardslide", .48f, 1.1f, Tilt: 0)
-    };
+        internal FlipPose Flip { get; init; }
+        internal GripPose Grip { get; init; }
+        internal GrindPose Grind { get; init; }
+    }
     public const float UltimatePower = 3f;
     public const decimal UltimatePassive = 2m;
     private static readonly Form[] Ultimates =
@@ -53,6 +41,8 @@ public sealed class TrickModule
         _ => throw new ArgumentOutOfRangeException(nameof(type))
     };
     public Form Technique(ModuleType type) => Forms(type)[Variant];
+    internal static int Count(ModuleType type) => Forms(type).Length;
+    internal static Form Technique(ModuleType type,int variant) => Forms(type)[variant];
     [JsonIgnore] public float BasePower => 100 + 10 * (Level - 1);
     public float Rating(ModuleType type, int? tune = null)
     {

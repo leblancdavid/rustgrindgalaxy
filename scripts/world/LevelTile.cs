@@ -257,8 +257,6 @@ public partial class LevelTile : Node2D
 
     private static readonly Color RailSupportColor = new Color(0.35f, 0.35f, 0.38f);
     private const float RailSupportWidth = 6.0f;
-    private const string GrindRailScenePath = "res://scenes/world/GrindRail.tscn";
-    private static PackedScene _grindRailScene;
 
     /// <summary>
     /// Rails for ramp tiles are generated at a constant perpendicular clearance
@@ -306,7 +304,6 @@ public partial class LevelTile : Node2D
     internal void AddRailChain(int first, int last, float clearance, float speed, float snapBelow)
     {
         var layouts = RailChainGeometry.Build(FloorSegments, first, last, clearance);
-        _grindRailScene ??= GD.Load<PackedScene>(GrindRailScenePath);
 
         var created = new List<GrindRail>();
         foreach (var layout in layouts)
@@ -314,7 +311,7 @@ public partial class LevelTile : Node2D
             if (layout.Length < 4f)
                 continue;
 
-            var rail = _grindRailScene.Instantiate<GrindRail>();
+            var rail = GrindRail.Create();
             rail.Name = $"Rail{first}_{created.Count + 1}";
             rail.Width = layout.Length;
             rail.BaseSpeed = speed;

@@ -31,7 +31,7 @@ func run():
 		assert(is_equal_approx(deck.get_shader_parameter("rain"),storm.x))
 		if zone == 2:
 			var count = deck.get_shader_parameter("source_count")
-			assert(count > 0 and count <= 8)
+			assert(count > 0 and count <= 14)
 			var reflection = deck.get_shader_parameter("board")
 			var board = current_scene.find_child("EnergyBoard",true,false)
 			assert(Vector2(reflection.x,reflection.y).is_equal_approx(Vector2(board.position.x,board.position.y)))
@@ -90,6 +90,39 @@ func run():
 		deck.set_shader_parameter("board",low)
 		await capture("wet-board")
 		paused = false
+	# Verify the same lights that illuminate the rider reach the wet material.
+	var options = load("res://tools/MobFixtures.cs").new()
+	current_scene.add_child(options)
+	options.SetVisualOptions(false)
+	var lights = current_scene.find_child("CombatLighting",true,false).get_children()
+	var blast = preload("res://scenes/effects/ExplosionEffect.tscn").instantiate()
+	blast.position = rider.position+Vector2(58,-16)
+	current_scene.add_child(blast)
+	await frames(5)
+	var active = lights.filter(func(light): return light.visible)
+	var used = deck.get_shader_parameter("source_count")
+	assert(active.size()>0 and used>active.size() and used<=14)
+	var lamps = deck.get_shader_parameter("sources")
+	var colors = deck.get_shader_parameter("radiance")
+	for i in active.size():
+		var light = active[i]
+		var j = used-active.size()+i
+		var pos = lamps[j]
+		assert(Vector3(pos.x,pos.y,pos.z).is_equal_approx(light.position))
+		assert(is_equal_approx(colors[j].w,light.light_energy) and is_equal_approx(pos.w,light.omni_range))
+		var tint = light.light_color.srgb_to_linear()
+		assert(Vector3(colors[j].x,colors[j].y,colors[j].z).is_equal_approx(Vector3(tint.r,tint.g,tint.b)))
+	if DisplayServer.get_name() != "headless":
+		paused = true
+		deck.set_shader_parameter("source_count",used-active.size())
+		await capture("wet-no-blast-reflection")
+		deck.set_shader_parameter("source_count",used)
+		await capture("wet-blast")
+		paused = false
+	options.SetVisualOptions(true)
+	await frames(2)
+	assert(deck.get_shader_parameter("source_count")==used-active.size())
+	options.SetVisualOptions(false)
 	# The seeded gallery has a 26-second interval. Sample four fronts on one tile.
 	if DisplayServer.get_name() == "headless":
 		var tile = tiles[8]

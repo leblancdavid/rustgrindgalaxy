@@ -130,13 +130,12 @@ public sealed record TraversalTile(string Name, FloorSegment[] Floor, Vector2 Pr
         for (int index = 0; index < Platforms.Length; index++)
         {
             var (left,right,y) = Platforms[index];
-            var scene = GD.Load<PackedScene>("res://scenes/world/GrindRail.tscn");
             // Flat approaches keep the catch and release over solid deck.
             var start = new Vector2(left,y);
             GrindRail? prior = null, firstSpan = null;
             void Span(Vector2 end)
             {
-                var rail = scene.Instantiate<GrindRail>();
+                var rail = GrindRail.Create();
                 rail.Position = (start+end)*.5f;
                 rail.Width = start.DistanceTo(end);
                 rail.Rotation = (end-start).Angle();

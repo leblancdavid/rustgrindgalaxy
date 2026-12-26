@@ -19,6 +19,32 @@ func pad(button, pressed):
 	Input.parse_input_event(event)
 	await frames(3)
 
+func check_gantries():
+	var view = root.get_camera_3d().get_parent()
+	var rigs = view.find_children("SectorRig*","Node3D",false,false)
+	assert(rigs.size() == 2)
+	if DisplayServer.get_name() == "headless": return
+	for rig in rigs:
+		var solids = []
+		for part in rig.find_children("*","MeshInstance3D",false,false):
+			# The combined fittings mesh includes empty space between the posts.
+			if part.mesh is BoxMesh: solids.append(part.global_transform*part.get_aabb())
+		assert(not solids.is_empty())
+		if rig.name == "SectorRig0":
+			# Include the full travel of the entrance winch, even when paused.
+			solids.append(AABB(rig.global_position+Vector3(1,112,4),Vector3(148,96,15)))
+		var above_deck = AABB(rig.global_position+Vector3(-213,0,-10),Vector3(426,214,30))
+		for part in view.find_children("*","MultiMeshInstance3D",true,false):
+			if part.name == "Atmosphere": continue
+			if not above_deck.intersects(part.global_transform*part.get_aabb()): continue
+			var batch = part.multimesh
+			var bounds = batch.mesh.get_aabb()
+			for i in batch.instance_count:
+				var piece = part.global_transform*batch.get_instance_transform(i)*bounds
+				if not above_deck.intersects(piece): continue
+				for solid in solids:
+					assert(not solid.intersects(piece), "%s crosses %s at %s" % [part.name,rig.name,piece])
+
 func run():
 	var state = root.get_node("GameState")
 	var fixtures = load("res://tools/CampaignFixtures.cs").new()
@@ -64,6 +90,38 @@ func run():
 	click(screen.find_child("Equip",true,false))
 	await frames()
 	assert(screen.find_child("Slot4",true,false).get_meta("id") == id)
+	var library = screen.find_child("TrickLibrary",true,false)
+	click(library)
+	await frames()
+	var grid = screen.find_child("SpareItems",true,false)
+	var filter = screen.find_child("ItemFilter",true,false)
+	var search = screen.find_child("Search",true,false)
+	assert(grid.columns==1 and grid.get_child_count()==8)
+	for tab in [2,3,4]:
+		filter.select(tab)
+		filter.item_selected.emit(tab)
+		for page in 3:
+			await frames(2)
+			var next = screen.find_child("NextPage",true,false)
+			assert(grid.get_child_count()==8 and next.disabled==(page==2))
+			if page<2: click(next)
+		var sample = grid.get_child(7)
+		sample.grab_focus()
+		await frames(2)
+		var key = "practice-%s-23"%["Flip","Grab","Grind"][tab-2]
+		assert(sample.get_meta("id")==key)
+		if tab==3: await capture("trick-library")
+		click(screen.find_child("Equip",true,false))
+		await frames()
+		assert(screen.find_child("EquippedPanel",true,false))
+		assert(screen.find_children("Slot*","Button",true,false).any(func(b): return b.get_meta("id","")==key))
+	search.text = "darkslide"
+	search.text_changed.emit(search.text)
+	await frames()
+	assert(grid.get_child_count()==1 and grid.get_child(0).get_meta("id")=="practice-Grind-17")
+	click(library)
+	await frames()
+	assert(grid.columns==4 and filter.selected==0 and search.text=="")
 	await tap(KEY_I)
 	current_scene.CollectScrap(300)
 	assert(current_scene.ScrapCollected == 0)
@@ -77,6 +135,7 @@ func run():
 		change_scene_to_file("res://scenes/world/World.tscn")
 		await scene_changed
 		await frames(5)
+		check_gantries()
 		player = current_scene.get_node("Player")
 		var actors = current_scene.get_node("LevelRoot/TileLevelIndustrial/SpawnedActors")
 		if i == 20:
@@ -117,6 +176,7 @@ func run():
 		player.GodMode = true
 		player.position = guardian.position + Vector2(-110,85)
 		await frames(12)
+		check_gantries()
 		assert(guardian.Engaged and guardian.Sector == sector and not current_scene.CanExtract())
 		guardian.TakeDamage(ceili(guardian.MaxHealth * 0.71),player)
 		await frames(110)

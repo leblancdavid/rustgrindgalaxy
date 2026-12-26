@@ -7,18 +7,20 @@ public partial class MissionView3D : Node3D
     private World _world = null!;
     private const float RideViewSize = 400;
     internal static readonly Basis RideBasis = new(Vector3.Right,Mathf.DegToRad(-13));
-    private readonly Camera3D _camera = new() { Projection = Camera3D.ProjectionType.Orthogonal, Size = RideViewSize, Near = 1, Far = 2800 };
-    private readonly Node3D _skyline = new() { Name = "FarSkyline" };
+    private readonly Camera3D _camera = new() { Projection = Camera3D.ProjectionType.Orthogonal, Size = RideViewSize, Near = 1, Far = 3000 };
     private Node3D? _ghost;
     private RiderModel? _replay;
     private Label3D? _ghostMarker;
     internal RiderModel.RacePose RecordRider() => _rider.Record(_world.Player);
+    internal RiderModel Rider => _rider;
     private readonly Node3D _fields = new();
     private readonly PlaceholderModels _models = new();
+    private RobotPaint? _robotColors;
     private readonly Dictionary<Node2D, Node3D> _moving = new();
     private readonly Dictionary<EnemyBase, MeshInstance3D> _status = new();
     private readonly Dictionary<EnemyBase, MeshInstance3D> _warnings = new();
     private readonly Dictionary<EnemyBase, int> _armorHealth = new();
+    private readonly Dictionary<EnemyBase, Decal> _contacts = new();
     private RiderModel _rider = null!;
     private readonly CombatFeedback _feedback = new() { Name = "CombatFeedback" };
     private CombatLighting _combatLights;
@@ -68,6 +70,7 @@ public partial class MissionView3D : Node3D
                 axis.AddChild(new MeshInstance3D
                 {
                     Mesh = mesh, MaterialOverride = mat, Position = new Vector3(x, y, .01f),
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                     Rotation = new Vector3(0, 0, tilt), Scale = new Vector3(width, height, 1)
                 });
             }
@@ -107,6 +110,7 @@ public partial class MissionView3D : Node3D
     private static MeshInstance3D Ring(Color color) => new()
     {
         Mesh = new TorusMesh { InnerRadius = 0.94f, OuterRadius = 1, RingSegments = 6, Rings = 48 },
+        CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         RotationDegrees = new Vector3(90, 0, 0),
         MaterialOverride = new StandardMaterial3D { AlbedoColor = color, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded }
     };
@@ -125,25 +129,24 @@ public partial class MissionView3D : Node3D
     // Different scroll speeds need separate depth ranges, even at the widest
     // rotated crown or peak. Moving along the orthographic view axis leaves
     // the authored silhouette and its elevation on screen unchanged.
-    internal static Vector3 BackgroundPosition(Vector3 focus,float speed,float distance)
-        => new Vector3(focus.X*(1-speed),focus.Y,0) - RideBasis.Z*distance;
+    internal static Vector3 BackgroundPosition(Vector3 focus,float elevation,float speed,float distance)
+        => new Vector3(focus.X*(1-speed),focus.Y-elevation*speed,0) - RideBasis.Z*distance;
 
     public void Initialize(World world, MissionRunData mission)
     {
         _world = world;
+        _robotColors = mission.RobotColors;
         _combatLights = new CombatLighting(this);
         AddChild(_camera);
         _preferences = GetNode<GameState>("/root/GameState").Settings;
         world.HudLayer.AddChild(_feedback);
         world.HudLayer.MoveChild(_feedback, 0);
-        _feedback.Initialize(_camera, world.Player);
         world.Player.CombatPulse += Pulse;
         world.Player.UltimateFlare += Flare;
         ProcessPriority = 100;
         _camera.Current = true;
         _camera.Basis = RideBasis;
-        AddChild(_skyline);
-        _models.BuildSky(this, _skyline, mission);
+        _models.BuildSky(this,mission);
         if (mission.Power > 0 && !mission.Practice) BuildSectorRig(mission);
         AddChild(_fields);
         foreach (float x in new[] { RideEvents.Left, RideEvents.Right })
@@ -154,6 +157,8 @@ public partial class MissionView3D : Node3D
         }
 
         _rider = new RiderModel(this,world.Player,_models);
+        _feedback.Initialize(_camera,world.Player,_rider);
+        _feedback.ArmorStruck += MarkImpact;
         if (mission.Race is { Turn:2 })
         {
             _ghost = new Node3D { Name = "Ghost", Visible = false };
@@ -167,6 +172,7 @@ public partial class MissionView3D : Node3D
         _gate = _models.Gate();
         AddChild(_gate);
         _gate.Position = Point(world.ExtractionZone.Position);
+        _models.ReserveSignal(_gate.Position.X,29);
         _focus = Point(world.Player.Position);
 
         var tiles = world.ActiveLevel.TileGenerator.ActiveTiles;
@@ -175,8 +181,7 @@ public partial class MissionView3D : Node3D
             if (child is Node2D actor) actorXs.Add(actor.GlobalPosition.X);
         for (int i = 0; i < tiles.Count; i++)
         {
-            _models.BuildDeck(this, tiles[i], tiles[Mathf.Max(0,i-1)].Zone);
-            if (i < tiles.Count-1 && tiles[i] is not PassageTile) _models.BuildDeckProps(this, tiles[i], actorXs);
+            _models.BuildDeck(this, tiles[i], tiles[Mathf.Max(0,i-1)].Zone, i < tiles.Count-1 ? actorXs : null);
         }
         _models.BuildRockEdges(this,tiles);
         RegisterTree(world.ActiveLevel);
@@ -187,10 +192,27 @@ public partial class MissionView3D : Node3D
 
     public override void _ExitTree()
     {
+        _feedback.ArmorStruck -= MarkImpact;
         _world.Player.CombatPulse -= Pulse;
         _world.Player.UltimateFlare -= Flare;
         GetTree().NodeAdded -= Register;
         GetTree().NodeRemoved -= Unregister;
+    }
+
+    private float _wearTime;
+    private void MarkImpact(Node2D actor,Vector2 incoming,MineralType? element,float strength)
+    {
+        var frame = actor == _world.Player ? _rider.Frame : _moving.GetValueOrDefault(actor);
+        if (frame == null) return;
+        var center = frame.GlobalPosition;
+        if (actor is RaiderEnemy) center.Y += 16;
+        float size = actor switch
+        {
+            BiomeMob mob => mob.Species.Size,
+            CombatDroneEnemy { IsGuardian:true } => actor.Scale.Y*1.45f,
+            _ => 1
+        };
+        _models.StampArmor(frame,center,incoming,12*size*Mathf.Sqrt(strength),element,_wearTime);
     }
 
     private void RegisterTree(Node node)
@@ -207,16 +229,21 @@ public partial class MissionView3D : Node3D
             source.ProcessMode = ProcessModeEnum.Disabled;
             return;
         }
+        if (source is EnemyBase patrol) patrol.RobotColors ??= _robotColors;
         var model = _models.For(source);
         if (model == null) return;
         AddChild(model);
-        if (source is EnemyBase)
+        if (source is EnemyBase attacker)
         {
+            attacker.AreaReleased += _feedback.ReleaseArea;
             float size = source is BiomeMob mob ? mob.Species.Size : 1;
-            _models.Contact(model,52*size,"EnemyContact");
+            if (attacker is CombatDroneEnemy { IsGuardian: true }) size = attacker.Scale.Y;
+            _contacts[attacker] = _models.Contact(model,52*size,"EnemyContact");
         }
         if (model is BreakupModel burst && source is ExplosionEffect fx)
         {
+            // NodeAdded runs before the effect's _Ready. Only the 3D blast needs artwork.
+            fx.Hide();
             var hull = fx.SourceHull is {} enemy ? _moving.GetValueOrDefault(enemy) : null;
             burst.Assemble(_models,hull,_preferences);
         }
@@ -232,7 +259,11 @@ public partial class MissionView3D : Node3D
             model.AddChild(warning);
             warning.Scale = Vector3.One * (source is BombBot bomb ? bomb.ExplosionRadius : 24);
             if (source is BiomeMob { Species.Attack: MobAttack.Snipe or MobAttack.Dive or MobAttack.Ram or MobAttack.RushShot })
-                _models.Box(warning, default, Vector3.One, new Color("ff4356")).TopLevel = true;
+            {
+                var path = _models.Box(warning, default, Vector3.One, new Color("ff4356"));
+                path.TopLevel = true;
+                path.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            }
             if (source is BiomeMob { Species.Attack: MobAttack.Mark }) warning.TopLevel = true;
         }
         model.Position = Point(source.GlobalPosition, model.Position.Z);
@@ -247,9 +278,11 @@ public partial class MissionView3D : Node3D
     {
         if (node is EnemyBase enemy)
         {
+            enemy.AreaReleased -= _feedback.ReleaseArea;
             _status.Remove(enemy);
             _warnings.Remove(enemy);
             _armorHealth.Remove(enemy);
+            _contacts.Remove(enemy);
         }
         if (node is Node2D source && _moving.Remove(source, out var model) && IsInstanceValid(model))
             model.QueueFree();
@@ -259,9 +292,10 @@ public partial class MissionView3D : Node3D
     {
         _time += (float)delta;
         var player = _world.Player;
-        _rider.Update(player,_time);
+        if (player.CanProcess()) _wearTime += (float)delta;
+        _models.CoolArmor(_wearTime,_preferences.ReducedFlash,player.IsDead ? _rider.Frame : null);
+        _rider.Update(player,_time,_feedback);
         var visibleCenter = new Vector2(_rider.Position.X,-_rider.Position.Y);
-        _feedback.RiderPosition = visibleCenter;
         _combatLights.Rider = Point(visibleCenter);
         UpdateSectorRig(player.CanProcess());
         _fields.Visible = _world.Events.Locked;
@@ -325,7 +359,6 @@ public partial class MissionView3D : Node3D
         _focus = _focus.DistanceTo(target) > 320 || delta == 0 ? target
             : _focus.Lerp(target, 1 - Mathf.Exp(-10 * (float)delta));
         _camera.Position = _focus + _camera.Basis.Z * 700;
-        _skyline.Position = BackgroundPosition(_focus,.22f,1090);
         var tiles = _world.ActiveLevel.TileGenerator.ActiveTiles;
         int segment = _world.SegmentIndex;
         if (_ghost != null)
@@ -342,7 +375,6 @@ public partial class MissionView3D : Node3D
         _models.UpdatePassages(_time);
         _feedback.RideWeather = _models.UpdateLandscape(_focus, _rider, _time, tiles[segment], tiles[Mathf.Max(0,segment-1)].Zone,
             (player.Position.X - tiles[segment].Position.X) / MissionRoute.Width);
-        _feedback.BoardPose = _rider.BoardPose;
 
         _gate.ShowState(_world.CanExtract());
         Vector2? threat = null;
@@ -363,12 +395,15 @@ public partial class MissionView3D : Node3D
                     break;
                 case GrindRail rail:
                     model.Visible = !rail.IsCollapsed;
-                    float shake = rail.Strain * rail.Strain * Mathf.Sin(_time*75) * 2.5f;
-                    model.Position += Vector3.Down * shake;
+                    if (!_preferences.ReducedMotion) model.Position += Vector3.Down*rail.Shake(_time);
                     model.Rotation = new(0,0,-rail.GlobalRotation);
                     break;
                 case BulletProjectile shot:
-                    ((ProjectileModel)model).Follow(_models,shot,(float)delta,_preferences.ReducedMotion);
+                    var round = (ProjectileModel)model;
+                    if (round.Fresh && IsInstanceValid(shot.Shooter) && _moving.TryGetValue(shot.Shooter,out var shooter))
+                        _feedback.Fire(shot,shooter);
+                    round.Follow(_models,shot,(float)delta,_preferences,_feedback.Plane(round.Position));
+                    if (round.Visible) _feedback.Trace(round,shot,_combatLights);
                     break;
                 case MineralPickup or LootPickup:
                     float phase = _preferences.ReducedMotion ? 0 : _time * 3 + source.GlobalPosition.X * .07f;
@@ -376,10 +411,12 @@ public partial class MissionView3D : Node3D
                     float turn = source is LootPickup { PickupType: LootPickupType.Scrap }
                         ? .55f*Mathf.Sin(phase) : 2*_time;
                     model.Rotation = _preferences.ReducedMotion ? Vector3.Zero : new(0,turn,.13f*Mathf.Sin(phase));
+                    _models.LightSalvage(source,model.Position,_focus);
                     break;
                 case LootProp loot:
                     if (loot.IsShattered)
                         ((SalvageModel)model).Shatter(_models,loot,_preferences.ReducedMotion);
+                    else _models.LightSalvage(source,model.Position,_focus);
                     break;
                 case RespawnBeacon beacon:
                     ((RouteSignal)model).ShowState(beacon.Activated);
@@ -388,6 +425,8 @@ public partial class MissionView3D : Node3D
                     ((RouteSignal)model).ShowState(hazard.Suppressed <= 0);
                     break;
                 case EnemyBase enemy:
+                    // Keep the projector upright through recoil, banking and facing flips.
+                    _contacts[enemy].Position = model.Position+PlaceholderModels.ContactOffset;
                     if (enemy.CurrentHealth > 0 && !_preferences.ReducedMotion)
                     {
                         var offset = enemy.GlobalPosition-player.RiderCenter;
@@ -474,34 +513,29 @@ public partial class MissionView3D : Node3D
                             }
                         }
                     }
-                    float recoil = enemy.Recoil * .12f;
-                    model.Basis = new Basis(Vector3.Up, -0.25f + recoil)
+                    var push = _feedback.Reaction(enemy);
+                    float recoil = push.Length()*.1f;
+                    model.Position += new Vector3(push.X,-push.Y,0)*4;
+                    model.Basis = new Basis(Vector3.Back,-push.X*.23f) * new Basis(Vector3.Up, -0.25f + recoil)
                         * Basis.FromScale(new Vector3(facing * (1 + recoil), 1 - recoil, 1) *
                             (enemy is CombatDroneEnemy { IsGuardian: true } ? enemy.Scale.Y : 1));
+                    _feedback.TrackAttack(enemy,model,_combatLights);
                     break;
                 case ExplosionEffect:
-                    ((BreakupModel)model).Advance((float)delta,_combatLights);
+                    ((BreakupModel)model).Advance((float)delta,_combatLights,_feedback);
                     break;
                 case MuzzleFlash or HitSpark:
                     float progress = source is HitSpark spark ? spark.Progress : ((MuzzleFlash)source).Progress;
-                    _combatLights.Offer(model.Position,new Color("ff994d"),74,3.4f*(1-progress));
-                    model.Rotation = new(0,0,-source.GlobalRotation);
-                    for (int j=0;j<5;j++)
-                    {
-                        var ray = model.GetChild<MeshInstance3D>(j);
-                        float length = (j==2 ? 13 : 5+j%2*3)*(1-progress)+.1f;
-                        float travel = source is HitSpark ? 15+j%2*6 : 7;
-                        ray.Position = ray.Basis.X.Normalized()*(length*.5f+progress*travel*(_preferences.ReducedMotion ? .3f : 1));
-                        ray.Scale = new(length,j==2 ? 2 : 1,1);
-                        ray.Transparency = Mathf.Lerp(_preferences.ReducedFlash ? .72f : .06f,1,progress);
-                    }
+                    _combatLights.Offer(model.Position,new Color("ff994d"),74,5.2f*(1-progress));
+                    _feedback.Spark(_feedback.Plane(model.Position),Vector2.FromAngle(source.GlobalRotation),progress);
                     break;
             }
         }
         _rider.LookAhead(threat,(float)delta);
         _models.StirPlants(player,mobWake);
         // Use this frame's rider and board transforms for the shield, wake and cast lights.
-        _feedback.UpdateEffects((float)delta,_combatLights);
+        _feedback.UpdateEffects(_combatLights);
         _combatLights.Present(_preferences.ReducedFlash);
+        _models.ReflectLights(_combatLights);
     }
 }

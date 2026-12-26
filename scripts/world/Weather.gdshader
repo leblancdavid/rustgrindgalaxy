@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, depth_draw_never, cull_disabled, fog_disabled;
 #include "res://scripts/world/ValueNoise.gdshaderinc"
+#include "res://scripts/world/Sunlight.gdshaderinc"
 
 uniform vec3 sky;   // cloud, mist, sunlight
 uniform vec3 storm; // rain, snow, sand
@@ -11,7 +12,6 @@ uniform vec3 rider;
 uniform vec3 horizon : source_color;
 uniform vec2 depth_light; // reef, cave
 uniform float drift;
-uniform float sun_slope;
 
 float flecks(vec2 p, vec2 cell, vec2 half_size) {
     vec2 id = floor(p/cell);
@@ -33,7 +33,7 @@ float bubbles(vec2 p) {
     return (gleam+edge*(.29-.18*q.y))*.39*seed;
 }
 
-vec4 distant_weather(vec2 screen) {
+vec4 distant_weather(vec2 screen, vec2 origin) {
     vec2 p = screen + travel;
     vec2 cloud = (screen + travel*.36)/vec2(165.,46.);
     float wisps = .65*noise_at(cloud) + .35*noise_at(cloud*2.7+clock*.12);
@@ -42,11 +42,15 @@ vec4 distant_weather(vec2 screen) {
     float sand = storm.z*(.08+.34*noise_at(p/vec2(190.,24.)));
     // Shared slant with the destination sun. Break broad light into narrow
     // shafts in clear weather, letting the fog pick up their outer edges.
-    float ray = (screen.x+screen.y*sun_slope+travel.x*.19)/73.;
+    float ray = (screen.x+screen.y*sunlight.x+travel.x*.19)/73.;
     float rays = smoothstep(.42,.91,noise_at(vec2(ray,drift*.07)));
     float streaks = noise_at(vec2(ray*6.4,drift*.09));
-    float shafts = (.23*sky.z+.075*sky.y)*rays*(.44+.88*streaks)
+    float shafts = (.16*sky.z+.068*sky.y)*rays*(.44+.88*streaks)
                    *smoothstep(-132.,164.,-screen.y)*(1.-depth_light.y);
+    if (sunlight.z > .001) {
+        vec2 world = origin+vec2(screen.x,-screen.y);
+        shafts += sunlight.z*light_gap(world)*.145*smoothstep(-92.,147.,-screen.y);
+    }
     float flakes = 0.;
     if (storm.x > .001) {
         vec2 rain = vec2(p.x-screen.y*.14,p.y-clock*420.);
@@ -139,7 +143,7 @@ void fragment() {
         vec2 offset = VERTEX.xy-(VIEW_MATRIX*vec4(rider,1.)).xy;
         weather.a *= mix(.16,1.,smoothstep(18.,68.,length(offset)));
     } else {
-        weather = distant_weather(screen);
+        weather = distant_weather(screen,MODEL_MATRIX[3].xy);
     }
     ALBEDO = weather.rgb;
     ALPHA = weather.a;

@@ -114,7 +114,7 @@ public partial class World : Node2D
             Player.GodMode = true;
             Player.PracticeFeedback = _mission.Race == null;
             if (_mission.Race == null) _movingTarget = ActiveLevel.GetNode<Node2D>("SpawnedActors/MovingTarget");
-            Player.DamageDealt += (_,_,amount,_,_,_,_,_) => _practiceDamage += amount;
+            Player.DamageDealt += (_,_,amount,_,_,_,_,_,_) => _practiceDamage += amount;
         }
         Events = new RideEvents(this,_mission);
         if (_mission.Opening) HudLayer.StartTutorial(_gameState.Settings);

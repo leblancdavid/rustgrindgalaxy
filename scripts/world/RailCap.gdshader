@@ -1,34 +1,54 @@
 shader_type spatial;
 #include "res://scripts/world/SurfaceMaps.gdshaderinc"
-uniform sampler2D rail : filter_nearest, repeat_enable;
+
 uniform float clock;
 instance uniform bool worn = false;
-varying float distance_along;
-varying float height;
-varying float depth;
+instance uniform vec2 miter;
+instance uniform vec4 section; // distance at start, finish layer, exposed left and right ends
+instance uniform vec3 substrate;
+varying vec3 edge;
+varying vec2 ends;
+
 void vertex() {
-    distance_along = VERTEX.x*length(MODEL_MATRIX[0].xyz);
-    height = VERTEX.y+.5;
-    depth = VERTEX.z;
+    float width = length(MODEL_MATRIX[0].xyz);
+    float down = (.5-VERTEX.y)*length(MODEL_MATRIX[1].xyz);
+    ends = vec2(.5+VERTEX.x,.5-VERTEX.x)*width;
+    edge = vec3(section.x+ends.x,down,.5-VERTEX.z);
+    // The top endpoints stay on the simulated line. Below them cut both
+    // joining faces along the same bisector, even on a banked approach.
+    VERTEX.x -= down*mix(miter.x,miter.y,VERTEX.x+.5)/width;
 }
+
 void fragment() {
-    float pattern = texture(rail,vec2(fract(distance_along/32.),1.-height)).r;
-    float hot = smoothstep(.38,.58,height);
-    float glint = pow(max(0.,cos(distance_along*.036-clock*2.4)),42.);
-    vec3 amber = mix(vec3(.98,.26,.012),vec3(1.,.68,.14),height);
-    ALBEDO = mix(vec3(.1,.13,.2)*(.38+pattern),amber,hot);
-    EMISSION = hot*(amber*.74+glint*vec3(1.1,1.,.65));
-    float clamp_mark = abs(mod(distance_along+32.,64.)-32.);
-    ALBEDO = mix(ALBEDO,vec3(.46,.52,.63),(1.-hot)*(1.-smoothstep(1.,2.,clamp_mark)));
+    float x = edge.x;
+    float layer = section.y;
+    float metal = float(layer < BASALT);
+    float across = edge.z*9.-edge.y;
+    float lip = abs(edge.y)+abs(edge.z)*2.;
+    float aa = clamp(fwidth(lip)*.55,.12,.59);
+    float line = 1.-smoothstep(.39-aa,.39+aa,lip);
+    float falloff = exp(-lip*1.87);
+    float glint = pow(max(0.,cos(x*.028-clock*1.46)),36.);
+    float polish = smoothstep(.46,1.7,lip)*(1.-smoothstep(1.7,3.2,lip));
+    ALBEDO = substrate*(.74+.42*polish);
+    ROUGHNESS = .67-.27*metal-.18*polish;
+    METALLIC = .45*metal;
+    vec3 grain = surface_finish(vec2(x/48.,across/21.),layer,.91,VERTEX,ALBEDO,NORMAL,ROUGHNESS);
+    // Two recessed, inward-facing strokes at a real catch or release point.
+    // Shared joints and the bends of a cable have no extra markers.
+    float dist = min(ends.x+64.*(1.-section.z),ends.y+64.*(1.-section.w));
+    float slot = abs(abs(dist-7.+edge.y*.58)-2.2);
+    float stamp = (1.-smoothstep(.61,1.24,slot))*smoothstep(.62,1.32,edge.y);
+    ALBEDO *= .66+.34*smoothstep(9.,13.,dist);
+    EMISSION = substrate*(.14+.27*polish);
     if (worn) {
-        // Keep a gold lip above the broken red and charcoal warning stripes.
-        float stripe = step(.43,fract((distance_along+height*7.)/18.));
-        vec3 warning = mix(vec3(.045,.018,.025),vec3(1.,.045,.012),stripe);
-        float lip = step(.8,height);
-        ALBEDO = mix(warning,amber,lip);
-        EMISSION = mix(warning*(.7+.3*sin(clock*7.)),amber,lip);
+        float phase = abs(fract((x+edge.y*.94)/16.)-.5);
+        float stripe = (1.-smoothstep(.215,.263,phase))*smoothstep(.81,1.58,edge.y);
+        ALBEDO = mix(vec3(.026,.013,.022),vec3(.76,.064,.022),stripe);
+        EMISSION = vec3(.88,.037,.008)*stripe*(.46+.12*sin(clock*5.));
     }
-    METALLIC = .36;
-    ROUGHNESS = .41;
-    surface_finish(vec2(distance_along/88.,depth*.38-height*.31),finish_layer,.46,VERTEX,ALBEDO,NORMAL,ROUGHNESS);
+    vec3 honey = vec3(1.,.61,.11);
+    float sparkle = (.8+.36*grain.g)*(.85+.31*glint);
+    EMISSION += honey*(sparkle*(.74*line+.32*falloff)+stamp*1.1);
+    EMISSION += vec3(1.,.91,.58)*line*(.72*glint+.42*(1.-smoothstep(0.,16.,dist)));
 }

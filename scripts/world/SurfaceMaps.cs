@@ -5,13 +5,17 @@ using Godot.Collections;
 internal enum FinishMap
 {
     Alloy, Enamel, Panel, Grate, Rail, Carbon, Copper, Basalt,
-    Sandstone, Masonry, Ice, Moss, Reef, Leaf, Bark, Crystal
+    Sandstone, Masonry, Ice, Moss, Reef, Leaf, Bark, Crystal,
+    Scales, Canvas, Armor, Inlay, Canopy, Lichen, Timber, Braid,
+    Chitin, Membrane, Spore, Nacre
 }
 
 internal static class SurfaceMaps
 {
     private static readonly Texture2DArray Pigments = Layers("Surfaces");
     private static readonly Texture2DArray Relief = Layers("Relief");
+    private static readonly ImageTexture Flow = DataTexture("EffectFlow");
+    private static readonly ImageTexture Impact = DataTexture("ImpactWear");
     internal static readonly ShaderMaterial Scenery = Bind(GD.Load<ShaderMaterial>("res://scripts/world/Scenery.tres"));
 
     // Split once before generating mipmaps. Each material wraps and filters independently.
@@ -23,7 +27,10 @@ internal static class SurfaceMaps
         sheet.Convert(Image.Format.Rgba8);
         int size = sheet.GetWidth()/4;
         var slices = new Array<Image>();
-        for (int i=0;i<16;i++)
+        int count = System.Enum.GetValues<FinishMap>().Length;
+        if (sheet.GetHeight()*4 != size*count)
+            throw new System.InvalidOperationException($"Unexpected {name} sheet size. Reimport assets/materials.");
+        for (int i=0;i<count;i++)
         {
             var tile = sheet.GetRegion(new Rect2I(i%4*size,i/4*size,size,size));
             tile.GenerateMipmaps();
@@ -52,5 +59,28 @@ internal static class SurfaceMaps
         var sky = new ShaderMaterial { Shader = GD.Load<Shader>("res://scripts/world/Horizon.gdshader") };
         sky.SetShaderParameter("nebula_map", GD.Load<Texture2D>("res://assets/materials/Nebula.png"));
         return sky;
+    }
+
+    // Channel-packed data, shared by the effects on the ship and in missions.
+    private static ImageTexture DataTexture(string name)
+    {
+        using var image = GD.Load<Texture2D>($"res://assets/materials/{name}.png").GetImage();
+        if (image.IsCompressed()) image.Decompress();
+        image.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    internal static ShaderMaterial Armor(Shader shader, FinishMap map = FinishMap.Alloy)
+    {
+        var material = Bind(new ShaderMaterial { Shader = shader },map);
+        material.SetShaderParameter("impact_map",Impact);
+        return material;
+    }
+
+    internal static ShaderMaterial Effect(string name)
+    {
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>($"res://scripts/world/{name}.gdshader") };
+        material.SetShaderParameter("flow_map", Flow);
+        return material;
     }
 }

@@ -21,6 +21,10 @@ internal partial class RouteSignal : Node3D
 
 public sealed partial class PlaceholderModels
 {
+    private static void SignalLight(Node3D root,Vector3 at,Color tint,float reach)
+        => root.AddChild(new OmniLight3D { Name = "SignalLight", Position = at, LightColor = tint,
+            OmniRange = reach, OmniAttenuation = .27f, LightEnergy = 3.8f, LightSpecular = .38f });
+
     private void Strip(Node3D parent, Vector3 p, Vector3 size, Color color, float angle = 0)
     {
         var lamp = Box(parent,p,size,color,angle);
@@ -63,8 +67,7 @@ public sealed partial class PlaceholderModels
         }
         Fit(gate,frame.Bake());
         Halo(gate.On,Green,88,82,13);
-        gate.On.AddChild(new OmniLight3D { Position = new(0,12,24), LightColor = Green,
-            OmniRange = 87, OmniAttenuation = .28f, LightEnergy = 4, LightSpecular = .32f });
+        SignalLight(gate.On,new(0,12,24),Green,87);
         return gate;
     }
 
@@ -94,6 +97,7 @@ public sealed partial class PlaceholderModels
         Strip(post.On,new(2,14,6),new(10,2,2),Ice,.84f);
         Halo(post,Cyan,48,40,21);
         Halo(post.On,Cyan,47,89,44);
+        SignalLight(post.On,new(0,27,16),Cyan,82);
         return post;
     }
 
@@ -111,6 +115,7 @@ public sealed partial class PlaceholderModels
         }
         Strip(trap.Off,new(0,-4,8),new(15,1.5f,1),Cyan);
         Halo(trap.On,Red,50,34,2);
+        SignalLight(trap.On,new(0,9,14),Red,53);
         return trap;
     }
 
@@ -126,15 +131,29 @@ public sealed partial class PlaceholderModels
         bool up = source is LaunchPad;
         var signal = up ? Gold : Green;
         Hull(root,default,new(w,h,22),Ink);
-        Halo(root,signal,w*2,40,4);
+        Halo(root,signal,w*1.43f,27,4);
+        SignalLight(root,new(0,h*.5f+5,15),signal,58);
         var frame = new Scenery();
         for (int i=-1;i<=1;i++)
         {
             float x = i*w*.26f;
             Hull(root,new(x,h*.4f,0),new(w*.21f,4,21),Steel);
-            // Tread across each shoe, with an exposed piston on launch pads.
-            for (int j=-1;j<=1;j++)
-                frame.Part(new(x+j*w*.052f,h*.4f+2,0),new(1.5f,.6f,14),Ink,finish:FinishMap.Carbon);
+            // The top faces read differently even with the pad lights dimmed.
+            float top = h*.4f+2;
+            if (up)
+            {
+                frame.Part(new(x,top,0),new(w*.14f,.6f,15),Ink,finish:FinishMap.Carbon);
+                for (int j=-1;j<=1;j++)
+                    frame.Part(new(x,top+.3f,j*4),new(w*.12f,.7f,2),ArmorDetails.Brass,finish:FinishMap.Copper);
+            }
+            else if (source is GrindBoost)
+            {
+                frame.Part(new(x,top,0),new(w*.19f,.6f,9),Ink,finish:FinishMap.Carbon);
+                frame.Part(new(x,top+.4f,0),new(w*.17f,.7f,4),ArmorDetails.Alloy);
+            }
+            else
+                for (int j=-1;j<=1;j++)
+                    frame.Part(new(x+j*w*.052f,top,0),new(1.5f,.6f,14),Ink,finish:FinishMap.Carbon);
             frame.Part(new(x,h*.4f,10.6f),new(w*.18f,2,1.5f),ArmorDetails.Alloy);
             frame.Part(new(x,h*.4f,11.4f),new(w*.12f,1,1),Ink);
             frame.Part(new(x,-h*.45f,10),new(w*.18f,1,2),Steel);
@@ -142,20 +161,29 @@ public sealed partial class PlaceholderModels
             {
                 var point = up ? new Vector3(x+side*2,0,12) : new Vector3(x,side*2,12);
                 Strip(root,point,new(6,2,2),signal,-side*.76f);
-                if (up) frame.Part(new(x+side*2,-h*.31f,11),new(1.3f,2.8f,1.5f),ArmorDetails.Brass);
-                if (source is GrindBoost)
+                if (up)
+                {
+                    frame.Part(new(x+side*2,-h*.31f,11),new(1.3f,2.8f,1.5f),ArmorDetails.Brass);
+                    frame.Part(new(x+side*2,-h*.44f,11.5f),new(2.4f,1.1f,1.5f),ArmorDetails.Alloy);
+                }
+                else if (source is GrindBoost)
                     Strip(root,new(x,h*.5f,side*8),new(w*.18f,2,2),Green);
+                else frame.Part(new(x-2.7f,side*1.45f,11.1f),new(1.2f,.74f,1),ArmorDetails.Alloy);
             }
         }
         for (int s=-1;s<=1;s+=2)
         {
             float x = s*(w*.5f-3);
+            var collar = up ? ArmorDetails.Brass : source is GrindBoost ? ArmorDetails.Alloy : Steel;
             Hull(root,new(x,0,0),new(5,h+2,24),Steel);
+            frame.Part(new(x,h*.5f,0),new(3,2.4f,19),collar);
+            for (int j=-1;j<=1;j++)
+                frame.Part(new(x,h*.5f+1.23f,j*4),new(2.1f,.47f,1.2f),Ink);
             frame.Part(new(x,0,12),new(3.4f,h*.8f,1),Ink);
             for (int end=-1;end<=1;end+=2)
                 frame.Part(new(x,end*h*.46f,12),new(1.5f,1.5f,2),ArmorDetails.Alloy,.785f);
             Strip(root,new(x,0,13),new(2,h*.6f,1),signal);
         }
-        frame.Attach(root,_armor,"PadHardware");
+        frame.Attach(root,_armor,"PadHardware",castShadow:true);
     }
 }

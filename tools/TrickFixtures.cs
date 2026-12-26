@@ -72,6 +72,18 @@ public partial class TrickFixtures : Node
             Check(seen.Count == 3 && singles.Count == 3, "Random slot coverage");
         }
         var data = state.Data;
+        foreach (var type in new[] { ModuleType.Flip,ModuleType.Grab,ModuleType.Grind })
+        {
+            var variants = new HashSet<int>();
+            var drops = new Random(731);
+            for (int i=0;i<500 && variants.Count<TrickModule.Count(type);i++)
+            {
+                var host = Campaign.Host(200,type,drops);
+                if (variants.Add(host.Trick.Variant) && host.Trick.Variant==TrickModule.Count(type)-1)
+                    data.Inventory.Add(host);
+            }
+            Check(variants.Count==TrickModule.Count(type),$"{type} campaign drop coverage");
+        }
         var initial = state.Loadout();
         var numbered = Enumerable.Range(1, 4).Select(initial.TrickFor).ToArray();
         Check(numbered.Count(m => m.ModuleType == ModuleType.Grab) == 2 &&
@@ -140,6 +152,9 @@ public partial class TrickFixtures : Node
         var transferred = state.FindGear("starter-Grab").Trick.Slots[TrickTrigger.During];
         var legacy = state.Loadout().Grind;
         return state.SaveError == "" && legacy.Properties.Count > 0 && legacy.Trick != null &&
+            new[] { ModuleType.Flip,ModuleType.Grab,ModuleType.Grind }.All(type =>
+                state.Data.Inventory.Any(g => g.Type==type && g.Trick?.Variant==TrickModule.Count(type)-1
+                    && g.Name==g.Trick.Technique(type).Name)) &&
             transferred.Rank == 1 && transferred.InstanceId == "starter-Grind-During" &&
             state.Loadout().TrickFor(2).Trick.Variant == 2 && state.FindGear("starter-Grind").Trick.Tune == 1;
     }
@@ -180,6 +195,8 @@ public partial class TrickFixtures : Node
         return repair is > 4 and < 4.7f && mirror is > .55f and <= .706f && player.Cooldown("heat_screen") == 0;
     }
 
+    public bool UtilityApplied(Node2D target) => target is ShockHazard { Suppressed: >0 } or EnemyBase { Tagged: >0 };
+
     public string EquipEffect(PlayerController player, int index)
     {
         var active = SubmoduleCatalog.Actives.ElementAt(index);
@@ -191,6 +208,92 @@ public partial class TrickFixtures : Node
         var old = player.Loadout;
         player.SetLoadout(new PlayerLoadout(old.Ollie, old.Grind, flip.Build(), old.TrickFor(2), old.Ultimate));
         return active.Id;
+    }
+
+    public int Forms(string family) => TrickModule.Count(Enum.Parse<ModuleType>(family));
+
+    public Vector4 ArmAngles(MissionView3D view, PlayerController rider)
+    {
+        var frame = view.Rider.Record(rider);
+        return new(frame.Left.Arm,frame.Right.Arm,frame.Left.Wrist,frame.Right.Wrist);
+    }
+
+    public bool CheckJet(MissionView3D view, int turn)
+    {
+        var (start,_,end,strength) = view.Rider.SteeringJet();
+        // In a free turn the raised end is opposite the input. The plume
+        // should start above it and extend below the field, clear of its glow.
+        var local = view.Rider.BoardPose.AffineInverse();
+        var root = local*start;
+        var tip = local*end;
+        return strength>0 && root.Y>0 && root.X*turn<0 && tip.Y < -5 && tip.X*turn < -12;
+    }
+
+    public bool CheckOrigin(MissionView3D view, EnemyBase target)
+    {
+        var model = view.Rider;
+        var camera = view.GetViewport().GetCamera3D();
+        var aim = PlayerController.AimPoint(target);
+        int hand = model.GripHand>=0 ? 1-model.GripHand : (aim.X-model.Position.X)*model.Facing<0 ? 0 : 1;
+        var origin = model.BothHands ? model.SuitEmitter(aim) : model.Palm(hand);
+        // The center vertex of the muzzle glow must land on the actual joint.
+        var at = camera.UnprojectPosition(origin);
+        var mesh = view.GetNode<MeshInstance3D>("AttackGeometry").Mesh;
+        var vertices = mesh.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        return vertices.Any(v=>camera.UnprojectPosition(v).DistanceTo(at)<.05f);
+    }
+
+    public float EquipForm(PlayerController rider, string family, int variant, bool cast)
+    {
+        var type = Enum.Parse<ModuleType>(family);
+        var kit = TrickModule.Starters().DistinctBy(g => g.Type).ToDictionary(g => g.Type);
+        var gear = kit[type];
+        gear.Trick.Variant = variant;
+        var form = gear.Trick.Technique(type);
+        kit[type] = gear with { Name = form.Name };
+        string label = EquipmentArt.SlotName(kit[type].Build());
+        if (GameUi.Body.GetStringSize(label,fontSize:11).X>60 ||
+            GameUi.Body.GetStringSize(label,fontSize:label.Length>10 ? 12 : 14).X>74 ||
+            GameUi.Body.GetStringSize(form.Name,fontSize:14).X>138)
+            throw new InvalidOperationException($"Technique label overflows its slot: {form.Name}");
+        gear.Trick.Slots.Clear();
+        if (cast)
+            gear.Trick.Slots[TrickTrigger.During] = new("grip-cast",ModuleRarity.Common,"prism_beam",
+                new[] { new PassiveRoll("target_range",10) });
+        rider.SetLoadout(new PlayerLoadout(rider.Loadout.Ollie,kit[ModuleType.Grind].Build(),
+            kit[ModuleType.Flip].Build(),kit[ModuleType.Grab].Build()));
+        return gear.Trick.Duration(type,rider.Stats["trick_speed"]);
+    }
+
+    public bool CheckGrip(MissionView3D view,PlayerController rider)
+    {
+        var model = view.Rider;
+        var pose = rider.VisualForm(ModuleType.Grab).Grip;
+        bool Contact(int hand,float x,float z) =>
+            model.Fingertips(hand).DistanceTo(model.GripPoint(x*rider.RideFacing,z))<.05f;
+        return rider.Grip==1 && model.GripHand==pose.Hand && Contact(pose.Hand,pose.X,pose.Z)
+            && (pose.OtherX is not float x || model.BothHands && Contact(1-pose.Hand,x,pose.OtherZ));
+    }
+
+    public bool GrindLightAligned(MissionView3D view,OmniLight3D lamp)
+    {
+        var camera = view.GetViewport().GetCamera3D();
+        var point = camera.UnprojectPosition(view.Rider.GrindContact);
+        return camera.UnprojectPosition(lamp.GlobalPosition).DistanceTo(point)<.05f;
+    }
+
+    public bool CheckGrind(MissionView3D view,MeshInstance3D cap)
+    {
+        var vertex = view.GetNode<MeshInstance3D>("EnergyBoard").Mesh.GetFaces();
+        // Check against the rendered box in cap space, including its depth and slope.
+        var deck = cap.GlobalTransform.AffineInverse()*view.Rider.BoardPose;
+        float bottom = float.PositiveInfinity;
+        foreach (var v in vertex)
+        {
+            var p = deck*v;
+            if (Mathf.Abs(p.X)<=.5f && Mathf.Abs(p.Z)<=.5f) bottom = Mathf.Min(bottom,p.Y);
+        }
+        return Mathf.Abs(bottom-.5f)*cap.Scale.Y<.05f;
     }
 
     public bool CheckSubmodules()

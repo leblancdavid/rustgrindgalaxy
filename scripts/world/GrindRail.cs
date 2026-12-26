@@ -2,7 +2,20 @@ using Godot;
 
 public partial class GrindRail : Node2D
 {
-    public enum Surface { Auto, Girder, Pipe, Cable, Stone, Neon, Wall, Ledge, Vine, IceShelf, Rope }
+    // The ship creates the first rail before the mission tiles load this same
+    // resource. Keep its managed wrapper alive across the scene transition.
+    private static PackedScene _scene;
+    internal static GrindRail Create()
+    {
+        _scene ??= GD.Load<PackedScene>("res://scenes/world/GrindRail.tscn");
+        return _scene.Instantiate<GrindRail>();
+    }
+
+    public enum Surface
+    {
+        Auto, Girder, Pipe, Cable, Stone, Neon, Wall, Ledge, Vine, IceShelf, Rope,
+        Truss, Timber, Geode, Spine, Chain, Induction
+    }
     public Surface Finish { get; internal set; }
     internal Surface RenderedFinish { get; set; } = Surface.Girder;
     public const string RailGroupName = "grind_rails";
@@ -34,6 +47,7 @@ public partial class GrindRail : Node2D
     public bool IsWorn => _wornRoot != null;
     public bool IsCollapsed => _wornRoot is { _repair: > 0 };
     public float Strain => (_wornRoot?._wear ?? 0) / WearSeconds;
+    internal float Shake(float time) => IsWorn ? Strain*Strain*Mathf.Sin(time*75)*2.5f : 0;
 
     // One budget for the entire line, including bends and cross-tile links.
     internal void MarkWorn()

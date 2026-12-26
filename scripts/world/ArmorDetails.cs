@@ -86,11 +86,9 @@ internal sealed class ArmorDetails : IDisposable
 
 public sealed partial class PlaceholderModels
 {
-    private readonly ShaderMaterial _hardware = SurfaceMaps.Bind(new ShaderMaterial {
-        Shader = GD.Load<Shader>("res://scripts/world/Hardware.gdshader")
-    });
+    private readonly ShaderMaterial _hardware = SurfaceMaps.Armor(GD.Load<Shader>("res://scripts/world/Hardware.gdshader"));
 
-    internal void Fit(Node3D parent, ArrayMesh mesh) =>
+    internal void Fit(Node3D parent, ArrayMesh mesh, bool castShadow = true) =>
         parent.AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = _hardware,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            CastShadow = castShadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off });
 }

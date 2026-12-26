@@ -1,5 +1,6 @@
 """Build the guide from 16:9 menu, ship, enemy, mission, riding and recovery captures."""
 import os
+import re
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -77,7 +78,8 @@ def ghost_gallery():
     ]:
         sheet.paste(shot(name).crop(rect), (x, 0))
         label(sheet, x+(rect[2]-rect[0])//2, 351, caption)
-    sheet.paste(shot("ghost-flip").crop((533, 112, 1733, 654)), (0, 382))
+    flip = shot("ghost-flip").crop((480, 0, 1920, 650))
+    sheet.paste(flip.resize((1200, 542), Image.Resampling.LANCZOS), (0, 382))
     label(sheet, 600, 946, "P1 replay during a flip")
     sheet.save(output / "GhostRace.jpg", quality=96)
 
@@ -99,7 +101,8 @@ def signal_gallery():
         label(sheet, x+360, y+330, caption)
     sheet.save(output / "RouteSignals.jpg", quality=96)
 
-    sheet = Image.new("RGB", (1448, 690), "#111b2b")
+    variants = (source / "smoke-salvage-types.png").exists()
+    sheet = Image.new("RGB", (1448, 1546 if variants else 690), "#111b2b")
     for i, (name, top, caption) in enumerate([
         ("salvage", 108, "Crate, scrap pile and mineral patch"),
         ("fragments", 0, "Debris and collectible drops"),
@@ -110,6 +113,10 @@ def signal_gallery():
     sheet.paste(shot("pads").crop((0, 352, 1920, 730)).resize((1448, 285), Image.Resampling.LANCZOS), (0, 348))
     for i, caption in enumerate(["Boost", "Launch", "Grind boost"]):
         label(sheet, 256+i*468, 660, caption)
+    if variants:
+        sheet.paste(shot("salvage-types").resize((1448, 815), Image.Resampling.LANCZOS), (0, 690))
+        for i, caption in enumerate(["Containers", "Scrap", "Mineral patches"]):
+            label(sheet, 298+i*426, 1522, caption)
     sheet.save(output / "Salvage.jpg", quality=96)
 
 
@@ -122,7 +129,7 @@ def riding_gallery():
     recovery = [
         ("hit-protection", 810, 525, "Hit protection"),
         ("fall-90", 874, 733, "Board ejection"),
-        ("recover-90", 810, 733, "Leftward remount"),
+        ("recover-90", 884, 733, "Leftward remount"),
     ]
     if all((source / f"smoke-{name}.png").exists() for name, *_ in recovery):
         shots.extend(recovery)
@@ -150,7 +157,57 @@ def riding_gallery():
         sheet.save(output / "TrackLighting.jpg", quality=97)
 
 
+def lighting_gallery():
+    """LightingSmoke: matched pairs, with the simulation paused between exposures."""
+    pairs = [
+        ("flame-light", "Flamethrower light", (65, 46, 1855, 818)),
+        ("rail-light", "Grind light", (454, 266, 1494, 890)),
+        ("rail-glow", "Bloom", (588, 556, 1412, 858)),
+        ("strike-light", "Impact lights", (26, 210, 1646, 924)),
+        ("cast-shadow", "Sun shadows", (144, 230, 1632, 850)),
+    ]
+    width = 780
+    heights = [round((b-t)*width/(r-l)) for _, _, (l,t,r,b) in pairs]
+    sheet = Image.new("RGB", (2*width+8, sum(heights)+len(pairs)*50), "#111b2b")
+    top = 0
+    for (name, title, bounds), height in zip(pairs, heights):
+        for col, state in enumerate(["off", "on"]):
+            left = col*(width+8)
+            frame = shot(f"{name}-{state}").crop(bounds)
+            sheet.paste(frame.resize((width, height), Image.Resampling.LANCZOS), (left, top))
+            label(sheet, left+width//2, top+height+24, f"{title}  /  {state}")
+        top += height+50
+    sheet.save(output / "LightAndShadow.jpg", quality=97, subsampling=0)
+
+    sheet = Image.new("RGB", (1536, 904), "#111b2b")
+    for i, (stage, text) in enumerate([("hot", "Hot fractures"), ("cold", "Charred paint"),
+                                        ("fade", "Fading"), ("clear", "After 4.2 s")]):
+        frame = shot("wear-"+stage)
+        left = i*384
+        label(sheet, left+192, 24, text)
+        for y, bounds in [(50, (83, 244, 603, 764)), (435, (1143, 349, 1523, 729))]:
+            crop = frame.crop(bounds).resize((380, 380), Image.Resampling.LANCZOS)
+            sheet.paste(crop, (left+2, y))
+    label(sheet, 768, 858, "Cinder on Ren and a raider   /   Temporary damage fades without restoring hull integrity")
+    sheet.save(output / "BattleWear.jpg", quality=97, subsampling=0)
+
+
 def combat_gallery():
+    if (source / "smoke-effect-volley.png").exists():
+        shot("effect-volley").save(output / "EffectVolley.jpg", quality=94, subsampling=0)
+
+    if (source / "smoke-elements-fall.png").exists():
+        stages = ["strike", "return", "fall"]
+        if (source / "smoke-elements-wear.png").exists():
+            stages.append("wear")
+        sheet = Image.new("RGB", (1536, 48+352*len(stages)), "#111b2b")
+        for i, mineral in enumerate(["Cinder", "Verdant", "Azure", "Solar", "Lumen", "Umbra"]):
+            label(sheet, round(768+(i-2.5)*94*864/324), 24, mineral)
+        for row, stage in enumerate(stages):
+            frame = shot(f"elements-{stage}").crop((0, 322, 1920, 754))
+            sheet.paste(frame.resize((1536, 346), Image.Resampling.LANCZOS), (0, 48+row*352))
+        sheet.save(output / "ElementalHits.jpg", quality=95, subsampling=0)
+
     if (source / "smoke-fuse-end.png").exists():
         sheet = Image.new("RGB", (1536, 462), "#111b2b")
         for i, (name, caption) in enumerate([
@@ -162,26 +219,31 @@ def combat_gallery():
             label(sheet, 384*i+192, 433, caption)
         sheet.save(output / "EnemyWarnings.jpg", quality=96)
     if (source / "smoke-combat-lit.png").exists():
-        lighting = Image.new("RGB", (1128, 354), "#111b2b")
-        for i, (name, caption) in enumerate([
-            ("combat-ambient", "Ambient and fixture lighting"),
-            ("combat-lit", "Explosion lighting enabled"),
-        ]):
-            lighting.paste(shot(name).crop((620, 365, 1180, 667)), (568*i, 0))
-            label(lighting, 568*i+280, 328, caption)
-        lighting.save(output / "CombatLighting.jpg", quality=96)
+        pairs = [
+            (("combat-ambient", "Ambient and fixture lighting"), ("combat-lit", "Explosion lighting enabled")),
+        ]
+        if (source / "smoke-wet-no-blast-reflection.png").exists():
+            pairs.append((("wet-no-blast-reflection", "Wet deck / blast reflection off"),
+                          ("wet-blast", "Wet deck / blast reflection on")))
+        lighting = Image.new("RGB", (1128, 354*len(pairs)), "#111b2b")
+        for row, pair in enumerate(pairs):
+            for i, (name, caption) in enumerate(pair):
+                lighting.paste(shot(name).crop((620, 365, 1180, 667)), (568*i, 354*row))
+                label(lighting, 568*i+280, 354*row+328, caption)
+        lighting.save(output / "CombatLighting.jpg", quality=96, subsampling=0)
 
     sheet = Image.new("RGB", (1632, 1374), "#111b2b")
     armor = shot("armor")
     sheet.paste(armor.crop((0, 162, 1920, 628)).resize((1632, 396), Image.Resampling.LANCZOS), (0, 0))
     for x, caption in zip([270, 816, 1360], ["100% hull", "60% hull", "20% hull"]):
         label(sheet, x, 425, caption)
+    flight = shot("projectile-trails")
     for i, (x, y, caption) in enumerate([
-        (263, 818, "Standard"), (619, 837, "Mortar"), (974, 818, "Recall"),
-        (1330, 835, "Seeker"), (1686, 714, "Helix")
+        (248, 750, "Standard"), (604, 837, "Mortar"), (959, 750, "Recall"),
+        (1315, 795, "Seeker"), (1671, 688, "Helix")
     ]):
         left = 8+i*325
-        sheet.paste(armor.crop((x-168, y-133, x+148, y+133)), (left, 458))
+        sheet.paste(flight.crop((x-158, y-133, x+158, y+133)), (left, 458))
         label(sheet, left+158, 753, caption)
     for i, name in enumerate(["breakup", "debris"]):
         frame = shot(name)
@@ -217,7 +279,99 @@ def attack_gallery():
     sheet.save(output / "TrickEffects.jpg", quality=95)
 
 
+def technique_gallery():
+    """TechniqueSmoke: one frame of each equipped form, in save ID order."""
+    catalog = (output.parents[1] / "scripts/modules/TrickModule.Forms.cs").read_text(encoding="utf-8")
+    for family, factory in [("Flip", "Flip"), ("Grab", "Grab"), ("Grind", "Rail")]:
+        titles = re.findall(rf'{factory}\("([^"]+)"', catalog)
+        sheet = Image.new("RGB", (6*310, ((len(titles)+5)//6)*346), "#111b2b")
+        for i, title in enumerate(titles):
+            x, y = i%6*310, i//6*346
+            with Image.open(source / f"smoke-pose-{family}-{i:02d}.png") as image:
+                sheet.paste(image.convert("RGB").resize((304,304), Image.Resampling.LANCZOS), (x+3,y))
+            label(sheet, x+155, y+323, title)
+        sheet.save(output / f"{family}Library.jpg", quality=94, subsampling=0)
+
+    if (source / "smoke-trick-library.png").exists():
+        shot("trick-library").save(output / "PracticeLibrary.jpg", quality=95, subsampling=0)
+    if not all((source / f"smoke-{name}.png").exists() for name in ("jet-ui_right", "ship-flip")):
+        return
+    sheet = Image.new("RGB", (1240, 1384), "#111b2b")
+    rows = [
+        [("cork-start", "Corkscrew / lift"), ("pose-Flip-03", "Twist"),
+         ("cork-tuck", "Tuck"), ("cork-catch", "Catch")],
+        [("crail-reach", "Crail / reach"), ("pose-Grab-10", "Hold and cast"),
+         ("crail-turn", "Steer"), ("crail-release", "Release")],
+        [("balance-entry", "50-50 / entry"), ("pose-Grind-00", "Centered"),
+         ("balance-ui_right", "Right input"), ("balance-ui_left", "Left input")],
+        [("jet-ui_left", "Turn left"), ("jet-ui_right", "Turn right")],
+    ]
+    for row, samples in enumerate(rows):
+        for col, (name, caption) in enumerate(samples):
+            with Image.open(source / f"smoke-{name}.png") as image:
+                frame = image.convert("RGB").resize((304,304), Image.Resampling.LANCZOS)
+            sheet.paste(frame, (310*col+3,346*row))
+            label(sheet, 310*col+155,346*row+323,caption)
+    deck = shot("ship-flip").crop((679,328,1293,632))
+    sheet.paste(deck, (623,1038))
+    label(sheet,930,1361,"Kickflip and Kiln Plating aboard ship")
+    sheet.save(output / "TrickMotion.jpg", quality=95, subsampling=0)
+
+
+def motion_gallery():
+    """TechniqueSmoke --motion at 60 Hz, every other frame played at half speed."""
+    playback("motion", "TrickPlayback", ["Corkscrew", "Crail  /  Prism Beam", "Flip to 50-50", "Kickflip  /  Ice Lance"])
+
+
+def impact_gallery():
+    """CombatArtSmoke --motion: record the strike, recoil and dissipating plume."""
+    playback("impact", "ImpactPlayback", ["Flamethrower", "Acid Spit", "Ice Lance", "Carrier breakup"])
+
+
+def lighting_playback():
+    """LightingSmoke --motion: surface lighting and motion at the point of contact."""
+    playback("lighting", "LightingPlayback", ["Landing and patrol stride", "Cinder  /  cooling armor",
+                                              "Flamethrower  /  deck lighting", "Grind sparks"])
+
+
+def playback(prefix, name, titles):
+    frames = []
+    for take, title in enumerate(titles):
+        for i in range(30):
+            with Image.open(source / f"smoke-{prefix}-{take}-{i:02d}.png") as frame:
+                panel = Image.new("RGB", (640, 406), "#111b2b")
+                panel.paste(frame)
+            draw = ImageDraw.Draw(panel)
+            draw.text((16, 382), title, font=font, fill="#e0e9ef", anchor="lm")
+            draw.text((624, 382), "0.5×", font=font, fill="#86edf2", anchor="rm")
+            for j in range(len(titles)):
+                x = 421+34*j
+                draw.polygon([(x, 387), (x+4, 378), (x+32, 378), (x+28, 387)],
+                             fill="#ffb34d" if j == take else "#40546a")
+            frames.append(panel)
+    frames[0].save(output / f"{name}.webp", save_all=True, append_images=frames[1:],
+                   duration=[67, 66, 67]*(len(frames)//3), loop=0, quality=86, method=5)
+
+
+def ability_gallery():
+    """SocketSmoke --all-effects: each row is one mineral, in catalog order."""
+    catalog = (output.parents[1] / "scripts/modules/SubmoduleCatalog.Actives.cs").read_text(encoding="utf-8")
+    for role in ("Offense", "Defense", "Movement", "Utility"):
+        items = re.findall(rf'Add\((\w+), {role}, "(\w+)", "([^"]+)"', catalog)
+        sheet = Image.new("RGB", (3*528, ((len(items)+2)//3)*338), "#111b2b")
+        for i, (mineral, key, title) in enumerate(items):
+            x, y = i%3*528, i//3*338
+            with Image.open(source / f"smoke-active-{key}.png") as image:
+                sheet.paste(image.convert("RGB").resize((520,293), Image.Resampling.LANCZOS), (x+4,y))
+            label(sheet, x+264, y+314, f"{mineral}   /   {title}")
+        sheet.save(output / f"{role}Effects.jpg", quality=94, subsampling=0)
+
+
 if __name__ == "__main__":
+    if (source / "smoke-pose-Grind-23.png").exists():
+        technique_gallery()
+    if (source / "smoke-active-entropy_tag.png").exists():
+        ability_gallery()
     if all((source / f"smoke-ui-{name}.png").exists() for name in ("sockets", "swap-parts", "correction")):
         console_gallery()
     if (source / "smoke-prologue-signal.png").exists():
@@ -232,6 +386,8 @@ if __name__ == "__main__":
         signal_gallery()
     if (source / "smoke-rail-contact.png").exists():
         riding_gallery()
+    if all((source / f"smoke-{name}-on.png").exists() for name in ("rail-glow", "flame-light")):
+        lighting_gallery()
     if (source / "smoke-debris.png").exists():
         combat_gallery()
     attack_gallery()
@@ -239,31 +395,43 @@ if __name__ == "__main__":
     bodies = ["Tread", "Sentry", "Cannon", "Rotor", "Beast", "Wing", "Crystal", "Mask",
               "Crab", "Idol", "Beetle", "Bloom", "Moth", "Fungus", "Serpent", "Ray",
               "Bell", "Siege Walker", "Carrier"]
+    def body_center(index):
+        # The raised barrel projects above the walker toward the moth's wings.
+        rise = {"Siege Walker": 29, "Moth": 12}.get(bodies[index], 0)
+        return (round(960 + (index % 5 - 2) * 70 * 1080 / 228),
+                round(540 + (index // 5 - 1.5) * 57 * 1080 / 228 * .974) - rise)
+
     sheet = Image.new("RGB", (1720, 1280), "#111b2b")
     for i, body in enumerate(bodies):
         x, y = i % 5 * 344, i // 5 * 320
-        cx = round(960 + (i % 5 - 2) * 61 * 1080 / 196)
-        cy = round(540 + (i // 5 - 1.5) * 49 * 1080 / 196 * .974)
-        if body == "Siege Walker":
-            cy -= 30
-        elif body == "Moth":
-            cy -= 13
-        sheet.paste(roster.crop((cx-166, cy-136, cx+166, cy+124)), (x+6, y+6))
+        if i >= 15:
+            x += 172  # Center the four remaining silhouettes.
+        cx, cy = body_center(i)
+        sheet.paste(roster.crop((cx-166, cy-130, cx+166, cy+130)), (x+6, y+6))
         label(sheet, x+172, y+291, body)
     sheet.save(output / "MobGallery.jpg", quality=95)
 
+    if (source / "smoke-mob-paint.png").exists():
+        sheet = Image.new("RGB", (2064, 1140), "#111b2b")
+        sheet.paste(shot("mob-paint"), (144, 60))
+        for col, name in enumerate(["Tread", "Wing", "Crab", "Beetle", "Fungus", "Bell", "Carrier"]):
+            label(sheet, round(1104+(col-3)*61*1080/264), 30, name)
+        for row, name in enumerate(["Cinder", "Verdant", "Azure", "Solar", "Lumen", "Umbra"]):
+            label(sheet, 72, round(600+(row-2.5)*44*1080/264*.974), name)
+        sheet.save(output / "RobotPaint.jpg", quality=96, subsampling=0)
+
     # Keep fixed crops so the moving parts can be compared against the chassis.
-    sheet = Image.new("RGB", (1304, 992), "#111b2b")
+    moving = ["Rotor", "Beast", "Moth", "Serpent", "Crab", "Bell", "Carrier"]
+    sheet = Image.new("RGB", (1304, 50+264*len(moving)), "#111b2b")
     for i, step in enumerate([0, 6, 12, 18]):
         frame = shot(f"mob-motion-{step}") if step else roster
         label(sheet, 300+i*288, 25, f"{step/60:.1f} s" if step else "Rest")
-        for row, (body, cx, cy) in enumerate([
-            ("Rotor", 1296, 144), ("Beast", 1632, 144), ("Moth", 960, 664), ("Serpent", 1632, 672)
-        ]):
-            y = 50+row*236
+        for row, body in enumerate(moving):
+            cx, cy = body_center(bodies.index(body))
+            y = 50+row*264
             if not i:
-                label(sheet, 76, y+114, body)
-            sheet.paste(frame.crop((cx-140, cy-114, cx+140, cy+114)), (160+i*288, y))
+                label(sheet, 76, y+128, body)
+            sheet.paste(frame.crop((cx-140, cy-128, cx+140, cy+128)), (160+i*288, y))
     sheet.save(output / "MobMotion.jpg", quality=95)
 
     bosses = ["Scrap Keeper", "Glass Fang", "Spore Engine", "Sun Eater", "The Hollow", "Crown of Rust"]
@@ -271,8 +439,9 @@ if __name__ == "__main__":
     for i, name in enumerate(bosses):
         x, y = i % 2 * 716, i // 2 * 424
         boss = shot("keeper" if i == 0 else f"guardian-{i}")
-        cx, cy = (824, 436) if i == 0 else (1000, 289)
-        sheet.paste(boss.crop((cx-352, cy-184, cx+352, cy+184)), (x+6, y))
+        # Keep the Keeper's press warning and clear the objective panel in the other arenas.
+        bounds = (472, 252, 1176, 620) if i == 0 else (622, 106, 1278, 449)
+        sheet.paste(boss.crop(bounds).resize((704, 368), Image.Resampling.LANCZOS), (x+6, y))
         label(sheet, x+358, y+394, name)
     sheet.save(output / "GuardianGallery.jpg", quality=94)
 

@@ -18,6 +18,7 @@ public partial class BiomeMob : EnemyBase
     internal override bool Telegraphing => CurrentState == EnemyState.Attack && _windup > 0;
     private bool _air;
     internal bool IsFlyer => _air;
+    internal bool Lunging => CurrentState == EnemyState.Attack && _motion > 0;
     private bool Rooted => !_air && Species.Body is MobBody.Bloom or MobBody.Idol or MobBody.Sentry
         or MobBody.Fungus or MobBody.Crystal or MobBody.Cannon or MobBody.Mask;
     private Vector2 _home, _aim, _lock;
@@ -51,12 +52,13 @@ public partial class BiomeMob : EnemyBase
         FacingNode!.Scale = Vector2.One * Species.Size;
         _home = GlobalPosition;
         _bullet = GD.Load<PackedScene>("res://scenes/projectiles/BulletProjectile.tscn");
-        MobShapes.Build(Species, (center, size, tint, tilt) =>
+        var colors = RobotColors ?? RobotPaint.Native(Species);
+        MobShapes.Build(Species, (center, size, coat, tilt, _) =>
         {
             float x = size.X / 2, y = size.Y / 2;
             FacingNode!.AddChild(new Polygon2D
             {
-                Position = new(center.X, -center.Y), Rotation = -tilt, Color = tint,
+                Position = new(center.X, -center.Y), Rotation = -tilt, Color = colors.Resolve(coat),
                 Polygon = new Vector2[] { new(-x,-y), new(x,-y), new(x,y), new(-x,y) }
             });
         });
@@ -165,6 +167,7 @@ public partial class BiomeMob : EnemyBase
             Velocity = Vector2.Zero;
             if (Species.Attack == MobAttack.Stomp && IsOnFloor())
             {
+                ReleaseArea(GlobalPosition,WarningRadius);
                 Fire(new(1, -.09f));
                 Fire(new(-1, -.09f));
             }
@@ -218,6 +221,7 @@ public partial class BiomeMob : EnemyBase
                 _motion = .68f;
                 break;
             case MobAttack.Pulse:
+                ReleaseArea(GlobalPosition,WarningRadius);
                 if (Target.Length() <= WarningRadius) Player!.ReceiveHit(ContactDamage, this, hazard: true);
                 break;
             case MobAttack.Volley:
@@ -240,8 +244,9 @@ public partial class BiomeMob : EnemyBase
                 Fire(launch, launch.Length()).ArcGravity = gravity;
                 break;
             case MobAttack.Mark:
+                ReleaseArea(_lock,WarningRadius);
                 if ((GlobalPosition + Target).DistanceTo(_lock) <= WarningRadius)
-                    Player!.ReceiveHit(ContactDamage, this, explosion: true);
+                    Player!.ReceiveImpact(ContactDamage,this,false,false,true,_lock.DirectionTo(Player.RiderCenter));
                 break;
             case MobAttack.Recall:
                 var blade = Fire(_aim);

@@ -19,17 +19,32 @@ void fragment() {
     float arc = 1.-smoothstep(.04,.36,abs(y+sin(x*.61-clock*8.)*1.48));
     float rim = pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),1.7);
     float current = .5+.5*cos(.62*x-clock*11.+local.z*.7);
-    vec3 field = mix(vec3(.005,.035,.22),vec3(.01,.37,.62),current);
+    vec3 field = mix(vec3(.004,.029,.19),vec3(.01,.31,.61),current);
     float edge = smoothstep(.16,.84,rim)+tip*.72;
     // Twin conductors continue around the underside during a flip.
     float trace = 1.-smoothstep(.12,.58,abs(abs(local.z)-4.8+.9*tip));
     float cuts = smoothstep(.45,.68,fract((abs(x)+local.z*.36)/4.));
     float surge = pow(max(0.,cos(.21*x-clock*6.)),8.);
     float spine = (1.-smoothstep(.46,1.25,abs(local.z)))*surge;
+    // Show the courier seal on the underside as the board rolls through a flip.
+    vec2 emblem = abs(local.xz);
+    float diamond = abs(emblem.x+emblem.y-3.);
+    float wings = abs(emblem.y-1.7+.22*(emblem.x-4.));
+    float seal = (1.-smoothstep(.17,.74,diamond))+
+        (1.-smoothstep(.16,.66,wings))*smoothstep(3.,4.,emblem.x)*(1.-smoothstep(8.,9.,emblem.x));
+    seal *= smoothstep(.5,1.8,-y);
     ALBEDO = (field + vec3(.1,.78,1.25)*(edge+arc*.46+trace*(.36+cuts*.5))
-        + vec3(.82,1.12,1.18)*(line*(.64+surge)+spine+edge*.48))*(.58+power*.68);
+        + vec3(.82,1.12,1.18)*(line*(.64+surge)+spine+edge*.48+seal))*(.58+power*.68);
     // Let the scenery show through the field while keeping the currents distinct.
-    ALPHA = clamp(opacity*(.52+edge+line*.55+arc*.32+trace*.5),0.,1.);
+    ALPHA = clamp(opacity*(.52+edge+line*.55+arc*.32+trace*.5+seal*.5),0.,1.);
+    // Recess two ivory stripes into the blue rail at each kicktail.
+    float tab = abs(x)-.54*y;
+    float rail = smoothstep(9.,11.,tab)*(1.-smoothstep(17.,18.8,tab));
+    rail *= (1.-smoothstep(1.07,1.8,abs(y)))*smoothstep(4.8,6.7,abs(local.z));
+    float inlay = 1.-smoothstep(.32,.86,abs(abs(tab-14.)-1.32));
+    ALBEDO = mix(ALBEDO,vec3(.012,.13,.36)+vec3(.68,1.32,1.5)*inlay,rail*.91);
+    ALBEDO += vec3(.012,.81,1.67)*power*(edge*.61+arc*.55+trace*.46+line*.66+seal);
+    ALPHA = max(ALPHA,opacity*rail*.89);
     if (charge < 1.) {
         vec3 cell = floor(local * .55);
         float noise = fract(sin(dot(cell,vec3(12.9898,78.233,37.719)))*43758.5453);

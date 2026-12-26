@@ -62,7 +62,7 @@ public sealed partial class PlaceholderModels
             var insect = _bugs[i] = Actor($"Firefly{i}");
             insect.AddChild(new MeshInstance3D { Mesh = _crown, Scale = new(2.7f,2.7f,2), MaterialOverride = light,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-            Fit(insect,wings);
+            Fit(insect,wings,castShadow:false);
         }
         using var chip = new ArmorDetails();
         chip.Bar(ArmorDetails.Iron,0,new(-3,0),new(3,0),2.4f);
@@ -114,6 +114,7 @@ public sealed partial class PlaceholderModels
             float y = tile.GetGroundYAt(x);
             if (y == -1 || tile.GetGroundYAt(x-16) == -1 || tile.GetGroundYAt(x+16) == -1) continue;
             var basePoint = new Vector3(tile.Position.X+x,-tile.Position.Y-y,-40);
+            if (!_deckProps.Reserve(basePoint.X,17,17)) continue;
             batch.Part(basePoint,new(22,30,16),Ink);
             batch.Part(basePoint+Vector3.Up*14,new(32,6,22),Steel);
             batch.Part(basePoint+Vector3.Up*17,new(24,2,16),Ink);
@@ -130,7 +131,7 @@ public sealed partial class PlaceholderModels
         }
     }
 
-    public void BuildDeckProps(Node3D view, LevelTile tile, List<float> actorXs)
+    private void BuildDeckProps(Node3D view, LevelTile tile, List<float> actorXs)
     {
         if (tile.Transition || tile.CrossingHint.Length > 0 || tile.Event != RideEvent.None) return;
 
@@ -185,27 +186,49 @@ public sealed partial class PlaceholderModels
             if (y == -1 || left == -1 || right == -1 || Mathf.Abs(left+right-2*y)>9 ||
                 Mathf.Abs(left-right)>74) continue;
             float slope = Mathf.Atan2(left-right,80);
+            bool hasTall = i == tallCluster || (tile.NaturalGround && i == 4);
+            // A cluster spans the two offsets and their outermost fittings.
+            // The tall stem always sits on the rear shoulder, even when its
+            // companion drum or tuft is on the front edge.
+            float site = tile.Position.X+x;
+            bool hardware = !Footprint(low).Wild;
+            bool wild = !hardware && (!hasTall || Footprint(tall).Wild);
+            // A rear scrap pile can reach 23 + .36 * 74 px before the lean.
+            // Check both rows before committing a cluster that straddles them.
+            float lean = Mathf.Abs(Mathf.Sin(slope));
+            bool tufts = tile.Zone is Biome.Hills or Biome.Jungle or Biome.Underwater or Biome.Ruins;
+            var tuft = tile.Zone==Biome.Underwater ? Form.Kelp : Form.Grass;
+            // Include the outermost grass and the low companion on the
+            // opposite side of the stem, even when the cluster is mirrored.
+            float spread = 23+(front ? .18f : .36f)*(Footprint(low).Right+156*lean);
+            if (tufts) spread = Mathf.Max(spread,37+(front ? .22f : .3f)*(Footprint(tuft).Right+156*lean));
+            float lip = hardware ? 42+20*lean : spread;
+            float reach = front ? 32 : hardware ? 50+40*lean : spread;
+            if (hasTall) reach = Mathf.Max(reach,.86f*Footprint(tall).Right);
+            if (front && !_frontLip.Fits(site,lip,lip,!hardware)) continue;
+            if ((hasTall || !front) && !_deckProps.Reserve(site,reach,reach,wild)) continue;
+            if (front) _frontLip.Reserve(site,lip,lip,!hardware);
 
             // Both rows share the floor height; camera pitch supplies the depth offset.
             Vector3 Foot(float localX) => new(tile.Position.X+localX,
-                -tile.Position.Y-tile.GetGroundYAt(localX)-3,front ? 21 : -22);
+                -tile.Position.Y-tile.GetGroundYAt(localX)-3,front ? 21 : hardware ? -19 : -22);
             var paint = front ? body : body.Lerp(new Color(region.Ground),.65f);
-            if (i == tallCluster || (tile.NaturalGround && i == 4))
+            if (hasTall)
             {
                 float scale = rng.Next(62,87)*.01f;
                 var ground = new Vector3(tile.Position.X+x,-tile.Position.Y-y,0);
-                batch.Draw(tall,ground+new Vector3(0,-7-Mathf.Abs(left-right)*.1f,-32),scale,paint,trim);
+                // Leave room for a drum and its fittings in front of the mast.
+                batch.Draw(tall,ground+new Vector3(0,-7-Mathf.Abs(left-right)*.1f,hardware ? -42 : -32),scale,paint,trim);
                 if (tile.NaturalGround && tall is (Form.Broadleaf or Form.Palm))
                     ExposedRoots(batch,ground,slope,scale);
             }
             float side = rng.Next(2)==0 ? -1 : 1;
-            float offset = side*rng.Next(13,24);
+            float offset = side*rng.Next(hardware ? 19 : 13,24);
             batch.Draw(low,Foot(x+offset)+Vector3.Back*2,rng.Next(24,37)*(front ? .005f : .01f),paint,
                 low == Form.Snowbank ? Ice : trim,slope);
-            batch.Draw(Packs[tile.Zone].Scatter,Foot(x-side*12)+Vector3.Back*3,.16f,paint.Darkened(.25f),paint,slope);
-            if (tile.Zone is Biome.Hills or Biome.Jungle or Biome.Underwater or Biome.Ruins)
+            batch.Draw(Packs[tile.Zone].Scatter,Foot(x-side*(hardware ? 23 : 12))+Vector3.Back*3,.16f,paint.Darkened(.25f),paint,slope);
+            if (tufts)
             {
-                var tuft = tile.Zone == Biome.Underwater ? Form.Kelp : Form.Grass;
                 for (int j=0;j<3;j++)
                 {
                     float stem = x-side*(19+j*9);
@@ -219,7 +242,7 @@ public sealed partial class PlaceholderModels
             placed.Add(x);
             break;
         }
-        batch.Attach(view,_armor,tile.NaturalGround ? "HillsideProps" : "DeckEdgeProps");
+        batch.Attach(view,_armor,tile.NaturalGround ? "HillsideProps" : "DeckEdgeProps",castShadow:true);
     }
 
     // Grow in small groups among the rear tufts. The petals share their
@@ -228,6 +251,7 @@ public sealed partial class PlaceholderModels
     {
         float phase = Mathf.PosMod(foot.X*.17f,Mathf.Tau);
         float lean = Mathf.Sin(phase);
+        var rng = SiteRandom(foot,(int)zone);
         bool desert = zone==Biome.Desert, jungle = zone==Biome.Jungle;
         var leaf = new Color(desert ? "639585" : jungle ? "439448" : "97b749");
         var petal = new Color(jungle ? "ee654c" : lean<0 ? "db9aba" : "f6e3ac");
@@ -237,24 +261,29 @@ public sealed partial class PlaceholderModels
             var bend = new Color(center.Y-foot.Y,30,phase,desert ? .04f : .09f);
             batch.Leaves.Part(center,new(w,h,w),tint,-tilt,bend,yaw:.36f*Mathf.Sin(phase+h));
         }
-        for (int i=-3;i<=3;i++)
+        int blades = rng.Next(5,10);
+        for (int i=0;i<blades;i++)
         {
-            float a = i*.42f+.09f*lean-slope*.6f;
-            float length = (desert ? 24 : 17)+5*Mathf.Sin(phase+i*2)-i*i*.77f;
-            Blade(foot+Vector3.Back*(i%3),a,desert ? 7 : 5,length,i%2==0 ? leaf : leaf.Darkened(.36f));
+            float f = 2f*i/(blades-1)-1;
+            float a = f*1.26f+.09f*lean-slope*.6f+(rng.NextSingle()-.5f)*.37f;
+            float length = (desert ? 24 : 17)+rng.Next(-4,6)-f*f*7;
+            Blade(foot+Vector3.Back*rng.Next(-3,4),a,desert ? 7 : 5,length,leaf.Darkened(rng.NextSingle()*.36f));
         }
         if (desert) return;
-        for (int i=-1;i<=1;i++)
+        int flowers = rng.Next(1,5);
+        for (int i=0;i<flowers;i++)
         {
-            float tilt = i*.41f+.23f*lean-.37f*slope;
-            float h = 24+6*Mathf.Cos(phase+i*2)-i*i*4;
+            float tilt = (i-(flowers-1)*.5f)*.39f+.23f*lean-.37f*slope+rng.NextSingle()*.19f;
+            float h = rng.Next(16,31);
             var head = foot+new Vector3(Mathf.Sin(tilt),Mathf.Cos(tilt),0)*h;
             Blade(foot.Lerp(head,.1f),tilt,1.9f,h*1.04f,leaf);
+            float open = jungle ? .32f+rng.NextSingle()*.31f : Mathf.Tau/5;
+            var tint = petal.Lerp(new Color("ffac69"),rng.NextSingle()*.36f);
             for (int j=-2;j<=2;j++)
             {
-                float angle = tilt+j*(jungle ? .52f : Mathf.Tau/5);
-                Blade(head+Vector3.Back,angle,jungle ? 4 : 3,jungle ? 10-j*j : 5.6f,
-                    j%2==0 ? petal : petal.Darkened(.17f));
+                float angle = tilt+j*open;
+                Blade(head+Vector3.Back,angle,jungle ? 4 : 3,jungle ? 10-j*j : 4.7f+rng.NextSingle()*2,
+                    j%2==0 ? tint : tint.Darkened(.17f));
             }
             Blade(head+Vector3.Back*2,tilt,3,4,new("ffbb49"));
         }
@@ -323,7 +352,7 @@ public sealed partial class PlaceholderModels
             fleck.Visible = size>.01f;
             if (!fleck.Visible) continue;
             float x = Mathf.PosMod(i*339+_weather.WindTravel*(.65f+i%3*.27f)-focus.X*.94f,1100)-550;
-            float y = Mathf.PosMod(i*137-focus.Y*.85f,305)-135+14*Mathf.Sin(i+time*2);
+            float y = Mathf.PosMod(i*137-focus.Y*.85f,526)-270+14*Mathf.Sin(i+time*2);
             fleck.Position = focus+new Vector3(x,y,-28);
             fleck.Rotation = new(0,time*2+i,time*(i%3+1)+i);
             fleck.Scale = Vector3.One*size;

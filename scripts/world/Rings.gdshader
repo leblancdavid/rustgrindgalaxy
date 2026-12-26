@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 #include "res://scripts/world/RingDust.gdshaderinc"
 uniform vec3 sun_dir;
 uniform vec3 dust : source_color;

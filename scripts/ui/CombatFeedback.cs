@@ -6,16 +6,24 @@ using Cue = PlayerController.AttackCue;
 public partial class CombatFeedback : Node2D
 {
     private Camera3D _camera;
-    private readonly ImmediateMesh _effects = new();
-    private readonly StandardMaterial3D _paint = new()
-    {
-        VertexColorUseAsAlbedo = true, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-        CullMode = BaseMaterial3D.CullModeEnum.Disabled, Transparency = BaseMaterial3D.TransparencyEnum.Alpha
-    };
+    private float _depthSlope;
+    private readonly ImmediateMesh _casts = new(), _debris = new();
+    private ImmediateMesh _effects;
+    private readonly ShaderMaterial _paint = SurfaceMaps.Effect("CombatPaint");
     private bool _building;
     private PlayerController _player;
     internal Vector2 RiderPosition { get; set; }
-    private readonly List<(Cue Cue, float Born)> _shots = new();
+    private sealed class Cast
+    {
+        internal Cue Cue;
+        internal SubmoduleRole Role;
+        internal float Born, Started;
+        internal int Hand = -1;
+        internal Vector2 Mouth, Launch, End, AimOffset, Crest;
+        internal bool Released;
+    }
+    private readonly List<Cast> _shots = new();
+    private RiderModel _rider;
     private readonly List<(ulong Id, Vector2 Point, int Amount, int Left, Color Color, float Born, uint Sequence, Impact Style, bool Critical, bool Periodic)> _hits = new();
     private readonly List<(EnemyBase Enemy, float Until)> _bars = new();
     private readonly List<(string Kind, float Amount, float Born)> _hull = new();
@@ -25,15 +33,26 @@ public partial class CombatFeedback : Node2D
     private readonly List<(string Id, bool Ultimate, string Text, Color Color, float Until)> _captions = new();
     private static readonly Color Ink = new("13101f"), Hot = new("fff9ce");
 
-    public void Initialize(Camera3D camera, PlayerController player)
+    internal void Initialize(Camera3D camera, PlayerController player, RiderModel rider)
     {
         _camera = camera;
-        camera.GetParent().AddChild(new MeshInstance3D { Name = "AttackGeometry", Mesh = _effects });
+        _depthSlope = camera.GlobalBasis.Z.Y/camera.GlobalBasis.Z.Z;
+        camera.GetParent().AddChild(new MeshInstance3D { Name = "AttackGeometry", Mesh = _casts,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        camera.GetParent().AddChild(new MeshInstance3D { Name = "ImpactGeometry", Mesh = _debris,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        // Keep the smoke depth-sorted with scenery, then draw the hot strokes
+        // above the plume even when two distant hits share a single mesh.
+        _paint.RenderPriority = 1;
+        camera.GetParent().AddChild(new MeshInstance3D { Name = "SmokeGeometry", Mesh = _smoke,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         _player = player;
+        _rider = rider;
         _settings = GetNode<GameState>("/root/GameState").Settings;
         _boss = player.GetParentOrNull<World>()?.ActiveLevel.Boss;
         player.HullFeedback += Hull;
-        _contact = player.GetNode<Marker2D>("BoardContact");
+        player.HullImpact += OnHullImpact;
+        player.Intercepted += OnIntercepted;
         player.AttackShown += OnCast;
         player.DamageDealt += OnDamage;
     }
@@ -44,6 +63,8 @@ public partial class CombatFeedback : Node2D
         _player.AttackShown -= OnCast;
         _player.DamageDealt -= OnDamage;
         _player.HullFeedback -= Hull;
+        _player.HullImpact -= OnHullImpact;
+        _player.Intercepted -= OnIntercepted;
     }
 
     private static Color Tint(MineralType? mineral) => mineral switch
@@ -55,9 +76,28 @@ public partial class CombatFeedback : Node2D
 
     private void OnCast(Cue cue)
     {
-        if (cue.Id != "burst")
+        // Start and During can resolve the same attack in one tick. Keep the
+        // tracking version of that path, without double exposure or a false
+        // miss when the first cast already marked or destroyed its target.
+        if (!cue.Activation)
+        {
+            for (int i=_shots.Count-1; i>=0 && _shots[i].Born==_time; i--)
+            {
+                var previous = _shots[i].Cue;
+                if (previous.Activation || previous.Id!=cue.Id || previous.Ultimate!=cue.Ultimate ||
+                    previous.Relayed!=cue.Relayed || previous.From!=cue.From) continue;
+                if (cue.Miss && !previous.Miss) return;
+                if (previous.To!=cue.To || previous.Radius!=cue.Radius || previous.Miss!=cue.Miss) continue;
+                if (!cue.Follow || previous.Follow) return;
+                _shots.RemoveAt(i);
+                break;
+            }
+        }
+        var role = SubmoduleRole.Offense;
+        if (cue.Id is not ("burst" or "cut" or "strike"))
         {
             var active = SubmoduleCatalog.Active(cue.Id);
+            role = active.Role;
             cue = cue with { Tint = Tint(active.Mineral) };
             string text = (cue.Ultimate ? "ULT  /  " : "") + active.Name + (cue.Miss ? "   ·   No target" : "");
             var caption = (cue.Id, cue.Ultimate, text, cue.Miss ? new Color("c1c6d2") : cue.Tint, _time + .88f);
@@ -67,38 +107,175 @@ public partial class CombatFeedback : Node2D
             if (_captions.Count > 3) _captions.RemoveAt(0);
         }
         // Refresh tracking attacks instead of leaving a stack of cones behind the rider.
+        float started = _time;
+        int hand = -1;
         if (cue.Follow || cue.Miss)
             for (int i = _shots.Count - 1; i >= 0; i--)
                 if (_shots[i].Cue.Id == cue.Id && _shots[i].Cue.Ultimate == cue.Ultimate &&
                     _shots[i].Cue.Activation == cue.Activation &&
-                    (_shots[i].Cue.Miss || !cue.Miss && _shots[i].Cue.Follow)) _shots.RemoveAt(i);
-        _shots.Add((cue, _time));
+                    (_shots[i].Cue.Miss || !cue.Miss && _shots[i].Cue.Follow))
+                {
+                    // A Start tag makes this target ineligible for the During
+                    // pulse on the same tick. Keep the successful tether visible.
+                    if (role==SubmoduleRole.Utility && !IsInstanceValid(cue.Target) &&
+                        IsInstanceValid(_shots[i].Cue.Target)) return;
+                    if (cue.Held && _shots[i].Cue.Held)
+                    {
+                        started = _shots[i].Started;
+                        hand = _shots[i].Hand;
+                    }
+                    _shots.RemoveAt(i);
+                }
+        Vector2 offset = cue.Follow && !cue.Activation && IsInstanceValid(cue.Target)
+            ? cue.To-cue.Target.GlobalPosition : default;
+        _shots.Add(new() { Cue = cue, Born = _time, Started = started, Role = role, Hand = hand,
+            Mouth = cue.From, Launch = cue.From, End = cue.To, AimOffset = offset });
     }
 
-    // Use the same endpoints and lifetime as the drawn cast. Continuous attacks
-    // refresh one cue, so their light stays steady while the rider moves.
-    internal void UpdateEffects(float delta, CombatLighting lights)
+    // Effects share a plane at z=16. Project along the tilted orthographic view
+    // so a far glove, a near nozzle and a rolling deck all meet it exactly.
+    internal Vector2 Plane(Vector3 p) => new(p.X,-p.Y+(p.Z-16)*_depthSlope);
+
+    internal void PoseRider(float delta)
     {
-        if (_player.CanProcess()) Advance(delta);
-        if (_settings.ReducedFlash) return;
-        foreach (var (cue,born) in _shots)
+        BeginHostileFrame();
+        _previousTime = _time;
+        if (!_player.CanProcess()) return;
+        Advance(delta);
+        Cast movement = null, action = null;
+        for (int i=_shots.Count-1;i>=0;i--)
         {
-            if (cue.Miss || cue.Activation || (cue.Follow && _player.IsDead)) continue;
-            float fade = 1-Mathf.SmoothStep(.18f,1,(_time-born)/cue.Lifetime);
-            float energy = fade*(cue.Ultimate ? 5 : 3.4f);
-            var origin = cue.Follow ? RiderPosition : cue.From;
+            var shot = _shots[i];
+            var cue = shot.Cue;
+            if (cue.Relayed) continue;
+            if (IsInstanceValid(cue.Target))
+            {
+                if (cue.Activation || cue.Id == "judgment_mark")
+                    shot.End = cue.Target is EnemyBase e ? PlayerController.AimPoint(e) : cue.Target.GlobalPosition;
+                else if (cue.Follow) shot.End = cue.Target.GlobalPosition + shot.AimOffset;
+            }
+            if (_rider.GripHand>=0) shot.Hand = 1-_rider.GripHand;
+            else if (shot.Hand < 0)
+            {
+                var local = _rider.Position;
+                shot.Hand = (shot.End.X-local.X)*_rider.Facing < 0 ? 0 : 1;
+            }
+            if (_time-shot.Born >= Mathf.Min(.46f,cue.Lifetime) || cue.Id is "strike" or "caustic_wake") continue;
+            if (shot.Role == SubmoduleRole.Movement) movement ??= shot;
+            else if (action == null || action.Role != SubmoduleRole.Offense && shot.Role == SubmoduleRole.Offense)
+                action = shot;
+        }
+        if (!_player.IsRecovering && !_player.IsDead)
+        {
+            Pose(movement);
+            Pose(action);
+            _rider.Flinch(Reaction(_player));
+        }
+        void Pose(Cast cast)
+        {
+            if (cast == null) return;
+            var cue = cast.Cue;
+            float age = _time-cast.Started, duration = Mathf.Min(.46f,cue.Lifetime);
+            float weight = 1-Mathf.SmoothStep(duration*.56f,duration,_time-cast.Born);
+            if (cue.Activation) weight *= Mathf.SmoothStep(0,.075f,age);
+            float kick = _settings.ReducedMotion ? 0 : Mathf.Sin(Mathf.Min(age/.17f,1)*Mathf.Pi);
+            _rider.Perform(cue.Id,cast.Role,cast.End,cast.Hand,weight*(_settings.ReducedMotion ? .62f : 1),kick*weight);
+        }
+    }
+
+    private void ResolveEmitters()
+    {
+        // The final grip, recovery brace and helmet glance have all been applied.
+        foreach (var shot in _shots)
+        {
+            var cue = shot.Cue;
+            if (cue.Relayed) continue;
+            // Follow the wrist while the muzzle is hot, even on an instant
+            // strike. Leave the impact, detached projectile and field in place.
+            if (shot.Released && !cue.Follow && (_player.IsDead || _player.IsRecovering ||
+                _time-shot.Born > Mathf.Min(.19f,cue.Lifetime*.75f) || cue.Id is "strike" or "caustic_wake")) continue;
+            var emitter = cue.Id switch
+            {
+                "strike" or "caustic_wake" => Plane(BoardPose.Origin),
+                "thermal_scan" or "target_lock" or "trajectory_lens" or "survey_pulse" or "prospector" => Plane(_rider.Visor),
+                "repair_nanites" or "overcharger" or "dynamo" or "relay" or "reclaimer" => Plane(_rider.Pack),
+                "blast_lift" or "updraft" or "ghost_descent" => Plane(_rider.Vent),
+                "halo_blades" when cue.Follow => RiderPosition,
+                _ when shot.Role == SubmoduleRole.Movement => BoardEnd(cue),
+                _ when _rider.BothHands => Plane(_rider.SuitEmitter(shot.End)),
+                _ => Plane(_rider.Palm(shot.Hand))
+            };
+            if (!shot.Released) shot.Launch = emitter;
+            // A respawn or passage transfer must not drag the trail across the map.
+            if (cue.Follow || emitter.DistanceSquaredTo(shot.Mouth)<96*96) shot.Mouth = emitter;
+            shot.Released = true;
+        }
+    }
+
+    private Vector2 BoardEnd(Cue cue)
+    {
+        float sign = Mathf.Sign((cue.To.X-cue.From.X)*BoardPose.Basis.X.X);
+        return Plane(BoardPose * new Vector3((cue.Id=="air_brake" ? 19 : -19)*sign,1,0));
+    }
+
+    internal void UpdateEffects(CombatLighting lights)
+    {
+        if (_player.CanProcess())
+        {
+            ResolveEmitters();
+            BuildEffects();
+        }
+        if (_settings.ReducedFlash) return;
+        LightBoard(lights);
+        LightImpacts(lights);
+        LightHostile(lights);
+        foreach (var shot in _shots)
+        {
+            var cue = shot.Cue;
+            if (cue.Follow && _player.IsDead) continue;
+            float fade = 1-Mathf.SmoothStep(cue.Follow ? .68f : .18f,1,(_time-shot.Born)/cue.Lifetime);
+            float energy = fade*(cue.Ultimate ? 8.5f : 6.1f);
+            if (cue.Miss)
+            {
+                lights.Offer(Point(shot.Mouth),cue.Tint,47,energy*.32f);
+                continue;
+            }
+            if (cue.Activation)
+            {
+                float power = cue.Id switch
+                {
+                    "threat_fade" or "shadow_dash" or "phase_skin" or "ghost_descent" => .19f,
+                    "rocket_kick" or "blast_lift" or "afterburner" or "heat_screen" or "hardlight_shield" or "overcharger" => 1.16f,
+                    _ => shot.Role == SubmoduleRole.Utility ? .48f : .73f
+                };
+                var center = cue.Id == "sanctuary" && !cue.Follow ? cue.To : shot.Mouth;
+                lights.Offer(Point(center),cue.Tint,72+power*31,energy*power);
+                if (IsInstanceValid(cue.Target)) lights.Offer(Point(shot.End),cue.Tint,72,energy*.61f);
+                continue;
+            }
             switch (cue.Id)
             {
-                case "flamethrower": case "prism_beam": case "ice_lance": case "velocity_cannon":
-                    var mouth = origin + (cue.To-origin).LimitLength(24);
-                    lights.Offer(Point(mouth),cue.Tint,84,energy);
-                    lights.Offer(Point(cue.To),cue.Tint,100,energy*.8f);
+                case "flamethrower": case "prism_beam": case "chain_lightning": case "static_discharge":
+                    lights.Offer(Point(shot.Mouth),cue.Tint,86,energy);
+                    lights.Offer(Point(shot.End),cue.Tint,100,energy*.92f);
+                    // Keep a continuous band of spill under long beams.
+                    int spans = Mathf.Clamp(Mathf.CeilToInt(shot.Mouth.DistanceTo(shot.End)/104),1,4);
+                    for (int i=1;i<spans;i++)
+                        lights.Offer(Point(shot.Mouth.Lerp(shot.End,(float)i/spans)),cue.Tint,102,energy*.74f);
                     break;
-                case "chain_lightning": case "static_discharge":
-                    lights.Offer(Point(cue.To),cue.Tint,87,energy);
+                case "ice_lance": case "velocity_cannon": case "acid_spit": case "spore_bloom": case "cinder_mortar":
+                    // Follow the same animated point as the projectile artwork.
+                    lights.Offer(Point(shot.Crest),cue.Tint,84,energy);
+                    lights.Offer(Point(shot.Mouth),cue.Tint,66,energy*.66f);
+                    lights.Offer(Point(shot.End),cue.Tint,cue.Id=="cinder_mortar" ? cue.Radius+47 : 92,
+                        energy*(cue.Id=="cinder_mortar" ? 1.35f : .82f));
                     break;
-                case "blast_furnace": case "frost_nova": case "shatter": case "void_rupture": case "burst": case "cinder_mortar":
+                case "blast_furnace": case "frost_nova": case "shatter": case "void_rupture": case "burst":
                     lights.Offer(Point(cue.To),cue.Tint,cue.Radius+47,energy*1.35f);
+                    break;
+                default:
+                    lights.Offer(Point(cue.Follow ? shot.Mouth : shot.End),cue.Tint,86,energy*.7f);
+                    if (!cue.Follow && !cue.Relayed) lights.Offer(Point(shot.Mouth),cue.Tint,60,energy*.52f);
                     break;
             }
         }
@@ -116,8 +293,10 @@ public partial class CombatFeedback : Node2D
         _hull.Add((kind,amount,_time));
     }
 
-    private void OnDamage(EnemyBase enemy, Vector2 point, int amount, int left, int max, MineralType? mineral, bool critical, bool periodic)
+    private void OnDamage(EnemyBase enemy, Vector2 point, int amount, int left, int max, MineralType? mineral, bool critical, bool periodic, Vector2 incoming)
     {
+        var material = ImpactFor(enemy);
+        AddImpact(enemy,point,incoming,mineral,material,left==0,critical,periodic);
         _bars.RemoveAll(b => b.Enemy == enemy);
         if (left > 0 && enemy != _boss) _bars.Add((enemy,_time + 2.4f));
         ulong id = enemy.GetInstanceId();
@@ -135,7 +314,7 @@ public partial class CombatFeedback : Node2D
             }
             _hits.RemoveAt(i);
         }
-        _hits.Add((id, point, amount, left, color, _time, _player.TrickStartSequence, ImpactFor(enemy), critical, periodic));
+        _hits.Add((id, point, amount, left, color, _time, _player.TrickStartSequence, material, critical, periodic));
     }
 
     private void Advance(float delta)
@@ -151,20 +330,23 @@ public partial class CombatFeedback : Node2D
             if (_time - _shots[i].Born >= _shots[i].Cue.Lifetime) _shots.RemoveAt(i);
         for (int i = _hits.Count - 1; i >= 0; i--)
             if (_time - _hits[i].Born >= .64f) _hits.RemoveAt(i);
-        BuildEffects();
-        QueueRedraw();
+        AgeImpacts(delta);
+        if (Visible) QueueRedraw();
     }
 
     private Vector2 Project(Vector2 p) => _camera.UnprojectPosition(new Vector3(p.X, -p.Y, 6));
     private static Color Fade(Color c, float alpha) => new(c, Mathf.Clamp(alpha, 0, 1));
     private static Vector3 Point(Vector2 p) => new(p.X,-p.Y,16);
+    private void BeginSurface()
+    {
+        _effects.SurfaceBegin(Mesh.PrimitiveType.Triangles,_effects == _smoke ? _vapor : _paint);
+        _effects.SurfaceSetUV2(Vector2.Zero);
+        _building = true;
+    }
+
     private void Face(Vector3 a, Vector3 b, Vector3 c, Color color, Color? tip = null)
     {
-        if (!_building)
-        {
-            _effects.SurfaceBegin(Mesh.PrimitiveType.Triangles,_paint);
-            _building = true;
-        }
+        if (!_building) BeginSurface();
         _effects.SurfaceSetColor(color);
         _effects.SurfaceAddVertex(a);
         _effects.SurfaceAddVertex(b);
@@ -190,18 +372,14 @@ public partial class CombatFeedback : Node2D
         Face(Point(b+halfB), Point(b-halfB), Point(a-halfA), to, from);
     }
 
-    private void Glow(Vector2 a, Vector2 b, Vector2 halfWidth, Color color, bool caps = true)
+    private void Glow(Vector2 a, Vector2 b, Vector2 halfWidth, Color color)
     {
         var edge = Fade(color, 0);
-        var falloff = caps ? a.DirectionTo(b) * halfWidth.Length() : Vector2.Zero;
         for (int sign = -1; sign <= 1; sign += 2)
         {
             var span = halfWidth * sign;
             Face(Point(a), Point(b), Point(b+span), color, edge);
             Face(Point(b+span), Point(a+span), Point(a), edge, color);
-            if (!caps) continue;
-            Face(Point(a+span), Point(a-falloff), Point(a), edge, color);
-            Face(Point(b+span), Point(b+falloff), Point(b), edge, color);
         }
     }
 
@@ -231,6 +409,9 @@ public partial class CombatFeedback : Node2D
 
     private void BuildEffects()
     {
+        _paint.SetShaderParameter("clock",_settings.ReducedMotion || _settings.ReducedFlash ? 0 : _time);
+        _paint.SetShaderParameter("dim",_settings.ReducedFlash);
+        _effects = _casts;
         _effects.ClearSurfaces();
         _building = false;
         Vector2 rider = RiderPosition;
@@ -249,12 +430,16 @@ public partial class CombatFeedback : Node2D
             Shield(rider, _settings.ReducedMotion ? 25 : 25 + Mathf.Sin(_time * 6), Fade(Ion, .8f));
         else if (!_player.IsDead && _player.InvulnerabilityTimeRemaining > 0)
             Shield(rider, 25, Fade(Ion, .7f*Mathf.SmoothStep(0,.14f,_player.InvulnerabilityTimeRemaining)));
-        foreach (var (cue, born) in _shots)
-            if (!_player.IsDead || !cue.Follow) DrawCast(cue, (_time - born) / cue.Lifetime, rider);
-
-        foreach (var hit in _hits)
-            DrawImpact(hit.Point, hit.Style, hit.Born, hit.Left == 0);
+        foreach (var shot in _shots)
+            if (!_player.IsDead || !shot.Cue.Follow) DrawCast(shot, (_time - shot.Born) / shot.Cue.Lifetime, rider);
         if (_building) _effects.SurfaceEnd();
+        _building = false;
+        _effects = _debris;
+        _effects.ClearSurfaces();
+        DrawHostile();
+        DrawImpacts();
+        if (_building) _effects.SurfaceEnd();
+        DrawSmoke();
     }
 
     public override void _Draw()
@@ -297,15 +482,15 @@ public partial class CombatFeedback : Node2D
         }
     }
 
-    private void DrawCast(Cue cue, float t, Vector2 rider)
+    private void DrawCast(Cast cast, float t, Vector2 rider)
     {
-        Vector2 a = cue.Follow ? rider : cue.From;
-        Vector2 b = cue.To;
+        var cue = cast.Cue;
+        Vector2 a = cast.Mouth, b = cast.End;
         Vector2 dir = a.DirectionTo(b);
         if (dir == Vector2.Zero) dir = Vector2.Right;
         Vector2 side = dir.Orthogonal();
         float size = cue.Ultimate ? 1.65f : 1;
-        float alpha = Mathf.Min(1, (1 - t) * 2.6f);
+        float alpha = Mathf.Min(1, (1 - t) * (cue.Follow ? 4.5f : 2.6f));
         if (_settings.ReducedFlash) alpha *= .6f;
         // Keep fading at the normal rate while holding each decorative pose still.
         if (_settings.ReducedMotion) t = .5f;
@@ -313,95 +498,109 @@ public partial class CombatFeedback : Node2D
         float radius = cue.Radius;
         if (cue.Activation)
         {
-            DrawActivation(cue, rider, t, color);
+            DrawActivation(cast, rider, t, color);
             return;
         }
         if (cue.Miss && cue.Id != "flamethrower")
         {
-            ArcSegments(a, 18 + t * 13, 4, .5f, Fade(color, alpha * .6f), 2);
+            Crescent(a,dir,7+t*8,10,2,Fade(color,alpha*.65f));
+            Puff(a,8,color);
             return;
+        }
+        if (!cue.Relayed && cue.Id is not ("burst" or "strike" or "halo_blades"))
+        {
+            float flash = alpha*(cue.Follow ? .75f : 1-Mathf.SmoothStep(.1f,.75f,t));
+            Puff(a,13*size,Fade(color,flash));
+            Stamp(Brush.Flash,a,new Vector2(14,9)*size,Fade(color,flash*.81f),dir.Angle());
+            Glint(a,7*size,Fade(core,flash),dir.Angle());
         }
         switch (cue.Id)
         {
+            case "strike": case "cut":
+                var hook = side*(cue.Id == "strike" ? 21 : 12)*size;
+                Sweep(a-dir*6,a.Lerp(b,.48f)+hook,b+dir*10,6*size,color);
+                Sweep(a,a.Lerp(b,.48f)+hook*.76f,b+dir*12,2*size,core);
+                Crescent(b,dir,6,17,4*size,color);
+                break;
             case "flamethrower":
                 Flame(a, b, dir, cue.Miss ? .42f : size, cue.Miss ? alpha * .48f : alpha);
                 break;
             case "static_discharge": case "chain_lightning":
                 Lightning(a, b, size, color, core);
                 if (cue.Id == "static_discharge")
-                    for (int i = 0; i < 5; i++)
-                        Lightning(b, b + Vector2.FromAngle(i * 1.26f + .6f) * radius, .6f * size, color, core);
+                    for (int i = 0; i < 4; i++)
+                    {
+                        var arc = dir.Rotated((i-1.5f)*1.13f);
+                        Lightning(b+arc*11,b+arc*radius,.48f*size,Fade(color,.8f*alpha),Fade(core,.72f*alpha));
+                    }
                 break;
             case "prism_beam":
-                var lens = a + dir * Mathf.Min(10, a.DistanceTo(b)*.25f);
-                var split = lens.Lerp(b,.29f);
-                Glow(lens,b,side*13*size,Fade(color,alpha*.39f));
+                float phase = _settings.ReducedMotion || _settings.ReducedFlash ? 0 : _time*3;
+                float span = Mathf.Min(1,a.DistanceTo(b)/80);
                 for (int sign = -1; sign <= 1; sign += 2)
                 {
-                    var ray = split + side * (sign*6*size);
                     var tint = Fade(sign == 1 ? Ion : new Color("ff7bd7"),alpha);
-                    var width = side * size;
-                    Strip(lens,ray,Vector2.Zero,width,core,tint);
-                    Strip(ray,b,width,Vector2.Zero,tint,core);
+                    var bend = side*(sign*span*size*(7+4*Mathf.Sin(phase)));
+                    Stream(a,b,bend,2*size,tint,Mathf.PosMod(phase+sign*.27f,1),1.8f*sign);
                 }
-                Strip(lens,b,side*3.4f*size,side*size,color,core);
-                Strip(lens,b,side*1.5f*size,Vector2.Zero,Fade(Colors.White,alpha),core);
-                Mote(lens,3.8f*size,core);
+                Sweep(a,a.Lerp(b,.5f)+side*(span*5),b,8*size,Fade(color,alpha*.73f),.7f,.4f);
+                Stream(a,b,side*(span*2),2.4f*size,core,Mathf.PosMod(phase,1),1.1f);
                 break;
             case "ice_lance":
+                cast.Crest = a.Lerp(b,Mathf.Min(t*1.3f,1));
                 IceLance(a,b,dir,size,t,color);
                 break;
             case "velocity_cannon":
-                var muzzle = a + dir * Mathf.Min(12,a.DistanceTo(b)*.35f);
-                var tip = b + dir * 12;
-                Glow(muzzle,tip,side*13*size,Fade(color,.47f*alpha));
-                Strip(muzzle,tip,side*4*size,Vector2.Zero,color,core);
-                Strip(muzzle,tip,side*1.7f*size,Vector2.Zero,core,core);
-                for (int i = -1; i <= 1; i += 2)
+                var launch = cast.Launch;
+                var slugAxis = launch.DirectionTo(b);
+                var bow = slugAxis.Orthogonal()*Mathf.Min(8,launch.DistanceTo(b)*.09f);
+                float speed = 1-Mathf.Pow(1-t,4);
+                Stream(launch,b,bow,4*size,color,speed,drift:a-launch);
+                var slug = cast.Crest = Bow(launch,b,bow,speed);
+                var breadth = slugAxis.Orthogonal()*(6*size);
+                Paint(slug-slugAxis*19,slug,default,breadth,Fade(color,0),core,Brush.Ribbon,0,.66f);
+                Paint(slug,slug+slugAxis*14,breadth,default,core,color,Brush.Ribbon,.66f,1);
+                for (int i=0;i<3;i++)
                 {
-                    var offset = side * (i*9*size);
-                    Strip(muzzle+offset,tip+offset,side*size,Vector2.Zero,color,Fade(color,0));
-                    var streak = muzzle.Lerp(tip,.14f+.56f*t)+offset;
-                    Spike(streak,streak+dir*26,2*size,core);
+                    float u = Mathf.Max(0,speed-i*.22f);
+                    var p = WakePoint(launch,b,bow,u,speed,a-launch);
+                    Crescent(p,slugAxis,0,(8+i*5)*size,3*size,i==0 ? core : color);
                 }
                 break;
             case "acid_spit": case "spore_bloom": case "cinder_mortar":
-                for (int i = 0; i < 14; i++)
-                {
-                    float u = i / 14f;
-                    float arc = cue.Id == "cinder_mortar" ? 52 : 17;
-                    Vector2 drop = a.Lerp(b, u) + Vector2.Up * (4 * u * (1 - u) * arc);
-                    Mote(drop, size * (1 + 3 * u), color);
-                }
-                if (cue.Id == "cinder_mortar") Erupt(b, radius, t, color, false);
-                else
-                    for (int i = 0; i < 9; i++)
-                    {
-                        var splash = b + Vector2.FromAngle(i * 2.4f) * (6 + t * (20 + i));
-                        Mote(splash, (i % 3 + 2) * size, color);
-                        Mote(splash + Vector2.Up, 1, core);
-                        if (cue.Id == "spore_bloom") Beam(b, splash, color, 1.5f);
-                    }
+                Lob(cast,radius,size,t,color);
                 break;
             case "caustic_wake":
                 float drift = _settings.ReducedMotion ? 0 : _time;
+                Sweep(a,a.Lerp(b,.5f)+Vector2.Down*9,b,4,Fade(color,alpha*(1-t)));
+                Sweep(b-Vector2.Right*radius,b+Vector2.Down*6,b+Vector2.Right*radius,9,Fade(color,alpha*.8f));
                 for (int i = -4; i <= 4; i++)
                 {
                     var drop = b + new Vector2(i * radius * .23f, 3 * Mathf.Sin(i * 5 + drift * 7));
-                    Mote(drop, size * (8 - Mathf.Abs(i)), Fade(color, .62f * alpha));
-                    Mote(drop + Vector2.Up * (4 + 15 * Mathf.PosMod(i * .37f + drift * 2, 1)), 2, core);
+                    Stamp(Brush.Bubble,drop,Vector2.One*(size*(9-Mathf.Abs(i))),Fade(color,.82f*alpha));
+                    Stamp(Brush.Bubble,drop+Vector2.Up*(4+15*Mathf.PosMod(i*.37f+drift*2,1)),new(2,2),core);
                 }
                 break;
             case "gravity_well":
-                Mote(b, 13 * size, Fade(Ink, alpha));
+                Sweep(a,a.Lerp(b,.55f)+side*29,b,4,Fade(color,alpha*(1-Mathf.SmoothStep(0,.24f,_time-cast.Born))));
+                // Start and During can put two overlapping wells beneath a mob.
+                // Leave the body visible through their centers.
+                Puff(b,26*size,Fade(color,.48f*alpha));
+                Mote(b,8*size,Fade(Ink,.63f*alpha));
                 for (int arm = 0; arm < 3; arm++)
                 {
-                    Vector2 last = b;
-                    for (int j = 1; j <= 16; j++)
+                    Vector2 last = b, half = default;
+                    var tint = Fade(core,.4f*alpha);
+                    for (int j = 1; j <= 32; j++)
                     {
-                        float f = j / 16f;
+                        float f = j / 32f;
                         var p = b + Vector2.FromAngle(arm * 2.094f + f * 4 + (_settings.ReducedMotion ? 0 : _time * 8)) * (radius * f);
-                        Beam(last, p, color, (5 - f * 4) * size);
+                        var next = last.DirectionTo(p).Orthogonal()*((3.2f-3*f)*size);
+                        var rim = Fade(core.Lerp(color,Mathf.SmoothStep(0,.5f,f)),alpha*(1-f*f)*(.45f+.5f*Mathf.SmoothStep(.05f,.4f,f)));
+                        Paint(last,p,half*1.4f,next*1.4f,tint,rim,Brush.Ribbon,(j-1f)/32,f,arm*.28f);
+                        if (j==17) Glint(p,4*size,core);
+                        tint = rim;
+                        half = next;
                         last = p;
                     }
                 }
@@ -411,36 +610,61 @@ public partial class CombatFeedback : Node2D
                 {
                     float angle = (_settings.ReducedMotion ? 0 : _time * 7) + i * Mathf.Tau / 3;
                     var outward = Vector2.FromAngle(angle);
-                    var blade = cue.Follow ? a + outward * radius : a.Lerp(b, .83f) + side * i * 24;
+                    var blade = cue.Follow ? a + outward * radius : a.Lerp(b,1-Mathf.Pow(1-t,5)) + side*i*24;
                     var axis = cue.Follow ? -outward.Orthogonal() : dir;
                     if (cue.Follow && !_settings.ReducedMotion)
                     {
-                        for (int j = 1; j <= 7; j++)
+                        const int segments = 12;
+                        for (int j=1;j<=segments;j++)
                         {
-                            var next = Vector2.FromAngle(angle - j * .13f);
-                            Strip(a + outward*radius, a + next*radius, outward*(8-j)*size*.5f, next*(7-j)*size*.5f,
-                                Fade(color,alpha*(8-j)*.085f), Fade(color,alpha*(7-j)*.085f));
+                            float u = (j-1f)/segments, v = (float)j/segments;
+                            var next = Vector2.FromAngle(angle-.91f*v);
+                            Paint(a+outward*radius,a+next*radius,outward*(1-u)*5*size,next*(1-v)*5*size,
+                                Fade(color,alpha*(1-u)*.81f),Fade(color,alpha*(1-v)*.81f),Brush.Ribbon,u,v,i*.34f);
                             outward = next;
                         }
                     }
-                    Spike(blade - axis * 17 * size, blade + axis * 17 * size, 6 * size, color);
-                    Spike(blade - axis * 14 * size, blade + axis * 9 * size, 2 * size, Fade(Colors.White, alpha));
-                    if (!cue.Follow) Beam(a, blade, color, 2);
+                    Crescent(blade,axis,3,16*size,8*size,color);
+                    Crescent(blade,axis,5,15*size,2*size,core);
+                    if (!cue.Follow) Sweep(a,a.Lerp(blade,.5f)+side*(i*18+6),blade,3,color);
                 }
                 break;
             case "judgment_mark": case "executioner":
-                Beam(a, b, Fade(color, alpha * .55f), 2);
+                Stream(a,b,side*(cue.Id == "executioner" ? -16 : 13),2,color,t*1.3f,1);
                 for (int i = 0; i < 4; i++)
                 {
                     Vector2 axis = Vector2.FromAngle(i * Mathf.Pi / 2 + (cue.Id == "executioner" ? .785f : 0));
-                    Spike(b + axis * (38 - 19 * t) * size, b + axis * (cue.Id == "executioner" ? -8 : 10), 5 * size, color);
+                    if (cue.Id=="executioner")
+                        Sweep(b+axis*(42-16*t),b+axis.Orthogonal()*13,b-axis*6,4*size,Fade(color,alpha*.8f));
+                    else Crescent(b,axis,(36-18*t)*size,12*size,5*size,color);
                 }
                 break;
             case "burst":
-                Erupt(a, radius, t, color, false);
+                Erupt(b, radius, t, color, cue.Tint == Colors.SkyBlue);
                 break;
-            default:
-                Erupt(b, radius, t, color, cue.Id is "frost_nova" or "shatter");
+            case "void_rupture":
+                if (cue.From != cue.To) Sweep(a,a.Lerp(b,.5f)+side*12,b,6,color);
+                for (int i=0;i<7;i++)
+                {
+                    var axis = Vector2.FromAngle(i*Mathf.Tau/7+t);
+                    var edge = b+axis*radius;
+                    float width = Mathf.Min(radius*.08f,7)*size;
+                    Sweep(edge,b+axis.Rotated(.85f)*radius,b+axis*19,width*1.24f,color);
+                    Sweep(edge,b+axis.Rotated(.82f)*radius,b+axis*19,width*.37f,Fade(Ink,alpha*.84f));
+                }
+                break;
+            case "blast_furnace": case "frost_nova": case "shatter":
+                Erupt(b,radius,t,color,cue.Id != "blast_furnace");
+                for (int i=0;i<9;i++)
+                {
+                    var axis = Vector2.FromAngle(i*2.4f);
+                    var p = b+axis*radius*(_settings.ReducedMotion ? .87f : .38f+.55f*Mathf.Sin(t*2.2f));
+                    if (cue.Id == "shatter")
+                        Lightning(p,p-axis*radius*.29f,.54f,color,core);
+                    else if (cue.Id == "blast_furnace")
+                        RingFlame(p,axis,size,color,i);
+                    else Crescent(p,axis,0,13*size,4*size,core);
+                }
                 break;
         }
     }
@@ -449,25 +673,24 @@ public partial class CombatFeedback : Node2D
     {
         var side = dir.Orthogonal();
         float distance = start.DistanceTo(end);
-        var root = start + dir*Mathf.Min(12,distance*.35f);
+        var root = end - dir*Mathf.Min(53,distance*.78f);
         var shoulder = end - dir*Mathf.Min(28,distance*.38f);
         var tip = end + dir*12;
-        var edge = side*(size*Mathf.Min(8,distance*.12f)*(1-.45f*t));
+        var edge = side*(size*Mathf.Min(6,distance*.12f)*(1-.62f*t));
         var frost = Fade(new Color("e6ffff"),color.A);
         var blue = Fade(new Color("3c85f6"),color.A);
         // The central ridge divides the lit and shaded facets of one piercing shard.
-        Glow(root,tip,side*15*size,Fade(color,.42f*color.A));
-        Face(Point(shoulder+edge),Point(shoulder),Point(root),color,Fade(color,.2f*color.A));
-        Face(Point(shoulder-edge),Point(shoulder),Point(root),blue,Fade(blue,.2f*color.A));
-        Face(Point(shoulder+edge),Point(shoulder),Point(tip),frost,color);
-        Face(Point(shoulder-edge),Point(shoulder),Point(tip),color,blue);
-        Strip(root,shoulder,side*size,edge*.26f,frost,frost);
+        for (int s=-1;s<=1;s+=2)
+            Stream(start,end,side*(s*Mathf.Min(9,distance*.1f)),2.4f*size,s==1 ? color : blue,t*1.3f,s*1.5f);
+        Stamp(Brush.Halo,shoulder,new Vector2(54,17)*size,Fade(color,.5f*color.A),dir.Angle());
+        Paint(root,shoulder,default,edge,Fade(blue,.32f*color.A),color,Brush.Crystal,0,.48f);
+        Paint(shoulder,tip,edge,default,color,frost,Brush.Crystal,.48f,1);
+        Strip(root,shoulder,default,edge*.26f,Fade(frost,0),frost);
         if (_settings.ReducedMotion || distance < 60) return;
         for (int i=0; i<6; i++)
         {
             var p = root.Lerp(shoulder,.18f+i*.14f) + side*((i%2 == 0 ? 1 : -1)*(4+t*(12+i)));
-            Spike(p,p+dir*(6+i),size*1.6f,color);
-            Spike(p,p-dir*4,size*1.6f,frost);
+            Crystal(p,dir,6+i,size*1.6f,color);
         }
     }
 
@@ -476,11 +699,11 @@ public partial class CombatFeedback : Node2D
         float time = _settings.ReducedMotion || _settings.ReducedFlash ? 0 : _time;
         Vector2 side = dir.Orthogonal();
         float distance = start.DistanceTo(end);
-        float offset = Mathf.Min(11, distance*.35f);
-        var mouth = start + dir*offset;
-        float range = Mathf.Max(8, distance-offset);
+        float range = Mathf.Max(8, distance);
         float width = Mathf.Min(33,range*.18f)*size;
-        Glow(mouth,end,side*width,Fade(Ember,alpha*.31f));
+        float scale = Mathf.Max(.62f,range/150);
+        int steps = Mathf.Clamp(Mathf.CeilToInt(range/7),20,42);
+        Puff(start,13*size,Fade(Gold,alpha*.62f));
         // Draw the cooler outer tongues first. Each tapers and curls upward as it cools.
         for (int i=6; i>=0; i--)
         {
@@ -488,29 +711,36 @@ public partial class CombatFeedback : Node2D
             float heat = 1-Mathf.Abs(spread);
             float phase = i*4.7f-time*14;
             float reach = range*(.76f+.21f*heat+.075f*Mathf.Sin(phase*.63f));
-            var last = mouth + side*(spread*3*size);
-            var half = side*(2*size);
+            var last = start + side*(spread*.55f*size);
+            var half = side*(.87f*size);
             var tint = Fade(Hot,alpha);
             var outer = new Color("e5350a").Lerp(Gold,heat*heat);
-            for (int j=1; j<=16; j++)
+            // The outer jets separate into rising curls. Leave pockets of air
+            // between them and soften the edge of the hot central ribbon.
+            for (int j=1; j<=steps; j++)
             {
-                float u = j/16f;
-                float wave = Mathf.Sin(phase+17*u) + .42f*Mathf.Sin(phase*1.45f+29*u);
-                var p = mouth + dir*(reach*u) + side*(spread*(3*size+width*u) + .35f*width*u*wave)
-                    + Vector2.Up*(width*.43f*u*u);
+                float u = (float)j/steps;
+                float wave = Mathf.Sin(phase+12*u) + .37f*Mathf.Sin(phase*1.45f+21*u);
+                float swirl = .33f*wave+.17f*Mathf.Sin(phase+8*u);
+                var p = start + dir*(reach*u) + side*(spread*(2*size+width*u*1.24f) + width*u*swirl)
+                    + Vector2.Up*(width*(.5f+.9f*(1-heat))*u*u*u);
                 // The central jet lands on the lit target even when the outer flames curl away.
-                if (i == 0) p = p.Lerp(mouth.Lerp(end,u),Mathf.SmoothStep(.6f,1,u));
-                float r = (2*size+width*.22f*(1+.51f*wave))*Mathf.Sin((.08f+.92f*u)*Mathf.Pi);
+                if (i == 0) p = p.Lerp(start.Lerp(end,u),Mathf.SmoothStep(.59f,1,u));
+                float r = (1.6f*size+width*(.11f+.05f*heat)*(1+.48f*wave))*Mathf.Sin((.08f+.92f*u)*Mathf.Pi);
                 var next = side*r;
                 var fire = outer.Lerp(Hot,heat*heat*(1-Mathf.SmoothStep(.14f,.74f,u)));
-                fire.A = alpha*(.71f+.23f*heat)*(1-Mathf.SmoothStep(i == 0 ? .87f : .63f,1,u));
-                Strip(last,p,half,next,tint,fire);
+                fire.A = alpha*(.63f+.33f*heat)*(1-Mathf.SmoothStep(i == 0 ? .87f : .65f,1,u));
+                if (i<3)
+                    Glow(last,p,(half+next)*1.34f,Fade(fire,fire.A*.32f));
+                Paint(last,p,half*1.85f,next*1.85f,tint,fire,Brush.Fire,(j-1f)/steps*scale,u*scale,i*.31f);
                 last = p;
                 half = next;
                 tint = fire;
             }
             float age = Mathf.PosMod(i*.43f+time*2.7f,1);
             var spark = last + (dir*.36f+Vector2.Up*.62f)*width*age;
+            if (i>2 && EmitAt(5,i*.618f))
+                Smoke(last,dir*79+Vector2.Up*33,Fade(Soot,alpha*.68f),Mathf.Min(19,width*.71f),.54f,46,true);
             Spike(spark,spark-dir*(4+6*age),1.4f*size,Fade(Gold,alpha*(1-age)));
             Mote(spark,(2-age)*size,Fade(Hot,alpha*(1-age)));
         }
@@ -531,9 +761,9 @@ public partial class CombatFeedback : Node2D
             float wave = Mathf.Sin(i*2.53f+phase*2.1f);
             var p = i == steps ? b : a.Lerp(b,(i+.3f*Mathf.Cos(i*4.8f+phase))/steps)
                 + normal*(amplitude*(.64f*wave+.63f*Mathf.Sin(i*1.13f-phase)));
-            var next = normal*(size*(1.7f+Mathf.Abs(wave)));
-            Glow(last,p,normal*8*size,Fade(color,color.A*.34f),caps:false);
-            Strip(last,p,width,next,color,color);
+            var next = normal*(size*(i==steps ? .28f : 1.7f+Mathf.Abs(wave)));
+            Glow(last,p,normal*8*size,Fade(color,color.A*.34f));
+            Paint(last,p,width*1.4f,next*1.4f,color,color,Brush.Ribbon,(i-1f)/steps,(float)i/steps);
             Strip(last,p,width*.47f,next*.47f,core,core);
             if (distance > 65 && i%5 == 3 && i+2 < steps)
             {
@@ -554,21 +784,21 @@ public partial class CombatFeedback : Node2D
         float progress = _settings.ReducedMotion ? 1 : 1 - (1-t)*(1-t)*(1-t);
         float rim = Mathf.Lerp(Mathf.Min(29,radius*.8f),radius,progress);
         float band = Mathf.Min(18,rim*.33f)*(1-.55f*t);
-        var glow = Fade(color,color.A*.61f);
+        var glow = Fade(color,color.A*.74f);
         var clear = Fade(color,0);
         var core = color.Lerp(ice ? Colors.White : Hot,.68f);
         core.A = color.A;
         int segments = radius > 115 ? 64 : 40;
+        float repeat = Mathf.Clamp(Mathf.Ceil(radius/21),2,10);
         var axis = Vector2.Right;
         for (int i=0; i<segments; i++)
         {
             var next = Vector2.FromAngle((i+1)*Mathf.Tau/segments);
             var a = center + axis*rim;
             var b = center + next*rim;
-            var c = Point(b-next*band);
-            var d = Point(a-axis*band);
-            Face(Point(a),Point(b),c,glow,clear);
-            Face(c,d,Point(a),clear,glow);
+            var left = axis*(band*.5f);
+            var right = next*(band*.5f);
+            Paint(a-left,b-right,left,right,glow,glow,Brush.Wave,i*repeat/segments,(i+1)*repeat/segments);
             if (i%8 != 0)
                 Beam(a,b,i%8 < 3 ? core : color,2.2f-1.2f*t);
             axis = next;
@@ -584,9 +814,18 @@ public partial class CombatFeedback : Node2D
             float width = (ice ? 4 : 1.8f)*(.6f+.6f*spread)*(1-t);
             var tail = tip - dir*(band+lead*.8f)*(1-t);
             var side = dir.Orthogonal()*width;
-            Face(Point(tail-side),Point(tail+side),Point(tip),ice ? glow : clear,core);
-            if (ice) Spike(tail,tip,width*.45f,core);
-            else Mote(tip+dir*(4*t),width,color);
+            if (i%4==0 && t<.77f && EmitAt(3,i*.1545f))
+            {
+                var mist = ice ? new Color("b6e6ff") : Ash.Lerp(color,.19f);
+                Smoke(center+dir*rim,dir*69+Vector2.Up*21,Fade(mist,color.A*.51f),
+                    11+spread*5,.44f,ice ? 8 : 26,!ice && color.R>color.B);
+            }
+            if (ice) Paint(tail,tip,side,default,glow,core,Brush.Crystal);
+            else
+            {
+                Face(Point(tail-side),Point(tail+side),Point(tip),clear,core);
+                Mote(tip+dir*(4*t),width,color);
+            }
         }
     }
 }

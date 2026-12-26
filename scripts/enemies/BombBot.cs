@@ -82,6 +82,7 @@ public partial class BombBot : EnemyBase
         _activationTimer -= delta * AttackRate;
         if (_activationTimer <= 0)
         {
+            ReleaseArea(GlobalPosition,ExplosionRadius);
             if (Player != null && GlobalPosition.DistanceTo(Player.GlobalPosition) <= ExplosionRadius)
                 Player.ReceiveHit(ExplosionDamage, this, explosion: true);
             base.Die();

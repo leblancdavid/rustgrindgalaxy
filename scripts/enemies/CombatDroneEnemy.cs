@@ -65,9 +65,10 @@ public partial class CombatDroneEnemy : EnemyBase
             _pressTime -= delta * AttackRate;
             if (_pressTime <= 0)
             {
+                ReleaseArea(PressPoint,PressRadius);
                 if (Mathf.Abs(Player.GlobalPosition.X - PressPoint.X) <= PressRadius &&
                     Mathf.Abs(Player.GlobalPosition.Y - PressPoint.Y) < 42)
-                    Player.ReceiveHit(1,this,hazard:true);
+                    Player.ReceiveImpact(1,this,false,true,false,Vector2.Down);
                 GetNode<GameState>("/root/GameState").Sounds.Play(GameAudio.Cue.Break);
                 _burstTimer = Enraged ? .95f : 1.35f;
             }
@@ -293,6 +294,7 @@ public partial class CombatDroneEnemy : EnemyBase
         bullet.Initialize(GlobalPosition, dir.Rotated(angle), BulletSpeed, ContactDamage);
 
         _firePulseTimer = 0.12f;
+        if (Player.GetParent() is World) return;
         var flash = new MuzzleFlash();
         AddChild(flash);
         var aim = dir.Rotated(angle);

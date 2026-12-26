@@ -28,7 +28,7 @@ Finish percentiles include finishers only. Sector hours are cumulative through e
 
 ## Current forecast
 
-The working tree based on `6cf2cdb` (SDK 9.0.307, seeds 731–3230) gives a **9.6-hour** median for Balanced, ReactorFirst and ArmorFirst. All 2,500 runs per strategy finished, with mean final boss build Power of 1,097, 1,103 and 1,091 respectively. NoDrops finished 2,499 runs at a 10.8-hour median and 439 mean Power. The model does not measure time spent learning the opening controls or alternating trick keys.
+The working tree based on `89e5ee6` with the [expanded trick catalog](TRICK_SUBMODULES.md#trick-identity-timing-and-power) (SDK 9.0.307, seeds 731–3230) gives a **9.6-hour** median for Balanced, ReactorFirst and ArmorFirst. All 2,500 runs per strategy finished, with mean final boss build Power of 1,102, 1,107 and 1,095 respectively. NoDrops finished 2,499 runs at a 10.8-hour median and 439 mean Power. Seed 2135 reached the attempt limit at the sector five boss. The model does not measure time spent learning the opening controls or alternating trick keys.
 
 ## Historical baseline
 

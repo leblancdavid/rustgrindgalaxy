@@ -92,7 +92,8 @@ public partial class BulletProjectile : Area2D
         }
         _hasHit = true;
         if (body is PlayerController player)
-            player.ReceiveHit(Damage, IsInstanceValid(Shooter) ? Shooter : null, true);
+            player.ReceiveImpact(Damage, IsInstanceValid(Shooter) ? Shooter : null, true, false, false, TravelDirection,
+                ArcGravity != 0 ? MineralType.Cinder : null);
         SpawnHitSpark();
         QueueFree();
     }

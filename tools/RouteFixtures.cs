@@ -5,6 +5,8 @@ using System.Collections.Generic;
 
 public partial class RouteFixtures : Node
 {
+    public bool CheckScenery() => GameState.Smoke && new PlaceholderModels().CheckFootprints();
+
     public bool CheckRoutes()
     {
         var kinds = new HashSet<string>();
@@ -199,6 +201,38 @@ public partial class RouteFixtures : Node
     public Vector2 RailSeam(World world) => world.ActiveLevel.TileGenerator.ActiveTiles
         .SelectMany(t => t.GetChildren().OfType<GrindRail>())
         .First(r => r.NextRail != null && r.NextRail.GetParent() != r.GetParent()).EndPoint;
+
+    // Show the real render path with fixed widths. Keep the sample spans
+    // outside the scene tree so they never become playable rails.
+    public int RailGallery(Node3D gallery)
+    {
+        if (!GameState.Smoke) return 0;
+        var models = new PlaceholderModels();
+        int i = 0;
+        foreach (var style in Enum.GetValues<GrindRail.Surface>())
+        {
+            if (style==GrindRail.Surface.Auto) continue;
+            var tile = new LevelTile { Zone = style switch {
+                GrindRail.Surface.Wall or GrindRail.Surface.Stone => Biome.Ruins,
+                GrindRail.Surface.Cable or GrindRail.Surface.Induction => Biome.Station,
+                GrindRail.Surface.Timber or GrindRail.Surface.Vine => Biome.Jungle,
+                GrindRail.Surface.Neon or GrindRail.Surface.Ledge => Biome.City,
+                GrindRail.Surface.IceShelf => Biome.Mountain, GrindRail.Surface.Geode => Biome.Caves,
+                GrindRail.Surface.Spine => Biome.Underwater, GrindRail.Surface.Rope => Biome.Desert,
+                _ => Biome.Industrial
+            }};
+            var line = new GrindRail { Width=182, Finish=style };
+            tile.AddChild(line);
+            var sample = new Node3D { Name = style.ToString(),
+                Position = new(i%2==0 ? -103 : 103,104-58*(i/2),0) };
+            gallery.AddChild(sample);
+            models.BuildGrindSurface(sample,line);
+            if (line.RenderedFinish!=style) throw new InvalidOperationException($"Wrong profile: {style}");
+            tile.Free();
+            i++;
+        }
+        return i;
+    }
 
     public bool CheckDeck(World world)
     {
