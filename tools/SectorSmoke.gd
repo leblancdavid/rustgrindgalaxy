@@ -198,6 +198,7 @@ func run():
 	await scene_changed
 	await frames()
 	assert(current_scene.find_child("SummaryLabel",true,false).text.contains("I waited"))
+	await frames(20)
 	await capture("epilogue")
 	fixtures.queue_free()
 	await finish("SECTOR SMOKE PASSED")

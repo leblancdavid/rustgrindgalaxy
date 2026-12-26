@@ -36,10 +36,11 @@ public partial class CombatFeedback
         string phase = !_boss.IsWarden ? "" : _boss.IsCrown && _boss.CurrentHealth*3 < _boss.MaxHealth
             ? "   III" : _boss.Enraged ? "   II" : "   I";
         var tint = _boss.Enraged ? Colors.Salmon : Gold;
-        DrawRect(new(origin-new Vector2(6,22),new(292,35)),new Color("080f1eea"));
+        GameUi.Slab(this,new(origin-new Vector2(11,22),new(302,35)),new Color(GameUi.Ink,.95f),7);
+        GameUi.Slab(this,new(origin-new Vector2(14,22),new(11,35)),GameUi.Rust,7);
         Text($"{name}{phase}",origin-Vector2.Down*6,14,Hot);
         string hp = $"{_boss.CurrentHealth} / {_boss.MaxHealth}";
-        Text(hp,origin+new Vector2(280-GameUi.Display.GetStringSize(hp,fontSize:13).X,-6),13,tint);
+        Text(hp,origin+new Vector2(280-GameUi.Italic.GetStringSize(hp,fontSize:13).X,-6),13,tint);
         DrawRect(new(origin,new(280,8)),new Color("432739"));
         DrawRect(new(origin,new(280f*_boss.CurrentHealth/_boss.MaxHealth,8)),tint);
         DrawRect(new(origin,new(280f*_boss.CurrentHealth/_boss.MaxHealth,2)),tint.Lightened(.47f));

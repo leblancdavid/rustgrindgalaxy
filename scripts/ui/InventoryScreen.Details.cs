@@ -37,7 +37,16 @@ public partial class InventoryScreen
             var button = new Button { Name = Trigger(slot), Position = new(102*(int)slot,0),
                 Size = new(96,92), ToggleMode = true };
             _sockets.AddChild(button);
-            button.AddThemeStyleboxOverride("normal",GameUi.Box("0a141b","45616e"));
+            // Keep tall sockets square so their selection never overlaps the next socket.
+            button.AddThemeStyleboxOverride("normal",GameUi.Box("0c1528","43597b"));
+            button.AddThemeStyleboxOverride("hover",GameUi.Box("203752","6cf9ee"));
+            var active = GameUi.Box("183651","6cf9ee");
+            active.BorderWidthTop = 3;
+            button.AddThemeStyleboxOverride("pressed",active);
+            button.AddThemeStyleboxOverride("hover_pressed",active);
+            var focus = GameUi.Box("00000000","ffcc44");
+            focus.SetBorderWidthAll(2);
+            button.AddThemeStyleboxOverride("focus",focus);
             button.Draw += () => DrawSocket(button,slot);
             var label = new Label { Name = "PartName", MouseFilter = MouseFilterEnum.Ignore,
                 Position = new(3,52), Size = new(90,37), AutowrapMode = TextServer.AutowrapMode.WordSmart,
@@ -66,7 +75,7 @@ public partial class InventoryScreen
     {
         if (_detailHost == null) return;
         var part = _detailHost.Trick.Slots.GetValueOrDefault(slot);
-        button.DrawString(GameUi.Display,new(0,17),Trigger(slot).ToUpperInvariant(),
+        button.DrawString(GameUi.Italic,new(0,17),Trigger(slot).ToUpperInvariant(),
             HorizontalAlignment.Center,96,12,button.ButtonPressed ? GameUi.Cyan : Muted);
         var center = new Vector2(48,38);
         if (part == null) Symbol(button,"EmptySocket",center,36);
@@ -84,6 +93,9 @@ public partial class InventoryScreen
     {
         int top = _views.Visible ? 137 : 105;
         _grade.Visible = _views.Visible || _detailHost != null;
+        float space = _grade.Visible ? 292-_grade.GetMinimumSize().X : 300;
+        _inspect.Size = new(space,25);
+        _inspect.AddThemeFontSizeOverride("font_size",GameUi.Italic.GetStringSize(_inspect.Text,fontSize:15).X > space ? 13 : 15);
         _trickHeader.Visible = _detailHost != null && _info.Visible;
         if (_trickHeader.Visible)
         {
@@ -100,6 +112,13 @@ public partial class InventoryScreen
 
     private bool IsSample(ModuleInstance item) => _practice && item.InstanceId.StartsWith("practice-",StringComparison.Ordinal);
 
+    private void BoundLabel(ModuleInstance item)
+    {
+        var keys = Bindings(item);
+        _bound.Text = keys.Length == 0 ? IsSample(item) ? "Trick library" : "In inventory" : $"Equipped   {keys}";
+        _bound.TooltipText = _bound.Text;
+    }
+
     private void ShowTrick(ModuleInstance item,float speed,PlayerLoadout projected)
     {
         _detailHost = item;
@@ -109,15 +128,14 @@ public partial class InventoryScreen
         string time = type == ModuleType.Grind ? "Min. time" : "Duration";
         _timing.Text = $"{type}    Output {trick.Rating(type):0.#}    {time} {trick.Duration(type,speed):0.00}s" +
             (type == ModuleType.Grab ? " + hold" : "");
-        var keys = Bindings(item);
-        _bound.Text = keys.Length == 0 ? IsSample(item) ? "Trick library" : "In inventory" : $"Equipped   {keys}";
-        _bound.TooltipText = _bound.Text;
+        BoundLabel(item);
         foreach (var slot in Enum.GetValues<TrickTrigger>())
         {
             var button = _sockets.GetChild<Button>((int)slot);
             var part = trick.Slots.GetValueOrDefault(slot);
             var label = button.GetNode<Label>("PartName");
             label.Text = part?.Active.Name ?? "Empty";
+            button.AccessibilityName = $"{Trigger(slot)}: {label.Text}";
             label.AddThemeColorOverride("font_color",part == null ? Muted : Mineral(part.Mineral));
             button.QueueRedraw();
         }

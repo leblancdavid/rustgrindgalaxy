@@ -32,6 +32,9 @@ public sealed class GameSettings
         JoyButton.LeftStick, JoyButton.DpadDown, JoyButton.Back, JoyButton.RightStick };
     public JoyButton[] Buttons { get; private set; } = PadDefaults();
     public int Pad { get; private set; } = -1;
+    public string BackHint => Pad < 0 ? "Esc" : "Start";
+    public string AcceptHint => Pad < 0 ? "Enter" : ButtonName(JoyButton.A);
+    internal event Action? PromptsChanged;
     private bool _sony;
     public string ButtonName(JoyButton b) => b switch
     {
@@ -55,6 +58,7 @@ public sealed class GameSettings
         var name = pad < 0 ? "" : Input.GetJoyName(pad).ToLowerInvariant();
         _sony = name.Contains("sony") || name.Contains("playstation") || name.Contains("dual");
         for (int i=2;i<=8;i++) EquipmentArt.Keys[i-2] = NameOf(i);
+        PromptsChanged?.Invoke();
     }
     public void Rumble(float strength = 1)
     {
@@ -127,7 +131,9 @@ public sealed class GameSettings
             _file.SetValue("keys",action,(long)Keys[i]);
             if (i is >= 2 and <= 8) EquipmentArt.Keys[i-2] = NameOf(i);
         }
-        return keys == null && pad == null || _file.Save(Path) == Error.Ok;
+        if (keys == null && pad == null) return true;
+        PromptsChanged?.Invoke();
+        return _file.Save(Path) == Error.Ok;
     }
 
     private void ApplyMix()

@@ -9,19 +9,26 @@ public partial class ModuleBar : Control
     private int _revision = -1;
     private readonly TrickBonuses[] _bonuses = new TrickBonuses[7];
     private float _nextPower = 1;
-    private bool _pad;
     private string RepeatLabel => _nextPower < .01f ? "Next <1%" : $"Next {_nextPower:0.#%}";
     private const int SlotsX = 198, Step = 80;
     private static readonly Color Ink = GameUi.Ink, Gold = GameUi.Amber;
-    private static readonly StyleBoxFlat Slot = GameUi.Box("162832","41515a");
-    private static readonly StyleBoxFlat Live = GameUi.Box("14444c","70f6ff");
-    private static readonly StyleBoxFlat Empty = GameUi.Box("0c161e","30404a");
+    private static readonly StyleBoxFlat Slot = SlotPlate("1a2843","415577");
+    private static readonly StyleBoxFlat Live = SlotPlate("184258","6cf9ee");
+    private static readonly StyleBoxFlat Empty = SlotPlate("101a2f","30415c");
+
+    private static StyleBoxFlat SlotPlate(string fill, string rim)
+    {
+        var plate = GameUi.Box(fill,rim);
+        plate.CornerRadiusTopLeft = plate.CornerRadiusBottomRight = 8;
+        return plate;
+    }
 
     public override void _Ready()
     {
         Theme = GameUi.Create();
         TextureFilter = TextureFilterEnum.LinearWithMipmaps;
         GetNode<Label>("Health").AddThemeFontOverride("font",GameUi.Display);
+        GameUi.FollowInput(this,GetNode<GameState>("/root/GameState").Settings,QueueRedraw);
     }
 
     public void UpdateState(PlayerController player)
@@ -41,7 +48,7 @@ public partial class ModuleBar : Control
         int active = (player.JumpCharge > 0 ? 1 : 0) | (player.IsGrinding ? 2 : 0)
             | (player.ActiveTrickKey > 0 ? 1 << (player.ActiveTrickKey + 1) : 0)
             | (player.OverclockActive ? 64 : 0);
-        if (_integrity == integrity && _barrier == barrier && _pad == GameSettings.UsingPad &&
+        if (_integrity == integrity && _barrier == barrier &&
             _loadout == player.Loadout && _charge == charge && _jump == player.JumpCharge && _active == active &&
             _repeatSlot == player.RepeatSlot && _nextPower == player.NextRepeatPower && _revision == player.SynergyRevision) return;
         if (player.Loadout != null && (_revision != player.SynergyRevision || _active != active || _loadout != player.Loadout))
@@ -51,7 +58,6 @@ public partial class ModuleBar : Control
                 _bonuses[i] = player.SocketBonuses(EquipmentArt.Slot(player.Loadout,i), (active & (1 << i)) != 0);
         }
         (_integrity,_barrier) = (integrity,barrier);
-        _pad = GameSettings.UsingPad;
         _jump = player.JumpCharge;
         (_repeatSlot, _nextPower) = (player.RepeatSlot, player.NextRepeatPower);
         (_loadout, _charge, _active) = (player.Loadout, charge, active);
@@ -79,8 +85,8 @@ public partial class ModuleBar : Control
         bool low = _integrity <= .25f;
         Color tint = EquipmentArt.HullColor(_integrity);
         EquipmentArt.Symbol(this,"Hull",new(30,23),29);
-        DrawString(GameUi.Display,new(49,29),low ? "HULL LOW" : "HULL",HorizontalAlignment.Left,-1,
-            low ? 12 : 14,low ? tint : GameUi.Paper);
+        DrawString(GameUi.Italic,new(47,29),low ? "HULL LOW" : "HULL",HorizontalAlignment.Left,-1,
+            low ? 11 : 15,low ? tint : GameUi.Cream);
         var plate = EquipmentArt.Icon("HullPlate");
         DrawRect(new Rect2(14,36,170,19),Ink);
         for (int i=0;i<10;i++)
@@ -93,14 +99,19 @@ public partial class ModuleBar : Control
         }
         var shield = _barrier > 0 ? GameUi.Cyan : GameUi.Muted;
         DrawTextureRect(EquipmentArt.Icon("Shield"),new Rect2(19,57,19,19),false,shield);
-        DrawString(GameUi.Display,new(43,71),"SHIELD",HorizontalAlignment.Left,-1,12,shield);
+        DrawString(GameUi.Italic,new(43,71),"SHIELD",HorizontalAlignment.Left,-1,12,shield);
         DrawLine(new(95,66),new(119,66),shield.Darkened(.6f),1);
         DrawString(GameUi.Display,new(122,71),$"{_barrier} HP",HorizontalAlignment.Right,60,13,shield);
     }
 
     public override void _Draw()
     {
-        GameUi.DrawFrame(this);
+        var edge = _integrity <= .25f ? GameUi.Warning : GameUi.Rust;
+        GameUi.Slab(this,new(-8,3,784,83),new("0a1121f7"),14);
+        GameUi.Slab(this,new(-5,3,207,82),new("182641"),14);
+        GameUi.Slab(this,new(-9,3,20,83),edge,14);
+        GameUi.Slab(this,new(8,3,194,3),Gold,2);
+        GameUi.Slab(this,new(755,3,21,83),GameUi.Cyan,14);
         Hull();
         if (_loadout == null) return;
         for (int i = 0; i < 7; i++)
@@ -109,22 +120,23 @@ public partial class ModuleBar : Control
             bool lit = (_active & (1 << i)) != 0 || i == 6 && _charge >= 1;
             int x = SlotsX + Step*i;
             DrawStyleBox(item == null ? Empty : lit ? Live : Slot,new Rect2(x,10,Step-4,68));
-            if (lit) DrawLine(new(x+1,11),new(x+75,11),GameUi.Cyan,2);
+            if (lit) GameUi.Slab(this,new(x+7,9,Step-11,3),GameUi.Cyan,2);
             string key = EquipmentArt.Keys[i];
             int keyWidth = key.Length <= 2 ? 23 : 49;
             var ink = item == null ? GameUi.Muted : GameUi.Paper;
-            DrawRect(new Rect2(x+4,13,keyWidth,17),lit ? GameUi.Cyan : Ink);
-            DrawString(GameUi.Display,new(x+4,26),key,HorizontalAlignment.Center,keyWidth,key.Length > 5 ? 11 : 13,lit ? Ink : ink);
+            GameUi.Slab(this,new(x+3,12,keyWidth+2,18),lit ? Gold : Ink,4);
+            DrawString(GameUi.Italic,new(x+4,26),key,HorizontalAlignment.Center,keyWidth,key.Length > 5 ? 11 : 13,
+                lit ? Ink : item == null ? GameUi.Muted : GameUi.Cyan);
             if (item != null)
             {
-                EquipmentArt.Glyph(this,new(x+20,43),item,.88f,lit);
                 EquipmentArt.QualityBolt(this,item.Rarity,new(x+64,21));
-                var bonus = _bonuses[i];
-                EquipmentArt.Sockets(this,item.Trick,new(x+54,46),11,bonus.Mask);
-                if (bonus.Peak > 0)
-                    DrawString(GameUi.Display,new(x+35,38),$"+{bonus.Peak}%",HorizontalAlignment.Center,38,11,Gold);
-                else if (item.ModuleType == ModuleType.Grab)
-                    DrawString(GameUi.Display,new(x+36,38),"HOLD",HorizontalAlignment.Center,36,10,GameUi.Muted);
+                int bonus = _bonuses[i].Peak;
+                bool hold = item.ModuleType == ModuleType.Grab;
+                EquipmentArt.Glyph(this,new(x+(hold || bonus > 0 ? 21 : 38),44),item,1.06f,lit);
+                if (bonus > 0)
+                    DrawString(GameUi.Display,new(x+35,48),$"+{bonus}%",HorizontalAlignment.Center,38,12,Gold);
+                else if (hold)
+                    DrawString(GameUi.Display,new(x+36,48),"HOLD",HorizontalAlignment.Center,36,11,GameUi.Muted);
             }
             else DrawString(GameUi.Body,new(x,48),"+",HorizontalAlignment.Center,76,22,new("637884"));
             string label = item == null ? (i == 6 ? "Offline" : "Empty") : EquipmentArt.SlotName(item);
@@ -138,8 +150,8 @@ public partial class ModuleBar : Control
             if (i == _repeatSlot && item?.Trick != null) { label = RepeatLabel; ink = Gold; }
             DrawString(GameUi.Body,new(x+1,70),label,HorizontalAlignment.Center,74,label.Length>10 ? 12 : 14,ink);
             if (item == null || i != 6 && (i != 0 || _jump == 0)) continue;
-            DrawRect(new Rect2(x+2,73,72,4),Ink);
-            DrawRect(new Rect2(x+2,73,72*(i == 6 ? _charge : _jump),4),i == 0 || (_active & 64) != 0 ? GameUi.Cyan : Gold);
+            GameUi.Slab(this,new(x+2,73,70,4),Ink,2);
+            GameUi.Slab(this,new(x+2,73,70*(i == 6 ? _charge : _jump),4),i == 0 || (_active & 64) != 0 ? GameUi.Cyan : Gold,2);
         }
     }
 }

@@ -12,7 +12,7 @@ public partial class InventoryScreen
         var data = _state.Data;
         var dialog = new AcceptDialog { Name = "Organizer", Title = "Equipment management", OkButtonText = "Back" };
         AddChild(dialog);
-        dialog.VisibilityChanged += () => { if (!dialog.Visible) dialog.QueueFree(); };
+        GameUi.Dialog(dialog);
         var list = new VBoxContainer { CustomMinimumSize = new(440,260) };
         dialog.AddChild(list);
         void Refresh(string message)
@@ -20,7 +20,7 @@ public partial class InventoryScreen
             dialog.Hide();
             _loadout = _state.Loadout();
             Populate(id);
-            _hint.Text = message;
+            SetHint(message);
         }
         Button Button(Control row, string text, Action action)
         {
@@ -29,7 +29,7 @@ public partial class InventoryScreen
             b.Pressed += action;
             return b;
         }
-        list.AddChild(new Label { Text = _selected == null ? _loose.Active.Name : EquipmentArt.Name(_selected) });
+        list.AddChild(GameUi.Title(_selected == null ? _loose.Active.Name : EquipmentArt.Name(_selected),19));
         var marks = new HBoxContainer();
         list.AddChild(marks);
         Button(marks, data.Favorites.Contains(id) ? "Unfavorite" : "Favorite", () => Refresh(_state.Mark(id,true)));
@@ -47,16 +47,14 @@ public partial class InventoryScreen
         }
         var ids = _matches.Select(c => c.Id).Where(i => _state.SalePrice(i) > 0).ToArray();
         int price = ids.Sum(_state.SalePrice);
-        Button(list, $"Sell filtered spares ({ids.Length})   ·   {price} scrap", () =>
+        var sale = Button(list, $"Sell filtered spares ({ids.Length})   ·   {price} scrap", () =>
         {
-            var confirm = new ConfirmationDialog { Title = "Permanent sale", OkButtonText = "Sell",
-                DialogText = $"Sell {ids.Length} matching unprotected items for {price} scrap?\nIncludes installed parts and off-screen matches. This cannot be undone." };
-            dialog.AddChild(confirm);
-            confirm.Confirmed += () => Refresh(_state.SellItems(ids));
-            confirm.Canceled += confirm.QueueFree;
-            confirm.PopupCentered();
-            confirm.GetCancelButton().GrabFocus();
-        }).Disabled = ids.Length == 0;
+            GameUi.Confirm(dialog,"Permanent sale",
+                $"Sell {ids.Length} matching unprotected items for {price} scrap?\nIncludes installed parts and off-screen matches. This cannot be undone.",
+                "Sell",() => Refresh(_state.SellItems(ids)));
+        });
+        GameUi.Danger(sale);
+        sale.Disabled = ids.Length == 0;
         dialog.PopupCentered();
     }
 }

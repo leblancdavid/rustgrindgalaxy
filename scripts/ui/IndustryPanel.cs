@@ -39,7 +39,7 @@ public partial class IndustryPanel : PanelContainer
         var data = _state.Data;
         var top = new HBoxContainer();
         _rows.AddChild(top);
-        var title = GameUi.Heading(_hangar ? "HANGAR   /   EXPEDITIONS" : "FOUNDRY   /   MATERIALS",19);
+        var title = GameUi.Title(_hangar ? "Hangar   /   Expeditions" : "Foundry   /   Materials",23);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         top.AddChild(title);
         top.AddChild(new RichTextLabel { BbcodeEnabled = true, FitContent = true, ScrollActive = false,
@@ -51,12 +51,12 @@ public partial class IndustryPanel : PanelContainer
         VBoxContainer Column(string title, int width)
         {
             var panel = new PanelContainer { CustomMinimumSize = new(width,0), SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            panel.AddThemeStyleboxOverride("panel",GameUi.Box("13262f","39545c",14));
+            panel.AddThemeStyleboxOverride("panel",GameUi.Box("17243d","445c81",14));
             columns.AddChild(panel);
             var column = new VBoxContainer();
             column.AddThemeConstantOverride("separation",10);
             panel.AddChild(column);
-            column.AddChild(GameUi.Heading(title,16));
+            column.AddChild(GameUi.Heading(title.ToUpperInvariant(),16));
             return column;
         }
         var main = Column(_hangar ? "Mining ship" : "Refine   /   1 raw → 1 plasma",_hangar ? 406 : 500);
@@ -64,6 +64,7 @@ public partial class IndustryPanel : PanelContainer
         Button Add(Container parent, string name, string text, bool enabled, Action action)
         {
             var button = new Button { Name = name, Text = text, Disabled = !enabled, CustomMinimumSize = new(0,36) };
+            if (name is "Collect" or "Dispatch") GameUi.Primary(button);
             button.Pressed += action;
             parent.AddChild(button);
             return button;
@@ -145,13 +146,16 @@ public partial class IndustryPanel : PanelContainer
             if (!data.WorkshopUnlocked) side.AddChild(new Label { Text = "Unlock at Augments after one clear.", AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = new("ffd493") });
             var table = new GridContainer { Columns = 5 };
             table.AddThemeConstantOverride("v_separation",8);
+            GameUi.StripeRows(table);
             main.AddChild(table);
-            void Cell(string value,int width,bool header = false) => table.AddChild(new Label
+            void Cell(string value,int width,bool header = false)
             {
-                Text = value, CustomMinimumSize = new(width,0),
-                Modulate = header ? new Color("ffcf82") : Colors.White,
-                SizeFlagsHorizontal = width == 0 ? SizeFlags.ExpandFill : SizeFlags.Fill
-            });
+                var cell = header ? GameUi.Heading(value,14) : new Label { Text = value };
+                cell.CustomMinimumSize = new(width,0);
+                cell.SizeFlagsHorizontal = width == 0 ? SizeFlags.ExpandFill : SizeFlags.Fill;
+                cell.HorizontalAlignment = width == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+                table.AddChild(cell);
+            }
             Cell("Mineral",0,true);
             Cell("Raw",46,true);
             Cell("Plasma",56,true);
@@ -184,7 +188,9 @@ public partial class IndustryPanel : PanelContainer
         _rows.AddChild(footer);
         footer.AddChild(new Label { Text = message, Modulate = new("ffcf82"), SizeFlagsHorizontal = SizeFlags.ExpandFill,
             AutowrapMode = TextServer.AutowrapMode.WordSmart });
-        Add(footer,"Return", "Deck   [Esc]", true, Close).GrabFocus();
+        var back = Add(footer,"Return","",true,Close);
+        GameUi.BackHint(back,_state.Settings,"Deck");
+        back.GrabFocus();
     }
 
     private void Close()

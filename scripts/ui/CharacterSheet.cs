@@ -17,7 +17,7 @@ public partial class CharacterSheet : Control
     {
         Size = new(960,540);
         SetAnchorsAndOffsetsPreset(LayoutPreset.Center, LayoutPresetMode.KeepSize);
-        var title = Heading(live == null ? "RIDER STATS" : "RIDER STATS   /   PAUSED",20);
+        var title = Title(live == null ? "Rider stats" : "Rider stats   /   Paused",20);
         title.Position = new(20,12);
         AddChild(title);
         var power = Heading($"Power {Campaign.Rating(data,loadout)}     Hull Lv {data.HullLevel}     Ollie Lv {data.OllieLevel}",14);
@@ -32,14 +32,16 @@ public partial class CharacterSheet : Control
             return b;
         }
         var settings = GetNode<GameState>("/root/GameState").Settings;
-        Add($"Inventory [{settings.NameOf(10)}]",612,10,166,inventory);
-        Add($"Close [{settings.NameOf(11)}]",786,10,154,close);
+        var items = Add("",612,10,166,inventory);
+        var back = Add("",786,10,154,close);
+        var keys = new Label[Keys.Length];
         string[] labels = ["Overview","Offense","Defense","Movement","Utility","Properties"];
         for (int i=0;i<labels.Length;i++)
         {
             int page = i;
             _tabs[i] = Add(labels[i],20+i*155,61,145,() => Choose(page));
             _tabs[i].ToggleMode = true;
+            Tab(_tabs[i]);
             _tabs[i].GuiInput += ScrollStats;
         }
         void Frame(int x,int width)
@@ -68,11 +70,17 @@ public partial class CharacterSheet : Control
         {
             if (live == null) rider.ConfigureRider(loadout,data);
             Vitals(left,rider,live != null);
-            Overview(rider.Loadout,rider.Stats);
+            Overview(rider.Loadout,rider.Stats,keys);
             foreach (var role in Enum.GetValues<SubmoduleRole>()) Passives(role,rider.Stats);
             Properties(rider,live != null);
         }
         finally { if (live == null) rider.Free(); }
+        FollowInput(this,settings,() =>
+        {
+            items.Text = $"Inventory [{settings.NameOf(10)}]";
+            back.Text = $"Close [{settings.NameOf(11)}]";
+            for (int i=0;i<keys.Length;i++) keys[i].Text = Keys[i];
+        });
         Choose(0);
         _tabs[0].GrabFocus();
     }
@@ -97,7 +105,7 @@ public partial class CharacterSheet : Control
     private static HBoxContainer Row(Container parent,int height = 23,bool header = false)
     {
         var row = new HBoxContainer { CustomMinimumSize = new(0,height) };
-        var color = header ? new Color("243943") : parent.GetChildCount()%2 == 0 ? new Color("15262f") : new Color("101e26");
+        var color = Band(parent.GetChildCount(),header);
         row.Draw += () => row.DrawRect(new Rect2(Vector2.Zero,row.Size),color);
         parent.AddChild(row);
         return row;
@@ -150,14 +158,14 @@ public partial class CharacterSheet : Control
             p.OverclockActive ? $"{p.OverclockFraction:0%} remaining" : $"{p.UltimateCharge:0%} charged",Amber);
     }
 
-    private void Overview(PlayerLoadout gear,RiderStats s)
+    private void Overview(PlayerLoadout gear,RiderStats s,Label[] keys)
     {
         var page = _pages[0];
         var top = Row(page,23,true);
         Cell(top,"Key",Muted,60);
         Cell(top,"   Equipped",Paper,0,true);
         Cell(top,"Quality",Amber,60);
-        Cell(top,"Sockets",Muted,67);
+        Cell(top,"Sockets",Muted,67).HorizontalAlignment = HorizontalAlignment.Center;
         Cell(top,"Output",Muted,67);
         Cell(top,"Duration   ",Muted,108);
         for (int i=0;i<Keys.Length;i++)
@@ -165,7 +173,7 @@ public partial class CharacterSheet : Control
             var m = Slot(gear,i);
             var trick = m?.Trick;
             var row = Row(page,24);
-            Cell(row,Keys[i],Amber,60);
+            keys[i] = Cell(row,"",Amber,60);
             var symbol = new Control { CustomMinimumSize = new(22,0) };
             row.AddChild(symbol);
             if (m != null) symbol.Draw += () => Glyph(symbol,symbol.Size/2,m,.75f);
@@ -177,17 +185,14 @@ public partial class CharacterSheet : Control
                 grade.TooltipText = Grade(m.Rarity);
                 grade.Draw += () => QualityBolt(grade,m.Rarity,new(39,12));
             }
-            var sockets = new Control { CustomMinimumSize = new(67,0) };
-            row.AddChild(sockets);
-            if (trick != null)
-            {
-                sockets.TooltipText = SocketSummary(m);
-                sockets.Draw += () => Sockets(sockets,trick,new(43,12),highlights: PotentialBonuses(gear,m));
-            }
+            var sockets = Cell(row,trick == null ? "—" : $"{trick.Slots.Count}/3",trick == null ? Muted : Paper,67);
+            sockets.HorizontalAlignment = HorizontalAlignment.Center;
+            sockets.MouseFilter = MouseFilterEnum.Stop;
+            if (trick != null) sockets.TooltipText = SocketSummary(m);
             if (m?.Synergy != null)
             {
                 if (trick == null) sockets.TooltipText = m.Synergy.Describe(null);
-                sockets.Draw += () => SynergyMark(sockets,new(11,12));
+                sockets.Draw += () => SynergyMark(sockets,new(9,12));
             }
             Cell(row,trick == null ? "—" : $"{trick.Rating(m.ModuleType):0.#}",Paper,67,true);
             string duration = trick == null ? "—" : $"{trick.Duration(m.ModuleType,s["trick_speed"]):0.00}s" +

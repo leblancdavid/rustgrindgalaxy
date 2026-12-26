@@ -37,13 +37,13 @@ public partial class World : Node2D
     private float _practiceTime;
     private int _practiceDamage;
     private Node2D _movingTarget;
-    public string EventStatus() => _mission.Race != null ? "Ghost race   ·   Fastest time to the green gate wins" : _mission.Practice ?
-        $"Practice   ·   {(GameSettings.UsingPad ? "Start" : "Esc")} to return   ·   No rewards" : Events.Status;
+    public string EventStatus() => _mission.Race != null ? "" : _mission.Practice ?
+        $"Practice   ·   {_gameState.Settings.BackHint} to return   ·   No rewards" : Events.Status;
     public int SegmentIndex => Mathf.Clamp((int)(Player.Position.X / MissionRoute.Width), 0, _mission.Route.Segments.Count-1);
     public string Objective() => ObjectiveText(false);
     private string ObjectiveText(bool onHud)
     {
-        if (_mission.Race != null) return $"P{_mission.Race.Turn}   ·   {RaceTime(_raceTick)}";
+        if (_mission.Race is { } race) return RaceClock(race);
         if (_mission.Practice) return $"{_practiceDamage} damage   ·   {_practiceDamage / Mathf.Max(.1f,_practiceTime):0.0} DPS";
         if (TimedOut) return "Time expired";
         var goal = _mission.Goal;
@@ -117,7 +117,7 @@ public partial class World : Node2D
             Player.DamageDealt += (_,_,amount,_,_,_,_,_,_) => _practiceDamage += amount;
         }
         Events = new RideEvents(this,_mission);
-        if (_mission.Opening) HudLayer.StartTutorial(_gameState.Settings);
+        if (_mission.Opening) HudLayer.StartTutorial();
 
         foreach (var mineral in System.Enum.GetValues<MineralType>())
         {

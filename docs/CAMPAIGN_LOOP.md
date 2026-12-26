@@ -30,7 +30,7 @@ Select a [save slot](GAMEPLAY_REVIEW.md#menus-and-saves) at the title screen. Ab
 | --- | --- |
 | Foundry | Refine one or all raw minerals into matching plasma. Craft extractors and installers from scrap. |
 | Augments | Select a trick, [modify its sockets](TRICK_SUBMODULES.md) or tune power and speed. After one clear, unlock both Augments and the Foundry here. |
-| Bridge | **Discovery** sends free probes. **Missions** lists sites, objectives and rewards. After a guardian, fund engine travel here. |
+| Bridge | **Discovery** compares the tier and Extraction payout for each free probe. **Missions** lists sites, objectives and rewards. **Log** opens the campaign archive. After a guardian, fund engine travel here. |
 | Systems | Spend scrap and minerals on hull and ollie, plasma on reactor, armor and core, and scrap on the mining ship. |
 | Hangar | Deploy drills or dispatch a mining ship. After one successful mission, collect its primary mineral. Yield is two plus the mining ship level at dispatch. |
 

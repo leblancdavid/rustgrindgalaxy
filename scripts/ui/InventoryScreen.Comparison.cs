@@ -28,6 +28,7 @@ public partial class InventoryScreen
         foreach (string name in new[] { "Changes","Parts","Details" })
         {
             var button = new Button { Text = name, Name = name, ToggleMode = true, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            GameUi.Tab(button);
             _views.AddChild(button);
             button.Pressed += () => PinView(button.GetIndex());
         }
@@ -112,7 +113,7 @@ public partial class InventoryScreen
     {
         var row = new HBoxContainer { CustomMinimumSize = new(0,header ? 24 : 21) };
         row.AddThemeConstantOverride("separation",4);
-        Color fill = header ? new("233b46") : page.GetChildCount()%2 == 0 ? new("14262f") : new("101e26");
+        Color fill = GameUi.Band(page.GetChildCount(),header);
         row.Draw += () => row.DrawRect(new Rect2(Vector2.Zero,row.Size),fill);
         page.AddChild(row);
         return row;
@@ -163,8 +164,13 @@ public partial class InventoryScreen
             _slots.GetChild<Control>(slot).QueueRedraw();
         }
         string from = old == null ? "Empty" : EquipmentArt.Name(old);
-        string title = $"{(applied ? "Equipped" : "Preview")}  [{Keys[slot]}]   {from} → {EquipmentArt.Name(item)}";
-        Column(_changes,title,applied ? GameUi.Mint : GameUi.Cyan);
+        void Title(Container page)
+        {
+            var label = Column(page,"",applied ? GameUi.Mint : GameUi.Cyan);
+            GameUi.FollowInput(label,_state.Settings,() =>
+                label.Text = $"{(applied ? "Equipped" : "Preview")}  [{Keys[slot]}]   {from} → {EquipmentArt.Name(item)}");
+        }
+        Title(_changes);
         var header = Line(_changes,true);
         Column(header," Stat",Gold);
         Column(header,"Before",Muted,49);
@@ -197,7 +203,7 @@ public partial class InventoryScreen
         {
             bool keep = old != null && after.GetAllModules().Any(m => m.InstanceId == old.InstanceId);
             bool shared = before.GetAllModules().Any(m => m.InstanceId == item.InstanceId);
-            Column(_parts,title,applied ? GameUi.Mint : GameUi.Cyan);
+            Title(_parts);
             bool changed = false, points = false;
             foreach (var stat in SubmoduleCatalog.Passives)
             {

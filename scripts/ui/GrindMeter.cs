@@ -13,7 +13,7 @@ internal static class GrindMeter
         p = p.Round();
         var offset = Mathf.Clamp(player.GrindBalance,-1,1);
         var ink = GameUi.Ink;
-        var warning = new Color("ff664f");
+        var warning = GameUi.Warning;
         Vector2[] rim = [p+new Vector2(-81,0),p+new Vector2(-72,-10),p+new Vector2(72,-10),
             p+new Vector2(81,0),p+new Vector2(72,10),p+new Vector2(-72,10),p+new Vector2(-81,0)];
         canvas.DrawColoredPolygon(rim,ink);
@@ -43,10 +43,11 @@ internal static class GrindMeter
         int direction = offset > 0 ? -1 : 1;
         string key = settings.NameOf(direction < 0 ? 0 : 1);
         var color = Mathf.Abs(offset) >= .8f ? warning : GameUi.Amber;
-        float width = GameUi.Display.GetStringSize(key,fontSize:13).X+10;
+        float width = GameUi.Italic.GetStringSize(key,fontSize:13).X+14;
         var cue = p+new Vector2(Mathf.Min(46,70-width/2)*direction,-23);
-        canvas.DrawRect(new Rect2(cue-new Vector2(width/2,9),width,18),ink);
-        canvas.DrawString(GameUi.Display,cue+new Vector2(-width/2,5),key,HorizontalAlignment.Center,width,13,color);
+        GameUi.Slab(canvas,new(cue-new Vector2(width/2+2,11),width+4,22),ink);
+        GameUi.Slab(canvas,new(cue-new Vector2(width/2,9),width,18),color,4);
+        canvas.DrawString(GameUi.Italic,cue+new Vector2(-width/2,5),key,HorizontalAlignment.Center,width,13,ink);
         var tip = cue + Vector2.Right*direction*(width/2+9);
         canvas.DrawPolyline([tip+new Vector2(-direction*5,-6),tip,tip+new Vector2(-direction*5,6)],ink,6,true);
         canvas.DrawPolyline([tip+new Vector2(-direction*5,-6),tip,tip+new Vector2(-direction*5,6)],color,3,true);

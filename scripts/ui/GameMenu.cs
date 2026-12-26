@@ -1,24 +1,33 @@
 #nullable enable
 using Godot;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 public partial class GameMenu : CanvasLayer
 {
     private const string TitleScene = "res://scenes/ui/GameMenu.tscn";
     private const string ShipScene = "res://scenes/game/MissionTerminal.tscn";
-    private readonly VBoxContainer _page = new() { CustomMinimumSize = new(520,0) };
+    private readonly ColorRect _shade = new();
+    private readonly VBoxContainer _page = new();
+    private readonly List<MenuAction> _actions = new();
+    private OverdriveMenu _display = null!;
+    private CenterContainer? _center;
+    private MarginContainer? _frame;
+    private Label _heading = null!;
+    private bool _simple, _originalFrame;
     private GameState _state = null!;
     private GameSettings Settings => _state.Settings;
     private Label _message = null!;
-    private Texture2D _portrait = null!;
+    private Texture2D? _portrait;
+    private Texture2D Portrait => _portrait ??= RiderModel.Portrait(_shade,true);
     private Action? _back;
     private bool _pause, _waitingForRelease;
     private int _capture = -1;
     private Key[] _draft = Array.Empty<Key>();
     private JoyButton[] _padDraft = Array.Empty<JoyButton>();
     private bool _padPage;
-    private readonly Button[] _bindings = new Button[GameSettings.Controls.Length];
+    private readonly Label[] _bindings = new Label[GameSettings.Controls.Length];
 
     public static void Pause(Node scene)
     {
@@ -31,57 +40,143 @@ public partial class GameMenu : CanvasLayer
         Layer = 100;
         ProcessMode = ProcessModeEnum.Always;
         _state = GetNode<GameState>("/root/GameState");
-        var shade = new ColorRect { Color = new Color(new Color("080f1c"), _pause ? .91f : 1f) };
-        AddChild(shade);
-        shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        if (!_pause) MenuArt.Backdrop(shade);
-        var center = new CenterContainer { Theme = GameUi.Create() };
-        shade.AddChild(center);
-        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        var layout = new HBoxContainer();
-        center.AddChild(layout);
-        layout.AddThemeConstantOverride("separation",30);
-        _portrait = RiderModel.Portrait(shade,true);
-        layout.AddChild(MenuArt.Cover(_portrait));
-        var frame = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
-        GameUi.Frame(frame);
-        var margin = new MarginContainer();
-        foreach (var side in new[] { "left", "right", "top", "bottom" })
-            margin.AddThemeConstantOverride("margin_"+side,16);
-        layout.AddChild(frame);
-        frame.AddChild(margin);
-        margin.AddChild(_page);
+        _shade.Theme = GameUi.Create();
+        AddChild(_shade);
+        _shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        if (!_pause) MenuArt.Backdrop(_shade);
+        UsePreviewDisplay();
+        _display ??= new OverdriveMenu();
+        _display.Settings = Settings;
+        _shade.AddChild(_display);
+        _display.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _display.AddChild(_page);
         _page.AddThemeConstantOverride("separation",7);
         Home();
     }
 
-    private void Page(string title, string message, Action? back)
+    // The F6 comparison in tools/ is excluded from release builds.
+    partial void UsePreviewDisplay();
+    partial void OriginalFrame(PanelContainer frame);
+
+    // The settings grid and the debug comparison share a wider layout.
+    private void CreateFrame()
+    {
+        _originalFrame = _simple;
+        _center = new CenterContainer();
+        _shade.AddChild(_center);
+        _center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        var layout = new HBoxContainer();
+        _center.AddChild(layout);
+        layout.AddThemeConstantOverride("separation",30);
+        layout.AddChild(MenuArt.Cover(Portrait,_originalFrame));
+        var frame = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+        if (_originalFrame) OriginalFrame(frame);
+        else GameUi.Frame(frame);
+        _frame = new MarginContainer();
+        foreach (var side in new[] { "left", "right", "top", "bottom" })
+            _frame.AddThemeConstantOverride("margin_"+side,16);
+        layout.AddChild(frame);
+        frame.AddChild(_frame);
+    }
+
+    private void LayoutPage()
+    {
+        bool framed = !_simple || _display.Framed;
+        if (framed && (_center == null || _originalFrame != _simple))
+        {
+            if (_center != null)
+            {
+                _page.Reparent(_display,false);
+                _center.QueueFree();
+            }
+            CreateFrame();
+        }
+        if (_center != null) _center.Visible = framed;
+        _display.Visible = !framed;
+        _shade.Color = new Color(new Color("080f1c"),!_pause ? 1 : framed ? .91f : _display.PauseShade);
+        Control host = framed ? _frame! : _display;
+        if (_page.GetParent() != host) _page.Reparent(host,false);
+        _heading.Visible = framed;
+        _page.CustomMinimumSize = new(framed ? 520 : 390,0);
+        _message.Modulate = framed ? GameUi.Muted : _display.MessageInk;
+        if (!framed)
+        {
+            _display.SetPage(_heading.Text,_pause,_back != null,_pause && !_display.PausePortrait ? null : Portrait);
+            _page.Position = _display.ListOrigin;
+        }
+        foreach (var row in _actions) row.SetFramed(framed);
+        _page.ResetSize();
+    }
+
+    private void Page(string title, string message, Action? back, bool simple = true)
     {
         foreach (Node node in _page.GetChildren())
         {
             _page.RemoveChild(node);
             node.QueueFree();
         }
+        _actions.Clear();
+        _simple = simple;
         _back = back;
-        var heading = GameUi.Heading(title.ToUpperInvariant(),23);
-        heading.Draw += () => GameUi.Stripes(heading,new(heading.Size.X-45,22),5,GameUi.Rust);
-        _page.AddChild(heading);
+        _heading = simple ? GameUi.Heading(title.ToUpperInvariant(),23) : GameUi.Title(title,24);
+        _page.AddChild(_heading);
         _message = new Label { Text = message,
-            VerticalAlignment = VerticalAlignment.Center, Modulate = new("ffda96"),
+            VerticalAlignment = VerticalAlignment.Center,
             CustomMinimumSize = new(0,40), AutowrapMode = TextServer.AutowrapMode.WordSmart };
         _page.AddChild(_message);
+        LayoutPage();
     }
 
-    private Button Add(string text, Action press, bool focus = false, Container? parent = null)
+    private Button Add(string text, Action press, bool focus = false, Container? parent = null,
+        string? detail = null, MenuWarning warning = MenuWarning.None)
     {
         var button = new Button { Text = text, CustomMinimumSize = new(0,parent == null ? 39 : 34), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            Alignment = parent == null ? HorizontalAlignment.Left : HorizontalAlignment.Center };
-        if (parent == null) MenuArt.Action(button);
+            Alignment = _simple ? HorizontalAlignment.Left : HorizontalAlignment.Center };
         button.Pressed += () => _state.Sounds.Play(GameAudio.Cue.Click);
         button.Pressed += press;
         (parent ?? _page).AddChild(button);
+        if (_simple && parent == null)
+        {
+            var row = new MenuAction(button,text,detail,warning,_actions.Count+1);
+            _actions.Add(row);
+            row.Attach(_display);
+        }
         if (focus) button.GrabFocus();
         return button;
+    }
+
+    private void SettingsActions(Action apply, Action? defaults = null)
+    {
+        var row = new HBoxContainer();
+        _page.AddChild(row);
+        if (defaults != null) Add("Restore defaults",defaults,parent:row);
+        GameUi.Primary(Add("Apply",apply,parent:row));
+        GameUi.BackHint(Add("Back",Options,parent:row),Settings,"Back");
+    }
+
+    private static HSlider Volume(GridContainer grid, string name, int volume)
+    {
+        var line = new HBoxContainer { CustomMinimumSize = new(245,32) };
+        var label = new Label { Text = name, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        var amount = GameUi.Heading($"{volume}%",14);
+        line.AddChild(label);
+        line.AddChild(amount);
+        var slider = new HSlider { Value = volume, Step = 1, AccessibilityName = name,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new(0,32) };
+        grid.AddChild(line);
+        grid.AddChild(slider);
+        slider.ValueChanged += value => amount.Text = $"{value}%";
+        // A zero-volume slider has no filled track to highlight.
+        void Highlight()
+        {
+            var color = slider.HasFocus() ? GameUi.Amber : GameUi.Cyan;
+            label.AddThemeColorOverride("font_color",slider.HasFocus() ? color : GameUi.Paper);
+            amount.AddThemeColorOverride("font_color",color);
+        }
+        slider.FocusEntered += Highlight;
+        slider.FocusExited += Highlight;
+        Highlight();
+        return slider;
     }
 
     private void Home()
@@ -92,12 +187,13 @@ public partial class GameMenu : CanvasLayer
             string info = GetParent() is World w ? $"{w.Objective()}   ·   {w.GetTotalCollectedMinerals()} minerals   ·   {w.ScrapCollected} scrap" :
                 Campaign.Title(_state.Data);
             Page("Paused", $"Slot {_state.Slot}   /   {info}", Resume);
-            Add("Resume   [Esc]", Resume, true);
+            Add("Resume", Resume, true);
             Add("Settings", Options);
-            if (riding) Add("Abandon mission", () => Leave("Return to ship",ShipScene));
+            var warning = riding ? MenuWarning.FailMission : MenuWarning.None;
+            if (riding) Add("Return to ship", () => Leave("Return to ship",ShipScene),warning:warning);
             else Add("Save game", () => _message.Text = _state.SaveCampaign() ? $"Saved to slot {_state.Slot}." : _state.SaveError);
-            Add("Save and return to title", () => Leave("Return to title",TitleScene));
-            Add("Save and exit", () => Leave("Exit game",null));
+            Add(riding ? "Return to title" : "Save and return to title", () => Leave("Return to title",TitleScene),warning:warning);
+            Add(riding ? "Exit game" : "Save and exit", () => Leave("Exit game",null),warning:warning);
             return;
         }
         var (latest,preview) = Enumerable.Range(1,3).Select(i => (i,save: _state.Preview(i))).MaxBy(pair => pair.save.Time);
@@ -118,17 +214,17 @@ public partial class GameMenu : CanvasLayer
         {
             int slot = i;
             var preview = _state.Preview(slot);
-            var button = Add($"Slot {slot}     /     {preview.Summary}", () =>
+            var button = Add($"Slot {slot}", () =>
             {
                 if (!create || preview.Time == 0) { Start(slot,create,preview.Time); return; }
                 Page($"Replace slot {slot}?", "This starts a new campaign. A backup of this save will be kept in the game data folder.", () => Slots(true));
                 Add("Cancel", () => Slots(true), true);
-                Add("Replace and start", () => Start(slot,true,preview.Time));
-            });
+                Add("Replace and start", () => Start(slot,true,preview.Time),warning:MenuWarning.Confirm);
+            },detail:preview.Summary,warning:create && preview.Time > 0 ? MenuWarning.Replace : MenuWarning.None);
             button.Disabled = preview.Time < 0 || (!create && preview.Time == 0);
             if (!button.Disabled && (!create || preview.Time == 0)) first ??= button;
         }
-        var back = Add("Back   [Esc]", Home);
+        var back = Add("Back", Home);
         (first ?? back).GrabFocus();
     }
 
@@ -136,7 +232,7 @@ public partial class GameMenu : CanvasLayer
     {
         if (_state.OpenSlot(slot,create,expectedTime))
         {
-            if (create) OpeningSequence.Play(this, () => GetTree().ChangeSceneToFile(ShipScene),_portrait);
+            if (create) OpeningSequence.Play(this, () => GetTree().ChangeSceneToFile(ShipScene),Portrait);
             else GetTree().ChangeSceneToFile(ShipScene);
         }
         else _message.Text = _state.SaveError.Length > 0 ? _state.SaveError : "Could not open or back up this slot. Choose another.";
@@ -154,14 +250,12 @@ public partial class GameMenu : CanvasLayer
             GetTree().Paused = false;
             if (scene == null) GetTree().Quit();
             else GetTree().ChangeSceneToFile(scene);
-        });
+        },warning:abandon ? MenuWarning.Confirm : MenuWarning.None);
     }
 
     private void Resume()
     {
         GetTree().Paused = false;
-        if (GetParent() is MissionTerminal terminal) terminal.RefreshHints();
-        if (GetParent() is World world) world.HudLayer.GetNode<ModuleBar>("ModuleBar").QueueRedraw();
         QueueFree();
     }
 
@@ -172,19 +266,20 @@ public partial class GameMenu : CanvasLayer
         Add("Controller",() => Bindings(true));
         Add("Graphics and audio",Display);
         Add("Sound and accessibility",Comfort);
-        Add("Back   [Esc]",Home);
+        Add("Back",Home);
     }
 
     private void Display()
     {
-        Page("Graphics and audio","Window size fits your desktop. Lower 3D scale for better performance.",Options);
+        Page("Graphics and audio","Window size fits your desktop. Lower 3D scale for better performance.",Options,simple:false);
         var grid = new GridContainer { Columns = 2 };
-        grid.AddThemeConstantOverride("v_separation",6);
+        grid.AddThemeConstantOverride("v_separation",8);
+        grid.AddThemeConstantOverride("h_separation",18);
         _page.AddChild(grid);
         OptionButton Choice(string title, string[] items, int selected)
         {
-            grid.AddChild(new Label { Text = title, CustomMinimumSize = new(280,0) });
-            var option = new OptionButton { CustomMinimumSize = new(0,34), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            grid.AddChild(new Label { Text = title });
+            var option = new OptionButton { AccessibilityName = title, CustomMinimumSize = new(0,34), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             grid.AddChild(option);
             foreach (string item in items) option.AddItem(item);
             option.Select(selected);
@@ -198,16 +293,19 @@ public partial class GameMenu : CanvasLayer
         var fps = Choice("Frame limit",GameSettings.Limits.Select(n => n == 0 ? "Unlimited" : $"{n} FPS").ToArray(),Settings.Limit);
         var aa = Choice("3D anti-aliasing",new[] {"Off","2× MSAA","4× MSAA","8× MSAA"},Settings.Samples);
         var scale = Choice("3D render scale",GameSettings.Scales.Select(n => $"{n}%").ToArray(),Settings.RenderScale);
-        var volume = new Label();
-        var slider = new HSlider { Value = Settings.Volume, Step = 1, CustomMinimumSize = new(0,32) };
-        grid.AddChild(volume);
-        grid.AddChild(slider);
-        volume.Text = $"Master volume   {slider.Value}%";
-        slider.ValueChanged += n => volume.Text = $"Master volume   {n}%";
+        var slider = Volume(grid,"Master volume",Settings.Volume);
         mode.GrabFocus();
-        var actions = new HBoxContainer();
-        _page.AddChild(actions);
-        Add("Restore defaults", () =>
+        SettingsActions(() =>
+        {
+            Settings.Mode = mode.Selected;
+            Settings.Resolution = size.Selected;
+            Settings.Vsync = sync.Selected == 1;
+            Settings.Limit = fps.Selected;
+            Settings.Samples = aa.Selected;
+            Settings.RenderScale = scale.Selected;
+            Settings.Volume = (int)slider.Value;
+            _message.Text = Settings.SaveDisplay() ? "Settings saved." : "Applied for this session only. Could not write settings.";
+        }, () =>
         {
             mode.Select(1);
             size.Select(1);
@@ -218,40 +316,27 @@ public partial class GameMenu : CanvasLayer
             scale.Select(4);
             slider.Value = 100;
             _message.Text = "Apply to save defaults.";
-        },false,actions);
-        Add("Apply", () =>
-        {
-            Settings.Mode = mode.Selected;
-            Settings.Resolution = size.Selected;
-            Settings.Vsync = sync.Selected == 1;
-            Settings.Limit = fps.Selected;
-            Settings.Samples = aa.Selected;
-            Settings.RenderScale = scale.Selected;
-            Settings.Volume = (int)slider.Value;
-            _message.Text = Settings.SaveDisplay() ? "Settings saved." : "Applied for this session only. Could not write settings.";
-        },false,actions);
-        Add("Back   [Esc]",Options);
+        });
     }
 
     private void Comfort()
     {
-        Page("Sound and accessibility","Adjust the mix and ride assists. Apply to save.",Options);
+        Page("Sound and accessibility","Adjust the mix and ride assists. Apply to save.",Options,simple:false);
         var grid = new GridContainer { Columns = 2 };
+        grid.AddThemeConstantOverride("h_separation",18);
+        grid.AddThemeConstantOverride("v_separation",8);
         _page.AddChild(grid);
         var mix = (int[])Settings.Mix.Clone();
         for (int i=0;i<mix.Length;i++)
         {
             int index = i;
-            var label = new Label { Text = $"{GameSettings.Buses[i]}   {mix[i]}%", CustomMinimumSize = new(245,30) };
-            var slider = new HSlider { Value = mix[i], CustomMinimumSize = new(240,30) };
-            grid.AddChild(label);
-            grid.AddChild(slider);
+            var slider = Volume(grid,GameSettings.Buses[i],mix[i]);
             if (i == 0) slider.GrabFocus();
-            slider.ValueChanged += n => { mix[index]=(int)n; label.Text = $"{GameSettings.Buses[index]}   {n}%"; };
+            slider.ValueChanged += n => mix[index]=(int)n;
         }
         CheckBox Toggle(string name, bool value)
         {
-            var box = new CheckBox { Text = name, ButtonPressed = value };
+            var box = new CheckBox { Text = name, ButtonPressed = value, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             grid.AddChild(box);
             return box;
         }
@@ -261,7 +346,7 @@ public partial class GameMenu : CanvasLayer
         var rumble = Toggle("Controller vibration",Settings.Vibration);
         var hints = Toggle("Ride lessons",Settings.Hints);
         var contrast = Toggle("Highlight rails",Settings.Contrast);
-        Add("Apply",() =>
+        SettingsActions(() =>
         {
             Settings.Numbers = numbers.ButtonPressed;
             Settings.ReducedFlash = flash.ButtonPressed;
@@ -272,15 +357,14 @@ public partial class GameMenu : CanvasLayer
             mix.CopyTo(Settings.Mix,0);
             _message.Text = Settings.SaveComfort() ? "Settings saved." : "Settings applied for this session only.";
         });
-        Add("Back   [Esc]",Options);
     }
 
     private void Controls() => Bindings(false);
     private void Bindings(bool pad)
     {
         _padPage = pad;
-        Page(pad ? "Controller" : "Controls",pad ? "Select an action and press a button to swap. B cancels." :
-            "Select an action and press a key. Shared keys swap. Esc cancels.",Options);
+        Page(pad ? "Controller" : "Controls",pad ? "Select an action and press a button to swap. Start cancels." :
+            "Select an action and press a key. Shared keys swap. Esc cancels.",Options,simple:false);
         _draft = (Key[])Settings.Keys.Clone();
         _padDraft = (JoyButton[])Settings.Buttons.Clone();
         var grid = new GridContainer { Columns = 2 };
@@ -290,24 +374,47 @@ public partial class GameMenu : CanvasLayer
         for (int i = 0; i < _draft.Length; i++)
         {
             int index = i;
-            _bindings[i] = Add("", () =>
+            var button = Add(GameSettings.Controls[i].Label, () =>
             {
                 _capture = index;
-                _message.Text = $"Press a {(pad ? "button" : "key")} for {GameSettings.Controls[index].Label}. Esc cancels.";
+                RefreshKeys();
+                _message.Text = $"Press a {(pad ? "button" : "key")} for {GameSettings.Controls[index].Label}. {(pad ? "Start" : "Esc")} cancels.";
             },i == 0,grid);
+            button.Alignment = HorizontalAlignment.Left;
+            var key = _bindings[i] = GameUi.Heading("",14);
+            key.Name = "Binding";
+            key.HorizontalAlignment = HorizontalAlignment.Center;
+            key.MouseFilter = Control.MouseFilterEnum.Ignore;
+            key.AddThemeStyleboxOverride("normal",GameUi.Box("0a1121","405273"));
+            button.AddChild(key);
+            key.SetAnchorsPreset(Control.LayoutPreset.RightWide);
+            key.OffsetLeft = -87;
+            key.OffsetRight = -10;
+            key.OffsetTop = 5;
+            key.OffsetBottom = -5;
         }
         RefreshKeys();
-        var row = new HBoxContainer();
-        _page.AddChild(row);
-        Add("Restore defaults", () => { if (pad) _padDraft = GameSettings.PadDefaults(); else _draft = GameSettings.Defaults(); RefreshKeys(); _message.Text = "Apply to save defaults."; },false,row);
-        Add("Apply", () => _message.Text = Settings.Bind((Key[])_draft.Clone(),(JoyButton[])_padDraft.Clone()) ? "Controls saved." : "Could not save. Controls apply this session.",false,row);
-        Add("Back   [Esc]",Options);
+        SettingsActions(() =>
+        {
+            _message.Text = Settings.Bind((Key[])_draft.Clone(),(JoyButton[])_padDraft.Clone()) ? "Controls saved." : "Could not save. Controls apply this session.";
+        }, () =>
+        {
+            if (pad) _padDraft = GameSettings.PadDefaults();
+            else _draft = GameSettings.Defaults();
+            RefreshKeys();
+            _message.Text = "Apply to save defaults.";
+        });
     }
 
     private void RefreshKeys()
     {
         for (int i = 0; i < _draft.Length; i++)
-            _bindings[i].Text = $"{GameSettings.Controls[i].Label}    [ {(_padPage ? Settings.ButtonName(_padDraft[i]) : GameSettings.KeyName(_draft[i]))} ]";
+        {
+            var key = _bindings[i];
+            key.Text = i == _capture ? "…" : _padPage ? Settings.ButtonName(_padDraft[i]) : GameSettings.KeyName(_draft[i]);
+            key.AddThemeColorOverride("font_color",i == _capture ? GameUi.Amber : GameUi.Cyan);
+            key.GetParent<Button>().AccessibilityDescription = i == _capture ? "Waiting for input" : $"Assigned to {key.Text}";
+        }
     }
 
     public override void _Input(InputEvent e)
@@ -317,6 +424,7 @@ public partial class GameMenu : CanvasLayer
         if (e is InputEventMouseButton { Pressed: true } || e.IsActionPressed("ui_cancel"))
         {
             _capture = -1;
+            RefreshKeys();
             _waitingForRelease = true;
             _message.Text = "Binding cancelled.";
             return;

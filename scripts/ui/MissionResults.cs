@@ -7,6 +7,8 @@ public partial class MissionResults : Control
 	private Label _summaryLabel = null!;
 	private Label _detailsLabel = null!;
 	private Label _totalsLabel = null!;
+	private Button _back = null!;
+	private ScrollContainer _details = null!;
 
 	public override void _Ready()
 	{
@@ -16,19 +18,42 @@ public partial class MissionResults : Control
 		_gameState = GetNode<GameState>("/root/GameState");
 		_titleLabel = GetNode<Label>("Panel/Margin/VBox/TitleLabel");
 		_summaryLabel = GetNode<Label>("Panel/Margin/VBox/SummaryLabel");
-		_detailsLabel = GetNode<Label>("Panel/Margin/VBox/Details/DetailsLabel");
+		_details = GetNode<ScrollContainer>("Panel/Margin/VBox/Details");
+		_detailsLabel = _details.GetNode<Label>("DetailsLabel");
 		_totalsLabel = GetNode<Label>("Panel/Margin/VBox/TotalsLabel");
-		var back = GetNode<Button>("Panel/Margin/VBox/Return");
-		MenuArt.Action(back);
-		GameUi.Primary(back);
-		back.Pressed += ReturnToTerminal;
-		back.GrabFocus();
+		GameUi.Title(_titleLabel,29);
+		_back = GetNode<Button>("Panel/Margin/VBox/Return");
+		GameUi.Primary(_back);
+		_back.Pressed += ReturnToTerminal;
+		_back.GrabFocus();
 
 		UpdateView();
+		GameUi.FollowInput(this,_gameState.Settings,RefreshHint);
+	}
+
+	private void RefreshHint()
+	{
+		var action = _gameState.SaveError.Length > 0 ? "Retry save and return" : "Return to ship";
+		_back.Text = $"{action}   [{_gameState.Settings.AcceptHint}]";
+	}
+
+	private void DrawProgress()
+	{
+		var data = _gameState.Data;
+		float x = _titleLabel.Size.X-232;
+		_titleLabel.DrawString(GameUi.Italic,new(x,15),$"SECTOR {data.Sector+1:00}   /   {data.Objective} OF {Campaign.Objectives} CLEARED",
+			HorizontalAlignment.Right,232,13,GameUi.Cyan);
+		GameUi.Meter(_titleLabel,new(x,22,232,7),Campaign.Objectives,data.Objective,GameUi.Amber);
 	}
 
 	public override void _UnhandledInput(InputEvent @event)
 	{
+		if (_details.GetVScrollBar().Visible && (@event.IsActionPressed("ui_down",true) || @event.IsActionPressed("ui_up",true)))
+		{
+			_details.ScrollVertical += @event.IsActionPressed("ui_down",true) ? 60 : -60;
+			GetViewport().SetInputAsHandled();
+			return;
+		}
 		if (@event.IsActionPressed("ui_accept"))
 		{
 			GetViewport()?.SetInputAsHandled();
@@ -49,19 +74,9 @@ public partial class MissionResults : Control
 		}
 
 		_titleLabel.Text = result.Succeeded ? "Extraction complete" : "Extraction failed";
-		_titleLabel.AddThemeFontOverride("font",MenuArt.Heading);
-		_titleLabel.AddThemeFontSizeOverride("font_size",22);
 		_summaryLabel.AddThemeFontSizeOverride("font_size",15);
 		_totalsLabel.AddThemeFontSizeOverride("font_size",14);
-		_titleLabel.Modulate = new Color(result.Succeeded ? "80e6bc" : "ffab93");
-		_titleLabel.Draw += () =>
-		{
-			for (int i=0;i<3;i++)
-			{
-				float x = _titleLabel.Size.X-8-i*12;
-				_titleLabel.DrawLine(new(x,23),new(x+6,7),new Color(1,1,1,1-.28f*i),6,true);
-			}
-		};
+		_titleLabel.AddThemeColorOverride("font_color",result.Succeeded ? GameUi.Cream : GameUi.Warning);
 		_summaryLabel.Text =
 			$"{result.MissionTitle}   ·   " +
 			$"{result.ThemeLabel} | T{result.DifficultyTier} | Hazard {GetHazardPressureText(result)}";
@@ -69,13 +84,14 @@ public partial class MissionResults : Control
 		GetNode<VBoxContainer>("Panel/Margin/VBox/Breakdown").AddChild(
 			MaterialTable.Build(_gameState, result: result.Succeeded ? result : null));
 		bool campaign = _gameState.Data.CampaignVersion > 0;
+		if (campaign) _titleLabel.Draw += DrawProgress;
 		if (campaign && result.Succeeded) ShowLoot(result);
 		else _detailsLabel.Text = result.Succeeded ? $"Mods: {result.ModifierSummary}" : "Unbanked cargo lost.";
 		if (result.Transmission.Length > 0)
 		{
 			_summaryLabel.Text = result.Transmission;
 			if (Campaign.Finished(_gameState.Data)) _gameState.Sounds.Signal(this,true);
-			_summaryLabel.Modulate = new Color("92e5ff");
+			_summaryLabel.AddThemeColorOverride("font_color",GameUi.Cyan);
 			_summaryLabel.AddThemeFontSizeOverride("font_size",16);
 		}
 		_totalsLabel.Text = campaign
@@ -84,7 +100,7 @@ public partial class MissionResults : Control
 		if (_gameState.SaveError.Length > 0)
 		{
 			_totalsLabel.Text += "\n" + _gameState.SaveError;
-			GetNode<Button>("Panel/Margin/VBox/Return").Text = "Retry save and return";
+			_totalsLabel.AddThemeColorOverride("font_color",GameUi.Warning);
 		}
 	}
 
@@ -92,15 +108,28 @@ public partial class MissionResults : Control
 	{
 		_detailsLabel.Hide();
 		var loot = new HFlowContainer { Name = "Loot", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-		_detailsLabel.GetParent().AddChild(loot);
+		_details.AddChild(loot);
 		void Card(string title, string grade, ModuleRarity rarity, Color color, string tooltip, System.Action<Control> draw)
 		{
-			var card = new Panel { CustomMinimumSize = new(222,56), TooltipText = tooltip };
-			card.AddThemeStyleboxOverride("panel",GameUi.Box("152831",color.Darkened(.5f).ToHtml(false)));
+			var card = new Panel { CustomMinimumSize = new(258,56), TooltipText = tooltip };
+			var plate = GameUi.Box("192641",color.Darkened(.28f).ToHtml(false));
+			plate.BorderWidthLeft = 4;
+			card.AddThemeStyleboxOverride("panel",plate);
 			card.Draw += () => { draw(card); EquipmentArt.QualityBolt(card,rarity,new(58,38)); };
-			card.AddChild(new Label { Text = title, Modulate = color, Position = new(50,6), Size = new(168,21), ClipText = true });
-			card.AddChild(new Label { Text = grade, Position = new(72,28), Modulate = GameUi.Muted });
+			var name = GameUi.Heading(title,15);
+			name.AddThemeColorOverride("font_color",color);
+			name.Position = new(50,5);
+			name.Size = new(201,21);
+			name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+			card.AddChild(name);
+			card.AddChild(new Label { Text = grade, Position = new(72,28), Size = new(180,21),
+				TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, Modulate = GameUi.Muted });
 			loot.AddChild(card);
+			if (!_gameState.Settings.ReducedMotion)
+			{
+				card.Modulate = new Color(Colors.White,.4f);
+				card.CreateTween().TweenProperty(card,"modulate",Colors.White,.16).SetDelay(Mathf.Min(.18f,card.GetIndex()*.06f));
+			}
 		}
 		foreach (var gear in result.Gear)
 		{
@@ -108,14 +137,13 @@ public partial class MissionResults : Control
 			Card(EquipmentArt.Name(item),gear.Synergy == null ? $"{gear.Rarity}   /   {gear.Type}" : $"Synergy: {gear.Synergy.Name}",gear.Rarity,EquipmentArt.Accent(item),
 				GearItem.Describe(item),c =>
 				{
-					EquipmentArt.Glyph(c,new(24,28),item,1);
-					EquipmentArt.Sockets(c,item.Trick,new(24,47));
+					EquipmentArt.Glyph(c,new(25,28),item,1.25f);
 					if (gear.Synergy != null) EquipmentArt.SynergyMark(c,new(43,13));
 				});
 		}
 		foreach (var part in result.Parts)
 			Card(part.Active.Name,$"{part.Quality}   /   {part.Mineral}",part.Quality,EquipmentArt.Mineral(part.Mineral),
-				part.Describe(),c => EquipmentArt.Crystal(c,new(24,32),part.Mineral));
+				part.Describe(),c => EquipmentArt.Crystal(c,new(25,28),part.Mineral));
 	}
 
 	private void ReturnToTerminal()

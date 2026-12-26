@@ -2,15 +2,18 @@ using Godot;
 
 internal static class GameUi
 {
-    private static Font Face(string path) => new FontVariation
+    private static Font Face(string path, float slant = 0) => new FontVariation
     {
         BaseFont = GD.Load<FontFile>("res://assets/ui/fonts/" + path),
+        VariationTransform = new Transform2D(1,slant,0,1,0,0),
         Fallbacks = [ThemeDB.FallbackFont]
     };
     internal static readonly Font Body = Face("barlowsemicondensed/BarlowSemiCondensed-Medium.ttf");
     internal static readonly Font Display = Face("chakrapetch/ChakraPetch-Bold.ttf");
-    internal static readonly Color Ink = new("081016"), Muted = new("b1c4cd"), Amber = new("ffbe68"),
-        Cyan = new("79eff4"), Mint = new("8aefbb"), Paper = new("f5f6ed"), Rust = new("e87540");
+    internal static readonly Font Italic = Face("chakrapetch/ChakraPetch-Bold.ttf",.17f);
+    internal static readonly Color Ink = new("0a1121"), Muted = new("b4c6dc"), Amber = new("ffcc44"),
+        Cyan = new("6cf9ee"), Mint = new("8aefbb"), Paper = new("f5f6ed"), Rust = new("ff5827"),
+        Cream = new("fff3d8"), Warning = new("ff907d");
 
     // The same 4K art is reduced up to 4:1. Filter it once at load so fine
     // edges stay smooth at every window size, including non-integer scales.
@@ -24,13 +27,29 @@ internal static class GameUi
         return ImageTexture.CreateFromImage(image);
     }
 
-    private const int Density = 4;
-    private static readonly StyleBoxTexture Casing = new()
+    // Overdrive's panel shapes are independent of the content margins and input bounds.
+    internal static void Slab(CanvasItem c, Rect2 rect, Color color, float slope = 5)
     {
-        Texture = Artwork("Console.png"),
-        TextureMarginLeft = 76*Density, TextureMarginRight = 76*Density,
-        TextureMarginTop = 17*Density, TextureMarginBottom = 17*Density
-    };
+        // A nearly empty charge meter can round both edges to the same pixel coordinate.
+        if (rect.Size.X < .01f || rect.Size.Y < .01f) return;
+        var p = rect.Position;
+        var q = rect.End;
+        slope = Mathf.Min(slope,rect.Size.X*.48f);
+        c.DrawColoredPolygon([new(p.X+slope,p.Y),new(q.X,p.Y),new(q.X-slope,q.Y),new(p.X,q.Y)],color);
+    }
+
+    internal static void Meter(CanvasItem c, Rect2 rect, int steps, float filled, Color tint, bool cursor = false)
+    {
+        if (steps < 1) return;
+        float pitch = (rect.Size.X-2)/steps;
+        for (int i=0;i<steps;i++)
+        {
+            var cell = new Rect2(rect.Position+Vector2.Right*(pitch*i),pitch+1,rect.Size.Y);
+            float amount = Mathf.Clamp(filled-i,0,1);
+            if (amount < 1) Slab(c,cell,cursor && i == (int)filled ? Amber : new("34425f"),3);
+            if (amount > 0) Slab(c,new(cell.Position,new(cell.Size.X*amount,cell.Size.Y)),tint,3);
+        }
+    }
 
     internal static void Frame(Control panel)
     {
@@ -38,41 +57,120 @@ internal static class GameUi
         var border = new StyleBoxEmpty();
         border.SetContentMarginAll(6);
         panel.AddThemeStyleboxOverride("panel",border);
-        panel.Draw += () => DrawFrame(panel);
+        panel.Draw += () =>
+        {
+            var size = panel.Size;
+            float w = size.X, h = size.Y;
+            if (w < 48 || h < 32) return;
+            var dark = new Color("10192d");
+            Vector2[] edges = [new(13,0),new(w,0),new(w,h-13),new(w-13,h),new(0,h),new(0,13),new(13,0)];
+            panel.DrawPolygon(edges[..6],[new("1d2a46"),dark,Ink,Ink,dark,new("1b2841")]);
+            panel.DrawPolyline(edges,new("415473"),1,true);
+            panel.DrawLine(new(2,13),new(14,1),Rust,4,true);
+            panel.DrawLine(new(14,1),new(Mathf.Min(w*.32f,118),1),Rust,3);
+            Slab(panel,new(18,0,42,3),Amber,2);
+            for (int i=0;i<3;i++) Slab(panel,new(w-47+i*9,h-5,9,5),i == 2 ? Rust : new("486188"),4);
+        };
     }
 
-    internal static void DrawFrame(Control panel)
+    internal static Color Band(int index, bool heading = false) =>
+        heading ? new("2b3c5a") : index%2 == 0 ? new("192641") : new("121e34");
+
+    internal static void StripeRows(GridContainer table)
     {
-        panel.DrawSetTransform(Vector2.Zero,0,Vector2.One/Density);
-        panel.DrawStyleBox(Casing,new Rect2(Vector2.Zero,panel.Size*Density));
-        panel.DrawSetTransform(Vector2.Zero,0,Vector2.One);
+        table.SortChildren += table.QueueRedraw;
+        table.Draw += () =>
+        {
+            for (int i=0;i<table.GetChildCount();i+=table.Columns)
+            {
+                var cell = table.GetChild<Control>(i);
+                table.DrawRect(new(-4,cell.Position.Y-2,table.Size.X+8,cell.Size.Y+4),Band(i/table.Columns,i==0));
+            }
+        };
     }
 
-    private static StyleBoxFlat Cap(string fill, string edge)
+    private static StyleBoxFlat Cap(string fill, string edge, int stripe = 3)
     {
         var key = Box(fill,edge,5);
-        key.ContentMarginLeft = key.ContentMarginRight = 8;
-        key.CornerRadiusTopLeft = key.CornerRadiusBottomRight = 6;
-        key.CornerDetail = 1;
-        key.BorderWidthBottom = 2;
+        key.Skew = new(.15f,0);
+        key.ExpandMarginLeft = key.ExpandMarginRight = -2;
+        key.ContentMarginLeft = key.ContentMarginRight = 9;
+        key.SetBorderWidthAll(0);
+        key.BorderWidthLeft = stripe;
         return key;
     }
 
-    private static readonly StyleBoxFlat Key = Cap("253842","516a73"), Hover = Cap("25505a","7beaea"),
-        Selected = Cap("14545a","62e3ea"), Action = Cap("ffae5f","ffcf8a");
+    private static readonly StyleBoxFlat Key = Cap("23334f","647fa4"), Hover = Cap("284e69","6cf9ee"),
+        Selected = Cap("164659","6cf9ee",4), Action = Cap("ffcc44","ff5827",5);
 
-    internal static void Primary(Button button)
+    internal static void Primary(Button button) => button.ThemeTypeVariation = "Primary";
+    internal static void Tab(Button button) => button.ThemeTypeVariation = "Navigation";
+    internal static void Danger(Button button) => button.ThemeTypeVariation = "Danger";
+
+    // The settings live across scenes. Release each screen's callbacks when it closes.
+    internal static void FollowInput(Node owner, GameSettings settings, System.Action refresh)
     {
-        button.AddThemeStyleboxOverride("normal",Action);
-        button.AddThemeColorOverride("font_color",Ink);
-        button.AddThemeColorOverride("font_focus_color",Ink);
-        button.AddThemeColorOverride("font_hover_color",Colors.White);
+        settings.PromptsChanged += refresh;
+        owner.TreeExiting += () => settings.PromptsChanged -= refresh;
+        refresh();
+    }
+
+    internal static void BackHint(Button button, GameSettings settings, string action) =>
+        FollowInput(button,settings,() => button.Text = $"{action} [{settings.BackHint}]");
+
+    internal static void Confirm(Node owner, string title, string message, string action, System.Action apply)
+    {
+        var dialog = new ConfirmationDialog { Title = title, DialogText = message, OkButtonText = action };
+        owner.AddChild(dialog);
+        Dialog(dialog);
+        Danger(dialog.GetOkButton());
+        dialog.Confirmed += apply;
+        dialog.PopupCentered();
+        dialog.GetCancelButton().GrabFocus();
+    }
+
+    internal static void Dialog(AcceptDialog dialog)
+    {
+        // Window children have their own theme context. Keep native modal input and focus.
+        dialog.Theme = dialog.GetParent() is Window window ? window.Theme : dialog.GetParent<Control>().Theme;
+        dialog.VisibilityChanged += () => { if (!dialog.Visible) dialog.QueueFree(); };
+        if (dialog.GetParent() is not Control owner) return;
+        var dim = new ColorRect { Color = new Color(Ink,.74f), Visible = dialog.Visible, MouseFilter = Control.MouseFilterEnum.Ignore };
+        owner.AddChild(dim);
+        dim.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        dialog.VisibilityChanged += () => dim.Visible = dialog.Visible;
+        dialog.TreeExiting += dim.QueueFree;
+    }
+
+    internal static void Title(Label label, int size)
+    {
+        label.Uppercase = true;
+        label.VerticalAlignment = VerticalAlignment.Center;
+        label.AddThemeFontOverride("font",Italic);
+        label.AddThemeFontSizeOverride("font_size",size);
+        label.AddThemeColorOverride("font_color",Cream);
+        label.AddThemeColorOverride("font_shadow_color",new("af3425"));
+        label.AddThemeConstantOverride("shadow_offset_x",0);
+        label.AddThemeConstantOverride("shadow_offset_y",2);
+        label.AddThemeStyleboxOverride("normal",new StyleBoxEmpty { ContentMarginLeft = 32 });
+        label.Draw += () =>
+        {
+            Stripes(label,new(0,label.Size.Y*.5f+6),2,Rust);
+            Stripes(label,new(16,label.Size.Y*.5f+6),1,Amber);
+        };
+    }
+
+    internal static Label Title(string text, int size = 21)
+    {
+        var label = new Label { Text = text };
+        Title(label,size);
+        return label;
     }
 
     internal static Label Heading(string text, int size = 16)
     {
         var label = new Label { Text = text, VerticalAlignment = VerticalAlignment.Center };
-        label.AddThemeFontOverride("font", Display);
+        label.AddThemeFontOverride("font", Italic);
         label.AddThemeFontSizeOverride("font_size",size);
         label.AddThemeColorOverride("font_color", Amber);
         return label;
@@ -87,7 +185,7 @@ internal static class GameUi
         }
     }
 
-    // Bolt the controls to a dark metal deck. Leave text and item art untextured.
+    // Keep the center quiet behind the dense station and equipment panels.
     internal static void Deck(Control screen)
     {
         screen.TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps;
@@ -96,16 +194,14 @@ internal static class GameUi
         {
             var size = screen.Size;
             screen.DrawRect(new Rect2(Vector2.Zero,size), Ink);
-            screen.DrawTextureRect(stars,new Rect2(Vector2.Zero,size),false,new Color(1,1,1,.25f));
-            for (int x=0;x<size.X;x+=36)
-                screen.DrawLine(new(x,0),new(x,size.Y),new Color("8cdce910"));
-            for (int y=0;y<size.Y;y+=36)
-                screen.DrawLine(new(0,y),new(size.X,y),new Color("8cdce910"));
-            screen.DrawRect(new Rect2(0,0,size.X,53),new Color("15232c"));
-            screen.DrawRect(new Rect2(0,0,6,53),Rust);
-            screen.DrawLine(new(0,53),new(size.X,53),new("415662"));
-            screen.DrawRect(new Rect2(0,size.Y-7,size.X,7),new Color("233540"));
-            Stripes(screen,new(size.X-90,size.Y),8,Rust);
+            screen.DrawTextureRect(stars,new Rect2(Vector2.Zero,size),false,new Color(1,1,1,.42f));
+            screen.DrawRect(new Rect2(0,0,size.X,52),new Color("0e162bea"));
+            Slab(screen,new(-20,0,325,52),new("29223e"),23);
+            screen.DrawLine(new(0,52),new(size.X,52),new("37486c"));
+            Slab(screen,new(-8,51,293,3),Rust);
+            Slab(screen,new(283,51,47,3),Amber);
+            Slab(screen,new(size.X-315,size.Y-6,340,6),Rust);
+            Stripes(screen,new(size.X-350,size.Y),4,Cyan);
         };
     }
 
@@ -113,7 +209,8 @@ internal static class GameUi
     {
         var box = new StyleBoxFlat { BgColor = new(fill), BorderColor = new(edge) };
         box.SetBorderWidthAll(1);
-        box.SetCornerRadiusAll(2);
+        box.CornerRadiusTopLeft = box.CornerRadiusBottomRight = 5;
+        box.CornerDetail = 1;
         box.SetContentMarginAll(padding);
         return box;
     }
@@ -121,51 +218,104 @@ internal static class GameUi
     public static Theme Create()
     {
         var theme = new Theme { DefaultFont = Body, DefaultFontSize = 15 };
-        theme.SetFont("bold_font","RichTextLabel",Display);
+        theme.SetFont("bold_font","RichTextLabel",Italic);
         theme.SetFontSize("bold_font_size","RichTextLabel",14);
         theme.SetColor("default_color","RichTextLabel",Paper);
         theme.SetColor("font_color","Label",Paper);
-        foreach (var type in new[] { "Panel", "PanelContainer", "PopupPanel", "PopupMenu", "ItemList", "TooltipPanel" })
-            theme.SetStylebox("panel", type, Box("0e1a21", "415661", 7));
+        foreach (var type in new[] { "Panel", "PanelContainer", "PopupPanel", "PopupMenu", "ItemList" })
+            theme.SetStylebox("panel", type, Box("0d162b", "3e5274", 7));
+        var tip = Box("0b1328","65dedf",9);
+        tip.BorderWidthLeft = 4;
+        theme.SetStylebox("panel","TooltipPanel",tip);
+        theme.SetColor("font_color","TooltipLabel",Cream);
+        theme.SetFont("font","TooltipLabel",Body);
+        theme.SetFontSize("font_size","TooltipLabel",15);
+        theme.SetColor("font_hover_color","PopupMenu",Cyan);
         theme.SetStylebox("hover","PopupMenu",Selected);
-        theme.SetStylebox("normal","LineEdit",Box("091319","49616a",5));
-        theme.SetStylebox("focus","LineEdit",Box("00000000","ffbd66"));
+        var outline = Box("00000000","ffcc44");
+        outline.SetBorderWidthAll(2);
+        theme.SetStylebox("normal","LineEdit",Box("0b1427","506787",5));
+        foreach (var type in new[] { "LineEdit", "ItemList", "HSlider", "ScrollContainer", "RichTextLabel" })
+            theme.SetStylebox("focus",type,outline);
+        theme.SetColor("caret_color","LineEdit",Cyan);
         theme.SetColor("font_placeholder_color","LineEdit",Muted);
-        theme.SetStylebox("scroll","VScrollBar",Box("0a1015","28393f",5));
-        theme.SetStylebox("grabber","VScrollBar",Box("547684","7698a1",5));
-        theme.SetStylebox("grabber_highlight","VScrollBar",Box("57979d","7cf3fc",5));
-        theme.SetStylebox("grabber_pressed","VScrollBar",Box("a95b31","ffbd66",5));
-        foreach (var type in new[] { "Button", "OptionButton" })
+        theme.SetStylebox("scroll","VScrollBar",Box("0a1121","293751",5));
+        theme.SetStylebox("grabber","VScrollBar",Box("427593","679ebb",5));
+        theme.SetStylebox("grabber_highlight","VScrollBar",Box("4fa9bf","6cf9ee",5));
+        theme.SetStylebox("grabber_pressed","VScrollBar",Box("ea832a","ffcc44",5));
+        ButtonStyles(theme);
+        theme.SetConstant("separation","VBoxContainer",7);
+        theme.SetConstant("separation","HBoxContainer",8);
+        theme.SetStylebox("slider","HSlider",Box("192641","445c73",4));
+        theme.SetStylebox("grabber_area","HSlider",Box("4bc7d5","6cf9ee",4));
+        theme.SetStylebox("grabber_area_highlight","HSlider",Box("ff9430","ffcc44",4));
+        theme.SetConstant("v_separation","ItemList",8);
+        var row = Box("164659","6cf9ee");
+        row.SetBorderWidthAll(0);
+        theme.SetStylebox("selected","ItemList",row);
+        theme.SetStylebox("selected_focus","ItemList",row);
+        theme.SetColor("font_selected_color","ItemList",Cyan);
+        theme.SetConstant("buttons_min_width","AcceptDialog",110);
+        theme.SetConstant("buttons_min_height","AcceptDialog",34);
+        theme.SetStylebox("panel","AcceptDialog",Box("10192d","3a5277",14));
+        var window = Box("223251","ff5827",6);
+        window.BorderWidthTop = 3;
+        window.ExpandMarginTop = 30;
+        theme.SetFont("title_font","Window",Italic);
+        theme.SetColor("title_color","Window",Cream);
+        theme.SetStylebox("embedded_border","Window",window);
+        theme.SetStylebox("embedded_unfocused_border","Window",window);
+        return theme;
+    }
+
+    private static void ButtonStyles(Theme theme)
+    {
+        var focus = Cap("00000000","ffcc44");
+        focus.SetContentMarginAll(0);
+        focus.SetBorderWidthAll(2);
+        focus.BorderWidthLeft = 5;
+        foreach (var type in new[] { "Button", "OptionButton", "CheckBox" })
         {
             theme.SetStylebox("normal", type, Key);
             theme.SetStylebox("hover", type, Hover);
             theme.SetStylebox("pressed", type, Selected);
             theme.SetStylebox("hover_pressed", type, Selected);
-            theme.SetStylebox("disabled", type, Box("121d24", "33444c", 5));
-            var focus = Cap("00000000", "ffd493");
-            focus.SetContentMarginAll(0);
-            focus.SetBorderWidthAll(2);
+            theme.SetStylebox("disabled", type, Cap("162037","394865"));
             theme.SetStylebox("focus", type, focus);
             theme.SetColor("font_color", type, Paper);
-            theme.SetColor("font_disabled_color", type, new Color("98aab0"));
-            theme.SetColor("font_pressed_color", type, new Color("afffff"));
-            theme.SetColor("font_focus_color", type, Colors.White);
+            theme.SetColor("font_disabled_color", type, new Color("9cacc4"));
+            theme.SetColor("font_pressed_color", type, Cyan);
+            theme.SetColor("font_hover_pressed_color",type,Colors.White);
+            theme.SetColor("font_focus_color", type, Amber);
+            theme.SetColor("font_hover_color",type,Colors.White);
         }
-        theme.SetConstant("separation","VBoxContainer",7);
-        theme.SetConstant("separation","HBoxContainer",8);
-        theme.SetStylebox("slider","HSlider",Box("111e30","445c73",3));
-        theme.SetStylebox("grabber_area","HSlider",Box("328899","5ed3de",3));
-        theme.SetStylebox("grabber_area_highlight","HSlider",Box("d68840","ffd493",3));
-        theme.SetStylebox("focus","HSlider",Box("00000000","ffd493"));
-        theme.SetConstant("v_separation","ItemList",8);
-        theme.SetStylebox("selected","ItemList",Selected);
-        theme.SetStylebox("selected_focus","ItemList",Selected);
-        theme.SetStylebox("panel","AcceptDialog",Box("0e1725","304358",12));
-        var window = Box("142133","304358",6);
-        window.ExpandMarginTop = 30;
-        theme.SetStylebox("embedded_border","Window",window);
-        theme.SetStylebox("embedded_unfocused_border","Window",window);
-        return theme;
+        foreach (string type in new[] { "Primary","Navigation","Danger" })
+        {
+            theme.SetTypeVariation(type,"Button");
+            theme.SetFont("font",type,Italic);
+            theme.SetFontSize("font_size",type,type == "Primary" ? 16 : 14);
+        }
+        theme.SetStylebox("normal","Danger",Cap("382338","ff7456"));
+        theme.SetColor("font_color","Danger",Warning);
+        theme.SetStylebox("hover","Danger",Cap("743042","ff907d"));
+        var bright = Cap("ffe287","ff5827",5);
+        var marker = Cap("00000000","fff3d8");
+        marker.SetBorderWidthAll(2);
+        marker.BorderWidthLeft = 5;
+        foreach (string type in new[] { "Primary","Navigation" })
+        {
+            theme.SetStylebox("pressed",type,Action);
+            theme.SetStylebox("hover_pressed",type,bright);
+            theme.SetColor("font_pressed_color",type,Ink);
+            theme.SetColor("font_hover_pressed_color",type,Ink);
+        }
+        theme.SetStylebox("normal","Primary",Action);
+        theme.SetStylebox("hover","Primary",bright);
+        theme.SetStylebox("focus","Primary",marker);
+        theme.SetStylebox("focus","Navigation",marker);
+        theme.SetColor("font_color","Primary",Ink);
+        theme.SetColor("font_focus_color","Primary",Ink);
+        theme.SetColor("font_hover_color","Primary",Ink);
     }
 
     // Render stills once, independently of the active scene's lights and camera.

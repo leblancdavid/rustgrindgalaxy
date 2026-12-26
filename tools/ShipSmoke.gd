@@ -71,6 +71,8 @@ func run():
 	await capture("bridge-chart")
 	await visit(196)
 	assert(current_scene.has_node("Augments/TrickWorkshop"))
+	var workshop = current_scene.get_node("Augments/TrickWorkshop")
+	assert(workshop.get_global_rect().encloses(workshop.find_child("Unlock",true,false).get_global_rect()))
 	await capture("augments")
 	await tap(KEY_ESCAPE)
 	await visit(444)
@@ -131,6 +133,8 @@ func run():
 	bag.find_child("Sell", true, false).pressed.emit()
 	await frames()
 	var confirm = bag.find_children("*", "ConfirmationDialog", true, false)[0]
+	assert(confirm.get_cancel_button().has_focus())
+	await capture("sale-confirm")
 	confirm.get_ok_button().pressed.emit()
 	await frames()
 	var sold = JSON.parse_string(FileAccess.get_file_as_string(SAVE))

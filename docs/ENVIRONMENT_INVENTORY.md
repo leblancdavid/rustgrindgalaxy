@@ -16,7 +16,9 @@ Use `MissionView3D.Point`'s mapping `(x, y) → (x, -y, z)` when matching meshes
 
 ![The title, Ren on the ore rail, the fleet, the stripped ship and Iva's signal](art/Opening.jpg)
 
-`MenuArt` frames Ren against a ringed planet. `GameUi.PortraitView` renders the models once per view with their own camera and lights. Inventory and the cover use two poses of `RiderModel`.
+`OverdriveMenu` frames Ren against a striped sunset on the title screen. Pause keeps the right side of the ship or mission in view. `MenuArt.Sunset` also backs Ren in settings and inventory. `GameUi.PortraitView` renders the models once per view with their own camera and lights. Inventory and the cover use two poses of `RiderModel`.
+
+The [Overdrive interface](art/Overdrive.jpg) uses a 960×540 logical canvas. `GameUi` shares the fonts, palette, focus styles, angular frames and segmented meters across stations, equipment, results and the HUD. `EquipmentArt` supplies the mineral colors, module symbols and quality markers. `GameUi.FollowInput` updates open screens when the player changes devices or remaps a control. Standard buttons still handle navigation and activation, including those with custom faces.
 
 `OpeningSequence` reuses the cover pose, Hangar mining ship and Storm Carrier. The stripped ship shares the convoy's hull mesh, with the damage shader applied and the drive lights removed. In the final shot, the trace follows the four intervals in `GameAudio.KnockIntervals`, even with sound muted. **Steady camera and reduce motion** shows the complete trace from the start. **Reduce impact flashes** removes the expanding rings. Run `MenuSmoke.gd` windowed followed by `python -B -c "from tools.CharacterGallery import opening_gallery; opening_gallery()"` to refresh this image.
 
@@ -141,7 +143,7 @@ Set `MissionRunData.RobotColors` before the mission view is built to give the in
 
 `SmokeGeometry` holds up to 96 plumes in a single lit surface at Z = −15. Move the smoke along the camera axis so each puff starts at its source, behind the armor. Clouds detach as the source moves, lose momentum, rise and drift with the wind. The shader uses the age of each puff to roll the edges and break up the center. Landings throw dust along the slope, and rain shifts the mix toward spray. Damaged enemies at or below 28% health vent smoke between attack warnings.
 
-The ship keeps its station UI and balance meter. The mission HUD projects damage numbers above health and status labels. Cast names sit below the measured height of the live timers. A guardian's phase and HP stay at the top center of the screen. Its arena gantry stands on the approach to keep the first volley visible.
+The ship projects station markers from the 640×360 deck and draws the prompts directly on the 960×540 canvas. During missions, the route meter marks the current segment in amber and earlier segments in cyan. Lessons sit above the trick bar, with temporary notices above the lesson. The HUD projects damage numbers above health and status labels. Cast names sit below the live timers. A guardian's phase and HP stay at the top center of the screen. Its arena gantry stands on the approach to keep the first volley visible.
 
 Ice Lance has a faceted blue tip. Prism Beam splits into two colored rays, and Flamethrower's center jet reaches the target as the outer flames curl upward. Blast Furnace and Frost Nova leave the center of the shockwave clear around Ren. Reduced Motion fixes the rim at the attack radius and stops the blades orbiting. Reduced Flash dims the effects. The bottom pair shows successive moments in the same Ultimate with both options switched on for the right frame.
 

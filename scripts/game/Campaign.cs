@@ -82,6 +82,8 @@ public static class Campaign
     public static int SystemCost(int level) => 3 + level * 2;
     public static int UpgradeCost(int level) => 4 + level * 3;
 
+    internal static int SurveyTier(GameData d, ProbeTier probe) => Math.Clamp(1 + d.Sector / 2 + (int)probe, 1, 5);
+
     public static void Survey(GameData d, DiscoveryRecord site, int power)
     {
         site.Sector = d.Sector;
@@ -90,7 +92,7 @@ public static class Campaign
         int center = Math.Clamp(power, low, high);
         site.MinPower = Math.Max(low, (int)Math.Round(center * .9));
         site.MaxPower = Math.Min(high, (int)Math.Round(center * 1.1));
-        site.DifficultyTier = Math.Clamp(1 + d.Sector / 2 + (int)site.ProbeTier, 1, 5);
+        site.DifficultyTier = SurveyTier(d,site.ProbeTier);
     }
 
     public static int MissionPower(DiscoveryRecord site, MissionGoal goal) => goal switch

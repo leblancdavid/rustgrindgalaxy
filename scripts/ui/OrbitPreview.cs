@@ -6,6 +6,7 @@ internal partial class OrbitPreview : Control
     private readonly Texture2D _sky = GameUi.Nebula;
     private Texture2D _ringed, _cratered, _wreck, _station;
     private DiscoveryRecord _site;
+    private GameData _sector;
     private Color _accent;
     private bool Rocky => _site is { DestinationType: DestinationType.Planet,
         EnvironmentTheme: EnvironmentTheme.Rocky or EnvironmentTheme.Derelict };
@@ -19,6 +20,12 @@ internal partial class OrbitPreview : Control
     public override void _Ready()
     {
         _ringed = GameUi.PlanetTexture(this,Colors.White,(int)CustomMinimumSize.Y*4);
+    }
+
+    internal void ShowSector(GameData sector)
+    {
+        _sector = sector;
+        QueueRedraw();
     }
 
     internal void ShowSite(DiscoveryRecord site, bool drill = false)
@@ -43,7 +50,7 @@ internal partial class OrbitPreview : Control
         var kind = _site?.DestinationType ?? DestinationType.Planet;
         bool planet = kind == DestinationType.Planet;
         bool details = _site != null && Size.X >= 420;
-        var center = Size*new Vector2(details ? .69f : .53f,.5f);
+        var center = Size*new Vector2(details || _sector != null ? .69f : .53f,.5f);
         float radius = Mathf.Min(Size.X*.22f,Size.Y*.43f);
         var skySize = new Vector2(3,1)*Mathf.Max(Size.X/3,Size.Y);
         DrawRect(new Rect2(Vector2.Zero,Size),new Color("09111e"));
@@ -52,6 +59,11 @@ internal partial class OrbitPreview : Control
         for (int i=0;i<100;i++)
             DrawCircle(new Vector2(random.NextSingle(),random.NextSingle())*Size,
                 .35f+random.NextSingle()*.6f,new Color("a4c7ee"),true,-1,true);
+        for (int i=0;i<19;i++)
+        {
+            var point = new Vector2(random.NextSingle(),random.NextSingle())*Size;
+            DrawLine(point,point+new Vector2(1,-.23f)*random.Next(20,90),new Color(i%3==0 ? GameUi.Rust : _accent,.36f),1,true);
+        }
         for (int i=1;i<=4;i++)
             DrawArc(center,radius*(1+i*.38f),0,Mathf.Tau,128,new Color(_accent,.22f),1,true);
         var tint = _accent.Lerp(Colors.White,.24f);
@@ -73,6 +85,17 @@ internal partial class OrbitPreview : Control
             DrawTextureRect(craft,new Rect2(center-size*.5f,size),false);
         }
 
+        if (_sector != null)
+        {
+            DrawColoredPolygon([Vector2.Zero,new(379,0),new(326,Size.Y),new(0,Size.Y)],new Color(GameUi.Ink,.89f));
+            DrawLine(new(383,0),new(330,Size.Y),GameUi.Rust,4,true);
+            DrawString(GameUi.Italic,new(24,37),$"SECTOR  {_sector.Sector+1:00}",fontSize:16,modulate:GameUi.Amber);
+            DrawString(GameUi.Italic,new(22,78),Campaign.Sectors[_sector.Sector].ToUpperInvariant(),fontSize:32,modulate:GameUi.Cream);
+            DrawString(GameUi.Body,new(24,106),Campaign.Conditions[_sector.Sector],fontSize:16,modulate:GameUi.Paper);
+            DrawString(GameUi.Italic,new(24,142),$"{_sector.Objective} OF {Campaign.Objectives} CLEARED",fontSize:13,modulate:GameUi.Cyan);
+            GameUi.Meter(this,new(24,152,275,7),Campaign.Objectives,_sector.Objective,GameUi.Cyan,true);
+            return;
+        }
         if (!details) return;
         string name = kind switch
         {
@@ -85,8 +108,9 @@ internal partial class OrbitPreview : Control
         DrawPolygon([Vector2.Zero,new(w,0),new(w,Size.Y),new(0,Size.Y)],
             [night,new(night,0),new(night,0),night]);
         var text = new Vector2(16,center.Y-4);
-        DrawString(MenuArt.Heading,text,name,HorizontalAlignment.Left,-1,15,tint);
-        DrawString(ThemeDB.FallbackFont,text+Vector2.Down*22,$"Visits  {_site.TimesVisited}    ·    Clears  {_site.Clears}",
+        DrawLine(new(1,0),new(1,Size.Y),_accent,4);
+        DrawString(GameUi.Italic,text,name,HorizontalAlignment.Left,-1,16,tint);
+        DrawString(GameUi.Body,text+Vector2.Down*22,$"Visits  {_site.TimesVisited}    ·    Clears  {_site.Clears}",
             HorizontalAlignment.Left,-1,13,new("d1e1f3"));
     }
 }

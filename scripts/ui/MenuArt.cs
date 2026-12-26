@@ -1,9 +1,27 @@
 using Godot;
 
-// The title and pause menus use still renders of the ship's planet and rider.
+// Shared backdrop, sunset and framed settings cover.
 internal static class MenuArt
 {
-    internal static Font Heading => GameUi.Display;
+    internal static void Sunset(CanvasItem canvas, Vector2 sun, float radius, Color edge)
+    {
+        var disk = new Vector2[144];
+        var sunset = new Color[disk.Length];
+        for (int i=0;i<disk.Length;i++)
+        {
+            var normal = Vector2.FromAngle(i*Mathf.Tau/disk.Length);
+            disk[i] = sun+normal*radius;
+            sunset[i] = new Color("ffab35").Lerp(new("ff214e"),.5f+.5f*normal.Y);
+        }
+        canvas.DrawPolygon(disk,sunset);
+        canvas.DrawArc(sun,radius*1.056f,0,Mathf.Tau,144,new Color(GameUi.Rust,.7f),1,true);
+        for (int i=1;i<14;i++)
+        {
+            float offset = radius*15*i/196;
+            var span = Vector2.Right*Mathf.Sqrt(radius*radius-offset*offset);
+            canvas.DrawLine(sun+Vector2.Down*offset-span,sun+Vector2.Down*offset+span,edge,i*.94f*radius/196,true);
+        }
+    }
 
     internal static void Backdrop(Control screen)
     {
@@ -30,18 +48,19 @@ internal static class MenuArt
         };
     }
 
-    internal static Control Cover(Texture2D rider)
+    internal static Control Cover(Texture2D rider, bool original)
     {
         var art = new Control { CustomMinimumSize = new(300,442), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
             MouseFilter = Control.MouseFilterEnum.Ignore };
-        var planet = GameUi.PlanetTexture(art,new("74d7ff"),768);
+        var planet = original ? GameUi.PlanetTexture(art,new("74d7ff"),768) : null;
         art.Draw += () =>
         {
-            art.DrawTextureRect(planet,new Rect2(-101,66,424,318),false,new Color(.83f,.9f,1,.91f));
+            if (planet != null) art.DrawTextureRect(planet,new Rect2(-101,66,424,318),false,new Color(.83f,.9f,1,.91f));
+            else Sunset(art,new(148,249),139,new("191830"));
             var tail = new Vector2(-74,467);
             var tip = new Vector2(314,379);
-            var amber = new Color("ffb945");
-            var teal = new Color("5ff4ff");
+            var amber = GameUi.Amber;
+            var teal = GameUi.Cyan;
             // Rail, lit lip and trails follow the tilt of the board.
             void Line(float y, Color color, float width) =>
                 art.DrawLine(tail+Vector2.Down*y,tip+Vector2.Down*y,color,width,true);
@@ -78,9 +97,9 @@ internal static class MenuArt
             void Word(string text, int size, float y, Color ink)
             {
                 var origin = new Vector2(0,y);
-                art.DrawStringOutline(Heading,origin,text,HorizontalAlignment.Center,300,size,6,new("081325"));
-                art.DrawString(Heading,origin+Vector2.Down*3,text,HorizontalAlignment.Center,300,size,new("a23d25"));
-                art.DrawString(Heading,origin,text,HorizontalAlignment.Center,300,size,ink);
+                art.DrawStringOutline(GameUi.Display,origin,text,HorizontalAlignment.Center,300,size,6,new("081325"));
+                art.DrawString(GameUi.Display,origin+Vector2.Down*3,text,HorizontalAlignment.Center,300,size,new("a23d25"));
+                art.DrawString(GameUi.Display,origin,text,HorizontalAlignment.Center,300,size,ink);
             }
             Word("RUST GRIND",47,0,new("fff4d9"));
             Word("G A L A X Y",31,37,amber);
@@ -92,19 +111,5 @@ internal static class MenuArt
             }
         };
         return art;
-    }
-
-    internal static void Action(Button button)
-    {
-        button.AddThemeConstantOverride("outline_size",0);
-        button.AddThemeFontSizeOverride("font_size",16);
-        button.Draw += () =>
-        {
-            if (!button.HasFocus() && !button.IsHovered()) return;
-            Color light = button.HasFocus() ? new("ffd493") : new("7bffff");
-            button.DrawLine(new(3,4),new(3,button.Size.Y-4),light,3);
-            var p = new Vector2(button.Size.X-18,button.Size.Y/2);
-            button.DrawPolyline([p+new Vector2(-4,-4),p,p+new Vector2(-4,4)],light,2,true);
-        };
     }
 }

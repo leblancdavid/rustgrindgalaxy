@@ -26,13 +26,13 @@ public partial class ShipDeck : Node2D
     private string _title = "";
     public Station? Nearby { get; private set; }
     private readonly MeshInstance3D[] _badges = new MeshInstance3D[Campaign.Last+1];
-    private bool _pad;
     public override void _ExitTree() => _state?.Sounds.StopScore();
     private static int X(int i) => 72 + i * 124;
 
     public override void _Ready()
     {
         _state = GetNode<GameState>("/root/GameState");
+        GameUi.FollowInput(this,_state.Settings,QueueRedraw);
         var hull = new StaticBody2D { Name = "Hull" };
         AddChild(hull);
         void Wall(int x,int y,int w,int h) => hull.AddChild(new CollisionShape2D
@@ -252,8 +252,7 @@ public partial class ShipDeck : Node2D
             lamp.LightEnergy = Mathf.Lerp(lamp.LightEnergy,target,1-Mathf.Exp(-7*(float)delta));
             _shafts[n].SetShaderParameter("intensity",.19f+.15f*(lamp.LightEnergy-3));
         }
-        if (near == Nearby && _pad == GameSettings.UsingPad) return;
-        _pad = GameSettings.UsingPad;
+        if (near == Nearby) return;
         Nearby = near;
         for (int n = 0; n < 5; n++) _lights[n].Visible = near == (Station)n;
         QueueRedraw();
@@ -262,44 +261,50 @@ public partial class ShipDeck : Node2D
     public override void _Draw()
     {
         if (_showBalance) GrindMeter.Draw(this,GetViewport().GetCamera3D(),_player,_player.Position,_state.Settings);
-        // Project the 640x360 deck coordinates into the UI canvas without scaling physics.
+        // Project the station centers from the 640×360 deck. Draw type at native UI resolution.
         float scale = GetViewportRect().Size.Y / 360f;
-        DrawSetTransform(Vector2.Zero, 0, Vector2.One * scale);
-        void Label(int x,int y,int w,string text,string color,int size = 10) =>
+        void Label(int x,int y,int w,string text,string color,int size = 15) =>
             DrawString(GameUi.Body,new(x,y),text,HorizontalAlignment.Center,w,size,new Color(color));
-        DrawRect(new Rect2(0,0,640,24),GameUi.Ink);
-        DrawRect(new Rect2(0,307,640,53),GameUi.Ink);
-        DrawLine(new(0,23),new(640,23),new("ad653e"));
-        DrawLine(new(0,307),new(640,307),new("576872"));
+        DrawRect(new Rect2(0,0,960,36),GameUi.Ink);
+        DrawRect(new Rect2(0,461,960,79),GameUi.Ink);
+        GameUi.Slab(this,new(-15,0,272,36),new("28334f"),14);
+        GameUi.Slab(this,new(234,0,21,36),GameUi.Rust,14);
+        GameUi.Slab(this,new(245,0,17,36),GameUi.Amber,14);
+        GameUi.Slab(this,new(704,0,282,36),new("1c2945"),14);
+        DrawLine(new(0,461),new(960,461),new("526382"));
         for (int i=0;i<5;i++)
         {
-            float x = X(i);
+            float x = X(i)*scale;
             bool selected = Nearby == (Station)i;
-            Color tint = selected ? new("ffcf76") : new("496380");
-            DrawLine(new(x-52,307),new(x+52,307),tint,selected ? 2 : 1);
-            DrawColoredPolygon(new Vector2[] { new(x-4,307),new(x,selected ? 312 : 309),new(x+4,307) },tint);
+            Color tint = selected ? GameUi.Amber : new("526382");
+            GameUi.Slab(this,new(x-78,459,156,selected ? 4 : 3),tint,3);
+            DrawColoredPolygon([new(x-6,461),new(x,selected ? 468 : 464),new(x+6,461)],tint);
         }
-        for (int side=-1;side<=1;side+=2)
-        {
-            float x = 320+side*151;
-            DrawLine(new(x,5),new(x,18),new("46607a"));
-            GameUi.Stripes(this,new(307+side*285,329),3,GameUi.Rust);
-        }
-        DrawString(GameUi.Display,new(0,16),_state.ExpeditionReady ? "Cargo ready at hangar" : "RUST GRIND GALAXY",
-            HorizontalAlignment.Center,164,11,GameUi.Cyan);
-        Label(172,16,296,_title,"ffdb91",11);
-        EquipmentArt.Symbol(this,"Scrap",new(484,12),15);
-        Label(493,16,57,$"{_state.Data.Scrap} scrap","ffbd70",11);
-        EquipmentArt.Symbol(this,"Minerals",new(559,12),15);
-        Label(568,16,68,$"{_state.GetTotalRecoveredMinerals()} minerals","b6edff",11);
+        GameUi.Stripes(this,new(16,24),3,GameUi.Cyan);
+        DrawString(GameUi.Italic,new(48,24),_state.ExpeditionReady ? "UNLOAD AT HANGAR" : "RUST GRIND GALAXY",
+            HorizontalAlignment.Left,190,16,_state.ExpeditionReady ? GameUi.Amber : GameUi.Cream);
+        Label(258,24,444,_title,"ffda77",17);
+        EquipmentArt.Symbol(this,"Scrap",new(726,18),23);
+        Label(740,24,85,$"{_state.Data.Scrap} scrap","ffbd70",16);
+        EquipmentArt.Symbol(this,"Minerals",new(838,18),23);
+        Label(852,24,102,$"{_state.GetTotalRecoveredMinerals()} minerals","b6edff",16);
         string K(int i) => _state.Settings.NameOf(i);
-        Label(0,328,640,Nearby is Station s ? $"[{K(9)}]   {Names[(int)s]}    /    {Actions[(int)s]}" : "Approach a station","ffda92",11);
+        if (Nearby is Station s)
+        {
+            var action = $"[{K(9)}]   {Names[(int)s].ToUpperInvariant()}     /     {Actions[(int)s]}";
+            float w = GameUi.Italic.GetStringSize(action,fontSize:17).X+54;
+            float x = Mathf.Round(480-w/2);
+            GameUi.Slab(this,new(x-12,472,w,29),GameUi.Rust,8);
+            GameUi.Slab(this,new(x,472,w,29),GameUi.Amber,8);
+            DrawString(GameUi.Italic,new(x,493),action,HorizontalAlignment.Center,w,17,GameUi.Ink);
+        }
+        else Label(0,492,960,"Approach a station","ffda92",17);
         var d = _state.Data;
-        string tip = $"{K(0)} / {K(1)}  Ride      {K(10)}  Inventory      {K(11)}  Stats      Esc  Menu";
+        string tip = $"{K(0)} / {K(1)}  Ride      {K(10)}  Inventory      {K(11)}  Stats      {_state.Settings.BackHint}  Menu";
         if (d.CampaignVersion > 0 && d.CompletedMissionCount == 0)
             tip = $"Ride with {K(0)} / {K(1)} to the Bridge. Press [{K(9)}] to plan your first flight.";
         else if (d.CampaignVersion > 0 && d.CompletedMissionCount == 1 && d.Inventory.Exists(g => g.Name == "Nose grab" && !d.TrickKeys.ContainsValue(g.Id)))
             tip = $"Open [{K(10)}] Inventory and equip Nose grab on a second key to alternate attacks.";
-        Label(0,348,640,tip,"b9d1dc",10);
+        Label(0,524,960,tip,"c2d5eb");
     }
 }

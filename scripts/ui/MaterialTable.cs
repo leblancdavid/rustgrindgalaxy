@@ -32,9 +32,13 @@ public static class MaterialTable
                 var cell = grid.GetChild<Label>(i);
                 bool total = i+grid.Columns == count;
                 var band = new Rect2(-6,cell.Position.Y-1,grid.Size.X+12,cell.Size.Y+2);
-                Color fill = i == 0 ? new("273c46") : total ? new("173939") :
-                    i/grid.Columns%2 == 0 ? new("182a33") : new("101e26");
+                Color fill = total ? new("143744") : GameUi.Band(i/grid.Columns,i==0);
                 grid.DrawRect(band,fill);
+                if (receipt)
+                {
+                    var gained = grid.GetChild<Label>(i+4);
+                    grid.DrawRect(new(gained.Position.X-5,band.Position.Y,gained.Size.X+10,band.Size.Y),new Color(green,.09f));
+                }
                 grid.DrawRect(new Rect2(band.Position,new Vector2(2,band.Size.Y)),cell.GetThemeColor("font_color"));
             }
         };
@@ -49,7 +53,8 @@ public static class MaterialTable
             };
             label.AddThemeColorOverride("font_color",color);
             bool title = grid.GetChildCount() < grid.Columns;
-            if (title || !first) label.AddThemeFontOverride("font",GameUi.Display);
+            if (title) label.AddThemeFontOverride("font",GameUi.Italic);
+            else if (!first) label.AddThemeFontOverride("font",GameUi.Display);
             label.AddThemeFontSizeOverride("font_size",title ? 13 : first ? 16 : 14);
             if (icon != null) EquipmentArt.Prefix(label,icon,21);
             grid.AddChild(label);

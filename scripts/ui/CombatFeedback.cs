@@ -402,7 +402,7 @@ public partial class CombatFeedback : Node2D
 
     private void Text(string text, Vector2 pos, int size, Color color)
     {
-        var font = GameUi.Display;
+        var font = GameUi.Italic;
         DrawStringOutline(font, pos.Round(), text, HorizontalAlignment.Left, -1, size, 4, Fade(Ink, color.A));
         DrawString(font, pos.Round(), text, HorizontalAlignment.Left, -1, size, color);
     }
@@ -475,9 +475,9 @@ public partial class CombatFeedback : Node2D
             var caption = _captions[i];
             float alpha = Mathf.Min(1, (caption.Until - _time) * 6);
             float y = top + i * 20;
-            float width = GameUi.Display.GetStringSize(caption.Text,fontSize:13).X + 20;
-            DrawRect(new Rect2(15,y-2,width,18),Fade(Ink,.68f*alpha));
-            DrawRect(new Rect2(16, y, 3, 14), Fade(caption.Color, alpha));
+            float width = GameUi.Italic.GetStringSize(caption.Text,fontSize:13).X + 23;
+            GameUi.Slab(this,new(15,y-2,width,18),Fade(GameUi.Ink,.83f*alpha),4);
+            GameUi.Slab(this,new(14,y-2,7,18),Fade(caption.Color,alpha),4);
             Text(caption.Text, new Vector2(27, y + 12), 13, Fade(caption.Color.Lerp(Colors.White, .25f), alpha));
         }
     }

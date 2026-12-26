@@ -106,7 +106,8 @@ text = "Stats [C]"
 [node name="Log" type="Button" parent="Panel/Margin/Scroll/VBox/Navigation"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Campaign"
+text = "Log"
+tooltip_text = "Campaign progress, medals and transmissions"
 
 [node name="Return" type="Button" parent="Panel/Margin/Scroll/VBox/Navigation"]
 layout_mode = 2
@@ -209,7 +210,6 @@ tooltip_text = "Select the current campaign mission and a matching destination."
 layout_mode = 2
 custom_minimum_size = Vector2(270, 38)
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.44, 1, 0.81, 1)
 disabled = true
 text = "Launch Mission"
 

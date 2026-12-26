@@ -24,14 +24,14 @@ def console_gallery():
     """UiSmoke's full-kit ride and the equipment behind it."""
     shot("ui-swap-parts").save(output / "InventorySwap.jpg", quality=95, subsampling=0)
     shot("ui-sockets").save(output / "TrickSockets.jpg", quality=95, subsampling=0)
-    sheet = Image.new("RGB", (1920, 1628), "#0e1a21")
+    sheet = Image.new("RGB", (1920, 1628), "#0a1121")
     sheet.paste(shot("ui-correction"))
     for i, name in enumerate(["ui-mixed", "ui-overview"]):
         sheet.paste(shot(name).resize((960, 540), Image.Resampling.LANCZOS), (960*i, 1088))
     sheet.save(output / "RiderConsole.jpg", quality=94, subsampling=0)
-    strip = Image.new("RGB", (1168, 192), "#0e1a21")
+    strip = Image.new("RGB", (1264, 192), "#0a1121")
     for i, name in enumerate(["ui-hull", "ui-damaged", "ui-correction"]):
-        strip.paste(shot(name).crop((192, 888, 576, 1080)), (392*i, 0))
+        strip.paste(shot(name).crop((168, 888, 584, 1080)), (424*i, 0))
     strip.save(output / "HullIntegrity.png", optimize=True)
 
 
@@ -42,6 +42,35 @@ def opening_gallery():
         frame = shot(name).crop((0, 0, 1920, 620))
         sheet.paste(frame.resize((636, 205), Image.Resampling.LANCZOS), (644*(i%2), 728+213*(i//2)))
     sheet.save(output / "Opening.jpg", quality=94)
+
+
+def menu_gallery():
+    """Four views of the same selection from MenuSmoke --menu-preview --1080p."""
+    looks = [("original", "Original", "#b1c4cd"), ("overdrive", "A   /   Overdrive  (default)", "#ffcc44"),
+             ("orbit", "B   /   Orbit", "#6cf9ee"), ("ticket", "C   /   Ticket", "#ff744c")]
+    for page, name in [("continue", "MenuCandidates"), ("slots", "MenuSlots"), ("ride", "MenuPause")]:
+        sheet = Image.new("RGB", (1932, 1176), "#121d2b")
+        for i, (look, caption, color) in enumerate(looks):
+            x, y = i%2*972, i//2*588
+            draw = ImageDraw.Draw(sheet)
+            draw.rectangle((x+16, y+14, x+20, y+35), fill=color)
+            draw.text((x+34, y+24), caption, font=font, fill="#eef5fa", anchor="lm")
+            frame = shot(f"look-{page}-{look}").resize((960,540), Image.Resampling.LANCZOS)
+            sheet.paste(frame, (x, y+48))
+        sheet.save(output / f"{name}.jpg", quality=94, subsampling=0)
+
+
+OVERDRIVE_FRAMES = ("menu-controls", "bridge-empty", "ui-sockets", "preview-install",
+                    "ui-correction", "campaign-results")
+
+
+def overdrive_gallery():
+    """Settings, discovery, equipment and the ride from Menu, Campaign and Ui smoke runs."""
+    sheet = Image.new("RGB", (1932, 1644), "#0a1121")
+    for i, name in enumerate(OVERDRIVE_FRAMES):
+        frame = shot(name).resize((960, 540), Image.Resampling.LANCZOS)
+        sheet.paste(frame, (972*(i%2), 552*(i//2)))
+    sheet.save(output / "Overdrive.jpg", quality=95, subsampling=0)
 
 
 def ship_gallery():
@@ -66,7 +95,7 @@ def ship_gallery():
 def destination_gallery():
     sheet = Image.new("RGB", (1028, 648), "#111b2b")
     for i, site in enumerate([0, 3, 1, 2]):
-        sheet.paste(shot(f"destination-{site}").crop((800, 248, 1828, 404)), (0, 164*i))
+        sheet.paste(shot(f"destination-{site}").crop((800, 276, 1828, 432)), (0, 164*i))
     sheet.save(output / "Destinations.jpg", quality=95)
 
 
@@ -445,13 +474,13 @@ def ride_preview():
     """The README's equipped rider, live ride and crew deck."""
     sheet = Image.new("RGB", (1472, 1340), "#111b2b")
     for name, bounds, size, origin in [
-        ("inventory", (604, 118, 1208, 940), (510, 694), (0, 0)),
+        ("inventory", (604, 116, 1208, 942), (510, 694), (0, 0)),
         ("packs", (630, 178, 1765, 657), (950, 401), (522, 0)),
         ("environment-00-1", (0, 245, 1920, 813), (950, 281), (522, 413)),
         ("deck", (0, 86, 1920, 913), (1472, 634), (0, 706)),
     ]:
         sheet.paste(shot(name).crop(bounds).resize(size, Image.Resampling.LANCZOS), origin)
-    sheet.save(output / "RidePreview.jpg", quality=94)
+    sheet.save(output / "RidePreview.jpg", quality=94, subsampling=0)
 
 
 if __name__ == "__main__":
@@ -463,6 +492,10 @@ if __name__ == "__main__":
         console_gallery()
     if (source / "smoke-prologue-signal.png").exists():
         opening_gallery()
+    if (source / "smoke-look-ride-overdrive.png").exists():
+        menu_gallery()
+    if all((source / f"smoke-{name}.png").exists() for name in OVERDRIVE_FRAMES):
+        overdrive_gallery()
     if (source / "smoke-ship-upgraded.png").exists():
         ship_gallery()
     if (source / "smoke-destination-3.png").exists():

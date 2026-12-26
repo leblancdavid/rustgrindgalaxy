@@ -16,19 +16,22 @@ public partial class Hud : CanvasLayer
     private Label _guide;
     private GameSettings _controls;
     private bool _landed;
-    private readonly Label _objective = new() { HorizontalAlignment = HorizontalAlignment.Right, MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly Label _objective = new() { Name = "Objective", HorizontalAlignment = HorizontalAlignment.Right, MouseFilter = Control.MouseFilterEnum.Ignore };
     private int _segments;
     private Color _regionTint;
     private string _route = "";
 
     private static StyleBoxFlat Readout(Color edge)
     {
-        var panel = GameUi.Box("08141cf5","425661",8);
+        var panel = GameUi.Box("0a1121f5","425661",8);
+        panel.Skew = new(.16f,0);
+        panel.SetCornerRadiusAll(0);
+        panel.ContentMarginLeft = panel.ContentMarginRight = 13;
         panel.ShadowColor = new("02061166");
         panel.ShadowSize = 3;
         panel.ShadowOffset = new(0,2);
         panel.BorderColor = edge;
-        panel.BorderWidthLeft = 3;
+        panel.BorderWidthLeft = 4;
         panel.BorderWidthTop = panel.BorderWidthRight = panel.BorderWidthBottom = 0;
         return panel;
     }
@@ -36,14 +39,9 @@ public partial class Hud : CanvasLayer
     private void DrawProgress()
     {
         if (_segments == 0) return;
-        _objective.DrawString(GameUi.Display,new(11,17),_route,HorizontalAlignment.Left,-1,13,_regionTint.Lightened(.32f));
-        float start = 20+GameUi.Display.GetStringSize(_route,fontSize:13).X;
-        float step = (_objective.Size.X-start-10)/_segments;
-        for (int i=0;i<_segments;i++)
-        {
-            var tint = i == _lastSegment ? Colors.White : i < _lastSegment ? _regionTint : new Color("35465c");
-            _objective.DrawRect(new Rect2(start+step*i,10,Mathf.Max(1,step-1.5f),5),tint);
-        }
+        _objective.DrawString(GameUi.Italic,new(16,17),_route,HorizontalAlignment.Left,-1,13,_regionTint.Lightened(.32f));
+        float start = 25+GameUi.Italic.GetStringSize(_route,fontSize:13).X;
+        GameUi.Meter(_objective,new(start,9,_objective.Size.X-start-10,6),_segments,_lastSegment,GameUi.Cyan,true);
     }
 
     private void Cargo(World world)
@@ -52,7 +50,7 @@ public partial class Hud : CanvasLayer
         void Count(string icon, string text, Color color)
         {
             var cell = new Label { Text = text, MouseFilter = Control.MouseFilterEnum.Ignore };
-            cell.AddThemeFontOverride("font",GameUi.Display);
+            cell.AddThemeFontOverride("font",GameUi.Italic);
             cell.AddThemeFontSizeOverride("font_size",14);
             cell.AddThemeColorOverride("font_color",color);
             var box = Readout(color);
@@ -73,11 +71,16 @@ public partial class Hud : CanvasLayer
     {
         _bar = GetNode<ModuleBar>("ModuleBar");
         _notice = GetNode<Label>("Notice");
-        _notice.AddThemeFontOverride("font",GameUi.Display);
-        _notice.AddThemeFontSizeOverride("font_size",16);
+        var state = GetNode<GameState>("/root/GameState");
+        _controls = state.Settings;
+        _notice.AddThemeFontOverride("font",GameUi.Italic);
+        _notice.AddThemeFontSizeOverride("font_size",17);
+        _notice.AddThemeColorOverride("font_color",GameUi.Cream);
+        _notice.AddThemeStyleboxOverride("normal",Readout(GameUi.Rust));
         AddChild(_cargo);
+        _cargo.Visible = state.ActiveMission?.Practice != true;
         _cargo.Position = new(14,12);
-        _cargo.AddThemeConstantOverride("separation",4);
+        _cargo.AddThemeConstantOverride("separation",6);
         AddChild(_objective);
         _objective.SetAnchorsPreset(Control.LayoutPreset.TopRight);
         _objective.OffsetLeft = -346;
@@ -99,9 +102,8 @@ public partial class Hud : CanvasLayer
         _effects.AddThemeColorOverride("font_outline_color",new Color("091224"));
     }
 
-    public void StartTutorial(GameSettings controls)
+    public void StartTutorial()
     {
-        _controls = controls;
         _guide = new Label
         {
             Name = "RideGuide", HorizontalAlignment = HorizontalAlignment.Center,
@@ -111,13 +113,29 @@ public partial class Hud : CanvasLayer
         _guide.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
         _guide.OffsetLeft = -322;
         _guide.OffsetRight = 322;
-        _guide.OffsetTop = -170;
-        _guide.OffsetBottom = -138;
+        _guide.OffsetTop = -135;
+        _guide.OffsetBottom = -101;
         _guide.AddThemeFontOverride("font",GameUi.Body);
         _guide.AddThemeFontSizeOverride("font_size", 15);
-        _guide.AddThemeColorOverride("font_color", new Color("a5f5ff"));
-        _guide.AddThemeStyleboxOverride("normal", GameUi.Box("091224ee","36798c",6));
+        _guide.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _guide.GrowVertical = Control.GrowDirection.Begin;
+        _guide.AddThemeColorOverride("font_color", GameUi.Paper);
+        var panel = Readout(GameUi.Amber);
+        panel.ContentMarginTop = panel.ContentMarginBottom = 6;
+        panel.ContentMarginLeft = panel.ContentMarginRight = 43;
+        _guide.AddThemeStyleboxOverride("normal",panel);
+        _guide.Draw += () => GameUi.Stripes(_guide,new(_guide.Size.X-39,_guide.Size.Y/2+6),3,GameUi.Cyan);
+        _guide.VisibilityChanged += PlaceNotice;
+        _guide.Resized += PlaceNotice;
+        PlaceNotice();
         GetParent<World>().Player.LandedTricks += _ => _landed = true;
+    }
+
+    private void PlaceNotice()
+    {
+        float bottom = _guide is { Visible: true } ? _guide.OffsetTop-5 : -101;
+        _notice.OffsetTop = bottom-40;
+        _notice.OffsetBottom = bottom;
     }
 
     private string Lesson(World world, PlayerController player)
@@ -149,7 +167,14 @@ public partial class Hud : CanvasLayer
 
     public void Notify(string text, float duration = 2f)
     {
-        _notice.Text = text;
+        if (_notice.Text != text)
+        {
+            float width = Mathf.Min(800,GameUi.Italic.GetStringSize(text,fontSize:17).X+50);
+            _notice.OffsetLeft = -width/2;
+            _notice.OffsetRight = width/2;
+            _notice.Text = text;
+            PlaceNotice();
+        }
         _notice.Visible = true;
         _remaining = duration;
     }
@@ -189,7 +214,7 @@ public partial class Hud : CanvasLayer
                 _objective.OffsetLeft = arena ? -318 : -346;
                 _lastRaw = raw;
                 _lastScrap = world.ScrapCollected;
-                Cargo(world);
+                if (_cargo.Visible) Cargo(world);
                 _route = world.RouteText();
                 _objective.QueueRedraw();
             }
@@ -221,9 +246,9 @@ public partial class Hud : CanvasLayer
             }
         }
         if (world?.TimedOut == true)
-            Notify("Time expired   •   Space for results");
+            Notify($"Time expired   •   {_controls.AcceptHint} for results");
         else if (world != null && world.IsMissionComplete())
-            Notify("Extracted   •   Space for results");
+            Notify($"Extracted   •   {_controls.AcceptHint} for results");
         else if (player.IsDead)
             Notify("Destroyed   •   Respawning…");
         else if (world != null && !_gateAnnounced && world.CanExtract())

@@ -7,7 +7,8 @@ using Work = GameState.Work;
 public partial class TrickWorkshop : ScrollContainer
 {
     private readonly VBoxContainer _rows = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-    private readonly Label _header = GameUi.Heading("",17);
+    private readonly Label _header = GameUi.Title("Augments");
+    private readonly Label _module = GameUi.Heading("",16);
     private readonly RichTextLabel _stock = new() { BbcodeEnabled = true, FitContent = true, ScrollActive = false };
     private readonly Control _wheel = new() { Name = "MineralWheel", CustomMinimumSize = new(0,124) };
     private SubmoduleItem _wheelPart;
@@ -24,7 +25,6 @@ public partial class TrickWorkshop : ScrollContainer
     private string _id;
     public string HostId => _id;
     internal TrickTrigger SelectedTrigger => _slot;
-    private bool _confirm;
     private GameData Data => _state.Data;
     private GearItem Gear => _state.FindGear(_id);
 
@@ -57,14 +57,19 @@ public partial class TrickWorkshop : ScrollContainer
             foreach (var op in ops)
             {
                 var button = Add(row, op.ToString(), () => Run(op));
+                if (op is Work.Install or Work.Unlock or Work.Inject) GameUi.Primary(button);
+                if (op == Work.Salvage) GameUi.Danger(button);
                 button.Name = op.ToString();
                 _buttons.Add(op, button);
             }
         }
         var top = Row(_rows);
-        _header.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         top.AddChild(_header);
-        var back = Add(top, station ? "Deck [Esc]" : "Inventory [Esc]", close);
+        _module.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _module.HorizontalAlignment = HorizontalAlignment.Center;
+        top.AddChild(_module);
+        var back = Add(top,"",close);
+        GameUi.BackHint(back,state.Settings,station ? "Deck" : "Inventory");
         back.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
         back.Name = "Back";
         var columns = Row(_rows);
@@ -102,11 +107,12 @@ public partial class TrickWorkshop : ScrollContainer
         sockets.AddChild(picker);
         sockets.AddChild(GameUi.Heading("TRIGGERS",14));
         body.AddChild(_stock);
-        Actions(_rows, Work.Unlock);
         var pages = Row(body);
         _manage = Add(pages,"Socket",() => Page(false));
         _tune = Add(pages,"Tuning",() => Page(true));
         _manage.ToggleMode = _tune.ToggleMode = true;
+        GameUi.Tab(_manage);
+        GameUi.Tab(_tune);
         body.AddChild(_sockets);
         body.AddChild(_tools);
         foreach (var slot in Enum.GetValues<TrickTrigger>())
@@ -124,6 +130,7 @@ public partial class TrickWorkshop : ScrollContainer
         _sockets.AddChild(_loose);
         _loose.ItemSelected += _ => Refresh();
         _sockets.AddChild(_details);
+        Actions(_sockets, Work.Unlock);
         Actions(_sockets,Work.Inject, Work.Extract, Work.Install, Work.Salvage);
         _sockets.AddChild(_guidance);
         _tools.AddChild(new Label { Text = "1 tuner per step   /   Choose an output and duration." });
@@ -172,21 +179,28 @@ public partial class TrickWorkshop : ScrollContainer
 
     private void Run(Work op)
     {
-        if (op == Work.Salvage && !_confirm)
+        if (op == Work.Salvage)
         {
-            _confirm = true;
-            _status.Text = "Destroy this submodule and all its upgrades for 1 scrap? Press Confirm to destroy.";
-            _buttons[op].Text = "Confirm";
+            var id = _id;
+            var slot = _slot;
+            if (!Gear.Trick.Slots.TryGetValue(slot,out var part)) return;
+            GameUi.Confirm(GetParent<Control>(),"Salvage part",
+                $"Destroy {part.Active.Name} for 1 scrap?\nAll upgrades on this part will be lost.\nExtract it instead to keep it in inventory.",
+                "Salvage",() =>
+            {
+                Refresh(_state.Modify(op,id,slot,confirmed:true));
+                _tabs[slot].GrabFocus();
+            });
             return;
         }
         var looseId = Data.Loose.ElementAtOrDefault(_loose.Selected)?.InstanceId;
-        var result = _state.Modify(op, _id, _slot, looseId, _confirm);
+        var result = _state.Modify(op, _id, _slot, looseId);
         Refresh(result);
+        if (!_buttons[op].Visible || _buttons[op].Disabled) _tabs[_slot].GrabFocus();
     }
 
     private void Refresh(string message = "")
     {
-        _confirm = false;
         var trick = Gear.Trick;
         var type = Gear.Type;
         var sub = trick.Slots.GetValueOrDefault(_slot);
@@ -195,7 +209,7 @@ public partial class TrickWorkshop : ScrollContainer
         var stats = new RiderStats();
         stats.Resolve(loadout);
         var speed = stats["trick_speed"];
-        _header.Text = $"AUGMENTS   /   {trick.Technique(type).Name}   Lv {trick.Level}    Output {trick.Rating(type):0}   ·   {trick.Duration(type, speed):0.00}s";
+        _module.Text = $"{trick.Technique(type).Name}   Lv {trick.Level}    /    Output {trick.Rating(type):0}   ·   {trick.Duration(type, speed):0.00}s";
         _stock.Text = $"{EquipmentArt.Inline("Extractor",22)} Extractors  {Data.Extractors}      " +
             $"{EquipmentArt.Inline("Installer",22)} Installers  {Data.Installers}      " +
             $"{EquipmentArt.Inline("Tuner",22)} Tuners  {Data.Tuners}      Tune {trick.Tune:+0;-0;0}";
@@ -299,5 +313,6 @@ public partial class TrickWorkshop : ScrollContainer
                 $"{(direction < 0 ? "Faster" : "Stronger")} → Output {trick.Rating(type, n):0} · {trick.Duration(type, speed, n):0.00}s",
                 Data.Tuners > 0 && Math.Abs(n) <= 2);
         }
+        _status.Visible = _status.Text.Length > 0;
     }
 }

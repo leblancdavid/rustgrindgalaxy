@@ -115,7 +115,7 @@ internal partial class OpeningSequence : Control
         var canvas = Transform2D.Identity.Scaled(Size/new Vector2(960,540));
         DrawSetTransformMatrix(canvas);
         float t = _state.Settings.ReducedMotion ? 3 : _age;
-        Color ice = new("80f4f1"), amber = new("ffbc69"), night = new("090f1d");
+        Color ice = GameUi.Cyan, amber = GameUi.Amber, night = GameUi.Ink;
         DrawRect(new Rect2(0,0,960,540),night);
         var tint = _shot == 1 ? new Color("ff7962") : Colors.White;
         DrawTextureRect(_sky,new(-12-t,0,1000,334),false,new Color(tint,.79f));
@@ -187,15 +187,11 @@ internal partial class OpeningSequence : Control
         DrawLine(new(0,264),new(960,264),amber,4);
         DrawLine(new(0,287),new(960,287),new Color("445972"),5);
         DrawRect(new Rect2(0,310,960,230),night);
-        void Text(string s,int x,int y,Color c) => DrawString(ThemeDB.FallbackFont,new(x,y),s,HorizontalAlignment.Left,-1,15,c);
-        Text("REN   /   RUST BELT",86,342,amber);
+        void Text(string s,int x,int y,Color c) => DrawString(GameUi.Italic,new(x,y),s,HorizontalAlignment.Left,-1,15,c);
+        GameUi.Stripes(this,new(86,342),3,GameUi.Rust);
+        Text("REN   /   RUST BELT",120,342,amber);
         Text($"0{_shot+1}   /   04",808,342,amber);
-        Text(GameSettings.UsingPad ? "A   Next       Start   Skip" : "Enter   Next       Esc   Skip",86,501,ice);
-        for (int i=0;i<4;i++)
-        {
-            float x = 86+i*199;
-            DrawRect(new Rect2(x,464,191,2),new Color("34475a"));
-            DrawRect(new Rect2(x,464,191*Mathf.Clamp(_shot-i+_age/8,0,1),2),ice);
-        }
+        Text($"[{_state.Settings.AcceptHint}]   Next       [{_state.Settings.BackHint}]   Skip",86,501,ice);
+        GameUi.Meter(this,new(86,462,788,5),4,_shot+_age/8,ice);
     }
 }

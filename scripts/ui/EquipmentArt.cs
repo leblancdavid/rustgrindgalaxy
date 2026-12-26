@@ -1,4 +1,5 @@
 using Godot;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -31,18 +32,33 @@ internal static class EquipmentArt
         label.Draw += () => Symbol(label,name,new(size*.5f,label.Size.Y*.5f),size);
     }
 
-    // A single mineral can tint the whole glyph. Mixed modules show each socket independently.
+    // Read Start → During → Complete regardless of install order. Repeats share one band.
+    private static int IconColors(ModuleInstance item, Span<Color> colors)
+    {
+        int count = 0;
+        if (item.Trick is { } trick)
+        {
+            for (int i=0;i<3;i++)
+            {
+                if (!trick.Slots.TryGetValue((TrickTrigger)i,out var part)) continue;
+                var tint = Mineral(part.Mineral);
+                if (!colors[..count].Contains(tint)) colors[count++] = tint;
+            }
+        }
+        else
+        {
+            // Non-socketed equipment, including Ollies, uses its resolved mineral category.
+            for (int i=0;i<item.CategoryMinerals.Count;i++) colors[count++] = Mineral(item.CategoryMinerals[i]);
+        }
+        if (count == 0) colors[count++] = GameUi.Paper;
+        return count;
+    }
+
+    // Text and outlines stay neutral for mixed modules.
     public static Color Accent(ModuleInstance item)
     {
-        if (item.Trick == null)
-            return item.CategoryMinerals.Count == 1 ? Mineral(item.CategoryMinerals[0]) : GameUi.Paper;
-        MineralType? only = null;
-        foreach (var part in item.Trick.Slots.Values)
-        {
-            if (only.HasValue && part.Mineral != only) return GameUi.Paper;
-            only = part.Mineral;
-        }
-        return only.HasValue ? Mineral(only.Value) : GameUi.Paper;
+        Span<Color> colors = stackalloc Color[Minerals.Length];
+        return IconColors(item,colors) == 1 ? colors[0] : GameUi.Paper;
     }
 
     public static string Grade(ModuleRarity quality) => $"{quality}  ({(int)quality+1}/6)";
@@ -119,49 +135,53 @@ internal static class EquipmentArt
         var name => name
     };
 
-    public static void Sockets(Control canvas, TrickModule host, Vector2 center, float spacing = 12, int highlights = 0)
-    {
-        if (host == null) return;
-        for (int i = 0; i < 3; i++)
-        {
-            var gem = host.Slots.GetValueOrDefault((TrickTrigger)i);
-            var p = center + new Vector2((i - 1) * spacing, 0);
-            canvas.DrawRect(new Rect2(p-new Vector2(5,4),10,8), GameUi.Ink);
-            if (gem == null)
-            {
-                canvas.DrawRect(new Rect2(p-new Vector2(3.5f,2.5f),7,5),new Color("657681"),false,1);
-                continue;
-            }
-            var color = Mineral(gem.Mineral);
-            canvas.DrawRect(new Rect2(p-new Vector2(4,3),8,6),color);
-            canvas.DrawRect(new Rect2(p-new Vector2(4,3),8,1),color.Lightened(.6f));
-            canvas.DrawRect(new Rect2(p+new Vector2(-4,1),8,2),color.Darkened(.35f));
-            if ((highlights & (1 << i)) != 0)
-                canvas.DrawRect(new Rect2(p-new Vector2(5,5),10,10),GameUi.Amber,false,1);
-        }
-    }
-
     public static void Glyph(Control canvas, Vector2 center, ModuleInstance module, float scale, bool lit = false)
     {
         var type = module.ModuleType;
-        var c = Accent(module);
-        if (lit) c = c.Lightened(.18f);
+        var icon = Icon(type.ToString());
+        var size = icon.GetSize();
+        Span<Color> colors = stackalloc Color[Minerals.Length];
+        int count = IconColors(module,colors);
         canvas.DrawSetTransform(center, 0, Vector2.One * scale);
-        canvas.DrawTextureRect(Icon(type.ToString()),new Rect2(-14,-14,28,28),false,c);
-        // Keep the silhouette stable; only the board angle and motion lines vary.
-        void Line(float x, float y, float x2, float y2, float width = 2) =>
-            canvas.DrawLine(new(x, y), new(x2, y2), c, width, true);
+        for (int i=0;i<count;i++)
+        {
+            // Sample adjoining slices of the original artwork, including its shading and alpha.
+            float left = 28f*i/count-14, right = 28f*(i+1)/count-14;
+            var source = new Rect2(size.X*i/count,0,size.X/count,size.Y);
+            var tint = lit ? colors[i].Lightened(.18f) : colors[i];
+            canvas.DrawTextureRectRegion(icon,new(left,-14,right-left,28),source,tint,clipUV:false);
+            TechniqueLines(canvas,type,module.Trick?.Variant ?? 0,tint,left,right);
+        }
+        canvas.DrawSetTransform(Vector2.Zero, 0, Vector2.One);
+    }
+
+    private static void TechniqueLines(Control canvas, ModuleType type, int variant, Color tint, float left, float right)
+    {
+        // Clip the board and motion marks to the same band as the underlying symbol.
+        void Line(float x, float y, float x2, float y2, float width = 2)
+        {
+            if (Mathf.IsZeroApprox(x2-x))
+            {
+                float a = Mathf.Max(left,x-width/2), b = Mathf.Min(right,x+width/2);
+                if (b > a) canvas.DrawLine(new((a+b)/2,y),new((a+b)/2,y2),tint,b-a,true);
+                return;
+            }
+            float start = Mathf.Max(x,left), end = Mathf.Min(x2,right);
+            if (end <= start) return;
+            float slope = (y2-y)/(x2-x);
+            canvas.DrawLine(new(start,y+(start-x)*slope),new(end,y+(end-x)*slope),tint,width,true);
+        }
         switch (type)
         {
             case ModuleType.Grind:
-                var rail = TrickModule.Technique(type,module.Trick?.Variant ?? 0).Grind;
+                var rail = TrickModule.Technique(type,variant).Grind;
                 float slope = Mathf.Clamp(rail.Pitch*20,-5,5);
                 float span = 7+5*Mathf.Abs(Mathf.Cos(rail.Yaw));
                 Line(-span,7+slope,span,7-slope,3);
                 if (rail.Roll>0) Line(-span,11+slope,span,11-slope);
                 break;
             case ModuleType.Flip:
-                var flip = TrickModule.Technique(type,module.Trick?.Variant ?? 0);
+                var flip = TrickModule.Technique(type,variant);
                 float angle = flip.Z!=0 ? Mathf.Pi*.5f : flip.X==0 ? 0 : -.58f*Mathf.Sign(flip.X);
                 var axis = Vector2.FromAngle(angle)*6;
                 for (int i=1;i<Mathf.Abs(flip.X)/2;i++)
@@ -170,7 +190,7 @@ internal static class EquipmentArt
                 if (flip.Y!=0) Line(-6,flip.Y*2,6,-flip.Y*2);
                 break;
             case ModuleType.Grab:
-                var grab = TrickModule.Technique(type,module.Trick?.Variant ?? 0);
+                var grab = TrickModule.Technique(type,variant);
                 float tilt = Mathf.Clamp(grab.Tilt*.13f,-4,4);
                 Line(-10,10+tilt,10,10-tilt);
                 void Mark(float x)
@@ -182,7 +202,6 @@ internal static class EquipmentArt
                 if (grab.Grip.OtherX is float x) Mark(x);
                 break;
         }
-        canvas.DrawSetTransform(Vector2.Zero, 0, Vector2.One);
     }
 
     public static void Crystal(Control canvas, Vector2 center, MineralType mineral) =>

@@ -11,7 +11,11 @@ func run():
 	await scene_changed
 	await frames()
 	var retry = current_scene.find_child("Return", true, false)
-	assert(retry.text.begins_with("Retry save"))
+	assert(retry.has_focus() and retry.text.begins_with("Retry save"))
+	assert(root.get_visible_rect().encloses(retry.get_global_rect()))
+	assert(current_scene.find_child("TotalsLabel",true,false).text.contains(state.SaveError))
+	await frames(16)
+	await capture("save-retry")
 	retry.pressed.emit()
 	await scene_changed
 	await frames()

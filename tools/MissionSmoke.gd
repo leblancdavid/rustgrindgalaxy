@@ -14,10 +14,11 @@ func _initialize():
 
 func start_smoke():
 	# Saved display preferences can override Godot's command-line resolution.
-	if "--1080p" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":
+	var args = OS.get_cmdline_user_args()
+	if ("--1080p" in args or "--540p" in args) and DisplayServer.get_name() != "headless":
 		root.mode = Window.MODE_WINDOWED
 		await frames()
-		root.size = Vector2i(1920,1080)
+		root.size = Vector2i(1920,1080) if "--1080p" in args else Vector2i(960,540)
 		await frames()
 	await run()
 

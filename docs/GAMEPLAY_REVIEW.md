@@ -2,21 +2,29 @@
 
 See the [feature roadmap](FEATURE_ROADMAP.md) for integration priorities, design decisions and gaps between the plans and the playable build.
 
-Run the [3D project](../README.md) in Godot 4.6 .NET. Start a new game, ride to **Bridge**, press **E**, send a free **Basic Probe**, select a discovery and choose **Launch Mission**. Repeating a discovery rolls a new route.
+Run the [3D project](../README.md) in Godot 4.6 .NET. Start a new game, ride to the **Bridge**, press **E**, send a free **Basic probe** and choose **Launch campaign mission**. Repeating a discovery rolls a new route.
 
 ## Menus and saves
+
+**[Overdrive](art/Overdrive.jpg)** is the default across the menus, ship stations, equipment, mission HUD and results. An amber bar follows focus on the main menus. Inside a station, amber marks the active tab and primary action, and an outline tracks keyboard or controller focus. A warning triangle marks an occupied slot in **New game** or an action that ends the current ride. Destructive confirmations start on **Cancel**.
 
 New campaigns start with [four animated shots](ENVIRONMENT_INVENTORY.md#title-and-opening-shots). Enter, A or a left click advances; Esc or Start skips to the ship. Each shot advances automatically after eight seconds. The closing signal is visible with sound off. Continue and Load go directly to the ship. Read the transcript and unlocked messages in **Bridge → Log**. The active riding clock counts time in settled missions, including failures and side jobs. It excludes menus, the ship, Practice and races. Older saves begin counting from their first ride after the update.
 
 **Continue** opens the most recently saved readable campaign. **New game** and **Load game** show three slots with sector, clears and timestamp. Files are `user://savegame.json`, `user://savegame-2.json` and `user://savegame-3.json`. Replacing a campaign creates a timestamped `.bak` beside that slot. Unreadable files are protected. Save on the ship; leaving a mission forfeits unbanked cargo. There is no mid-ride resume.
 
-Settings are shared across slots in `user://settings.cfg`. Assigning an occupied key swaps the bindings. Graphics and audio include window mode and size, VSync, frame limit, MSAA, 3D render scale and volume. Choose **Apply** to save. Controls below use defaults.
+Settings are shared across slots in `user://settings.cfg`. Under **Controls** or **Controller**, select an action and press the new key or button. Assigning an occupied control swaps the bindings. Press Esc or Start to cancel capture. **Graphics and audio** includes window mode and size, VSync, frame limit, MSAA, 3D render scale and volume. Choose **Apply** to save. Controls below use defaults.
 
-**Controller** swaps assigned buttons. Use the left stick or D-pad to ride, A to jump, LB to grind, X/Y/RB/D-pad up for tricks and L3 for Ultimate. D-pad down operates stations, View opens inventory, R3 opens stats and Start pauses. Button prompts follow the active device.
+**Controller:** Use the left stick or D-pad to ride, A to jump, LB to grind, X/Y/RB/D-pad up for tricks and L3 for Ultimate. D-pad down operates stations, View opens inventory, R3 opens stats and Start pauses. Button prompts follow the active device and saved bindings. You can switch devices while reading a comparison without losing your place.
 
 **Sound and accessibility** controls four audio buses, damage numbers, rail highlights, controller vibration and tutorial hints. **Steady camera and reduce motion** fixes the camera lead, holds the opening shots still, softens landing compression and removes the board wake, steering jets, long projectile trails, drifting smoke, hit recoil animation and loose impact particles. Shield panels light up in place. Shockwaves appear at their full radius and fade in place. Board rotations, grips, balance corrections, actual knockback and attack warnings remain readable. **Reduce impact flashes** dims casts, shield pulses, sparks and glowing smoke. It suppresses the glow in damaged armor, the extra light from grinds and combat, and the corresponding wet-deck reflections. Both options steady lightning, rail glints and board lighting.
 
 Slot previews and loading share campaign and equipment validation. Failed ship transactions, including probe launches, equip changes and purchases, roll back. If settlement cannot save, the results screen retains the earned rewards in memory. Resolve the storage issue and choose **Retry save and return** before closing the game.
+
+### Menu design previews (debug only)
+
+Press **F6** on a simple menu to cycle **Overdrive → Orbit → Ticket → Original → Overdrive**. The selection stays on the same action. Detailed settings, stations and the HUD always use Overdrive. Restarting restores Overdrive. The buttons still perform real actions; use `godot --path . -- --mission-smoke --campaign` for disposable saves and settings.
+
+[Compare the title screens](art/MenuCandidates.jpg) · [Choosing a slot](art/MenuSlots.jpg) · [Pausing a mission](art/MenuPause.jpg)
 
 ## First flight
 
@@ -36,7 +44,7 @@ Follow the Bridge prompts to launch Extraction. The guide above the trick bar us
 | C | Open character stats at the terminal or pause to inspect the current rider. I switches to inventory; C or Esc closes the sheet. |
 | Q | Trigger the equipped Ultimate when the gold bar is full. |
 | E | Use a nearby [ship station](CAMPAIGN_LOOP.md#current-build). |
-| Esc | Pause or resume. The pause menu includes settings and an explicit Abandon mission action during a ride. |
+| Esc | Pause or resume. During a ride, **Return to ship**, **Return to title** and **Exit game** show **Fail mission**. Confirming forfeits unbanked cargo. |
 | Enter after a clear or timeout | Open results, then confirm again to return to the ship. |
 
 Gold pads launch; green pads boost. A fall returns you to the last activated beacon or the start, with health and cargo unchanged. Destruction restores full health there and removes half the carried scrap and half the total carried minerals, rounding each loss down. Minerals already found still count toward quotas. Timeout or abandonment forfeits unbanked cargo.
@@ -53,7 +61,7 @@ Gold pads launch; green pads boost. A fall returns you to the last activated bea
 
 **Free jumps:** [Watch the board and nearby enemies at half speed](art/MovementPlayback.webp). Coast off a lip, then try a charged jump in each direction. The nose lifts at takeoff, the board drifts away from the boots near the top and Ren catches it on the way down. Steering loads one edge. The extra movement switches off for grabs, flips, grinds, recovery and Reduced Motion. Landing tolerance stays the same.
 
-**Route and cargo:** The top right shows the objective and current segment (white). Completed segments use the biome color. The top left shows scrap and carried minerals. Above three mineral types or during a boss fight, the HUD switches to the mineral total. Open **Inventory → Materials** for the breakdown.
+**Route and cargo:** The top right shows the objective, the current segment in amber and the segments behind it in cyan. The biome name uses its region color. The top left shows scrap and carried minerals during missions. Above three mineral types or during a boss fight, the HUD switches to the mineral total. Open **Inventory → Materials** for the breakdown. Practice and races hide the cargo counters.
 
 Cast names appear below the active timers. “No target” means an aimed attack found no valid enemy. A segmented cyan shield around Ren shows protection, including brief immunity after a hit. Gold sparks show Static Discharge is armed.
 
@@ -65,11 +73,11 @@ The seventh slot holds the equipped Ultimate. A clean landing earns 15% for one 
 
 ## Trick combat and loot
 
-**Character stats:** Overview shows equipment output and duration after tuning and trick speed, plus the unconditional damage bonus for each mineral and element. Grab times exclude the hold. Hover over a numbered bolt for the quality name or the socket lights for the installed parts.
+**Character stats:** Overview shows equipment output and duration after tuning and trick speed, plus the unconditional damage bonus for each mineral and element. Grab times exclude the hold. **Sockets** counts installed parts: **2/3** means one slot is free. Hover over the count for the parts and their triggers, or the numbered bolt for the quality name.
 
 Offense, Defense, Movement and Utility show all 72 possible passives with equipped sources first. Each total includes rank upgrades, Ultimate scaling and the stat limit. The rows below show the contributing tricks, sockets and parts. **pp** means percentage points: +3 pp takes a 10% chance to 13%. Defense compares contact and projectile reductions on the ground, in the air and on rails. Properties lists original module rolls and, mid-mission, current channels, timers, stored gains and cooldowns. Select a tab with Enter or controller A and scroll with Up/Down or the D-pad.
 
-Open **Inventory (I) → Materials** to compare carried cargo with ship storage and check [material uses](CAMPAIGN_LOOP.md#materials-and-spending). Press **Esc** to return to gear. After extraction, compare each material's carried count, reward and drill output against the gain and new storage balance.
+Open **Inventory (I) → Materials** to compare carried cargo with ship storage and check [material uses](CAMPAIGN_LOOP.md#materials-and-spending). Press **Esc** to return to gear. After extraction, the **Gained** column combines carried cargo, mission rewards and drill output. **Stored** shows the new balance. The meter above counts objectives cleared in the current sector. Use Up/Down or the D-pad to scroll extra rewards.
 
 **New campaign:** Complete Kickflip to fire Ice Lance. Enter a grind to gain Hardlight Shield. Extract once for Nose Grab with Chain Lightning. Overclock unlocks in sector three.
 
@@ -106,12 +114,12 @@ Collect magnetic scrap from defeated machines. Extract to bank [campaign gear, l
 - **Changes** compares rider power, output, timing and effective bonuses before and after the swap. Mint marks a gain, including less damage taken. Red marks a loss. Duration changes appear in cyan.
 - **Parts** groups the outgoing and incoming contributions by stat. Each heading shows equipped totals before and after the swap, with caps applied to both totals and the net change on the right. In the [full-kit example](art/InventorySwap.jpg), losing Flamethrower (−10%) and adding Blast Furnace (+14%) takes explosion radius from 30% to 34%. Press **Replace** with **Parts** open to keep the breakdown on screen. The heading changes from **Preview** to **Equipped**.
 - **Details** keeps all three trick sockets in view: **Start**, **During** and **Complete**. Select a socket to read its effect, quality and rank. Press Down to read the whole trick’s bonuses and scroll longer lists. An [empty socket](art/TrickSockets.jpg) shows a plus sign and **Empty**. Select it to see when it triggers. With Augments unlocked, use **Choose part…** aboard ship to preview an installation.
-- **[Combo synergies](COMBO_SYNERGIES.md)** appear as a gold diamond on occasional drops. Search spares for `synergy`. Gold borders show potential matches in inventory and current matches during a ride. The percentage above the sockets shows the largest boost; **Next** still previews repeat power. In Practice, compare the same trick alone and after its setup. Look for the before/after readout with the names of contributing rolls.
+- **[Combo synergies](COMBO_SYNERGIES.md)** appear as a gold diamond on occasional drops. Search spares for `synergy`. In **Details**, gold rings mark sockets that can gain a bonus. On the ride bar, the gold percentage beside the trick icon shows the largest boost. Hover for each socket's bonus and source. **Next** previews repeat power. In Practice, compare the same trick alone and after its setup.
 
 Drag an equipped flip or grab to another numbered slot to bind it to both keys. **Shared** means another key keeps that module active. Its bonuses count once. The module returns to the grid when you replace its last binding.
 
 - **Silhouette:** An upward arrow is a jump, sparks over a rail mean grind, a circular arrow means flip, a hand means grab and a bolt in a ring means Ultimate.
-- **Minerals:** Three socket lights read **Start → During → Complete**. A hollow light is empty. A single mineral tints the trick icon. Mixed tricks keep a neutral icon. Each filled socket's mineral and effect are named in the inspector. Cyan marks triggers; mint numbers show passive bonuses.
+- **Minerals:** One mineral fills the icon. Two split it into equal vertical halves, three into thirds. Read left to right in **Start → During → Complete** order, skipping empty sockets and repeated minerals. For example, Lumen / Solar / Solar gives one ivory half and one yellow half. A trick with no parts has a white icon. **Details** names the mineral and effect in each socket. Mint numbers show passive bonuses.
 - **Quality:** Read the number on the amber hex bolt: **1** Common, **2** Uncommon, **3** Rare, **4** Epic, **5** Legendary, **6** Unique. **Lv** shows the trick level. A star marks a favorite.
 
 The HUD shows up to three live effects or cooldowns; see **Stats → Properties** for the complete list.
@@ -124,7 +132,7 @@ Search spares by name, type, rarity, active or mineral. The grid displays 20 res
 
 **Try any trick:** Open **Inventory → Practice** aboard ship, then press **I → [Trick library](art/PracticeLibrary.jpg)**. Pick **Flips**, **Grabs** or **Grinds**. Each has three pages of eight techniques. Search by name or sort by name or base time. Select a sample and use **Equip** or **Replace**, then close inventory. Tap its number for a flip, hold it for a grab, or catch a rail with Shift for a grind. Library samples have empty sockets. Choose **My gear** to compare a trick with your own equipped effects. Compact slots abbreviate some names; the inspector shows the full name.
 
-**Inventory → Race** starts a local two-player time trial on a fixed four-segment course. Press Enter or A for a three-second countdown. Cross the green gate within 120 seconds; jumping over it counts. After P1 finishes, pass the controls and confirm the handoff. P2 races a cyan ghost of P1. The fastest time wins; equal times tie. Esc or Start leaves the match. Both turns use the ship’s equipped kit, with no equipment changes, rewards or penalties.
+**Inventory → Race** starts a local two-player time trial on a fixed four-segment course. Press Enter or A for a three-second countdown. Cross the green gate within 120 seconds; jumping over it counts. After P1 finishes, pass the controls and confirm the handoff. P2 races a cyan ghost of P1. The clock shows P1’s finish time beside P2’s elapsed time. The fastest time wins; equal times tie. Esc or Start leaves the match. Both turns use the ship’s equipped kit, with no equipment changes, rewards or penalties.
 
 ![Riders together, P1 ahead and P1 flipping above the course](art/GhostRace.jpg)
 
@@ -134,7 +142,7 @@ Health bars follow wounded enemies for 2.4 seconds. Damage numbers combine rapid
 
 When a Sentinel or guardian engages, its name and HP appear at the top center. Guardians enter phase II at half health. The Crown enters phase III below one third. Marks on the bar show these thresholds. Cargo switches to a total mineral count during the fight. Pause to review the detailed objective and HP. When the Scrap Keeper marks a rectangle, jump above it or ride outside before the white line fills. The strike widens in phase II.
 
-**Augment** opens the selected socket at the Augments station. You can also press Enter or controller A while the socket has focus. After one clear, unlock modifications, refining and crafting. Extract a part to keep its upgrades or salvage it for scrap. Drag a loose crystal onto an equipped trick to preview an empty trigger, or select the trigger and part at Augments. Only **Install** spends an installer. Returning to inventory shows the updated socket. Craft tools at the Foundry. See [Trick modules](TRICK_SUBMODULES.md#playing-and-balancing-the-first-build) for timing, scaling and caps.
+**Augment** opens the selected socket at the Augments station. You can also press Enter or controller A while the socket has focus. After one clear, unlock modifications, refining and crafting. **Extract** keeps the part and its upgrades. **Salvage** asks for confirmation before destroying the part for one scrap. Drag a loose crystal onto an equipped trick to preview an empty trigger, or select the trigger and part at Augments. Only **Install** spends an installer. Returning to inventory shows the updated socket. Craft tools at the Foundry. See [Trick modules](TRICK_SUBMODULES.md#playing-and-balancing-the-first-build) for timing, scaling and caps.
 
 Check **Next** at Augments for the item's next tier and level. The wheel lights the required plasma types. Read **stored / cost** and look for shortages in red. Focus, Triad, Pentad and Convergence each have ten levels. [Chromatic](COMBO_SYNERGIES.md#five-submodule-upgrade-tiers) has no gameplay cap. Record how many successful missions it takes to reach Focus 10 from empty storage; the initial target is 5–8.
 
@@ -149,7 +157,7 @@ Enemy markers: green for acid, blue for chill, purple for increased incoming dam
 
 ## Mission selection
 
-Choose a scenario beside **Launch Mission**. The [destination preview](ENVIRONMENT_INVENTORY.md#crew-deck-equipment) identifies a planet, abandoned ship or station and shows your visit and clear counts. The terminal lists the biome order, objective and extra scrap for a successful extraction. The HUD shows the current biome, segment count and objective. Every scenario ends at the gate on the right.
+Open **Discovery** to compare tiers and Extraction payouts before sending a free probe. Under **Missions**, select a site and **Mission type**. The launch button identifies campaign and side missions. The [destination preview](ENVIRONMENT_INVENTORY.md#crew-deck-equipment) identifies a planet, abandoned ship or station and shows your visit and clear counts. The terminal lists the biome order, objective and extra scrap for a successful extraction. The HUD shows the current biome, segment count and objective. Every scenario ends at the gate on the right.
 
 | Scenario | Gate condition |
 | --- | --- |
@@ -339,6 +347,10 @@ These timings cover one machine. Simultaneous Ultimates and tricks, lower-end ha
 
 `GhostSmoke --campaign` rides both turns, checks the overlap fade and a recorded flip, checks the winner after delaying P2 and compares the save before and after. For the gallery, run `GhostSmoke.gd` in a 16:9 window at `--fixed-fps 60` with `-- --mission-smoke --campaign`, then `python -B -c "from tools.CharacterGallery import ghost_gallery; ghost_gallery()"`. `MenuSmoke` advances and skips the prologue. `CampaignSmoke` checks the contract milestones and prestige archive, and `SectorSmoke` checks the final message on the results screen.
 
+`MenuSmoke.gd -- --mission-smoke --menu-preview` cycles all four designs, checks focus and button bounds, and exercises mouse, keyboard and simulated D-pad input. Windowed comparisons use 960×540. Add `--1080p` and run `python -B -c "from tools.CharacterGallery import menu_gallery; menu_gallery()"` to refresh the [menu previews](#menu-design-previews-debug-only).
+
+To refresh the [Overdrive gallery](art/Overdrive.jpg), run `MenuSmoke.gd`, `CampaignSmoke.gd` and `UiSmoke.gd` sequentially with `--windowed --fixed-fps 60` and `-- --mission-smoke --1080p`. Append `--menu-preview` for Menu and `--campaign` for Campaign. Use `--540p` in place of `--1080p` to check the smallest window. Then run `python -B -c "from tools.CharacterGallery import overdrive_gallery; overdrive_gallery()"`. The inventory and rail images use the full-kit test save.
+
 `SectorSmoke --campaign` checks protected sales, preset reload, controller input, all nine Practice library pages, temporary bindings, save isolation, all 21 first-sector contracts, the Keeper's marked strike, travel and the five later guardian arenas. Windowed runs check scenery against both gantries and the full swing of the entrance hoist on each route. The test supplies quota items and defeats enemies by script. Human playtesting is still needed for route difficulty, attack readability, controller comfort and music mix.
 
 `RidingSmoke` checks buffered jump expiry and launch, landing compression and rebound, dust, a moving perfect landing, camera lead, charged releases inside and outside the edge window, and a descending rail catch. Run windowed to check that the two wake ribbons stay connected through takeoff and save `smoke-perfect.png` and `smoke-edge-jump.png`. In ride logs, `PerfectLandings` is a subset of `CleanLandings`.
@@ -359,7 +371,7 @@ godot --headless --fixed-fps 60 --script res://tools/CampaignSmoke.gd -- --missi
 | --- | --- | --- |
 | `CampaignSmoke.gd`, `EventSmoke.gd`, `SaveSmoke.gd`, `TutorialSmoke.gd` | `--mission-smoke --campaign` | Opening, progression, prestige, events, write failures and onboarding |
 | `MenuSmoke.gd` | `--mission-smoke --keep-menu`, then `--mission-smoke --verify-menu` | Saves and settings across restarts |
-| `UiSmoke.gd` | `--mission-smoke` | Full-kit inventory, swap previews and applied results, shared bindings, caps, empty and filled sockets, installation, mixed minerals, stat tabs, simulated controller input, hull warnings and rail correction. Windowed runs use 960×540 by default. Add `--1080p` or `--4k` to check the same layouts at higher resolution. |
+| `UiSmoke.gd` | `--mission-smoke` | Full-kit inventory, swap previews and applied results, shared bindings, caps, socket counts, installation, stat tabs, simulated controller input, hull warnings and rail correction. Windowed runs check the rendered mineral stripes, including repeated minerals and an empty middle socket. Default 960×540; add `--1080p` or `--4k` for higher resolutions. |
 | `ShipSmoke.gd`, `MobSmoke.gd` | `--mission-smoke` | Ship stations, a midair flip with effects and lighting, Reduced Motion, expedition indicators and both upgrade meters. Windowed ship runs supply the [crew deck gallery](ENVIRONMENT_INVENTORY.md#crew-deck-equipment). Allow 10,000 frames for MobSmoke. It checks all 86 species at the end of each attack, before recovery movement can obscure the distance traveled. It also checks shell materials, optics, pack spacing, HP and collision sizes. Windowed runs save `smoke-packs.png`. |
 | `TechniqueSmoke.gd` | `--mission-smoke` | All 72 forms, compact names, arm movement, grip contact, free-hand and two-handed casting, steering jets, balance and rail clearance on flat, uphill and downhill lines. Use `--1080p` in a window for the pose galleries. |
 | `LightingSmoke.gd` | `--mission-smoke` | Checks rail light alignment, ricochets, pickup lights, raider foot placement, shared paint, temporary damage and accessibility settings. Add `--1080p` in a window to check shadows from Ren, a crate and a raider, spark filaments on hits and grinds, bloom, Flamethrower, impact lighting and cooled paint. Add `--motion` for the [half-speed close-ups](ENVIRONMENT_INVENTORY.md#mission-lighting). |

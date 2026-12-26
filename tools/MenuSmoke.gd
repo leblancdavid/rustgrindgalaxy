@@ -1,5 +1,59 @@
 extends "res://tools/MissionSmoke.gd"
 
+const LOOKS := ["overdrive","orbit","ticket","original"]
+var look_index := 0
+
+func pad(index):
+	for down in [true,false]:
+		var event = InputEventJoypadButton.new()
+		event.button_index = index
+		event.pressed = down
+		Input.parse_input_event(event)
+		await frames(2)
+
+func switch_look():
+	await tap(KEY_F6)
+	look_index = (look_index+1)%LOOKS.size()
+	await frames()
+
+func check_settings():
+	var widgets = current_scene.find_children("*","Control",true,false)
+	for widget in widgets:
+		if not widget.is_visible_in_tree(): continue
+		if widget is BaseButton or widget is HSlider:
+			assert(root.get_visible_rect().encloses(widget.get_global_rect()),str(widget,widget.get_global_rect()))
+		if widget.name == "Binding":
+			assert(widget.get_parent().get_global_rect().encloses(widget.get_global_rect()))
+			assert(widget.position.x > widget.get_parent().get_minimum_size().x)
+
+func compare(page):
+	if not "--menu-preview" in OS.get_cmdline_user_args(): return
+	if DisplayServer.get_name() != "headless":
+		# Applying display settings during the test can restore fullscreen.
+		root.mode = Window.MODE_WINDOWED
+		await frames()
+		root.size = Vector2i(1920,1080) if "--1080p" in OS.get_cmdline_user_args() else Vector2i(960,540)
+		await frames()
+	var focused = root.gui_get_focus_owner()
+	assert(focused is Button)
+	if page in ["replace","abandon"]: assert(focused.text == "Cancel")
+	for i in LOOKS.size():
+		await switch_look()
+		var look = LOOKS[look_index]
+		assert(root.gui_get_focus_owner() == focused)
+		for button in focused.get_parent().get_children():
+			if button is Button:
+				assert(button.get_node("ActionArt").is_visible_in_tree() == (look != "original"))
+				assert(root.get_visible_rect().encloses(button.get_global_rect()), str(page, look, button.text, button.get_global_rect()))
+		if page == "ride" and look != "original":
+			await pad(JOY_BUTTON_DPAD_DOWN)
+			assert(root.gui_get_focus_owner().text == "Settings")
+			await pad(JOY_BUTTON_DPAD_UP)
+			assert(root.gui_get_focus_owner() == focused)
+		await capture("look-" + page + "-" + look)
+	# Navigate to the next page with a different look active each time.
+	await switch_look()
+
 func press(prefix):
 	var menu = current_scene.get_node_or_null("PauseMenu") if paused else current_scene
 	for button in menu.find_children("*","Button",true,false):
@@ -7,7 +61,16 @@ func press(prefix):
 			assert(not button.disabled)
 			var rect = button.get_global_rect()
 			assert(root.get_visible_rect().encloses(rect), str(prefix, rect))
-			button.pressed.emit()
+			if button.has_node("ActionArt"):
+				for down in [true,false]:
+					var click = InputEventMouseButton.new()
+					click.position = rect.get_center()
+					click.button_index = MOUSE_BUTTON_LEFT
+					click.pressed = down
+					root.push_input(click,true)
+					await frames(2)
+			else:
+				button.pressed.emit()
 			await frames()
 			return
 	assert(false, "Missing button: " + prefix)
@@ -41,35 +104,46 @@ func run():
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 	await scene_changed
 	await frames()
+	var first = root.gui_get_focus_owner()
+	assert(first.text == "New game" and first.get_node("ActionArt").is_visible_in_tree())
+	assert(is_equal_approx(first.get_global_rect().position.x,55))
 	await capture("menu-title")
+	await compare("title")
 	await tap(KEY_DOWN)
 	await tap(KEY_DOWN)
 	await tap(KEY_ENTER)
+	await compare("settings")
 	await press("Controls")
+	check_settings()
 	await capture("menu-controls")
 	await press("Use station")
+	var binding = current_scene.find_children("*","Button",true,false).filter(func(b): return b.text == "Use station")[0].get_node("Binding")
+	assert(binding.text == "…")
+	await tap(KEY_ESCAPE)
+	assert(binding.text == "E")
+	await press("Use station")
 	await tap(KEY_F)
+	assert(binding.text == "F")
 	await press("Apply")
 	await press("Back")
 	await press("Controller")
 	await press("Trick 1")
-	var button = InputEventJoypadButton.new()
-	button.button_index = JOY_BUTTON_Y
-	button.pressed = true
-	Input.parse_input_event(button)
-	await frames()
-	button = button.duplicate()
-	button.pressed = false
-	Input.parse_input_event(button)
-	await frames()
+	await pad(JOY_BUTTON_Y)
+	check_settings()
+	assert(current_scene.find_children("*","Button",true,false).any(func(b): return b.text == "Back [Start]"))
+	await capture("menu-controller")
 	await press("Apply")
 	await press("Back")
 	await press("Sound and accessibility")
+	await tap(KEY_LEFT)
+	assert(current_scene.find_children("*","Button",true,false).any(func(b): return b.text == "Back [Esc]"))
 	current_scene.find_children("*","HSlider",true,false)[0].value = 0
+	check_settings()
 	await capture("comfort")
 	await press("Apply")
 	await press("Back")
 	await press("Graphics")
+	check_settings()
 	current_scene.find_children("*","OptionButton",true,false)[5].select(2)
 	await capture("menu-display")
 	await press("Apply")
@@ -98,15 +172,20 @@ func run():
 	await tap(KEY_ESCAPE)
 	assert(paused)
 	await capture("menu-pause")
+	await compare("ship")
 	await press("Save game")
 	await press("Save and return")
 	await press("Save and continue")
 	assert(not paused)
+	await compare("continue")
 	await press("New game")
+	await compare("slots")
 	await press("Slot 2")
+	await compare("replace")
 	await press("Cancel")
 	await press("Back")
 	await press("Load game")
+	await compare("load")
 	await press("Slot 2")
 	assert(root.get_node("GameState").Slot == 2)
 	await tap(KEY_F)
@@ -116,12 +195,14 @@ func run():
 	await frames()
 	await tap(KEY_ESCAPE)
 	assert(paused)
-	await press("Abandon mission")
+	await compare("ride")
+	await press("Return to ship")
+	await compare("abandon")
 	await press("Cancel")
 	await press("Resume")
 	assert(not paused)
 	await tap(KEY_ESCAPE)
-	await press("Save and return")
+	await press("Return to title")
 	await press("Abandon mission and")
 	assert(current_scene.name == "GameMenu" and not paused)
 	assert(JSON.parse_string(FileAccess.get_file_as_string(path)).FailedMissionCount == 1)

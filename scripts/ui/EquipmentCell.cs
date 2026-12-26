@@ -26,9 +26,23 @@ internal partial class EquipmentCell : Button
     public override Variant _GetDragData(Vector2 position)
     {
         if (!Editable || SlotIndex >= 0 && Item?.ModuleType is not (ModuleType.Flip or ModuleType.Grab)) return default;
-        var preview = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
-        preview.AddChild(new Label { Text = Part == null ? EquipmentArt.Name(Item) : $"{Part.Active.Name}   /   Preview",
-            Modulate = Part == null ? EquipmentArt.Accent(Item) : EquipmentArt.Mineral(Part.Mineral) });
+        var preview = new Control { MouseFilter = MouseFilterEnum.Ignore };
+        var tag = new Label { Name = "DragLabel", MouseFilter = MouseFilterEnum.Ignore,
+            Text = Part == null ? EquipmentArt.Name(Item) : $"{Part.Active.Name}   /   Preview" };
+        tag.AddThemeStyleboxOverride("normal",GetThemeStylebox("panel","TooltipPanel"));
+        tag.AddThemeColorOverride("font_color",Part == null ? EquipmentArt.Accent(Item) : EquipmentArt.Mineral(Part.Mineral));
+        preview.AddChild(tag);
+        // Leave a whole equipped cell clear. Near the bag's left edge, put the name on the right.
+        void PlaceTag()
+        {
+            if (!preview.IsInsideTree()) return;
+            var cursor = preview.GlobalPosition;
+            float left = tag.Size.X + 68;
+            float y = Mathf.Clamp(cursor.Y-tag.Size.Y/2,4,preview.GetViewportRect().Size.Y-tag.Size.Y-4);
+            tag.Position = new(cursor.X >= left+4 ? -left : 18,Mathf.Round(y)-cursor.Y);
+        }
+        preview.ItemRectChanged += PlaceTag;
+        tag.Resized += PlaceTag;
         SetDragPreview(preview);
         return this;
     }

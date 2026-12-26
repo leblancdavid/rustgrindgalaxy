@@ -25,10 +25,11 @@ public partial class TrickFixtures : Node
         state.Data.Inventory.Add(new GearItem("ui-ult",ModuleType.Ultimate,ModuleRarity.Rare,
             "Supernova",[]) { Trick = ultimate });
         var flip = new TrickModule { Level = 3, Variant = 1 };
-        flip.Slots[TrickTrigger.OnStart] = new("ui-blast",ModuleRarity.Common,"blast_furnace",
-            [new PassiveRoll("explosion_radius",14)]);
+        // Install backwards with an empty During socket. The icon still reads Cinder then Solar.
         flip.Slots[TrickTrigger.OnComplete] = new("ui-chain",ModuleRarity.Common,"chain_lightning",
             [new PassiveRoll("critical_chance",4)]);
+        flip.Slots[TrickTrigger.OnStart] = new("ui-blast",ModuleRarity.Common,"blast_furnace",
+            [new PassiveRoll("explosion_radius",14)]);
         state.Data.Inventory.Add(new GearItem("ui-flip",ModuleType.Flip,ModuleRarity.Uncommon,
             "Double flip",[]) { Trick = flip });
     }

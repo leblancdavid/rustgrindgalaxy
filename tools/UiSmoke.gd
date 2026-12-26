@@ -11,6 +11,21 @@ func pad(button):
 func comparison_text(panel):
 	return " ".join(panel.find_children("*","Label",true,false).map(func(node): return node.text.strip_edges()))
 
+# Probe both sides of each band, allowing for transparent areas and antialiased edges.
+func check_icon(image: Image, cell: Control, bands: Array):
+	var scale := image.get_width() / 960.0
+	var center := cell.get_global_rect().get_center() * scale
+	for i in bands.size():
+		for fraction in [0.25,0.75]:
+			var x = floori(center.x + ((i+fraction)/bands.size()-0.5)*32*scale)
+			var found := false
+			for y in range(int(center.y-15*scale),int(center.y+15*scale)):
+				var diff = image.get_pixel(x,y) - Color(bands[i])
+				if maxf(absf(diff.r),maxf(absf(diff.g),absf(diff.b))) < 0.08:
+					found = true
+					break
+			assert(found,"%s: missing %s at x=%d" % [cell.name,bands[i],x])
+
 func check_sockets(inventory, names):
 	var strip = inventory.find_child("TrickSockets",true,false)
 	var inspector = inventory.find_child("InspectorPanel",true,false).get_global_rect()
@@ -40,6 +55,7 @@ func compare_spare():
 	var equip = inventory.find_child("Equip",true,false)
 	var original = inventory.find_child("Slot2",true,false).get_meta("id")
 	assert(spare.get_meta("id") == "ui-flip")
+	assert(spare.accessibility_description.contains("During   Empty"))
 	spare.grab_focus()
 	await frames()
 	assert(compare.is_visible_in_tree())
@@ -91,6 +107,15 @@ func compare_spare():
 	assert(compare.visible and comparison_text(compare) == preview.replace("Preview","Equipped"))
 	assert(parts.is_visible_in_tree() and comparison_text(parts) == breakdown.replace("Preview","Equipped"))
 	await capture("ui-swapped")
+	if DisplayServer.get_name() != "headless":
+		check_icon(Image.load_from_file("user://smoke-ui-swapped.png"),inventory.find_child("Slot2",true,false),["ff8965","ffda4c"])
+	var hint = inventory.find_child("GearHint",true,false)
+	var selected = root.gui_get_focus_owner()
+	await pad(JOY_BUTTON_X)
+	assert(selected.has_focus() and parts.is_visible_in_tree())
+	assert(hint.text.ends_with("[X]") and comparison_text(parts).contains("Equipped  [X]"))
+	await tap(KEY_F)
+	assert(selected.has_focus() and hint.text.ends_with("[1]"))
 	var old = inventory.find_child("SpareItems",true,false).get_children().filter(func(b): return b.get_meta("id","") == original)
 	old[0].grab_focus()
 	await frames()
@@ -173,6 +198,17 @@ func compare_spare():
 	assert(saved.Installers == 1 and saved.Loose.size() == 1)
 	install.pressed.emit()
 	await frames()
+	var installed = FileAccess.get_file_as_string(SAVE)
+	var salvage = bench.find_child("Salvage",true,false)
+	assert(salvage.is_visible_in_tree() and not salvage.disabled)
+	salvage.pressed.emit()
+	await frames()
+	var confirm = inventory.find_children("*","ConfirmationDialog",true,false)[0]
+	assert(confirm.get_cancel_button().has_focus())
+	await capture("ui-salvage")
+	confirm.get_cancel_button().pressed.emit()
+	await frames()
+	assert(FileAccess.get_file_as_string(SAVE) == installed)
 	await tap(KEY_ESCAPE)
 	assert(sockets.get_node("During").has_focus())
 	assert(sockets.get_node("During/PartName").text != "Empty")
@@ -202,8 +238,13 @@ func run():
 	assert(materials.get_global_rect().end.y <= 53)
 	await capture("ui-kit")
 	if windowed:
-		assert(Image.load_from_file("user://smoke-ui-kit.png").get_size() == expected)
+		var kit = Image.load_from_file("user://smoke-ui-kit.png")
+		assert(kit.get_size() == expected)
 		assert(root.get_visible_rect().size == Vector2(960,540))
+		check_icon(kit,inventory.find_child("Slot0",true,false),["ff8965","ffda4c"]) # Ollie properties
+		check_icon(kit,inventory.find_child("Slot1",true,false),["fff4ce","ffda4c"]) # Lumen, Solar, Solar
+		check_icon(kit,inventory.find_child("Slot2",true,false),["ff8965"])
+		check_icon(kit,inventory.find_child("Slot4",true,false),["68d8ff","a5ee6d","ffda4c"])
 	var details = inventory.find_child("ItemDetails",true,false)
 	var varial = inventory.find_child("Slot4",true,false)
 	var left = inventory.find_child("InventoryPanel",true,false).get_global_rect()
@@ -242,6 +283,8 @@ func run():
 	var scroll = sheet.get_node("StatScroll")
 	assert(scroll.get_child_count() == 6)
 	assert(not scroll.get_v_scroll_bar().visible)
+	var counts = scroll.get_node("Overview").find_children("*","Label",true,false).filter(func(l): return l.text == "3/3")
+	assert(counts.size() == 6 and counts.all(func(l): return l.tooltip_text.contains("Complete")))
 	var checked = 0
 	for tab in sheet.find_children("*","Button",true,false):
 		var page = scroll.get_node_or_null(NodePath(tab.text))
@@ -269,6 +312,9 @@ func run():
 	assert(controller.get_node("StatScroll/Offense").visible)
 	assert(controller.get_node("StatScroll").scroll_vertical > 0)
 	assert(controller.find_children("*","Button",true,false).any(func(b): return b.text == "Close [R3]"))
+	await tap(KEY_DOWN)
+	assert(controller.get_node("StatScroll").scroll_vertical > 0)
+	assert(controller.find_children("*","Button",true,false).any(func(b): return b.text == "Close [C]"))
 	await tap(KEY_C)
 	await compare_spare()
 	await open_bridge()
@@ -288,6 +334,9 @@ func run():
 	assert(paused.find_child("TrickSockets",true,false).is_visible_in_tree())
 	assert(not paused.find_child("Comparison",true,false).visible)
 	assert(paused.find_child("ItemDetails",true,false).is_visible_in_tree())
+	await tap(KEY_C)
+	await capture("ui-paused-stats")
+	await tap(KEY_ESCAPE)
 	await tap(KEY_I)
 	assert(root.get_visible_rect().encloses(bar.get_global_rect()))
 	assert(bar.get_node("Health").text == "5/5")
