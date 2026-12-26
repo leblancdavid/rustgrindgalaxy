@@ -48,8 +48,17 @@ func run():
 		assert(shell.scale.is_equal_approx(Vector3.ONE * fixtures.BodyScale(i)), mob.name)
 		if fixtures.BodyName(i) == "SiegeWalker":
 			assert(shell.get_node("Left").position.x < 0 and shell.get_node("Right").position.x > 0)
-		await frames(84)
-		assert(fixtures.Resolved(), mob.name)
+		var ready = shell.transform
+		var sensor_ready = sensor.transform
+		await frames(9)
+		assert(shell.transform.is_finite() and not shell.transform.is_equal_approx(ready),mob.name)
+		assert(not sensor.transform.is_equal_approx(sensor_ready),mob.name)
+		# Measure the attack at release or touchdown. A recovering flyer can
+		# already be back at its starting point by the end of the time limit.
+		for tick in 75:
+			if not fixtures.Attacking(): break
+			await physics_frame
+		assert(fixtures.Resolved(), fixtures.AttackReport())
 		mob.queue_free()
 		await frames(2)
 	var interrupt = fixtures.Spawn(0, player, actors)

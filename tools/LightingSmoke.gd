@@ -108,7 +108,7 @@ func record_lighting(camera,player,kit,options,origin):
 			2:
 				player.GodMode = true
 				assert(kit.EquipEffect(player,0)=="flamethrower")
-				await frames(163) # Let the previous marks finish fading.
+				await frames(260) # Let the previous marks finish fading.
 				mark.position = origin+Vector2(221,0)
 				camera.size = 178
 				camera.position = Vector3(origin.x+110,-origin.y+54,0)+camera.basis.z*520
@@ -223,7 +223,7 @@ func run():
 	twin.queue_free()
 	for part in suit+plates:
 		var state = part.get_instance_shader_parameter("impact_state")
-		assert(state.x==1 and state.y>.95 and state.z==1)
+		assert(is_equal_approx(state.x,.62) and is_equal_approx(state.y,.6) and state.z==1)
 		assert(part.material_override.get_shader_parameter("impact_map").get_width()==256)
 		assert(part.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
 	var print_axis = suit[0].get_instance_shader_parameter("impact_u")
@@ -245,8 +245,12 @@ func run():
 	assert(ricochet)
 	assert(suit[0].get_instance_shader_parameter("impact_u")==print_axis)
 	await capture("wear-hot")
-	await frames(42)
-	assert(suit[0].get_instance_shader_parameter("impact_state").y==0)
+	await frames(43)
+	var warm = suit[0].get_instance_shader_parameter("impact_state")
+	assert(warm.y>0 and warm.y<.2)
+	await frames(31)
+	var cooled = suit[0].get_instance_shader_parameter("impact_state")
+	assert(cooled.y==0 and cooled.x>.58)
 	await capture("wear-cold")
 	if rendered:
 		# Compare the cooled texture with the pristine material, keeping
@@ -255,17 +259,17 @@ func run():
 		for part in suit+plates: part.set_instance_shader_parameter("impact_state",Vector3.ZERO)
 		await capture("scorch-off")
 		for part in suit+plates:
-			part.set_instance_shader_parameter("impact_state",Vector3(1,0,1))
+			part.set_instance_shader_parameter("impact_state",cooled)
 		await capture("scorch-on")
 		compare("scorch",Rect2i(screen.x*.05,screen.y*.32,screen.x*.28,screen.y*.3),90)
 		compare("scorch",Rect2i(screen.x*.59,screen.y*.33,screen.x*.23,screen.y*.3),90)
 		paused = false
-	await frames(93)
+	await frames(146)
 	for part in suit+plates:
 		var state = part.get_instance_shader_parameter("impact_state")
-		assert(state.x>0 and state.x<.55)
+		assert(state.x>.08 and state.x<.22 and state.y==0)
 	await capture("wear-fade")
-	await frames(85)
+	await frames(94)
 	assert(marked(body).is_empty() and marked(target).is_empty())
 	await capture("wear-clear")
 	await check_steps(victim,target)

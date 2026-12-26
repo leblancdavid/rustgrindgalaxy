@@ -181,7 +181,7 @@ def lighting_gallery():
 
     sheet = Image.new("RGB", (1536, 904), "#111b2b")
     for i, (stage, text) in enumerate([("hot", "Hot fractures"), ("cold", "Charred paint"),
-                                        ("fade", "Fading"), ("clear", "After 4.2 s")]):
+                                        ("fade", "Fading"), ("clear", "After 5.8 s")]):
         frame = shot("wear-"+stage)
         left = i*384
         label(sheet, left+192, 24, text)
@@ -208,16 +208,18 @@ def combat_gallery():
             sheet.paste(frame.resize((1536, 346), Image.Resampling.LANCZOS), (0, 48+row*352))
         sheet.save(output / "ElementalHits.jpg", quality=95, subsampling=0)
 
-    if (source / "smoke-fuse-end.png").exists():
-        sheet = Image.new("RGB", (1536, 462), "#111b2b")
+    if (source / "smoke-gunner-ready.png").exists():
+        sheet = Image.new("RGB", (1152, 924), "#111b2b")
         for i, (name, caption) in enumerate([
             ("fuse-start", "Fuse armed"), ("fuse-middle", "Closing in"),
-            ("fuse-end", "Final warning"), ("gunner", "Burst warning")
+            ("fuse-end", "Final warning"), ("gunner-idle", "Tracking"),
+            ("gunner", "Charging"), ("gunner-ready", "Burst ready")
         ]):
+            x, y = 384*(i%3), 462*(i//3)
             frame = shot(name).crop((493, 36, 1427, 1044))
-            sheet.paste(frame.resize((378, 408), Image.Resampling.LANCZOS), (384*i+3, 0))
-            label(sheet, 384*i+192, 433, caption)
-        sheet.save(output / "EnemyWarnings.jpg", quality=96)
+            sheet.paste(frame.resize((378, 408), Image.Resampling.LANCZOS), (x+3, y))
+            label(sheet, x+192, y+433, caption)
+        sheet.save(output / "EnemyWarnings.jpg", quality=96, subsampling=0)
     if (source / "smoke-combat-lit.png").exists():
         pairs = [
             (("combat-ambient", "Ambient and fixture lighting"), ("combat-lit", "Explosion lighting enabled")),
@@ -334,6 +336,20 @@ def lighting_playback():
                                               "Flamethrower  /  deck lighting", "Grind sparks"])
 
 
+def flight_playback():
+    """MotionSmoke --motion: free jumps, knockdown, flight and burst warnings."""
+    playback("flight", "MovementPlayback", ["Ollie  /  board travel", "Raider  /  stagger and recovery",
+                                            "Briar Hare  /  pounce", "Pursuit Dart  /  dive"])
+    playback("burst", "BurstPlayback", ["Drone  /  burst warning", "Arc Welder  /  volley",
+                                         "Pollen Weevil  /  strafe", "Drone  /  reduced motion and flash"])
+
+
+def defense_playback():
+    """DefenseSmoke --motion: the same grab with four different start sockets."""
+    playback("defense", "DefensePlayback", ["Hardlight Shield  /  full block", "Mirror Coil  /  reflection",
+                                            "Adaptive Shell  /  12 of 20 blocked", "Kiln Plating  /  60% absorbed"])
+
+
 def playback(prefix, name, titles):
     frames = []
     for take, title in enumerate(titles):
@@ -367,30 +383,7 @@ def ability_gallery():
         sheet.save(output / f"{role}Effects.jpg", quality=94, subsampling=0)
 
 
-if __name__ == "__main__":
-    if (source / "smoke-pose-Grind-23.png").exists():
-        technique_gallery()
-    if (source / "smoke-active-entropy_tag.png").exists():
-        ability_gallery()
-    if all((source / f"smoke-ui-{name}.png").exists() for name in ("sockets", "swap-parts", "correction")):
-        console_gallery()
-    if (source / "smoke-prologue-signal.png").exists():
-        opening_gallery()
-    if (source / "smoke-ship-upgraded.png").exists():
-        ship_gallery()
-    if (source / "smoke-destination-3.png").exists():
-        destination_gallery()
-    if (source / "smoke-ghost-flip.png").exists():
-        ghost_gallery()
-    if (source / "smoke-gate-ready.png").exists():
-        signal_gallery()
-    if (source / "smoke-rail-contact.png").exists():
-        riding_gallery()
-    if all((source / f"smoke-{name}-on.png").exists() for name in ("rail-glow", "flame-light")):
-        lighting_gallery()
-    if (source / "smoke-debris.png").exists():
-        combat_gallery()
-    attack_gallery()
+def mob_gallery():
     roster = shot("mob-gallery")
     bodies = ["Tread", "Sentry", "Cannon", "Rotor", "Beast", "Wing", "Crystal", "Mask",
               "Crab", "Idol", "Beetle", "Bloom", "Moth", "Fungus", "Serpent", "Ray",
@@ -434,6 +427,8 @@ if __name__ == "__main__":
             sheet.paste(frame.crop((cx-140, cy-128, cx+140, cy+128)), (160+i*288, y))
     sheet.save(output / "MobMotion.jpg", quality=95)
 
+
+def guardian_gallery():
     bosses = ["Scrap Keeper", "Glass Fang", "Spore Engine", "Sun Eater", "The Hollow", "Crown of Rust"]
     sheet = Image.new("RGB", (1432, 1272), "#111b2b")
     for i, name in enumerate(bosses):
@@ -445,6 +440,9 @@ if __name__ == "__main__":
         label(sheet, x+358, y+394, name)
     sheet.save(output / "GuardianGallery.jpg", quality=94)
 
+
+def ride_preview():
+    """The README's equipped rider, live ride and crew deck."""
     sheet = Image.new("RGB", (1472, 1340), "#111b2b")
     for name, bounds, size, origin in [
         ("inventory", (604, 118, 1208, 940), (510, 694), (0, 0)),
@@ -454,3 +452,32 @@ if __name__ == "__main__":
     ]:
         sheet.paste(shot(name).crop(bounds).resize(size, Image.Resampling.LANCZOS), origin)
     sheet.save(output / "RidePreview.jpg", quality=94)
+
+
+if __name__ == "__main__":
+    if (source / "smoke-pose-Grind-23.png").exists():
+        technique_gallery()
+    if (source / "smoke-active-entropy_tag.png").exists():
+        ability_gallery()
+    if all((source / f"smoke-ui-{name}.png").exists() for name in ("sockets", "swap-parts", "correction")):
+        console_gallery()
+    if (source / "smoke-prologue-signal.png").exists():
+        opening_gallery()
+    if (source / "smoke-ship-upgraded.png").exists():
+        ship_gallery()
+    if (source / "smoke-destination-3.png").exists():
+        destination_gallery()
+    if (source / "smoke-ghost-flip.png").exists():
+        ghost_gallery()
+    if (source / "smoke-gate-ready.png").exists():
+        signal_gallery()
+    if (source / "smoke-rail-contact.png").exists():
+        riding_gallery()
+    if all((source / f"smoke-{name}-on.png").exists() for name in ("rail-glow", "flame-light")):
+        lighting_gallery()
+    if (source / "smoke-debris.png").exists():
+        combat_gallery()
+    attack_gallery()
+    mob_gallery()
+    guardian_gallery()
+    ride_preview()

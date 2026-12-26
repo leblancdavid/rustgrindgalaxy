@@ -68,7 +68,7 @@ public partial class CombatFeedback
         else if (model is OrdnanceRig gunner)
         {
             int side = axis.X*model.GlobalBasis.X.X>0 ? 1 : 0;
-            port = gunner.Pods[side].ToGlobal(new(0,-2,6));
+            port = gunner.Lenses[side].GlobalPosition;
             if (!_settings.ReducedMotion) gunner.Kick[side] = 1;
         }
         else

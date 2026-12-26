@@ -195,6 +195,33 @@ public partial class TrickFixtures : Node
         return repair is > 4 and < 4.7f && mirror is > .55f and <= .706f && player.Cooldown("heat_screen") == 0;
     }
 
+    // Base campaign power. Only the contact test adds passive defenses.
+    public void EquipGuard(PlayerController player, string id, string held, bool armored)
+    {
+        var kit = TrickModule.CampaignKit();
+        var grab = TrickModule.Starters().First(g => g.Type==ModuleType.Grab);
+        grab.Trick.Slots.Clear();
+        if (id!="") grab.Trick.Slots[TrickTrigger.OnStart] = new("guard",ModuleRarity.Common,id,
+            [new PassiveRoll("balance_correction",6)]);
+        if (held!="") grab.Trick.Slots[TrickTrigger.During] = new("held",ModuleRarity.Common,held,
+            armored ? [new PassiveRoll("contact_damage_taken",-10),new PassiveRoll("knockback_received",-20)]
+                : [new PassiveRoll("balance_correction",6)]);
+        player.ConfigureRider(new PlayerLoadout(player.Loadout.Ollie,
+            kit.Single(g => g.Type==ModuleType.Grind).Build(),
+            kit.Single(g => g.Type==ModuleType.Flip).Build(),grab.Build()),new GameData { CampaignVersion = 1 });
+    }
+
+    public void ShootAt(PlayerController player, EnemyBase shooter, int damage)
+    {
+        var bullet = GD.Load<PackedScene>("res://scenes/projectiles/BulletProjectile.tscn").Instantiate<BulletProjectile>();
+        shooter.GetParent().AddChild(bullet);
+        bullet.Shooter = shooter;
+        bullet.Initialize(shooter.GlobalPosition,shooter.GlobalPosition.DirectionTo(player.GlobalPosition+Vector2.Up*16),
+            285,damage);
+    }
+
+    public float Recoil(CombatFeedback feedback, PlayerController player) => feedback.Reaction(player).Length();
+
     public bool UtilityApplied(Node2D target) => target is ShockHazard { Suppressed: >0 } or EnemyBase { Tagged: >0 };
 
     public string EquipEffect(PlayerController player, int index)

@@ -33,13 +33,16 @@ public partial class CombatFeedback
     }
 
     private readonly record struct Blow(Node2D Victim, Vector2 Point, Vector2 Direction, float Born,
-        float Strength, Impact Material, MineralType? Element, bool Blocked, bool Repeat)
+        float Strength, Impact Material, MineralType? Element, bool Blocked, bool Repeat, bool Braced)
     {
-        // A round removed by Heat Screen is already at its contact point.
-        // Only a body hit needs an offset to its armor or shield.
-        internal Vector2 Contact => Victim==null ? Point : Point-Direction*(Blocked ? 23 : 7);
+        internal bool Guard => Blocked && Victim!=null;
         internal Color FlashColor => Blocked ? Material.Tint : Element==null ? Gold : Tint(Element);
+        internal float Life => Guard ? .38f : !Blocked && Element==MineralType.Cinder ? .65f : .52f;
     }
+    // The shield and its light travel with the rider. Ricochets, armor sparks
+    // and a round vaporized by Heat Screen stay where the collision happened.
+    private Vector2 Contact(Blow hit) => hit.Guard ? RiderPosition-hit.Direction*ShieldRadius
+        : hit.Victim==null ? hit.Point : hit.Point-hit.Direction*7;
     private readonly record struct Chip(Vector2 Position, Vector2 Velocity, float Born, float Life,
         float Spin, float Width, Color Color, bool Ice, bool Spark, bool Bounced);
     private readonly List<Blow> _blows = new();
@@ -53,15 +56,24 @@ public partial class CombatFeedback
         _chips.Add(chip);
     }
 
-    private void OnHullImpact(Vector2 direction, MineralType? element, bool blocked)
+    private void OnHullImpact(PlayerController.HullStrike hit)
     {
-        AddImpact(_player,_player.RiderCenter,direction,element,new(ImpactKind.Metal,blocked ? Ion : Ember),
-            _player.IsDead,false,false,blocked);
+        if (hit.Through<1 || hit.Braced)
+        {
+            var color = hit.Guard.HasValue ? Tint(hit.Guard) : hit.Braced ? Gold : Ion;
+            var incoming = hit.Round is Vector2 at ? -ShieldEntry(Plane(new(at.X,-at.Y,0)),hit.Direction) : hit.Direction;
+            AddImpact(_player,_player.RiderCenter,incoming,null,new(ImpactKind.Metal,color),
+                .94f-.53f*hit.Through,blocked:true);
+        }
+        if (hit.Through<=0) return;
+        _settings.Rumble(hit.Through);
+        AddImpact(_player,_player.RiderCenter,hit.Direction,hit.Element,new(ImpactKind.Metal,Ember),
+            hit.Through*(_player.IsDead ? 1.32f : 1),lethal:_player.IsDead,braced:hit.Braced);
     }
 
     private void OnIntercepted(Vector2 point, Vector2 direction) =>
         AddImpact(null,Plane(new(point.X,-point.Y,0)),direction,MineralType.Cinder,new(ImpactKind.Fire,Ember),
-            lethal:false,critical:false,periodic:false,blocked:true);
+            .48f,blocked:true);
 
     internal void BlastParticles(Vector3 center)
     {
@@ -81,10 +93,9 @@ public partial class CombatFeedback
     // Damage text coalesces rapid hits. Keep a separate, short impulse for each
     // physical strike, including a reflection and its incoming round.
     private void AddImpact(Node2D victim, Vector2 point, Vector2 direction, MineralType? element, Impact material,
-        bool lethal, bool critical, bool periodic, bool blocked = false)
+        float strength, bool lethal = false, bool periodic = false, bool blocked = false, bool braced = false)
     {
         direction = direction == Vector2.Zero ? Vector2.Up : direction.Normalized();
-        float strength = blocked ? .48f : periodic ? .58f : critical || lethal ? 1.32f : 1;
         // Start and During can land together. Keep one plume at this contact
         // and give it the stronger kick, even if the second strike was lethal.
         bool repeat = false;
@@ -97,19 +108,19 @@ public partial class CombatFeedback
             {
                 // Keep each physical impulse, but let the first flash and plume
                 // read through sustained fire without covering the target.
-                repeat = !lethal && !critical;
+                repeat = !lethal && strength<=1;
                 break;
             }
             _blows[i] = previous with { Strength = Mathf.Max(strength,previous.Strength) };
             return;
         }
         if (_blows.Count == 32) _blows.RemoveAt(0);
-        _blows.Add(new(victim,point,direction,_time,strength,material,element,blocked,repeat));
+        _blows.Add(new(victim,point,direction,_time,strength,material,element,blocked,repeat,braced));
         if (!blocked && !lethal && !repeat)
             ArmorStruck?.Invoke(victim,direction,element,strength);
         if (_settings.ReducedMotion) return;
-        int count = periodic || repeat ? 4 : lethal ? 14 : 9;
-        var start = _blows[^1].Contact;
+        int count = periodic || repeat ? 4 : lethal ? 14 : blocked && victim!=null ? 6 : 9;
+        var start = Contact(_blows[^1]);
         if (!blocked) ContactSmoke(start,direction,element,material.Kind,repeat ? .68f : strength);
         else if (victim==null) Smoke(start,Vector2.Up*37-direction*46,Ash,12,.39f,29,true);
         for (int i=0;i<count;i++)
@@ -134,10 +145,13 @@ public partial class CombatFeedback
         Vector2 total = default;
         foreach (var hit in _blows)
         {
-            if (hit.Victim != victim) continue;
+            if (hit.Victim != victim || hit.Blocked || hit.Braced) continue;
             float age = _time-hit.Born;
-            // Damped spring: quick compression, overshoot and a softer return.
-            float push = 1.62f*Mathf.Exp(-12*age)*Mathf.Sin(35*age);
+            // Patrols give way, plant and recover once. A continuing stream
+            // nudges an already braced target instead of restarting the swing.
+            float push = victim is EnemyBase
+                ? Mathf.SmoothStep(0,.045f,age)*(1-Mathf.SmoothStep(.058f,.25f,age))*(hit.Repeat ? .41f : 1)
+                : 1.62f*Mathf.Exp(-12*age)*Mathf.Sin(35*age);
             total += hit.Direction*(push*hit.Strength);
         }
         if (victim is EnemyBase enemy) total *= 1-.67f*enemy.KnockbackResistance;
@@ -147,7 +161,8 @@ public partial class CombatFeedback
     private void AgeImpacts(float dt)
     {
         for (int i=_blows.Count-1;i>=0;i--)
-            if (_time-_blows[i].Born>=.52f) _blows.RemoveAt(i);
+            if (_time-_blows[i].Born>=_blows[i].Life ||
+                _blows[i].Guard && RiderPosition.DistanceSquaredTo(_blows[i].Point)>220*220) _blows.RemoveAt(i);
         if (_settings.ReducedMotion) _chips.Clear();
         if (_chips.Count == 0) return;
         var tiles = _player.GetParentOrNull<World>()?.ActiveLevel.TileGenerator.ActiveTiles;
@@ -180,8 +195,11 @@ public partial class CombatFeedback
     {
         foreach (var hit in _blows)
         {
+            // Safety Net holds the rider upright. Keep the light on the brace
+            // instead of merging it into the brighter hull sparks underneath.
+            if (hit.Braced) continue;
             float energy = (1-Mathf.SmoothStep(.02f,.32f,_time-hit.Born))*hit.Strength*(hit.Repeat ? 3.9f : 6.8f);
-            lights.Offer(Point(hit.Contact),hit.FlashColor,83,energy);
+            lights.Offer(Point(Contact(hit)),hit.FlashColor,hit.Guard ? 61 : 83,energy);
         }
         // A ricochet can reach the ground well after the initial flash.
         // Use one local pool per cluster, with no separate particle timers.
@@ -229,9 +247,15 @@ public partial class CombatFeedback
         foreach (var hit in _blows)
         {
             float age = _time-hit.Born;
-            float t = _settings.ReducedMotion ? .31f : age/.52f;
-            float fade = opacity*(1-Mathf.SmoothStep(.045f,.52f,age));
-            var point = hit.Contact;
+            float t = _settings.ReducedMotion ? .31f : age/hit.Life;
+            float fade = opacity*(1-Mathf.SmoothStep(.045f,hit.Life,age));
+            var point = Contact(hit);
+            if (hit.Guard)
+            {
+                DrawGuard(hit,point,t,fade);
+                continue;
+            }
+            if (hit.Victim==_player) fade *= hit.Strength;
             var tint = Fade(hit.FlashColor,fade);
             if (hit.Blocked)
             {
@@ -262,21 +286,23 @@ public partial class CombatFeedback
                 var current = hit.Victim == _player ? RiderPosition : PlayerController.AimPoint((EnemyBase)hit.Victim);
                 if (current.DistanceSquaredTo(hit.Point)<160*160) attached += current-hit.Point;
             }
-            for (int i=0;i<(hit.Repeat ? 2 : 4);i++)
+            int count = hit.Element==MineralType.Cinder ? (hit.Repeat ? 1 : 3) : (hit.Repeat ? 2 : 4);
+            for (int i=0;i<count;i++)
             {
                 var axis = Vector2.FromAngle(i*2.4f+hit.Born);
                 var p = attached+axis*(10+hit.Strength*5+t*10);
                 switch (hit.Element)
                 {
                     case MineralType.Cinder:
-                        // Ignite against the armor, then lift off into the plume.
-                        p = attached+axis*(9+hit.Strength*3)-hit.Direction*(hit.Repeat ? 6 : 2)+Vector2.Up*(t*t*33);
-                        float sway = Mathf.Sin(15*t+i*2.4f)*8;
-                        var wind = new Vector2(RideWeather.Wind*.06f+sway,-13*t);
-                        var tip = p+wind+Vector2.Up*(19-i*2);
-                        var bend = p+new Vector2(-sway, -7-11*t);
-                        Sweep(p+Vector2.Down*4,bend,tip,8*(1-t),tint,0,0,9,Brush.Fire);
-                        Sweep(p,p.Lerp(bend,.58f),p.Lerp(tip,.61f),2.6f*(1-t),Fade(Hot,fade),0,0,5);
+                        // Narrow tongues peel off the struck side, leaving the
+                        // silhouette clear as the armor gives way underneath.
+                        p = attached+axis*(6+hit.Strength*2)-hit.Direction*4+Vector2.Up*(t*(12+t*19));
+                        float sway = Mathf.Sin(17*t+i*2.4f)*5;
+                        var wind = new Vector2(RideWeather.Wind*.06f+sway,-9*t);
+                        var tip = p+wind+Vector2.Up*(13-i*2);
+                        var bend = p+new Vector2(-sway,-5-7*t);
+                        Sweep(p+Vector2.Down*2,bend,tip,5*(1-t),Fade(tint,fade*.69f),0,0,9,Brush.Fire);
+                        Sweep(p,p.Lerp(bend,.58f),p.Lerp(tip,.61f),1.45f*(1-t),Fade(Hot,fade*.57f),0,0,5);
                         var coal = tip+Vector2.Up*17*t+Vector2.Right*sway*.52f;
                         Spike(coal,coal+new Vector2(-sway*.34f,6),1.1f,Fade(Gold,fade));
                         Mote(coal,1,Fade(Hot,fade));

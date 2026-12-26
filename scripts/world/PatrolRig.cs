@@ -5,14 +5,30 @@ using Godot;
 internal struct GroundStride
 {
     private float? _lastX;
-    private float _pace;
+    private float _pace, _fallSpeed, _landAge, _impact;
     internal float Phase { get; private set; }
+    internal float Air { get; private set; }
+    internal float Rise { get; private set; }
+    internal float Land { get; private set; }
 
-    internal float Advance(float x,float facing,float size,float rate,float speed,float dt)
+    internal float Advance(EnemyBase actor,float facing,float size,float rate,float speed,float dt)
     {
+        float x = actor.GlobalPosition.X;
         float travel = (x-(_lastX ?? x))*facing/size;
         _lastX = x;
         if (Mathf.Abs(travel)>12) travel = 0; // Repositioned between samples.
+        bool airborne = actor.CanProcess() && !actor.IsOnFloor();
+        if (!airborne && _fallSpeed>50)
+        {
+            _impact = Mathf.Clamp((_fallSpeed-50)/215,0,1);
+            _landAge = 0;
+        }
+        _fallSpeed = airborne ? actor.Velocity.Y : 0;
+        _landAge += dt;
+        Land = _impact*Mathf.Sin(_landAge*23)*Mathf.Exp(-_landAge*11)*1.8f;
+        Air = Mathf.Lerp(Air,airborne ? 1 : 0,1-Mathf.Exp(-25*dt));
+        Rise = Mathf.Lerp(Rise,Mathf.Clamp(-_fallSpeed/220,-1,1),1-Mathf.Exp(-18*dt));
+        if (airborne || actor.CanProcess() && actor.CurrentState==EnemyState.Stagger) travel = 0;
         Phase = Mathf.PosMod(Phase+travel*rate,Mathf.Tau);
         // Smooth before clamping: a fast renderer can sample the same
         // physics position several times between consecutive steps.
@@ -25,45 +41,62 @@ internal struct GroundStride
 internal partial class PatrolRig : Node3D
 {
     internal readonly Node3D Left = new(), Right = new();
-    internal Node3D Arm;
+    internal Node3D Arm, Head;
     internal float Kick;
-    private float _phase, _follow;
+    private float _phase, _follow, _look;
     private GroundStride _stride;
 
-    internal void Pose(EnemyBase enemy, float delta, bool reduced)
+    internal void Pose(EnemyBase enemy, Vector2 target, float time, float delta, bool reduced, Vector2 push, float fall)
     {
+        float clock = enemy.MotionPhase+time;
         if (enemy is RaiderEnemy raider)
         {
-            float pace = _stride.Advance(enemy.GlobalPosition.X,raider.LookDirection,1,.25f,42,delta);
+            float pace = _stride.Advance(enemy,raider.LookDirection,1,.25f,42,delta);
             _phase = _stride.Phase;
-            float walk = reduced ? 0 : pace*(1-raider.Strike);
+            float hit = push.X*raider.LookDirection;
+            float down = Mathf.Abs(fall);
+            float air = reduced ? 0 : _stride.Air;
+            float land = reduced ? 0 : _stride.Land;
+            float walk = reduced ? 0 : pace*(1-raider.Strike)*(1-air)*(1-down);
             float step = Mathf.Sin(_phase)*walk;
+            float idle = reduced ? 0 : (1-walk)*(1-down)*Mathf.Sin(clock*3.4f+.4f*Mathf.Sin(clock*1.7f));
+            float wind = raider.Windup;
             // Lift only the returning foot. Drop the hip as the leg swings
             // out so the planted boot stays on the deck.
             void Leg(Node3D leg,float side)
             {
-                float angle = -side*(.19f+.49f*step);
+                float angle = -side*(.19f+.49f*step+.23f*wind+.32f*land+.36f*push.Length())
+                    -.32f*hit+air*(.48f*side-.54f*_stride.Rise)+down*(.53f*side-.21f);
                 float swing = Mathf.Max(0,-side*Mathf.Cos(_phase));
                 float y = 12*Mathf.Cos(angle)-Mathf.Sin(angle)+Mathf.Abs(4.5f*Mathf.Sin(angle))+2.5f*swing*swing*walk;
-                leg.Position = new(-side*3,y,side*3);
+                leg.Position = new(-side*3,y+air*(2+side*_stride.Rise),side*3);
                 leg.Rotation = Vector3.Back*angle;
             }
             Leg(Left,-1);
             Leg(Right,1);
             _follow = Mathf.Lerp(_follow,raider.Strike,1-Mathf.Exp(-16*delta));
             float lag = reduced ? 0 : _follow-raider.Strike;
-            Arm.Position = new(-6+10*raider.Strike+lag*3,19-2*raider.Strike+.62f*walk*Mathf.Cos(_phase*2),10);
-            Arm.Rotation = Vector3.Back*(.24f-.34f*step+1.22f*raider.Strike+.51f*lag);
+            float swingArc = raider.Uppercut ? 1.64f : 1.22f;
+            float aim = Mathf.Atan2(-target.Y+enemy.GlobalPosition.Y-23,Mathf.Max(30,Mathf.Abs(target.X-enemy.GlobalPosition.X)));
+            _look = Mathf.Lerp(_look,Mathf.Clamp(aim,-.52f,.61f),1-Mathf.Exp(-9*delta));
+            Head.Rotation = new(0,.11f*idle,.55f*_look+.057f*idle-.24f*hit+.13f*wind+.18f*land-.25f*down);
+            Head.Position = new(0,23+.36f*idle-.9f*land-.6f*wind,0);
+            Arm.Position = new(-6+10*raider.Strike+lag*3-1.9f*wind,
+                19-2*raider.Strike+.62f*walk*Mathf.Cos(_phase*2)+.58f*idle-land,10);
+            Arm.Rotation = Vector3.Back*(.24f-.34f*step+swingArc*raider.Strike+.51f*lag-.5f*wind
+                +.12f*idle+.68f*air-.59f*hit+.49f*land+down*(1.14f-.52f*fall*raider.LookDirection));
         }
-        else if (!reduced)
+        else
         {
-            _phase = Mathf.PosMod(_phase+delta*13,Mathf.Tau);
+            float lift = Mathf.Clamp(-enemy.Velocity.Y/86,-1,1);
+            _phase = reduced ? 0 : Mathf.PosMod(_phase+delta*(13+lift*5+Kick*6),Mathf.Tau);
             Left.Rotation = Vector3.Up*_phase;
             Right.Rotation = -Left.Rotation;
-            Kick *= Mathf.Exp(-17*delta);
-            float bank = Mathf.Clamp(enemy.Velocity.X/100,-1,1)+.37f*Mathf.Sin(_phase*.43f);
-            Left.Position = new(-15,10+Kick*4+bank,0);
-            Right.Position = new(15,10+Kick*4-bank,0);
+            Kick = reduced ? 0 : Kick*Mathf.Exp(-17*delta);
+            float bank = reduced ? 0 : Mathf.Clamp(enemy.Velocity.X/46,-1,1)+.51f*Mathf.Sin(clock*4.6f);
+            float y = reduced ? 10 : 10+Kick*4+lift*2;
+            Left.Position = new(-15,y+bank,0);
+            Right.Position = new(15,y-bank,0);
         }
     }
 }
@@ -103,8 +136,6 @@ public sealed partial class PlaceholderModels
     {
         using var armor = new ArmorDetails();
         armor.Plate(rust,7,3,new(-8,20),new(8,20),new(6,14),new(-4,12));
-        armor.Bar(ArmorDetails.Alloy,9,new(-5,31),new(10,30),1.6f);
-        armor.Bar(ArmorDetails.Iron,3,new(-7,26),new(-9,35),2);
         armor.Bar(ArmorDetails.Brass,8,new(2,18),new(6,18),2);
         armor.Hinge(new(-6,19),9,4);
         armor.Hinge(new(-5,26),8,2.7f);
@@ -133,9 +164,13 @@ public sealed partial class PlaceholderModels
         var bot = new PatrolRig { Name = "Raider" };
         var rust = colors?.Primary ?? new Color("b5482d");
         Plating(bot,new(0,16,0),new(16,13,12),colors?.Secondary ?? Ink);
-        Plating(bot,new(1,26,0),new(17,12,14),rust);
-        Hull(bot,new(4,26,6),new(15,6,5),Ink);
-        Hull(bot,new(6,26,9),new(9,3,2),Red).MaterialOverride = _optic;
+        bot.Head = new Node3D { Name = "Head", Position = new(0,23,0) };
+        bot.AddChild(bot.Head);
+        Plating(bot.Head,new(1,3,0),new(17,12,14),rust);
+        Hull(bot.Head,new(4,3,6),new(15,6,5),Ink);
+        Hull(bot.Head,new(6,3,9),new(9,3,2),Red).MaterialOverride = _optic;
+        Hull(bot.Head,new(2.5f,7.5f,8.5f),new(15,1.6f,1),ArmorDetails.Alloy,-.067f);
+        Hull(bot.Head,new(-8,7.5f,2.5f),new(2,9.2f,1),ArmorDetails.Iron,.22f);
         if (!_raiderArmor.TryGetValue(rust,out var armor)) _raiderArmor[rust] = armor = RaiderArmor(rust);
         Fit(bot,armor);
         for (int s=-1;s<=1;s+=2)
@@ -148,7 +183,7 @@ public sealed partial class PlaceholderModels
             Hull(leg,new(1,-10,0),new(9,4,7),Ink);
             Plating(leg,new(1,-5,3),new(6,5,2),rust);
         }
-        bot.Arm = new Node3D { Position = new(-6,19,10) };
+        bot.Arm = new Node3D { Name = "Gauntlet", Position = new(-6,19,10) };
         bot.AddChild(bot.Arm);
         Hull(bot.Arm,new(0,-6,0),new(5,11,5),Steel);
         Plating(bot.Arm,new(2,-11,0),new(9,8,7),rust);

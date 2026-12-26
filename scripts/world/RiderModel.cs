@@ -29,6 +29,7 @@ internal sealed partial class RiderModel
     };
     private float _lean, _crouch, _reach, _lift, _balance, _tuck, _compression, _fallSpeed;
     private float _landing, _landAge, _pace, _drive, _brace, _helmetLag, _aerialLag;
+    private Vector2 _drift, _driftRate, _rock, _rockRate;
     private bool _supported;
     private float _glance;
     internal float Facing => Mathf.Sign(_rider.Basis.X.X);
@@ -159,13 +160,65 @@ internal sealed partial class RiderModel
         return new(new(pose.X.X,-pose.X.Y,0),new(-pose.Y.X,pose.Y.Y,0),Vector3.Back);
     }
 
-    private (Vector2 Center, Transform3D Deck) MountedPose(PlayerController player)
+    // Small independent suspension travel in the board carrier's plane. The
+    // physical contact point and the angle judged on landing stay on the rider.
+    private void FloatDeck(PlayerController player, Basis carrier, float dt, ref Vector3 position, ref Basis basis)
+    {
+        if (_settings.ReducedMotion || player.IsDead || player.IsRecovering ||
+            player.IsGrabbing || player.IsFlipping || player.IsGrinding)
+        {
+            _drift = _driftRate = _rock = _rockRate = default;
+            return;
+        }
+        bool ground = player.IsOnFloor();
+        float facing = player.RideFacing;
+        float drive = Mathf.Clamp((player.Velocity.X-_pace)/104,-1,1);
+        float turn = player.TurnThrust;
+        float rise = Mathf.Clamp(-player.Velocity.Y/Mathf.Max(1,player.AirTiltSpeedRef),-1,1);
+        float clearance = !ground && rise<0 && _floor.IsColliding()
+            ? Mathf.SmoothStep(3,47,_floor.GetCollisionPoint().Y-player.GlobalPosition.Y) : 1;
+        if (ground!=_supported)
+        {
+            float kick = ground ? -Mathf.Clamp(_fallSpeed/400,0,1) : Mathf.Max(0,rise);
+            _driftRate += new Vector2(-18*facing,-62)*kick;
+            _rockRate += new Vector2(2.5f*facing,3.6f)*kick;
+        }
+        // Pop the nose, let the deck separate near the apex, then catch it
+        // before touchdown. Steering loads one edge and lags behind the turn.
+        float air = ground ? 0 : clearance;
+        var offset = new Vector2(-drive*(.7f+2.3f*air)+turn*2.8f,
+            -air*(1.2f+1.55f*(1-rise*rise)));
+        var tilt = new Vector2(.029f*drive+air*(facing*(.061f*rise-.036f*player.GravityScale)+.094f*turn),
+            .042f*drive+air*(.147f*turn+.065f*rise));
+        // Limit the integration step so the spring also settles at low render rates.
+        for (float left=Mathf.Min(dt,.1f); left>0; left-=1f/120)
+        {
+            float h = Mathf.Min(left,1f/120);
+            _driftRate += ((offset-_drift)*271-17*_driftRate)*h;
+            _rockRate += ((tilt-_rock)*338-15*_rockRate)*h;
+            _drift += _driftRate*h;
+            _rock += _rockRate*h;
+        }
+        float weight = ground ? 1 : clearance;
+        position += carrier.X*Mathf.Clamp(_drift.X,-4,4)*weight
+            + carrier.Y*Mathf.Clamp(_drift.Y,ground ? -.28f : -4,ground ? .7f : 2)*weight;
+        // Fade the controller's airborne pitch as well as the added travel
+        // during the catch. Keep charge and authored trick rotations intact.
+        float catchWeight = ground ? (player.JumpCharge>0 ? 0 : _landing*(1-Mathf.SmoothStep(0,.16f,_landAge)))
+            : 1-clearance;
+        float pitch = Mathf.Clamp(_rock.X,-.13f,.13f)*weight + _deck.Rotation*catchWeight;
+        basis = basis * new Basis(Vector3.Back,pitch) * new Basis(Vector3.Up,_drift.X*.035f*weight)
+            * new Basis(Vector3.Right,Mathf.Clamp(_rock.Y,-.19f,.19f)*weight);
+    }
+
+    private (Vector2 Center, Transform3D Deck) MountedPose(PlayerController player, float dt)
     {
         var center = player.RiderCenter;
         var carrier = new Basis(Vector3.Back,-_deck.GetParent<Node2D>().GlobalRotation);
         var position = new Vector3(_deck.GlobalPosition.X,-_deck.GlobalPosition.Y,5) + carrier.Y*6;
         var basis = carrier * new Basis(Vector3.Back,-_deck.Rotation)
             * new Basis(Vector3.Up,player.BoardFlipAngles.Y) * new Basis(Vector3.Right,player.BoardFlipAngles.X);
+        FloatDeck(player,carrier,dt,ref position,ref basis);
         if (player.IsGrinding)
             return (center,GrindDeck(player,carrier,center));
         if (player.IsFlipping && player.VisualForm(ModuleType.Flip).Z!=0)
@@ -616,26 +669,26 @@ internal sealed partial class RiderModel
         _release = player.IsGrinding || player.IsOnFloor() || player.IsDead || player.IsRecovering
             || player.IsFlipping || player.IsGrabbing || _lastRailTime<0
             ? 0 : 1-Mathf.SmoothStep(0,.13f,time-_lastRailTime);
-        var (center,deck) = MountedPose(player);
-        _rider.Position = new Vector3(center.X,-center.Y,5);
-        // The shadow follows the board's centerline, independent of trick rotation.
-        _contact.Position = (player.IsGrinding ? GrindContact : new Vector3(player.GlobalPosition.X,-player.GlobalPosition.Y,0))
-            + PlaceholderModels.ContactOffset;
-        _contact.Visible = !player.IsDead;
-        _rider.Basis = BodyBasis();
         float dt = (float)_rider.GetProcessDeltaTime();
-        float ease = 1-Mathf.Exp(-16*dt);
-        float speed = Mathf.Clamp(Mathf.Abs(player.Velocity.X)/350,0,1);
         bool supported = player.IsGrinding || player.IsOnFloor();
         if (supported && !_supported)
         {
             _landing = Mathf.Clamp((_fallSpeed-58)/325,0,1);
             _landAge = 0;
         }
+        if (player.IsRecovering || player.IsDead || !supported) _landing = 0;
+        var (center,deck) = MountedPose(player,dt);
+        _rider.Position = new Vector3(center.X,-center.Y,5);
+        // The shadow follows the board's centerline, independent of trick rotation.
+        _contact.Position = (player.IsGrinding ? GrindContact : new Vector3(player.GlobalPosition.X,-player.GlobalPosition.Y,0))
+            + PlaceholderModels.ContactOffset;
+        _contact.Visible = !player.IsDead;
+        _rider.Basis = BodyBasis();
+        float ease = 1-Mathf.Exp(-16*dt);
+        float speed = Mathf.Clamp(Mathf.Abs(player.Velocity.X)/350,0,1);
         _supported = supported;
         _fallSpeed = player.Velocity.Y;
         _landAge += dt;
-        if (player.IsRecovering || player.IsDead || !supported) _landing = 0;
         // Load the suspension over a few frames, then rebound through rest.
         _compression = _landing*2.02f*Mathf.Sin(19*_landAge)*Mathf.Exp(-10*_landAge);
         float brace = !supported && _fallSpeed>70 && _floor.IsColliding()

@@ -48,7 +48,7 @@ public partial class ShipDeck : Node2D
         rail.Width = 494;
         rail.Hide();
         AddChild(rail);
-        _player = GD.Load<PackedScene>("res://scenes/player/Player.tscn").Instantiate<PlayerController>();
+        _player = PlayerController.Create();
         _player.GetNode<Camera2D>("Camera2D").Enabled = false;
         _player.Position = new(320,278);
         _player.Hide();

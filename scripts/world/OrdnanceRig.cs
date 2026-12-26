@@ -6,37 +6,64 @@ internal partial class OrdnanceRig : Node3D
     internal Node3D Wheel;
     internal readonly MeshInstance3D[] Gauge = new MeshInstance3D[5];
     internal readonly Node3D[] Pods = new Node3D[2];
+    internal readonly MeshInstance3D[] Lenses = new MeshInstance3D[2];
     internal readonly float[] Kick = new float[2];
-    private float _roll, _extension;
+    private float _roll, _extension, _clock, _bank, _lift;
+    private float _lastCharge = float.NaN;
+    private bool _dim;
+    private float? _lastX;
+    private GroundStride _suspension;
 
     internal void Roll(BombBot bot, float dt, GameSettings settings)
     {
-        if (!settings.ReducedMotion)
-        {
-            _roll = Mathf.PosMod(_roll-bot.Velocity.X*dt/12,Mathf.Tau);
-            Wheel.Rotation = Vector3.Back*_roll;
-        }
+        _clock += dt;
+        float travel = bot.GlobalPosition.X-(_lastX ?? bot.GlobalPosition.X);
+        _lastX = bot.GlobalPosition.X;
+        if (!settings.ReducedMotion && Mathf.Abs(travel)<12) _roll = Mathf.PosMod(_roll-travel/12,Mathf.Tau);
+        Wheel.Rotation = Vector3.Back*_roll;
+        _suspension.Advance(bot,1,1,.25f,55,dt);
         float remaining = Mathf.Clamp(bot.FuseRemaining/Mathf.Max(.01f,bot.SelfDestructTimer),0,1);
         for (int i=0;i<Gauge.Length;i++)
             Gauge[i].Visible = bot.FuseRemaining >= 0 && i <= remaining*Gauge.Length;
         float charge = bot.FuseRemaining < 0 ? 0 : 1-remaining;
         Eye.SetInstanceShaderParameter("windup",settings.ReducedFlash ? 0 : charge);
+        float scan = settings.ReducedMotion ? 0 : Mathf.Sin(_clock*3+bot.MotionPhase)*(1-charge);
+        Eye.Position = new(1.45f*scan,1+.53f*scan,13);
+        Wheel.Position = settings.ReducedMotion ? default :
+            new(0,.86f*_suspension.Air-.93f*_suspension.Land+.34f*charge*Mathf.Sin(_clock*21),0);
     }
 
     internal void Aim(CombatDroneEnemy drone, Vector2 target, float dt, GameSettings settings)
     {
-        float load = drone.BurstWarning ? 1 : 0;
-        _extension = Mathf.Lerp(_extension,load,1-Mathf.Exp(-13*dt));
-        Eye.SetInstanceShaderParameter("windup",settings.ReducedFlash ? 0 : _extension);
+        _clock += dt;
+        // Hand off to the Keeper's marked strike once the press starts.
+        bool armed = drone.BurstWarning && !drone.PressWarning && (!drone.IsGuardian || drone.Engaged);
+        float charge = armed ? drone.BurstCharge : -1;
+        _extension = Mathf.Lerp(_extension,armed ? 1 : 0,1-Mathf.Exp(-13*dt));
+        if (_lastCharge!=charge || _dim!=settings.ReducedFlash)
+        {
+            _lastCharge = charge;
+            _dim = settings.ReducedFlash;
+            Eye.SetInstanceShaderParameter("windup",_dim || !armed ? 0 : .35f+.65f*charge);
+            foreach (var lens in Lenses)
+            {
+                lens.SetInstanceShaderParameter("charge",charge);
+                lens.SetInstanceShaderParameter("dim",_dim);
+            }
+        }
         float rise = Mathf.Clamp((drone.GlobalPosition.Y-target.Y)/90,-1,1);
-        Eye.Position = new(1.5f,rise,drone.IsGuardian ? 13 : 11);
+        float scan = settings.ReducedMotion ? 0 : Mathf.Sin(_clock*3+drone.MotionPhase)*(1-_extension);
+        _bank = Mathf.Lerp(_bank,Mathf.Clamp(drone.Velocity.X/110,-1,1),1-Mathf.Exp(-7*dt));
+        _lift = Mathf.Lerp(_lift,Mathf.Clamp(-drone.Velocity.Y/110,-1,1),1-Mathf.Exp(-9*dt));
+        Eye.Position = new(1.5f+scan,rise,drone.IsGuardian ? 13 : 11);
         for (int i=0;i<2;i++)
         {
             int side = i*2-1;
             float open = _extension*(settings.ReducedMotion ? .35f : 1);
             Kick[i] = settings.ReducedMotion ? 0 : Kick[i]*Mathf.Exp(-17*dt);
-            Pods[i].Position = new(side*(13+2*open-3*Kick[i]),-7-3*open+2*Kick[i],6);
-            Pods[i].Rotation = Vector3.Back*(side*(.18f*open-.39f*Kick[i]));
+            float trim = settings.ReducedMotion ? 0 : (_lift-.92f*side*_bank+.51f*side*scan)*(1-open);
+            Pods[i].Position = new(side*(13+2*open-3*Kick[i]),-7-3*open+2*Kick[i]+trim,6);
+            Pods[i].Rotation = Vector3.Back*(side*(.18f*open-.39f*Kick[i]+trim*.13f));
         }
     }
 }
@@ -44,6 +71,23 @@ internal partial class OrdnanceRig : Node3D
 public sealed partial class PlaceholderModels
 {
     private ArrayMesh _tread;
+    private readonly ShaderMaterial _burstLens = new() { Shader = GD.Load<Shader>("res://scripts/world/BurstLens.gdshader") };
+
+    internal MeshInstance3D BurstLens(Node3D mount, int side, Vector3? optic = null)
+    {
+        // Pod lenses face inward along local +X. A sensor already has glass:
+        // mount just the charge marks in front of it, on the same moving joint.
+        var lens = new MeshInstance3D
+        {
+            Name = "BurstLens", Mesh = _halo, MaterialOverride = _burstLens,
+            Position = optic+Vector3.Back*1.45f ?? new Vector3(0,-2,6),
+            Scale = new(-side*24,12,1), Visible = optic==null,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        };
+        mount.AddChild(lens);
+        if (optic!=null) lens.SetInstanceShaderParameter("sensor",true);
+        return lens;
+    }
 
     private OrdnanceRig Bomb(RobotPaint? colors)
     {

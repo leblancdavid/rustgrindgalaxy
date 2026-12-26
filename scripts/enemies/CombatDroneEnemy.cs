@@ -17,7 +17,10 @@ public partial class CombatDroneEnemy : EnemyBase
     public bool IsGuardian { get; private set; }
     public bool IsWarden { get; private set; }
     private Vector2 _anchor;
-    public bool BurstWarning => (IsGuardian || CurrentState == EnemyState.Attack) && (_isFiring || _burstTimer <= 0.55f);
+    private const float BurstLead = .55f;
+    public bool BurstWarning => (IsGuardian || CurrentState == EnemyState.Attack) && (_isFiring || _burstTimer <= BurstLead);
+    // The same timer counts the gaps between shots. Stay charged through the volley.
+    internal float BurstCharge => _isFiring ? 1 : Mathf.Clamp(1-_burstTimer/BurstLead,0,1);
     public int Sector { get; private set; }
     public bool IsCrown => IsWarden && Sector == Campaign.Last;
     private int _volley;
@@ -78,9 +81,17 @@ public partial class CombatDroneEnemy : EnemyBase
         bool enraged = Enraged;
         float sweep = IsWarden && Sector == 2 ? 155 : 105;
         float lift = IsWarden && Sector == 1 ? 65 : 35;
-        var point = _anchor + new Vector2(Mathf.Clamp(Player.Position.X-_anchor.X,-420,420) +
-            sweep * Mathf.Sin(_time * 1.3f), lift * Mathf.Cos(_time * 2));
-        Position = Position.MoveToward(point, delta * (enraged ? 165 : 115));
+        // Change the side and altitude of the next pass between volleys.
+        // The Keeper remains stationary throughout a marked press.
+        float lead = Mathf.Clamp(Player.Velocity.X*.18f,-45,45);
+        float arc = Mathf.Sin(_time*1.3f+Sector*.8f);
+        float lane = (_volley%2==0 ? 1 : -1)*.34f;
+        var point = _anchor + new Vector2(Mathf.Clamp(Player.Position.X-_anchor.X+lead,-420,420) +
+            sweep*(.74f*arc+lane),lift*(.74f*Mathf.Cos(_time*2)+.25f*Mathf.Sin(_time*.83f+Sector)));
+        float speed = enraged ? 165 : 115;
+        var desired = ((point-Position)*4).LimitLength(speed*(BurstWarning ? .76f : 1));
+        Velocity = Velocity.Lerp(desired,1-Mathf.Exp(-7*delta));
+        Position += Velocity*delta;
         _burstTimer -= delta * AttackRate;
         if (_burstTimer > 0 || Position.DistanceTo(Player.Position) > 330) return;
         int spread = IsWarden ? (enraged ? 2 : 1) : 0;
@@ -94,6 +105,7 @@ public partial class CombatDroneEnemy : EnemyBase
             {
                 PressPoint = new(x,tile.Position.Y+y);
                 _pressTime = .95f;
+                Velocity = Vector2.Zero;
                 GetNode<GameState>("/root/GameState").Sounds.Play(GameAudio.Cue.Alarm);
                 return;
             }
@@ -120,10 +132,18 @@ public partial class CombatDroneEnemy : EnemyBase
     internal override void Interrupt(float seconds)
     {
         _pressTime = 0;
-        _isFiring = false;
-        _shotsFired = 0;
         _burstTimer = BurstCooldown;
         base.Interrupt(seconds);
+    }
+
+    protected override void ExitState(EnemyState state)
+    {
+        if (state != EnemyState.Attack) return;
+        // After a stagger or retreat, show a full warning before firing again.
+        // If any rounds already left the pod, spend the usual cooldown.
+        _burstTimer = _shotsFired>0 ? BurstCooldown : Mathf.Max(_burstTimer,BurstLead);
+        _isFiring = false;
+        _shotsFired = 0;
     }
     private int _shotsFired;
     private bool _isFiring;
@@ -136,9 +156,11 @@ public partial class CombatDroneEnemy : EnemyBase
     public override void _Ready()
     {
         base._Ready();
-        var rng = new RandomNumberGenerator();
-        rng.Randomize();
-        InitializeHoverVariance(rng, HoverAmplitude * 0.5f);
+        if (!IsGuardian)
+        {
+            _anchor = Position;
+            _time = MotionPhase;
+        }
         _bulletScene = GD.Load<PackedScene>("res://scenes/projectiles/BulletProjectile.tscn");
         _barrel = GetNodeOrNull<Polygon2D>("Barrel");
         _visual = GetNodeOrNull<Polygon2D>("Visual");
@@ -167,57 +189,45 @@ public partial class CombatDroneEnemy : EnemyBase
     protected override void UpdatePatrolState(float delta)
     {
         _time += delta;
-        var hoverOmega = HoverSpeed * 0.5f;
-        Velocity = new Vector2(0f, hoverOmega * Mathf.Cos(_time * hoverOmega + _hoverPhase) * (HoverAmplitude * 0.5f * _hoverAmplitudeScale));
-        MoveAndSlide();
-        ClampAboveFloor(30f);
+        var loop = new Vector2(17*Mathf.Cos(_time*1.5f),HoverAmplitude*Mathf.Sin(_time*HoverSpeed*.16f));
+        FlyToward(_anchor+loop,ChaseSpeed*.44f,5,delta,30);
     }
 
     protected override void UpdateChaseState(float delta)
     {
-        _time += delta;
-
         if (Player == null) return;
-
-        var offsetX = Scale.X * CombatRange * -0.5f;
-        var targetX = Player.GlobalPosition.X + offsetX;
-        var targetY = Player.GlobalPosition.Y - 20.0f + _hoverYOffset
-                      + Mathf.Sin(_time * HoverSpeed * 0.7f + _hoverPhase) * (HoverAmplitude * _hoverAmplitudeScale);
-
-        var velX = (targetX - GlobalPosition.X) * 2.0f;
-        var velY = (targetY - GlobalPosition.Y) * 1.5f;
-        _desiredHorizontalVelocity = new Vector2(velX, velY);
-        Velocity = new Vector2(velX, velY);
-        MoveAndSlide();
-        ClampAboveFloor(30f);
-
-        FaceDirection(Player.GlobalPosition.X - GlobalPosition.X);
+        Strafe(delta);
 
         var distance = GlobalPosition.DistanceTo(Player.GlobalPosition);
-        if (distance <= CombatRange)
+        if (distance > RetreatRange && distance <= CombatRange)
         {
             SetState(EnemyState.Attack);
         }
     }
 
+    private void Strafe(float dt)
+    {
+        _time += dt;
+        var rider = Player!.GlobalPosition;
+        float side = rider.X<GlobalPosition.X ? -1 : 1;
+        float radius = CombatRange*(Plan switch { Approach.Withdraw => .7f, Approach.Rush => .33f, _ => .51f });
+        float lift = 72+Lane*33+HoverAmplitude*Mathf.Sin(_time*HoverSpeed*.19f);
+        float speed = CurrentState==EnemyState.Chase ? 2.3f*ChaseSpeed : ChaseSpeed*Pace;
+        if (BurstWarning) speed *= .4f;
+        var goal = new Vector2(rider.X-side*radius,Mathf.Clamp(rider.Y-lift,_anchor.Y-80,_anchor.Y+80));
+        FlyToward(goal,speed,6,dt,30);
+        FaceDirection(side);
+    }
+
     protected override void UpdateAttackState(float delta)
     {
-        _time += delta;
-
         if (Player == null)
         {
             SetState(EnemyState.Patrol);
             return;
         }
 
-        var strafeDir = Mathf.Sign(Player.GlobalPosition.X - GlobalPosition.X);
-        Velocity = new Vector2(
-            strafeDir * ChaseSpeed * 0.4f,
-            HoverSpeed * Mathf.Cos(_time * HoverSpeed + _hoverPhase) * (HoverAmplitude * 0.3f * _hoverAmplitudeScale));
-        MoveAndSlide();
-        ClampAboveFloor(30f);
-
-        FacePlayer();
+        Strafe(delta);
 
         if (!_isFiring)
         {
@@ -238,14 +248,7 @@ public partial class CombatDroneEnemy : EnemyBase
                 _burstTimer = BurstSpacing;
             }
 
-            if (_shotsFired >= BurstCount)
-            {
-                _isFiring = false;
-                _burstTimer = BurstCooldown;
-                _shotsFired = 0;
-
-                SetState(EnemyState.Chase);
-            }
+            if (_shotsFired >= BurstCount) SetState(EnemyState.Chase);
         }
 
         var distance = GlobalPosition.DistanceTo(Player.GlobalPosition);

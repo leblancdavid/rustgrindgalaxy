@@ -283,7 +283,6 @@ public partial class CombatFeedback : Node2D
 
     private void Hull(float amount, string kind)
     {
-        if (kind == "hit") _settings.Rumble();
         for (int i = _hull.Count-1; i >= 0; i--)
             if (_hull[i].Kind == kind)
             {
@@ -296,7 +295,8 @@ public partial class CombatFeedback : Node2D
     private void OnDamage(EnemyBase enemy, Vector2 point, int amount, int left, int max, MineralType? mineral, bool critical, bool periodic, Vector2 incoming)
     {
         var material = ImpactFor(enemy);
-        AddImpact(enemy,point,incoming,mineral,material,left==0,critical,periodic);
+        AddImpact(enemy,point,incoming,mineral,material,periodic ? .58f : critical || left==0 ? 1.32f : 1,
+            lethal:left==0,periodic:periodic);
         _bars.RemoveAll(b => b.Enemy == enemy);
         if (left > 0 && enemy != _boss) _bars.Add((enemy,_time + 2.4f));
         ulong id = enemy.GetInstanceId();
@@ -426,8 +426,8 @@ public partial class CombatFeedback : Node2D
             }
         }
         // Keep the rider visible throughout hit protection, including mid-flip.
-        if (!_player.IsDead && (_player.Barrier > 0 || _player.TrickArmor > 0 || _player.Evading || _player.OverclockImmune))
-            Shield(rider, _settings.ReducedMotion ? 25 : 25 + Mathf.Sin(_time * 6), Fade(Ion, .8f));
+        if (!_player.IsDead && _player.ShowShield)
+            Shield(rider, ShieldRadius, Fade(Ion, .8f));
         else if (!_player.IsDead && _player.InvulnerabilityTimeRemaining > 0)
             Shield(rider, 25, Fade(Ion, .7f*Mathf.SmoothStep(0,.14f,_player.InvulnerabilityTimeRemaining)));
         foreach (var shot in _shots)

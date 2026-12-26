@@ -14,7 +14,7 @@ Settings are shared across slots in `user://settings.cfg`. Assigning an occupied
 
 **Controller** swaps assigned buttons. Use the left stick or D-pad to ride, A to jump, LB to grind, X/Y/RB/D-pad up for tricks and L3 for Ultimate. D-pad down operates stations, View opens inventory, R3 opens stats and Start pauses. Button prompts follow the active device.
 
-**Sound and accessibility** controls four audio buses, damage numbers, rail highlights, controller vibration and tutorial hints. **Steady camera and reduce motion** fixes the camera lead, holds the opening shots still, softens landing compression and removes the board wake, steering jets, long projectile trails, drifting smoke, hit recoil animation and loose impact particles. Shockwaves appear at their full radius and fade in place. Board rotations, grips, balance corrections, actual knockback and attack warnings remain readable. **Reduce impact flashes** dims casts, sparks and glowing smoke. It suppresses the glow in damaged armor, the extra light from grinds and combat, and the corresponding wet-deck reflections. Both options steady lightning, rail glints and board lighting.
+**Sound and accessibility** controls four audio buses, damage numbers, rail highlights, controller vibration and tutorial hints. **Steady camera and reduce motion** fixes the camera lead, holds the opening shots still, softens landing compression and removes the board wake, steering jets, long projectile trails, drifting smoke, hit recoil animation and loose impact particles. Shield panels light up in place. Shockwaves appear at their full radius and fade in place. Board rotations, grips, balance corrections, actual knockback and attack warnings remain readable. **Reduce impact flashes** dims casts, shield pulses, sparks and glowing smoke. It suppresses the glow in damaged armor, the extra light from grinds and combat, and the corresponding wet-deck reflections. Both options steady lightning, rail glints and board lighting.
 
 Slot previews and loading share campaign and equipment validation. Failed ship transactions, including probe launches, equip changes and purchases, roll back. If settlement cannot save, the results screen retains the earned rewards in memory. Resolve the storage issue and choose **Retry save and return** before closing the game.
 
@@ -51,9 +51,13 @@ Gold pads launch; green pads boost. A fall returns you to the last activated bea
 
 **Watch the trick:** [Play four clips at half speed](art/TrickPlayback.webp) or compare the [lift, tuck and catch](art/TrickMotion.jpg) on a Corkscrew. Hold a Crail to see the rear hand reach across to the nose, then steer in the air. A short jet fires from the vane on the side that lifts. Try a 50-50 and alternate corrections: Ren's shoulders and arms move while the deck stays planted. A slide can put the nose or tail beside the rail.
 
+**Free jumps:** [Watch the board and nearby enemies at half speed](art/MovementPlayback.webp). Coast off a lip, then try a charged jump in each direction. The nose lifts at takeoff, the board drifts away from the boots near the top and Ren catches it on the way down. Steering loads one edge. The extra movement switches off for grabs, flips, grinds, recovery and Reduced Motion. Landing tolerance stays the same.
+
 **Route and cargo:** The top right shows the objective and current segment (white). Completed segments use the biome color. The top left shows scrap and carried minerals. Above three mineral types or during a boss fight, the HUD switches to the mineral total. Open **Inventory → Materials** for the breakdown.
 
-Cast names appear below the active timers. “No target” means an aimed attack found no valid enemy. A segmented cyan shield around Ren shows protection, including brief immunity after a hit. Gold sparks show Static Discharge is armed, and red rings warn of enemy attacks.
+Cast names appear below the active timers. “No target” means an aimed attack found no valid enemy. A segmented cyan shield around Ren shows protection, including brief immunity after a hit. Gold sparks show Static Discharge is armed.
+
+**Incoming burst:** [Watch the warning at half speed](art/BurstPlayback.webp). Three slanted marks light up in sequence toward the muzzle. A glint on the lens means the first shot is about to leave. Watch both pods on a combat drone or the side of the visor on an Arc Welder. The marks stay lit between rounds. A drone that staggers or backs away at close range has to charge again. A Bomb Bot's red circle still shows its blast radius.
 
 Tap Space just before a clean touchdown to hop again, or keep holding to continue charging. Falling past the grace window cancels a held charge. Jumping and leaving a rail do not grant another jump. The camera looks farther ahead at speed, follows reversals and lowers its aim on descents.
 
@@ -69,13 +73,17 @@ Open **Inventory (I) → Materials** to compare carried cargo with ship storage 
 
 **New campaign:** Complete Kickflip to fire Ice Lance. Enter a grind to gain Hardlight Shield. Extract once for Nose Grab with Chain Lightning. Overclock unlocks in sector three.
 
-Look for a small wrist, visor or nozzle movement as the socket fires. A held grab keeps both the grip and the board angle. Compare [offensive attacks](art/OffenseEffects.jpg), [defenses](art/DefenseEffects.jpg), [movement assists](art/MovementEffects.jpg) and [utility effects](art/UtilityEffects.jpg). A tracking attack follows its target. Instant hits apply damage on release; the moving crest shows the path. A shield block flashes cyan at the shield. Heat Screen flashes orange and leaves a puff of smoke where it intercepts a round. On an unblocked hit, look for [recoil and elemental debris](art/ElementalHits.jpg).
+Look for a small wrist, visor or nozzle movement as the socket fires. A held grab keeps both the grip and the board angle. Compare [offensive attacks](art/OffenseEffects.jpg), [defenses](art/DefenseEffects.jpg), [movement assists](art/MovementEffects.jpg) and [utility effects](art/UtilityEffects.jpg). A tracking attack follows its target. Instant hits apply damage on release; the moving crest shows the path. On an unblocked hit, look for [recoil and elemental debris](art/ElementalHits.jpg).
+
+**Taking a hit:** [Compare four defenses at half speed](art/DefensePlayback.webp). Watch the panels facing the incoming shot. A cyan pulse spreads along the shield and follows Ren. Mirror Coil sends a gold arc back toward the shooter. A full block preserves the trick, grip and rail balance. If a shot breaks through, the remaining damage determines the shove, flinch, controller vibration and balance loss. For example, when Adaptive Shell absorbs 12 of 20 damage, Ren takes 8 and feels 40% of the usual shove. Safety Net protects the trick and stops the shove while hull damage still applies. Heat Screen leaves an orange spark and smoke where it intercepts a round.
 
 In the [half-speed impact playback](art/ImpactPlayback.webp), watch the sparks slow and fall, the fire lift off the armor, and the smoke drift away from the tumbling carrier panels. In a live ride, check that the red optic, attack warning and landing surface stay visible during a burst. A smoking hull signals low health. Smoke and debris do no damage.
 
 [Watch the landing and grind at half speed](art/LightingPlayback.webp), then compare the [light on nearby surfaces](art/LightAndShadow.jpg). Look for the shoulders to dip on landing and the helmet to settle a little later. Grind sparks should light the fasteners below the board. A beam should light the track between the glove and the target. Check that shadows stay under the rider and patrols on slopes, stairs and lifts.
 
-After a hit, watch [Ren and a raider cool down](art/BattleWear.jpg). The cracks lose their glow within 1.24 seconds and the temporary marks fade completely by 4.2 seconds. A block should leave the armor clean. Fading marks do not restore hull points. Scratches from low enemy health remain visible.
+After a hit, watch [Ren and a raider cool down](art/BattleWear.jpg). You should still see the paint through the soot. Cinder concentrates the orange glow along the cracks. The glow fades within 1.8 seconds and temporary marks clear by 5.8 seconds. A block should leave the armor clean. Fading marks do not restore hull points. Scratches from low enemy health remain visible.
+
+Hit a charging raider from the side. A glancing blow makes it brace and skid. A hard hit can knock a surviving raider, crab, beetle or beast onto its side. The enemy gets up within the usual 0.4-second stagger. Heavies resist the shove and planted guns stay put. Reduced Motion keeps the physical shove and removes the extra recoil and fall animation.
 
 **Full-kit smoke fixture:** These bindings are supplied by the test runner.
 
@@ -183,8 +191,9 @@ Run `--headless --fixed-fps 60 --quit-after 3600 --script res://tools/EventSmoke
 - Watch for [dynamic passages](ENVIRONMENT_INVENTORY.md#dynamic-passages): falls, freight lifts, gravity inverters, phase gates and trapdoors.
 - Standard planet missions have a three-tile descent in the first biome, with shorter terrain profiles in later biomes. Hills have short rollers, dunes have wider crests and snow peaks have the steepest sustained grade. The curve begins and ends level, with no forced launches, rails, traps or enemy spawns along its 3,840 px length. Release the direction key to coast or charge a jump for tricks. The existing 2D simulation and the smooth-shaded 3D mesh use the same height samples every 8 px.
 - Tricking previously had no offensive contact handler. `EnemyBase` now checks the rider's trick and grind state on entry and defers damage until after the physics callback. Unstable rails increase balance noise because the current grind controller derives speed from entry momentum.
-- `MissionView3D` maps `(x, y)` to `(x, -y, z)` and follows the rider with a tilted orthographic camera. [Cliffs and piers](ENVIRONMENT_INVENTORY.md#ground-faces-and-catwalks) follow the terrain profile and deck undersides. Only the marked rail and gameplay surfaces catch the board. Keep the board origin at the existing animation pivot; its pitch and yaw come from the trick controller. Menus and HUD remain on the canvas.
+- `MissionView3D` maps `(x, y)` to `(x, -y, z)` and follows the rider with a tilted orthographic camera. [Cliffs and piers](ENVIRONMENT_INVENTORY.md#ground-faces-and-catwalks) follow the terrain profile and deck undersides. Only the marked rail and gameplay surfaces catch the board. The trick controller owns the board pivot and landing angle. `RiderModel` adds suspension travel around that pivot. Menus and HUD remain on the canvas.
 - `MobRoster` defines 86 species: six shared and eight per biome. Each biome has two regular ground and two airborne variants, a slow armored heavy, a fast runner, a pack of four ground pouncers and a flock of three diving flyers. The shared **Siege Walker** lobs a mortar at your last position. Move out from under the **Storm Carrier** before it drops a fan of shots.
+- Approach the same pack at different speeds. Watch for runners braking or surging, separate flight heights and changes of direction between attacks. A jumping enemy picks its landing as the warning begins. A diver commits to the red line. Dodge after the warning and check that the attack follows the promised path.
 - Extra encounters rotate through these five options (the two shared heavies alternate in the fifth slot). They use spare space starting on the third tile, at least two tiles apart unless enemy density reaches 1.4. Traversal, transition, downhill and final tiles are excluded. At mission power 100, heavies have 90 HP, runners 18 and pack members 6 each. Time a Frost Nova or Blast Furnace as you reach the middle of a pack, before it scatters. Each kill counts for hunts and rolls loot.
 
 ## Ride diagnostics
@@ -292,6 +301,17 @@ Median combat frame time rose by 0.06 ms and peak combat draws rose by three. Ri
 
 Ride p95 ranged from 2.27 to 3.04 ms. Combat p99 rose from 9.09 to 9.27 ms while peak combat draws fell from 397 to 341. Median scene load was 970 ms and inventory took 87 ms to open.
 
+**Board travel, enemy movement and defensive hits.** Six windowed runs on the same RTX 4070 used seed 731 and the same 1280×720 settings. These runs used the gameplay changes with the menus from `caef26e` to keep the UI consistent with the previous comparison. All four end positions matched within 0.01 px.
+
+| Scenario | Median | p95 | p99 | Draw calls | Nodes |
+|---|---:|---:|---:|---:|---:|
+| Ride | 1.76 | 3.00 | 4.93 | 305 | 2,867 |
+| Downhill | 1.58 | 2.33 | 2.86 | 264 | 2,733 |
+| Combat with 20 added raiders | 3.62 | 5.33 | 10.21 | 299 | 3,401 |
+| Inventory with 500 added items | 1.50 | 2.25 | 2.71 | 607 | 3,609 |
+
+Median combat frame time rose by 0.30 ms over the previous build. Combat p99 ranged from 9.40 to 12.01 ms. One ride run reached 29.83 ms at p99, above the 16.67 ms budget for 60 fps. The other five measured 3.99–6.96 ms. Median scene load was 1,076 ms and inventory took 92 ms to open.
+
 ### Crowded combat at 1080p
 
 ```sh
@@ -310,6 +330,8 @@ With the new lighting, shadows and armor damage, two runs gave the following fra
 | Repeat | 5.01 / 5.41 / 4.95 | 6.50 / 6.97 / 7.14 | 7.04 / 7.94 / 8.80 | 311 |
 
 The second pass exceeded the 16.67 ms frame budget for 60 fps at p99. This did not recur in the repeat run. All six passes peaked at 23 hostile rounds, ended with all 96 smoke plumes in use and cleared every round, impact and plume within 156 ticks after firing stopped. The first pass saves `user://smoke-effect-volley.png`. Run `combat_gallery()` after the [other combat captures](ENVIRONMENT_INVENTORY.md#combat-at-ride-distance) to refresh the image.
+
+With the movement and defensive hit changes and the HUD from `caef26e`, six passes measured 5.23–5.83 ms median, 7.12–8.16 ms p95 and 8.88–12.72 ms p99. Draw calls peaked at 317. The same 23-round peak, 96-plume limit and cleanup checks held. This fixture uses God Mode and measures the crowded scene. `DefenseSmoke.gd` separately checks shield hits during a grab and a grind.
 
 These timings cover one machine. Simultaneous Ultimates and tricks, lower-end hardware and resolutions above 1080p still need separate performance checks.
 
@@ -338,9 +360,11 @@ godot --headless --fixed-fps 60 --script res://tools/CampaignSmoke.gd -- --missi
 | `CampaignSmoke.gd`, `EventSmoke.gd`, `SaveSmoke.gd`, `TutorialSmoke.gd` | `--mission-smoke --campaign` | Opening, progression, prestige, events, write failures and onboarding |
 | `MenuSmoke.gd` | `--mission-smoke --keep-menu`, then `--mission-smoke --verify-menu` | Saves and settings across restarts |
 | `UiSmoke.gd` | `--mission-smoke` | Full-kit inventory, swap previews and applied results, shared bindings, caps, empty and filled sockets, installation, mixed minerals, stat tabs, simulated controller input, hull warnings and rail correction. Windowed runs use 960×540 by default. Add `--1080p` or `--4k` to check the same layouts at higher resolution. |
-| `ShipSmoke.gd`, `MobSmoke.gd` | `--mission-smoke` | Ship stations, a midair flip with effects and lighting, Reduced Motion, expedition indicators and both upgrade meters. Windowed ship runs supply the [crew deck gallery](ENVIRONMENT_INVENTORY.md#crew-deck-equipment). Allow 10,000 frames for MobSmoke. It checks attacks for all 86 species, shell materials, optics, pack spacing, HP and collision sizes. Windowed runs save `smoke-packs.png`. |
+| `ShipSmoke.gd`, `MobSmoke.gd` | `--mission-smoke` | Ship stations, a midair flip with effects and lighting, Reduced Motion, expedition indicators and both upgrade meters. Windowed ship runs supply the [crew deck gallery](ENVIRONMENT_INVENTORY.md#crew-deck-equipment). Allow 10,000 frames for MobSmoke. It checks all 86 species at the end of each attack, before recovery movement can obscure the distance traveled. It also checks shell materials, optics, pack spacing, HP and collision sizes. Windowed runs save `smoke-packs.png`. |
 | `TechniqueSmoke.gd` | `--mission-smoke` | All 72 forms, compact names, arm movement, grip contact, free-hand and two-handed casting, steering jets, balance and rail clearance on flat, uphill and downhill lines. Use `--1080p` in a window for the pose galleries. |
 | `LightingSmoke.gd` | `--mission-smoke` | Checks rail light alignment, ricochets, pickup lights, raider foot placement, shared paint, temporary damage and accessibility settings. Add `--1080p` in a window to check shadows from Ren, a crate and a raider, spark filaments on hits and grinds, bloom, Flamethrower, impact lighting and cooled paint. Add `--motion` for the [half-speed close-ups](ENVIRONMENT_INVENTORY.md#mission-lighting). |
+| `MotionSmoke.gd` | `--mission-smoke` | Free jumps in both directions, deck travel, landing, directional knockback, ground contact during a fall, heavy and rooted enemies, repeated hits, recovery, pounces, dives, reproducible scout paths and two raider swings. Checks burst timing, interruption and both accessibility switches. Add `--1080p --motion` in a window for the [movement](art/MovementPlayback.webp) and [burst](art/BurstPlayback.webp) clips. |
+| `DefenseSmoke.gd` | `--mission-smoke` | Fires live rounds from both sides during a grab. Checks blocks, near misses, reflection, breakthrough damage, Safety Net, a held Mirror Coil over Hardlight, cooldowns, both accessibility switches and impacts on a moving rail. Compares contact with projectile hits for Phase Skin, held Kiln Plating and passive resistance. Add `--1080p --motion` in a window for the [defense clips](art/DefensePlayback.webp). |
 | `CombatArtSmoke.gd` | `--mission-smoke` | Mission paint, armor wear, five projectile paths, reversal, six elemental hits, opposing knockback, recoil and return, light limits and both accessibility switches independently. An 18-blast stress case checks cleanup. Windowed runs check the shared texture, visibility, plume rise and 96-puff cap. Add `--motion` for the [impact playback](ENVIRONMENT_INVENTORY.md#combat-at-ride-distance). |
 | `MobGallery.gd` | `--mission-smoke --1080p` | Windowed fixture for 19 body types and the [robot paint comparison](ENVIRONMENT_INVENTORY.md#robot-paint-templates). Checks fan, claw and tail hinges, Reduced Motion and reuse of fittings within each palette. |
 | `RespawnSmoke.gd`, `RecoverySmoke.gd` | `--mission-smoke` | Cargo penalties, beacons and failed landings. Respawn also checks trap suppression, pad dimensions, container materials, ore clusters, extraction signals, debris cleanup and Reduced Motion. Run windowed for the [route comparison](ENVIRONMENT_INVENTORY.md#route-signals-and-patrols). |

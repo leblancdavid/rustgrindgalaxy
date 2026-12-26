@@ -19,7 +19,10 @@ public partial class PlayerController
     public event System.Action<Vector2, float, Color> CombatPulse;
     public event System.Action<EnemyBase, Vector2, int, int, int, MineralType?, bool, bool, Vector2> DamageDealt;
     internal event System.Action<float, string> HullFeedback;
-    internal event System.Action<Vector2, MineralType?, bool> HullImpact;
+    // Capture the defense before a one-shot guard is spent or a hit ends a channel.
+    internal readonly record struct HullStrike(Vector2 Direction, MineralType? Element,
+        Vector2? Round, float Through, MineralType? Guard = null, bool Braced = false);
+    internal event System.Action<HullStrike> HullImpact;
     internal event System.Action<Vector2, Vector2> Intercepted;
 
     private void UpdateStrikes()
@@ -86,12 +89,12 @@ public partial class PlayerController
         int whole = Mathf.FloorToInt(enemy.DamageRemainder + .00001f);
         enemy.DamageRemainder -= whole;
         if (whole < 1) return false;
-        enemy.TakeDamage(whole, this);
+        // Use one contact direction for the impulse, articulated pose and debris,
+        // including relays and wells that strike from the far side of the target.
+        var point = AimPoint(enemy);
+        var direction = incoming ?? (periodic ? Vector2.Up : (_visual==null ? GlobalPosition : RiderCenter).DirectionTo(point));
+        enemy.ReceiveBlow(whole,direction,periodic);
         if (enemy.CurrentHealth >= before) return false;
-        // A relay, blast or gravity well may hit from the opposite side to Ren.
-        // Preserve the impulse that survived the enemy's knockback resistance.
-        if (enemy.CurrentHealth > 0 && incoming is { } travel && travel != Vector2.Zero)
-            enemy.Velocity = travel.Normalized()*enemy.Velocity.Length();
         ChargeUltimate(0.05f * (before - enemy.CurrentHealth) / _attackScale);
         int dealt = before - enemy.CurrentHealth;
         if (Diagnostics is { } telemetry)
@@ -100,9 +103,7 @@ public partial class PlayerController
             var hits = telemetry.Stats.Damage;
             hits[ability] = hits.GetValueOrDefault(ability) + dealt;
         }
-        var point = AimPoint(enemy);
-        DamageDealt?.Invoke(enemy, point, dealt, enemy.CurrentHealth, enemy.MaxHealth, mineral, critical, periodic,
-            incoming ?? (periodic ? Vector2.Up : RiderCenter.DirectionTo(point)));
+        DamageDealt?.Invoke(enemy, point, dealt, enemy.CurrentHealth, enemy.MaxHealth, mineral, critical, periodic, direction);
         float leech = Mathf.Min(_leechBudget, dealt * Buff("leech"));
         _leechBudget -= leech;
         Repair(dealt * ((periodic ? 0 : Stats["life_leech"]) + Consume("siphon")) + leech);

@@ -1,0 +1,111 @@
+using Godot;
+
+public partial class MissionView3D
+{
+    private void UpdateMobWarning(BiomeMob mob)
+    {
+        var warning = _warnings[mob];
+        if (mob.FiresBurst)
+        {
+            // Keep the sensor lit between rounds without extending the interrupt window.
+            warning.Visible = mob.Telegraphing || mob.ShotsPending;
+            if (warning.Visible)
+            {
+                warning.SetInstanceShaderParameter("charge",mob.ShotsPending ? 1f : mob.Charge);
+                warning.SetInstanceShaderParameter("dim",_preferences.ReducedFlash);
+            }
+            return;
+        }
+        warning.Visible = mob.Telegraphing;
+        if (warning.TopLevel && warning.Visible) warning.Position = Point(mob.WarningCenter,10);
+        warning.Scale = Vector3.One * mob.WarningRadius;
+        warning.Transparency = .5f * (1 - mob.Charge);
+        if (warning.GetChildCount()==0) return;
+        var path = mob.AttackPath;
+        var beam = warning.GetChild<MeshInstance3D>(0);
+        beam.Visible = warning.Visible && path != Vector2.Zero;
+        if (!beam.Visible) return;
+        beam.Position = Point(mob.GlobalPosition + path * .5f,12);
+        beam.Rotation = new(0,0,-path.Angle());
+        beam.Scale = new(path.Length(),1 + mob.Charge,1);
+        beam.Transparency = .7f - .45f * mob.Charge;
+    }
+
+    // A side fall accelerates down, settles on the armor, then pushes back
+    // up before the stagger ends. Damage and collision stay on EnemyBase.
+    private static float FallPose(EnemyBase enemy)
+    {
+        if (enemy.FallDirection==0 || enemy.StaggerAge<0) return 0;
+        float time = enemy.StaggerAge;
+        float tip = Mathf.Min(1,time/.15f);
+        float bounce = Mathf.Sin(Mathf.Clamp((time-.15f)/.073f,0,1)*Mathf.Pi);
+        return enemy.FallDirection*(tip*tip-.071f*bounce)*(1-Mathf.SmoothStep(.225f,.395f,time));
+    }
+
+    private void PoseEnemy(EnemyBase enemy, Node3D model, float facing, Vector2 push, float fall)
+    {
+        float down = Mathf.Abs(fall);
+        bool walker = enemy is RaiderEnemy;
+        float size = enemy is CombatDroneEnemy { IsGuardian:true } ? enemy.Scale.Y : 1;
+        float angle = -push.X*.24f*(1-down);
+        float compress = push.Length()*.075f;
+        if (!_preferences.ReducedMotion)
+        {
+            if (enemy is RaiderEnemy raider)
+                angle += facing*(.12f*raider.Windup-.185f*raider.Strike);
+            if (enemy is DroneEnemy or CombatDroneEnemy)
+            {
+                float bank = Mathf.Clamp(enemy.Velocity.X/128,-1,1);
+                float idle = Mathf.Sin(_time*3.2f+enemy.MotionPhase);
+                angle += (.036f*idle-.17f*bank)*(enemy.Telegraphing ? .37f : 1);
+            }
+            if (enemy is BombBot bot)
+                angle -= .13f*Mathf.Clamp(bot.Velocity.X/65,-1,1);
+        }
+
+        // A raider is rooted at its boots. Keep its center over the hitbox
+        // as it rolls onto a shoulder. Low, wide shells tip over a flank.
+        float slope = down>0 && enemy.IsOnFloor() ? -Mathf.Asin(Mathf.Clamp(enemy.GetFloorNormal().X,-1,1)) : 0;
+        var turn = new Basis(Vector3.Back,angle+slope*down-(walker ? 1.49f : .48f)*fall);
+        var roll = new Basis(Vector3.Right,walker ? .1f*down : 1.19f*down);
+        var basis = turn*roll*new Basis(Vector3.Up,-.25f+push.X*.11f)
+            *Basis.FromScale(new Vector3(facing,1-compress,1)*size);
+        var offset = new Vector3(push.X*3.5f,-push.Y*3.1f,0)*(1-down);
+        if (walker)
+        {
+            offset.X -= 13*basis.Y.X*down;
+            if (enemy.IsOnFloor()) offset.Y = 0;
+        }
+        if (down>0)
+        {
+            var normal = new Basis(Vector3.Back,slope).Y;
+            // Rectangular collision shapes touch slopes at the uphill corner.
+            float ground = walker ? -10*Mathf.Abs(normal.X)
+                : -(11*normal.Y+12*Mathf.Abs(normal.X))*((BiomeMob)enemy).Species.Size;
+            float bottom = LowestPoint(model,new Transform3D(basis,offset),normal);
+            if (float.IsFinite(bottom)) offset += normal*((ground-bottom)*Mathf.SmoothStep(0,.22f,down));
+        }
+        model.Transform = new(basis,model.Position+offset);
+    }
+
+    // Only sample a falling enemy. Use the current boots, arm and shell
+    // bounds so different silhouettes settle against the same floor plane.
+    private static float LowestPoint(Node3D root, Transform3D pose, Vector3 normal)
+    {
+        float bottom = float.PositiveInfinity;
+        for (int i=0;i<root.GetChildCount();i++)
+        {
+            if (root.GetChild(i) is not Node3D part || part.TopLevel || !part.Visible) continue;
+            var local = pose*part.Transform;
+            if (part is MeshInstance3D mesh)
+            {
+                var bounds = mesh.GetAabb();
+                var axis = normal*local.Basis;
+                float low = normal.Dot(local*bounds.GetCenter())-.5f*axis.Abs().Dot(bounds.Size);
+                bottom = Mathf.Min(bottom,low);
+            }
+            else if (part.GetChildCount()>0) bottom = Mathf.Min(bottom,LowestPoint(part,local,normal));
+        }
+        return bottom;
+    }
+}

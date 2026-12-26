@@ -52,7 +52,7 @@ void battle_wear(vec2 p, inout vec3 coat, inout float rough, inout float metal, 
             base = vec3(.012,.005,.008)+vec3(.12,.024,.004)*(1.-soot);
             lip = vec3(.31,.075,.019);
             glow = vec3(3.1,.39,.016);
-            energy = .026*soot+1.23*crack+.48*chip;
+            energy = crack*(.53+.7*crack)+.24*chip;
         } else if (kind == 2) { // Verdant: etched paint and a wet, pitted rim.
             base = vec3(.023,.072,.011);
             lip = vec3(.39,.62,.038);

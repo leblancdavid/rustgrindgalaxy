@@ -4,6 +4,15 @@ using Godot;
 
 public partial class PlayerController : CharacterBody2D
 {
+	// The ship, stat preview and mission all instantiate the same scene. Keep
+	// its managed wrapper alive across rapid ship/mission transitions.
+	private static PackedScene _scene;
+	internal static PlayerController Create()
+	{
+		_scene ??= GD.Load<PackedScene>("res://scenes/player/Player.tscn");
+		return _scene.Instantiate<PlayerController>();
+	}
+
 	[Export] public float MoveSpeed = 225.0f;
 	[Export] public float GroundAcceleration = 720.0f;
 	[Export] public float CoastDeceleration = 80.0f;
@@ -556,40 +565,46 @@ public partial class PlayerController : CharacterBody2D
 			source == null ? Vector2.Up : AimPoint(source).DirectionTo(RiderCenter));
 
 	internal void ReceiveImpact(int amount, EnemyBase? source, bool bullet, bool hazard, bool explosion,
-		Vector2 incoming, MineralType? element = null)
+		Vector2 incoming, MineralType? element = null, Vector2? round = null)
 	{
-		if (amount <= 0 || IsDead || _evade > 0 || _invulnerabilityTimeRemaining > 0.0f)
-			return;
+		if (amount <= 0 || IsDead) return;
 
 		if (GodMode)
 		{
-			_invulnerabilityTimeRemaining = InvulnerabilityDuration;
+			if (!Evading && _invulnerabilityTimeRemaining <= 0) _invulnerabilityTimeRemaining = InvulnerabilityDuration;
 			return;
 		}
-
-		amount -= LegacyArmor;
-
-		if (amount <= 0)
+		if (Evading || _invulnerabilityTimeRemaining > 0)
 		{
-			HullImpact?.Invoke(incoming, null, true);
+			HullImpact?.Invoke(new(incoming, element, round, 0, Evading ? MineralType.Solar : null));
 			return;
 		}
 
-		float shield = Barrier;
-		float damage = Defend(Mathf.RoundToInt(amount * _hitScale), source, bullet, hazard, explosion);
+		// Compare to the same hit without active defenses. Passive damage reduction
+		// and the rider's separate knockback stat still apply independently.
+		bool contact = source != null && !bullet && !explosion;
+		float passive = 1 - Stats.Reduction(IsGrinding, !IsOnFloor(), bullet, contact, _life * 2 < _capacity);
+		float exposed = Mathf.RoundToInt(amount * _hitScale) * passive;
+		int remaining = amount - LegacyArmor;
+		MineralType? guard = null;
+		float damage = remaining <= 0 ? 0 : Defend(Mathf.RoundToInt(remaining * _hitScale),
+			source, bullet, hazard, contact, passive, out guard);
+		if (OverclockImmune) damage = 0;
 		element ??= explosion ? MineralType.Cinder : hazard ? MineralType.Solar : null;
-		if (Barrier < shield) HullFeedback?.Invoke(shield - Barrier, "block");
-		if (damage <= 0 || OverclockImmune)
+		if (exposed > damage) HullFeedback?.Invoke(exposed - damage, "block");
+		if (damage <= 0)
 		{
-			HullImpact?.Invoke(incoming, element, true);
+			HullImpact?.Invoke(new(incoming, element, round, 0, guard));
 			return;
 		}
+		float through = Mathf.Min(1, damage / exposed);
 		HullDamaged = true;
 		_sounds?.Play(GameAudio.Cue.Damage);
 		float before = _life;
 		_life = Mathf.Max(0, before - damage);
+		bool braced = !IsDead && (source != null || bullet) && Buff("safety_net") > 0;
 		// The impact listener needs the final hull state to identify a lethal hit.
-		HullImpact?.Invoke(incoming, element, false);
+		HullImpact?.Invoke(new(incoming, element, round, through, guard, braced));
 		HullFeedback?.Invoke(before - _life, "hit");
 		if (Diagnostics is { } telemetry)
 		{
@@ -598,16 +613,16 @@ public partial class PlayerController : CharacterBody2D
 			hits[cause] = hits.GetValueOrDefault(cause) + (before - _life);
 			if (IsDead) telemetry.Stats.Deaths++;
 		}
-		if (!IsDead && (source != null || bullet) && Buff("safety_net") == 0)
+		if (braced) Consume("safety_net");
+		else if (!IsDead && (source != null || bullet))
 		{
 			if (HasActiveTrick()) { CancelActiveTrick(); ClearQueuedTrick(); }
 			float direction = Mathf.Abs(incoming.X) > .01f ? Mathf.Sign(incoming.X)
 				: source == null ? -GetVisualTravelDirection() : Mathf.Sign(GlobalPosition.X - source.GlobalPosition.X);
-			float push = direction * 70 * (1 + Stats["knockback_received"]);
+			float push = direction * 70 * through * (1 + Stats["knockback_received"]);
 			if (IsGrinding) _balanceValue += push / 280;
 			else _pendingBoostImpulse.X += push;
 		}
-		else if (source != null || bullet) Consume("safety_net");
 		if (hazard && Buff("purge") == 0) Store("shock_slow", .25f, 1.2f * (1 + Stats["harmful_duration"]));
 		_invulnerabilityTimeRemaining = RecoveryProtection;
 

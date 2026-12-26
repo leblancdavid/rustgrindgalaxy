@@ -19,24 +19,92 @@ public partial class CombatFeedback
         }
     }
 
+    private float ShieldRadius => _settings.ReducedMotion ? 25 : 25+Mathf.Sin(_time*6);
+    private const int ShieldPanels = 10;
+
+    // Trace back along the actual shot tangent to the near side of the shield.
+    // This also places the pulse correctly for a low or glancing hit.
+    private Vector2 ShieldEntry(Vector2 point, Vector2 direction)
+    {
+        var across = direction.Orthogonal();
+        float offset = Mathf.Clamp((point-RiderPosition).Dot(across)/ShieldRadius,-.95f,.95f);
+        return across*offset-direction*Mathf.Sqrt(1-offset*offset);
+    }
+
+    private Rect2 _roundTarget;
+
+    internal void MeetShield(ProjectileModel model, BulletProjectile shot)
+    {
+        var projected = Plane(model.Position);
+        var toRider = RiderPosition-projected;
+        if (toRider.LengthSquared()>30*30 || _player.IsDead ||
+            !_player.GuardsRounds && _player.InvulnerabilityTimeRemaining<=0) return;
+        // A near miss can cross the decorative rim. Project both collision
+        // boxes onto the axis across the shot so it can fly past uninterrupted.
+        if (_roundTarget.Size==Vector2.Zero)
+        {
+            var hull = _player.GetNode<CollisionShape2D>("CollisionShape2D");
+            var round = shot.GetNode<CollisionShape2D>("CollisionShape2D");
+            var size = hull.Shape.GetRect().Size+round.Shape.GetRect().Size;
+            _roundTarget = new(hull.Position-round.Position-size*.5f,size);
+        }
+        var direction = shot.TravelDirection;
+        var across = direction.Orthogonal();
+        var offset = _player.GlobalPosition+_roundTarget.GetCenter()-shot.GlobalPosition;
+        if (Mathf.Abs(offset.Dot(across))>_roundTarget.Size.Dot(across.Abs())*.5f) return;
+        // Hold the nose at the rim for the final frames of approach. Ease off
+        // if the rider moves clear. The physics body and hit timing never move.
+        float closing = toRider.Dot(direction);
+        if (closing<=-6) return;
+        var edge = ShieldEntry(projected,direction)*ShieldRadius;
+        float shift = 3-(edge+toRider).Dot(direction);
+        if (shift>0) model.Position -= new Vector3(direction.X,-direction.Y,0)*
+            (shift*Mathf.SmoothStep(-6,0,closing));
+    }
+
     private void Shield(Vector2 center, float radius, Color color)
     {
         Stamp(Brush.Shield,center,Vector2.One*radius,Fade(color,color.A*(_settings.ReducedFlash ? .38f : .73f)));
-        // Faceted translucent panels with open seams and a bright outer rim.
-        for (int i = 0; i < 10; i++)
+        for (int i=0;i<ShieldPanels;i++)
+            ShieldPanel(center,radius,i*Mathf.Tau/ShieldPanels,color,0);
+    }
+
+    // The same seams stay visible as light travels out from a struck panel.
+    private void ShieldPanel(Vector2 center, float radius, float angle, Color color, float charge)
+    {
+        var left = Vector2.FromAngle(angle - .28f);
+        var right = Vector2.FromAngle(angle + .28f);
+        var a = center + left * radius;
+        var b = center + right * radius;
+        var c = center + right * (radius - 6);
+        var d = center + left * (radius - 6);
+        Face(Point(a), Point(b), Point(c), Fade(color, color.A * (.36f+.54f*charge)));
+        Face(Point(c), Point(d), Point(a), Fade(color, color.A * (.16f+.51f*charge)));
+        Beam(a, b, color, 2.4f+1.7f*charge);
+        Beam(a, a.Lerp(b, .45f+.55f*charge), Fade(Colors.White, color.A), 1);
+    }
+
+    private void DrawGuard(Blow hit, Vector2 point, float t, float fade)
+    {
+        var normal = -hit.Direction;
+        float strength = fade*hit.Strength*(hit.Repeat ? .72f : 1);
+        float radius = ShieldRadius;
+        float front = 1-(1-t)*(1-t);
+        float bearing = normal.Angle();
+        for (int i=0;i<ShieldPanels;i++)
         {
-            float angle = i * Mathf.Tau / 10;
-            var left = Vector2.FromAngle(angle - .28f);
-            var right = Vector2.FromAngle(angle + .28f);
-            var a = center + left * radius;
-            var b = center + right * radius;
-            var c = center + right * (radius - 6);
-            var d = center + left * (radius - 6);
-            Face(Point(a), Point(b), Point(c), Fade(color, color.A * .36f));
-            Face(Point(c), Point(d), Point(a), Fade(color, color.A * .16f));
-            Beam(a, b, color, 2.4f);
-            Beam(a, a.Lerp(b, .45f), Fade(Colors.White, color.A), 1);
+            float angle = i*Mathf.Tau/ShieldPanels;
+            float arc = Mathf.Abs(Mathf.AngleDifference(bearing,angle));
+            float wave = 1-Mathf.SmoothStep(.25f,1,Mathf.Abs(arc-1.56f*front));
+            if (wave<=0) continue;
+            float lift = _settings.ReducedMotion ? 0 : wave*strength*3;
+            ShieldPanel(RiderPosition,radius+lift,angle,Fade(hit.FlashColor,wave*strength),wave);
         }
+        var glow = Fade(hit.FlashColor,strength);
+        Puff(point,15,glow);
+        Crescent(RiderPosition,normal,radius+2+6*front,12+10*front,3*(1-t),glow);
+        if (!_settings.ReducedFlash)
+            Glint(point,10*(1-t),Fade(Hot,strength),bearing);
     }
 
     private void DrawActivation(Cast cast, Vector2 center, float t, Color color)

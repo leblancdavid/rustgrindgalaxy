@@ -1,5 +1,4 @@
 using Godot;
-using System.Collections.Generic;
 
 public enum WatchdogState
 {
@@ -63,24 +62,23 @@ public static class EnemySteering
     private const uint TerrainMask = 1u;
     private const float StepUpCheckStepHeight = 24f;
 
-    public static Vector2 ComputeSeparationPush(
-        Vector2 selfPosition,
-        IEnumerable<Node2D> peers,
-        float radius,
-        float strength)
+    public static Vector2 ComputeSeparationPush(Node2D self, float radius, float strength)
     {
-        if (radius <= 0f || strength <= 0f || peers == null)
+        if (radius <= 0f || strength <= 0f)
             return Vector2.Zero;
 
         var push = Vector2.Zero;
+        var selfPosition = self.GlobalPosition;
         var radiusSq = radius * radius;
-        foreach (var peer in peers)
+        // Read the group once in tree order. Only nearby peers need a
+        // deletion check, and the result never outlives this steering step.
+        foreach (var node in self.GetTree().GetNodesInGroup("mobs"))
         {
-            if (peer == null || !GodotObject.IsInstanceValid(peer))
+            if (node is not Node2D peer || peer == self)
                 continue;
             var diff = selfPosition - peer.GlobalPosition;
             var distSq = diff.LengthSquared();
-            if (distSq <= 0.0001f || distSq > radiusSq)
+            if (distSq <= 0.0001f || distSq > radiusSq || peer.IsQueuedForDeletion())
                 continue;
             var dist = Mathf.Sqrt(distSq);
             var falloff = 1f - (dist / radius);
@@ -113,10 +111,12 @@ public static class EnemySteering
         if (forwardDistance <= 0f || downDistance <= 0f)
             return false;
         var space = self.GetWorld2D().DirectSpaceState;
-        var origin = self.GlobalPosition + forwardDir.Normalized() * forwardDistance;
+        // Start above the feet so an uphill slope cannot put the ray inside the floor.
+        var point = self.GlobalPosition + forwardDir.Normalized() * forwardDistance;
+        var origin = point + Vector2.Up * Mathf.Min(48,forwardDistance+6);
         using var query = PhysicsRayQueryParameters2D.Create(
             origin,
-            origin + new Vector2(0, downDistance),
+            point + new Vector2(0, downDistance),
             TerrainMask);
         using var hit = space.IntersectRay(query);
         return hit.Count > 0;

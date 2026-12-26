@@ -16,13 +16,21 @@ public partial class BiomeMob : EnemyBase
     };
     public float Charge => Telegraphing ? Mathf.Clamp(1 - _windup / Species.Windup, 0, 1) : 0;
     internal override bool Telegraphing => CurrentState == EnemyState.Attack && _windup > 0;
+    internal bool FiresBurst => Species.Attack is MobAttack.Volley or MobAttack.Strafe;
+    internal bool ShotsPending => _shots>0;
     private bool _air;
     internal bool IsFlyer => _air;
     internal bool Lunging => CurrentState == EnemyState.Attack && _motion > 0;
+    internal float Recovery => Mathf.Clamp(_recovery/Species.Recovery,0,1);
+    internal float BackflipTurn => !Lunging || Species.Attack!=MobAttack.Backflip ? 0
+        : Mathf.SmoothStep(.02f,FlightTime*.87f,.62f-_motion);
+    internal float Stance { get; private set; }
     private bool Rooted => !_air && Species.Body is MobBody.Bloom or MobBody.Idol or MobBody.Sentry
         or MobBody.Fungus or MobBody.Crystal or MobBody.Cannon or MobBody.Mask;
     private Vector2 _home, _aim, _lock;
-    private float _windup, _recovery, _motion, _clock, _nextShot;
+    private const float Gravity = 900;
+    private float _windup, _recovery, _motion, _clock, _nextShot, _jumpSpeed, _launch;
+    private float FlightTime => 2*_launch/Gravity;
     private int _shots;
     private PackedScene _bullet = null!;
 
@@ -114,11 +122,16 @@ public partial class BiomeMob : EnemyBase
     {
         if (Player == null || Player.IsDead) { SetState(EnemyState.Patrol); return; }
         var offset = Target;
-        Facing = offset.X < 0 ? -1 : 1;
+        if (Mathf.Abs(offset.X)>5) Facing = offset.X < 0 ? -1 : 1;
         if (_recovery <= 0 && offset.Length() <= Species.Range && (_air || IsOnFloor()))
         {
             _aim = AimDirection(offset);
             _lock = GlobalPosition + offset;
+            // Hold the same stance through the warning, release and follow-through,
+            // even if the next movement decision arrives during the attack.
+            Stance = Lane;
+            if (Species.Attack is MobAttack.Pounce or MobAttack.Stomp or MobAttack.Backflip)
+                _jumpSpeed = PlanJump(offset.X);
             _windup = Species.Windup;
             Velocity = Vector2.Zero;
             SetState(EnemyState.Attack);
@@ -127,24 +140,88 @@ public partial class BiomeMob : EnemyBase
         Move(dt, true);
     }
 
+    // Choose the landing on commitment. The rider can still escape the arc
+    // during the warning. Shorten a jump if its landing would be over a gap.
+    private float PlanJump(float dx)
+    {
+        bool away = Species.Attack==MobAttack.Backflip;
+        _launch = Species.Attack switch { MobAttack.Stomp => 220, MobAttack.Backflip => 226, _ => 265 };
+        _launch *= 1+Stance*.075f;
+        float side = away ? -Facing : Facing;
+        float reach = (away ? 185 : Species.Speed)*FlightTime;
+        float lead = Mathf.Clamp(Player!.Velocity.X*Facing*.19f,-32,36);
+        float through = Species.Attack==MobAttack.Stomp ? 0 : Plan==Approach.Rush ? 42 : 18;
+        float distance = away ? reach*(.88f+.12f*Stance) : Mathf.Clamp(Mathf.Abs(dx)+lead+through,36,reach);
+        while (distance>0 && !EnemySteering.HasFloorAhead(this,Vector2.Right*side,distance,76))
+            distance = Mathf.Max(0,distance-16);
+        return side*distance/FlightTime;
+    }
+
     private void Move(float dt, bool chasing)
     {
-        float dx = _home.X - GlobalPosition.X;
+        // Choose a destination and steer into it. A windup locks the position
+        // and aim above; only patrol, pursuit and recovery can change course.
+        float wave = Mathf.Sin(MotionPhase+_clock*(Species.Role==MobRole.Heavy ? 1.6f : 2.9f));
+        float speed = Species.MoveSpeed*Pace;
+        float dx = _home.X-GlobalPosition.X;
+        float height = _home.Y+9*wave;
         if (chasing)
         {
-            float spacing = Species.Attack == MobAttack.Rain ? 0 : _air ? 118 : 48;
-            dx = Target.X - Facing * spacing;
+            float spacing = Species.Attack switch
+            {
+                MobAttack.Rain => 0,
+                MobAttack.Dive => 64,
+                MobAttack.Pounce or MobAttack.Ram or MobAttack.Stomp => 38,
+                MobAttack.RushShot or MobAttack.Backflip => 74,
+                _ => Species.Range*.56f
+            };
+            float lead = Mathf.Clamp(Player!.Velocity.X*.16f,-39,39);
+            if (_recovery>0)
+            {
+                // Recover outside the rider's path, close for a second pass,
+                // or hold a firing distance. Runners change lanes more quickly.
+                float closing = Mathf.Max(0,-lead*Facing);
+                spacing += Plan switch
+                {
+                    Approach.Withdraw => 50+closing,
+                    Approach.Check => 26+Lane*14,
+                    Approach.Rush => -25,
+                    _ => 9*wave
+                };
+                if (Plan==Approach.Check && Mathf.Abs(Target.X)<Species.Range) speed *= .36f;
+            }
+            else spacing = Mathf.Min(spacing,Species.Range*.42f);
+            dx = Target.X+lead-Facing*spacing;
+            if (_air)
+            {
+                float above = Species.Attack switch
+                {
+                    MobAttack.Rain => 108, MobAttack.Dive => 62, MobAttack.Strafe => 48, _ => 81
+                };
+                height = Mathf.Clamp(Player.GlobalPosition.Y-above+Lane*27+wave*12,_home.Y-58,_home.Y+52);
+            }
         }
-        float vx = Rooted ? 0 : Mathf.Clamp(dx * 2, -Species.MoveSpeed, Species.MoveSpeed);
-        _desiredHorizontalVelocity = new(vx, 0);
+        else
+        {
+            if (Plan!=Approach.Check) dx += Lane*32;
+            speed *= .45f;
+            if (!Rooted && Mathf.Abs(dx)>8) Facing = Mathf.Sign(dx);
+        }
         if (_air)
         {
-            float height = _home.Y + 9 * Mathf.Sin(_clock * 3);
-            Velocity = new(vx, Mathf.Clamp((height - GlobalPosition.Y) * 4, -155, 155));
+            float response = Species.Body switch { MobBody.Carrier or MobBody.Ray => 4, MobBody.Rotor => 12, _ => 7 };
+            FlyToward(new(GlobalPosition.X+dx,height),speed,response,dt,38);
         }
-        else Velocity = new(vx, Velocity.Y + 900 * dt);
-        MoveAndSlide();
-        if (_air) ClampAboveFloor(38);
+        else
+        {
+            float acceleration = Species.Role switch
+            {
+                MobRole.Heavy => 180, MobRole.Runner or MobRole.PackRunner => 830, _ => 440
+            };
+            float vx = Rooted ? 0 : GroundSpeed(Mathf.Clamp(dx*3,-speed,speed),acceleration,dt);
+            Velocity = new(vx,Velocity.Y+Gravity*dt);
+            MoveAndSlide();
+        }
         if (GlobalPosition.Y > _home.Y + 480) QueueFree();
     }
 
@@ -160,11 +237,13 @@ public partial class BiomeMob : EnemyBase
         {
             _motion -= dt;
             bool jumping = Species.Attack is MobAttack.Pounce or MobAttack.Backflip or MobAttack.Stomp;
-            if (jumping) Velocity += Vector2.Down * 900 * dt;
+            if (!_air) Velocity += Vector2.Down * Gravity * dt;
             MoveAndSlide();
             if (Species.Attack == MobAttack.Strafe) FireSequence(dt);
-            if (_motion > 0 && !IsOnWall() && !(jumping && IsOnFloor())) return;
-            Velocity = Vector2.Zero;
+            bool diving = Species.Attack==MobAttack.Dive;
+            if (_motion > 0 && !IsOnWall() && !((jumping || diving) && IsOnFloor())) return;
+            if (diving) Velocity = new(Velocity.X*.36f,-63);
+            else Velocity = _air || IsOnFloor() ? Vector2.Zero : new(0,Velocity.Y);
             if (Species.Attack == MobAttack.Stomp && IsOnFloor())
             {
                 ReleaseArea(GlobalPosition,WarningRadius);
@@ -212,9 +291,10 @@ public partial class BiomeMob : EnemyBase
                 Velocity = new(Facing * Species.Speed, 0);
                 _motion = .6f;
                 break;
-            case MobAttack.Pounce:
-                Velocity = new(Facing * Species.Speed, -265);
-                _motion = .72f;
+            case MobAttack.Pounce or MobAttack.Backflip or MobAttack.Stomp:
+                if (Species.Attack==MobAttack.Backflip) Fire(_aim);
+                Velocity = new(_jumpSpeed,-_launch);
+                _motion = Species.Attack switch { MobAttack.Stomp => .8f, MobAttack.Backflip => .62f, _ => .72f };
                 break;
             case MobAttack.Dive:
                 Velocity = _aim * Species.Speed;
@@ -259,15 +339,6 @@ public partial class BiomeMob : EnemyBase
             case MobAttack.Helix:
                 Fire(_aim).Weave = 17;
                 Fire(_aim).Weave = -17;
-                break;
-            case MobAttack.Backflip:
-                Fire(_aim);
-                Velocity = new(-Facing * 185, -226);
-                _motion = .62f;
-                break;
-            case MobAttack.Stomp:
-                Velocity = new(Facing * Species.Speed, -220);
-                _motion = .8f;
                 break;
             case MobAttack.RushShot:
                 Velocity = new(Facing * Species.Speed, 0);

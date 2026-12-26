@@ -42,7 +42,7 @@ public partial class MineLayer : EnemyBase
         }
     }
 
-    public override void TakeDamage(int amount, Node2D? damageSource = null)
+    internal override void ReceiveBlow(int amount, Vector2 incoming, bool periodic)
     {
         if (_shieldActive)
         {
@@ -53,7 +53,7 @@ public partial class MineLayer : EnemyBase
             return;
         }
 
-        base.TakeDamage(amount, damageSource);
+        base.ReceiveBlow(amount, incoming, periodic);
     }
 
     protected override void UpdatePatrolState(float delta)

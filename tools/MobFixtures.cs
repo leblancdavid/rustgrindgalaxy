@@ -47,6 +47,10 @@ public partial class MobFixtures : Node
 
     public string BodyName(int index) => _roster[index].Species.Body.ToString();
     public float BodyScale(int index) => _roster[index].Species.Size;
+    public int SpeciesIndex(string name) => _roster.FindIndex(p=>p.Species.Name==name);
+    public bool Staggering(EnemyBase enemy) => enemy.CurrentState==EnemyState.Stagger;
+    public bool Toppling(EnemyBase enemy) => enemy.FallDirection!=0;
+    public void SlowWindup(EnemyBase enemy) => enemy.WindupSlow = .5f;
 
     // Paused gallery only: sample the same articulated rig at a fixed travel speed.
     public void PoseShell(Node3D shell, BiomeMob mob, float time, float dt, bool reduced=false)
@@ -89,17 +93,24 @@ public partial class MobFixtures : Node
     public BiomeMob SpawnPainted(int index, PlayerController player, Node2D actors,int mineral)
     {
         var (species, air) = _roster[index];
+        return SpawnAt(index,actors,player.Position+new Vector2(62,air ? -90 : -14*species.Size),mineral,0);
+    }
+
+    public BiomeMob SpawnAt(int index, Node2D actors, Vector2 position, int mineral, int power)
+    {
+        var (species, air) = _roster[index];
         _shots = 0;
         _mob = GD.Load<PackedScene>("res://scenes/enemies/BiomeMob.tscn").Instantiate<BiomeMob>();
-        _mob.Configure(species, air);
+        _mob.Configure(species, air, power);
         if (mineral>=0) _mob.RobotColors = RobotPaint.FromMineral((MineralType)mineral);
-        _mob.Position = player.Position + new Vector2(62, air ? -90 : -14 * species.Size);
+        _mob.Position = position;
         _start = _mob.Position;
         actors.AddChild(_mob);
         return _mob;
     }
 
     public bool Warning() => _mob.Telegraphing;
+    public bool Attacking() => _mob.CurrentState==EnemyState.Attack;
 
     public void SetVisualOptions(bool reduced) => SetFeedback(reduced,reduced);
 
@@ -142,10 +153,13 @@ public partial class MobFixtures : Node
         return chord.Length()>24 && (kind is 0 or 2 ? bend<.01f : bend>.2f);
     }
 
-    public bool HitFrom(PlayerController player, EnemyBase enemy, int mineral, int side)
+    public bool HitFrom(PlayerController player, EnemyBase enemy, int mineral, int side) =>
+        Strike(player,enemy,mineral,side,2,false);
+
+    public bool Strike(PlayerController player, EnemyBase enemy, int mineral, int side, float damage, bool periodic)
     {
         var direction = Vector2.Right*side;
-        return player.HitMob(enemy,2,(MineralType)mineral,incoming:direction)
+        return player.HitMob(enemy,damage,(MineralType)mineral,periodic,incoming:direction)
             && enemy.Velocity.Dot(direction)>0;
     }
 
@@ -182,6 +196,8 @@ public partial class MobFixtures : Node
         shot.Initialize(player.GlobalPosition + new Vector2(62, -42), Vector2.Down, 300);
         return shot;
     }
+
+    public string AttackReport() => $"{_mob.Species.Name} / {_mob.CurrentState} / {_shots} shots / {_start} -> {_mob.Position} / floor: {_mob.IsOnFloor()}";
 
     public bool Resolved() => _mob.CurrentState == EnemyState.Chase && _mob.Species.Attack switch
     {

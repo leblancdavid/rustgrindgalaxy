@@ -244,6 +244,14 @@ public partial class PlayerController
     private bool Shielded => _shield + _normal.Shield + _ultimate.Shield > 0 || Buff("mirror_coil") > 0 ||
         Buff("kiln_plating") > 0 || Buff("backdraft") > 0 || Buff("ice_aegis") > 0;
 
+    // Only stop the visible round at a shield that can respond to it. A held
+    // guard may be recharging, and sustained plating only covers contact.
+    private bool ReadyGuard(string id) => Timed(id)>0 || Sustained(id)>0 && Cooldown(id)<=0;
+    internal bool GuardsRounds => Evading || OverclockImmune || LegacyArmor>0 || Barrier>0 ||
+        Timed("kiln_plating")>0 || ReadyGuard("mirror_coil") || ReadyGuard("backdraft") ||
+        ReadyGuard("ice_aegis") || ReadyGuard("capacitor_guard");
+    internal bool ShowShield => GuardsRounds || Sustained("kiln_plating")>0;
+
     private void Protection(string id, float normal, bool held, float dt, SocketBonus bonus)
     {
         float p = normal * bonus.Factor;
@@ -325,19 +333,31 @@ public partial class PlayerController
         }
     }
 
-    private float Defend(float raw, EnemyBase source, bool bullet, bool hazard, bool explosion)
+    private float Defend(float raw, EnemyBase source, bool bullet, bool hazard, bool contact,
+        float passive, out MineralType? guard)
     {
-        bool contact = source != null && !bullet && !explosion;
-        if (contact && Buff("phase_skin") > 0) return 0;
+        guard = null;
+        if (contact && Buff("phase_skin") > 0)
+        {
+            guard = MineralType.Umbra;
+            return 0;
+        }
         float dodge = Stats["dodge"] + (Velocity.Length() > MoveSpeed ? Buff("flash_step") : 0);
-        if (!hazard && dodge > 0 && GD.Randf() < Mathf.Min(.35f, dodge)) return 0;
+        if (!hazard && dodge > 0 && GD.Randf() < Mathf.Min(.35f, dodge))
+        {
+            guard = MineralType.Solar;
+            return 0;
+        }
         float damage = raw;
-        if (source?.Dread > 0) damage *= Mathf.Max(.2f, 1 - source.DreadStrength);
+        if (source?.Dread > 0)
+        {
+            damage *= Mathf.Max(.2f, 1 - source.DreadStrength);
+            guard = MineralType.Umbra;
+        }
         foreach (string id in ProtectionOrder)
         {
-            if (Buff(id) <= 0 || id == "ice_aegis" && !bullet || id == "mirror_coil" && hazard) continue;
+            if (!ReadyGuard(id) || id == "ice_aegis" && !bullet || id == "mirror_coil" && hazard) continue;
             bool once = Timed(id) > 0;
-            if (!once && Cooldown(id) > 0) continue;
             float p = once ? Consume(id) : Buff(id);
             var owner = _ultimate.Held.GetValueOrDefault(id) > _normal.Held.GetValueOrDefault(id) ? _ultimate : _normal;
             float factor = owner == _normal ? _bonuses.During.Factor : 1;
@@ -345,8 +365,12 @@ public partial class PlayerController
             float blocked = once || id is "ice_aegis" or "backdraft" ? damage :
                 Mathf.Min(damage, id == "capacitor_guard" ? damage * .25f * p : 2 * p);
             damage -= blocked;
-            if (blocked > 0) ShowAttack(id, RiderCenter, RiderCenter, life: .3f, follow: true, activation: true,
-                target: id is "mirror_coil" or "ice_aegis" ? source : null);
+            if (blocked > 0)
+            {
+                guard = SubmoduleCatalog.Active(id).Mineral;
+                ShowAttack(id, RiderCenter, RiderCenter, life: .3f, follow: true, activation: true,
+                    target: id is "mirror_coil" or "ice_aegis" ? source : null);
+            }
             if (id == "capacitor_guard")
             {
                 float gain = once ? blocked * .03f * p : Mathf.Min(.1f - owner.Earned, blocked * .03f * factor);
@@ -367,11 +391,15 @@ public partial class PlayerController
                 Callable.From(() => Attack(SubmoduleCatalog.Active("blast_furnace"), p, false)).CallDeferred();
             if (damage <= 0) return 0;
         }
-        damage *= 1 - Stats.Reduction(IsGrinding, !IsOnFloor(), bullet, contact, _life * 2 < _capacity);
-        float mitigation = Buff("sanctuary") + (GlobalPosition.DistanceTo(_sanctuary) < 80 ? Buff("field") : 0)
-            + .6f * Consume("kiln_plating") + (contact ? .35f * Sustained("kiln_plating") : 0)
-            + (Velocity.Y > 0 && (contact || hazard) ? .25f * Sustained("softfall") : 0);
-        damage *= Mathf.Max(.1f, 1 - mitigation);
+        damage *= passive;
+        float field = Buff("sanctuary") + (GlobalPosition.DistanceTo(_sanctuary) < 80 ? Buff("field") : 0);
+        float plating = .6f * Consume("kiln_plating") + (contact ? .35f * Sustained("kiln_plating") : 0);
+        float cushion = Velocity.Y > 0 && (contact || hazard) ? .25f * Sustained("softfall") : 0;
+        if (plating > 0) guard = MineralType.Cinder;
+        else if (field > 0) guard = MineralType.Lumen;
+        else if (cushion > 0) guard = MineralType.Azure;
+        damage *= Mathf.Max(.1f, 1 - (field + plating + cushion));
+        if (Barrier > 0) guard = null; // The outer HP shield takes the remaining hit in cyan.
         void Absorb(Channel c)
         {
             float absorbed = Mathf.Min(damage, c.Shield);

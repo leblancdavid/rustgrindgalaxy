@@ -56,9 +56,9 @@ public sealed class GameSettings
         _sony = name.Contains("sony") || name.Contains("playstation") || name.Contains("dual");
         for (int i=2;i<=8;i++) EquipmentArt.Keys[i-2] = NameOf(i);
     }
-    public void Rumble()
+    public void Rumble(float strength = 1)
     {
-        if (Vibration && Pad >= 0) Input.StartJoyVibration(Pad,.28f,.42f,.12f);
+        if (Vibration && Pad >= 0) Input.StartJoyVibration(Pad,.28f*strength,.42f*strength,.12f);
     }
     public static string LeftAction { get; private set; } = "ui_left";
     public static bool UsingPad { get; set; }

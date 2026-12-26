@@ -67,7 +67,7 @@ Each submodule has **one mineral, one active and one to three distinct passives*
 | Equipped trick | Slot | Submodule | Always-on bonuses | What happens |
 | --- | --- | --- | --- | --- |
 | Kickflip | On Start | Red Cinder · Offense · **Flamethrower** | +5% damage dealt, +8% maximum life | Starting the flip sends a short cone of fire toward the nearest enemy. The rider keeps both bonuses while grinding, grabbing and skating. |
-| Indy Grab | During | Yellow Solar · Defense · **Mirror Coil** | +7.5% Solar damage, +3 percentage points dodge, +7% grind speed | A reflective shield appears when the hold begins and vanishes on release. The Solar damage bonus also boosts Solar attacks installed on other tricks. |
+| Indy Grab | During | Yellow Solar · Defense · **Mirror Coil** | +7.5% Solar damage, +3 percentage points dodge, +7% grind speed | A reflective shield appears while the coil is ready during the hold. The Solar damage bonus also boosts Solar attacks installed on other tricks. |
 
 ### Trigger boundaries
 
@@ -78,6 +78,10 @@ Each submodule has **one mineral, one active and one to three distinct passives*
 | Grind | First rail attachment | While attached and traveling | Controlled rail exit, including an ollie or riding off the end in balance | A balance failure or forced detachment skips the finish. Linked rail joints continue the same grind. |
 
 Starting a queued follow-up resolves the previous trick's completion first. Death, respawn and mission exit clear pending triggers. Already-fired attacks resolve normally when a trick is interrupted. Sustained shields, auras and movement modifiers stop immediately. A triggered effect cannot start another trick or recursively trigger itself.
+
+**Defense on hit:** A full block keeps the trick going. If damage gets through, the share left after active protection scales the shove, loss of rail balance, recoil animation and vibration. Passive damage reduction sets the baseline for that comparison. Knockback received applies separately. Safety Net stops nonlethal interruption and knockback while the rider still takes damage. [Compare four defensive sockets on the same grab](art/DefensePlayback.webp).
+
+For a layered defense, start a grab with Hardlight Shield and hold Mirror Coil. The coil reflects its share first. The barrier absorbs the remainder up to its available HP. During the coil's cooldown, the barrier can still catch a second shot.
 
 **Optional fourth slot — On Land:** Recommend reserving this for later testing. It would use the one-shot column below on the next clean floor landing after a completed trick. Once per equipped trick per airborne chain, even if the same flip is repeated. A failed landing clears pending activations. A rail catch continues the chain. This separates a midair finish from a successful touchdown without requiring another set of effects. No fourth slot is assumed in the counts below.
 
@@ -269,7 +273,7 @@ Solar rewards sustained speed, evasive timing and charging the Ultimate.
 | Offense | Chain Lightning | Strike the nearest enemy and arc to two additional targets. | Pulse lightning to the nearest enemy and one neighbor. |
 | Offense | Velocity Cannon | Fire a bolt whose damage scales with current travel speed. | Build charge from distance traveled and fire every 100 px. |
 | Offense | Static Discharge | Electrify the next enemy touched, releasing a shock burst. | Discharge on contact once per enemy per trick. |
-| Defense | Mirror Coil | For 1.5 s, block the next direct hit and reflect its damage at the attacker. | Display a reflective shield throughout the trick. Block and return one direct hit every 0.75 s. Environmental damage bypasses it. |
+| Defense | Mirror Coil | For 1.5 s, block the next direct hit and reflect its damage at the attacker. | Block up to 2 HP × hold power and return the blocked damage once every 0.75 s. The shield reappears when the coil is ready. Environmental damage bypasses it. |
 | Defense | Flash Step | Evade direct hits for 0.2 s. | Gain 25 pp dodge while moving above normal riding speed. |
 | Defense | Capacitor Guard | Absorb the next hit and convert each point absorbed into 3% Ultimate charge. | Reduce damage by 25% and convert prevented damage into charge, capped at 10% per trick. |
 | Movement | Rail Accelerator | Add speed in the current travel direction; double the impulse on a rail. | Accelerate toward the speed cap, with stronger thrust on rails. |

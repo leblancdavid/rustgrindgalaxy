@@ -58,8 +58,11 @@ public sealed partial class PlaceholderModels
                 continue;
             }
             float age = time-mark.Born;
-            float opacity = destroyed!=null && destroyed.IsAncestorOf(mesh) ? 0 : 1-Mathf.SmoothStep(1.1f,4.2f,age);
-            float heat = dim ? 0 : 1-Mathf.SmoothStep(.08f,1.24f,age);
+            // Keep the paint visible through the soot, even on the hottest frame.
+            bool charred = mark.Kind is 0 or 1;
+            float opacity = destroyed!=null && destroyed.IsAncestorOf(mesh) ? 0
+                : (charred ? .62f : .82f)*(1-Mathf.SmoothStep(1.6f,5.8f,age));
+            float heat = dim ? 0 : (charred ? .6f : .84f)*(1-Mathf.SmoothStep(.1f,1.8f,age));
             mesh.SetInstanceShaderParameter(ImpactState,opacity>0 ? new Vector3(opacity,heat,mark.Kind) : Vector3.Zero);
             if (opacity<=0) _marks.Remove(mesh);
         }

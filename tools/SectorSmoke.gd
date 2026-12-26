@@ -145,12 +145,16 @@ func run():
 			player.GodMode = true
 			await frames(10)
 			assert(boss.Engaged and not boss.Enraged)
+			var momentum = boss.velocity
 			boss.TakeDamage(ceili(boss.MaxHealth * 0.51),player)
-			assert(boss.Enraged)
+			assert(boss.Enraged and not momentum.is_zero_approx() and boss.velocity==momentum)
+			var lens = root.get_camera_3d().get_parent().get_node("Warden/Port/BurstLens")
+			var charged = false
 			for n in 300:
 				if boss.PressWarning: break
+				if lens.get_instance_shader_parameter("charge")>.9: charged = true
 				await physics_frame
-			assert(boss.PressWarning)
+			assert(charged and boss.PressWarning and lens.get_instance_shader_parameter("charge")<0)
 			await frames(24)
 			await capture("keeper")
 			await frames(45)

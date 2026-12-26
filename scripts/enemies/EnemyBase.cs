@@ -1,6 +1,5 @@
 using Godot;
 using System;
-using System.Collections.Generic;
 
 public enum EnemyState
 {
@@ -90,7 +89,6 @@ public abstract partial class EnemyBase : CharacterBody2D
     private ProgressWatchdog _progress;
     private float _lastPositionX;
     private float _stuckCooldownRemaining;
-    private List<Node2D>? _peerCache;
     protected float _hoverPhase;
     protected float _hoverAmplitudeScale = 1.0f;
     protected float _hoverYOffset;
@@ -106,6 +104,7 @@ public abstract partial class EnemyBase : CharacterBody2D
         FloorSnapLength = 20.0f;
         FloorMaxAngle = Mathf.DegToRad(65f);
         _collisionHalfWidth = GetCollisionHalfWidth();
+        InitializeMovement();
         if (_hurtArea != null)
         {
             _hurtArea.BodyEntered += OnHurtAreaBodyEntered;
@@ -142,18 +141,23 @@ public abstract partial class EnemyBase : CharacterBody2D
         }
         UpdateHurtFlash(dt);
         if (DistractionRemaining > 0 && CurrentState != EnemyState.Stagger) return;
+        if ((_planTime -= dt) <= 0) ChooseApproach();
         var before = GlobalPosition;
         UpdateState(dt);
         WindupSlow = 0;
         if (SlowRemaining > 0) GlobalPosition = before.Lerp(GlobalPosition, 0.6f);
     }
 
-    public virtual void TakeDamage(int amount, Node2D? damageSource = null)
+    public void TakeDamage(int amount, Node2D? damageSource = null) =>
+        ReceiveBlow(amount,damageSource?.GlobalPosition.DirectionTo(GlobalPosition) ?? Vector2.Zero,false);
+
+    internal virtual void ReceiveBlow(int amount, Vector2 incoming, bool periodic)
     {
         if (amount <= 0 || CurrentHealth <= 0)
             return;
 
-        CurrentHealth = Mathf.Max(0, CurrentHealth - amount - (WeaknessRemaining > 0 ? 1 : 0));
+        int loss = amount + (WeaknessRemaining > 0 ? 1 : 0);
+        CurrentHealth = Mathf.Max(0, CurrentHealth - loss);
         HurtFlashTimer = 0.15f;
 
         if (CurrentHealth <= 0)
@@ -162,11 +166,8 @@ public abstract partial class EnemyBase : CharacterBody2D
             return;
         }
 
-        if (damageSource != null)
-        {
-            ApplyKnockback(damageSource.GlobalPosition);
-        }
-
+        if (CurrentState != EnemyState.Stagger) FallDirection = 0;
+        ApplyKnockback(incoming.Normalized(), (float)loss/MaxHealth, periodic);
         SetState(EnemyState.Stagger);
     }
 
@@ -185,12 +186,6 @@ public abstract partial class EnemyBase : CharacterBody2D
         }
 
         QueueFree();
-    }
-
-    protected virtual void ApplyKnockback(Vector2 fromPosition)
-    {
-        var dir = GlobalPosition.DirectionTo(fromPosition) * -1;
-        Velocity = dir * (80.0f * (1.0f - KnockbackResistance));
     }
 
     protected virtual void SetState(EnemyState newState)
@@ -342,33 +337,11 @@ public abstract partial class EnemyBase : CharacterBody2D
         _hoverYOffset = rng.RandfRange(-offsetRange, offsetRange);
     }
 
-    protected virtual Vector2 ComputeSeparationPush()
-    {
-        return EnemySteering.ComputeSeparationPush(
-            GlobalPosition,
-            GetPeerMobs(),
-            GetSeparationRadius(),
-            GetSeparationStrength());
-    }
+    protected virtual Vector2 ComputeSeparationPush() =>
+        EnemySteering.ComputeSeparationPush(this,GetSeparationRadius(),GetSeparationStrength());
 
     protected virtual float GetSeparationRadius() => SeparationRadius;
     protected virtual float GetSeparationStrength() => SeparationStrength;
-
-    protected List<Node2D> GetPeerMobs()
-    {
-        if (_peerCache == null)
-            _peerCache = new List<Node2D>(8);
-        _peerCache.Clear();
-        var tree = GetTree();
-        if (tree == null)
-            return _peerCache;
-        foreach (var node in tree.GetNodesInGroup("mobs"))
-        {
-            if (node is Node2D mob && mob != this && !mob.IsQueuedForDeletion())
-                _peerCache.Add(mob);
-        }
-        return _peerCache;
-    }
 
     protected virtual bool OnStuckAction()
     {
@@ -391,15 +364,6 @@ public abstract partial class EnemyBase : CharacterBody2D
         v.X = direction * Mathf.Max(40f, Mathf.Abs(v.X));
         Velocity = v;
         return true;
-    }
-
-    protected virtual void UpdateStaggerState(float delta)
-    {
-        MoveAndSlide();
-        if (_stateTimer >= 0.4f)
-        {
-            SetState(EnemyState.Patrol);
-        }
     }
 
     protected virtual void UpdatePatrolState(float delta) { }
@@ -447,25 +411,19 @@ public abstract partial class EnemyBase : CharacterBody2D
         FaceDirection(Player.GlobalPosition.X - GlobalPosition.X);
     }
 
+    private float FloorBelow(float distance)
+    {
+        var here = GlobalPosition;
+        using var query = PhysicsRayQueryParameters2D.Create(here,here+Vector2.Down*distance,1);
+        using var result = GetWorld2D().DirectSpaceState.IntersectRay(query);
+        return result.Count>0 ? ((Vector2)result["position"]).Y : float.PositiveInfinity;
+    }
+
     protected void ClampAboveFloor(float minDistance, float maxRaycastDistance = 500f)
     {
         if (minDistance <= 0f) return;
-
-        var spaceState = GetWorld2D().DirectSpaceState;
-        using var query = PhysicsRayQueryParameters2D.Create(GlobalPosition, GlobalPosition + new Vector2(0, maxRaycastDistance), 1);
-        using var result = spaceState.IntersectRay(query);
-
-        if (result.Count > 0 && result.ContainsKey("position"))
-        {
-            var floorY = ((Vector2)result["position"]).Y;
-            var minY = floorY - minDistance;
-            if (GlobalPosition.Y > minY)
-            {
-                var pos = GlobalPosition;
-                pos.Y = minY;
-                GlobalPosition = pos;
-            }
-        }
+        float minY = FloorBelow(maxRaycastDistance)-minDistance;
+        if (GlobalPosition.Y>minY) GlobalPosition = new(GlobalPosition.X,minY);
     }
 
     private void UpdateHurtFlash(float delta)

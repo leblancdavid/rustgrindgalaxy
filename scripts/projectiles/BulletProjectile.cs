@@ -84,7 +84,7 @@ public partial class BulletProjectile : Area2D
 
     private void OnHit(Node2D body)
     {
-        if (_hasHit) return;
+        if (_hasHit || IsQueuedForDeletion()) return;
         if (ReverseAfter > 0 && body is not PlayerController)
         {
             Reverse();
@@ -93,8 +93,9 @@ public partial class BulletProjectile : Area2D
         _hasHit = true;
         if (body is PlayerController player)
             player.ReceiveImpact(Damage, IsInstanceValid(Shooter) ? Shooter : null, true, false, false, TravelDirection,
-                ArcGravity != 0 ? MineralType.Cinder : null);
-        SpawnHitSpark();
+                ArcGravity != 0 ? MineralType.Cinder : null, GlobalPosition);
+        // Rider hits place their own sparks on the shield or armor.
+        else SpawnHitSpark();
         QueueFree();
     }
 

@@ -63,7 +63,7 @@ public partial class CharacterSheet : Control
             _scroll.AddChild(page);
             _pages[i] = page;
         }
-        var rider = live ?? GD.Load<PackedScene>("res://scenes/player/Player.tscn").Instantiate<PlayerController>();
+        var rider = live ?? PlayerController.Create();
         try
         {
             if (live == null) rider.ConfigureRider(loadout,data);

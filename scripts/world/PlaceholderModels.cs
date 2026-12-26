@@ -182,7 +182,7 @@ public sealed partial class PlaceholderModels
         }
         if (source is BombBot) return Bomb(colors);
         Node3D root = source switch {
-            CombatDroneEnemy { IsWarden:true } => new WardenRig(),
+            CombatDroneEnemy { IsWarden:true } => new WardenRig { Name = "Warden" },
             CombatDroneEnemy => new OrdnanceRig { Name = "Gunner" },
             _ => new Node3D()
         };
@@ -233,7 +233,7 @@ public sealed partial class PlaceholderModels
                     Hull(pod,new(0,5,0),new(6,2,6),Steel);
                     Hull(pod,default,new(8,9,8),Ink);
                     Plating(pod,new(0,-2,4),new(7,5,3),colors?.Primary ?? ArmorDetails.Iron);
-                    Strip(pod,new(0,-2,6),new(4,2,1),Red);
+                    gunner.Lenses[side<0 ? 0 : 1] = BurstLens(pod,side);
                     Hull(pod,new(0,1,5),new(7,1.4f,2),ArmorDetails.Brass);
                 }
                 break;

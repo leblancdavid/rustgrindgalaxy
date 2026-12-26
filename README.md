@@ -14,6 +14,8 @@
 
 [Watch a landing, cooling armor, Flamethrower and grind sparks](docs/art/LightingPlayback.webp) · [Lighting and shadow comparisons](docs/art/LightAndShadow.jpg) · [Scorched armor as it cools](docs/art/BattleWear.jpg) · [Wet deck reflections](docs/art/CombatLighting.jpg)
 
+[Board travel, knockdown, pounce and dive](docs/art/MovementPlayback.webp) · [Shield blocks, reflection and partial hits](docs/art/DefensePlayback.webp) · [Burst warnings](docs/art/BurstPlayback.webp)
+
 ## Run the game
 
 Use Godot 4.6 .NET with Forward Plus and the .NET SDK. From this directory:

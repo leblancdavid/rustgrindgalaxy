@@ -205,14 +205,15 @@ public partial class MissionView3D : Node3D
         var frame = actor == _world.Player ? _rider.Frame : _moving.GetValueOrDefault(actor);
         if (frame == null) return;
         var center = frame.GlobalPosition;
-        if (actor is RaiderEnemy) center.Y += 16;
+        if (actor is RaiderEnemy) center = frame.ToGlobal(new(0,16,0));
         float size = actor switch
         {
             BiomeMob mob => mob.Species.Size,
             CombatDroneEnemy { IsGuardian:true } => actor.Scale.Y*1.45f,
             _ => 1
         };
-        _models.StampArmor(frame,center,incoming,12*size*Mathf.Sqrt(strength),element,_wearTime);
+        float radius = element is null or MineralType.Cinder ? 10 : 12;
+        _models.StampArmor(frame,center,incoming,radius*size*Mathf.Sqrt(strength),element,_wearTime);
     }
 
     private void RegisterTree(Node node)
@@ -252,9 +253,15 @@ public partial class MissionView3D : Node3D
             for (int i = -2; i <= 2; i++)
                 _models.Box(model,new(i * 5,16 - Mathf.Abs(i),0),new(3,10 - Mathf.Abs(i),6),new Color("ffb43c"),i * -.2f);
         }
-        if (source is BombBot or CombatDroneEnemy or BiomeMob)
+        if (source is BiomeMob { FiresBurst:true } shooter)
+        {
+            var eye = model.GetChild<MobShell>(0).Optic;
+            _warnings.Add(shooter,_models.BurstLens(eye.GetParent<Node3D>(),1,eye.Position));
+        }
+        else if (source is BombBot or BiomeMob)
         {
             var warning = Ring(new Color("ff473d"));
+            warning.Visible = false;
             _warnings.Add((EnemyBase)source, warning);
             model.AddChild(warning);
             warning.Scale = Vector3.One * (source is BombBot bomb ? bomb.ExplosionRadius : 24);
@@ -384,6 +391,10 @@ public partial class MissionView3D : Node3D
         float forward = _rider.Facing;
         float nearestWake = 440;
         Vector4 mobWake = default;
+        // Leave room for offscreen shadows. A gallery camera can inspect any
+        // actor, including the dormant patrols far down the track.
+        float poseRange = _camera.Current ? _camera.Size*GetViewport().GetVisibleRect().Size.Aspect()*.5f+240
+            : float.PositiveInfinity;
         foreach (var (source, model) in _moving)
         {
             var last = model.Position;
@@ -399,9 +410,17 @@ public partial class MissionView3D : Node3D
                     model.Rotation = new(0,0,-rail.GlobalRotation);
                     break;
                 case BulletProjectile shot:
+                    // A collision can resolve before this frame's draw. The
+                    // impact has taken over, so don't draw one last step past it.
+                    if (shot.IsQueuedForDeletion())
+                    {
+                        model.Hide();
+                        break;
+                    }
                     var round = (ProjectileModel)model;
                     if (round.Fresh && IsInstanceValid(shot.Shooter) && _moving.TryGetValue(shot.Shooter,out var shooter))
                         _feedback.Fire(shot,shooter);
+                    _feedback.MeetShield(round,shot);
                     round.Follow(_models,shot,(float)delta,_preferences,_feedback.Plane(round.Position));
                     if (round.Visible) _feedback.Trace(round,shot,_combatLights);
                     break;
@@ -427,6 +446,8 @@ public partial class MissionView3D : Node3D
                 case EnemyBase enemy:
                     // Keep the projector upright through recoil, banking and facing flips.
                     _contacts[enemy].Position = model.Position+PlaceholderModels.ContactOffset;
+                    if (enemy.ProcessMode==ProcessModeEnum.Disabled && Mathf.Abs(model.Position.X-_focus.X)>poseRange)
+                        break;
                     if (enemy.CurrentHealth > 0 && !_preferences.ReducedMotion)
                     {
                         var offset = enemy.GlobalPosition-player.RiderCenter;
@@ -462,14 +483,18 @@ public partial class MissionView3D : Node3D
                     {
                         mark = Ring(status);
                         _status.Add(enemy, mark);
-                        mark.Position = new Vector3(0, 36, 8);
+                        mark.TopLevel = true;
                         mark.Scale = Vector3.One * 7;
                         model.AddChild(mark);
                     }
                     if (mark != null)
                     {
                         mark.Visible = status.A > 0;
-                        if (mark.Visible) ((StandardMaterial3D)mark.MaterialOverride).AlbedoColor = status;
+                        if (mark.Visible)
+                        {
+                            mark.Position = model.Position+new Vector3(0,36,8);
+                            ((StandardMaterial3D)mark.MaterialOverride).AlbedoColor = status;
+                        }
                     }
                     if (enemy is BombBot bomb)
                     {
@@ -478,47 +503,30 @@ public partial class MissionView3D : Node3D
                     }
                     if (enemy is CombatDroneEnemy drone)
                     {
-                        _warnings[drone].Visible = drone.BurstWarning;
                         ((OrdnanceRig)model).Aim(drone,player.RiderCenter,(float)delta,_preferences);
                         if (model is WardenRig rig)
                             rig.Animate(drone,_time,(float)delta,_preferences.ReducedMotion);
                     }
-                    float facing = enemy is not BombBot && enemy.Velocity.X < 0 ? -1 : 1;
-                    if (model is PatrolRig patrol)
+                    var push = _feedback.Reaction(enemy);
+                    float fall = _preferences.ReducedMotion ? 0 : FallPose(enemy);
+                    float facing = enemy switch
                     {
-                        if (enemy is RaiderEnemy raider) facing = raider.LookDirection;
-                        patrol.Pose(enemy,(float)delta,_preferences.ReducedMotion);
-                    }
+                        BombBot or CombatDroneEnemy { IsGuardian:true } => 1,
+                        RaiderEnemy walker => walker.LookDirection,
+                        BiomeMob unit => unit.Facing,
+                        DroneEnemy or CombatDroneEnemy when enemy.CurrentState!=EnemyState.Patrol =>
+                            player.GlobalPosition.X<enemy.GlobalPosition.X ? -1 : 1,
+                        _ => enemy.Velocity.X<0 ? -1 : 1
+                    };
+                    if (model is PatrolRig patrol)
+                        patrol.Pose(enemy,player.RiderCenter,_time,(float)delta,_preferences.ReducedMotion,push,fall);
                     if (enemy is BiomeMob mob)
                     {
-                        facing = mob.Facing;
                         model.GetChild<MobShell>(0).Animate(mob,player.RiderCenter,_time,(float)delta,
-                            _preferences.ReducedMotion,_preferences.ReducedFlash);
-                        var warning = _warnings[mob];
-                        warning.Visible = mob.Telegraphing;
-                        if (warning.TopLevel && warning.Visible) warning.Position = Point(mob.WarningCenter, 10);
-                        warning.Scale = Vector3.One * mob.WarningRadius;
-                        warning.Transparency = .5f * (1 - mob.Charge);
-                        if (warning.GetChildCount() > 0)
-                        {
-                            var path = mob.AttackPath;
-                            var beam = warning.GetChild<MeshInstance3D>(0);
-                            beam.Visible = warning.Visible && path != Vector2.Zero;
-                            if (beam.Visible)
-                            {
-                                beam.Position = Point(mob.GlobalPosition + path * .5f, 12);
-                                beam.Rotation = new(0, 0, -path.Angle());
-                                beam.Scale = new(path.Length(), 1 + mob.Charge, 1);
-                                beam.Transparency = .7f - .45f * mob.Charge;
-                            }
-                        }
+                            _preferences.ReducedMotion,_preferences.ReducedFlash,push,fall);
+                        UpdateMobWarning(mob);
                     }
-                    var push = _feedback.Reaction(enemy);
-                    float recoil = push.Length()*.1f;
-                    model.Position += new Vector3(push.X,-push.Y,0)*4;
-                    model.Basis = new Basis(Vector3.Back,-push.X*.23f) * new Basis(Vector3.Up, -0.25f + recoil)
-                        * Basis.FromScale(new Vector3(facing * (1 + recoil), 1 - recoil, 1) *
-                            (enemy is CombatDroneEnemy { IsGuardian: true } ? enemy.Scale.Y : 1));
+                    PoseEnemy(enemy,model,facing,push,fall);
                     _feedback.TrackAttack(enemy,model,_combatLights);
                     break;
                 case ExplosionEffect:

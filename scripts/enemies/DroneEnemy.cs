@@ -12,7 +12,6 @@ public partial class DroneEnemy : EnemyBase
 
     private float _spawnX;
     private float _spawnY;
-    private float _direction = 1.0f;
     private float _time;
     private float _fireTimer;
     private PackedScene? _bulletScene;
@@ -23,9 +22,7 @@ public partial class DroneEnemy : EnemyBase
     public override void _Ready()
     {
         base._Ready();
-        var rng = new RandomNumberGenerator();
-        rng.Randomize();
-        InitializeHoverVariance(rng, HoverAmplitude * 0.5f);
+        _time = MotionPhase;
         _spawnX = GlobalPosition.X;
         _spawnY = GlobalPosition.Y;
         _bulletScene = GD.Load<PackedScene>("res://scenes/projectiles/BulletProjectile.tscn");
@@ -54,69 +51,43 @@ public partial class DroneEnemy : EnemyBase
 
     protected override void UpdatePatrolState(float delta)
     {
-        FaceDirection(_direction);
         _time += delta;
-
-        var minX = _spawnX - PatrolDistance;
-        var maxX = _spawnX + PatrolDistance;
-        var pos = GlobalPosition;
-
-        if (pos.X <= minX)
-            _direction = 1.0f;
-        else if (pos.X >= maxX)
-            _direction = -1.0f;
-
-        _desiredHorizontalVelocity = new Vector2(_direction * PatrolSpeed, 0f);
-        Velocity = new Vector2(_direction * PatrolSpeed, HoverSpeed * Mathf.Cos(_time * HoverSpeed + _hoverPhase) * HoverAmplitude * _hoverAmplitudeScale);
-        MoveAndSlide();
-        ClampAboveFloor(30f);
+        var loop = new Vector2(_spawnX+PatrolDistance*Mathf.Sin(_time),
+            _spawnY+HoverAmplitude*Mathf.Sin(_time*HoverSpeed));
+        FlyToward(loop,PatrolSpeed*Pace,6,delta,30);
+        FaceDirection(Velocity.X);
     }
 
     protected override void UpdateChaseState(float delta)
     {
-        _time += delta;
-
         if (Player == null)
         {
             SetState(EnemyState.Patrol);
             return;
         }
 
-        var dir = Mathf.Sign(Player.GlobalPosition.X - GlobalPosition.X);
-        FaceDirection(dir);
-
-        var targetY = Player.GlobalPosition.Y - 24.0f + _hoverYOffset;
-        targetY = Mathf.Clamp(targetY, _spawnY - HoverAmplitude * _hoverAmplitudeScale, _spawnY + HoverAmplitude * _hoverAmplitudeScale);
-        var yVelocity = (targetY - GlobalPosition.Y) * 2.0f
-                        + HoverSpeed * Mathf.Cos(_time * HoverSpeed + _hoverPhase) * (HoverAmplitude * 0.3f * _hoverAmplitudeScale);
-
-        _desiredHorizontalVelocity = new Vector2(dir * ChaseSpeed, yVelocity);
-        Velocity = new Vector2(dir * ChaseSpeed, yVelocity);
-        MoveAndSlide();
-        ClampAboveFloor(30f);
-
-        _fireTimer -= delta * AttackRate;
-        if (_fireTimer <= 0 && GlobalPosition.DistanceTo(Player.GlobalPosition) <= AttackRange)
-        {
-            _fireTimer = FireCooldown;
-            FireBullet();
-        }
+        CirclePlayer(delta);
     }
 
     protected override void UpdateAttackState(float delta)
     {
-        FacePlayer();
+        if (Player != null) CirclePlayer(delta);
+    }
 
-        _time += delta;
-        var strafeDir = Player != null ? Mathf.Sign(Player.GlobalPosition.X - GlobalPosition.X) : 0f;
-        Velocity = new Vector2(
-            strafeDir * ChaseSpeed * 0.4f,
-            HoverSpeed * Mathf.Cos(_time * HoverSpeed + _hoverPhase) * HoverAmplitude * _hoverAmplitudeScale);
-        MoveAndSlide();
-        ClampAboveFloor(30f);
+    private void CirclePlayer(float dt)
+    {
+        _time += dt;
+        var rider = Player!.GlobalPosition;
+        float side = Mathf.Sign(rider.X-GlobalPosition.X);
+        float radius = Plan switch { Approach.Withdraw => 163, Approach.Rush => 54, _ => 103 };
+        float lead = Mathf.Clamp(Player.Velocity.X*.17f,-42,42);
+        float y = Mathf.Clamp(rider.Y-67-Lane*32,_spawnY-42,_spawnY+40);
+        var goal = new Vector2(rider.X+lead-side*radius,y+HoverAmplitude*Mathf.Sin(_time*HoverSpeed));
+        FlyToward(goal,ChaseSpeed*Pace,8,dt,30);
+        FaceDirection(side);
 
-        _fireTimer -= delta * AttackRate;
-        if (_fireTimer <= 0)
+        _fireTimer -= dt * AttackRate;
+        if (_fireTimer <= 0 && (CurrentState==EnemyState.Attack || GlobalPosition.DistanceTo(rider)<=AttackRange))
         {
             _fireTimer = FireCooldown;
             FireBullet();

@@ -228,7 +228,7 @@ func run():
 	fixtures.SetVisualOptions(false)
 	await frames(2)
 	assert(lights.all(func(l): return not l.visible))
-	# Hold the simulation bodies in place and measure the visual spring separately
+	# Hold the simulation bodies in place and measure the visual recoil separately
 	# from knockback. The attack directions alternate across the six minerals.
 	for enemy in get_nodes_in_group("mobs"): enemy.process_mode = Node.PROCESS_MODE_DISABLED
 	for shot in get_nodes_in_group("hostile_bullets"): shot.queue_free()
@@ -261,13 +261,14 @@ func run():
 			assert(is_zero_approx(shift) if mode==1 else shift>1.5,str(shift))
 			var plate = shells[i].get_child(0)
 			var wear = plate.get_instance_shader_parameter("impact_state")
-			assert(wear.x==1 and wear.z==i+1 and (wear.y==0)==(mode==2))
+			assert(is_equal_approx(wear.x,.62 if i==0 else .82) and wear.z==i+1 and (wear.y==0)==(mode==2))
 			assert(plate.material_override == shells[0].get_child(0).material_override)
 		assert(lights.any(func(l): return l.visible)==(mode!=2))
 		if mode==0: await capture("elements-strike")
 		await frames(6)
 		if mode==0:
-			assert(shells[0].position.x<victims[0].position.x)
+			var shift = shells[0].position.x-victims[0].position.x
+			assert(shift>0 and shift<3)
 			await capture("elements-return")
 			await check_smoke(smoke_layer)
 		await frames(8)

@@ -43,9 +43,9 @@ public partial class CombatFeedback
         {
             float f = Mathf.PosMod(i*.618f+_time*.44f,1);
             var axis = direction.Rotated((f-.5f)*2.5f)*(i%2==0 ? -1 : 1);
-            float size = (fire ? 19 : 14)*strength*(.82f+f*.46f);
+            float size = (fire ? 16 : 14)*strength*(.82f+f*.46f);
             var velocity = axis*(65+71*f)+Vector2.Up*(fire ? 56 : 27);
-            Smoke(at+axis*5,velocity,Fade(tint,fire ? .86f : .6f),size,
+            Smoke(at+axis*5,velocity,Fade(tint,fire ? .65f : .6f),size,
                 (fire ? .72f : .48f)+f*.16f,fire ? 50 : element==MineralType.Azure ? 9 : 27,fire);
         }
     }

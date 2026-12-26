@@ -15,6 +15,10 @@ public partial class RaiderEnemy : EnemyBase
     private Polygon2D? _bodyVisual;
     private Polygon2D? _headVisual;
     private float _attackAnimTimer;
+    internal bool Uppercut { get; private set; }
+    internal float Windup => CurrentState==EnemyState.Chase && Player!=null
+        ? 1-Mathf.SmoothStep(AttackRange,AttackRange+30,GlobalPosition.DistanceTo(Player.GlobalPosition))
+        : CurrentState==EnemyState.Attack && _attackAnimTimer<=0 ? 1-Mathf.SmoothStep(0,.27f,_attackCooldownTimer) : 0;
     internal float Strike => CurrentState == EnemyState.Attack && _attackAnimTimer > 0
         ? Mathf.Sin(_attackAnimTimer * Mathf.Pi / .25f) : 0;
     internal float LookDirection => FacingNode?.Transform.X.X < 0 ? -1 : 1;
@@ -35,75 +39,46 @@ public partial class RaiderEnemy : EnemyBase
 
     protected override void UpdatePatrolState(float delta)
     {
+        if ((GlobalPosition.X-_spawnX)*_direction>=PatrolDistance || IsOnWall()) _direction *= -1;
         FaceDirection(_direction);
-
-        var gravity = (float)ProjectSettings.GetSetting("physics/2d/default_gravity") * GravityScale;
-
-        var velocity = Velocity;
-        if (!IsOnFloor())
-        {
-            velocity.Y += gravity * delta;
-        }
-
-        var minX = _spawnX - PatrolDistance;
-        var maxX = _spawnX + PatrolDistance;
-        if (GlobalPosition.X <= minX)
-            _direction = 1.0f;
-        else if (GlobalPosition.X >= maxX)
-            _direction = -1.0f;
-
-        velocity.X = _direction * MoveSpeed;
-        _desiredHorizontalVelocity = new Vector2(velocity.X, velocity.Y);
-        ApplyRampAdhesion(ref velocity, delta);
-        Velocity = velocity;
-        MoveAndSlide();
+        Step(Plan==Approach.Check ? 0 : _direction*MoveSpeed*Pace,delta);
     }
 
     protected override void UpdateAlertState(float delta)
     {
         FacePlayer();
-        Velocity = new Vector2(0, Velocity.Y);
-        var gravity = (float)ProjectSettings.GetSetting("physics/2d/default_gravity") * GravityScale;
-        if (!IsOnFloor())
-        {
-            var velocity = Velocity;
-            velocity.Y += gravity * delta;
-            Velocity = velocity;
-        }
+        Step(0,delta);
+    }
+
+    private void Step(float desired, float dt)
+    {
+        var velocity = new Vector2(GroundSpeed(desired,420,dt),Velocity.Y+GetGravity().Y*GravityScale*dt);
+        ApplyRampAdhesion(ref velocity,dt);
+        Velocity = velocity;
         MoveAndSlide();
     }
 
     protected override void UpdateChaseState(float delta)
     {
+        if (Player == null) return;
         FacePlayer();
+        float dx = Player.GlobalPosition.X-GlobalPosition.X;
+        float side = Mathf.Sign(dx);
+        bool incoming = side*Player.Velocity.X < -80;
+        float pace = Plan==Approach.Withdraw && incoming && Mathf.Abs(dx)<79 ? -.7f : Pace;
+        Step(side*ChaseSpeed*pace,delta);
+    }
 
-        var gravity = (float)ProjectSettings.GetSetting("physics/2d/default_gravity") * GravityScale;
-        var velocity = Velocity;
-        if (!IsOnFloor())
-        {
-            velocity.Y += gravity * delta;
-        }
-
-        if (Player != null)
-        {
-            var dir = Mathf.Sign(Player.GlobalPosition.X - GlobalPosition.X);
-            velocity.X = dir * ChaseSpeed;
-        }
-
-        _desiredHorizontalVelocity = new Vector2(velocity.X, velocity.Y);
-        ApplyRampAdhesion(ref velocity, delta);
-        Velocity = velocity;
-        MoveAndSlide();
-
-        if (Player != null && GlobalPosition.DistanceTo(Player.GlobalPosition) <= AttackRange)
-        {
-            SetState(EnemyState.Attack);
-        }
+    protected override void ExitState(EnemyState state)
+    {
+        if (state == EnemyState.Attack) _attackAnimTimer = 0;
     }
 
     protected override void UpdateAttackState(float delta)
     {
-        FacePlayer();
+        // The melee area commits at release. Keep the fist and swipe on that
+        // side if the rider crosses behind the raider during the swing.
+        if (_attackAnimTimer <= 0) FacePlayer();
 
         var gravity = (float)ProjectSettings.GetSetting("physics/2d/default_gravity") * GravityScale;
         var velocity = Velocity;
@@ -135,6 +110,7 @@ public partial class RaiderEnemy : EnemyBase
         {
             _attackCooldownTimer = AttackCooldown;
             _attackAnimTimer = 0.25f;
+            Uppercut = !Uppercut;
             PerformMeleeAttack();
         }
     }
@@ -175,6 +151,7 @@ public partial class RaiderEnemy : EnemyBase
     {
         if (_meleeHitbox == null) return;
 
+        _meleeHitbox.Position = new(15*LookDirection,-16);
         _meleeHitbox.Monitoring = true;
 
         var slashScene = GD.Load<PackedScene>("res://scenes/effects/SlashEffect.tscn");
@@ -182,7 +159,7 @@ public partial class RaiderEnemy : EnemyBase
         {
             var slash = slashScene.Instantiate<SlashEffect>();
             AddChild(slash);
-            slash.GlobalPosition = GlobalPosition + new Vector2(0, -12);
+            slash.GlobalPosition = GlobalPosition + new Vector2(12*LookDirection, -12);
         }
 
         var timer = GetTree().CreateTimer(0.2f);
@@ -195,7 +172,7 @@ public partial class RaiderEnemy : EnemyBase
 
     private void OnMeleeHit(Node2D body)
     {
-        if (body is PlayerController player)
+        if (CurrentState == EnemyState.Attack && _attackAnimTimer > 0 && body is PlayerController player)
         {
             player.ReceiveHit(ContactDamage, this);
         }

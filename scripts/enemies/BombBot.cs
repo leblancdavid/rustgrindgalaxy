@@ -63,7 +63,9 @@ public partial class BombBot : EnemyBase
         if (Player != null)
         {
             var dir = Mathf.Sign(Player.GlobalPosition.X - GlobalPosition.X);
-            velocity.X = dir * RollSpeed;
+            float urgency = _activated ? 1-Mathf.Clamp(_activationTimer/Mathf.Max(.01f,SelfDestructTimer),0,1) : 0;
+            float pace = Mathf.Lerp(Pace,1.32f,urgency);
+            velocity.X = GroundSpeed(dir*RollSpeed*pace,220+urgency*170,delta);
         }
 
         _desiredHorizontalVelocity = new Vector2(velocity.X, velocity.Y);
