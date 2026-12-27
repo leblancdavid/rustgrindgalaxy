@@ -302,7 +302,7 @@ public partial class ShipDeck : Node2D
         string K(int i) => _state.Settings.NameOf(i);
         if (Nearby is Station s)
         {
-            var action = $"[{K(9)}]   {Names[(int)s].ToUpperInvariant()}     /     {Actions[(int)s]}";
+            var action = $"[{_state.Settings.InteractHint}]   {Names[(int)s].ToUpperInvariant()}     /     {Actions[(int)s]}";
             float w = GameUi.Italic.GetStringSize(action,fontSize:17).X+54;
             float x = Mathf.Round(480-w/2);
             GameUi.Slab(this,new(x-12,472,w,29),GameUi.Rust,8);
@@ -311,13 +311,13 @@ public partial class ShipDeck : Node2D
         }
         else Label(0,492,960,"Approach a station","ffda92",17);
         var d = _state.Data;
-        string tip = $"{K(0)} / {K(1)}  Ride      {K(10)}  Inventory      {K(11)}  Stats      {_state.Settings.BackHint}  Menu";
+        string tip = $"{K(0)} / {K(1)}  Ride      {_state.Settings.InventoryHint}  Inventory      {_state.Settings.StatsHint}  Stats      {_state.Settings.BackHint}  Menu";
         if (d.CampaignVersion > 0 && d.CompletedMissionCount == 0)
-            tip = $"Ride with {K(0)} / {K(1)} to the Bridge. Press [{K(9)}] to plan your first flight.";
+            tip = $"Ride with {K(0)} / {K(1)} to the Bridge. Press [{_state.Settings.InteractHint}] to plan your first flight.";
         else if (d.CampaignVersion > 0 && d.CompletedMissionCount == 1 && d.Inventory.Exists(g => g.Name == "Nose grab" && !d.TrickKeys.ContainsValue(g.Id)))
-            tip = $"Open [{K(10)}] Inventory and equip Nose grab on a second key to alternate attacks.";
+            tip = $"Open [{_state.Settings.InventoryHint}] Inventory and equip Nose grab on a second key to alternate attacks.";
         else if (d.CampaignVersion > 0 && !d.WorkshopUnlocked && d.CompletedMissionCount <= 3)
-            tip = $"Ride left of the Bridge to Augments. Press [{K(9)}] to unlock the Foundry and claim Rocket Kick for free.";
+            tip = $"Ride left of the Bridge to Augments. Press [{_state.Settings.InteractHint}] to unlock the Foundry and claim Rocket Kick for free.";
         Label(0,524,960,tip,"c2d5eb");
     }
 }

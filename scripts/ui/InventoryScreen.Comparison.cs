@@ -89,7 +89,7 @@ public partial class InventoryScreen
     {
         if (_dragSlot == slot) return;
         _dragSlot = slot;
-        if (slot is >= 2 and <= 5)
+        if (slot is >= 2 and < UltimateSlot)
         {
             if (_originalKey < 0) _originalKey = _key.Selected;
             _key.Select(slot-2);
@@ -260,7 +260,7 @@ public partial class InventoryScreen
             if (keep) Column(_changes,$"{from} stays on another key. Its bonuses remain active.",Muted);
             if (shared) Column(_changes,$"{EquipmentArt.Name(item)} already contributes its bonuses on another key.",Muted);
             if (keep || shared) Column(_parts,"Shared parts stay active on another key and count once.",Muted);
-            if (shared) Column(_changes,"Both keys share repeat power. Alternate with a different module for full strength.",Gold);
+            if (shared) Column(_changes,"Both keys share repeat power. Land or switch tricks for full strength.",Gold);
         }
         _views.GetChild<Button>(1).Visible = _parts.GetChildCount() > 1;
         // Moving the pointer across another slot should not close the selected item's Details or Parts tab.

@@ -70,7 +70,7 @@ public static class Campaign
         if (item.ModuleType is not (ModuleType.Flip or ModuleType.Grab))
             return (0,Rating(data,kit.WithModule(item)));
         int key = 1, best = -1, priority = -1;
-        for (int i=1;i<=4;i++)
+        for (int i=1;i<=PlayerLoadout.TrickCount;i++)
         {
             var preview = kit.WithModule(item,i);
             int power = Rating(data,preview);

@@ -40,7 +40,7 @@ public partial class PlayerController : CharacterBody2D
 
 		_trickSquash = _activeTrick switch
 		{
-			TrickKind.Slot1 or TrickKind.Slot2 or TrickKind.Slot3 or TrickKind.Slot4
+			TrickKind.Slot1 or TrickKind.Slot2 or TrickKind.Slot3
 				=> new Vector2(TrickEdgeScale(Mathf.Cos(_trickAngleY)), TrickEdgeScale(Mathf.Cos(_trickAngleX))),
 			_ => Vector2.One,
 		};

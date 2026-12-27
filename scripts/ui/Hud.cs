@@ -195,7 +195,7 @@ public partial class Hud : CanvasLayer
             return player.JumpCharge >= .98f ? $"Release {Key(2)}, then tap {Key(4)} in the air." : $"Hold {Key(2)} to charge   {player.JumpCharge:0%}";
         if (player.IsFlipping) return "Let the flip finish. Level the board before touchdown.";
         if (!player.IsOnFloor() && player.Velocity.Y < 0) return $"Tap {Key(4)} now. Finishing the flip fires Ice Lance.";
-        if (player.RepeatSlot >= 0) return "Next shows repeat power (minimum 25%). Switch tricks or wait for full power.";
+        if (player.RepeatSlot >= 0) return "Next shows repeat power (minimum 25%). Land or switch tricks for full power.";
         if (player.Position.X < 220) return $"Ride {Key(1)} to collect crystals. Hold {Key(2)} to charge a jump.";
         if (segment == 0 && world.Defeated == 0)
             return $"Practice target ahead. Charge {Key(2)}, release, then tap {Key(4)} to attack.";

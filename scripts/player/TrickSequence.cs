@@ -2,12 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-// Repeat power counts starts. A landing combo counts completions, with a separate expiry.
+// Repeat power follows consecutive starts until touchdown. Combo scoring times completed tricks.
 internal sealed class TrickSequence
 {
     private int _key;
     private string _instance;
-    private float _repeatTime, _comboTime;
+    private float _comboTime;
     private bool _extended;
     private readonly List<string> _names = new();
     public IReadOnlyList<string> Names => _names;
@@ -16,25 +16,19 @@ internal sealed class TrickSequence
     public float LandingCharge => .15f * AirTricks + .025f * AirTricks * (AirTricks - 1);
     public float Power { get; private set; } = 1;
     // At 20 starter damage an uncapped geometric decay never reaches 40 HP.
-    public float NextPower => _repeatTime > 0 ? Math.Max(.25f,Power * .5f) : 1;
-    public int RepeatSlot => _repeatTime <= 0 ? -1 : _key == -1 ? 1 : _key + 1;
+    public float NextPower => _instance == null ? 1 : Math.Max(.25f,Power * .5f);
+    public int RepeatSlot => _instance == null ? -1 : _key == -1 ? 1 : _key + 1;
 
-    public void Start(int key, float seconds, string instance)
+    public void Start(int key, string instance)
     {
         Power = instance == _instance ? NextPower : 1;
         _instance = instance;
         _key = key;
-        _repeatTime = seconds;
-    }
-
-    public void TickRepeat(float dt)
-    {
-        if (_repeatTime > 0) _repeatTime -= dt;
     }
 
     public void ResetRepeat()
     {
-        _repeatTime = 0;
+        _instance = null;
         Power = 1;
     }
 

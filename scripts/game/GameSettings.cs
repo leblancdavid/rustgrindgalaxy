@@ -5,14 +5,20 @@ using System.Linq;
 
 public sealed class GameSettings
 {
-    public static readonly (string Action, string Label, Key Default)[] Controls =
+    private const int Jump = 2, FirstTrick = 4;
+    public static readonly (string Action, string Label, Key Default, JoyButton Button)[] Controls =
     {
-        ("ride_left", "Ride / balance left", Key.Left), ("ride_right", "Ride / balance right", Key.Right),
-        ("ride_jump", "Charge / release jump", Key.Space), ("grind", "Hold to grind", Key.Shift),
-        ("trick_flip", "Trick 1", Key.Key1), ("trick_grab", "Trick 2", Key.Key2),
-        ("trick_alt_flip", "Trick 3", Key.Key3), ("trick_slot_4", "Trick 4", Key.Key4),
-        ("ultimate", "Ultimate", Key.Q), ("interact", "Use station / gate", Key.E),
-        ("inventory", "Inventory", Key.I), ("stats", "Character stats", Key.C)
+        ("ride_left", "Ride / balance left", Key.Left, JoyButton.DpadLeft),
+        ("ride_right", "Ride / balance right", Key.Right, JoyButton.DpadRight),
+        ("ride_jump", "Charge / release jump", Key.Space, JoyButton.A),
+        ("grind", "Hold to grind", Key.Shift, JoyButton.Y),
+        ("trick_flip", "Trick 1", Key.Key1, JoyButton.A),
+        ("trick_grab", "Trick 2", Key.Key2, JoyButton.B),
+        ("trick_alt_flip", "Trick 3", Key.Key3, JoyButton.X),
+        ("ultimate", "Ultimate", Key.Key4, JoyButton.LeftShoulder),
+        ("interact", "Use station / gate", Key.E, JoyButton.DpadDown),
+        ("inventory", "Inventory", Key.I, JoyButton.Back),
+        ("stats", "Character stats", Key.C, JoyButton.RightStick)
     };
     public static readonly Vector2I[] Sizes = { new(960,540), new(1280,720), new(1600,900), new(1920,1080), new(2560,1440) };
     public static readonly int[] Limits = { 0, 30, 60, 90, 120, 144, 240 };
@@ -27,18 +33,45 @@ public sealed class GameSettings
         Key.Capslock => "Caps", Key.Scrolllock => "ScrLk", Key.Numlock => "NumLk",
         Key.Print => "PrtSc", _ => OS.GetKeycodeString(key)
     };
-    public static JoyButton[] PadDefaults() => new[] { JoyButton.DpadLeft, JoyButton.DpadRight, JoyButton.A,
-        JoyButton.LeftShoulder, JoyButton.X, JoyButton.Y, JoyButton.RightShoulder, JoyButton.DpadUp,
-        JoyButton.LeftStick, JoyButton.DpadDown, JoyButton.Back, JoyButton.RightStick };
+    public static JoyButton[] PadDefaults() => Controls.Select(c => c.Button).ToArray();
+    public static bool Allowed(JoyButton button) => button is JoyButton.DpadUp or JoyButton.LeftStick or JoyButton.RightShoulder ||
+        Controls.Any(c => c.Button == button);
+    private static bool IsTrick(int index) => index is >= FirstTrick and < FirstTrick + PlayerLoadout.TrickCount;
+    private static bool CanAssign(JoyButton[] buttons, int index, JoyButton button)
+    {
+        for (int i = 0; i < buttons.Length; i++)
+        {
+            if (i == index || buttons[i] != button) continue;
+            if (i == Jump && IsTrick(index) || index == Jump && IsTrick(i)) continue;
+            return false;
+        }
+        return true;
+    }
+
+    public static void AssignButton(JoyButton[] buttons, int index, JoyButton button)
+    {
+        if (CanAssign(buttons,index,button)) { buttons[index] = button; return; }
+        // Swap occupied buttons together so a shared jump/trick pair remains valid.
+        var previous = buttons[index];
+        for (int i = 0; i < buttons.Length; i++)
+            if (buttons[i] == previous) buttons[i] = button;
+            else if (buttons[i] == button) buttons[i] = previous;
+    }
+
+    internal static string? SharedJumpTrick { get; private set; }
     public JoyButton[] Buttons { get; private set; } = PadDefaults();
     public int Pad { get; private set; } = -1;
     public string BackHint => Pad < 0 ? "Esc" : "Start";
     public string AcceptHint => Pad < 0 ? "Enter" : ButtonName(JoyButton.A);
+    public string InteractHint => NameOf(8);
+    public string InventoryHint => NameOf(9);
+    public string StatsHint => NameOf(10);
     internal event Action? PromptsChanged;
     private bool _sony;
     public string ButtonName(JoyButton b) => b switch
     {
-        JoyButton.A => _sony ? "×" : "A", JoyButton.X => _sony ? "□" : "X", JoyButton.Y => _sony ? "△" : "Y",
+        JoyButton.A => _sony ? "×" : "A", JoyButton.B => _sony ? "○" : "B",
+        JoyButton.X => _sony ? "□" : "X", JoyButton.Y => _sony ? "△" : "Y",
         JoyButton.LeftShoulder => _sony ? "L1" : "LB", JoyButton.RightShoulder => _sony ? "R1" : "RB",
         JoyButton.LeftStick => "L3", JoyButton.RightStick => "R3", JoyButton.Back => _sony ? "Share" : "View",
         JoyButton.DpadLeft => "←", JoyButton.DpadRight => "→", JoyButton.DpadUp => "↑", JoyButton.DpadDown => "↓",
@@ -57,8 +90,12 @@ public sealed class GameSettings
         Pad = pad;
         var name = pad < 0 ? "" : Input.GetJoyName(pad).ToLowerInvariant();
         _sony = name.Contains("sony") || name.Contains("playstation") || name.Contains("dual");
-        for (int i=2;i<=8;i++) EquipmentArt.Keys[i-2] = NameOf(i);
+        UpdateEquipmentKeys();
         PromptsChanged?.Invoke();
+    }
+    private void UpdateEquipmentKeys()
+    {
+        for (int i = 0; i < EquipmentArt.Keys.Length; i++) EquipmentArt.Keys[i] = NameOf(i+2);
     }
     public void Rumble(float strength = 1)
     {
@@ -95,11 +132,13 @@ public sealed class GameSettings
             Contrast = Read("contrast",0,1) == 1;
             Hints = Read("hints",1,1) == 1;
             for (int i=0;i<Mix.Length;i++) Mix[i] = Read(Buses[i],Mix[i],100);
-            for (int i=0;i<Buttons.Length;i++)
-                Buttons[i] = (JoyButton)_file.GetValue("pad",Controls[i].Action,(int)Buttons[i]).AsInt32();
-            if (!Buttons.Order().SequenceEqual(PadDefaults().Order())) Buttons = PadDefaults();
             for (int i = 0; i < Keys.Length; i++)
+            {
+                Buttons[i] = (JoyButton)_file.GetValue("pad",Controls[i].Action,(int)Buttons[i]).AsInt32();
                 Keys[i] = (Key)_file.GetValue("keys",Controls[i].Action,(long)Keys[i]).AsInt64();
+            }
+            MigrateControls();
+            if (Buttons.Where((b,i) => !Allowed(b) || !CanAssign(Buttons,i,b)).Any()) Buttons = PadDefaults();
             if (Keys.Distinct().Count() != Keys.Length || Keys.Any(k => !Allowed(k))) Keys = Defaults();
             ApplyDisplay();
         }
@@ -107,7 +146,40 @@ public sealed class GameSettings
         Bind();
         var confirm = new InputEventJoypadButton { ButtonIndex = JoyButton.A };
         if (!InputMap.ActionHasEvent("ui_accept",confirm)) InputMap.ActionAddEvent("ui_accept",confirm);
-        InputMap.ActionAddEvent("ui_cancel",new InputEventJoypadButton { ButtonIndex = JoyButton.Start });
+        var cancel = new InputEventJoypadButton { ButtonIndex = JoyButton.B };
+        if (!InputMap.ActionHasEvent("ui_cancel",cancel)) InputMap.ActionAddEvent("ui_cancel",cancel);
+        var start = new InputEventJoypadButton { ButtonIndex = JoyButton.Start };
+        InputMap.ActionAddEvent("ui_cancel",start);
+        // B can back out of menus, but is a riding control while the simulation is running.
+        InputMap.AddAction("ride_pause");
+        InputMap.ActionAddEvent("ride_pause",new InputEventKey { Keycode = Key.Escape });
+        InputMap.ActionAddEvent("ride_pause",start);
+    }
+
+    private void MigrateControls()
+    {
+        const string retired = "trick_slot_4";
+        // Old settings stored every default. Preserve custom assignments.
+        if (_file.HasSectionKey("keys",retired))
+        {
+            int ultimate = Array.FindIndex(Controls,c => c.Action == "ultimate");
+            if (Keys[ultimate] == Key.Q && !Keys.Contains(Key.Key4)) Keys[ultimate] = Key.Key4;
+            _file.EraseSectionKey("keys",retired);
+        }
+        if (_file.HasSectionKey("pad",retired))
+        {
+            void Move(string action, JoyButton old)
+            {
+                int i = Array.FindIndex(Controls,c => c.Action == action);
+                if (Buttons[i] == old && CanAssign(Buttons,i,Controls[i].Button)) Buttons[i] = Controls[i].Button;
+            }
+            Move("trick_flip",JoyButton.X);
+            Move("trick_alt_flip",JoyButton.RightShoulder);
+            Move("trick_grab",JoyButton.Y);
+            Move("grind",JoyButton.LeftShoulder);
+            Move("ultimate",JoyButton.LeftStick);
+            _file.EraseSectionKey("pad",retired);
+        }
     }
 
     public static bool Allowed(Key key) => key is not (Key.None or Key.Unknown or Key.Escape or Key.Tab or Key.Enter or Key.KpEnter)
@@ -119,18 +191,28 @@ public sealed class GameSettings
         if (pad != null) Buttons = pad;
         LeftAction = Keys[0] == Key.Left ? "ui_left" : "ride_left";
         RightAction = Keys[1] == Key.Right ? "ui_right" : "ride_right";
+        // Track the shared pad button separately so Space + 1 can still queue a keyboard trick.
+        SharedJumpTrick = null;
+        if (!InputMap.HasAction("shared_jump")) InputMap.AddAction("shared_jump");
+        InputMap.ActionEraseEvents("shared_jump");
         for (int i = 0; i < Keys.Length; i++)
         {
             string action = Controls[i].Action;
             if (!InputMap.HasAction(action)) InputMap.AddAction(action);
             InputMap.ActionEraseEvents(action);
             InputMap.ActionAddEvent(action,new InputEventKey { Keycode = Keys[i] });
-            InputMap.ActionAddEvent(action,new InputEventJoypadButton { ButtonIndex = Buttons[i] });
+            var button = new InputEventJoypadButton { ButtonIndex = Buttons[i] };
+            InputMap.ActionAddEvent(action,button);
+            if (IsTrick(i) && Buttons[i] == Buttons[Jump])
+            {
+                SharedJumpTrick = action;
+                InputMap.ActionAddEvent("shared_jump",button);
+            }
             if (i < 2) InputMap.ActionAddEvent(action,new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = i == 0 ? -1 : 1 });
             _file.SetValue("pad",action,(int)Buttons[i]);
             _file.SetValue("keys",action,(long)Keys[i]);
-            if (i is >= 2 and <= 8) EquipmentArt.Keys[i-2] = NameOf(i);
         }
+        UpdateEquipmentKeys();
         if (keys == null && pad == null) return true;
         PromptsChanged?.Invoke();
         return _file.Save(Path) == Error.Ok;

@@ -130,7 +130,7 @@ func compare_spare():
 	var selected = root.gui_get_focus_owner()
 	await pad(JOY_BUTTON_X)
 	assert(selected.has_focus() and parts.is_visible_in_tree())
-	assert(hint.text.ends_with("[X]") and comparison_text(parts).contains("Equipped  [X]"))
+	assert(hint.text.ends_with("[A]") and comparison_text(parts).contains("Equipped  [A]"))
 	await tap(KEY_F)
 	assert(selected.has_focus() and hint.text.ends_with("[1]"))
 	var old = inventory.find_child("SpareItems",true,false).get_children().filter(func(b): return b.get_meta("id","") == original)
@@ -306,7 +306,7 @@ func run():
 	assert(scroll.get_child_count() == 6)
 	assert(not scroll.get_v_scroll_bar().visible)
 	var counts = scroll.get_node("Overview").find_children("*","Label",true,false).filter(func(l): return l.text == "3/3")
-	assert(counts.size() == 6 and counts.all(func(l): return l.tooltip_text.contains("Complete")))
+	assert(counts.size() == 5 and counts.all(func(l): return l.tooltip_text.contains("Complete")))
 	var checked = 0
 	for tab in sheet.find_children("*","Button",true,false):
 		var page = scroll.get_node_or_null(NodePath(tab.text))

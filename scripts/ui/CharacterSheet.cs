@@ -77,8 +77,8 @@ public partial class CharacterSheet : Control
         finally { if (live == null) rider.Free(); }
         FollowInput(this,settings,() =>
         {
-            items.Text = $"Inventory [{settings.NameOf(10)}]";
-            back.Text = $"Close [{settings.NameOf(11)}]";
+            items.Text = $"Inventory [{settings.InventoryHint}]";
+            back.Text = $"Close [{settings.StatsHint}]";
             for (int i=0;i<keys.Length;i++) keys[i].Text = Keys[i];
         });
         Choose(0);
@@ -168,7 +168,7 @@ public partial class CharacterSheet : Control
         Cell(top,"Sockets",Muted,67).HorizontalAlignment = HorizontalAlignment.Center;
         Cell(top,"Output",Muted,67);
         Cell(top,"Duration   ",Muted,108);
-        for (int i=0;i<Keys.Length;i++)
+        foreach (int i in RideOrder)
         {
             var m = Slot(gear,i);
             var trick = m?.Trick;
@@ -177,7 +177,7 @@ public partial class CharacterSheet : Control
             var symbol = new Control { CustomMinimumSize = new(22,0) };
             row.AddChild(symbol);
             if (m != null) symbol.Draw += () => Glyph(symbol,symbol.Size/2,m,.75f);
-            Cell(row,m == null ? (i == 6 ? "Ultimate offline" : "Empty") : EquipmentArt.Name(m),m == null ? Muted : Accent(m));
+            Cell(row,m == null ? (i == UltimateSlot ? "Ultimate offline" : "Empty") : EquipmentArt.Name(m),m == null ? Muted : Accent(m));
             var grade = new Control { CustomMinimumSize = new(60,0) };
             row.AddChild(grade);
             if (m != null)

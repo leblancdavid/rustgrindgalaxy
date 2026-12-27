@@ -13,10 +13,7 @@ func click(control):
 		root.push_input(event,true)
 
 func pad(button, pressed):
-	var event = InputEventJoypadButton.new()
-	event.button_index = button
-	event.pressed = pressed
-	Input.parse_input_event(event)
+	ride_button(button,pressed)
 	await frames(3)
 
 func check_gantries():
@@ -76,10 +73,12 @@ func run():
 	assert(player.JumpCharge > 0)
 	await frames(30)
 	await pad(JOY_BUTTON_A,false)
-	await pad(JOY_BUTTON_X,true)
-	assert(player.IsFlipping)
-	await pad(JOY_BUTTON_X,false)
+	assert(player.velocity.y < 0 and player.ActiveTrickKey == 0 and player.RepeatSlot == -1)
+	await pad(JOY_BUTTON_A,true)
+	assert(player.IsFlipping and player.ActiveTrickKey == 1 and player.JumpCharge == 0)
+	await pad(JOY_BUTTON_A,false)
 	await frames(65)
+	assert(player.is_on_floor() and player.NextRepeatPower == 1)
 	await capture("training")
 	await tap(KEY_I)
 	var screen = current_scene.get_node("Hud/Loadout")

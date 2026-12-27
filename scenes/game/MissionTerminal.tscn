@@ -220,7 +220,7 @@ layout_mode = 2
 autowrap_mode = 3
 theme_override_font_sizes/font_size = 13
 theme_override_colors/font_color = Color(0.68, 0.76, 0.85, 1)
-text = "Arrows: ride   Space: jump   Shift: grind   1–4: tricks (hold grabs)   Q: ultimate   Esc: pause"
+text = "Arrows: ride   Space: jump   1–3: tricks (hold grabs)   Shift: grind   4: ultimate   Esc: pause"
 
 [node name="StatusLabel" type="Label" parent="Panel/Margin/Scroll/VBox"]
 layout_mode = 2

@@ -109,31 +109,40 @@ func run():
 		incoming = rider.velocity.x
 		await physics_frame
 	assert(rider.is_on_floor() and rider.LastLandingPerfect)
+	assert(rider.RepeatSlot == -1 and rider.NextRepeatPower == 1)
 	assert(rise > 8 and rise < 85)
 	assert(is_equal_approx(rider.velocity.x, incoming + rider.PerfectSpeedBonus))
 	assert(current_scene.get_node("Hud/Notice").text.contains("Perfect landing"))
 	await capture("perfect")
 
-	# Charge through the edge, then release inside or outside the grace window.
+	# Only a charge started before the edge can use the shared button's grace window.
 	var tiles = current_scene.get_node("LevelRoot/TileLevelIndustrial/TileGenerator").get_children()
 	var gap = tiles.filter(func(t): return t.has_method("GetGroundYAt") and t.CrossingHint != "")[0]
-	for late in [false, true]:
+	for edge in ["early release", "late release", "air trick"]:
 		rider.ResetTransientState()
 		rider.position = gap.position + Vector2(60,154)
 		rider.velocity = Vector2.ZERO
 		await frames(24)
 		assert(rider.is_on_floor())
-		Input.action_press("ride_jump")
-		Input.action_press("ui_right")
+		if edge != "air trick": ride_button(JOY_BUTTON_A,true)
+		ride_button(JOY_BUTTON_DPAD_RIGHT,true)
 		for i in 240:
 			await physics_frame
 			if not rider.is_on_floor(): break
-		Input.action_release("ui_right")
-		assert(not rider.is_on_floor() and rider.JumpCharge > 0)
-		await frames(9 if late else 3)
-		Input.action_release("ride_jump")
+		ride_button(JOY_BUTTON_DPAD_RIGHT,false)
+		assert(not rider.is_on_floor())
+		if edge == "air trick":
+			ride_button(JOY_BUTTON_A,true)
+			await frames(2)
+			ride_button(JOY_BUTTON_A,false)
+			assert(rider.ActiveTrickKey == 1 and rider.JumpCharge == 0)
+			continue
+		assert(rider.JumpCharge > 0)
+		await frames(9 if edge == "late release" else 3)
+		ride_button(JOY_BUTTON_A,false)
 		await frames(2)
-		if late:
+		assert(rider.ActiveTrickKey == 0)
+		if edge == "late release":
 			assert(rider.velocity.y > 0)
 		else:
 			assert(rider.velocity.y < -200)
@@ -159,5 +168,35 @@ func run():
 	assert(rider.IsGrinding)
 	await capture("rail-contact")
 	Input.action_release("grind")
+	# A descending rail ends directly on the deck. Check the first frame off it.
+	rider.ResetTransientState()
+	var ramp = load("res://scenes/world/GrindRail.tscn").instantiate()
+	ramp.Width = 120
+	ramp.rotation = deg_to_rad(12)
+	ramp.position = Vector2(240,floor_y + rider.get_node("BoardContact").position.y) - Vector2(60,0).rotated(ramp.rotation)
+	current_scene.add_child(ramp)
+	rider.position = ramp.StartPoint + Vector2(10,-9)
+	rider.velocity = Vector2(230,20)
+	Input.action_press("grind")
+	await frames(3)
+	Input.action_release("grind")
+	assert(rider.IsGrinding and rider.RepeatSlot == 1)
+	for i in 60:
+		if not rider.IsGrinding: break
+		await physics_frame
+	assert(not rider.IsGrinding and rider.is_on_floor() and rider.NextRepeatPower == 1)
+	# A fast descent can catch the very end of the same rail during the landing sweep.
+	await frames(15)
+	rider.ResetTransientState()
+	rider.position = Vector2(ramp.EndPoint.x - 4, floor_y - 30)
+	rider.velocity = Vector2.ZERO
+	await frames(2)
+	var before = rider.TrickStartSequence
+	rider.velocity = Vector2(150,1850)
+	Input.action_press("grind")
+	await frames(1)
+	Input.action_release("grind")
+	assert(rider.TrickStartSequence == before + 1 and not rider.IsGrinding)
+	assert(rider.is_on_floor() and rider.NextRepeatPower == 1)
 	fixtures.queue_free()
 	await finish("RIDING SMOKE PASSED")

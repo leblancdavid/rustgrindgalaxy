@@ -7,9 +7,10 @@ public partial class ModuleBar : Control
     private float _charge, _jump, _integrity;
     private int _repeatSlot = -1;
     private int _revision = -1;
-    private readonly TrickBonuses[] _bonuses = new TrickBonuses[7];
+    private const int UltimateSlot = EquipmentArt.UltimateSlot, UltimateBit = 1 << UltimateSlot;
+    private readonly TrickBonuses[] _bonuses = new TrickBonuses[EquipmentArt.Keys.Length];
     private float _nextPower = 1;
-    private string RepeatLabel => _nextPower < .01f ? "Next <1%" : $"Next {_nextPower:0.#%}";
+    private string RepeatLabel => $"Next {_nextPower:0%}";
     private const int SlotsX = 198, Step = 80;
     private static readonly Color Ink = GameUi.Ink, Gold = GameUi.Amber;
     private static readonly StyleBoxFlat Slot = SlotPlate("1a2843","415577");
@@ -47,14 +48,14 @@ public partial class ModuleBar : Control
         float charge = player.OverclockActive ? player.OverclockFraction : player.UltimateCharge;
         int active = (player.JumpCharge > 0 ? 1 : 0) | (player.IsGrinding ? 2 : 0)
             | (player.ActiveTrickKey > 0 ? 1 << (player.ActiveTrickKey + 1) : 0)
-            | (player.OverclockActive ? 64 : 0);
+            | (player.OverclockActive ? UltimateBit : 0);
         if (_integrity == integrity && _barrier == barrier &&
             _loadout == player.Loadout && _charge == charge && _jump == player.JumpCharge && _active == active &&
             _repeatSlot == player.RepeatSlot && _nextPower == player.NextRepeatPower && _revision == player.SynergyRevision) return;
         if (player.Loadout != null && (_revision != player.SynergyRevision || _active != active || _loadout != player.Loadout))
         {
             _revision = player.SynergyRevision;
-            for (int i = 1; i <= 5; i++)
+            for (int i = 1; i < UltimateSlot; i++)
                 _bonuses[i] = player.SocketBonuses(EquipmentArt.Slot(player.Loadout,i), (active & (1 << i)) != 0);
         }
         (_integrity,_barrier) = (integrity,barrier);
@@ -67,19 +68,20 @@ public partial class ModuleBar : Control
     public override string _GetTooltip(Vector2 p)
     {
         if (p.X < SlotsX) return $"Hull integrity   {_hp} / {_maxHp} HP\nShield   {_barrier} HP";
-        int i = (int)(p.X - SlotsX) / Step;
-        if (_loadout == null || i >= 7) return "";
-        if (EquipmentArt.Slot(_loadout,i) is not { } item) return i == 6 ? "Ultimate offline" : "Empty trick slot";
+        int column = (int)(p.X - SlotsX) / Step;
+        if (_loadout == null || column >= EquipmentArt.RideOrder.Length) return "";
+        int i = EquipmentArt.RideOrder[column];
+        if (EquipmentArt.Slot(_loadout,i) is not { } item) return i == UltimateSlot ? "Ultimate offline" : "Empty trick slot";
         var settings = GetNode<GameState>("/root/GameState").Settings;
-        string repeat = Repeating(item) ? $"\n{RepeatLabel} power. Switch modules or wait to restore full power." : "";
-        string special = i == 6 ? "\nLand tricks, hit enemies or grind to charge." :
+        string repeat = Repeating(item) ? $"\n{RepeatLabel} power. Land or switch tricks to restore full power." : "";
+        string special = i == UltimateSlot ? "\nLand tricks, hit enemies or grind to charge." :
             EquipmentArt.TapGrab(item) ? "\nTap in the air. Give the grab time to finish." :
             item.ModuleType == ModuleType.Grab ? "\nHold through reach. Release before landing." : "";
         string sockets = item.Trick == null ? GearItem.Describe(item) : EquipmentArt.SocketSummary(item);
         foreach (var slot in System.Enum.GetValues<TrickTrigger>())
             if (_bonuses[i][slot] is { Percent: > 0 } bonus)
                 sockets += $"\n{EquipmentArt.Trigger(slot)} +{bonus.Percent}%   /   {bonus.Sources}";
-        return $"{EquipmentArt.Keys[i]}   /   {EquipmentArt.Name(item)}   ·   {item.ModuleType}\n{EquipmentArt.Grade(item.Rarity)}{repeat}{special}\n{sockets}\n[{settings.NameOf(10)}] Inventory";
+        return $"{EquipmentArt.Keys[i]}   /   {EquipmentArt.Name(item)}   ·   {item.ModuleType}\n{EquipmentArt.Grade(item.Rarity)}{repeat}{special}\n{sockets}\n[{settings.InventoryHint}] Inventory";
     }
 
     private bool Repeating(ModuleInstance item) => _repeatSlot >= 0 && item?.Trick != null &&
@@ -112,18 +114,19 @@ public partial class ModuleBar : Control
     public override void _Draw()
     {
         var edge = _integrity <= .25f ? GameUi.Warning : GameUi.Rust;
-        GameUi.Slab(this,new(-8,3,784,83),new("0a1121f7"),14);
+        GameUi.Slab(this,new(-8,3,Size.X+16,83),new("0a1121f7"),14);
         GameUi.Slab(this,new(-5,3,207,82),new("182641"),14);
         GameUi.Slab(this,new(-9,3,20,83),edge,14);
         GameUi.Slab(this,new(8,3,194,3),Gold,2);
-        GameUi.Slab(this,new(755,3,21,83),GameUi.Cyan,14);
+        GameUi.Slab(this,new(Size.X-13,3,21,83),GameUi.Cyan,14);
         Hull();
         if (_loadout == null) return;
-        for (int i = 0; i < 7; i++)
+        for (int column = 0; column < EquipmentArt.RideOrder.Length; column++)
         {
+            int i = EquipmentArt.RideOrder[column];
             var item = EquipmentArt.Slot(_loadout, i);
-            bool lit = (_active & (1 << i)) != 0 || i == 6 && _charge >= 1;
-            int x = SlotsX + Step*i;
+            bool lit = (_active & (1 << i)) != 0 || i == UltimateSlot && _charge >= 1;
+            int x = SlotsX + Step*column;
             DrawStyleBox(item == null ? Empty : lit ? Live : Slot,new Rect2(x,10,Step-4,68));
             if (lit) GameUi.Slab(this,new(x+7,9,Step-11,3),GameUi.Cyan,2);
             string key = EquipmentArt.Keys[i];
@@ -145,19 +148,19 @@ public partial class ModuleBar : Control
                         HorizontalAlignment.Center,36,11,GameUi.Muted);
             }
             else DrawString(GameUi.Body,new(x,48),"+",HorizontalAlignment.Center,76,22,new("637884"));
-            string label = item == null ? (i == 6 ? "Offline" : "Empty") : EquipmentArt.SlotName(item);
+            string label = item == null ? (i == UltimateSlot ? "Offline" : "Empty") : EquipmentArt.SlotName(item);
             if (i == 0) label = _jump > 0 ? $"Jump {_jump:0%}" : "Jump";
-            if (i == 6 && item != null)
+            if (i == UltimateSlot && item != null)
             {
-                bool active = (_active & 64) != 0;
+                bool active = (_active & UltimateBit) != 0;
                 label = active ? $"Live {_charge:0%}" : lit ? "READY" : $"Ult {_charge:0%}";
                 ink = active ? GameUi.Cyan : Gold;
             }
             if (Repeating(item)) { label = RepeatLabel; ink = Gold; }
             DrawString(GameUi.Body,new(x+1,70),label,HorizontalAlignment.Center,74,label.Length>10 ? 12 : 14,ink);
-            if (item == null || i != 6 && (i != 0 || _jump == 0)) continue;
+            if (item == null || i != UltimateSlot && (i != 0 || _jump == 0)) continue;
             GameUi.Slab(this,new(x+2,73,70,4),Ink,2);
-            GameUi.Slab(this,new(x+2,73,70*(i == 6 ? _charge : _jump),4),i == 0 || (_active & 64) != 0 ? GameUi.Cyan : Gold,2);
+            GameUi.Slab(this,new(x+2,73,70*(i == UltimateSlot ? _charge : _jump),4),i == 0 || (_active & UltimateBit) != 0 ? GameUi.Cyan : Gold,2);
         }
     }
 }

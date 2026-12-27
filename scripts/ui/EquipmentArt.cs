@@ -6,7 +6,10 @@ using System.Linq;
 // Shared visual language for the action bar and inventory.
 internal static class EquipmentArt
 {
-    public static readonly string[] Keys = { "Space", "Shift", "1", "2", "3", "4", "Q" };
+    public const int UltimateSlot = 2 + PlayerLoadout.TrickCount;
+    public static readonly string[] Keys = new string[UltimateSlot+1] { "Space", "Shift", "1", "2", "3", "4" };
+    // Keep equipment IDs stable while grouping the three air tricks followed by grind on the ride bar.
+    public static readonly int[] RideOrder = { 0, 2, 3, 4, 1, UltimateSlot };
     private static readonly Color[] Minerals = { new("ff8965"), new("a5ee6d"), new("68d8ff"), new("ffda4c"), new("fff4ce"), new("cf9bff") };
     private static readonly Dictionary<string,Texture2D> Icons = new();
     public static Color Mineral(MineralType mineral) => Minerals[(int)mineral];
@@ -162,7 +165,7 @@ internal static class EquipmentArt
 
     public static ModuleInstance Slot(PlayerLoadout loadout, int i) => i switch
     {
-        0 => loadout.Ollie, 1 => loadout.Grind, 6 => loadout.Ultimate,
+        0 => loadout.Ollie, 1 => loadout.Grind, UltimateSlot => loadout.Ultimate,
         _ => loadout.TrickFor(i - 1)
     };
 

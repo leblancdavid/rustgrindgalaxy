@@ -14,7 +14,7 @@ Arguments are **runs per strategy**, **first seed**, and optionally a new CSV pa
 
 ## Reading the results
 
-`PowerBench` feeds ten consecutive starts into the live `TrickSequence` without letting the repeat window expire. With equal base hits, the old uncapped decay delivered 1.998 full hits in total. The 25% floor delivers 3.5, including when two keys share one module. Alternating two different modules delivers 10. This isolates the repeat multiplier. Actual damage depends on completed tricks, sockets and target contact. The campaign forecast does not use these totals.
+`PowerBench` feeds ten consecutive starts into the live `TrickSequence` without a landing. With equal base hits, the old uncapped decay delivered 1.998 full hits in total. The 25% floor delivers 3.5, including when two keys share one module. Alternating two different modules delivers 10. Landing between uses also restores full power. This isolates the repeat multiplier. Actual damage depends on completed tricks, sockets and target contact. The campaign forecast does not use these totals.
 
 `PowerBench.cs` compares live `Campaign.Rating` with a separate 20-second starter-kit benchmark. One Ice Lance completion is possible every two seconds. Short jumps allow only 0.6 seconds. Ideal flip DPS divides hit damage by authored execution time after tuning, with no recovery. Incoming hits alternate projectile and contact, each for 20% of max HP. Hardlight triggers on two rail entries and absorbs one hit each. Effective HP divides capacity by the fraction of damage taken, with prevention capped at 75%. The window continues after nominal death. This gives 111.1 starter EHP; the older design example assumed smaller shields.
 
@@ -155,7 +155,7 @@ Finish percentiles include finishers only. Sector hours are cumulative through e
 
 ## Current forecast
 
-First-flight timing, spending and equipment checks with the ranged tie preference. .NET SDK 9.0.307, seeds 731–3230, 2,500 runs per strategy. **17,492 of 17,500** campaigns finished.
+First-flight timing, spending and equipment checks with three air tricks and the ranged tie preference. .NET SDK 9.0.307, seeds 731–3230, 2,500 runs per strategy. **17,492 of 17,500** campaigns finished.
 
 | Strategy | Finished | Hours p10 / median / p90 | Median failures | Median longest dry spell (clears) | Mean build Power at final guardian |
 |---|---:|---:|---:|---:|---:|
@@ -165,15 +165,15 @@ First-flight timing, spending and equipment checks with the ranged tie preferenc
 | NoDrops | 2,492 | 11.3 / 12.2 / 13.2 | 42 | 11 | 273 |
 | SpendFirst | 2,500 | 10.1 / 10.7 / 11.4 | 19 | 10 | 617 |
 | RefineAll | 2,500 | 9.5 / 9.9 / 10.3 | 7 | 20 | 909 |
-| CompareGear | 2,500 | 9.5 / 9.9 / 10.3 | 7 | 8 | 965 |
+| CompareGear | 2,500 | 9.6 / 9.9 / 10.4 | 7 | 8 | 935 |
 
 Probe spending was **156 / 174 / 189 scrap** at p10 / median / p90 for finishers with a reserve and **153 / 171 / 189** for SpendFirst. Of the SpendFirst pilots, 423 needed no funding ride, 1,241 needed one and 836 needed two. All 2,077 recovered through free revisits. Carried scrap can reduce that need in live play. Eight NoDrops runs reached the attempt limit, four at each of the last two guardians. Seeds 2051 and 906 reproduce a stall in sectors five and six respectively.
 
 **First hour:** Balanced reached the first clear in a median 1.3 minutes including the first probe, paid for the next probe at 18.6 minutes and cleared 13 areas in the first hour. SpendFirst took 22.2 minutes to buy its next probe and cleared 12 areas in that hour. Balanced reached the first guardian clear in a median **1.7 hours**, averaging 1.31 finds per clear in Rust Belt and 2.09 in Last Orbit.
 
-**Gear:** Balanced gained Power from gear on a median 10 clears, from purchases on 23 and from either on 31. Comparing every new module raised those counts to 29, 23 and 45. The median longest gap between gear gains fell from 30 to 14 clears. Mean Power at the Crown reached 965 against a target of 500.
+**Gear:** Balanced gained Power from gear on a median 10 clears, from purchases on 23 and from either on 31. Comparing every new module produced counts of 27, 23 and 44. The median longest gap between gear gains fell from 30 to 15 clears. Mean Power at the Crown reached 935 against a target of 500.
 
-**Range:** Balanced entered 3,580 of 15,000 guardian fights without a ranged flip or grab. CompareGear did so in 57 of 15,000 fights across 52 campaigns. CompareGear uses all four keys and equips Nose grab, so the difference includes the effect of keeping more attacks available. See [earned flips](#earned-flips) for what happened with an input-driven rider.
+**Range:** Balanced entered 3,580 of 15,000 guardian fights without a ranged flip or grab. CompareGear did so in 251 of 15,000 fights across 226 campaigns. CompareGear uses all three air tricks and equips Nose grab, so the difference includes the effect of keeping more attacks available. With four air tricks the same strategy entered 57 fights without a ranged option. See [earned flips](#earned-flips) for what happened with an input-driven rider.
 
 The **10.6-hour** Balanced median remains below the [28–34 hour target](CAMPAIGN_LOOP.md#campaign-pacing). Median components were 4.5 hours on successful rides, 0.5 on failed attempts and 5.6 aboard ship. The campaign log's riding clock excludes ship time. The model does not measure time spent learning the opening controls, searching for a preferred objective or mastering trick rotations. Compare total session time, attack completions, damage and retries with live play before changing route length.
 

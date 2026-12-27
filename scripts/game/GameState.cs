@@ -94,7 +94,7 @@ public partial class GameState : Node
             var kit = new PlayerLoadout(Equipped(ModuleType.Ollie) ?? BasicJump(), Equipped(ModuleType.Grind),
                 Equipped(ModuleType.Flip), null, Equipped(ModuleType.Ultimate));
             foreach (var (key, id) in Data.TrickKeys)
-                if (key is >= 1 and <= 4 && FindGear(id) is { Type: ModuleType.Flip or ModuleType.Grab } gear)
+                if (key is >= 1 and <= PlayerLoadout.TrickCount && FindGear(id) is { Type: ModuleType.Flip or ModuleType.Grab } gear)
                     kit.BindTrick(key, gear.Build());
             return kit;
         }
@@ -103,9 +103,8 @@ public partial class GameState : Node
             item.Type == type && item.Id == Data.Equipped.GetValueOrDefault(type))?.Build() ?? Starter(type, starter);
         var loadout = new PlayerLoadout(Slot(ModuleType.Ollie), Slot(ModuleType.Grind), Slot(ModuleType.Flip), Slot(ModuleType.Grab), Slot(ModuleType.Ultimate));
         loadout.BindTrick(3, FindGear("starter-Varial").Build());
-        loadout.BindTrick(4, FindGear("starter-Tail").Build());
         foreach (var (key, id) in Data.TrickKeys)
-            if (key is >= 1 and <= 4 && FindGear(id) is { Type: ModuleType.Flip or ModuleType.Grab } gear)
+            if (key is >= 1 and <= PlayerLoadout.TrickCount && FindGear(id) is { Type: ModuleType.Flip or ModuleType.Grab } gear)
                 loadout.BindTrick(key, gear.Build());
         return loadout;
     }
@@ -121,7 +120,7 @@ public partial class GameState : Node
         if (ActiveMission != null || _unreadable) return;
         if (item.ModuleType is ModuleType.Flip or ModuleType.Grab)
         {
-            if (key is < 1 or > 4 || FindGear(item.InstanceId)?.Type != item.ModuleType) return;
+            if (key is < 1 or > PlayerLoadout.TrickCount || FindGear(item.InstanceId)?.Type != item.ModuleType) return;
             SaveShipChange(() => Data.TrickKeys[key] = item.InstanceId, "Equipped.");
         }
         else if (Data.Inventory.Any(i => i.Id == item.InstanceId && i.Type == item.ModuleType))
@@ -380,12 +379,17 @@ public partial class GameState : Node
             throw new JsonException("Invalid campaign progress.");
         if (data.CampaignVersion > 0) ValidateCharts(data);
         ValidateEquipment(data);
-        bool ValidBindings(Dictionary<ModuleType,string> equipment, Dictionary<int,string> keys) =>
-            equipment != null && keys != null &&
-            keys.All(k => k.Key is >= 1 and <= 4 && data.Inventory.Concat(data.StarterTricks)
-                .Any(g => g.Id == k.Value && g.Type is ModuleType.Grab or ModuleType.Flip)) &&
-            equipment.All(k => k.Key is not (ModuleType.Flip or ModuleType.Grab) &&
-                data.Inventory.Any(g => g.Id == k.Value && g.Type == k.Key));
+        bool ValidBindings(Dictionary<ModuleType,string> equipment, Dictionary<int,string> keys)
+        {
+            if (equipment == null || keys == null) return false;
+            // Retire the old fourth binding in both the live kit and presets. The item stays in storage.
+            bool AirTrick(string id) => data.Inventory.Concat(data.StarterTricks)
+                .Any(g => g.Id == id && g.Type is ModuleType.Grab or ModuleType.Flip);
+            if (keys.Remove(4, out var fourth) && !AirTrick(fourth)) return false;
+            return keys.All(k => k.Key is >= 1 and <= PlayerLoadout.TrickCount && AirTrick(k.Value)) &&
+                equipment.All(k => k.Key is not (ModuleType.Flip or ModuleType.Grab) &&
+                    data.Inventory.Any(g => g.Id == k.Value && g.Type == k.Key));
+        }
         if (!ValidBindings(data.Equipped,data.TrickKeys) || data.Favorites == null || data.Locked == null ||
             data.Presets == null || data.Presets.Any(p => p.Key is < 1 or > 5 || p.Value == null ||
                 !ValidBindings(p.Value.Equipment,p.Value.Keys)))
@@ -410,7 +414,6 @@ public partial class GameState : Node
                 Data.CampaignVersion = 1;
                 Data.TrickKeys.TryAdd(2, "starter-Grab");
                 Data.TrickKeys.TryAdd(3, "starter-Varial");
-                Data.TrickKeys.TryAdd(4, "starter-Tail");
                 foreach (var site in Data.Discoveries) Campaign.Survey(Data, site, Power);
                 foreach (var site in Data.Discoveries) site.Areas = null;
                 ValidateCharts(Data);

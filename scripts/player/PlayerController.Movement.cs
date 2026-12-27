@@ -73,8 +73,9 @@ public partial class PlayerController : CharacterBody2D
 
 	private void UpdateJumpCharge(float deltaSeconds, bool onFloor, bool onRail)
 	{
-		bool pressed = Input.IsActionJustPressed("ride_jump");
 		bool supported = onFloor || onRail;
+		// Preserve an existing charge over an edge. A fresh shared press in the air is a trick.
+		bool pressed = Input.IsActionJustPressed("ride_jump") && (supported || !Input.IsActionJustPressed("shared_jump"));
 		bool canCharge = !HasActiveTrick() && (supported || _edgeGrace > 0);
 		if (supported) _edgeGrace = 0;
 		if (!canCharge)
@@ -207,6 +208,8 @@ public partial class PlayerController : CharacterBody2D
 		if (IsFlipping && Power(TrickEffect.QuickReset) > 0 &&
 			GetTrickDefinition(_activeTrick).DurationSeconds - _trickElapsed <= 0.075f * Power(TrickEffect.QuickReset))
 			CompleteActiveTrick();
+		// Resolve any last-frame hit at its original strength, then reset even on a failed landing.
+		_sequence.ResetRepeat();
 		// MoveAndSlide has already switched GetBoardAngle to the previous ground tilt.
 		var floorAngle = GetSlopeTangent(GetFloorNormal()).Angle();
 		var error = GetAngleDifference(floorAngle, _airRotation);

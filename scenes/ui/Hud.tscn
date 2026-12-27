@@ -11,11 +11,11 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -384.0
+offset_left = -344.0
 offset_top = -93.0
-offset_right = 384.0
+offset_right = 344.0
 offset_bottom = -5.0
-pivot_offset = Vector2(384, 44)
+pivot_offset = Vector2(344, 44)
 mouse_filter = 1
 script = ExtResource("2")
 

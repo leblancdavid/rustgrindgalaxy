@@ -15,11 +15,11 @@ public partial class GameState
             if (!data.StarterTricks.Any(g => g.Id == starter.Id)) data.StarterTricks.Add(starter);
         // Keep explicit numbered bindings when migrating the old separate grab slot.
         foreach (var (key, id) in data.FlipKeys)
-            if (key is >= 1 and <= 4) data.TrickKeys.TryAdd(key, id);
+            if (key is >= 1 and <= PlayerLoadout.TrickCount) data.TrickKeys.TryAdd(key, id);
         data.FlipKeys.Clear();
         if (data.Equipped.Remove(ModuleType.Flip, out var flip)) data.TrickKeys.TryAdd(1, flip);
         if (data.Equipped.Remove(ModuleType.Grab, out var grab))
-            for (int key = 2; key <= 4; key++)
+            for (int key = 2; key <= PlayerLoadout.TrickCount; key++)
                 if (data.TrickKeys.TryAdd(key, grab)) break;
         void Validate(SubmoduleItem sub)
         {

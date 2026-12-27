@@ -34,7 +34,7 @@ func check_power_sort(inventory):
 	assert(totals.get_child(2).get_child(3).text.strip_edges() == "+%d" % gain)
 	assert(grid.get_child(0).accessibility_description.begins_with("Best swap: +%d Power" % gain))
 	await capture("power-sort")
-	# All four keys share the starter. Choose a different key with the same gain.
+	# All three keys share the starter. Choose a different key with the same gain.
 	assert(key == 0)
 	var chosen = 1
 	target.select(chosen)
@@ -96,8 +96,8 @@ func drag_item(source, target, check_swap := false):
 		var comparison = current_scene.find_child("Comparison",true,false)
 		assert(comparison.is_visible_in_tree())
 		assert(not comparison.get_global_rect().intersects(label.get_global_rect()))
-		assert(comparison.get_node("Totals").get_child(0).text.begins_with("Preview  [4]"))
-		assert(current_scene.find_child("TargetSlot",true,false).selected == 3)
+		assert(comparison.get_node("Totals").get_child(0).text.begins_with("Preview  [3]"))
+		assert(current_scene.find_child("TargetSlot",true,false).selected == 2)
 		await capture("swap-drag")
 	var release = InputEventMouseButton.new()
 	release.position = end
@@ -107,7 +107,7 @@ func drag_item(source, target, check_swap := false):
 	if check_swap:
 		var applied = current_scene.find_child("Comparison",true,false)
 		assert(applied.is_visible_in_tree())
-		assert(applied.get_node("Totals").get_child(0).text.begins_with("Equipped  [4]"))
+		assert(applied.get_node("Totals").get_child(0).text.begins_with("Equipped  [3]"))
 
 func run():
 	assert("--campaign" in OS.get_cmdline_user_args())
@@ -131,6 +131,9 @@ func run():
 	assert(grid.get_child_count() == 0)
 	var source = loadout.find_child("Slot2",true,false)
 	var invalid = loadout.find_child("Slot1",true,false)
+	assert(loadout.find_child("TargetSlot",true,false).item_count == 3)
+	assert(not loadout.find_child("Slot5",true,false)._can_drop_data(Vector2.ZERO,source))
+	assert(not loadout.find_child("Slot6",true,false))
 	var target = loadout.find_child("Slot4",true,false)
 	assert(not invalid._can_drop_data(Vector2.ZERO,source))
 	assert(target._can_drop_data(Vector2.ZERO,source))
@@ -256,10 +259,10 @@ func run():
 	var spare_id = spare.get_meta("id")
 	spare.grab_focus()
 	await frames()
-	await drag_item(spare,inventory.find_child("Slot5",true,false))
-	assert(inventory.find_child("Slot5",true,false).get_meta("id") == spare_id)
+	await drag_item(spare,inventory.find_child("Slot4",true,false))
+	assert(inventory.find_child("Slot4",true,false).get_meta("id") == spare_id)
 	assert(not spares.get_children().any(func(b): return b.get_meta("id","") == spare_id))
-	await drag_item(inventory.find_child("Slot2",true,false),inventory.find_child("Slot5",true,false),true)
+	await drag_item(inventory.find_child("Slot2",true,false),inventory.find_child("Slot4",true,false),true)
 	assert(spares.get_children().filter(func(b): return b.get_meta("id","") == spare_id).size() == 1)
 	assert(not spares.get_children().any(func(b): return b.get_meta("id","") == "starter-Flip"))
 	await check_power_sort(inventory)

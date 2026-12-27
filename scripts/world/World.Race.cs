@@ -72,7 +72,7 @@ public partial class World
     private void RaceInput(InputEvent e)
     {
         if (_leavingRace) return;
-        if (e.IsActionPressed("ui_cancel"))
+        if (e.IsActionPressed(_racing || _countdown > 0 ? "ride_pause" : "ui_cancel"))
         {
             _leavingRace = true;
             GetViewport().SetInputAsHandled();

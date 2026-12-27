@@ -229,6 +229,31 @@ public partial class CampaignFixtures : Node
         Check(state.SaveCampaign(), "seed save");
         string path = ProjectSettings.GlobalizePath("user://mission-smoke.json");
         string original = System.IO.File.ReadAllText(path);
+        var old = System.Text.Json.JsonSerializer.Deserialize<GameData>(original)!;
+        var spare = Campaign.FirstGrab(new Random(731));
+        old.Inventory.Add(spare);
+        old.TrickKeys[3] = "starter-Flip";
+        old.TrickKeys[4] = spare.Id;
+        old.Presets[1] = new() { Keys = new(old.TrickKeys) };
+        try
+        {
+            System.IO.File.WriteAllText(path,System.Text.Json.JsonSerializer.Serialize(old));
+            Check(state.Preview(1).Time > 0 && state.OpenSlot(1,false,0), "load four-key save");
+            Check(state.Data.TrickKeys.Count == 1 && state.Data.TrickKeys[3] == "starter-Flip" &&
+                state.Data.Presets[1].Keys.Count == 1 && state.SalePrice(spare.Id) > 0, "retired binding frees the item");
+            state.Preset(1,"Use");
+            state.Equip(spare.Build(),4);
+            Check(!state.Data.TrickKeys.ContainsKey(4) && state.Loadout().TrickFor(4) == null, "no hidden fourth trick");
+            state.Equip(spare.Build(),2);
+            var restored = state.Loadout().TrickFor(2);
+            Check(restored.InstanceId == spare.Id && spare.Trick.Slots.All(p =>
+                restored.Trick.Slots[p.Key].InstanceId == p.Value.InstanceId), "retired item keeps its installed parts");
+        }
+        finally
+        {
+            System.IO.File.WriteAllText(path,original);
+            Check(state.OpenSlot(1,false,0), "restore test slot");
+        }
         void RejectInvalid(Action<GameData> corrupt)
         {
             var copy = System.Text.Json.JsonSerializer.Deserialize<GameData>(original)!;
@@ -241,6 +266,8 @@ public partial class CampaignFixtures : Node
             finally { System.IO.File.WriteAllText(path,original); }
         }
         RejectInvalid(d => d.TrickKeys[2] = "missing");
+        RejectInvalid(d => d.TrickKeys[4] = "missing");
+        RejectInvalid(d => d.TrickKeys[5] = "starter-Flip");
         RejectInvalid(d => d.Discoveries[0].PrimaryMineral = (MineralType)999);
         RejectInvalid(d => d.Discoveries.Add(d.Discoveries[0]));
         RejectInvalid(d => d.Discoveries[0].Areas[0].Goal = MissionGoal.Boss);

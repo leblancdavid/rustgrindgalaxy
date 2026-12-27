@@ -85,8 +85,7 @@ public partial class PlayerController : CharacterBody2D
 	private const string TrickFlipAction = "trick_flip";
 	private const string TrickGrabAction = "trick_grab";
 	private const string TrickAltFlipAction = "trick_alt_flip";
-	private const string TrickSlot4Action = "trick_slot_4";
-	private static readonly string[] TrickActions = { TrickFlipAction, TrickGrabAction, TrickAltFlipAction, TrickSlot4Action };
+	private static readonly string[] TrickActions = new string[PlayerLoadout.TrickCount] { TrickFlipAction, TrickGrabAction, TrickAltFlipAction };
 	private const float FailedLandingFallSpeed = 90.0f;
 	// Hard upright limit for air grind entry, independent of rail slope.
 	private const float MaxGrindEntryUprightDegrees = 90.0f;
@@ -107,7 +106,6 @@ public partial class PlayerController : CharacterBody2D
 		Slot1,
 		Slot2,
 		Slot3,
-		Slot4,
 		Grab,
 	}
 
@@ -156,7 +154,6 @@ public partial class PlayerController : CharacterBody2D
 			TrickKind.Slot1 => new TrickDefinition(6, 0, 0, 12f),
 			TrickKind.Slot2 => new TrickDefinition(0, 6, 0, 10f),
 			TrickKind.Slot3 => new TrickDefinition(0, 0, 6, 8f),
-			TrickKind.Slot4 => new TrickDefinition(0, 1, 0, 2f),
 			_ => default,
 		};
 	}
@@ -170,7 +167,7 @@ public partial class PlayerController : CharacterBody2D
 	}
 
 	private ResolvedModuleEffects _resolvedEffects = new();
-	private readonly ResolvedModuleEffects[] _trickEffects = new ResolvedModuleEffects[4];
+	private readonly ResolvedModuleEffects[] _trickEffects = new ResolvedModuleEffects[PlayerLoadout.TrickCount];
 	private ResolvedModuleEffects _flipEffects = new(), _grabEffects = new();
 	private GrindRail? _nearbyRail;
 	private GrindRail? _activeRail;
@@ -213,7 +210,7 @@ public partial class PlayerController : CharacterBody2D
 	private TrickKind _activeTrick;
 	private TrickPhase _activeTrickPhase;
 	private TrickKind _queuedTrick;
-	private readonly bool[] _queueReady = { true, true, true, true };
+	private readonly bool[] _queueReady = new bool[PlayerLoadout.TrickCount] { true, true, true };
 	private int _grabKey;
 	private float _trickElapsed;
 	private float _trickRotationOffset;
@@ -388,7 +385,7 @@ public partial class PlayerController : CharacterBody2D
 		ResetSynergies();
 		Stats.Resolve(loadout);
 		_resolvedEffects = ModuleEffectResolver.Resolve(loadout);
-		for (int key = 1; key <= 4; key++)
+		for (int key = 1; key <= PlayerLoadout.TrickCount; key++)
 			_trickEffects[key - 1] = loadout.TrickFor(key) is { } item ? ModuleEffectResolver.ResolveModule(item) : new();
 		_flipEffects = _grabEffects = new();
 		_resolvedEffects.LaunchHeightBonus += 16f * _ollieLevel;
@@ -467,12 +464,7 @@ public partial class PlayerController : CharacterBody2D
 		if (_activeRail != null)
 		{
 			HandleGrinding(ref velocity, inputDirection, deltaSeconds, gravity);
-			Velocity = velocity;
-			MoveAndSlide();
-			_previousBoardContactPoint = GetRailContactPoint();
-			UpdateVisualRotation(deltaSeconds, GetTargetRotation());
-			UpdateBoardAnimationTilt(deltaSeconds);
-			UpdateFailedLandingVisual(deltaSeconds);
+			FinishGrindStep(velocity, deltaSeconds);
 			return;
 		}
 
@@ -487,13 +479,7 @@ public partial class PlayerController : CharacterBody2D
 
 		if (TryStartBufferedGrinding(previousBoardContactPoint, GetRailContactPoint(), ref velocity, inputDirection, deltaSeconds, gravity, wasOnFloor))
 		{
-			Velocity = velocity;
-			_previousBoardContactPoint = GetRailContactPoint();
-			MoveAndSlide();
-			_previousBoardContactPoint = GetRailContactPoint();
-			UpdateVisualRotation(deltaSeconds, GetTargetRotation());
-			UpdateBoardAnimationTilt(deltaSeconds);
-			UpdateFailedLandingVisual(deltaSeconds);
+			FinishGrindStep(velocity, deltaSeconds);
 			return;
 		}
 
@@ -540,11 +526,7 @@ public partial class PlayerController : CharacterBody2D
 
 		if (_activeRail == null && TryStartBufferedGrinding(previousBoardContactPoint, GetRailContactPoint(), ref velocity, inputDirection, deltaSeconds, gravity, wasOnFloor))
 		{
-			Velocity = velocity;
-			_previousBoardContactPoint = GetRailContactPoint();
-			UpdateVisualRotation(deltaSeconds, _activeRail?.Angle ?? GetTargetRotation());
-			UpdateBoardAnimationTilt(deltaSeconds);
-			UpdateFailedLandingVisual(deltaSeconds);
+			FinishGrindStep(velocity, deltaSeconds, alreadyMoved: true);
 			return;
 		}
 

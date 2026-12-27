@@ -59,7 +59,7 @@ static class PowerBench
             double total = 0;
             for (int i = 0; i < 10; i++)
             {
-                sequence.Start(alternate ? 1 + i % 2 : 1, 2,alternate && i%2 == 1 ? "grab" : "flip");
+                sequence.Start(alternate ? 1 + i % 2 : 1, alternate && i%2 == 1 ? "grab" : "flip");
                 total += sequence.Power;
             }
             return total;
@@ -103,13 +103,13 @@ static class PowerBench
         var extra = new SubmoduleItem("second", ModuleRarity.Common, "ice_lance", [new PassiveRoll("chill_duration",10)]);
         var paired = Kit();
         paired.TrickFor(1).Trick.Slots[TrickTrigger.OnStart] = extra;
-        var shared = paired.WithModule(grab,2).WithModule(grab,3).WithModule(grab,4);
+        var shared = paired.WithModule(grab,2).WithModule(grab,3);
         var spare = (TrickModule.CampaignKit().First() with { Id = "spare" }).Build();
         Check(Campaign.BestSwap(data,shared,spare).Key == 2 && shared.TrickFor(2) == grab,
             "replace a shared binding before losing the strongest attack");
         var close = Campaign.FirstGrab(new Random(732)).Build();
         close.Trick.Slots[TrickTrigger.OnStart] = extra with { ActiveId = "blast_furnace" };
-        var full = Kit(true).WithModule(close,2).WithModule(close,3).WithModule(close,4);
+        var full = Kit(true).WithModule(close,2).WithModule(close,3);
         spare.Trick.Slots[TrickTrigger.OnComplete] = extra with { ActiveId = "frost_nova" };
         Check(Campaign.Rating(data,full.WithModule(spare,1)) == Campaign.Rating(data,full.WithModule(spare,2)) &&
             Campaign.BestSwap(data,full,spare).Key == 2, "tie keeps the last ranged flip even with an Ultimate");

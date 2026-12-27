@@ -39,7 +39,7 @@ public partial class World : Node2D
     private Node2D _movingTarget;
     public string EventStatus() => _mission.Race != null ? "" : _mission.Practice ?
         $"Practice   ·   {_gameState.Settings.BackHint} to return   ·   No rewards" :
-        CanRetrace ? $"[{_gameState.Settings.NameOf(9)}] Return to unfinished task" : Events.Status;
+        CanRetrace ? $"[{_gameState.Settings.InteractHint}] Return to unfinished task" : Events.Status;
     public int SegmentIndex => Mathf.Clamp((int)(Player.Position.X / MissionRoute.Width), 0, _mission.Route.Segments.Count-1);
     public string Objective() => ObjectiveText(false);
     private string ObjectiveText(bool onHud)
@@ -220,7 +220,7 @@ public partial class World : Node2D
             return;
         }
 
-        if (!Player.IsDead && !_missionComplete && Input.IsActionJustPressed("ui_cancel"))
+        if (!Player.IsDead && !_missionComplete && Input.IsActionJustPressed("ride_pause"))
         {
             if (_mission.Practice) LeavePractice();
             else GameMenu.Pause(this);

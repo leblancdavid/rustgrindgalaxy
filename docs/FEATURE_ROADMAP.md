@@ -9,7 +9,7 @@ The [3D campaign](../README.md) is the sole development target. Use this checkli
 | [Mission discovery](GAMEPLAY_REVIEW.md#mission-discovery), paid probes, persistent landing areas, free revisit shortcuts and 15 objectives | Watch new players discover a second mission, recover from spending their last scrap, retry a landing and follow the signal after 20 clears. |
 | Ten biomes, trails, descents, crossings, moving passages, events and collapsing lines | Ride both cache routes by hand. Check missed marks and locked-gate returns across one-way passages and under time pressure. |
 | Articulated rider, energy board, layered scenery, weather and seeded lighting | Check silhouettes, warnings and rail wear at speed in each [environment](ENVIRONMENT_INVENTORY.md). |
-| Trick combat, socketed equipment, workshop, enemy variants and cargo recovery | Check repeated tricks, concurrent Ultimate effects and cargo settlement with the [playtest guide](GAMEPLAY_REVIEW.md). |
+| Three air tricks, grind, Ultimate, socketed equipment, workshop, enemy variants and cargo recovery | Check full power after landing or switching tricks, concurrent Ultimate effects and cargo settlement with the [playtest guide](GAMEPLAY_REVIEW.md). |
 | [Combo synergies and the mineral wheel](COMBO_SYNERGIES.md) | Track clears between drops, time to Focus 10, shortages by mineral and the cost of later Chromatic levels. |
 | [Windows x64 export and packaged campaign check](GAMEPLAY_REVIEW.md#windows-release-check) | Verify distribution on a clean machine, including low-end GPU performance, startup, save paths and controller prompts. |
 

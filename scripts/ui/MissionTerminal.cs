@@ -198,8 +198,8 @@ public partial class MissionTerminal : Control
     private void RefreshHints()
     {
         var nav = GetNode<Control>($"{ContentRoot}/Navigation");
-        nav.GetNode<Button>("Gear").Text = $"Inventory [{_gameState.Settings.NameOf(10)}]";
-        nav.GetNode<Button>("Stats").Text = $"Stats [{_gameState.Settings.NameOf(11)}]";
+        nav.GetNode<Button>("Gear").Text = $"Inventory [{_gameState.Settings.InventoryHint}]";
+        nav.GetNode<Button>("Stats").Text = $"Stats [{_gameState.Settings.StatsHint}]";
         nav.GetNode<Button>("Return").Text = $"Deck [{_gameState.Settings.BackHint}]";
         if (!_systems.Visible && _gameState.Data is { CompletedMissionCount: 0, CampaignVersion: > 0 })
             GetNode<Label>($"{ContentRoot}/Help").Text = FlightHint;
@@ -424,7 +424,7 @@ public partial class MissionTerminal : Control
             GetViewport().SetInputAsHandled();
             ReturnToDeck();
         }
-        else if (_deck.Visible && e.IsActionPressed("ui_cancel"))
+        else if (_deck.Visible && e.IsActionPressed("ride_pause"))
         {
             GetViewport().SetInputAsHandled();
             GameMenu.Pause(this);

@@ -114,10 +114,12 @@ public partial class TrickFixtures : Node
             Check(variants.Count==TrickModule.Count(type),$"{type} campaign drop coverage");
         }
         var initial = state.Loadout();
-        var numbered = Enumerable.Range(1, 4).Select(initial.TrickFor).ToArray();
-        Check(numbered.Count(m => m.ModuleType == ModuleType.Grab) == 2 &&
-            numbered.Count(m => m.ModuleType == ModuleType.Flip) == 2, "Two flips and two grabs");
-        var sockets = numbered.SelectMany(m => m.Trick.Slots.Values).ToArray();
+        var numbered = Enumerable.Range(1, PlayerLoadout.TrickCount).Select(initial.TrickFor).ToArray();
+        var tail = state.FindGear("starter-Tail").Build();
+        Check(numbered.Count(m => m.ModuleType == ModuleType.Grab) == 1 &&
+            numbered.Count(m => m.ModuleType == ModuleType.Flip) == 2 &&
+            initial.GetAllModules().All(m => m.InstanceId != tail.InstanceId), "Two flips, one grab, Tail in storage");
+        var sockets = numbered.Append(tail).SelectMany(m => m.Trick.Slots.Values).ToArray();
         Check(sockets.DistinctBy(s => s.ActiveId).Count() == 12 &&
             sockets.DistinctBy(s => s.Mineral).Count() == 6 &&
             sockets.DistinctBy(s => s.Active.Role).Count() == 4 &&
@@ -168,8 +170,8 @@ public partial class TrickFixtures : Node
         state.Equip(flip.Build(), 2);
         state.Equip(flip.Build(), 3);
         var loadout = state.Loadout();
-        Check(loadout.TrickFor(2).InstanceId == flip.Id && loadout.TrickFor(4).ModuleType == ModuleType.Grab &&
-            loadout.GetAllModules().Count() == 6, "Flip assignment counts each physical item once");
+        Check(loadout.TrickFor(2).InstanceId == flip.Id && loadout.TrickFor(3).InstanceId == flip.Id &&
+            loadout.GetAllModules().Count() == 5, "Flip assignment counts each physical item once");
         var old = GearItem.Roll(ModuleType.Grind);
         data.Inventory.Add(old);
         state.Equip(old.Build());
@@ -461,7 +463,7 @@ public partial class TrickFixtures : Node
             var gear = ModuleGenerator.CreateStarterLoadout();
             var flip = TrickModule.Starters().First(g => g.Type == ModuleType.Flip).Build();
             gear.BindTrick(1, flip);
-            gear.BindTrick(4, flip);
+            gear.BindTrick(3, flip);
             var sockets = flip.Trick.Slots;
             sockets[TrickTrigger.OnStart] = new("life", ModuleRarity.Rare, "kiln_plating",
                 new PassiveRoll[] { new("all_damage", 5), new("max_life", 10) });

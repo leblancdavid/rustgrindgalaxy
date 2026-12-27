@@ -18,8 +18,8 @@ internal partial class EquipmentCell : Button
     {
         0 => item.ModuleType == ModuleType.Ollie,
         1 => item.ModuleType == ModuleType.Grind,
-        >= 2 and <= 5 => item.ModuleType is ModuleType.Flip or ModuleType.Grab,
-        6 => item.ModuleType == ModuleType.Ultimate,
+        >= 2 and < EquipmentArt.UltimateSlot => item.ModuleType is ModuleType.Flip or ModuleType.Grab,
+        EquipmentArt.UltimateSlot => item.ModuleType == ModuleType.Ultimate,
         _ => false
     };
 

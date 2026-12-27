@@ -1,18 +1,18 @@
 # Trick modules, submodules and effect catalog
 
-**3D campaign:** Flip, Grab, Grind and Ultimate share three trigger slots. Ollie and older gear retain [original properties](MODULE_PROPERTY_POOLS.md). A new rider starts with Kickflip (Ice Lance on completion) and Grind (Hardlight Shield on entry). The first extraction awards Nose Grab with Chain Lightning. Entering Verdant Rift adds Overclock. The full-kit test fixture starts with all seven slots populated.
+**3D campaign:** Flip, Grab, Grind and Ultimate share three trigger slots. Ollie and older gear retain [original properties](MODULE_PROPERTY_POOLS.md). A new rider starts with Kickflip (Ice Lance on completion) and Grind (Hardlight Shield on entry). The first extraction awards Nose Grab with Chain Lightning. Entering Verdant Rift adds Overclock. The full-kit test fixture starts with all six equipment slots populated.
 
 The tables below describe the design targets. The live numbers, controls and current approximations are summarized here for playtesting.
 
 ## Playing and balancing the first build
 
-- **Inventory (I):** Bind any available flip or grab independently to 1–4. Hold the assigned key to channel a grab. A physical module bound to several keys contributes passives once. Space jumps, Shift grinds and Q activates the Ultimate. Controls are remappable.
+- **Inventory (I):** Bind a flip or grab to each of 1–3 (A, B, X). Hold the assigned key to channel a grab. A physical module bound to several keys contributes passives once. Space (A) jumps, Shift (Y) grinds and 4 (LB) activates the Ultimate. Release A to take off, then press it again for trick 1. Controls are remappable.
 - **Reading equipment:** The [equipment key](GAMEPLAY_REVIEW.md#trick-combat-and-loot) explains trick silhouettes, mineral stripes and the numbered quality bolt. For a replacement, **Changes** shows effective totals and **Parts** lists each outgoing and incoming source under the stat it affects. The result includes ranks, Ultimate scaling, shared bindings and caps. A negative value such as −10% contact damage taken reduces incoming damage.
 - **Trick details:** Start, During and Complete always appear in that order. Each socket shows the installed submodule or **+ Empty**. Select one to inspect its effect or open Augments at that trigger. Passive bonuses from all installed parts apply while the host is equipped.
 - **Attack range:** The [inventory filters](GAMEPLAY_REVIEW.md#trick-combat-and-loot) use the targeting rule for the installed trigger. Halo Blades aims on Start or Complete and orbits during a hold. Gravity Well aims on Start or Complete and opens 45 px ahead during the trick. Void Rupture changes from a burst to a contact attack during the trick. A grab needs a hold to run its During socket.
-- **Repeat scaling:** Consecutive starts of the same equipped module scale active output to 100%, 50%, then 25% for all further repeats. Binding the same module to multiple keys shares its penalty. **Next** previews the repeat power on every affected key. A different item, including another copy of the same trick, a switch to grind or an expired window restores full output. Repeating a grind also incurs the penalty. Empty Start sockets and canceled tricks count. The timer runs while neither tricking nor grinding. A weaker repeat cannot prolong a stronger timed buff. Ultimate output is independent.
+- **Repeat scaling:** Consecutive starts of the same equipped module scale active output to 100%, 50%, then 25% for all further repeats. Landing on the ground or starting a different module immediately restores full power. A grind counts as a trick. Linked rail sections continue the same grind. Keys that share an item share its penalty; a separate copy counts as a different item. **Next** previews repeat power on every affected key. Empty Start sockets and canceled tricks count. Waiting in the air leaves the penalty in place even if the scoring combo expires. A weaker repeat cannot prolong a stronger timed buff. Ultimate output is independent.
 - **Character (C):** The terminal preview uses the player scene and the same equipment and upgrade calculations as the mission. A mission snapshot includes fractional hull and shield HP, speed, charge and temporary effects. The four passive pages show upgraded contributions, including the Ultimate multiplier, then apply caps to the sum. Intrinsic flip and grab properties apply to their own techniques. A mixed strike applies each mineral bonus to its own damage component.
-- **Timing:** A trick pressed up to 200 ms before starting a jump is buffered. Trick buffer extends this interval and the grind input window. Repair, Heat Screen, Hardlight Shield and individual reactive defenses have separate cooldowns. Relay advances these timers; shield recharge affects Hardlight and Adaptive Shell.
+- **Timing:** A separate trick key can queue an attack up to 200 ms before starting a jump or during the charge. A shared jump button needs a fresh press in the air. Trick buffer extends the pre-jump interval and the grind input window. Repair, Heat Screen, Hardlight Shield and individual reactive defenses have separate cooldowns. Relay advances these timers; shield recharge affects Hardlight and Adaptive Shell.
 - **Power:** Start at 100 and add 10 per level above one. Multiply by the technique's difficulty and its authored time relative to the family baseline (Flip 0.50 s, Grab 0.22 s, Grind 0.30 s, Ultimate 4 s). Divide power by 100 to get the active multiplier. The workshop displays this as an output rating, not HP. Repeated flip attacks split a fixed budget across their ticks.
 - **Grab:** During power grows from 1× to 2× over one second of established grip. Reach and recovery are outside the channel. **Grind:** Start on rail entry, sustain while moving, and complete on a controlled exit after the technique's minimum time. Short exits and lost balance skip completion. Linked rails preserve progress.
 - **[Tap and hold](art/PracticeTricks.jpg):** A tap can trigger Start and Complete while skipping During entirely. Reach takes 10/22 of a grab’s execution time and release takes 12/22, rounded up to physics steps in play. **Hold attacks** filters for offensive During sockets on grabs. Timed attacks first fire at grip. Contact attacks require a new enemy and distance attacks require travel. In Practice, compare the last two air tricks with the damage meter.
@@ -25,18 +25,18 @@ The tables below describe the design targets. The live numbers, controls and cur
 
 ## Ultimate tricks
 
-Only a module of type **Ultimate** fits the seventh equipment slot. The submodules inside it use the ordinary inventory, extraction, installation and plasma rules. **The host grants the multiplier.** Moving a submodule out removes the Ultimate scaling and keeps its rank.
+Only a module of type **Ultimate** fits the last equipment slot. The submodules inside it use the ordinary inventory, extraction, installation and plasma rules. **The host grants the multiplier.** Moving a submodule out removes the Ultimate scaling and keeps its rank.
 
 | Parameter | First playtest value |
 | --- | --- |
 | Acquisition | Overclock on entering sector three; Ultimate rolls become eligible from that sector. |
 | Active | 3× base rating before technique, level, tuning and injection adjustments |
-| Passive | 2× upgraded values while equipped, including while Q is charging; rider caps still apply |
-| Timing | Q at full charge fires Start, sustains During independently of normal tricks and fires Complete at expiry. Trick speed leaves the Q window intact. |
+| Passive | 2× upgraded values while equipped, including while the Ultimate is charging; rider caps still apply |
+| Timing | Press 4 or LB at full charge to fire Start. During runs independently of normal tricks and Complete fires at expiry. Trick speed leaves the duration intact. |
 | Forms | Overclock: 4 s, immune. Supernova: 3 s, 1.25 difficulty. Event Horizon: 5 s, 1.0 difficulty. All support contact attacks. Only Overclock grants inherent immunity. |
 | Presentation | Mineral-colored bursts on trigger, with larger attack areas for cones, novas and orbiting blades. The Ultimate can light the ship or mission while Ren continues a normal trick. |
 
-Starter Overclock opens with **Blast Furnace**, sustains **Halo Blades**, and finishes with **Frost Nova**. Releasing a grab, finishing a flip or leaving a rail does not cancel Q. The meter cannot refill during its active window. Check for weak combinations such as charge gain during Q, defense during immunity and movement effects that hit safety limits.
+Starter Overclock opens with **Blast Furnace**, sustains **Halo Blades**, and finishes with **Frost Nova**. It stays active when you release a grab, finish a flip or leave a rail. The meter cannot refill during its active window. Check for weak combinations such as charge gain during Overclock, defense during immunity and movement effects that hit safety limits.
 
 ### Catalog in code
 

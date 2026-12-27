@@ -125,7 +125,7 @@ The following design notes and older forecasts are proposals. Use [Current build
 | Trick input buffer / combo window | 0.20 s / 2 s |
 | Key 1: common Kickflip | One OnComplete attack: 20 damage to one nearby enemy; no damage on cancellation |
 | Grind: common defensive module | One OnStart barrier: absorb 15 damage for 2 s, 5 s cooldown; no stacking or refresh at linked rails |
-| Other slots | Keys 2–4 empty; Ultimate locked. Basic jump, movement and rail riding always available |
+| Other slots | Keys 2 and 3 empty; Ultimate locked. Basic jump, movement and rail riding always available |
 
 Keep both starters recoverable and protected from sale, salvage and extraction of their last submodule. Allow replacements. Warn if a loadout has no attack and offer to restore the starter before a combat mission. Avoid mandatory drops for basic traversal.
 

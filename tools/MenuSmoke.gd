@@ -5,10 +5,7 @@ var look_index := 0
 
 func pad(index):
 	for down in [true,false]:
-		var event = InputEventJoypadButton.new()
-		event.button_index = index
-		event.pressed = down
-		Input.parse_input_event(event)
+		ride_button(index,down)
 		await frames(2)
 
 func switch_look():
@@ -81,6 +78,9 @@ func run():
 	if "--verify-menu" in OS.get_cmdline_user_args():
 		assert(InputMap.action_get_events("interact")[0].keycode == KEY_F)
 		assert(InputMap.action_get_events("trick_flip")[1].button_index == JOY_BUTTON_Y)
+		assert(InputMap.action_get_events("ride_jump")[1].button_index == JOY_BUTTON_Y)
+		assert(InputMap.action_get_events("shared_jump")[0].button_index == JOY_BUTTON_Y)
+		assert(InputMap.action_get_events("grind")[1].button_index == JOY_BUTTON_A)
 		assert(AudioServer.is_bus_mute(AudioServer.get_bus_index("Music")))
 		assert(is_equal_approx(root.scaling_3d_scale,0.75))
 		change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
@@ -115,6 +115,17 @@ func run():
 	await compare("settings")
 	await press("Controls")
 	check_settings()
+	assert(not InputMap.has_action("trick_slot_4"))
+	assert(InputMap.action_get_events("ride_jump")[1].button_index == JOY_BUTTON_A)
+	assert(InputMap.action_get_events("ultimate")[0].keycode == KEY_4)
+	for i in 3:
+		var events = InputMap.action_get_events(["trick_flip","trick_grab","trick_alt_flip"][i])
+		assert(events[0].keycode == KEY_1+i)
+		assert(events[1].button_index == [JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_X][i])
+	assert(InputMap.action_get_events("grind")[0].keycode == KEY_SHIFT)
+	assert(InputMap.action_get_events("grind")[1].button_index == JOY_BUTTON_Y)
+	assert(InputMap.action_get_events("ultimate")[1].button_index == JOY_BUTTON_LEFT_SHOULDER)
+	assert(not current_scene.find_children("*","Button",true,false).any(func(b): return b.text == "Trick 4"))
 	await capture("menu-controls")
 	await press("Use station / gate")
 	var binding = current_scene.find_children("*","Button",true,false).filter(func(b): return b.text == "Use station / gate")[0].get_node("Binding")
@@ -127,11 +138,20 @@ func run():
 	await press("Apply")
 	await press("Back")
 	await press("Controller")
+	await press("Trick 2")
+	await pad(JOY_BUTTON_B)
+	await capture("menu-controller")
+	await press("Trick 1")
+	await pad(JOY_BUTTON_RIGHT_SHOULDER)
+	await press("Apply")
+	assert(InputMap.action_get_events("shared_jump").is_empty())
+	assert(InputMap.action_get_events("ride_jump")[1].button_index == JOY_BUTTON_A)
+	await press("Trick 1")
+	await pad(JOY_BUTTON_A)
 	await press("Trick 1")
 	await pad(JOY_BUTTON_Y)
 	check_settings()
 	assert(current_scene.find_children("*","Button",true,false).any(func(b): return b.text == "Back [Start]"))
-	await capture("menu-controller")
 	await press("Apply")
 	await press("Back")
 	await press("Sound and accessibility")
@@ -193,7 +213,7 @@ func run():
 	current_scene.get_node(MENU + "Actions/LaunchButton").pressed.emit()
 	await scene_changed
 	await frames()
-	await tap(KEY_ESCAPE)
+	await pad(JOY_BUTTON_START)
 	assert(paused)
 	await compare("ride")
 	await press("Return to ship")

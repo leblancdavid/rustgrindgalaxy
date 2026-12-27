@@ -1,7 +1,32 @@
 extends "res://tools/MissionSmoke.gd"
 
+func _initialize():
+	if "--mission-smoke" in OS.get_cmdline_user_args():
+		var old = ConfigFile.new()
+		old.set_value("keys","trick_slot_4",KEY_4)
+		old.set_value("keys","ultimate",KEY_Q)
+		old.set_value("keys","interact",KEY_F)
+		old.set_value("pad","grind",JOY_BUTTON_LEFT_SHOULDER)
+		old.set_value("pad","trick_flip",JOY_BUTTON_X)
+		old.set_value("pad","trick_grab",JOY_BUTTON_Y)
+		old.set_value("pad","trick_alt_flip",JOY_BUTTON_RIGHT_SHOULDER)
+		old.set_value("pad","trick_slot_4",JOY_BUTTON_DPAD_DOWN)
+		old.set_value("pad","interact",JOY_BUTTON_DPAD_UP)
+		old.set_value("pad","ultimate",JOY_BUTTON_LEFT_STICK)
+		assert(old.save("user://smoke-settings.cfg") == OK)
+	super()
+
 func run():
 	assert("--campaign" in OS.get_cmdline_user_args())
+	DirAccess.remove_absolute("user://smoke-settings.cfg")
+	assert(InputMap.action_get_events("interact")[0].keycode == KEY_F)
+	assert(InputMap.action_get_events("interact")[1].button_index == JOY_BUTTON_DPAD_UP)
+	assert(InputMap.action_get_events("ultimate")[0].keycode == KEY_4)
+	assert(InputMap.action_get_events("ultimate")[1].button_index == JOY_BUTTON_LEFT_SHOULDER)
+	assert(InputMap.action_get_events("grind")[1].button_index == JOY_BUTTON_Y)
+	assert(InputMap.action_get_events("trick_flip")[1].button_index == JOY_BUTTON_A)
+	assert(InputMap.action_get_events("trick_grab")[1].button_index == JOY_BUTTON_B)
+	assert(InputMap.action_get_events("trick_alt_flip")[1].button_index == JOY_BUTTON_X)
 	var state = root.get_node("GameState")
 	var fixture = load("res://tools/CampaignFixtures.cs").new()
 	assert(fixture.CheckSaveFailures(state))

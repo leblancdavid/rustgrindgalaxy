@@ -6,7 +6,7 @@ public partial class PlayerController
 {
     public RiderStats Stats { get; } = new();
     private readonly EffectTimers _timers = new();
-    // Q runs alongside the current trick. Keep timers, barriers and hit history separate.
+    // Ultimate runs alongside the current trick. Keep timers, barriers and hit history separate.
     private sealed class Channel
     {
         public readonly Dictionary<string, float> Held = new();
@@ -103,7 +103,7 @@ public partial class PlayerController
         // Count starts even with an empty start socket or a canceled trick.
         if (slot == TrickTrigger.OnStart && type != ModuleType.Ultimate)
         {
-            _sequence.Start(type == ModuleType.Grind ? -1 : ActiveTrickKey, Stats.ComboSeconds,Host(type)?.InstanceId);
+            _sequence.Start(type == ModuleType.Grind ? -1 : ActiveTrickKey, Host(type)?.InstanceId);
             _normal.Time = 0;
             _normal.Ran = _normal.Gripped = false;
             _normal.Attacks = 0;
@@ -180,7 +180,6 @@ public partial class PlayerController
     private void TickSockets(float dt)
     {
         _timers.Advance(dt);
-        if (!HasActiveTrick() && !IsGrinding) _sequence.TickRepeat(dt);
         if (_clock >= _leechReset) { _leechBudget = .1f * _capacity; _leechReset = _clock + 1; }
         _approachSpeed = Velocity.X;
         if (IsOnFloor() && !IsGrinding && _pendingGround.Count > 0)

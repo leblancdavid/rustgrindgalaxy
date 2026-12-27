@@ -222,7 +222,7 @@ public partial class InventoryScreen : ColorRect
         _key.TooltipText = "Compare with this slot. A trick bound to several keys contributes its bonuses once.";
         _work.TooltipText = "Install or upgrade submodules and tune this trick.";
         _sell.TooltipText = "Review the sale before permanently removing this item.";
-        for (int i = 0; i < 4; i++) _key.AddItem("");
+        for (int i = 0; i < PlayerLoadout.TrickCount; i++) _key.AddItem("");
         _key.ItemSelected += _ =>
         {
             _explicitTarget = true;
@@ -241,7 +241,7 @@ public partial class InventoryScreen : ColorRect
         var firstGrab = !_mission && state.Data.CampaignVersion > 0 && state.Data.CompletedMissionCount == 1
             ? state.Data.Inventory.FirstOrDefault(g => g.Name == "Nose grab" && !state.Data.TrickKeys.ContainsValue(g.Id))
             : null;
-        int emptyKey = Enumerable.Range(1,4).FirstOrDefault(k => _loadout.TrickFor(k) == null);
+        int emptyKey = Enumerable.Range(1,PlayerLoadout.TrickCount).FirstOrDefault(k => _loadout.TrickFor(k) == null);
         if (firstGrab != null && emptyKey > 0)
         {
             SetHint("Equip Nose grab on",emptyKey+1,". Alternate tricks for full power.");
@@ -251,7 +251,7 @@ public partial class InventoryScreen : ColorRect
         else Populate(Slot(_loadout, 2).InstanceId);
         GameUi.FollowInput(this,state.Settings,() =>
         {
-            statsButton.Text = $"Stats [{state.Settings.NameOf(11)}]";
+            statsButton.Text = $"Stats [{state.Settings.StatsHint}]";
             UpdateBindings();
         });
         if (stats) ShowStats();
@@ -259,8 +259,8 @@ public partial class InventoryScreen : ColorRect
 
     private int TargetSlot(ModuleInstance item, int hovered = -1) => item?.ModuleType switch
     {
-        ModuleType.Ollie => 0, ModuleType.Grind => 1, ModuleType.Ultimate => 6,
-        ModuleType.Flip or ModuleType.Grab => hovered >= 2 ? hovered : _key.Selected+2,
+        ModuleType.Ollie => 0, ModuleType.Grind => 1, ModuleType.Ultimate => UltimateSlot,
+        ModuleType.Flip or ModuleType.Grab => hovered is >= 2 and < UltimateSlot ? hovered : _key.Selected+2,
         _ => -1
     };
 
@@ -269,7 +269,7 @@ public partial class InventoryScreen : ColorRect
         if (PowerSort && item?.ModuleType is (ModuleType.Flip or ModuleType.Grab) &&
             (!_explicitTarget || item != _selected)) return _swaps[item.InstanceId].Key+1;
         if (!_explicitTarget)
-            for (int i=2;i<=5;i++)
+            for (int i=2;i<UltimateSlot;i++)
                 if (Slot(_loadout,i) == null) return i;
         return _key.Selected+2;
     }
@@ -479,7 +479,7 @@ public partial class InventoryScreen : ColorRect
         RefreshHint();
         foreach (Control cell in _slots.GetChildren()) cell.QueueRedraw();
         if (_library) foreach (Control cell in _grid.GetChildren()) cell.QueueRedraw();
-        for (int i=2;i<=5;i++)
+        for (int i=2;i<UltimateSlot;i++)
         {
             var bound = Slot(_loadout,i);
             _key.SetItemText(i-2,$"[{Keys[i]}]   {(bound == null ? "Empty" : SlotName(bound))}");
@@ -662,7 +662,7 @@ public partial class InventoryScreen : ColorRect
         {
             b.PreviewDrop = PreviewDrop;
             b.Position = slot switch {
-                0 => new(0,268), 1 => new(213,268), 6 => new(107,278),
+                0 => new(0,268), 1 => new(213,112), UltimateSlot => new(213,268),
                 _ => new(slot % 2 == 0 ? 0 : 213, slot < 4 ? 0 : 112)
             };
             b.Size = b.CustomMinimumSize;
@@ -702,7 +702,7 @@ public partial class InventoryScreen : ColorRect
                 if (Keys[slot].Length > 5)
                     b.DrawString(GameUi.Body,new(5,14),Keys[slot],HorizontalAlignment.Left,36,11,keyColor);
                 else Label(Keys[slot],6,14,12,keyColor,36);
-                string name = empty ? slot == 6 ? "Ultimate" : "Empty" : slot == 0 ? "Jump" : SlotName(item);
+                string name = empty ? slot == UltimateSlot ? "Ultimate" : "Empty" : slot == 0 ? "Jump" : SlotName(item);
                 int fontSize = GameUi.Body.GetStringSize(name,fontSize:13).X > b.Size.X-3 ? 11 : 13;
                 b.DrawString(GameUi.Body,new(0,67),name,HorizontalAlignment.Center,b.Size.X,fontSize,empty ? Muted : Colors.White);
             }
@@ -732,8 +732,8 @@ public partial class InventoryScreen : ColorRect
             else
             {
                 ResetComparison();
-                _inspect.Text = slot == 6 ? "EMPTY   /   ULTIMATE" : $"EMPTY   /   TRICK {slot-1}";
-                _info.Text = slot == 6 ? "Accepts Ultimate modules." : "Accepts Flip and Grab modules.";
+                _inspect.Text = slot == UltimateSlot ? "EMPTY   /   ULTIMATE" : $"EMPTY   /   TRICK {slot-1}";
+                _info.Text = slot == UltimateSlot ? "Accepts Ultimate modules." : "Accepts Flip and Grab modules.";
             }
         }
         b.MouseEntered += PreviewCell;
@@ -765,7 +765,7 @@ public partial class InventoryScreen : ColorRect
             b.QueueRedraw();
             _selected = item;
             _loose = sub;
-            if (slot is >= 2 and <= 5)
+            if (slot is >= 2 and < UltimateSlot)
             {
                 _explicitTarget = false;
                 _key.Select(slot-2);

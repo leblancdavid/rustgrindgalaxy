@@ -51,6 +51,7 @@ func run():
 			assert(player.IsFlipping)
 			await frames(60)
 			assert(ground.CurrentHealth == 20 and player.UltimateCharge == 0)
+			assert(player.RepeatSlot == -1 and player.NextRepeatPower == 1)
 			player.ResetTransientState()
 			player.position = start
 			player.velocity = Vector2.ZERO
@@ -67,9 +68,9 @@ func run():
 			assert(not player.IsDead)
 		var victim = dummy(player, Vector2(28, -12), 12)
 		var follow = dummy(player, Vector2(80, -12), 12)
-		Input.action_press("trick_slot_4")
+		Input.action_press("trick_flip")
 		await frames(4)
-		Input.action_release("trick_slot_4")
+		Input.action_release("trick_flip")
 		assert(victim.CurrentHealth < 12)
 		match family:
 			"Cinder": assert(victim.CurrentHealth == 10 and player.TrickArmor == 1)

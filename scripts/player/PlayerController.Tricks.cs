@@ -72,7 +72,6 @@ public partial class PlayerController : CharacterBody2D
 			case TrickKind.Slot1:
 			case TrickKind.Slot2:
 			case TrickKind.Slot3:
-			case TrickKind.Slot4:
 			{
 				var def = GetTrickDefinition(_activeTrick);
 				var progress = Mathf.Clamp(_trickElapsed / def.DurationSeconds, 0.0f, 1.0f);
@@ -222,12 +221,27 @@ public partial class PlayerController : CharacterBody2D
 		ApplyTrickVisual();
 	}
 
+	public override void _Notification(int what)
+	{
+		if (what != NotificationUnpaused && what != NotificationEnabled) return;
+		// A menu can close before this physics tick. Consume the button that closed it.
+		for (int i = 0; i < TrickActions.Length; i++)
+			_queueReady[i] = !Input.IsActionPressed(TrickActions[i]);
+	}
+
 	private void CaptureQueuedTrickInput(bool wasOnFloor)
 	{
 		for (int i = 0; i < TrickActions.Length; i++)
 		{
 			var action = TrickActions[i];
-			if (!Input.IsActionPressed(action)) _queueReady[i] = true;
+			if (!_queueReady[i])
+			{
+				_queueReady[i] = !Input.IsActionPressed(action);
+				continue;
+			}
+			// A takeoff press belongs to the jump. Only a fresh press in the air is a trick.
+			if (action == GameSettings.SharedJumpTrick && (wasOnFloor || IsGrinding || _isChargingJump) &&
+				(Input.IsActionPressed("shared_jump") || Input.IsActionJustPressed("shared_jump"))) continue;
 			if (!_isChargingJump && (wasOnFloor || _activeRail != null))
 			{
 				if (Input.IsActionJustPressed(action))
@@ -237,8 +251,7 @@ public partial class PlayerController : CharacterBody2D
 				}
 				continue;
 			}
-			if (!_queueReady[i] || (!Input.IsActionJustPressed(action) &&
-				!(_isChargingJump && Input.IsActionPressed(action)))) continue;
+			if (!Input.IsActionJustPressed(action) && !(_isChargingJump && Input.IsActionPressed(action))) continue;
 			_queuedTrick = (TrickKind)(i + 1);
 			_queueReady[i] = false;
 		}
@@ -387,7 +400,7 @@ public partial class PlayerController : CharacterBody2D
 	{
 		return trick switch
 		{
-			TrickKind.Slot1 or TrickKind.Slot2 or TrickKind.Slot3 or TrickKind.Slot4 => GetInstalledTrickName(ModuleType.Flip),
+			TrickKind.Slot1 or TrickKind.Slot2 or TrickKind.Slot3 => GetInstalledTrickName(ModuleType.Flip),
 			TrickKind.Grab => GetInstalledTrickName(ModuleType.Grab),
 			_ => string.Empty,
 		};

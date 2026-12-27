@@ -2,11 +2,13 @@ using System.Collections.Generic;
 
 public sealed class PlayerLoadout
 {
+    public const int TrickCount = 3;
+
     public PlayerLoadout(ModuleInstance ollie, ModuleInstance grind, ModuleInstance flip, ModuleInstance grab, ModuleInstance ultimate = null)
     {
         Ollie = ollie;
         Grind = grind;
-        _tricks = new[] { flip, grab, grab == null ? null : flip, grab == null ? null : flip };
+        _tricks = new ModuleInstance[TrickCount] { flip, grab, grab == null ? null : flip };
         Ultimate = ultimate;
     }
 
@@ -15,10 +17,11 @@ public sealed class PlayerLoadout
     public ModuleInstance Grind { get; }
 
     private readonly ModuleInstance[] _tricks;
-    public ModuleInstance TrickFor(int key) => _tricks[key - 1];
+    public ModuleInstance TrickFor(int key) => key is >= 1 and <= TrickCount ? _tricks[key - 1] : null;
     public bool HasRangedAirTrick => System.Array.Exists(_tricks,item => item?.Trick?.HasAttack(ranged:true) == true);
     public void BindTrick(int key, ModuleInstance item)
     {
+        if (key is < 1 or > TrickCount) throw new System.ArgumentOutOfRangeException(nameof(key));
         if (item.ModuleType is not (ModuleType.Grab or ModuleType.Flip))
             throw new System.ArgumentException("Numbered slots accept flips and grabs only.");
         _tricks[key - 1] = item;

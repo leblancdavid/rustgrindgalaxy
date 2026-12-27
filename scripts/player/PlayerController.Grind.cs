@@ -178,6 +178,18 @@ public partial class PlayerController : CharacterBody2D
 		return completed;
 	}
 
+	private void FinishGrindStep(Vector2 velocity, float deltaSeconds, bool alreadyMoved = false)
+	{
+		Velocity = velocity;
+		if (!alreadyMoved) MoveAndSlide();
+		// A rail can end on the floor, even in the sweep that caught it.
+		if (!IsGrinding && IsOnFloor()) _sequence.ResetRepeat();
+		_previousBoardContactPoint = GetRailContactPoint();
+		UpdateVisualRotation(deltaSeconds, GetTargetRotation());
+		UpdateBoardAnimationTilt(deltaSeconds);
+		UpdateFailedLandingVisual(deltaSeconds);
+	}
+
 	private void HandleGrinding(ref Vector2 velocity, float inputDirection, float deltaSeconds, float gravity)
 	{
 		var maxTransitions = 16;

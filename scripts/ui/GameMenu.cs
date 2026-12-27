@@ -363,7 +363,7 @@ public partial class GameMenu : CanvasLayer
     private void Bindings(bool pad)
     {
         _padPage = pad;
-        Page(pad ? "Controller" : "Controls",pad ? "Select an action and press a button to swap. Start cancels." :
+        Page(pad ? "Controller" : "Controls",pad ? "Jump can share a button with one air trick. Start cancels." :
             "Select an action and press a key. Shared keys swap. Esc cancels.",Options,simple:false);
         _draft = (Key[])Settings.Keys.Clone();
         _padDraft = (JoyButton[])Settings.Buttons.Clone();
@@ -421,7 +421,7 @@ public partial class GameMenu : CanvasLayer
     {
         if (_capture < 0) return;
         GetViewport().SetInputAsHandled();
-        if (e is InputEventMouseButton { Pressed: true } || e.IsActionPressed("ui_cancel"))
+        if (e is InputEventMouseButton { Pressed: true } || e.IsActionPressed(_padPage ? "ride_pause" : "ui_cancel"))
         {
             _capture = -1;
             RefreshKeys();
@@ -432,9 +432,9 @@ public partial class GameMenu : CanvasLayer
         if (_padPage)
         {
             if (e is not InputEventJoypadButton { Pressed:true } button) return;
-            int swap = Array.IndexOf(_padDraft,button.ButtonIndex);
-            if (swap < 0) { _message.Text = "Reserved button. Choose a listed button."; return; }
-            (_padDraft[swap],_padDraft[_capture]) = (_padDraft[_capture],_padDraft[swap]);
+            if (!GameSettings.Allowed(button.ButtonIndex)) { _message.Text = "Reserved button. Choose a listed button."; return; }
+            GameSettings.AssignButton(_padDraft,_capture,button.ButtonIndex);
+            _waitingForRelease = e.IsActionPressed("ui_cancel");
             _capture = -1;
             RefreshKeys();
             _message.Text = "Apply to save your changes.";
