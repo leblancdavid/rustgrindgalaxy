@@ -8,7 +8,7 @@ public partial class Hud : CanvasLayer
     private float _remaining;
     private bool _gateAnnounced, _inArena;
     private readonly HBoxContainer _cargo = new() { Name = "Cargo", MouseFilter = Control.MouseFilterEnum.Ignore };
-    private int _lastSegment = -1;
+    private int _lastSegment = -1, _previewed = -1;
     private int _lastRaw = -1, _lastScrap = -1;
     private readonly Label _effects = new() { MouseFilter = Control.MouseFilterEnum.Ignore, Position = new(16,55) };
     internal float CastCaptionTop => _effects.Position.Y + (_effects.Text.Length == 0 ? 0 : _effects.GetMinimumSize().Y + 5);
@@ -17,6 +17,7 @@ public partial class Hud : CanvasLayer
     private GameSettings _controls;
     private bool _landed;
     private readonly Label _objective = new() { Name = "Objective", HorizontalAlignment = HorizontalAlignment.Right, MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly Control _event = new() { Name = "RouteEvent", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
     private int _segments;
     private Color _regionTint;
     private string _route = "";
@@ -42,6 +43,24 @@ public partial class Hud : CanvasLayer
         _objective.DrawString(GameUi.Italic,new(16,17),_route,HorizontalAlignment.Left,-1,13,_regionTint.Lightened(.32f));
         float start = 25+GameUi.Italic.GetStringSize(_route,fontSize:13).X;
         GameUi.Meter(_objective,new(start,9,_objective.Size.X-start-10,6),_segments,_lastSegment,GameUi.Cyan,true);
+    }
+
+    private void DrawEvent()
+    {
+        var ride = GetParent<World>().Events;
+        if (ride.Active == RideEvent.None) return;
+        var color = ride.Locked ? GameUi.Warning : GameUi.Cyan;
+        GameUi.Slab(_event,new(0,0,288,59),new Color(GameUi.Ink,.96f),10);
+        GameUi.Slab(_event,new(-3,0,15,59),color,10);
+        var (title,goal) = ride.Prompt;
+        _event.DrawString(GameUi.Italic,new(20,19),title,HorizontalAlignment.Left,-1,16,color);
+        string extra = ride.Clock;
+        if (extra.Length == 0) extra = $"+{ride.Reward} scrap";
+        _event.DrawString(GameUi.Italic,new(18,19),extra,HorizontalAlignment.Right,247,15,GameUi.Amber);
+        _event.DrawString(GameUi.Body,new(18,39),goal,HorizontalAlignment.Left,-1,16,GameUi.Paper);
+        _event.DrawString(GameUi.Italic,new(18,39),ride.Count,HorizontalAlignment.Right,247,15,GameUi.Cream);
+        int steps = ride.Target <= 4 ? ride.Target : 12;
+        GameUi.Meter(_event,new(17,46,249,6),steps,steps*(float)ride.Progress/ride.Target,color);
     }
 
     private void Cargo(World world)
@@ -93,6 +112,13 @@ public partial class Hud : CanvasLayer
         plate.ContentMarginTop = 20;
         _objective.AddThemeStyleboxOverride("normal",plate);
         _objective.Draw += DrawProgress;
+        AddChild(_event);
+        _event.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
+        _event.OffsetLeft = -144;
+        _event.OffsetRight = 144;
+        _event.OffsetTop = 12;
+        _event.OffsetBottom = 71;
+        _event.Draw += DrawEvent;
         AddChild(_effects);
         _effects.VerticalAlignment = VerticalAlignment.Top;
         _effects.Modulate = new("90f5e5");
@@ -144,7 +170,8 @@ public partial class Hud : CanvasLayer
         int segment = world.SegmentIndex;
         if (world.IsMissionComplete() || player.IsDead) return "";
         if (player.IsRecovering) return "Finish your trick and level the board before landing.";
-        if (world.Events.Locked) return $"Survive the lockdown. Jump and tap {Key(4)} to fire Ice Lance.";
+        if (world.Events.Locked) return _notice.Visible ? "" :
+            $"Clear the wave to drop the dome. Jump and tap {Key(4)} to fire Ice Lance.";
         if (player.IsGrinding) return $"Balance with {Key(0)} / {Key(1)}. Charge and release {Key(2)} to jump off.";
         if (segment >= 10) return $"Ride {Key(1)} through the green gate to keep your cargo.";
         if (segment == 5 || segment == 4 && player.Position.X > 4.65f * MissionRoute.Width)
@@ -193,23 +220,56 @@ public partial class Hud : CanvasLayer
         Notify(hint.Length > 0 ? hint : "Respawned", 2.6f);
     }
 
+    private void PreviewChallenge(World world)
+    {
+        // Give riders leaving a fast descent time to charge before the first jump.
+        int next = _lastSegment + 1;
+        if (!_controls.Hints || next >= _segments || next == _previewed || _remaining > 0) return;
+        var tile = world.ActiveLevel.TileGenerator.ActiveTiles[next];
+        if (tile.Position.X-world.Player.Position.X > 420 || !world.Events.Pending(next)) return;
+        _previewed = next;
+        if (tile == world.ActiveLevel.Fork && world.ActiveLevel.UpperCache is { } upper)
+        {
+            Notify($"Choose one cache   /   Upper rail: {upper.Mineral} + scrap   ·   Lower deck: {world.ActiveLevel.LowerCache.Mineral}");
+            return;
+        }
+        string hint = tile.Event switch
+        {
+            RideEvent.Parkour => $"Parkour ahead   •   Charge [{_controls.NameOf(2)}] for the rings",
+            RideEvent.Grind => $"Grind line ahead   •   Jump and hold [{_controls.NameOf(3)}] to catch the rail",
+            RideEvent.Freestyle => "Freestyle ahead   •   Use the launch pad for tricks",
+            RideEvent.Damage => "Damage rush ahead   •   Attack the armored pair",
+            _ => ""
+        };
+        if (hint.Length > 0) Notify(hint);
+    }
+
     public void UpdatePlayerState(PlayerController player)
     {
         _bar.UpdateState(player);
         var world = GetParentOrNull<World>();
         if (world != null)
         {
+            bool eventActive = world.Events.Active != RideEvent.None;
+            if (eventActive && !_event.Visible)
+            {
+                // Retire the approach warning before it can cover the rider in the arena.
+                _remaining = 0;
+                _notice.Hide();
+            }
+            _event.Visible = eventActive;
+            if (eventActive) _event.QueueRedraw();
             if (_guide != null)
             {
                 _guide.Text = Lesson(world, player);
                 _guide.Visible = _controls.Hints && _guide.Text.Length > 0;
             }
             var boss = world.ActiveLevel.Boss;
-            bool arena = IsInstanceValid(boss) && boss.Engaged && boss.CurrentHealth > 0;
+            bool arena = eventActive || IsInstanceValid(boss) && boss.Engaged && boss.CurrentHealth > 0;
             int raw = world.GetTotalCollectedMinerals();
             if (raw != _lastRaw || world.ScrapCollected != _lastScrap || arena != _inArena)
             {
-                // Reserve the center of the top row for health, above airborne guardians.
+                // Reserve the center for guardian health or a route event.
                 _inArena = arena;
                 _objective.OffsetLeft = arena ? -318 : -346;
                 _lastRaw = raw;
@@ -223,7 +283,7 @@ public partial class Hud : CanvasLayer
                 _nextEffects = Time.GetTicksMsec() + 100;
                 _effects.Text = string.Join("\n",player.CurrentEffects().Take(3).Select(effect => $"▶   {effect}"));
             }
-            string status = world.EventStatus();
+            string status = eventActive ? "" : world.EventStatus();
             string objective = world.HudObjective() + (status.Length == 0 ? "" : "\n" + status);
             if (_objective.Text != objective)
             {
@@ -241,12 +301,13 @@ public partial class Hud : CanvasLayer
                 var hint = tile.CrossingHint;
                 if (tile.Event == RideEvent.Lockdown && world.Events.Pending(_lastSegment))
                     hint = "Force field ahead   •   Prepare to fight";
-                if (tile.Transition) hint = $"Entering {MissionRoute.Regions[(int)tile.Zone].Name}";
-                if (hint.Length > 0) Notify(hint, 2.6f);
+                if (tile.Transition) hint = world.EnterRegion(tile.Zone);
+                if (hint.Length > 0) Notify(hint, hint.Length > 60 ? 4f : 2.6f);
             }
+            if (!eventActive && !player.IsDead) PreviewChallenge(world);
         }
         if (world?.TimedOut == true)
-            Notify($"Time expired   •   {_controls.AcceptHint} for results");
+            Notify($"{world.Objective()}   •   {_controls.AcceptHint} for results");
         else if (world != null && world.IsMissionComplete())
             Notify($"Extracted   •   {_controls.AcceptHint} for results");
         else if (player.IsDead)

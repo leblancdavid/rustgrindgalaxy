@@ -7,6 +7,7 @@ internal partial class OrbitPreview : Control
     private Texture2D _ringed, _cratered, _wreck, _station;
     private DiscoveryRecord _site;
     private GameData _sector;
+    private int _landing, _count;
     private Color _accent;
     private bool Rocky => _site is { DestinationType: DestinationType.Planet,
         EnvironmentTheme: EnvironmentTheme.Rocky or EnvironmentTheme.Derelict };
@@ -25,6 +26,14 @@ internal partial class OrbitPreview : Control
     internal void ShowSector(GameData sector)
     {
         _sector = sector;
+        _accent = new(Campaign.OrbitColors[sector.Sector]);
+        QueueRedraw();
+    }
+
+    internal void ShowLanding(int landing, int count)
+    {
+        _landing = landing;
+        _count = count;
         QueueRedraw();
     }
 
@@ -92,11 +101,24 @@ internal partial class OrbitPreview : Control
             DrawString(GameUi.Italic,new(24,37),$"SECTOR  {_sector.Sector+1:00}",fontSize:16,modulate:GameUi.Amber);
             DrawString(GameUi.Italic,new(22,78),Campaign.Sectors[_sector.Sector].ToUpperInvariant(),fontSize:32,modulate:GameUi.Cream);
             DrawString(GameUi.Body,new(24,106),Campaign.Conditions[_sector.Sector],fontSize:16,modulate:GameUi.Paper);
-            DrawString(GameUi.Italic,new(24,142),$"{_sector.Objective} OF {Campaign.Objectives} CLEARED",fontSize:13,modulate:GameUi.Cyan);
-            GameUi.Meter(this,new(24,152,275,7),Campaign.Objectives,_sector.Objective,GameUi.Cyan,true);
+            DrawString(GameUi.Italic,new(24,142),Campaign.Progress(_sector).ToUpperInvariant(),fontSize:13,modulate:GameUi.Cyan);
+            GameUi.Meter(this,new(24,152,275,7),Campaign.AreaClears,Mathf.Min(_sector.Objective,Campaign.AreaClears),GameUi.Cyan);
             return;
         }
         if (!details) return;
+        // Four coordinates around the destination. The signal appears in the
+        // center only after it becomes a valid landing.
+        for (int i=0;i<_count;i++)
+        {
+            var spot = center;
+            if (i != Campaign.Signal)
+                spot += new Vector2(i%2 == 0 ? -1 : 1, i < 2 ? -1 : 1)*radius*new Vector2(planet ? .61f : 1,.51f);
+            var area = _site.Areas[i];
+            var color = i == _landing ? GameUi.Amber : area.Clears > 0 ? new Color("63f2aa") : GameUi.Cream;
+            DrawCircle(spot,5,GameUi.Ink);
+            DrawCircle(spot,3,color,area.Visits > 0,area.Visits > 0 ? -1 : 1.5f,true);
+            if (i == _landing) DrawCircle(spot,9,color,false,2,true);
+        }
         string name = kind switch
         {
             DestinationType.AbandonedShip => "Abandoned ship",

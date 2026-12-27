@@ -1,21 +1,39 @@
 using Godot;
 
-// The mission owns the state. Both presentations stay mounted so a change is immediate.
+// Switch the signal on the gameplay tick. Only the mechanical parts take
+// time to travel, including when a suppression ends mid-stroke.
 internal partial class RouteSignal : Node3D
 {
     internal readonly Node3D On = new() { Name = "On", Visible = false };
     internal readonly Node3D Off = new() { Name = "Off" };
+    internal System.Action<float> Deploy;
+    internal MeshInstance3D Beam;
+    private float _travel = -1, _age;
     internal RouteSignal()
     {
         AddChild(On);
         AddChild(Off);
     }
 
-    internal void ShowState(bool enabled)
+    internal void ShowState(bool enabled, float dt, bool steady)
     {
-        if (On.Visible == enabled) return;
+        float end = enabled ? 1 : 0;
+        if (_travel==end && On.Visible==enabled) return;
         On.Visible = enabled;
         Off.Visible = !enabled;
+        _travel = steady || _travel<0 ? end : Mathf.MoveToward(_travel,end,dt/.3f);
+        Deploy(_travel);
+    }
+
+    internal void ShowBeacon(bool active, float dt, GameSettings settings)
+    {
+        ShowState(active,dt,settings.ReducedMotion);
+        if (!active) { _age = 0; return; }
+        // Do not replay part of the launch if motion is re-enabled mid-shot.
+        _age = settings.ReducedMotion ? 1f : _age+dt;
+        Beam.SetInstanceShaderParameter("age",_age);
+        Beam.SetInstanceShaderParameter("steady",settings.ReducedMotion);
+        Beam.SetInstanceShaderParameter("dim",settings.ReducedFlash);
     }
 }
 
@@ -38,6 +56,17 @@ public sealed partial class PlaceholderModels
         Hull(gate,new(0,29,-6),new(54,10,15),Ink);
         Hull(gate,new(0,34,-6),new(37,4,11),Steel);
         using var frame = new ArmorDetails();
+        var locks = new Node3D[6];
+        // Each pair slides behind its own guide. The tips and faceplates
+        // share a mesh so they stay together all the way into the columns.
+        using var latch = new ArmorDetails();
+        latch.Plate(ArmorDetails.Iron,-2,4,new(0,1),new(9,3),new(13,3),new(13,-3),new(2,-3),new(0,-1));
+        latch.Bar(ArmorDetails.Alloy,-1.6f,new(2,1),new(12,2.5f),.8f);
+        latch.Bar(Ink,-1.45f,new(3,-.8f),new(13,.55f),2.3f);
+        latch.Bar(ArmorDetails.Brass,-1.1f,new(4,-.74f),new(12,.26f),.7f);
+        latch.Bar(Gold,-1,new(1,-1.6f),new(2,.9f),1.8f);
+        latch.Disc(ArmorDetails.Alloy,-.92f,new(9,0),.62f);
+        var tongue = latch.Bake();
         for (int s=-1;s<=1;s+=2)
         {
             int x = 21*s;
@@ -60,16 +89,33 @@ public sealed partial class PlaceholderModels
                 Strip(gate.On,new(i*9,28+s*2,3),new(6,2,2),Green,-s*.72f);
             for (int i=0;i<3;i++)
             {
-                Hull(gate.Off,new(s*6,-6+8*i,-5),new(13,6,4),Steel,s*.19f);
-                Box(gate.Off,new(s*6,-6+8*i,-2),new(8,1.2f,1),Ink,s*.19f);
-                Box(gate.Off,new(s*2,-7+8*i,-2),new(1.5f,3,1),Gold,s*.19f);
+                float y = -7+8*i;
+                frame.Bar(Ink,1,new(s*12,y),new(s*19,y),7,9);
+                frame.Bar(ArmorDetails.Alloy,1.4f,new(s*12,y-2.8f),new(s*12,y+2.8f),1.3f,5);
+                frame.Disc(ArmorDetails.Brass,2,new(s*16,y),.85f);
+                var bolt = new MeshInstance3D { Mesh=tongue, MaterialOverride=_hardware,
+                    Name=(s<0 ? "LeftLock" : "RightLock")+i, Scale=new(s,1,1) };
+                gate.AddChild(bolt);
+                locks[2*i+(s+1)/2] = bolt;
             }
         }
+        gate.Deploy = t =>
+        {
+            for (int i=0;i<3;i++)
+            {
+                float delay = .105f*(2-i);
+                float x = 12.5f*Mathf.SmoothStep(delay,.79f+delay,t);
+                locks[2*i].Position = new(-x,-7+8*i,0);
+                locks[2*i+1].Position = new(x,-7+8*i,0);
+            }
+        };
         Fit(gate,frame.Bake());
         Halo(gate.On,Green,88,82,13);
         SignalLight(gate.On,new(0,12,24),Green,87);
         return gate;
     }
+
+    private ShaderMaterial _beaconBeam;
 
     private RouteSignal Checkpoint()
     {
@@ -80,6 +126,14 @@ public sealed partial class PlaceholderModels
         using var frame = new ArmorDetails();
         frame.Bar(ArmorDetails.Iron,8.4f,new(-8,5),new(8,5),4,2);
         for (int i=-2;i<=2;i++) frame.Bar(Ink,9,new(i*2-1,4),new(i*2,6),1);
+        // Recess the check mark and unfold the two reflectors around the lens.
+        frame.Bar(Ink,5.7f,new(-6,14),new(6,14),9,3);
+        using var cap = new ArmorDetails();
+        cap.Bar(Steel,2,new(0,0),new(0,7),3,5);
+        cap.Bar(ArmorDetails.Brass,2.5f,new(0,1),new(0,6),1.3f);
+        cap.Hinge(default,3,1.9f);
+        var reflector = cap.Bake();
+        var fins = new Node3D[2];
         for (int s=-1;s<=1;s+=2)
         {
             Hull(post,new(s*8,10,0),new(3,13,7),Steel,s*.18f);
@@ -87,16 +141,33 @@ public sealed partial class PlaceholderModels
             frame.Bar(ArmorDetails.Brass,5,new(s*8,9),new(s*7,17),1);
             frame.Bar(ArmorDetails.Alloy,8,new(s*7,19),new(s*7,23),2,2);
             Strip(post.Off,new(s*3,14,6),new(7,2,1),Cyan,-s*.68f);
-            Strip(post.On,new(s*4,45,0),new(1.5f,42,2),Cyan);
-            Strip(post.On,new(s*4,69,0),new(10,2,2),Cyan,-s*.65f);
-            Strip(post.On,new(s*4,62,0),new(10,2,2),Cyan,-s*.65f);
+            frame.Bar(Ink,8,new(s*9,19),new(s*9,23),4,6);
+            frame.Bar(ArmorDetails.Alloy,8.4f,new(s*9,18.5f),new(s*9,23),1.2f);
+            var fin = new MeshInstance3D { Name=s<0 ? "PortFin" : "StarboardFin",
+                Mesh=reflector, MaterialOverride=_hardware, Position=new(s*9,22,6) };
+            post.AddChild(fin);
+            fins[(s+1)/2] = fin;
         }
+        post.Deploy = t =>
+        {
+            float tilt = Mathf.Lerp(2.98f,.79f,Mathf.SmoothStep(0,.8f,t));
+            fins[0].Rotation = Vector3.Back*tilt;
+            fins[1].Rotation = -fins[0].Rotation;
+        };
         Fit(post,frame.Bake());
         Strip(post,new(0,23,5),new(14,2,4),Cyan);
+        Strip(post.On,new(0,24,0),new(7,2,7),Ice);
+        // Anchor the bottom to the lens. The camera's up axis projects
+        // straight up and recedes behind Ren, even on the steepest descent.
+        _beaconBeam ??= new ShaderMaterial { Shader=GD.Load<Shader>("res://scripts/world/BeaconBeam.gdshader") };
+        post.On.AddChild(post.Beam = new MeshInstance3D {
+            Name="Beam", Position=new(0,24,0), Basis=MissionView3D.RideBasis,
+            Mesh=new QuadMesh { Size=new(32,1600), CenterOffset=Vector3.Up*800 },
+            MaterialOverride=_beaconBeam, CastShadow=GeometryInstance3D.ShadowCastingSetting.Off });
         Strip(post.On,new(-3,13,6),new(5,2,2),Ice,-.76f);
         Strip(post.On,new(2,14,6),new(10,2,2),Ice,.84f);
         Halo(post,Cyan,48,40,21);
-        Halo(post.On,Cyan,47,89,44);
+        Halo(post.On,Cyan,47,46,25);
         SignalLight(post.On,new(0,27,16),Cyan,82);
         return post;
     }
@@ -105,14 +176,40 @@ public sealed partial class PlaceholderModels
     {
         var trap = new RouteSignal { Name = "ShockTrap" };
         Hull(trap,new(0,-4,0),new(25,8,14),Ink);
+        using var baseplate = new ArmorDetails();
+        using var sleeves = new ArmorDetails();
+        var rack = new Node3D { Name="Insulators" };
+        trap.AddChild(rack);
+        var tips = new Node3D { Name="Contacts" };
+        trap.On.AddChild(tips);
         for (int i=-1;i<=1;i++)
         {
             Hull(trap,new(i*8,-1,0),new(7,4,12),Steel);
-            Hull(trap.On,new(i*8,4,0),new(5,10,9),Red,.28f);
-            Strip(trap.On,new(i*8-1,8,3),new(3,3,5),new("ffae86"),.28f);
+            float x = i*8;
+            baseplate.Bar(Ink,7,new(x-3,-1),new(x+3,-1),2.6f,10);
+            baseplate.Bar(ArmorDetails.Alloy,7.3f,new(x-2.5f,0),new(x+2.5f,0),.8f);
+            sleeves.Bar(Ink,4.7f,new(x,0),new(x-1,5),5.5f,9);
+            for (int j=0;j<2;j++)
+                sleeves.Bar(j==0 ? ArmorDetails.Alloy : ArmorDetails.Brass,5,
+                    new(x-2.7f-j*.46f,1.1f+j*1.9f),new(x+2.2f-j*.46f,2.2f+j*1.9f),.84f,10);
+            Hull(tips,new(x-1.1f,5,0),new(4.4f,7,8),Red,.23f);
+            Strip(tips,new(x-1.75f,8,1),new(3,2.6f,7),new("ffae86"),.23f);
             Strip(trap.On,new(i*8,-4,8),new(5,2,1),Red);
-            Hull(trap.Off,new(i*8,1,0),new(5,2,9),Ink);
         }
+        for (int s=-1;s<=1;s+=2)
+        {
+            baseplate.Bar(ArmorDetails.Iron,8,new(s*11.6f,-7),new(s*11.6f,-1),2.6f,15);
+            baseplate.Disc(ArmorDetails.Alloy,8.5f,new(s*11.6f,-5),.8f);
+        }
+        Fit(trap,baseplate.Bake());
+        Fit(rack,sleeves.Bake());
+        trap.Deploy = t =>
+        {
+            // The base lamps and exposed red ends warn immediately. Extend
+            // the contacts ahead of their sleeves as the trap rearms.
+            tips.Position = Vector3.Down*(5.3f*(1-Mathf.SmoothStep(0,.62f,t)));
+            rack.Position = Vector3.Down*(5.3f*(1-Mathf.SmoothStep(.2f,1,t)));
+        };
         Strip(trap.Off,new(0,-4,8),new(15,1.5f,1),Cyan);
         Halo(trap.On,Red,50,34,2);
         SignalLight(trap.On,new(0,9,14),Red,53);

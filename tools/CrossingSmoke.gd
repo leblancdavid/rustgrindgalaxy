@@ -164,7 +164,7 @@ func run():
 		print(tile.CrossingHint," reached ",player.position.x-tile.position.x," grind ",rail)
 		assert(ground and (not tile.CrossingHint.begins_with("Long gap") or rail))
 	assert(tested.size() == 5 and openings == 5)
-	await check_seam(player, fixtures.RailSeam(current_scene))
+	await check_seam(player, fixtures)
 	var worn = get_nodes_in_group("grind_rails").filter(func(r): return r.Suspended and r.IsWorn and r.global_position.x < 2560)
 	assert(worn.size() == 10)
 	player.ResetTransientState()

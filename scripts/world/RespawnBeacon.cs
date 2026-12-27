@@ -33,6 +33,13 @@ public partial class RespawnBeacon : Area2D
         _player = player;
     }
 
+    internal void Rearm()
+    {
+        _activated = false;
+        _visual.Color = BodyIdleColor;
+        _beam.Visible = false;
+    }
+
     public override void _Process(double delta)
     {
         if (_activated || _player == null || _player.IsDead)

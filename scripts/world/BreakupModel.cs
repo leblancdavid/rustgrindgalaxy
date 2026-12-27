@@ -85,9 +85,11 @@ public sealed partial class PlaceholderModels
 {
     private readonly ShaderMaterial _blastMaterial = SurfaceMaps.Effect("Blast");
 
+    // A raider's ankle plates are already full-size in mesh space.
     internal bool IsPanel(MeshInstance3D part) =>
-        part.MaterialOverride is ShaderMaterial mat && mat.Shader==_enamel &&
-        part.Scale.Abs().LengthSquared()>=48;
+        part.MaterialOverride is ShaderMaterial mat &&
+        (mat.Shader==_enamel && part.Scale.Abs().LengthSquared()>=48 ||
+         _raiderBoot!=null && part.Mesh==_raiderBoot);
 
     internal MeshInstance3D Blast(Node3D root,bool reduced)
     {

@@ -1,4 +1,5 @@
 using Godot;
+using System.Linq;
 
 public partial class MissionResults : Control
 {
@@ -41,9 +42,9 @@ public partial class MissionResults : Control
 	{
 		var data = _gameState.Data;
 		float x = _titleLabel.Size.X-232;
-		_titleLabel.DrawString(GameUi.Italic,new(x,15),$"SECTOR {data.Sector+1:00}   /   {data.Objective} OF {Campaign.Objectives} CLEARED",
+		_titleLabel.DrawString(GameUi.Italic,new(x,15),$"SECTOR {data.Sector+1:00}   /   {Campaign.Progress(data).ToUpperInvariant()}",
 			HorizontalAlignment.Right,232,13,GameUi.Cyan);
-		GameUi.Meter(_titleLabel,new(x,22,232,7),Campaign.Objectives,data.Objective,GameUi.Amber);
+		GameUi.Meter(_titleLabel,new(x,22,232,7),Campaign.AreaClears,Mathf.Min(data.Objective,Campaign.AreaClears),GameUi.Amber);
 	}
 
 	public override void _UnhandledInput(InputEvent @event)
@@ -92,11 +93,15 @@ public partial class MissionResults : Control
 			_summaryLabel.Text = result.Transmission;
 			if (Campaign.Finished(_gameState.Data)) _gameState.Sounds.Signal(this,true);
 			_summaryLabel.AddThemeColorOverride("font_color",GameUi.Cyan);
-			_summaryLabel.AddThemeFontSizeOverride("font_size",16);
+			_summaryLabel.AddThemeConstantOverride("line_spacing",0);
 		}
 		_totalsLabel.Text = campaign
 			? $"Campaign   /   {(result.Succeeded ? result.Progress : Campaign.Title(_gameState.Data))}"
 			: $"Modules kept: {_gameState.GearFound}";
+		if (result.Opening)
+			_totalsLabel.Text += "   ·   Equip Nose grab in Inventory, then visit Augments for a free part.";
+		if (result.RideSummary.Length > 0 && _gameState.SaveError.Length == 0)
+			_summaryLabel.Text = result.Transmission.Length > 0 ? result.Transmission + "\n" + result.RideSummary : result.RideSummary;
 		if (_gameState.SaveError.Length > 0)
 		{
 			_totalsLabel.Text += "\n" + _gameState.SaveError;
@@ -111,19 +116,20 @@ public partial class MissionResults : Control
 		_details.AddChild(loot);
 		void Card(string title, string grade, ModuleRarity rarity, Color color, string tooltip, System.Action<Control> draw)
 		{
-			var card = new Panel { CustomMinimumSize = new(258,56), TooltipText = tooltip };
+			var card = new Panel { CustomMinimumSize = new(258,56), TooltipText = tooltip, ClipContents = true };
 			var plate = GameUi.Box("192641",color.Darkened(.28f).ToHtml(false));
 			plate.BorderWidthLeft = 4;
 			card.AddThemeStyleboxOverride("panel",plate);
 			card.Draw += () => { draw(card); EquipmentArt.QualityBolt(card,rarity,new(58,38)); };
 			var name = GameUi.Heading(title,15);
 			name.AddThemeColorOverride("font_color",color);
+			name.ClipText = true;
+			name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
 			name.Position = new(50,5);
 			name.Size = new(201,21);
-			name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
 			card.AddChild(name);
-			card.AddChild(new Label { Text = grade, Position = new(72,28), Size = new(180,21),
-				TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, Modulate = GameUi.Muted });
+			card.AddChild(new Label { ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+				Text = grade, Position = new(72,28), Size = new(180,21), Modulate = GameUi.Muted });
 			loot.AddChild(card);
 			if (!_gameState.Settings.ReducedMotion)
 			{
@@ -134,7 +140,11 @@ public partial class MissionResults : Control
 		foreach (var gear in result.Gear)
 		{
 			var item = gear.Build();
-			Card(EquipmentArt.Name(item),gear.Synergy == null ? $"{gear.Rarity}   /   {gear.Type}" : $"Synergy: {gear.Synergy.Name}",gear.Rarity,EquipmentArt.Accent(item),
+			string detail = gear.Trick is { Slots.Count: > 0 } trick
+				? $"Lv {trick.Level}  /  {trick.Slots.OrderBy(s => s.Key).First().Value.Active.Name}" +
+					(trick.Slots.Count > 1 ? $" +{trick.Slots.Count-1}" : "")
+				: $"{gear.Rarity}   /   {gear.Type}";
+			Card(EquipmentArt.Name(item),gear.Synergy == null ? detail : $"Synergy: {gear.Synergy.Name}",gear.Rarity,EquipmentArt.Accent(item),
 				GearItem.Describe(item),c =>
 				{
 					EquipmentArt.Glyph(c,new(25,28),item,1.25f);

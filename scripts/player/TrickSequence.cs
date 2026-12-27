@@ -6,6 +6,7 @@ using System.Linq;
 internal sealed class TrickSequence
 {
     private int _key;
+    private string _instance;
     private float _repeatTime, _comboTime;
     private bool _extended;
     private readonly List<string> _names = new();
@@ -18,9 +19,10 @@ internal sealed class TrickSequence
     public float NextPower => _repeatTime > 0 ? Math.Max(.25f,Power * .5f) : 1;
     public int RepeatSlot => _repeatTime <= 0 ? -1 : _key == -1 ? 1 : _key + 1;
 
-    public void Start(int key, float seconds)
+    public void Start(int key, float seconds, string instance)
     {
-        Power = key == _key ? NextPower : 1;
+        Power = instance == _instance ? NextPower : 1;
+        _instance = instance;
         _key = key;
         _repeatTime = seconds;
     }

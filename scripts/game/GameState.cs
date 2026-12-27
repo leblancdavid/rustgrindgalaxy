@@ -200,8 +200,11 @@ public partial class GameState : Node
             .ToList();
     }
 
-    public DiscoveryRecord GenerateDiscovery(ProbeTier probeTier)
+    public DiscoveryRecord? GenerateDiscovery(ProbeTier probeTier)
     {
+        if (_unreadable || ActiveMission != null || !Enum.IsDefined(probeTier)) return null;
+        int price = Campaign.ProbeCost(Data,probeTier);
+        if (Data.Scrap < price) return null;
         var discovery = _generator.GenerateDiscovery(probeTier,Data.Discoveries.Count == 0 && Data.CampaignVersion > 0);
         if (Data.CampaignVersion > 0)
         {
@@ -209,6 +212,7 @@ public partial class GameState : Node
         }
         SaveShipChange(() =>
         {
+            Data.Scrap -= price;
             Data.Discoveries.Add(discovery);
             Data.ProbeLaunchCount++;
         }, "Discovered.");
@@ -220,32 +224,33 @@ public partial class GameState : Node
         return Data.Discoveries.FirstOrDefault(discovery => discovery.Id == discoveryId);
     }
 
-    public bool PrepareMission(string discoveryId, MissionGoal goal = MissionGoal.Extraction)
+    // Only the isolated full-kit fixture addresses goals directly. A campaign launch
+    // always resolves a coordinate against the saved chart, including on a retry.
+    public bool PrepareMission(string discoveryId, int areaIndex = 0)
     {
         var discovery = GetDiscovery(discoveryId);
-        if (discovery == null || _unreadable || ActiveMission != null || !Enum.IsDefined(goal) || !CanLaunch(discovery,goal))
-        {
-            return false;
-        }
+        if (discovery == null || _unreadable || ActiveMission != null || !CanLand(discovery,areaIndex)) return false;
 
+        var goal = FullKit ? (MissionGoal)areaIndex : Data.CompletedMissionCount == 0
+            ? MissionGoal.Extraction : discovery.Areas[areaIndex].Goal;
         GearFound = 0;
-        discovery.TimesVisited += 1;
-        ActiveMission = BuildRun(discovery, goal);
-        SaveData();
-        if (SaveError.Length > 0)
-        {
-            ActiveMission = null;
-            discovery.TimesVisited--;
-            return false;
-        }
-        return true;
+        ActiveMission = BuildRun(discovery,goal,FullKit ? -1 : areaIndex);
+        ActiveMission.ArrivalPending = true;
+        return !FullKit || ConfirmLanding();
     }
 
-    private MissionRunData BuildRun(DiscoveryRecord discovery, MissionGoal goal, long? seed = null)
+    internal void CancelLaunch()
+    {
+        if (ActiveMission is { ArrivalPending:true }) ActiveMission = null;
+    }
+
+    private MissionRunData BuildRun(DiscoveryRecord discovery, MissionGoal goal, int areaIndex, long? seed = null)
     {
         var run = _generator.CreateMissionRun(discovery, seed);
         run.Goal = goal;
+        run.AreaIndex = areaIndex;
         if (Data.CampaignVersion > 0) BeginContract(discovery, run);
+        run.Route = new MissionRoute(discovery,run.RunSeed,run.Opening,goal,Math.Max(0,areaIndex));
         return run;
     }
 
@@ -281,7 +286,7 @@ public partial class GameState : Node
     public void CompleteActiveMission(IReadOnlyDictionary<MineralType, int> collectedMinerals, int scrap)
     {
         if (ActiveMission?.Practice == true) { EndPractice(); return; }
-        if (ActiveMission == null)
+        if (ActiveMission == null || ActiveMission.ArrivalPending)
         {
             return;
         }
@@ -317,6 +322,7 @@ public partial class GameState : Node
     public void FailActiveMission()
     {
         if (ActiveMission?.Practice == true) { EndPractice(); return; }
+        if (ActiveMission is { ArrivalPending:true }) { CancelLaunch(); return; }
         if (ActiveMission == null)
         {
             return;
@@ -365,12 +371,14 @@ public partial class GameState : Node
             data.Plasma == null || data.ExpeditionDestination == null ||
             data.CampaignVersion is < 0 or > 1 || data.Sector is < 0 or > Campaign.Last ||
             data.Objective is < 0 or > Campaign.Objectives || data.Prestige < 0 || data.Medals == null ||
-            data.Discoveries.Any(site => site.Sector is < 0 or > Campaign.Last || string.IsNullOrWhiteSpace(site.Id) ||
-                !Enum.IsDefined(site.EnvironmentTheme) || !Enum.IsDefined(site.ProbeTier) ||
+            data.ProbeLaunchCount < 0 || data.Scrap < 0 || data.CompletedMissionCount < 0 ||
+            data.Discoveries.Any(site => site == null || site.Sector is < 0 or > Campaign.Last || string.IsNullOrWhiteSpace(site.Id) ||
+                site.DifficultyTier is < 1 or > 5 || !Enum.IsDefined(site.EnvironmentTheme) || !Enum.IsDefined(site.ProbeTier) ||
                 !Enum.IsDefined(site.DestinationType) || !Enum.IsDefined(site.PrimaryMineral) ||
                 !Enum.IsDefined(site.SecondaryMineral)) ||
             data.Discoveries.DistinctBy(site => site.Id).Count() != data.Discoveries.Count)
             throw new JsonException("Invalid campaign progress.");
+        if (data.CampaignVersion > 0) ValidateCharts(data);
         ValidateEquipment(data);
         bool ValidBindings(Dictionary<ModuleType,string> equipment, Dictionary<int,string> keys) =>
             equipment != null && keys != null &&
@@ -404,6 +412,8 @@ public partial class GameState : Node
                 Data.TrickKeys.TryAdd(3, "starter-Varial");
                 Data.TrickKeys.TryAdd(4, "starter-Tail");
                 foreach (var site in Data.Discoveries) Campaign.Survey(Data, site, Power);
+                foreach (var site in Data.Discoveries) site.Areas = null;
+                ValidateCharts(Data);
             }
             _unreadable = false;
             SaveError = "";

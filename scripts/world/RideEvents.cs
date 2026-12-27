@@ -1,40 +1,61 @@
 using Godot;
 using System.Collections.Generic;
 
-public enum RideEvent { None, Lockdown, Relay, Crystals, Intercept }
+public enum RideEvent { None, Lockdown, Relay, Crystals, Intercept, Parkour, Grind, Damage, Freestyle }
 
 // One run owns the event state. World ticks it only while the rider is playing.
 public sealed class RideEvents(World world, MissionRunData mission)
 {
     private readonly HashSet<int> _visited = new();
     private readonly List<Node2D> _actors = new();
-    private readonly List<EnemyBase> _wave = new();
     private LevelTile _tile = null!;
     private float _seconds;
-    private int _waves, _crystals, _drones;
-    private bool _huntAir, _huntComplete;
+    private float? _grindStart;
+    private Vector2 _previousCenter;
+    private readonly HashSet<int> _ringsHit = new();
+
+    internal const int GateX = 1160;
+    internal const float CenterX = MissionRoute.Width / 2f, Radius = 270, Height = 240;
+    internal const float RingRadius = 39;
+    internal static readonly Vector2[] Rings = [new(280,36), new(640,20), new(1000,36)];
+    internal bool RingHit(int index) => _ringsHit.Contains(index);
+    internal Vector2 DomeCenter => Origin + new Vector2(CenterX, _tile.LeftGroundY);
     public RideEvent Active { get; private set; }
     public bool Locked => Active == RideEvent.Lockdown;
     public bool Pending(int index) => !_visited.Contains(index);
-    public const float Left = 370, Right = 910;
     public Vector2 Origin => _tile.Position;
-    public string Status => Active switch
+    internal int Progress { get; private set; }
+    internal int Target { get; private set; }
+    internal int Reward => Locked ? (mission.Opening ? 4 : 5) : 2;
+    internal (string Title, string Goal) Prompt => Active switch
     {
-        RideEvent.Lockdown when !mission.Opening && !_huntComplete =>
-            $"LOCKDOWN   •   Survive {Mathf.CeilToInt(_seconds)}s   •   +1 scrap: defeat a {(_huntAir ? "flyer" : "ground unit")}",
-        RideEvent.Lockdown => $"LOCKDOWN   •   Survive {Mathf.CeilToInt(_seconds)}s or clear the waves",
-        RideEvent.Relay => $"RELAY   •   Reach the cyan gate   {_seconds:0.0}s",
-        RideEvent.Crystals => $"CRYSTAL RUN   •   Collect 4 before the gate   {_crystals}/4",
-        RideEvent.Intercept => $"INTERCEPT   •   Defeat two drones   {_drones}/2   {_seconds:0.0}s",
-        _ => ""
+        RideEvent.Lockdown => ("LOCKDOWN", "Defeat the wave"),
+        RideEvent.Relay => ("RELAY", "Reach the cyan gate"),
+        RideEvent.Crystals => ("CRYSTAL RUN", "Collect crystals"),
+        RideEvent.Intercept => ("INTERCEPT", "Defeat drones"),
+        RideEvent.Parkour => ("PARKOUR", "Jump through the rings"),
+        RideEvent.Grind => ("GRIND LINE", "Grind in one stretch"),
+        RideEvent.Damage => ("DAMAGE RUSH", "Damage the heavies"),
+        RideEvent.Freestyle => ("FREESTYLE", "Land aerial tricks"),
+        _ => ("", "")
     };
+    internal string Clock => _seconds > 0 ? $"{_seconds:0.0}s" : "";
+    internal string Count => Active == RideEvent.Relay ? "" : $"{Progress}/{Target}" + (Active == RideEvent.Grind ? " px" : "");
+    public string Status => Active == RideEvent.None ? "" : $"{Prompt.Title}   •   {Prompt.Goal}   {Count}   {Clock}".TrimEnd();
 
     public void Defeated(EnemyBase enemy)
     {
-        if (Active == RideEvent.Intercept && _actors.Contains(enemy)) _drones++;
-        if (Locked && !mission.Opening && !_huntComplete && _wave.Contains(enemy) &&
-            enemy is BiomeMob mob && mob.IsFlyer == _huntAir)
-            _huntComplete = true;
+        if (Active is RideEvent.Lockdown or RideEvent.Intercept && _actors.Contains(enemy)) Progress++;
+    }
+
+    internal void Damage(EnemyBase enemy, int amount)
+    {
+        if (Active == RideEvent.Damage && _actors.Contains(enemy)) Progress += amount;
+    }
+
+    internal void Landed(int tricks)
+    {
+        if (Active == RideEvent.Freestyle) Progress += tricks;
     }
 
     public void Update(float dt)
@@ -45,78 +66,122 @@ public sealed class RideEvents(World world, MissionRunData mission)
         if (Active == RideEvent.None)
         {
             if (tile.Event == RideEvent.None || _visited.Contains(index)) return;
-            if (tile.Event == RideEvent.Lockdown && x < 510) return;
-            if (x > (tile.Event == RideEvent.Lockdown ? 780 : 280)) return;
+            if (tile.Event == RideEvent.Lockdown ? Mathf.Abs(x-CenterX) > 130 : x > 280) return;
             _visited.Add(index);
             Active = tile.Event;
             _tile = tile;
-            if (Locked)
-            {
-                world.HudLayer.Notify("Lockdown   •   Jump and use tricks to fight",1.5f);
-                _seconds = mission.Opening ? 8 : 14;
-                _waves = 0;
-                _huntComplete = false;
-                _huntAir = tile.Zone is Biome.Station or Biome.Mountain or Biome.City or Biome.Jungle or Biome.Underwater;
-                foreach (float side in new[] { Left, Right })
-                {
-                    var barrier = new StaticBody2D { Position = Origin+new Vector2(side,-320), CollisionMask = 6 };
-                    barrier.AddChild(new CollisionShape2D { Shape = new RectangleShape2D { Size = new(10,1000) } });
-                    Add(barrier);
-                }
-                SpawnWave();
-            }
-            else if (Active == RideEvent.Intercept)
-            {
-                _seconds = 10;
-                _drones = 0;
-                var scene = GD.Load<PackedScene>("res://scenes/enemies/Drone.tscn");
-                foreach (int px in new[] { 360,670,960 })
-                {
-                    var drone = scene.Instantiate<EnemyBase>();
-                    drone.MaxHealth = mission.Power == 0 ? 2 : Mathf.Max(1,mission.Power/10);
-                    drone.Position = Origin + new Vector2(px,60);
-                    drone.DetectionRange = .55f;
-                    Add(drone);
-                }
-            }
-            else if (Active == RideEvent.Relay) _seconds = 4.6f;
-            else
-            {
-                _crystals = 0;
-                var scene = GD.Load<PackedScene>("res://scenes/world/MineralPickup.tscn");
-                foreach (int px in new[] { 170, 345, 515, 685, 850, 1070 })
-                {
-                    var gem = scene.Instantiate<MineralPickup>();
-                    gem.Position = Origin + new Vector2(px, tile.GetGroundYAt(px)-16);
-                    gem.Collected = () => _crystals++;
-                    Add(gem);
-                    gem.SetMineral(mission.SecondaryMineral);
-                }
-            }
+            Start();
         }
         if (_tile != tile || world.Player.Position.Y > Origin.Y+460)
         {
             End(false);
             return;
         }
-        _seconds -= dt;
-        if (Locked)
+        if (_seconds > 0 && (_seconds -= dt) <= 0)
         {
-            _wave.RemoveAll(e => !GodotObject.IsInstanceValid(e) || e.CurrentHealth <= 0);
-            int total = mission.Opening ? 2 : 3;
-            if (_seconds <= 0 || _wave.Count == 0 && _waves == total) End(true);
-            else if (_waves < total && (_wave.Count == 0 || _seconds <= (total-_waves)*4)) SpawnWave();
+            End(false);
+            return;
         }
-        else if (Active == RideEvent.Intercept)
+        switch (Active)
         {
-            bool cleared = _drones >= 2;
-            if (cleared || _seconds <= 0 || x >= 1160) End(cleared);
+            case RideEvent.Relay:
+                Progress = (int)x;
+                break;
+            case RideEvent.Parkour:
+                CheckRings();
+                break;
+            case RideEvent.Grind:
+                // Net travel on a single rail excludes stationary balance and reversals.
+                if (!world.Player.IsGrinding) _grindStart = null;
+                else _grindStart ??= x;
+                Progress = (int)Mathf.Abs(x - (_grindStart ?? x));
+                break;
         }
-        else if (Active == RideEvent.Relay)
+        if (Progress >= Target) End(true);
+        else if (!Locked && x >= GateX) End(false);
+    }
+
+    private void Start()
+    {
+        Progress = 0;
+        _seconds = 0;
+        switch (Active)
         {
-            if (x >= 1160 || _seconds <= 0) End(x >= 1160 && _seconds >= 0);
+            case RideEvent.Lockdown:
+                Target = mission.Opening ? 2 : 3;
+                SealDome();
+                SpawnWave();
+                world.GetNode<GameState>("/root/GameState").Sounds.Play(GameAudio.Cue.Alarm);
+                break;
+            case RideEvent.Relay:
+                Target = GateX;
+                _seconds = 4.6f;
+                break;
+            case RideEvent.Intercept:
+                Target = 2;
+                _seconds = 10;
+                var drones = GD.Load<PackedScene>("res://scenes/enemies/Drone.tscn");
+                foreach (int px in new[] { 360,670,960 })
+                {
+                    var drone = drones.Instantiate<EnemyBase>();
+                    drone.MaxHealth = mission.Power == 0 ? 2 : Mathf.Max(1,mission.Power/10);
+                    drone.Position = Origin + new Vector2(px,60);
+                    drone.DetectionRange = .55f;
+                    Add(drone);
+                }
+                break;
+            case RideEvent.Crystals:
+                Target = 4;
+                var gems = GD.Load<PackedScene>("res://scenes/world/MineralPickup.tscn");
+                foreach (int px in new[] { 170, 345, 515, 685, 850, 1070 })
+                {
+                    var gem = gems.Instantiate<MineralPickup>();
+                    gem.Position = Origin + new Vector2(px, _tile.GetGroundYAt(px)-16);
+                    gem.Collected = () => Progress++;
+                    Add(gem);
+                    gem.SetMineral(mission.SecondaryMineral);
+                }
+                break;
+            case RideEvent.Parkour:
+                Target = Rings.Length;
+                _ringsHit.Clear();
+                _previousCenter = world.Player.RiderCenter - Origin;
+                break;
+            case RideEvent.Grind:
+                Target = 480;
+                _grindStart = null;
+                break;
+            case RideEvent.Damage:
+                Target = Mathf.Max(3, Mathf.RoundToInt(mission.Power*.3f));
+                _seconds = 10;
+                var heavies = GD.Load<PackedScene>("res://scenes/enemies/BiomeMob.tscn");
+                foreach (int px in new[] { 410, 850 })
+                {
+                    var heavy = heavies.Instantiate<BiomeMob>();
+                    heavy.Configure(MobRoster.Reinforcements[_tile.Zone].Heavy, false, mission.Power);
+                    heavy.Position = Origin + new Vector2(px, _tile.GetGroundYAt(px)-19);
+                    Add(heavy);
+                }
+                break;
+            case RideEvent.Freestyle:
+                Target = 3;
+                break;
         }
-        else if (x >= 1160 || _crystals >= 4) End(_crystals >= 4);
+    }
+
+    private void CheckRings()
+    {
+        var center = world.Player.RiderCenter - Origin;
+        for (int i = 0; i < Rings.Length; i++)
+        {
+            if (_ringsHit.Contains(i)) continue;
+            var closest = Geometry2D.GetClosestPointToSegment(Rings[i], _previousCenter, center);
+            if (closest.DistanceSquaredTo(Rings[i]) > RingRadius*RingRadius) continue;
+            _ringsHit.Add(i);
+            Progress++;
+            if (Progress < Target) world.GetNode<GameState>("/root/GameState").Sounds.Play(GameAudio.Cue.Perfect);
+        }
+        _previousCenter = center;
     }
 
     private void Add(Node2D actor)
@@ -125,37 +190,64 @@ public sealed class RideEvents(World world, MissionRunData mission)
         _actors.Add(actor);
     }
 
+    private void SealDome()
+    {
+        // The XY cross-section of the visible shell. Keep the deck open underneath.
+        const int spans = 48;
+        var edges = new Vector2[spans*2];
+        var start = new Vector2(-Radius, 0);
+        for (int i = 0; i < spans; i++)
+        {
+            float angle = (i+1)*Mathf.Pi/spans;
+            edges[2*i] = start;
+            edges[2*i+1] = start = new(-Radius*Mathf.Cos(angle), -Height*Mathf.Sin(angle));
+        }
+        // An upgraded ollie can arrive above the roof. Leave room for the rider's collider.
+        var rider = world.Player;
+        float side = (Mathf.Abs(rider.Position.X-DomeCenter.X)+8)/Radius;
+        float roof = DomeCenter.Y - Height*Mathf.Sqrt(1-side*side) + 30;
+        if (rider.Position.Y < roof) rider.Position = new(rider.Position.X,roof);
+        var shell = new StaticBody2D { Name = "DomeBarrier", Position = DomeCenter, CollisionMask = 6 };
+        shell.AddChild(new CollisionShape2D { Shape = new ConcavePolygonShape2D { Segments = edges } });
+        Add(shell);
+    }
+
     private void SpawnWave()
     {
         var local = MobRoster.Locals[_tile.Zone];
         var scene = GD.Load<PackedScene>("res://scenes/enemies/BiomeMob.tscn");
-        bool riderLeft = world.Player.Position.X < Origin.X+640;
-        int count = mission.Opening && _waves == 0 ? 1 : 2;
-        for (int i = 0; i < count; i++)
+        float side = world.Player.Position.X < DomeCenter.X ? 1 : -1;
+        void Spawn(MobSpecies species, bool air, float dx)
         {
-            bool air = i == 1;
             var enemy = scene.Instantiate<BiomeMob>();
-            enemy.Configure(air ? local.Air : _waves == 0 ? MobRoster.CommonGround : local.Ground,air);
-            enemy.MaxHealth = mission.Power == 0 ? 2 : Mathf.Max(1,Mathf.RoundToInt(mission.Power * (air ? .12f : .2f)));
-            // Ground enemies enter opposite the rider. Flyers enter above the other side.
-            enemy.Position = Origin + new Vector2(riderLeft != air ? 865 : 415,air ? 48 : 150);
-            _wave.Add(enemy);
+            enemy.Configure(species, air);
+            float scale = mission.Opening ? .1f : air ? .12f : .2f;
+            enemy.MaxHealth = mission.Power == 0 ? 2 : Mathf.Max(1,Mathf.RoundToInt(mission.Power * scale));
+            enemy.Position = DomeCenter + new Vector2(side*dx,air ? -116 : -12);
             Add(enemy);
         }
-        _waves++;
+        Spawn(MobRoster.CommonGround, false, -218);
+        Spawn(mission.Opening ? MobRoster.CommonGround : local.Ground, false, 218);
+        if (!mission.Opening) Spawn(local.Air, true, 125);
     }
 
-    private void End(bool success)
+    internal void Cancel()
     {
-        int bonus = Locked ? (_huntComplete ? 5 : 4) : 2;
+        if (Active == RideEvent.None) return;
         foreach (var node in world.GetTree().GetNodesInGroup("hostile_bullets"))
             if (node is BulletProjectile bullet && _actors.Contains(bullet.Shooter)) bullet.QueueFree();
         foreach (var actor in _actors)
             if (GodotObject.IsInstanceValid(actor) && !actor.IsQueuedForDeletion()) actor.QueueFree();
         _actors.Clear();
-        _wave.Clear();
         Active = RideEvent.None;
+    }
+
+    private void End(bool success)
+    {
+        int bonus = Reward;
+        string result = Locked ? "Dome down" : "Event cleared";
+        Cancel();
         if (success) world.CollectScrap(bonus);
-        world.HudLayer.Notify(success ? $"Event cleared   •   +{bonus} scrap" : "Event missed   •   Keep riding");
+        world.HudLayer.Notify(success ? $"{result}   •   +{bonus} scrap" : "Event missed   •   Keep riding");
     }
 }

@@ -30,6 +30,7 @@ func run():
 	assert(guide.text.contains("Ice Lance"))
 	if DisplayServer.get_name() != "headless":
 		assert(sounds.get_node("Jump").playing)
+		assert(sounds.get_node("Rail").bus == "Music" and sounds.get_node("Rail").volume_db < -50)
 	Input.action_press("trick_flip")
 	await frames(3)
 	Input.action_release("trick_flip")
@@ -42,6 +43,8 @@ func run():
 	assert(lights.any(func(l): return l.visible and l.light_color.b > l.light_color.r and abs(l.position.x-target.position.x) < 20))
 	await capture("lesson-lance")
 	await frames(40)
+	if DisplayServer.get_name() != "headless":
+		assert(sounds.get_node("Rail").volume_db > -38)
 	assert(not notice.visible or notice.get_global_rect().end.y < guide.get_global_rect().position.y)
 	assert(lights.all(func(l): return not l.visible))
 	target.queue_free()

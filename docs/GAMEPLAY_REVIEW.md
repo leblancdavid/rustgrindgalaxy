@@ -2,7 +2,7 @@
 
 See the [feature roadmap](FEATURE_ROADMAP.md) for integration priorities, design decisions and gaps between the plans and the playable build.
 
-Run the [3D project](../README.md) in Godot 4.6 .NET. Start a new game, ride to the **Bridge**, press **E**, send a free **Basic probe** and choose **Launch campaign mission**. Repeating a discovery rolls a new route.
+Run the [3D project](../README.md) in Godot 4.6 .NET. Start a new game, ride to the **Bridge**, press **E**, send your free first probe and choose an **Unknown** area. Basic is the easiest start. Landing reveals the objective.
 
 ## Menus and saves
 
@@ -28,9 +28,17 @@ Press **F6** on a simple menu to cycle **Overdrive → Orbit → Ticket → Orig
 
 ## First flight
 
-Follow the Bridge prompts to launch Extraction. The guide above the trick bar uses your assigned keys. Try a fully charged jump and tap **1** as you rise. The first raider is a stationary, harmless practice target. Finish the flip before landing, hold **Shift** to catch a rail, and cross the gap. The lessons are optional and repeat on opening attempts until your first clear. On return, open **I**. Nose grab is selected with an available key when possible. Choose **Equip** to add it.
+Whichever coordinate you choose first, you land on a short Extraction route. The guide above the trick bar uses your assigned keys. Try a fully charged jump and tap **1** as you rise. The first raider is a stationary, harmless practice target. Finish the flip before landing, hold **Shift** to catch a rail, and cross the gap. The lessons are optional. If you leave before extracting, the Bridge keeps that landing selected for a free retry. Extract to unlock the other areas.
 
-**Next 50%** on a trick or grind slot shows how much active power another immediate use would have. Repeats drop to 25% and stay there. Start a different numbered trick or grind, or let the window expire while off the rail and out of tricks. The Ultimate is independent.
+On return, open **I**. Nose grab is selected with an available key when possible. Choose **Equip** to add it. Ride one station left to **Augments** and unlock the workshop for free. Preview Rocket Kick in the empty Start socket of your Kickflip. **Install** uses one of your two installers. Try the burst in Practice before the next landing.
+
+**Next 50%** on a trick or grind slot shows how much active power another immediate use would have. Repeats drop to 25% and stay there. Multiple keys bound to the same item share the penalty. Use a different module or let the window expire while off the rail and out of tricks. The Ultimate is independent.
+
+### First-hour playtest
+
+Start a fresh slot and let the player find the Bridge without directions. Record elapsed time to the first landing, extraction, equipment change, second mission discovery and first paid probe. Note which came first: exploring another area on the first planet or launching another probe. If the player runs out of scrap, watch whether they can find a free revisit.
+
+After the session, ask the player to point out an unvisited area, a known but unfinished mission and a cleared area. Check whether they can predict which ones advance the campaign. Compare elapsed time with the riding clock in **Bridge → Log** and, when enabled, the [ride log](#ride-diagnostics). The [simulation](SIMULATION.md#current-forecast) estimates time aboard ship and cannot measure how long learning the controls takes.
 
 ## Ride, recover, extract
 
@@ -43,13 +51,15 @@ Follow the Bridge prompts to launch Extraction. The guide above the trick bar us
 | I | Inspect inventory. During a mission, this pauses the ride. Press I or Esc to resume. |
 | C | Open character stats at the terminal or pause to inspect the current rider. I switches to inventory; C or Esc closes the sheet. |
 | Q | Trigger the equipped Ultimate when the gold bar is full. |
-| E | Use a nearby [ship station](CAMPAIGN_LOOP.md#current-build). |
+| E | Use a nearby [ship station](CAMPAIGN_LOOP.md#current-build) or return to unfinished tasks at a locked extraction gate. On a controller use D-pad down. |
 | Esc | Pause or resume. During a ride, **Return to ship**, **Return to title** and **Exit game** show **Fail mission**. Confirming forfeits unbanked cargo. |
 | Enter after a clear or timeout | Open results, then confirm again to return to the ship. |
 
-Gold pads launch; green pads boost. A fall returns you to the last activated beacon or the start, with health and cargo unchanged. Destruction restores full health there and removes half the carried scrap and half the total carried minerals, rounding each loss down. Minerals already found still count toward quotas. Timeout or abandonment forfeits unbanked cargo.
+Gold pads launch; green pads boost. A [checkpoint](art/RouteSignals.jpg) shows a check mark and fires a cyan beam straight up out of view as soon as you pass it. **Steady camera and reduce motion** shows the full beam immediately and holds the arrows still. **Reduce impact flashes** dims the beam and removes its bright leading edge.
 
-**Working-tree changes:** Regular beacons default to every sixth segment, excluding the final tile. Crossings no longer guarantee an extra beacon. Landing with an unfinished trick or outside the slope tolerance ejects the board, cancels the combo and starts a rebound, slide and remount. Recovery depends on impact angle and bonuses; the push-off waits for ground contact.
+A fall returns you to the last activated beacon or the start, with health and cargo unchanged. Destruction restores full health there and removes half the carried scrap and half the total carried minerals, rounding each loss down. Minerals already found still count toward quotas. Timeout or abandonment forfeits unbanked cargo.
+
+Regular beacons default to every sixth segment, excluding the final tile. Crossings have no guaranteed extra beacon. Landing with an unfinished trick or outside the slope tolerance ejects the board, cancels the combo and starts a rebound, slide and remount. Recovery depends on impact angle and bonuses; the push-off waits for ground contact.
 
 **Hull and tricks:** The ten plates beside Ren’s helmet show hull integrity. Each plate represents 10% of maximum HP. The gauge turns amber at half health and red at 25% or less, when **HULL LOW** appears. The cyan **SHIELD** row shows extra HP that can absorb a hit. The trick bar lights the active binding and shows jump charge, repeat power and Ultimate readiness. Hover over a binding for details.
 
@@ -111,7 +121,7 @@ Collect magnetic scrap from defeated machines. Extract to bank [campaign gear, l
 
 **Compare a swap:** Select a spare and choose the destination beside **Equipped**, or hold it over a compatible slot. Cyan outlines the target. With a keyboard or controller, press Enter or A on a spare trick to focus the key selector. Move right to the inspector tabs or down to **Equip** or **Replace**. Dropping the module also confirms the swap. The result stays in the inspector after replacement.
 
-- **Changes** compares rider power, output, timing and effective bonuses before and after the swap. Mint marks a gain, including less damage taken. Red marks a loss. Duration changes appear in cyan.
+- **Changes** compares rider Power, output, timing, socket effects and effective bonuses before and after the swap. For flips and grabs, output per second divides the technique rating by execution time, excluding the grab hold. Actual damage also depends on which effects fire and hit. Mint marks a gain, including less damage taken. Red marks a loss. Duration changes appear in cyan.
 - **Parts** groups the outgoing and incoming contributions by stat. Each heading shows equipped totals before and after the swap, with caps applied to both totals and the net change on the right. In the [full-kit example](art/InventorySwap.jpg), losing Flamethrower (−10%) and adding Blast Furnace (+14%) takes explosion radius from 30% to 34%. Press **Replace** with **Parts** open to keep the breakdown on screen. The heading changes from **Preview** to **Equipped**.
 - **Details** keeps all three trick sockets in view: **Start**, **During** and **Complete**. Select a socket to read its effect, quality and rank. Press Down to read the whole trick’s bonuses and scroll longer lists. An [empty socket](art/TrickSockets.jpg) shows a plus sign and **Empty**. Select it to see when it triggers. With Augments unlocked, use **Choose part…** aboard ship to preview an installation.
 - **[Combo synergies](COMBO_SYNERGIES.md)** appear as a gold diamond on occasional drops. Search spares for `synergy`. In **Details**, gold rings mark sockets that can gain a bonus. On the ride bar, the gold percentage beside the trick icon shows the largest boost. Hover for each socket's bonus and source. **Next** previews repeat power. In Practice, compare the same trick alone and after its setup.
@@ -140,7 +150,7 @@ The replay stores P1’s body, joints and board pose in memory for this match on
 
 Health bars follow wounded enemies for 2.4 seconds. Damage numbers combine rapid hits and appear above the enemy's status and health. Direct damage appears in white, criticals in gold with an exclamation mark and periodic damage in mineral colors. Cyan marks absorbed damage, salmon marks hull loss and green marks repairs. See the [attack comparisons](ENVIRONMENT_INVENTORY.md#combat-at-ride-distance) for standard and reduced effects.
 
-When a Sentinel or guardian engages, its name and HP appear at the top center. Guardians enter phase II at half health. The Crown enters phase III below one third. Marks on the bar show these thresholds. Cargo switches to a total mineral count during the fight. Pause to review the detailed objective and HP. When the Scrap Keeper marks a rectangle, jump above it or ride outside before the white line fills. The strike widens in phase II.
+When a Sentinel or guardian engages, its name and HP appear at the top center. Guardians enter phase II at half health. The Crown enters phase III below one third. Marks on the bar show these thresholds. Cargo switches to a total mineral count during the fight. Pause to review the detailed objective and HP. Watch for a transmission at the first region change on a guardian approach. During a strike, get clear of the marked rectangles before the white lines fill. The [sector table](CAMPAIGN_LOOP.md#sectors-and-progression) lists the counters.
 
 **Augment** opens the selected socket at the Augments station. You can also press Enter or controller A while the socket has focus. After one clear, unlock modifications, refining and crafting. **Extract** keeps the part and its upgrades. **Salvage** asks for confirmation before destroying the part for one scrap. Drag a loose crystal onto an equipped trick to preview an empty trigger, or select the trigger and part at Augments. Only **Install** spends an installer. Returning to inventory shows the updated socket. Craft tools at the Foundry. See [Trick modules](TRICK_SUBMODULES.md#playing-and-balancing-the-first-build) for timing, scaling and caps.
 
@@ -155,45 +165,67 @@ The [original properties](MODULE_PROPERTY_POOLS.md) remain available on Ollie an
 
 Enemy markers: green for acid, blue for chill, purple for increased incoming damage and gold for distraction. Fractional repair accumulates until it restores a whole HP. Salvage effects pull nearby crystals and accelerate magnetic loot. Break effects destroy nearby shock hazards and open loot props.
 
-## Mission selection
+## Mission discovery
 
-Open **Discovery** to compare tiers and Extraction payouts before sending a free probe. Under **Missions**, select a site and **Mission type**. The launch button identifies campaign and side missions. The [destination preview](ENVIRONMENT_INVENTORY.md#crew-deck-equipment) identifies a planet, abandoned ship or station and shows your visit and clear counts. The terminal lists the biome order, objective and extra scrap for a successful extraction. The HUD shows the current biome, segment count and objective. Every scenario ends at the gate on the right.
+[See the free probe, a paid scan and the landing chart before and after a visit](art/MissionDiscovery.jpg)
+
+1. **Discovery:** Choose a probe tier. The first launch per campaign is free, including Survey and Deep. Further Basic / Survey / Deep launches cost **3 / 6 / 9 scrap**. The first destination is a planet. Later probes can also find abandoned ships and stations.
+2. **Missions:** Select a destination, then one of its four landing cards. Left/right moves focus, Enter or A selects a card, and Down moves to launch. The [preview](ENVIRONMENT_INVENTORY.md#crew-deck-equipment) shows the landing marker, minerals, biome order, tier and Power range. The mission and exact payout stay hidden until you land.
+3. **Land:** Read the discovery notice and top-right HUD. Every mission ends at the gate on the right. A failed or abandoned ride keeps the mission revealed. The same coordinate always gives the same objective. Return visits change the route and cost nothing.
+4. **Explore:** Each new area cleared in the current sector advances the campaign once, up to 20. Revisit cleared areas for loot to buy more probes. Use **Find next area** to locate unfinished work. At 20 clears, follow the signal at the sector's first discovery. Its Power can exceed the original survey range and appears on the chart after landing. After travel, close the transmission to return to Discovery.
 
 | Scenario | Gate condition |
 | --- | --- |
 | Extraction | Reach the gate. |
 | Time trial | Reach the gate before the timer expires. Inventory, character inspection and pause stop the clock. |
-| Hunt | Defeat 3–5 enemies, depending on tier. |
+| Hunt | Defeat 3–5 marked targets, depending on tier. Follow the distance arrow. |
 | Miniboss | Defeat the Sentinel in the final stretch. Watch for aimed shots. |
 | Boss | Defeat the sector guardian. The final Crown encounter adds a third phase. |
 | Recovery | Meet both mineral and kill quotas. |
 | Salvage rush | Meet the mineral quota and extract within the time trial limit plus 20 seconds. |
-| Bounty | Meet the kill quota and extract within the time trial limit plus 45 seconds. |
-| Vault | Defeat the Sentinel and meet the mineral quota. |
-| Siege | Meet the kill quota, including the Sentinel. |
+| Bounty | Pursue and defeat the marked elite and extract within the time trial limit plus 45 seconds. |
+| Vault | Collect both marked keys and defeat the Sentinel. Ordinary crystals cannot replace a key. |
+| Siege | Destroy both marked turrets and defeat the Sentinel. |
 | Salvage | Collect 4–8 minerals. Scrap does not count toward the quota. |
+| Courier | Deliver the case within the time trial limit plus 20 seconds. Each hit through the shield reduces the five-scrap tip by one, down to zero. |
+| Freestyle | Score 5–9 points from clean landings. Each aerial trick is worth one, with one extra point per perfect landing. |
+| Rail rush | Grind 480–800 px in total. You can switch rails or stop between grinds. |
+| Escape | Stay ahead of the shockwave. It starts 12 seconds behind and reaches the gate at the deadline. |
 
-The green gate saves cargo and awards the displayed bonus immediately. Each terminal upgrade costs 4, 7, 10, 13, then 16 salvage, spending scrap first and the most abundant minerals next. Hull adds 10 base HP per campaign level (one HP in the full-kit fixture). The ollie module adds 16 px/s per level to ground and rail takeoffs. These are initial tuning values.
+Crossing the green gate on the ground or in the air banks cargo and the mission payout once. Results show your ride time, personal best, longest landed combo and perfect landings. If you pass a required target or miss a quota, press **E** near the locked gate. You return to the first remaining mark, the long grind line for Rail rush, or the route start for other tasks. The return sets a new respawn point and rearms later beacons. Health, cargo, task progress, spent events and loot persist; the timer keeps running.
+
+Hull and ollie upgrades cost 4, 7, 10, 13, then 16 salvage, spending scrap first and the most abundant minerals next. Hull adds 10 base HP per campaign level (one HP in the full-kit fixture). The ollie module adds 16 px/s per level to ground and rail takeoffs.
 
 ## Route events
 
-The 12-segment opening extraction introduces a ravine with a high rail, a gap and a short lockdown on segments 3, 6 and 10. Full missions place one lockdown and one bonus event in random order on segment 6 and the fifth segment from the end. Events pay once per run. Missing a bonus leaves the route open.
+The 12-segment opening extraction introduces a ravine with a high rail, a gap and Lockdown on segments 3, 6 and 10. Full missions place two distinct events on segment 6 and the fifth segment from the end. Siege always includes Lockdown. Hunt, Recovery, Miniboss and Vault can roll it. Timed missions skip it. Rail rush and Freestyle include the matching challenge, Salvage and Salvage rush include Crystal run, and Courier, Time trial and Escape include Relay. The top-center panel tracks event progress independently of the mission.
+
+**Lockdown:** A red force field closes around the rider and one wave spawns inside. The dome curves overhead, so you can ride the middle rail and jump off it to attack. Clear the whole wave to release the field and earn scrap. Waiting it out won’t open the dome. If Ren is destroyed, the field, remaining wave and its shots disappear immediately. Normal cargo loss and checkpoint recovery apply. The mission countdown pauses while the dome is up.
+
+**Bonus events:** Finish before the cyan gate. You can ride past a challenge or turn back within its segment to try a missed jump again. Leaving the segment, running out of time or getting destroyed ends the attempt. Each event activates once per run, including after a respawn.
+
+[See the dome, parkour rings, grind line, damage challenge and freestyle course](art/RouteEvents.jpg)
 
 | Event | Goal | Scrap |
 | --- | --- | --- |
-| Lockdown | Survive between the red fields for 14 seconds or clear three waves. For one extra scrap, defeat a wave flyer in Station, Mountain, City, Jungle or Underwater, or a wave ground unit elsewhere. The opener uses eight seconds and two waves without the bonus. The mission clock stops while trapped. | 4–5 |
+| Lockdown | Defeat two Scrap Springers in the opener. On full missions, defeat a Springer and the local ground and flying enemies. | 4 opening, 5 full |
+| Parkour | Jump through all three cyan rings. Charge on the flat stretches and release before each dip. Each ring counts once. | 2 |
+| Grind line | Cover 480 px in one continuous grind. Jump early and hold **Shift** as you descend onto the long rail. Leaving it resets the distance. | 2 |
+| Damage rush | Deal the displayed damage to the two armored heavies within ten seconds. Damage to either counts, including periodic hits. The target is 30 HP at mission power 100 and scales with power. | 2 |
+| Freestyle | Land three aerial tricks cleanly. Chain tricks or spread them over several jumps. The gold pad gives extra airtime. | 2 |
 | Relay | Reach the cyan gate in 4.6 seconds. | 2 |
 | Crystal run | Collect four of six minerals before the gate. | 2 |
 | Intercept | Defeat two of three drones within ten seconds before passing the gate. | 2 |
 
-Run `--headless --fixed-fps 60 --quit-after 3600 --script res://tools/EventSmoke.gd -- --mission-smoke --campaign` to test the opening barrier, inventory pause, release, repeat visits and full-mission events. Look for `EVENT SMOKE PASSED`.
+Run `godot --headless --fixed-fps 60 --quit-after 5000 --script res://tools/EventSmoke.gd -- --mission-smoke --campaign` and require `EVENT SMOKE PASSED` with no errors. The test clears the opener with starter flips and damage immunity. A test-only timed route checks death, release, shot cleanup, repeat visits and every bonus, using scripted hits for combat and riding inputs for jumps, tricks and balance. The separate `RouteSmoke --ride` traversal test clears the dome enemies by script.
 
 ## Route generation and encounters
 
 - Standard routes contain 18–22 segments of 1,280 px, increasing by one per tier. The target average is at most 2:30 including combat. Downhill acceleration stops adding speed at 1.6× ground speed. Green pads refresh the boost and add horizontal speed up to their multiplier.
-- Each destination keeps a contiguous sequence of two or three biomes. Ships and stations use industrial and abandoned station sections. Planet routes follow compatible paths such as hills → jungle → ruins or mountains → caves → underwater. Underwater uses the normal hoverboard controls. Transition segments announce the region, blend the sky and deck and have no new enemy spawns.
+- Each landing area keeps its own order of two or three biomes, drawn from the destination's geography. Ships and stations use industrial and abandoned station sections. Planet routes include hills → jungle → ruins or mountains → caves → underwater. Underwater uses the normal hoverboard controls. Transition segments announce the region, blend the sky and deck and have no new enemy spawns.
 - Ten shared layouts include flat connectors, ramps, split platforms, half-pipes and gaps with rail crossings. Each biome adds a distinct terrain profile, its reverse and its vertical inversion, with rails following the terrain. The generator aligns floor heights and limits elevation drift.
-- Each full mission draws one traversal challenge near extraction. Spillway → Roller Exit links a boosted downhill grind into rolling rails. Viaduct → Drop Steps connects a high transfer route to descending rail steps. Launch Catch uses a gold pad to reach an overhead rail. Pump Track has short, separated grinds. Split Bowl offers a high shortcut above a lower rail chain. Kicker pairs a speed pad and uphill takeoff with an elevated catch. Look for the secondary mineral above each line. Missing a transfer leaves a continuous lower deck.
+- Each full mission has a pair of caches on a grind route. Take the upper rail for two secondary minerals and three scrap or stay low for two primary minerals. Taking either removes both. Magnets leave them in place. Mineral missions also have elevated double pickups and enough ordinary pickups to meet the quota without caches.
+- Routes with room for a second challenge near extraction can link Spillway → Roller Exit or Viaduct → Drop Steps. Launch Catch uses a gold pad to reach an overhead rail. Pump Track has short, separated grinds. Split Bowl offers a high shortcut above a lower rail chain. Kicker pairs a speed pad and uphill takeoff with an elevated catch. Missing a transfer leaves a continuous lower deck.
 - Full missions draw from five gap crossings: the introductory rail gap, a raised landing, two jumps with a recharge island, a 510 px cable crossing or a long jump to a lower shelf. Jump onto the cable with Shift held and use left/right to balance. Gold stripes mark takeoff and cyan marks the landing. Crossings offer a mineral reward and omit enemy and hazard spawns.
 - Look for a fine amber edge and paired marks at each end of a [grindable surface](ENVIRONMENT_INVENTORY.md#grind-surfaces). Enable **Highlight rails** for a stronger outline. Red stripes warn of wear. Connected worn lines share strain and collapse after 1.1 seconds of cumulative contact. They repair after four seconds. Fallen pieces cannot catch the board.
 - Watch for [dynamic passages](ENVIRONMENT_INVENTORY.md#dynamic-passages): falls, freight lifts, gravity inverters, phase gates and trapdoors.
@@ -202,7 +234,7 @@ Run `--headless --fixed-fps 60 --quit-after 3600 --script res://tools/EventSmoke
 - `MissionView3D` maps `(x, y)` to `(x, -y, z)` and follows the rider with a tilted orthographic camera. [Cliffs and piers](ENVIRONMENT_INVENTORY.md#ground-faces-and-catwalks) follow the terrain profile and deck undersides. Only the marked rail and gameplay surfaces catch the board. The trick controller owns the board pivot and landing angle. `RiderModel` adds suspension travel around that pivot. Menus and HUD remain on the canvas.
 - `MobRoster` defines 86 species: six shared and eight per biome. Each biome has two regular ground and two airborne variants, a slow armored heavy, a fast runner, a pack of four ground pouncers and a flock of three diving flyers. The shared **Siege Walker** lobs a mortar at your last position. Move out from under the **Storm Carrier** before it drops a fan of shots.
 - Approach the same pack at different speeds. Watch for runners braking or surging, separate flight heights and changes of direction between attacks. A jumping enemy picks its landing as the warning begins. A diver commits to the red line. Dodge after the warning and check that the attack follows the promised path.
-- Extra encounters rotate through these five options (the two shared heavies alternate in the fifth slot). They use spare space starting on the third tile, at least two tiles apart unless enemy density reaches 1.4. Traversal, transition, downhill and final tiles are excluded. At mission power 100, heavies have 90 HP, runners 18 and pack members 6 each. Time a Frost Nova or Blast Furnace as you reach the middle of a pack, before it scatters. Each kill counts for hunts and rolls loot.
+- Extra encounters rotate through these five options (the two shared heavies alternate in the fifth slot). They use spare space starting on the third tile, at least two tiles apart unless enemy density reaches 1.4. Traversal, transition, downhill and final tiles are excluded. At mission power 100, heavies have 90 HP, runners 18 and pack members 6 each. Time a Frost Nova or Blast Furnace as you reach the middle of a pack, before it scatters. Extra kills count for Recovery. Hunt requires marked enemies.
 
 ## Ride diagnostics
 
@@ -211,7 +243,7 @@ Build with `dotnet build` and use the Godot 4.6 .NET debug executable from the p
 - `godot --path . -- --ride-debug` starts the usual menu and shows live frame timing, physics, draw calls, route, movement and combat data during a ride. F3 toggles the panel unless bound to a game action. This flag alone writes no diagnostics.
 - Add `--ride-log` to record locally. Used alone, it starts with the panel hidden. It replaces `user://last-launch.json` with a copy of the campaign and launch inputs at mission start and appends a summary to `user://rides.jsonl` at extraction, timeout or scene exit. These files stay on the machine. Delete them to clear them; the log has no automatic size limit.
 
-Seeds are decimal strings to preserve signed 64-bit values. Speed uses absolute horizontal velocity; distance integrates sampled velocity. Ride time excludes inventory and pause time. Attempts count started flips and grabs. Average DPS divides credited damage by ride time, including travel. Direct socket attacks use ability IDs; indirect hits can appear under `periodic` or `other`. `Received` counts actual hull loss. `ScrapFound` and `MineralsFound` include pickups later lost on death.
+Seeds are decimal strings to preserve signed 64-bit values. `Sector` and `Area` are one-based (area 5 is the signal, 0 indicates no campaign coordinate). `FirstVisit`, `CampaignObjective` and `Retraces` distinguish new landings, progression and returns from locked gates. Speed uses absolute horizontal velocity; distance integrates sampled velocity. `GrindDistance` sums actual movement along rails, including transfers, using the same measurement as Rail rush. Ride time excludes inventory and pause time. Attempts count started flips and grabs. Average DPS divides credited damage by ride time, including travel. Direct socket attacks use ability IDs; indirect hits can appear under `periodic` or `other`. `Received` counts actual hull loss. `ScrapFound` and `MineralsFound` include pickups later lost on death.
 
 ### Reproduce a mission
 
@@ -320,6 +352,28 @@ Ride p95 ranged from 2.27 to 3.04 ms. Combat p99 rose from 9.09 to 9.27 ms while
 
 Median combat frame time rose by 0.30 ms over the previous build. Combat p99 ranged from 9.40 to 12.01 ms. One ride run reached 29.83 ms at p99, above the 16.67 ms budget for 60 fps. The other five measured 3.99–6.96 ms. Median scene load was 1,076 ms and inventory took 92 ms to open.
 
+**Checkpoint beam and articulated models.** Each cell compares `7c2ee56` → the updated models with the same Overdrive HUD. After one warmup run per build, six pairs alternated which build ran first on the RTX 4070 at 1280×720, seed 731. Times are medians of the six runs’ percentiles in milliseconds. Draw calls and nodes are peaks. The rider’s final positions matched within 0.01 px in all four scenarios.
+
+| Scenario | Median | p95 | p99 | Draw calls | Nodes |
+|---|---:|---:|---:|---:|---:|
+| Ride | 4.29 → 3.84 | 7.78 → 8.62 | 11.93 → 10.92 | 319 → 328 | 2,871 → 2,853 |
+| Downhill | 4.63 → 3.39 | 8.25 → 7.25 | 11.06 → 11.74 | 277 → 283 | 2,731 → 2,713 |
+| Combat with 20 added raiders | 7.98 → 6.66 | 12.89 → 12.04 | 18.82 → 16.83 | 316 → 326 | 3,399 → 3,321 |
+| Inventory with 500 added items | 4.08 → 3.17 | 8.19 → 5.60 | 11.88 → 6.65 | 689 → 699 | 3,607 → 3,535 |
+
+Combat p99 exceeded 16.67 ms in five of six baseline runs and three of six runs with the updated models. The latter ranged from 13.02 to 19.99 ms. Timing varied widely: in separate sets of three runs, median combat time rose from 4.01 to 4.88 ms. The measurements do not establish a consistent speedup. Grouping raider armor by joint reduced the number of nodes while the new moving parts added draw calls. Use `DownhillSmoke.gd` to check the beam itself; the benchmark follows the normal route with its original beacon placement.
+
+**Landing charts and mission events.** Three windowed runs on the RTX 4070 used Godot 4.6.3 .NET, seed 731 and the same 1280×720 settings. Times are the medians of each run’s percentiles in milliseconds. Draw calls and nodes are peaks.
+
+| Scenario | Median | p95 | p99 | Draw calls | Nodes |
+|---|---:|---:|---:|---:|---:|
+| Ride | 1.76 | 2.58 | 4.26 | 328 | 3,334 |
+| Downhill | 1.57 | 1.90 | 2.26 | 280 | 3,194 |
+| Combat with 20 added raiders | 3.26 | 4.88 | 9.80 | 326 | 3,802 |
+| Inventory with 500 added items | 1.48 | 1.80 | 2.03 | 699 | 4,016 |
+
+Median scene load was 1,024 ms and inventory opened in 92 ms. Combat p99 ranged from 9.50 to 10.64 ms. A single run before the discovery changes measured 973 ms, 92 ms and 11.36 ms respectively. Mission-specific event selection changed the generated course: the downhill sample ended 45 px earlier than in that run, and the peak ride node count rose from 2,791 to 3,334. All three new runs agreed on end positions. Use these measurements as a new baseline; a direct speed comparison needs matching routes and repeated runs of both builds.
+
 ### Crowded combat at 1080p
 
 ```sh
@@ -339,19 +393,21 @@ With the new lighting, shadows and armor damage, two runs gave the following fra
 
 The second pass exceeded the 16.67 ms frame budget for 60 fps at p99. This did not recur in the repeat run. All six passes peaked at 23 hostile rounds, ended with all 96 smoke plumes in use and cleared every round, impact and plume within 156 ticks after firing stopped. The first pass saves `user://smoke-effect-volley.png`. Run `combat_gallery()` after the [other combat captures](ENVIRONMENT_INVENTORY.md#combat-at-ride-distance) to refresh the image.
 
-With the movement and defensive hit changes and the HUD from `caef26e`, six passes measured 5.23–5.83 ms median, 7.12–8.16 ms p95 and 8.88–12.72 ms p99. Draw calls peaked at 317. The same 23-round peak, 96-plume limit and cleanup checks held. This fixture uses God Mode and measures the crowded scene. `DefenseSmoke.gd` separately checks shield hits during a grab and a grind.
+With the movement and defensive hit changes and the HUD from `caef26e`, six passes measured 5.23–5.83 ms median, 7.12–8.16 ms p95 and 8.88–12.72 ms p99. Draw calls peaked at 317. Three further passes with the Overdrive HUD measured 6.33–8.48 ms median, 9.10–11.09 ms p95 and 9.98–12.69 ms p99, with 361 peak draws. The same 23-round peak, 96-plume limit and cleanup checks held. This fixture uses God Mode and measures the crowded scene. `DefenseSmoke.gd` separately checks shield hits during a grab and a grind.
 
 These timings cover one machine. Simultaneous Ultimates and tricks, lower-end hardware and resolutions above 1080p still need separate performance checks.
 
 ## Verification and remaining playtests
 
-`GhostSmoke --campaign` rides both turns, checks the overlap fade and a recorded flip, checks the winner after delaying P2 and compares the save before and after. For the gallery, run `GhostSmoke.gd` in a 16:9 window at `--fixed-fps 60` with `-- --mission-smoke --campaign`, then `python -B -c "from tools.CharacterGallery import ghost_gallery; ghost_gallery()"`. `MenuSmoke` advances and skips the prologue. `CampaignSmoke` checks the contract milestones and prestige archive, and `SectorSmoke` checks the final message on the results screen.
+`GhostSmoke --campaign` rides both turns, checks the overlap fade and the recorded pack and finger motion through a flip, checks the winner after delaying P2 and compares the save before and after. For the gallery, run `GhostSmoke.gd` in a 16:9 window at `--fixed-fps 60` with `-- --mission-smoke --campaign`, then `python -B -c "from tools.CharacterGallery import ghost_gallery; ghost_gallery()"`. `MenuSmoke` advances and skips the prologue. `CampaignSmoke` checks the contract milestones and prestige archive, and `SectorSmoke` checks the final message on the results screen.
 
 `MenuSmoke.gd -- --mission-smoke --menu-preview` cycles all four designs, checks focus and button bounds, and exercises mouse, keyboard and simulated D-pad input. Windowed comparisons use 960×540. Add `--1080p` and run `python -B -c "from tools.CharacterGallery import menu_gallery; menu_gallery()"` to refresh the [menu previews](#menu-design-previews-debug-only).
 
 To refresh the [Overdrive gallery](art/Overdrive.jpg), run `MenuSmoke.gd`, `CampaignSmoke.gd` and `UiSmoke.gd` sequentially with `--windowed --fixed-fps 60` and `-- --mission-smoke --1080p`. Append `--menu-preview` for Menu and `--campaign` for Campaign. Use `--540p` in place of `--1080p` to check the smallest window. Then run `python -B -c "from tools.CharacterGallery import overdrive_gallery; overdrive_gallery()"`. The inventory and rail images use the full-kit test save.
 
-`SectorSmoke --campaign` checks protected sales, preset reload, controller input, all nine Practice library pages, temporary bindings, save isolation, all 21 first-sector contracts, the Keeper's marked strike, travel and the five later guardian arenas. Windowed runs check scenery against both gantries and the full swing of the entrance hoist on each route. The test supplies quota items and defeats enemies by script. Human playtesting is still needed for route difficulty, attack readability, controller comfort and music mix.
+For the [landing chart example](art/MissionDiscovery.jpg), run `DiscoverySmoke.gd` windowed at `--fixed-fps 60` with `-- --mission-smoke --campaign --1080p`, then `python -B -c "from tools.CharacterGallery import discovery_gallery; discovery_gallery()"`. All six frames come from the same campaign. The second destination and its hidden assignments vary by run.
+
+`SectorSmoke --campaign` checks protected sales, preset reload, controller input, all nine Practice library pages, temporary bindings, save isolation, five Rust Belt probes, 20 first clears, the guardian signal, travel and all six guardian arenas. It checks the approach messages, attack warnings and finale layout. Windowed runs check scenery against both gantries and the full swing of the entrance hoist on each route. The test supplies quota items, trick and grind credit and defeats enemies by script. Human playtesting is still needed for route difficulty, attack readability, controller comfort and music mix.
 
 `RidingSmoke` checks buffered jump expiry and launch, landing compression and rebound, dust, a moving perfect landing, camera lead, charged releases inside and outside the edge window, and a descending rail catch. Run windowed to check that the two wake ribbons stay connected through takeoff and save `smoke-perfect.png` and `smoke-edge-jump.png`. In ride logs, `PerfectLandings` is a subset of `CleanLandings`.
 
@@ -359,7 +415,7 @@ For the inventory and HUD examples, run `UiSmoke.gd` windowed at `--fixed-fps 60
 
 `dotnet run --project tools/LogicTests` exercises the shared trick sequence and effect timers without Godot. The runner also invokes `ReplaySmoke` with `--mission-smoke --campaign --ride-debug --ride-log` to compare regenerated layouts, check F3 and verify recorded actions and damage. Release exports exclude the C# smoke fixtures.
 
-Run `pwsh -File tools/RunTests.ps1` for the build, smoke suite and 10,000 simulated campaigns. The runner checks success markers and engine errors because a Godot assertion can exit with code zero. `SaveSmoke` intentionally blocks writes to the isolated slot and emits save warnings. `TutorialSmoke` verifies prompts, repeat power, audio resources and first Grab equipment. It adds a durable target to check the campaign Kickflip's Ice Lance hit and the lifetime of its blue light. Omit `--headless` on that individual test for screenshots.
+Run `pwsh -File tools/RunTests.ps1` for the build, rider logic, 32 sequential Godot checks and 10,000 simulated campaigns. The runner checks success markers and engine errors because a Godot assertion can exit with code zero. `SaveSmoke` intentionally blocks writes to the isolated slot and emits save warnings. `TutorialSmoke` verifies prompts, repeat power, audio resources and first Grab equipment. It adds a durable target to check the campaign Kickflip's Ice Lance hit and the lifetime of its blue light. Run it windowed to check the music lead after a landing and save screenshots.
 
 Run scripts sequentially. `--mission-smoke` isolates saves and settings and normally selects the full-kit fixture. Add `--campaign` for the campaign, save, tutorial and event tests. For example:
 
@@ -369,17 +425,19 @@ godot --headless --fixed-fps 60 --script res://tools/CampaignSmoke.gd -- --missi
 
 | Scripts in `tools/` | Arguments after `--` | Coverage |
 | --- | --- | --- |
+| `DiscoverySmoke.gd` | `--mission-smoke --campaign` | Mission pool coverage, first probe, tier costs, insufficient scrap, canceled launches, chart migration, keyboard and simulated controller landing selection, saved reveals after failure, free retries, revisit earnings and first Augments installation |
 | `CampaignSmoke.gd`, `EventSmoke.gd`, `SaveSmoke.gd`, `TutorialSmoke.gd` | `--mission-smoke --campaign` | Opening, progression, prestige, events, write failures and onboarding |
 | `MenuSmoke.gd` | `--mission-smoke --keep-menu`, then `--mission-smoke --verify-menu` | Saves and settings across restarts |
 | `UiSmoke.gd` | `--mission-smoke` | Full-kit inventory, swap previews and applied results, shared bindings, caps, socket counts, installation, stat tabs, simulated controller input, hull warnings and rail correction. Windowed runs check the rendered mineral stripes, including repeated minerals and an empty middle socket. Default 960×540; add `--1080p` or `--4k` for higher resolutions. |
-| `ShipSmoke.gd`, `MobSmoke.gd` | `--mission-smoke` | Ship stations, a midair flip with effects and lighting, Reduced Motion, expedition indicators and both upgrade meters. Windowed ship runs supply the [crew deck gallery](ENVIRONMENT_INVENTORY.md#crew-deck-equipment). Allow 10,000 frames for MobSmoke. It checks all 86 species at the end of each attack, before recovery movement can obscure the distance traveled. It also checks shell materials, optics, pack spacing, HP and collision sizes. Windowed runs save `smoke-packs.png`. |
-| `TechniqueSmoke.gd` | `--mission-smoke` | All 72 forms, compact names, arm movement, grip contact, free-hand and two-handed casting, steering jets, balance and rail clearance on flat, uphill and downhill lines. Use `--1080p` in a window for the pose galleries. |
+| `ShipSmoke.gd`, `MobSmoke.gd` | `--mission-smoke` | Ship stations, a midair flip with effects and lighting, Reduced Motion, expedition indicators and both upgrade meters. Windowed ship runs supply the [crew deck gallery](ENVIRONMENT_INVENTORY.md#crew-deck-equipment). Allow 10,000 frames for MobSmoke. It checks all 86 species at the end of each attack, before recovery movement can obscure the distance traveled. An interrupted attack checks that the optic clears immediately as the chassis settles. Other checks cover shell materials, pack spacing, HP and collision sizes. Windowed runs save `smoke-packs.png`. |
+| `TechniqueSmoke.gd` | `--mission-smoke` | All 72 forms, compact names, suspension travel into flips, arm movement, grip contact, free-hand and two-handed casting, steering jets, balance and rail clearance on flat, uphill and downhill lines. Use `--1080p` in a window for the pose galleries. |
 | `LightingSmoke.gd` | `--mission-smoke` | Checks rail light alignment, ricochets, pickup lights, raider foot placement, shared paint, temporary damage and accessibility settings. Add `--1080p` in a window to check shadows from Ren, a crate and a raider, spark filaments on hits and grinds, bloom, Flamethrower, impact lighting and cooled paint. Add `--motion` for the [half-speed close-ups](ENVIRONMENT_INVENTORY.md#mission-lighting). |
-| `MotionSmoke.gd` | `--mission-smoke` | Free jumps in both directions, deck travel, landing, directional knockback, ground contact during a fall, heavy and rooted enemies, repeated hits, recovery, pounces, dives, reproducible scout paths and two raider swings. Checks burst timing, interruption and both accessibility switches. Add `--1080p --motion` in a window for the [movement](art/MovementPlayback.webp) and [burst](art/BurstPlayback.webp) clips. |
+| `MotionSmoke.gd` | `--mission-smoke` | Free jumps in both directions, deck travel, pack and finger motion, landing, directional knockback, ground contact during a fall, heavy and rooted enemies, repeated hits, recovery, pounces, dives, scout paths and rotor attachment, and two raider swings. Checks burst timing, interruption and both accessibility switches. Add `--1080p --motion` in a window for the [movement](art/MovementPlayback.webp) and [burst](art/BurstPlayback.webp) clips. |
 | `DefenseSmoke.gd` | `--mission-smoke` | Fires live rounds from both sides during a grab. Checks blocks, near misses, reflection, breakthrough damage, Safety Net, a held Mirror Coil over Hardlight, cooldowns, both accessibility switches and impacts on a moving rail. Compares contact with projectile hits for Phase Skin, held Kiln Plating and passive resistance. Add `--1080p --motion` in a window for the [defense clips](art/DefensePlayback.webp). |
 | `CombatArtSmoke.gd` | `--mission-smoke` | Mission paint, armor wear, five projectile paths, reversal, six elemental hits, opposing knockback, recoil and return, light limits and both accessibility switches independently. An 18-blast stress case checks cleanup. Windowed runs check the shared texture, visibility, plume rise and 96-puff cap. Add `--motion` for the [impact playback](ENVIRONMENT_INVENTORY.md#combat-at-ride-distance). |
-| `MobGallery.gd` | `--mission-smoke --1080p` | Windowed fixture for 19 body types and the [robot paint comparison](ENVIRONMENT_INVENTORY.md#robot-paint-templates). Checks fan, claw and tail hinges, Reduced Motion and reuse of fittings within each palette. |
-| `RespawnSmoke.gd`, `RecoverySmoke.gd` | `--mission-smoke` | Cargo penalties, beacons and failed landings. Respawn also checks trap suppression, pad dimensions, container materials, ore clusters, extraction signals, debris cleanup and Reduced Motion. Run windowed for the [route comparison](ENVIRONMENT_INVENTORY.md#route-signals-and-patrols). |
+| `MobGallery.gd` | `--mission-smoke --1080p` | Windowed fixture for 19 body types and the [robot paint comparison](ENVIRONMENT_INVENTORY.md#robot-paint-templates). Checks wheel, fan, claw and tail pivots, Reduced Motion and reuse of fittings within each palette. |
+| `RespawnSmoke.gd`, `RecoverySmoke.gd` | `--mission-smoke` | Cargo penalties, beacons and failed landings. Respawn clears random containers near the starting point so the cargo sample stays at four minerals and five scrap before destruction. It checks both accessibility options, trap suppression, pad dimensions, container materials, ore clusters, extraction bolts and debris cleanup. Run windowed to check the beam at the top edge and capture the [route comparison](ENVIRONMENT_INVENTORY.md#route-signals-and-patrols). |
+| `DownhillSmoke.gd` | `--mission-smoke` | Ground contact, ridge tracking and vertical beam alignment during a fast descent. The test moves one beacon onto each slope. Add `--1080p --motion` here and in Respawn for the [signal playback](art/SignalPlayback.webp). |
 | `PassageSmoke.gd`, `EnvironmentSmoke.gd`, `WeatherSmoke.gd` | `--mission-smoke` | Transfers, deck geometry, material layers, wildlife motion, vehicle batches, weather and reflected combat lighting on wet metal. See [windowed checks](ENVIRONMENT_INVENTORY.md#verification-and-replacement). |
 
 ```sh
@@ -400,16 +458,17 @@ godot --headless --fixed-fps 60 --quit-after 7000 --script res://tools/DownhillS
 godot --headless --fixed-fps 60 --quit-after 10000 --script res://tools/CrossingSmoke.gd -- --mission-smoke
 ```
 
-`RouteSmoke` checks 1,000 route plans, probes both sides of deck joins in live missions, completes each objective using controlled damage and positioning, and tests timeout. The separate `--ride` mode rides right, charges jumps and balances on long crossings with damage disabled. Require `ROUTE SMOKE PASSED` for each run.
+`RouteSmoke` checks 1,000 route plans, probes both sides of deck joins in live missions and exercises all 15 objectives. It uses positioning and scripted damage, collects real mineral pickups and vault keys, and sends riding inputs for Freestyle and Rail rush. It checks both cache choices, returns from a locked gate, checkpoint reactivation, simultaneous rider and boss death, airborne extraction, timeout and the shockwave. The separate `--ride` mode rides right, charges jumps and balances on long crossings with damage disabled. Require `ROUTE SMOKE PASSED` for each run.
 
 `CrossingSmoke` deliberately misses the first jump before any beacon, checks the return to spawn, repositions for the rail approach and rides all five crossings at 1.05× gravity. It checks transfers and lower routes in [all ten biomes](art/GrindLines.jpg). The windowed test verifies the outlines of five rock openings across four of those layouts, including both sides of the recharge island. It checks the rail joints, matching strand ends and clearance beneath the grind line, including the tops of upright supports on slopes. It also photographs [all 16 grind profiles](art/GrindSurfaces.jpg). Require `CROSSING SMOKE PASSED`.
 
 `DownhillSmoke` rides descents in Hills, Desert, Mountain and Jungle and checks acceleration, distance and continuous ground contact through both internal seams. Omit `--headless` to compare each 8 px trail sample against the mesh, check the separation between the near ridge, passing traffic and more distant scenery, and capture the [four descents](art/Terrain.jpg). Require `DOWNHILL SMOKE PASSED`.
 
-For a windowed check of [all nine planetary descents](art/Trails.jpg), include `--all-biomes`. This adds Caves, Underwater, Ruins, City and Industrial. The last four start the test ride at the end of the approach deck. The station itinerary has no downhill run.
+For a windowed check of [all nine planetary descents](art/Trails.jpg), include `--all-biomes`. This adds Caves, Underwater, Ruins, City and Industrial. The last four start the test ride at the end of the approach deck. The station itinerary has no downhill run. The [checkpoint comparison](art/BeaconViews.jpg) shows the beam 23 frames after activation in each region.
 
 ```sh
 godot --windowed --fixed-fps 60 --quit-after 17000 --script res://tools/DownhillSmoke.gd -- --mission-smoke --1080p --all-biomes
+python -B -c "from tools.CharacterGallery import beacon_gallery; beacon_gallery()"
 ```
 
 Require `MISSION SMOKE PASSED` with no script or engine errors. The script resets `user://mission-smoke.json`. Omit `--headless` for screenshots in `user://`. It exercises probe and launch, pause, movement, rail entry, contact combat, jump, fall recovery, pickups, extraction, purchases, upgraded takeoff, death and saved totals. It moves actors into position for some checks and injects scrap to exercise spending. It does not prove every generated route can be cleared by hand.
@@ -419,3 +478,9 @@ The mission test also checks starter trick hits, protection, a two-trick chain, 
 `SynergySmoke` checks recipes around all six wheel positions, old ranks, large prices, atomic spending, eligibility, all 15 patterns and shared bindings. The test slot contains deterministic gear. The ride checks a queued grab, damage, shields, mitigation limits, grace, repeat power, timeout, interruption, a transfer between two rails and independent Ultimate output. Require `SYNERGY SMOKE PASSED`. Headless runs also measure Blast Lift and Salvage Magnet and require `ALL BOOSTED EFFECTS DISPATCHED` for the 72 actives with two stacked bonuses. Windowed runs save `user://smoke-synergy-{bag,wheel,ride}.png`.
 
 Playtest wide gaps, steep rail transitions and late checkpoints across tiers. Check if jump charge, landing tolerance, hazards and drone fire are readable at speed. Try a two-handed grab during an Ultimate, then switch to a slide on a worn line. Check that the grip, strike direction and balance prompt remain legible against rain and bright scenery.
+
+### Windows release check
+
+Run the [Windows export script](../README.md#package-for-windows-x64) separately from smoke tests. It stages the runtime directories, builds C#, imports assets and exports with a temporary preset. A headless editor warning about `RendererDummy` preview textures at shutdown after `savepack` is reported separately. Game errors fail verification.
+
+For one headless launch the script attaches `PackageSmoke.gd` through a temporary `override.cfg`. It checks the release binary, title scene, Bridge, first free probe, unknown area 03, landing notification, airborne extraction and reloading the isolated campaign. This check moves the rider to the gate. The package includes Godot's license and third-party notices, the game and font licenses, and notices for the bundled .NET runtime. The script requires `PACKAGE SMOKE PASSED`, removes the override and copies the verified directory to the destination. Test normal startup, graphics, controls and sound on a second machine before distribution.

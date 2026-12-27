@@ -55,8 +55,8 @@ public static class MaterialTable
             bool title = grid.GetChildCount() < grid.Columns;
             if (title) label.AddThemeFontOverride("font",GameUi.Italic);
             else if (!first) label.AddThemeFontOverride("font",GameUi.Display);
-            label.AddThemeFontSizeOverride("font_size",title ? 13 : first ? 16 : 14);
-            if (icon != null) EquipmentArt.Prefix(label,icon,21);
+            label.AddThemeFontSizeOverride("font_size",title ? 13 : first && !receipt ? 16 : 14);
+            if (icon != null) EquipmentArt.Prefix(label,icon,receipt ? 18 : 21);
             grid.AddChild(label);
         }
         void Count(System.Numerics.BigInteger value, Color color) => Cell(value.ToString(), value == 0 ? muted : color);

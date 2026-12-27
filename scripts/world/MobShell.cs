@@ -4,7 +4,7 @@ using System.Collections.Generic;
 public enum MobJoint
 {
     Frame, Sensor, Left, Right, Barrel, Rotor, Tail, Shield, Crown,
-    PortFan, StarboardFan, LeftClaw, RightClaw, TailTip
+    PortFan, StarboardFan, LeftClaw, RightClaw, TailTip, RearWheel, DriveWheel, FrontWheel
 }
 
 // Parts and hardware share the same rest coordinates. Rotate around an authored
@@ -14,7 +14,7 @@ internal partial class MobShell : Node3D
     private readonly Dictionary<MobJoint,Node3D> _joints = new();
     internal MeshInstance3D Optic { get; set; }
     private float _spin, _lastCharge, _kick, _aim, _brightness, _lensPitch;
-    private float _bank, _brace, _climb, _speed, _thrust;
+    private float _bank, _brace, _climb, _speed, _thrust, _surge;
     private GroundStride _walk;
 
     internal Vector3 Muzzle(MobBody body, Vector2 direction)
@@ -62,28 +62,36 @@ internal partial class MobShell : Node3D
         var species = mob.Species;
         var body = species.Body;
         float size = species.Size;
-        float charge = mob.Charge;
+        float cue = mob.Charge;
+        // Ease the mechanical load off after release. The lens and warning
+        // geometry still follow the attack timer exactly, even on interruption.
+        _brace = Mathf.Lerp(_brace,cue,1-Mathf.Exp(-18*dt));
+        float brace = reduced ? cue : _brace;
+        float charge = Mathf.Max(cue,brace);
         float cycle = reduced ? 0 : clock*(5.3f+.84f*Mathf.Sin(mob.MotionPhase))/Mathf.Sqrt(size)+mob.MotionPhase;
         float speed = Mathf.Clamp(mob.Velocity.X*mob.Facing/size,-230,230);
-        float rate = body switch { MobBody.Crab => .41f, MobBody.SiegeWalker => .21f, MobBody.Beetle => .35f, _ => .28f };
+        float rate = body switch { MobBody.Crab => .41f, MobBody.SiegeWalker => .21f,
+            MobBody.Beetle => .35f, MobBody.Tread => 1/3.84f, _ => .28f };
         float pace = mob.IsFlyer ? 0 : _walk.Advance(mob,mob.Facing,size,rate,58,dt);
         float stride = _walk.Phase;
         float tuck = reduced ? 0 : _walk.Air;
         float land = reduced ? 0 : _walk.Land;
-        float motion = mob.Telegraphing ? 0 : pace*(1-tuck)*(1-Mathf.Abs(fall))*(reduced ? .4f : 1);
-        float idle = reduced ? 0 : (1-motion)*(1-tuck)*(1-charge)*(mob.Lunging ? 0 : 1);
+        float motion = reduced ? 0 : pace*(1-tuck)*(1-Mathf.Abs(fall))*(1-brace);
+        bool rushing = species.Attack is MobAttack.Ram or MobAttack.RushShot or MobAttack.Dive;
+        _surge = reduced ? 0 : Mathf.Lerp(_surge,mob.Lunging ? 1 : 0,1-Mathf.Exp(-24*dt));
+        float surge = rushing ? _surge : 0;
+        float idle = reduced ? 0 : (1-motion)*(1-tuck)*(1-charge)*(1-_surge);
         float breathe = idle*Mathf.Sin(.59f*cycle+.48f*Mathf.Sin(cycle*.31f));
         float scan = idle*Mathf.SmoothStep(.44f,.96f,Mathf.Sin(cycle*.46f))*Mathf.Sin(cycle*.81f);
-        float brightness = dim ? 0 : charge;
+        float brightness = dim ? 0 : cue;
         if (_brightness!=brightness) Optic.SetInstanceShaderParameter("windup",_brightness=brightness);
         _kick = reduced ? 0 : _kick*Mathf.Exp(-18*dt);
         if (!reduced && _lastCharge>.85f && !mob.Telegraphing && mob.Recoil<=0) _kick=1;
-        _lastCharge = charge;
+        _lastCharge = cue;
         var look = mob.Telegraphing && mob.AttackPath!=Vector2.Zero ? mob.AttackPath : target-mob.GlobalPosition;
         float pitch = Mathf.Atan2(-look.Y,Mathf.Max(20,Mathf.Abs(look.X)));
         _aim = Mathf.Lerp(_aim,Mathf.Clamp(pitch+.31f*scan,-.65f,.65f),1-Mathf.Exp(-10*dt));
         if (Mathf.Abs(_aim-_lensPitch)>.02f) Optic.SetInstanceShaderParameter("pitch",_lensPitch=_aim);
-        _brace = Mathf.Lerp(_brace,charge,1-Mathf.Exp(-18*dt));
         _speed = Mathf.Lerp(_speed,speed,1-Mathf.Exp(-6*dt));
         _thrust = Mathf.Lerp(_thrust,Mathf.Clamp((speed-_speed)/82,-1,1),1-Mathf.Exp(-13*dt));
         _climb = Mathf.Lerp(_climb,Mathf.Clamp(-mob.Velocity.Y/127,-1,1),1-Mathf.Exp(-9*dt));
@@ -91,9 +99,7 @@ internal partial class MobShell : Node3D
         float bank = mob.IsFlyer && !reduced ? .045f*breathe+_bank+.24f*_climb : 0;
         float walkBob = !reduced && body is MobBody.Beast or MobBody.Crab or MobBody.Beetle or MobBody.SiegeWalker
             ? .82f*motion*Mathf.Cos(2*stride)*size : 0;
-        float brace = reduced ? charge : _brace;
         bool leaping = species.Attack is MobAttack.Pounce or MobAttack.Stomp or MobAttack.Backflip;
-        bool rushing = species.Attack is MobAttack.Ram or MobAttack.RushShot or MobAttack.Dive;
         float load = (leaping ? 2.35f : rushing ? 1.52f : .78f)*brace*(1+.24f*mob.Stance);
         // Heavy guns lift, diving hulls tip forward, and spread weapons
         // sweep across the sight line before the emitters spring open.
@@ -107,7 +113,6 @@ internal partial class MobShell : Node3D
             _ => leaping ? .15f : rushing ? -.16f : -.068f
         })*brace;
         float kick = _kick*(rushing || leaping ? .52f : 1);
-        float surge = !reduced && mob.Lunging && rushing ? 1 : 0;
         float rise = reduced ? 0 : _walk.Rise;
         float spin = reduced ? 0 : mob.BackflipTurn*Mathf.Tau;
         float hit = push.X*mob.Facing;
@@ -145,6 +150,8 @@ internal partial class MobShell : Node3D
                 Pose(MobJoint.Rotor,default,_spin);
                 break;
             case MobBody.Tread:
+                for (int j=-1;j<=1;j++)
+                    Pose(MobShapes.Wheel(j),MobShapes.Axle(j),reduced ? 0 : -stride);
                 Pose(MobJoint.Shield,new(13,-4),-.21f*charge+.23f*tuck-.17f*land+.076f*breathe,
                     1.8f*charge+1.3f*surge-1.56f*hit,.36f*motion*Mathf.Sin(stride*2)+.57f*scan+sink*.6f);
                 break;

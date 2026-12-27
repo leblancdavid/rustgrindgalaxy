@@ -416,11 +416,20 @@ public sealed partial class PlaceholderModels
                 m.Bar(Seal,10,new(-13,-7),new(9,-7),8,3);
                 for (int j=-1;j<=1;j++)
                 {
-                    m.Hinge(new(j*8-2,-7),10.3f,3.5f);
-                    m.Bar(Brass,11.2f,new(j*8-3,-7),new(j*8-1,-7),.8f);
+                    var wheel = Mount(MobShapes.Wheel(j));
+                    var axle = MobShapes.Axle(j);
+                    wheel.Disc(Iron,10.3f,axle,3.84f,2);
+                    wheel.Disc(Carbon,10.55f,axle,3.22f);
+                    for (int k=0;k<3;k++)
+                    {
+                        var dir = Vector2.FromAngle(k*Mathf.Tau/3+j*.72f);
+                        wheel.Bar(k==0 ? Brass : trim,10.83f,axle+.65f*dir,axle+3.5f*dir,1.25f);
+                    }
+                    wheel.Disc(Alloy,11,axle,1.49f);
+                    wheel.Disc(Seal,11.3f,axle,.8f);
                     m.Bar(Carbon,8,new(j*4-7,7),new(j*4-5,9),1.7f);
                 }
-                for (int j=-3;j<=3;j++) m.Bar(Iron,10.5f,new(j*3.5f-3,-11),new(j*3.5f-1,-10),1.3f);
+                m.Bar(Carbon,10.5f,new(-13,-11),new(9,-11),1.34f,4);
                 m.Bar(Carbon,9.5f,new(-13,-2),new(9,-2),2.6f,4);
                 m.Bar(paint,9.9f,new(-12,-2),new(8,-2),1.55f);
                 for (int j=0;j<3;j++) m.Bar(trim,10.25f,new(-12+j*2,-2.8f),new(-11+j*2,-1.3f),.92f);

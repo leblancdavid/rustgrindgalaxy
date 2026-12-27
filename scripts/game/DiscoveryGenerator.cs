@@ -88,7 +88,6 @@ public sealed class DiscoveryGenerator
 
         return new MissionRunData
         {
-            Route = new MissionRoute(discovery, runSeed),
             DiscoveryId = discovery.Id,
             RunSeed = runSeed,
             MissionTitle = discovery.DisplayName,

@@ -131,19 +131,19 @@ custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Basic probe"
-tooltip_text = "Free. Find a destination at the sector's starting tier."
+tooltip_text = "Find a destination at the sector's starting tier."
 
 [node name="SurveyButton" type="Button" parent="Panel/Margin/Scroll/VBox/ProbeButtons"]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Survey probe   ·   +1 tier"
-tooltip_text = "Free. Find a destination one tier higher. Higher tiers increase objectives and scrap rewards."
+tooltip_text = "Find a destination one tier higher. Higher tiers increase objectives and scrap rewards."
 
 [node name="DeepScanButton" type="Button" parent="Panel/Margin/Scroll/VBox/ProbeButtons"]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Deep probe   ·   +2 tiers"
-tooltip_text = "Free. Search two tiers higher, up to tier 5. Expect longer routes and larger rewards."
+tooltip_text = "Search two tiers higher, up to tier 5. Expect longer routes and larger rewards."
 
 [node name="Browse" type="HBoxContainer" parent="Panel/Margin/Scroll/VBox"]
 layout_mode = 2
@@ -151,7 +151,7 @@ size_flags_vertical = 3
 theme_override_constants/separation = 14
 
 [node name="Sites" type="VBoxContainer" parent="Panel/Margin/Scroll/VBox/Browse"]
-custom_minimum_size = Vector2(340, 0)
+custom_minimum_size = Vector2(310, 0)
 layout_mode = 2
 
 [node name="Sector" type="OptionButton" parent="Panel/Margin/Scroll/VBox/Browse/Sites"]
@@ -188,23 +188,19 @@ size_flags_vertical = 3
 autowrap_mode = 3
 vertical_alignment = 1
 horizontal_alignment = 1
-text = "Choose a free probe to discover a site. Higher tiers offer tougher missions and more scrap."
+text = "A probe locates a planet, ship or station. Land in an unknown area to discover its mission."
+
+[node name="Areas" type="HBoxContainer" parent="Panel/Margin/Scroll/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
 
 [node name="Actions" type="HBoxContainer" parent="Panel/Margin/Scroll/VBox"]
 layout_mode = 2
 
-[node name="Type" type="Label" parent="Panel/Margin/Scroll/VBox/Actions"]
-layout_mode = 2
-text = "Mission type"
-
-[node name="Goal" type="OptionButton" parent="Panel/Margin/Scroll/VBox/Actions"]
-layout_mode = 2
-size_flags_horizontal = 3
-
 [node name="Track" type="Button" parent="Panel/Margin/Scroll/VBox/Actions"]
 layout_mode = 2
-text = "Find objective"
-tooltip_text = "Select the current campaign mission and a matching destination."
+text = "Find next area"
+tooltip_text = "Locate an uncleared landing area in the current sector."
 
 [node name="LaunchButton" type="Button" parent="Panel/Margin/Scroll/VBox/Actions"]
 layout_mode = 2

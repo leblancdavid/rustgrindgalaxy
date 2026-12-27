@@ -51,8 +51,8 @@ public partial class MissionView3D
         float compress = push.Length()*.075f;
         if (!_preferences.ReducedMotion)
         {
-            if (enemy is RaiderEnemy raider)
-                angle += facing*(.12f*raider.Windup-.185f*raider.Strike);
+            if (enemy is RaiderEnemy raider && model is PatrolRig patrol)
+                angle += facing*(.12f*patrol.Windup-.185f*raider.Strike);
             if (enemy is DroneEnemy or CombatDroneEnemy)
             {
                 float bank = Mathf.Clamp(enemy.Velocity.X/128,-1,1);

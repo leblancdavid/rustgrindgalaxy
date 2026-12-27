@@ -20,7 +20,6 @@ public partial class MissionTerminal : Control
     private Label _detailLabel = null!;
     private Label _statusLabel = null!;
     private Button _launchButton = null!;
-    private OptionButton _goal = null!;
     private Button _hull = null!;
     private Button _ollie = null!;
     private Button _scan = null!;
@@ -58,13 +57,7 @@ public partial class MissionTerminal : Control
         _rating.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _objective.AddThemeFontSizeOverride("font_size",17);
         _objective.AddThemeColorOverride("font_color",GameUi.Cream);
-        _goal = GetNode<OptionButton>($"{ContentRoot}/Actions/Goal");
-        foreach (string goal in MissionRoute.Goals) _goal.AddItem(goal);
-        _goal.ItemSelected += _ =>
-        {
-            var selected = _catalogList.GetSelectedItems();
-            if (selected.Length > 0) ShowDiscoveryDetails(selected[0]);
-        };
+        SetupAreas();
 
         AddProbe(ProbeTier.Basic,"Basic probe");
         AddProbe(ProbeTier.Survey,"Survey probe");
@@ -89,12 +82,7 @@ public partial class MissionTerminal : Control
         _scan = new Button { Text = "Discovery", Name = "Discovery", ToggleMode = true, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         nav.AddChild(_scan);
         nav.MoveChild(_scan,1);
-        _scan.Pressed += () =>
-        {
-            _scanning = true;
-            ShowPage(false);
-            GetNode<Button>($"{ContentRoot}/ProbeButtons/BasicButton").GrabFocus();
-        };
+        _scan.Pressed += OpenScanner;
         var content = GetNode<Control>(ContentRoot);
         _map = OrbitPreview.Create(new("54d8fc"),190);
         content.AddChild(_map);
@@ -122,7 +110,7 @@ public partial class MissionTerminal : Control
         {
             int previous = _gameState.Data.Sector;
             var message = _gameState.Travel();
-            _goal.Select((int)Campaign.Goal(_gameState.Data));
+            _scanning = previous != _gameState.Data.Sector && !HasLocalSite;
             PopulateSectors();
             RefreshCatalog();
             ShowPage(false);
@@ -150,7 +138,6 @@ public partial class MissionTerminal : Control
             _statusLabel.Text = _gameState.UpgradeMiningShip();
             RefreshStorage();
         };
-        if (_gameState.Data.CampaignVersion > 0) _goal.Select((int)Campaign.Goal(_gameState.Data));
         PopulateSectors();
         RefreshCatalog();
         ShowPage(false);
@@ -162,7 +149,7 @@ public partial class MissionTerminal : Control
         button.Pressed += () => LaunchProbe(type);
         if (_gameState.Data.CampaignVersion == 0) return;
 
-        // Keep native button input. Show the same tier and payout as a newly surveyed site.
+        // Keep native button input; never reveal the landing assignments from orbit.
         button.CustomMinimumSize = new(0,92);
         button.Text = name;
         button.SelfModulate = Colors.Transparent;
@@ -170,17 +157,10 @@ public partial class MissionTerminal : Control
         button.AddChild(face);
         face.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         button.Draw += face.QueueRedraw;
-        int tier = 0, scrap = 0;
-        button.VisibilityChanged += () =>
-        {
-            if (!button.IsVisibleInTree()) return;
-            tier = Campaign.SurveyTier(_gameState.Data,type);
-            scrap = MissionRoute.Reward(MissionGoal.Extraction,tier);
-            button.AccessibilityDescription = $"Free. Tier {tier}. Extraction rewards {scrap} scrap.";
-            face.QueueRedraw();
-        };
         face.Draw += () =>
         {
+            int tier = Campaign.SurveyTier(_gameState.Data,type);
+            int price = Campaign.ProbeCost(_gameState.Data,type);
             bool selected = button.HasFocus();
             float w = face.Size.X;
             var paint = selected ? GameUi.Ink : GameUi.Cream;
@@ -189,9 +169,10 @@ public partial class MissionTerminal : Control
             GameUi.Slab(face,new(0,3,14,86),accent,9);
             face.DrawString(GameUi.Italic,new(23,33),name.ToUpperInvariant(),fontSize:18,modulate:paint);
             GameUi.Meter(face,new(w-86,23,68,8),5,tier,accent);
-            face.DrawString(GameUi.Body,new(23,65),$"Tier {tier}     /     Extraction",fontSize:16,modulate:paint);
+            face.DrawString(GameUi.Body,new(23,65),$"Tier {tier}   /   {Campaign.AreasPerSite} areas",fontSize:16,modulate:paint);
             EquipmentArt.Symbol(face,"Scrap",new(w-107,59),21);
-            face.DrawString(GameUi.Italic,new(w-93,65),$"+{scrap} scrap",fontSize:15,modulate:selected ? paint : GameUi.Amber);
+            face.DrawString(GameUi.Italic,new(w-93,65),price == 0 ? "FREE" : $"{price} scrap",fontSize:15,
+                modulate:button.Disabled ? GameUi.Warning : selected ? paint : GameUi.Amber);
         };
     }
 
@@ -230,21 +211,17 @@ public partial class MissionTerminal : Control
         _sector.AddItem("All destinations", 0);
         foreach (int index in _gameState.Data.Discoveries.Select(site => site.Sector).Distinct().OrderByDescending(s => s))
             _sector.AddItem($"{Campaign.Sectors[index]}{(index == _gameState.Data.Sector ? "  (current)" : "")}",index+1);
+        if (HasLocalSite) _sector.Select(_sector.GetItemIndex(_gameState.Data.Sector+1));
     }
 
     private void TrackCampaign()
     {
         var data = _gameState.Data;
-        if (!data.Discoveries.Any(d => d.Sector == data.Sector))
-        {
-            _statusLabel.Text = "Launch a probe to discover a destination in this sector.";
-            GetNode<Button>($"{ContentRoot}/ProbeButtons/BasicButton").GrabFocus();
-            return;
-        }
-        _goal.Select((int)Campaign.Goal(data));
+        var next = data.Discoveries.FirstOrDefault(site => _gameState.NextArea(site) >= 0);
+        if (next == null) { OpenScanner(); return; }
         _sector.Select(_sector.GetItemIndex(data.Sector+1));
-        RefreshCatalog();
-        _catalogList.GrabFocus();
+        RefreshCatalog(next.Id);
+        FocusArea();
     }
 
     private void ReturnToDeck()
@@ -283,7 +260,7 @@ public partial class MissionTerminal : Control
             Cell(Campaign.Sectors[i],color);
             Cell(Campaign.Guardians[i],color);
             Cell(Campaign.BossPower[i].ToString(),color);
-            Cell(clear ? "Clear" : i == d.Sector ? $"{d.Objective} / {Campaign.Objectives}" : "Locked",color);
+            Cell(clear ? "Clear" : i == d.Sector ? Campaign.Progress(d) : "Locked",color);
         }
         Line($"Best power   {d.BestPowerCleared}      Clears   {d.CompletedMissionCount}      Lost   {d.FailedMissionCount}      Prestige   {d.Prestige}","ffd493");
         Line($"Active riding   /   {(int)(d.RideSeconds/3600)}h {(int)(d.RideSeconds/60)%60:00}m {(int)d.RideSeconds%60:00}s   ·   Completed and failed rides","94a6bd");
@@ -310,6 +287,11 @@ public partial class MissionTerminal : Control
             });
         };
         dialog.PopupCentered(new Vector2I(800,432));
+        dialog.VisibilityChanged += () =>
+        {
+            if (!dialog.Visible && _scanning && _panel.Visible)
+                Callable.From(FocusScanner).CallDeferred();
+        };
     }
 
     private void Interact(ShipDeck.Station station)
@@ -336,13 +318,13 @@ public partial class MissionTerminal : Control
             return;
         }
         _panel.Show();
-        _scanning = false;
+        _scanning = !HasLocalSite;
         RefreshStorage();
         bool upgrades = station == ShipDeck.Station.Upgrades;
         ShowPage(upgrades);
         if (upgrades) GetNode<Button>($"{ContentRoot}/Navigation/Upgrades").GrabFocus();
         else if (_catalogList.IsVisibleInTree()) _catalogList.GrabFocus();
-        else GetNode<Button>($"{ContentRoot}/ProbeButtons/BasicButton").GrabFocus();
+        else FocusScanner();
     }
 
     private void CloseAugments()
@@ -365,15 +347,24 @@ public partial class MissionTerminal : Control
         intro.Visible = !upgrades;
         intro.Text = upgrades ? "Permanent upgrades" : "Launch a probe to discover a destination.";
         var d = _gameState.Data;
-        if (discovery) _map.ShowSector(d);
+        if (discovery)
+        {
+            _map.ShowSector(d);
+            root.GetNode<Label>("Empty").Text = d.Scrap < Campaign.ProbeCost(d,ProbeTier.Basic)
+                ? "Need scrap? Open Missions and revisit a landing area for free. Extract to bank its rewards."
+                : "Each probe locates a planet, ship or station. Land in different areas to discover their missions.";
+        }
         _travel.Visible = !upgrades && !discovery && Campaign.Gate(d);
         _systems.Visible = upgrades;
         if (d.CampaignVersion > 0)
         {
-            intro.Text = Campaign.Title(d) + (d.Discoveries.Any(s => s.Sector == d.Sector) ? "" : "    /    Launch a probe");
+            intro.Text = Campaign.Title(d) + (HasLocalSite ? "" : "    /    Launch a probe");
             if (d.CompletedMissionCount == 0)
-                intro.Text = discovery ? "First flight   /   Send a free Basic Probe to find a destination."
-                    : "First flight   /   Choose Extraction and launch your campaign mission.";
+                intro.Text = discovery ? (d.Discoveries.Count == 0 ? "First flight   /   Your first probe is free. Basic is the easiest start."
+                    : "First flight   /   Open Missions to land at your discovery.")
+                    : d.Discoveries.Any(site => site.TimesVisited > 0)
+                        ? "First flight   /   Retry your landing for free. Extract to unlock the other areas."
+                        : "First flight   /   Choose a landing area. Your mission will appear on arrival.";
             if (!upgrades && Campaign.Gate(d))
                 intro.Text = $"Sector cleared. Travel to {Campaign.Sectors[d.Sector+1]} or run side missions for scrap.";
         }
@@ -382,12 +373,15 @@ public partial class MissionTerminal : Control
         help.Text = upgrades ? "Hull & ollie   /   Scrap first, then raw minerals.     Plasma   /   Refine at the Foundry."
             : d.CompletedMissionCount == 0 && d.CampaignVersion > 0
                 ? FlightHint
-                 : "Extract at the green gate. Side missions award loot only.";
+                : Campaign.Finished(d) ? "Return to the signal in Last Orbit to raise your prestige." :
+                d.Objective == Campaign.AreaClears ? "The signal appeared at this sector's first destination." :
+                "Clear 20 different areas to locate the signal. Revisit any area for loot.";
         bool ready = !upgrades && !discovery;
         root.GetNode<Control>("Browse").Visible = root.GetNode<Control>("Actions").Visible = ready;
+        root.GetNode<Control>("Areas").Visible = ready && !_gameState.FullKit;
         root.GetNode<Control>("Empty").Visible = discovery;
         _statusLabel.Text = _gameState.SaveError;
-        if (ready) ShowDiscoveryDetails(_catalogList.GetSelectedItems().FirstOrDefault());
+        if (ready) ShowDiscoveryDetails(_catalogList.GetSelectedItems().FirstOrDefault(),true);
     }
 
     public override void _Input(InputEvent e)
@@ -441,16 +435,20 @@ public partial class MissionTerminal : Control
 
     private void LaunchProbe(ProbeTier probeTier)
     {
-        _scanning = false;
         var discovery = _gameState.GenerateDiscovery(probeTier);
-        if (discovery == null) { _statusLabel.Text = _gameState.SaveError; return; }
+        if (discovery == null)
+        {
+            _statusLabel.Text = _gameState.SaveError.Length > 0 ? _gameState.SaveError :
+                $"Requires {Campaign.ProbeCost(_gameState.Data,probeTier)} scrap.";
+            return;
+        }
+        _scanning = false;
         _gameState.Sounds.Play(GameAudio.Cue.Probe);
         PopulateSectors();
         _sector.Select(_sector.GetItemIndex(discovery.Sector+1));
-        if (!Campaign.Gate(_gameState.Data)) _goal.Select((int)Campaign.Goal(_gameState.Data));
         RefreshCatalog(discovery.Id);
         ShowPage(false);
-        _goal.GrabFocus();
+        FocusArea();
     }
 
     private void RefreshCatalog(string? selectedDiscoveryId = null)
@@ -463,7 +461,8 @@ public partial class MissionTerminal : Control
         _catalogList.FixedIconSize = new(20,20);
         foreach (var discovery in _gameState.GetDiscoveries().Where(d => sector < 0 || d.Sector == sector).OrderByDescending(d => d.Sector))
         {
-            string range = discovery.MaxPower > 0 ? $"P{discovery.MinPower}–{discovery.MaxPower}" : $"Tier {discovery.DifficultyTier}";
+            int size = _gameState.FullKit ? 0 : Campaign.VisibleAreas(_gameState.Data,discovery);
+            string range = size > 0 ? $"{discovery.Areas.Take(size).Count(a => a.Clears > 0)}/{size}" : $"Tier {discovery.DifficultyTier}";
             int row = _catalogList.AddItem($"{names[discovery]}   {range}",EquipmentArt.Icon(discovery.PrimaryMineral.ToString()));
             _catalogList.SetItemTooltip(row,$"{Campaign.Sectors[discovery.Sector]} · {discovery.DisplayName}\n{discovery.PrimaryMineral} / {discovery.SecondaryMineral} · {discovery.Clears} clears");
             _discoveryIds.Add(discovery.Id);
@@ -477,7 +476,8 @@ public partial class MissionTerminal : Control
             return;
         }
 
-        var selectedIndex = 0;
+        var selectedIndex = _discoveryIds.FindIndex(id => _gameState.NextArea(_gameState.GetDiscovery(id)!) >= 0);
+        if (selectedIndex < 0) selectedIndex = 0;
         if (string.IsNullOrEmpty(selectedDiscoveryId) == false)
         {
             var foundIndex = _discoveryIds.IndexOf(selectedDiscoveryId);
@@ -502,6 +502,7 @@ public partial class MissionTerminal : Control
     private void RefreshStorage()
     {
         var data = _gameState.Data;
+        RefreshProbes();
         _summaryLabel.Text = $"{EquipmentArt.Inline("Power",21)} [color=#ffcc44]Power {_gameState.Power}[/color]     {MaterialTable.Storage(_gameState)}";
         _summaryLabel.TooltipText = $"{data.CompletedMissionCount} missions cleared, {data.FailedMissionCount} failed";
         SetUpgrade(_hull, GameState.Upgrade.Hull);
@@ -547,7 +548,7 @@ public partial class MissionTerminal : Control
         ShowDiscoveryDetails((int)index);
     }
 
-    private void ShowDiscoveryDetails(int index)
+    private void ShowDiscoveryDetails(int index,bool retainArea = false)
     {
         if (index < 0 || index >= _discoveryIds.Count)
         {
@@ -564,22 +565,8 @@ public partial class MissionTerminal : Control
             return;
         }
 
-        var goal = (MissionGoal)_goal.Selected;
-        int tier = discovery.DifficultyTier;
-        int rating = _gameState.ContractPower(discovery,goal);
-        bool objective = _gameState.IsObjective(discovery, goal);
-        _track.Visible = !objective && !Campaign.Gate(_gameState.Data) && _gameState.Data.CampaignVersion > 0;
-        _launchButton.Text = objective ? "Launch campaign mission" : "Launch side mission";
-        string objectiveText = goal == MissionGoal.Boss ? $"Defeat {Campaign.Guardians[discovery.Sector]} and extract" : MissionRoute.Brief(goal,tier);
         _preview.ShowSite(discovery);
-        _rating.Text = $"{discovery.DisplayName}    /    Power {rating}    ·    Tier {tier}";
-        _objective.Text = objectiveText;
-        _detailLabel.Text = $"Reward   +{MissionRoute.Reward(goal,tier)} scrap   ·   {discovery.PrimaryMineral} / {discovery.SecondaryMineral}\n" +
-            $"Route   {MissionRoute.Preview(discovery)}\n{Campaign.Sectors[discovery.Sector]}   ·   {Campaign.Conditions[discovery.Sector]}";
-
-        _launchButton.Disabled = !_gameState.CanLaunch(discovery,goal);
-        if (_launchButton.Disabled) _launchButton.Text = _gameState.Data.CompletedMissionCount == 0
-            ? "Complete Extraction first" : $"Unlocks at objective {Campaign.Objectives}";
+        SelectArea(discovery,retainArea ? _areaIndex : System.Math.Max(0,_gameState.NextArea(discovery)));
     }
 
     private void OnLaunchPressed()
@@ -593,7 +580,7 @@ public partial class MissionTerminal : Control
 
         var index = selectedItems[0];
         var discoveryId = _discoveryIds[index];
-        if (_gameState.PrepareMission(discoveryId, (MissionGoal)_goal.Selected) == false)
+        if (!_gameState.PrepareMission(discoveryId, _areaIndex))
         {
             _statusLabel.Text = _gameState.SaveError.Length > 0 ? _gameState.SaveError : "Failed to prepare mission.";
             return;
@@ -601,6 +588,10 @@ public partial class MissionTerminal : Control
 
         _gameState.Sounds.Play(GameAudio.Cue.Launch);
         var worldScene = GD.Load<PackedScene>("res://scenes/world/World.tscn");
-        GetTree().ChangeSceneToPacked(worldScene);
+        if (worldScene == null || GetTree().ChangeSceneToPacked(worldScene) != Error.Ok)
+        {
+            _gameState.CancelLaunch();
+            _statusLabel.Text = "Unable to land. Your chart is unchanged.";
+        }
     }
 }

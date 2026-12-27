@@ -5,17 +5,19 @@ The [3D campaign](../README.md) is the sole development target. Use this checkli
 | Implemented | Remaining checks |
 | --- | --- |
 | Title, pause, three slots, shared settings and scalable menus | Verify save replacement, restart, rebinding and readability at smaller window sizes. |
-| Rideable ship, five stations, probes, industry, upgrades, guardians and prestige | Compare new campaigns with migrated saves. Check spending and unlock timing against [simulation results](SIMULATION.md). |
-| Ten biomes, trails, descents, crossings, moving passages, events and collapsing lines | Ride generated combinations by hand. Check alternate paths, respawn safety and objective reachability. |
+| Rideable ship, five stations, industry, upgrades, guardians and prestige | Compare new campaigns with migrated saves. Check spending and unlock timing against [simulation results](SIMULATION.md). |
+| [Mission discovery](GAMEPLAY_REVIEW.md#mission-discovery), paid probes, persistent landing areas and 15 objectives | Watch new players discover a second mission, fund another probe, retry a failed landing and follow the signal after 20 clears. |
+| Ten biomes, trails, descents, crossings, moving passages, events and collapsing lines | Ride both cache routes by hand. Check missed marks and locked-gate returns across one-way passages and under time pressure. |
 | Articulated rider, energy board, layered scenery, weather and seeded lighting | Check silhouettes, warnings and rail wear at speed in each [environment](ENVIRONMENT_INVENTORY.md). |
 | Trick combat, socketed equipment, workshop, enemy variants and cargo recovery | Check repeated tricks, concurrent Ultimate effects and cargo settlement with the [playtest guide](GAMEPLAY_REVIEW.md). |
 | [Combo synergies and the mineral wheel](COMBO_SYNERGIES.md) | Track clears between drops, time to Focus 10, shortages by mineral and the cost of later Chromatic levels. |
+| [Windows x64 export and packaged campaign check](GAMEPLAY_REVIEW.md#windows-release-check) | Verify distribution on a clean machine, including low-end GPU performance, startup, save paths and controller prompts. |
 
-The first extraction has contextual lessons. The ship inventory now offers Practice, temporary gear trials, protected sales and five presets. All sectors have guardian health and phase feedback, a themed gantry, ship trophies and a synthesized score. See [soundtrack notes](MUSIC_PLAN.md) for the mix and reference tracks.
+The first extraction has contextual lessons and awards Nose grab. Unlocking Augments provides Rocket Kick and the tools to install it. Ship inventory offers Practice, temporary gear trials, equipment comparisons, protected sales and five presets. Sectors have marked guardian strikes, approach transmissions, themed gantries, orbital lighting, ship trophies and a synthesized score that responds to riding and danger. See [soundtrack notes](MUSIC_PLAN.md) for the mix and reference tracks.
 
 The [campaign story](CAMPAIGN_LOOP.md#story-progression) keeps 126 required clears and adds a skippable prologue, six chapters and a transmission archive. Inventory offers a two-player local ghost race. Compare the campaign log’s active riding clock with total session time when evaluating pacing.
 
-The automated [sector check](GAMEPLAY_REVIEW.md#verification-and-remaining-playtests) exercises the 21 Rust Belt contract transitions and six guardian arenas. The next review should distinguish this coverage from a full unaided playthrough. Check first-time equipment choices, the timing of the Keeper's press, controller navigation on hardware and sustained audio comfort.
+The automated [sector check](GAMEPLAY_REVIEW.md#verification-and-remaining-playtests) exercises five Rust Belt discoveries, 20 area clears, the guardian signal, travel and all six guardian arenas. An unaided campaign still needs testing. Check first-time equipment choices, attack readability, controller navigation on hardware and sustained audio comfort.
 
 ## Archived integration review
 

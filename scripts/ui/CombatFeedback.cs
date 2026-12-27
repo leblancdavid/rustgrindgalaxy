@@ -446,6 +446,47 @@ public partial class CombatFeedback : Node2D
     {
         if (!IsInstanceValid(_camera)) return;
         DrawHealth();
+        if (_player.GetParent() is World world)
+        {
+            var viewport = GetViewportRect().Size;
+            void CacheLabel(MineralPickup pickup, string bonus)
+            {
+                var center = Project(pickup.GlobalPosition);
+                if (center.X < 0 || center.X > viewport.X) return;
+                // A deep bowl can put the other reward outside the camera.
+                string arrow = center.Y < 0 ? "↑ " : center.Y > viewport.Y ? "↓ " : "";
+                var point = new Vector2(Mathf.Clamp(center.X-73,4,viewport.X-150),
+                    Mathf.Clamp(center.Y < 120 ? center.Y+16 : center.Y-45,76,viewport.Y-126));
+                GameUi.Slab(this,new(point,new(146,20)),GameUi.Ink,4);
+                DrawString(GameUi.Italic,point+new Vector2(0,15),$"{arrow}2 {pickup.Mineral}{bonus}",
+                    HorizontalAlignment.Center,146,13,GameUi.Cyan);
+            }
+            if (world.ActiveLevel.UpperCache is { } high && world.ActiveLevel.LowerCache is { } low)
+            {
+                CacheLabel(high," +3 scrap");
+                CacheLabel(low,"");
+            }
+            foreach (var mark in world.ActiveLevel.Marks)
+            {
+                if (!IsInstanceValid(mark)) continue;
+                Vector2 point = Project(mark.GlobalPosition);
+                if (point.X < -20 || point.X > viewport.X+20) continue;
+                point.Y = Mathf.Max(90,point.Y-(mark is EnemyBase ? 49 : 25));
+                GameUi.Slab(this,new(point.X-35,point.Y-17,70,21),GameUi.Ink,5);
+                DrawString(GameUi.Italic,new(point.X-35,point.Y-2),world.ActiveLevel.MarkName,
+                    HorizontalAlignment.Center,70,13,GameUi.Amber);
+                DrawColoredPolygon([point+new Vector2(-6,6),point+new Vector2(6,6),point+new Vector2(0,13)],GameUi.Amber);
+            }
+            if (float.IsFinite(world.WaveX))
+            {
+                float front = Project(new(world.WaveX,0)).X;
+                if (front > 0)
+                {
+                    DrawRect(new Rect2(0,0,front,viewport.Y),new Color(GameUi.Warning,.32f));
+                    DrawLine(new(front,0),new(front,viewport.Y),GameUi.Warning,5);
+                }
+            }
+        }
         if (_settings.Numbers)
         foreach (var (kind, amount, born) in _hull)
         {

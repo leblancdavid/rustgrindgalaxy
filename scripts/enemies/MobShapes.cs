@@ -8,6 +8,10 @@ internal enum SensorHousing { Visor, Scanner, Rangefinder, Hunter, Flight, Relic
 // preview uses the envelopes; collision and hurt areas stay on BiomeMob.
 internal static class MobShapes
 {
+    internal static Vector2 Axle(int index) => new(index*8-2,-7);
+    internal static MobJoint Wheel(int index) =>
+        index<0 ? MobJoint.RearWheel : index>0 ? MobJoint.FrontWheel : MobJoint.DriveWheel;
+
     // The optic and the moving plates around it must agree on the opening.
     internal static SensorHousing Housing(MobBody body) => body switch
     {
@@ -207,7 +211,11 @@ internal static class MobShapes
                 break;
             case MobBody.Tread:
                 Part(-2,-7,0,26,9,15,dark);
-                for (int i = -1; i <= 1; i++) Part(i*8-2,-7,8,6,6,2,tip,0,MobShape.Orb);
+                for (int i = -1; i <= 1; i++)
+                {
+                    var axle = Axle(i);
+                    Part(axle.X,axle.Y,8,6,6,2,tip,0,MobShape.Orb);
+                }
                 Part(0,3,0,23,13,15,shell);
                 joint?.Invoke(MobJoint.Shield);
                 Part(13,-1,0,5,19,17,tip,.25f);

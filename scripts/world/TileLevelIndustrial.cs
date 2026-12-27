@@ -1,5 +1,6 @@
 using Godot;
 using System.Collections.Generic;
+using System.Linq;
 
 public partial class TileLevelIndustrial : MissionLevel
 {
@@ -100,19 +101,28 @@ public partial class TileLevelIndustrial : MissionLevel
             if (mission.Route.Segments[index].Traversal is { } line)
             {
                 if (line.Event != RideEvent.None) continue;
+                if (Fork == null && TraversalTile.GrindLines.Contains(line))
+                {
+                    PlaceFork(tile,line,mission,actors,pickup,player.GetParent<World>());
+                    continue;
+                }
                 var prize = pickup.Instantiate<MineralPickup>();
                 prize.Position = tile.Position + line.Prize;
                 actors.AddChild(prize);
                 prize.SetMineral(mission.SecondaryMineral);
                 continue;
             }
-            int drops = index == 0 ? 4 : rng.Randf() < .7f * mission.PickupDensity ? 1 : 0;
-            if (MissionRoute.NeedsCargo(mission.Goal) && index >= 6 && count < mission.MaterialTarget)
+            bool salvage = MissionRoute.NeedsCargo(mission.Goal);
+            int drops = index == 0 ? (salvage ? 1 : 4) : rng.Randf() < .7f * mission.PickupDensity ? 1 : 0;
+            if (salvage && index >= 6 && count < mission.MaterialTarget)
                 drops = Mathf.Max(1, drops);
             if (mission.Modifiers.Contains(MissionModifierType.RichVeins) && index % 4 == 2) drops++;
+            // Leave enough on the final flat stretch for a ground-only run.
+            if (salvage && final) drops = Mathf.Max(drops,mission.MaterialTarget-count);
             for (int j = 0; j < drops; j++)
             {
-                float x = index == 0 ? 240 + j * 240 : 220 + j * 740 + rng.RandiRange(-80,80);
+                float x = index == 0 ? 240 + j * 240 : drops > 2 ? 180 + j*110 :
+                    220 + j * 740 + rng.RandiRange(-80,80);
                 var y = tile.GetGroundYAt(x);
                 if (y == -1) continue;
                 var item = pickup.Instantiate<MineralPickup>();
@@ -121,6 +131,19 @@ public partial class TileLevelIndustrial : MissionLevel
                 item.SetMineral(count++ % 2 == 0 ? mission.PrimaryMineral : mission.SecondaryMineral);
             }
 
+            if (salvage && index > 0 && index%3 == 1)
+            {
+                // A charged jump or upper line is worth two ground pickups.
+                float height = tile.GetGroundYAt(630);
+                if (height != -1)
+                {
+                    var high = pickup.Instantiate<MineralPickup>();
+                    high.Amount = 2;
+                    high.Position = tile.Position+new Vector2(630,height-98);
+                    actors.AddChild(high);
+                    high.SetMineral(mission.SecondaryMineral);
+                }
+            }
             if (tile.Transition || tile.Downhill) continue;
             if (final && mission.HasBoss)
             {
@@ -194,9 +217,93 @@ public partial class TileLevelIndustrial : MissionLevel
                 trap.SetTheme(mission.PaletteKey);
             }
         }
+        PlaceObjectives(mission,actors,player.GetParent<World>());
         foreach (var child in actors.GetChildren())
             if (child is EnemyBase enemy) _encounters.Add(enemy);
         UpdateEncounters(player.Position.X);
+    }
+
+    internal readonly HashSet<Node2D> Marks = new();
+    internal string MarkName { get; private set; } = "";
+
+    // Each full ride has a grind line over a continuous lower route. Commit to
+    // the first cache reached. Neither cache is part of the guaranteed quota.
+    internal MineralPickup? UpperCache, LowerCache;
+    internal LevelTile? Fork { get; private set; }
+
+    private void PlaceFork(LevelTile tile, TraversalTile line, MissionRunData run, Node2D actors, PackedScene pickup, World world)
+    {
+        Fork = tile;
+        var (left,right,y) = line.Platforms[line.Platforms.Length/2];
+        float x = (left+right)*.5f;
+        MineralPickup Cache(string name, MineralType mineral, float height)
+        {
+            var item = pickup.Instantiate<MineralPickup>();
+            item.Name = name;
+            item.Position = tile.Position+new Vector2(x,height-14);
+            item.Mineral = mineral;
+            item.Amount = 2;
+            actors.AddChild(item);
+            // Keep the choice on its own lane even with a magnet equipped.
+            item.RemoveFromGroup("salvage");
+            return item;
+        }
+        UpperCache = Cache("UpperCache",run.SecondaryMineral,y+line.RopeSag);
+        LowerCache = Cache("LowerCache",run.PrimaryMineral,tile.GetGroundYAt(x));
+        void Claim(bool upper)
+        {
+            (upper ? LowerCache : UpperCache).QueueFree();
+            UpperCache = LowerCache = null;
+            if (upper) world.CollectScrap(3);
+            world.HudLayer.Notify(upper ? $"High line   /   +2 {run.SecondaryMineral}   ·   +3 scrap"
+                : $"Lower deck   /   +2 {run.PrimaryMineral}");
+        }
+        UpperCache.Collected = () => Claim(true);
+        LowerCache.Collected = () => Claim(false);
+    }
+
+    private void PlaceObjectives(MissionRunData mission, Node2D actors, World world)
+    {
+        MarkName = mission.Goal switch
+        {
+            MissionGoal.Hunt => "TARGET", MissionGoal.Bounty => "ELITE",
+            MissionGoal.Vault => "KEY", MissionGoal.Siege => "TURRET", _ => ""
+        };
+        if (MarkName.Length == 0) return;
+        // Space objectives across safe decks. None can disappear with a timed event.
+        var tiles = TileGenerator.ActiveTiles.Where((t,i) =>
+            mission.Route.CanPlaceTarget(i) && t.GetGroundYAt(560) != -1).ToArray();
+        int count = MissionRoute.Targets(mission.Goal,mission.DifficultyTier);
+        for (int i=0;i<count;i++)
+        {
+            var tile = tiles[(2*i+1)*tiles.Length/(2*count)];
+            var surface = tile.Position+new Vector2(560,tile.GetGroundYAt(560));
+            Node2D mark;
+            if (mission.Goal == MissionGoal.Vault)
+            {
+                var key = ActorScene("res://scenes/world/MineralPickup.tscn").Instantiate<MineralPickup>();
+                key.Mineral = mission.SecondaryMineral;
+                key.Position = surface+Vector2.Up*15;
+                key.Collected = () => { if (Marks.Remove(key)) world.Credit(1); };
+                mark = key;
+            }
+            else
+            {
+                var unit = ActorScene("res://scenes/enemies/CombatDrone.tscn").Instantiate<CombatDroneEnemy>();
+                unit.ObjectiveDeck = tile;
+                unit.IsTurret = mission.Goal == MissionGoal.Siege;
+                unit.IsBounty = mission.Goal == MissionGoal.Bounty;
+                unit.MaxHealth = Mathf.Max(2,Mathf.RoundToInt(mission.Power*(unit.IsBounty ? .8f : unit.IsTurret ? .5f : .25f)));
+                unit.Position = surface+Vector2.Up*(unit.IsTurret ? 30 : 95);
+                unit.DetectionRange = .55f;
+                mark = unit;
+            }
+            mark.Name = $"Objective{i+1}";
+            mark.AddToGroup("mission_targets");
+            actors.AddChild(mark);
+            if (mark is MineralPickup) mark.RemoveFromGroup("salvage");
+            Marks.Add(mark);
+        }
     }
 
     internal static bool SpawnReinforcement(Node2D actors, MobSpecies species, LevelTile tile, int x, int power)

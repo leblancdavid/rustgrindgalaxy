@@ -16,7 +16,12 @@ func run():
 		assert(fixtures.CheckDeck(current_scene))
 		assert(current_scene.find_child("HillsideProps",true,false) != null)
 		var tiles = current_scene.get_node("LevelRoot/TileLevelIndustrial/TileGenerator").get_children()
-		var start = tiles.filter(func(t): return t.has_method("GetGroundYAt") and t.Downhill)[0]
+		var grades = tiles.filter(func(t): return t.has_method("GetGroundYAt") and t.Downhill)
+		var start = grades[0]
+		# Move one real checkpoint into the middle of the grade for this fixture.
+		var slope = grades[1]
+		var beacon = get_nodes_in_group("route_beacons")[0]
+		beacon.position = slope.position+Vector2(710,slope.GetGroundYAt(710))
 		var approach = tiles.filter(func(t): return t.has_method("GetGroundYAt") and t.position.x == start.position.x-1280)[0]
 		for tile in tiles:
 			if tile.has_method("GetGroundYAt") and tile.NaturalGround:
@@ -53,6 +58,10 @@ func run():
 		var air = 0
 		var shot = false
 		var camera = root.get_camera_3d()
+		var beam = camera.get_parent().get_node("Checkpoint/On/Beam")
+		var beam_frames = 0
+		var record = zone=="Hills" and "--motion" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless"
+		var tick = -1
 		if DisplayServer.get_name() != "headless":
 			check_layer_depth(camera.get_parent())
 		var ridge = camera.get_parent().get_node("NearRidge")
@@ -67,6 +76,15 @@ func run():
 			high = maxf(high,y)
 			offset = y
 			peak = max(peak,rider.velocity.x)
+			var dx = rider.position.x-beacon.position.x
+			if beacon.Activated and dx<155:
+				check_beam(beacon,beam,camera)
+				beam_frames += 1
+				# A still capture advances a tick. Keep clip sampling at 30 Hz.
+				if beam_frames==23 and not record: await capture("uplink-"+zone)
+			if record and dx > -85 and tick<59:
+				tick += 1
+				if tick%2==0: await motion_frame("signal",0,tick)
 			if not rider.is_on_floor():
 				if air < 4: print("Lost contact ",rider.position-start.position," v ",rider.velocity," snap ",rider.floor_snap_length," idx ",current_scene.SegmentIndex)
 				air += 1
@@ -78,6 +96,7 @@ func run():
 				break
 		Input.action_release("ui_right")
 		assert(high-low > 8)
+		assert(beam_frames>22)
 		print(zone," distance ",rider.position.x-start.position.x," peak ",peak," airborne frames ",air," ridge ",low," to ",high)
 		assert(rider.position.x > start.position.x+3840 and peak > 290 and air == 0)
 		root.get_node("GameState").FailActiveMission()

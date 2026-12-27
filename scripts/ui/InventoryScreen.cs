@@ -380,7 +380,7 @@ public partial class InventoryScreen : ColorRect
         Part("Installer",$"Installers   {data.Installers}",30,480);
         Text("Fit a loose part into an empty socket.",239,483,Colors.White,321);
         Part("Scrap","SCRAP",598,86);
-        Text("Craft tools, deploy drills or upgrade ships. Hull and ollie use scrap first, then raw minerals.",598,115,Colors.White,314);
+        Text("Probes cost 3, 6 or 9 scrap after the first. Hull and ollie use scrap first, then raw minerals.",598,115,Colors.White,314);
         Part("Minerals","RAW MINERALS",598,195);
         Text(data.WorkshopUnlocked ? "Foundry   /   1 raw → 1 matching plasma."
             : "After one clear, unlock Augments to refine at the Foundry (1:1).",598,224,Colors.White,314);

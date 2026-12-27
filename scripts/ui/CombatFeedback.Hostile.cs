@@ -41,7 +41,7 @@ public partial class CombatFeedback
         switch (enemy)
         {
             case RaiderEnemy { Strike: >0 } raider:
-                var hand = ((PatrolRig)model).Arm.ToGlobal(new(4,-11,3));
+                var hand = ((PatrolRig)model).Fist.ToGlobal(new(6,-3,4.6f));
                 _lunges.Add((Plane(hand),Vector2.Right*raider.LookDirection,raider.Strike,true));
                 break;
             case BiomeMob { Lunging:true } mob:

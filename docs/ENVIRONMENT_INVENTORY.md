@@ -34,7 +34,7 @@ Run `ShipSmoke.gd` windowed at 16:9 with `--fixed-fps 60` and `-- --mission-smok
 
 ![Bridge previews of a frozen planet, rocky planet, abandoned ship and abandoned station](art/Destinations.jpg)
 
-`OrbitPreview` reuses four renders as you browse: a ringed planet, a cratered planet, the opening's stripped mining ship and the station biome's docking ring. Rocky and derelict planets have a small companion whose position follows the site's seed. The Bridge shows visits and clears for the selected site. In the Hangar, the expedition and drill previews follow their own selections and use the primary and secondary mineral colors respectively.
+`OrbitPreview` reuses four renders as you browse: a ringed planet, a cratered planet, the opening's stripped mining ship and the station biome's docking ring. Rocky and derelict planets have a small companion whose position follows the site's seed. The Bridge shows site totals and plots the four landing areas. A ring marks the selection, filled points mark visits and green marks cleared areas. The guardian signal appears at the center of the sector's first discovery after 20 area clears. The scanner, planet outside the ship, rings, atmosphere and reflected light change color with sector travel. In the Hangar, the expedition and drill previews follow their own selections and use the primary and secondary mineral colors respectively.
 
 `CampaignSmoke.gd` ends with four test sites in memory. It checks preview reuse on the Bridge, independent Hangar selections and that browsing leaves the saved campaign unchanged. To refresh the previews, run it windowed at `--fixed-fps 60` with `-- --mission-smoke --campaign --1080p`, then `python -B -c "from tools.CharacterGallery import destination_gallery; destination_gallery()"`.
 
@@ -46,7 +46,7 @@ Grass, ferns and kelp at the track edge bend in the direction of the passing boa
 
 `RiderModel.cs` follows the controller's body and board transforms. The helmet, antenna, shoulders and elbows move independently. `EnergyBoard.gdshader` runs on a curved mesh whose cross-sections taper toward both ends. The translucent field keeps a brighter rim and moving filaments anchored in local coordinates through flips. The hover rings and cyan light follow the board and nozzle.
 
-`FloatDeck` uses damped springs for travel, pitch and roll. Acceleration slides the deck and turns the nose slightly. Takeoff, vertical speed, gravity and steering change the angle in flight. The floor probe eases the board back to its pivot before touchdown. Grabs, flips, grinds, recovery, death and Reduced Motion reset the springs. The ghost records the finished pose; collision and landing checks use the controller.
+`FloatDeck` uses damped springs for travel, pitch and roll. Acceleration slides the deck and turns the nose slightly. Takeoff, vertical speed, gravity and steering change the angle in flight. The floor probe eases the board back to its pivot before touchdown. Grabs and flips reset the springs and blend out the last offset over 95 ms or until the grip closes. Grinds, recovery, death and Reduced Motion clear the offset immediately. Collision and landing checks use the controller.
 
 The [half-speed movement clips](art/MovementPlayback.webp) show a free jump, two hits on a raider, a Briar Hare pounce and a Pursuit Dart dive. Run `MotionSmoke.gd` windowed at `--fixed-fps 60` with `-- --mission-smoke --1080p --motion`, then `python -B -c "from tools.CharacterGallery import flight_playback; flight_playback()"`.
 
@@ -84,13 +84,15 @@ Ren’s twin ivory stripes repeat on the gauntlets. Look for the winged parcel s
 
 Beetles and crabs have glossy wing cases and shells. Moths and blooms share veined wing and petal surfaces. Fungus caps carry pale spots; bells and rays have pearly bands. Serpents keep their overlapping scales. Each guardian has its own paint, crest and weapon fittings, from the Keeper’s striped press heads to the Crown’s gilded spines.
 
-Assign hull parts and matching hardware in `MobArmor` to the same `MobJoint`. `MobShell` rotates each group around its hinge in the original model coordinates. Walking rigs advance their stride with distance traveled, compensating for the rise and fall of the body. Flying rigs bank into motion. Moths make a quick downstroke and glide. Carrier fans spin inside tilting pods, crab claws open during windup and close on release, and the ends of serpent tails and jellyfish tentacles follow a second hinge. Reduced Motion pauses the carrier fans and idle movement of these joints. `WardenRig` moves guardian equipment with burst and press warnings. Decorative parts have no hitboxes.
+Assign hull parts and matching hardware in `MobArmor` to the same `MobJoint`. `MobShell` rotates each group around its hinge in the original model coordinates. Walking rigs advance their stride with distance traveled, compensating for the rise and fall of the body. Flying rigs bank into motion. Moths make a quick downstroke and glide. Carrier fans spin inside tilting pods, crab claws open during windup and close on release, and the ends of serpent tails and jellyfish tentacles follow a second hinge. Reduced Motion pauses the carrier fans and idle movement of these joints.
+
+The chassis eases into a lunge and settles after the attack. The optic and targeting marks follow the attack timer directly so an interruption clears the warning immediately. `WardenRig` moves guardian equipment with burst and press warnings. Decorative parts have no hitboxes.
 
 ![Corkscrew, Crail with Prism Beam, 50-50 balance corrections, steering jets and a ship flip](art/TrickMotion.jpg)
 
 `TrickModule.Forms.cs` stores the [72 riding techniques](TRICK_SUBMODULES.md#trick-identity-timing-and-power) in save order. `RiderModel.Tricks.cs` reads the same clocks as the socket triggers and landing checks. Compare the [flips](art/FlipLibrary.jpg) for differences in shoulder sweep, wrist timing, tuck and catch. The beam bends and pulses between the nozzle and board. Steering in the air tilts the torso and angles the vanes; the raised side fires a short jet.
 
-Ren leans into acceleration and braces as the floor comes into reach. A harder landing compresses the suspension farther before it rebounds. Helmet and antenna motion trails the shoulders at different rates. During a grind, the arms start a balance correction before the shoulders catch up. A cast adds a small movement to the pose. Solve the grip after the cast and any flinch so the fingers stay on the deck.
+Ren leans into acceleration and braces as the floor comes into reach. A harder landing compresses the suspension farther before it rebounds. The helmet and antenna trail the shoulders at different rates. The dispatch pouch swings from its upper pin and carries the power socket with it. During a grind, the arms start a balance correction before the shoulders catch up. A cast opens the free hand slightly. Solve the grip after the cast and any flinch so the fingertips close on the deck. The ghost records the pack angle and each hand’s finger pose.
 
 For [grabs](art/GrabLibrary.jpg), rotate and lift the deck first. Solve the elbows and telescoping forearms after the cast and any flinch, using the grip coordinates on the curved board. A one-handed grab leaves the other hand free to cast. With both hands occupied, a directed shot can leave the visor or pack. Race ghosts record the final elbow rotations, reach and board transform together.
 
@@ -125,7 +127,7 @@ Run `RidingSmoke.gd`, `MissionSmoke.gd`, `RecoverySmoke.gd`, `PassageSmoke.gd` a
 
 For a test-only comparison, run `godot --windowed --fixed-fps 60 --script res://tools/MobGallery.gd -- --mission-smoke --1080p`. The fixture pauses a mission and places one shell of each body type at equal scale for `user://smoke-mob-gallery.png`. Use `MobSmoke.gd` for real pack sizes and attack checks. For guardians use `SectorSmoke.gd` with `-- --mission-smoke --campaign --1080p`.
 
-The gallery also saves three poses at 80 units per second with a fixed target and six rows of paint samples. It checks that fan, claw and tail joints pivot in place and hold their idle poses under Reduced Motion. Run `python -B -c "from tools.CharacterGallery import mob_gallery, guardian_gallery; mob_gallery(); guardian_gallery()"` after the windowed captures to rebuild the comparison sheets.
+The gallery also saves three poses at 80 units per second with a fixed target and six rows of paint samples. It checks that wheels, fans, claws and tail joints pivot in place and hold their idle poses under Reduced Motion. Run `python -B -c "from tools.CharacterGallery import mob_gallery, guardian_gallery; mob_gallery(); guardian_gallery()"` after the windowed captures to rebuild the comparison sheets.
 
 ### Robot paint templates
 
@@ -429,13 +431,27 @@ The extraction gate, active checkpoints, live traps, pads and light strips on pr
 
 ![Raider, scout, trap states, pickups, checkpoint and extraction signals](art/RouteSignals.jpg)
 
-`RouteSignal.cs` reads the mission state through `MissionView3D`. A suppressed trap retracts its three red electrodes and shows a blue bar. Passing a checkpoint raises twin blue beams and reveals a check mark. When `World.CanExtract()` becomes true, the gate shutters disappear and the amber cross changes to three green arrows. A single green light spills onto the surrounding deck. These meshes have no collision.
+Crossing a checkpoint lights the check mark immediately. The reflectors swing out and a cyan beam shoots straight up beyond the frame. `BeaconBeam.gdshader` accelerates the leading edge and then carries chevrons up a narrower column. Its base stays on the lens and its long axis follows the camera’s up vector on [all nine planetary descents](art/BeaconViews.jpg). Reduced Motion shows the full beam with stationary chevrons. Reduced Flash dims the column and removes the bright leading edge.
 
-`EnemyBase.Motion.cs` seeds movement from the mission and spawn position. Each patrol can advance, check its speed, withdraw or rush. Walkers accelerate toward a chosen pace and probe the floor ahead. Jumpers choose a landing before windup. Flyers ease into different heights and firing distances. A diving attack keeps its original aim. Guardians change sides between volleys and the Keeper holds still during a marked press. The ride camera skips joint updates for sleeping patrols beyond the edge of the view and its shadow margin.
+`RouteSignal.cs` reads the mission state through `MissionView3D`. Suppressing a trap turns off the red tips and lights the blue safety bar while the insulating sleeves retract. When `World.CanExtract()` becomes true, the amber cross switches to three green arrows and three pairs of bolts slide into their guides, top pair first. The mechanisms settle within 0.3 seconds. Reduced Motion sets the hardware directly to its final position. The meshes have no collision.
 
-`GroundStride` measures actual travel. A blocked patrol settles into its stance even if the controller retains knockback velocity. Airborne legs tuck on ascent and reach down on descent. Landing speed drives the compression. `PatrolRig` plants one raider boot while the other swings forward. Raiders alternate a straight punch and an uppercut. The fist and swipe stay on the striking side if Ren crosses behind the raider during a swing. Scout propellers counter-rotate and speed up on climbs. Reduced Motion holds the raider's walking cycle, propellers and pickup rotation still while preserving the melee strike. Scrap has brass gear teeth and a square hub; mineral drops retain their faceted shape and mineral color.
+`EnemyBase.Motion.cs` seeds movement from the mission and spawn position. Each patrol can advance, check its speed, withdraw or rush. Walkers accelerate toward a chosen pace and probe the floor ahead. Jumpers choose a landing before windup. Flyers ease into different heights and firing distances. A diving attack keeps its original aim. Guardians hold still during a marked strike. `CombatFeedback` projects the same rectangles that `CombatDroneEnemy` tests at release. A phase change during the warning preserves the marked area. The ride camera skips joint updates for sleeping patrols beyond the edge of the view and its shadow margin.
 
-The top row uses a test camera and stationary actors above the route. The remaining rows show the mission checkpoint and gate. Run `RespawnSmoke.gd` windowed at 16:9, then `python -B -c "from tools.CharacterGallery import signal_gallery; signal_gallery()"` to refresh the comparison.
+`GroundStride` measures actual travel. A blocked patrol settles into its stance and tread wheels stop even if the controller retains knockback velocity. Airborne legs tuck on ascent and reach down on descent. Landing speed drives the compression. Scout rotors counter-rotate on telescoping spindles and speed up on climbs. Reduced Motion holds the walking cycle, wheels, propellers and pickup rotation still while preserving the melee strike.
+
+`PatrolRig` groups each raider’s armor by joint. The brow, hinge and grille turn with the head. The planted sole stays flat while the returning boot rolls at the ankle. The wrist turns through straight punches and uppercuts. The swipe follows the knuckles on the striking side even if Ren crosses behind the raider.
+
+The top row uses a test camera and stationary actors above the route. Scrap has brass gear teeth and a square hub; mineral drops retain their faceted shape and mineral color. The remaining rows show the mission checkpoint and gate.
+
+For the [half-speed playback](art/SignalPlayback.webp), `DownhillSmoke.gd` moves one checkpoint onto the grade for the test. Run it and `RespawnSmoke.gd` sequentially in a window with `--fixed-fps 60` and `-- --mission-smoke --1080p --motion`, then run `python -B -c "from tools.CharacterGallery import signal_gallery, signal_playback; signal_gallery(); signal_playback()"`.
+
+### Route events
+
+The [Lockdown dome](art/RouteEvents.jpg) spans 540 px between two deck emitters. `RideEvents` builds a 48-segment collision arc from the same 270 px radius and 240 px height as the 3D shell. The camera frames both emitters throughout the fight. `Lockdown.gdshader` draws a bright rim, a band at deck level and a hexagonal grid on the near face. Reduced Motion holds the sweep still. Reduced Flash dims the field and suppresses the two local lights.
+
+Parkour uses three rings above shallow dips. `MissionView3D.Events` places each ring at the point used to check the rider’s path between frames. Passing through it removes the marker. The other [bonus events](GAMEPLAY_REVIEW.md#route-events) use the standard rails, pads, pickups and enemy models. A cyan post marks the end of each course.
+
+For the gallery, run `EventSmoke.gd` in a window with `--fixed-fps 60` and `-- --mission-smoke --campaign --1080p`, then run `python -B -c "from tools.CharacterGallery import event_gallery; event_gallery()"`.
 
 ## Ground faces and catwalks
 
@@ -493,7 +509,7 @@ The reinforced case, canvas field pack and pressure tank all carry a gold diamon
 
 `LootProp` owns breakage, collection and rewards. The tile seed and site position select each design without advancing the loot generator. `SalvageModel` follows the existing fragment positions, spin and fade for six crate slats, eight scrap pieces or five ore chips. Reduced Motion hides the debris. The glowing drops remain collectible. The comparison uses a test camera above the track; the drops vary with each run.
 
-The pad tops provide a second cue alongside the glowing arrows. Boost pads have dark treads, launch pads have brass pistons and grind boosts have silver rails between green strips.
+The pad tops provide a second cue alongside the glowing arrows. Boost pads have dark treads, launch pads have brass pistons and grind boosts have silver rails between green strips. Run `RespawnSmoke.gd` in a window, then `python -B -c "from tools.CharacterGallery import salvage_gallery; salvage_gallery()"` to refresh the comparison.
 
 ### Grind surfaces
 

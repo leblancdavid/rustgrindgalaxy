@@ -24,7 +24,7 @@ public partial class ExtractionZone : Area2D
 
     private void OnBodyEntered(Node2D body)
     {
-        if (body is not PlayerController player)
+        if (body is not PlayerController player || player.GlobalPosition.Y > GlobalPosition.Y+18)
         {
             return;
         }

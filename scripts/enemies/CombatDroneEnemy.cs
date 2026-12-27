@@ -15,6 +15,9 @@ public partial class CombatDroneEnemy : EnemyBase
     private float _time;
     private float _burstTimer = 0.65f;
     public bool IsGuardian { get; private set; }
+    internal LevelTile? ObjectiveDeck { get; set; }
+    public bool IsTurret { get; internal set; }
+    public bool IsBounty { get; internal set; }
     public bool IsWarden { get; private set; }
     private Vector2 _anchor;
     private const float BurstLead = .55f;
@@ -27,8 +30,8 @@ public partial class CombatDroneEnemy : EnemyBase
     public bool Enraged => IsWarden && CurrentHealth * 2 <= MaxHealth;
     public bool Engaged => IsGuardian && Player != null && Mathf.Abs(Player.Position.X - _anchor.X) <= 600;
     public bool PressWarning => _pressTime > 0;
-    public Vector2 PressPoint { get; private set; }
-    public float PressRadius => Enraged ? 74 : 57;
+    public string PressAdvice { get; private set; } = "";
+    internal Rect2[] StrikeZones { get; private set; } = [];
     public float PressProgress => 1 - _pressTime / .95f;
     private float _pressTime;
     private bool _introduced, _phaseTwo;
@@ -49,6 +52,11 @@ public partial class CombatDroneEnemy : EnemyBase
     // Hold the arena and keep the telegraph running through chip damage.
     protected override void UpdateState(float delta)
     {
+        if (IsTurret || IsBounty)
+        {
+            UpdateMarkedUnit(delta);
+            return;
+        }
         if (!IsGuardian) { base.UpdateState(delta); return; }
         if (CurrentState == EnemyState.Stagger) SetState(EnemyState.Patrol);
         if (DistractionRemaining > 0) return;
@@ -68,10 +76,12 @@ public partial class CombatDroneEnemy : EnemyBase
             _pressTime -= delta * AttackRate;
             if (_pressTime <= 0)
             {
-                ReleaseArea(PressPoint,PressRadius);
-                if (Mathf.Abs(Player.GlobalPosition.X - PressPoint.X) <= PressRadius &&
-                    Mathf.Abs(Player.GlobalPosition.Y - PressPoint.Y) < 42)
-                    Player.ReceiveImpact(1,this,false,true,false,Vector2.Down);
+                foreach (var zone in StrikeZones)
+                {
+                    ReleaseArea(new(zone.GetCenter().X,zone.End.Y),zone.Size.X/2);
+                    if (zone.HasPoint(Player.GlobalPosition))
+                        Player.ReceiveImpact(1,this,false,true,false,Vector2.Down);
+                }
                 GetNode<GameState>("/root/GameState").Sounds.Play(GameAudio.Cue.Break);
                 _burstTimer = Enraged ? .95f : 1.35f;
             }
@@ -96,14 +106,14 @@ public partial class CombatDroneEnemy : EnemyBase
         if (_burstTimer > 0 || Position.DistanceTo(Player.Position) > 330) return;
         int spread = IsWarden ? (enraged ? 2 : 1) : 0;
         _volley++;
-        if (IsWarden && Sector == 0 && _volley % 2 == 0 && Player.GetParent() is World arena)
+        if (IsWarden && (Sector == 3 ? _volley%4 == 3 : _volley%2 == 0) && Player.GetParent() is World arena)
         {
             var tile = arena.ActiveLevel.TileGenerator.ActiveTiles[arena.SegmentIndex];
             float x = Player.Position.X;
             float y = tile.GetGroundYAt(x - tile.Position.X);
             if (y != -1)
             {
-                PressPoint = new(x,tile.Position.Y+y);
+                MarkStrike(new(x,tile.Position.Y+y));
                 _pressTime = .95f;
                 Velocity = Vector2.Zero;
                 GetNode<GameState>("/root/GameState").Sounds.Play(GameAudio.Cue.Alarm);
@@ -127,6 +137,66 @@ public partial class CombatDroneEnemy : EnemyBase
         }
         else for (int i = -spread; i <= spread; i++) FireBullet(i * .33f);
         _burstTimer = enraged ? 1.4f : BurstCooldown;
+    }
+
+    private void MarkStrike(Vector2 floor)
+    {
+        // Freeze the pattern when the warning starts. Even if the phase changes
+        // during the windup, the HUD and hit test use the same world rectangles.
+        int pattern = IsCrown ? (_volley/2-1)%Campaign.Last : Sector;
+        Rect2 Band(float offset, float halfWidth, float height, float bottom = 0) =>
+            new(floor.X+offset-halfWidth,floor.Y-bottom-height,halfWidth*2,height+2);
+        switch (pattern)
+        {
+            case 1:
+                PressAdvice = "STAY LOW";
+                StrikeZones = [Band(0,190,175,Enraged ? 46 : 62)];
+                break;
+            case 2:
+                PressAdvice = "HOLD CENTER";
+                float reach = Enraged ? 96 : 78;
+                StrikeZones = [Band(-133,reach,98),Band(133,reach,98)];
+                break;
+            case 3:
+                PressAdvice = "LEAVE THE BEAM";
+                StrikeZones = [Band(0,Enraged ? 78 : 60,256)];
+                break;
+            case 4:
+                // The safe channel is toward the middle of the arena.
+                float side = floor.X < _anchor.X ? 1 : -1;
+                PressAdvice = side > 0 ? "MOVE RIGHT" : "MOVE LEFT";
+                StrikeZones = [Band(-36*side,92,216),Band(199*side,55,216)];
+                break;
+            default:
+                PressAdvice = "JUMP OR MOVE";
+                StrikeZones = [Band(0,Enraged ? 74 : 57,42)];
+                break;
+        }
+    }
+
+    private void UpdateMarkedUnit(float dt)
+    {
+        if (Player == null || Player.IsDead) return;
+        var offset = Player.Position-Position;
+        if (offset.Length() > 440) { SetState(EnemyState.Patrol); return; }
+        SetState(EnemyState.Attack);
+        if (IsBounty)
+        {
+            // Keep the pursuit on the marked deck. Beyond its end a one-way
+            // passage can leave the elite stranded inside a cliff or over a pit.
+            float x = Mathf.Clamp(Player.Position.X+185,_anchor.X,_anchor.X+600);
+            var tile = ObjectiveDeck!;
+            float y = tile.GetGroundYAt(x-tile.Position.X);
+            if (y == -1) y = tile.LeftGroundY;
+            Position = Position.MoveToward(new(x,tile.Position.Y+y-86),dt*175);
+        }
+        else Position = _anchor;
+        FaceDirection(offset.X);
+        if ((_burstTimer -= dt*AttackRate) <= 0)
+        {
+            FireBullet();
+            _burstTimer = IsBounty ? 1.7f : 1.15f;
+        }
     }
     internal override bool Telegraphing => BurstWarning;
     internal override void Interrupt(float seconds)
@@ -215,6 +285,13 @@ public partial class CombatDroneEnemy : EnemyBase
         float speed = CurrentState==EnemyState.Chase ? 2.3f*ChaseSpeed : ChaseSpeed*Pace;
         if (BurstWarning) speed *= .4f;
         var goal = new Vector2(rider.X-side*radius,Mathf.Clamp(rider.Y-lift,_anchor.Y-80,_anchor.Y+80));
+        // A slow rider can kite a hunt target to a one-way drop. Keep the
+        // strafing run on its home tile so the return trip stays reachable.
+        if (ObjectiveDeck is { } deck)
+        {
+            goal.X = Mathf.Clamp(goal.X,_anchor.X-400,_anchor.X+400);
+            goal.Y = deck.Position.Y + deck.GetGroundYAt(goal.X-deck.Position.X) - lift;
+        }
         FlyToward(goal,speed,6,dt,30);
         FaceDirection(side);
     }

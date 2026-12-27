@@ -2,6 +2,8 @@ using Godot;
 
 public partial class PlayerController : CharacterBody2D
 {
+	internal event System.Action<float>? RailTravelled;
+
 	private bool CanStartGrinding(bool wasOnFloor)
 	{
 		if (wasOnFloor)
@@ -226,7 +228,9 @@ public partial class PlayerController : CharacterBody2D
 			var maxRailSpeed = RailSpeedLimit + MaxRailSpeed * Buff("afterburner");
 			if (HasGrindBoost) maxRailSpeed *= _boostMultiplier;
 			_railSpeed = Mathf.Clamp(_railSpeed, -maxRailSpeed, maxRailSpeed);
+			float from = _railProgress;
 			_railProgress += (_railSpeed * deltaSeconds) / Mathf.Max(rail.Length, 0.001f);
+			RailTravelled?.Invoke(Mathf.Abs(Mathf.Clamp(_railProgress, 0, 1) - from) * rail.Length);
 
 			if (_railProgress <= 0.0f || _railProgress >= 1.0f)
 			{
@@ -244,6 +248,7 @@ public partial class PlayerController : CharacterBody2D
 						// The frame's movement is already integrated. Carry only the distance past the joint.
 						float speed = _railSpeed;
 						EnterRail(nextRail, transitionDir, nextProgress + overshoot / nextRail.Length);
+						RailTravelled?.Invoke(Mathf.Abs(_railProgress - nextProgress) * nextRail.Length);
 						_railSpeed = speed;
 						Velocity = velocity = nextRail.Tangent * speed;
 						return;

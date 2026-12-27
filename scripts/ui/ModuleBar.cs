@@ -71,7 +71,7 @@ public partial class ModuleBar : Control
         if (_loadout == null || i >= 7) return "";
         if (EquipmentArt.Slot(_loadout,i) is not { } item) return i == 6 ? "Ultimate offline" : "Empty trick slot";
         var settings = GetNode<GameState>("/root/GameState").Settings;
-        string repeat = i == _repeatSlot ? $"\n{RepeatLabel} power. Switch tricks or wait to restore full power." : "";
+        string repeat = Repeating(item) ? $"\n{RepeatLabel} power. Switch modules or wait to restore full power." : "";
         string special = i == 6 ? "\nLand tricks, hit enemies or grind to charge." : "";
         string sockets = item.Trick == null ? GearItem.Describe(item) : EquipmentArt.SocketSummary(item);
         foreach (var slot in System.Enum.GetValues<TrickTrigger>())
@@ -79,6 +79,9 @@ public partial class ModuleBar : Control
                 sockets += $"\n{EquipmentArt.Trigger(slot)} +{bonus.Percent}%   /   {bonus.Sources}";
         return $"{EquipmentArt.Keys[i]}   /   {EquipmentArt.Name(item)}   ·   {item.ModuleType}\n{EquipmentArt.Grade(item.Rarity)}{repeat}{special}\n{sockets}\n[{settings.NameOf(10)}] Inventory";
     }
+
+    private bool Repeating(ModuleInstance item) => _repeatSlot >= 0 && item?.Trick != null &&
+        EquipmentArt.Slot(_loadout,_repeatSlot)?.InstanceId == item.InstanceId;
 
     private void Hull()
     {
@@ -147,7 +150,7 @@ public partial class ModuleBar : Control
                 label = active ? $"Live {_charge:0%}" : lit ? "READY" : $"Ult {_charge:0%}";
                 ink = active ? GameUi.Cyan : Gold;
             }
-            if (i == _repeatSlot && item?.Trick != null) { label = RepeatLabel; ink = Gold; }
+            if (Repeating(item)) { label = RepeatLabel; ink = Gold; }
             DrawString(GameUi.Body,new(x+1,70),label,HorizontalAlignment.Center,74,label.Length>10 ? 12 : 14,ink);
             if (item == null || i != 6 && (i != 0 || _jump == 0)) continue;
             GameUi.Slab(this,new(x+2,73,70,4),Ink,2);

@@ -125,6 +125,9 @@ public partial class GameState
                 Data.WorkshopUnlocked = true;
                 Data.Installers += 2;
                 Data.Extractors++;
+                if (Data.CampaignVersion > 0)
+                    Data.Loose.Add(new(Guid.NewGuid().ToString("N"),ModuleRarity.Common,
+                        "rocket_kick",[new PassiveRoll("forward_burst",5)]));
                 break;
             case Work.Unlock: return "Complete one mission to unlock.";
             case Work.BuyExtractor or Work.BuyInstaller: return CraftTool(action);

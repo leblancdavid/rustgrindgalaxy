@@ -4,7 +4,8 @@ using System;
 public partial class GameAudio
 {
     private const int Rate = 22050;
-    private AudioStreamPlayer _score, _drums, _wind, _motor;
+    private AudioStreamPlayer _score, _drums, _lead, _wind, _motor;
+    private float _phrase;
     private int _sector = -1;
     private readonly int[] _roots = { 38, 41, 36, 40, 35, 39 };
 
@@ -36,6 +37,7 @@ public partial class GameAudio
         {
             _score = Stem("Orbit","Music");
             _drums = Stem("Pulse","Music");
+            _lead = Stem("Rail","Music");
             _wind = Stem("Air","Ambience");
             _motor = Stem("Board","SFX");
             var rng = new Random(57);
@@ -70,16 +72,31 @@ public partial class GameAudio
                 double kick = n%8 is 0 or 3 or 5 ? .78*Math.Sin(Math.Tau*(48*t+2*(1-Math.Exp(-35*t))))*Math.Exp(-19*t) : 0;
                 return kick + noise*(n%4 == 2 ? .65*Math.Exp(-29*t) : .21*Math.Exp(-95*t));
             });
+            // Answer the original melody on the empty eighths. The lead runs
+            // silently between combos so the next entrance stays on the beat.
+            _lead.Stream = Loop(step*128,i =>
+            {
+                int n = i/step;
+                if (n%8 is not (2 or 3 or 5 or 6)) return 0;
+                double t = (i%step)/(double)Rate;
+                double env = Math.Min(1,t*94)*Math.Exp(-9*t)*Math.Min(1,(step-i%step)/180d);
+                int note = _roots[sector]+chords[n/8]+melody[(15-n%16+sector)%16]+12;
+                return env*(.38*Tone(note,t)+.08*Tone(note+12,t));
+            });
         }
-        foreach (var voice in new[] { _score,_drums,_motor,_wind })
+        foreach (var voice in new[] { _score,_drums,_lead,_motor,_wind })
             if (!voice.Playing) voice.Play();
+        _phrase = 0;
+        _lead.VolumeDb = -60;
         _score.VolumeDb = ship ? -22 : -16;
         _drums.VolumeDb = ship ? -60 : -19;
         _motor.VolumeDb = -60;
         _wind.VolumeDb = ship ? -32 : -22;
     }
 
-    internal void RideSound(PlayerController rider, bool boss, Biome zone, float dt)
+    internal void Landed(int tricks, bool perfect) => _phrase = Mathf.Max(_phrase,1+tricks+(perfect ? 2 : 0));
+
+    internal void RideSound(PlayerController rider, bool boss, bool danger, Biome zone, float dt)
     {
         if (!_playback || _score == null) return;
         float speed = Mathf.Clamp(Mathf.Abs(rider.Velocity.X)/360,0,1);
@@ -87,17 +104,22 @@ public partial class GameAudio
         _motor.PitchScale = Mathf.Lerp(_motor.PitchScale,.7f+speed+rider.JumpCharge*.4f,k);
         _motor.VolumeDb = Mathf.Lerp(_motor.VolumeDb,rider.IsDead ? -60 : -44+speed*20+(rider.IsGrinding ? 5 : 0),k);
         _wind.PitchScale = Mathf.Lerp(_wind.PitchScale,.65f+.065f*(int)zone+.25f*speed,k);
-        _drums.VolumeDb = Mathf.Lerp(_drums.VolumeDb,boss ? -11 : -19,k);
-        _score.PitchScale = _drums.PitchScale = boss ? 1.125f : 1;
+        _phrase = rider.IsDead ? 0 : Mathf.Max(0,_phrase-dt);
+        if (rider.IsGrinding && speed > .25f) _phrase = Mathf.Max(_phrase,1);
+        _lead.VolumeDb = Mathf.Lerp(_lead.VolumeDb,_phrase > 0 ? -18 : boss ? -26 : -60,k);
+        _drums.VolumeDb = Mathf.Lerp(_drums.VolumeDb,boss ? -11 : danger ? -14 : -23+speed*4,k);
+        _lead.PitchScale = _score.PitchScale = _drums.PitchScale =
+            Mathf.Lerp(_score.PitchScale,boss ? 1.125f : danger ? 1.06f : 1,k);
     }
 
     internal void StopScore()
     {
         if (_score == null) return;
         _score.Stop();
+        _lead.Stop();
         _drums.Stop();
         _motor.Stop();
         _wind.Stop();
-        _score.PitchScale = _drums.PitchScale = 1;
+        _lead.PitchScale = _score.PitchScale = _drums.PitchScale = 1;
     }
 }

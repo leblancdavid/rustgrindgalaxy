@@ -6,7 +6,7 @@ using File = System.IO.File;
 
 public partial class GameState
 {
-    private sealed record Launch(GameData Campaign, string Site, MissionGoal Goal, long Seed);
+    private sealed record Launch(GameData Campaign, string Site, MissionGoal Goal, long Seed, int Area = -1);
     private static string CapturePath(bool smoke) =>
         ProjectSettings.GlobalizePath(smoke ? "user://smoke-launch.json" : "user://last-launch.json");
 
@@ -14,7 +14,7 @@ public partial class GameState
     {
         if (Data.CampaignVersion != 1) return;
         var path = CapturePath(Smoke);
-        var launch = new Launch(Data, run.DiscoveryId, run.Goal, run.RunSeed);
+        var launch = new Launch(Data, run.DiscoveryId, run.Goal, run.RunSeed, run.AreaIndex);
         File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(launch));
         File.Move(path + ".tmp", path, true);
     }
@@ -47,11 +47,13 @@ public partial class GameState
             var destination = data.Discoveries.Single(d => d.Id == launch.Site);
             if (data.CampaignVersion != 1 || !Enum.IsDefined(launch.Goal) || destination.DifficultyTier is < 1 or > 5)
                 return false;
+            if (launch.Area < -1 || launch.Area >= Campaign.VisibleAreas(data,destination) ||
+                launch.Area >= 0 && destination.Areas[launch.Area].Goal != launch.Goal) return false;
             Data = data;
             EnsureRecoveredMineralKeys();
             LastMissionResult = null;
             GearFound = 0;
-            ActiveMission = BuildRun(destination, launch.Goal, seed ?? launch.Seed);
+            ActiveMission = BuildRun(destination, launch.Goal, launch.Area, seed ?? launch.Seed);
             GD.Print($"Replay: {destination.DisplayName} / {launch.Goal} / seed {ActiveMission.RunSeed}");
             return true;
         }

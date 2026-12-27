@@ -30,6 +30,11 @@ func jump(side,reduced):
 	Input.action_release("ride_jump")
 	var board = view.get_node("EnergyBoard")
 	var anchor = player.get_node("VisualContainer/BoardSprite")
+	var pack = view.get_node("Rider/Torso/Pack")
+	var pin = Vector3(-10,4,0)
+	var fingers = view.get_node("Rider/Torso/RearArm/Elbow/Glove/Fingers")
+	var swing = 0.
+	var curl = 0.
 	var high = 0.
 	var low = 0.
 	var gap = 0.
@@ -41,6 +46,9 @@ func jump(side,reduced):
 		var pivot = anchor.global_position
 		var drift = board.position-Vector3(pivot.x,-pivot.y+6,5)
 		assert(drift.is_finite() and drift.length()<6)
+		assert((pack.transform*pin).is_equal_approx(pin))
+		swing = maxf(swing,absf(pack.rotation.z))
+		curl = maxf(curl,absf(fingers.rotation.x))
 		if reduced:
 			assert(drift.length()<.001 and absf(board.basis.y.z)<.001)
 		if player.is_on_floor(): continue
@@ -53,6 +61,9 @@ func jump(side,reduced):
 	assert(player.is_on_floor() and not player.IsRecovering)
 	if not reduced:
 		assert(high>.18 and low<-.07 and gap>2 and roll>.055 and slide>1)
+		assert(swing>.06 and swing<=.261 and curl>.22)
+	else:
+		assert(swing==0 and curl==0)
 	await frames(22)
 	assert(absf(board.basis.x.y)<.04 and absf(board.basis.y.z)<.02)
 
@@ -99,6 +110,7 @@ func melee():
 	var area = guard.get_node("MeleeHitbox")
 	var model = view.get_child(index)
 	var fist = model.get_node("Gauntlet")
+	var knuckles = fist.get_node("Fist")
 	var swings = []
 	for side in [-1,1]:
 		for tick in 110:
@@ -109,13 +121,23 @@ func melee():
 		player.position.x = guard.position.x-22*side
 		await frames(7)
 		assert(area.monitoring and model.basis.x.x*side>0)
+		assert(knuckles.to_global(Vector3(6,-3,4.6)).x*side>model.global_position.x*side)
+		assert(absf(knuckles.rotation.z)>.08)
 		swings.append(fist.rotation.z)
 		await frames(14)
 		assert(not area.monitoring and model.basis.x.x*side<0)
 	assert(absf(swings[0]-swings[1])>.3)
-	guard.queue_free()
+	# The hinged boots detach with the other painted panels on destruction.
+	var boot = model.get_node("LeftLeg/Boot").mesh
+	index = view.get_child_count()
+	guard.TakeDamage(guard.CurrentHealth,player)
+	var detached = 0
+	for node in view.get_children().slice(index):
+		for part in node.get_children():
+			if part is MeshInstance3D and part.mesh==boot: detached += 1
+	assert(detached==2)
 	player.position = origin
-	await frames(5)
+	await frames(40)
 
 func clear_shooter(unit):
 	for bullet in get_nodes_in_group("hostile_bullets"):
@@ -257,10 +279,18 @@ func patrol():
 	for x in [135,200,135]:
 		var scout = preload("res://scenes/enemies/Drone.tscn").instantiate()
 		scout.position = origin+Vector2(x,-78)
+		var index = view.get_child_count()
 		actors.add_child(scout)
+		var rig = view.get_child(index)
 		var path = PackedVector2Array()
 		for tick in 135:
 			await physics_frame
+			for joint in ["PortRotor","StarboardRotor"]:
+				var rotor = rig.get_node(joint)
+				var spindle = rotor.get_node("Spindle")
+				var shaft_bottom = rotor.transform*spindle.transform*(Vector3.DOWN*.5)
+				assert(shaft_bottom.y<=8.01 and rotor.position.y>10.5)
+				assert(is_equal_approx(absf(shaft_bottom.x),15.) and is_zero_approx(shaft_bottom.z))
 			if tick==3: assert(absf(scout.velocity.x)<scout.ChaseSpeed)
 			if tick%12==0: path.append(scout.position)
 		paths.append(path)

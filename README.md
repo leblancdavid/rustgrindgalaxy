@@ -14,7 +14,7 @@
 
 [Watch a landing, cooling armor, Flamethrower and grind sparks](docs/art/LightingPlayback.webp) · [Lighting and shadow comparisons](docs/art/LightAndShadow.jpg) · [Scorched armor as it cools](docs/art/BattleWear.jpg) · [Wet deck reflections](docs/art/CombatLighting.jpg)
 
-[Board travel, knockdown, pounce and dive](docs/art/MovementPlayback.webp) · [Shield blocks, reflection and partial hits](docs/art/DefensePlayback.webp) · [Burst warnings](docs/art/BurstPlayback.webp)
+[Board travel, knockdown, pounce and dive](docs/art/MovementPlayback.webp) · [Shield blocks, reflection and partial hits](docs/art/DefensePlayback.webp) · [Burst warnings](docs/art/BurstPlayback.webp) · [Checkpoint beam, shock trap and extraction gate](docs/art/SignalPlayback.webp)
 
 ## Run the game
 
@@ -25,7 +25,9 @@ dotnet build
 godot --path .
 ```
 
-Alternatively, open `project.godot` in the .NET editor and press **F5**. The project starts at `scenes/ui/GameMenu.tscn`. Choose **New game**, pick a slot, ride to the **Bridge**, press **E** and send a **Basic Probe**. Select the discovery and launch the opening extraction.
+Alternatively, open `project.godot` in the .NET editor and press **F5**. The project starts at `scenes/ui/GameMenu.tscn`. Choose **New game**, pick a slot, ride to the **Bridge** and press **E**. Launch your free first probe. Basic gives the easiest start.
+
+Choose one of the four **Unknown** areas and [land to discover its mission](docs/art/MissionDiscovery.jpg). Your first landing teaches Extraction. Other landings can uncover a chase, a trick challenge, a vault or another [objective](docs/GAMEPLAY_REVIEW.md#mission-discovery). The Bridge remembers each one, even after a failed ride. Revisits are free. Further probes cost **3 / 6 / 9 scrap** for Basic, Survey and Deep. Clear 20 different areas in a sector to locate its guardian signal.
 
 Play as Ren, a rail courier whose seal let raiders board the mining fleet. Follow a signal from Ren’s missing sister Iva through six sectors. **Bridge → Log** keeps the transmissions you’ve uncovered.
 
@@ -38,6 +40,16 @@ Open **Inventory → Race** aboard ship to take turns racing a friend’s ghost.
 Run `pwsh -File tools/RunTests.ps1` with PowerShell 7 for the build, rider logic tests, sequential Godot checks and seeded balance simulation. Use `-Godot "path/to/godot"` to select a Godot 4.6 .NET executable. See [verification](docs/GAMEPLAY_REVIEW.md#verification-and-remaining-playtests) for individual runs.
 
 For a debug mission with an F3 overlay, run `godot --path . -- --ride-debug`. See [ride diagnostics](docs/GAMEPLAY_REVIEW.md#ride-diagnostics) for optional local logging, seed replay and performance benchmarks.
+
+## Package for Windows x64
+
+On Windows, install the matching **Godot 4.6.3 .NET** export templates and use PowerShell 7. Choose a new output directory outside the project:
+
+```powershell
+.\tools\ExportWindows.ps1 -Godot 'C:\Godot\Godot_v4.6.3-stable_mono_win64_console.exe' -Destination '..\RustGrindGalaxy-Windows'
+```
+
+Use `-Templates 'C:\path\to\4.6.3.stable.mono'` for a custom template directory containing `version.txt` and the Windows x64 executables. The script imports a temporary copy, exports a release and [tests the packaged campaign](docs/GAMEPLAY_REVIEW.md#windows-release-check). Distribute the whole verified directory together, including the `.pck`, .NET data directory and license notices. Start `RustGrindGalaxy.exe` to play.
 
 ## Current documentation
 

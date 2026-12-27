@@ -40,13 +40,19 @@ func run():
 			await capture("ghost-lead")
 			assert(ghost.get_node("Marker").text == "P1")
 			var flipped = false
+			var pack = ghost.get_node("Rider/Torso/Pack")
+			var fingers = ghost.get_node("Rider/Torso/RearArm/Elbow/Glove/Fingers")
+			var rest = Vector2(pack.rotation.z,fingers.rotation.x)
+			var travel = Vector2.ZERO
 			for i in 84:
 				await physics_frame
+				travel = travel.max((Vector2(pack.rotation.z,fingers.rotation.x)-rest).abs())
 				if not flipped and abs(deck.basis.x.y) > .65:
 					flipped = true
 					assert(ghost.rotation == Vector3.ZERO)
 					await capture("ghost-flip")
 			assert(flipped)
+			assert(travel.x>.04 and travel.y>.04)
 		Input.action_press("ui_right")
 		if turn == 1:
 			await frames(19)

@@ -144,7 +144,8 @@ public partial class TrickWorkshop : ScrollContainer
             _slot = Enum.GetValues<TrickTrigger>().FirstOrDefault(s => !Gear.Trick.Slots.ContainsKey(s));
             Refresh(Gear.Trick.Slots.Count == 3 ? "All sockets filled. Extract a part to make room." : "Preview   /   Install to confirm.");
         }
-        _tabs[_slot].GrabFocus();
+        if (!Data.WorkshopUnlocked && Data.CompletedMissionCount > 0) _buttons[Work.Unlock].GrabFocus();
+        else _tabs[_slot].GrabFocus();
     }
 
     private void Page(bool tools)
@@ -195,6 +196,15 @@ public partial class TrickWorkshop : ScrollContainer
         }
         var looseId = Data.Loose.ElementAtOrDefault(_loose.Selected)?.InstanceId;
         var result = _state.Modify(op, _id, _slot, looseId);
+        if (op == Work.Unlock && Data.WorkshopUnlocked && Data.CampaignVersion > 0 && Gear.Trick.Slots.Count < 3)
+        {
+            _slot = Enum.GetValues<TrickTrigger>().First(s => !Gear.Trick.Slots.ContainsKey(s));
+            Refresh();
+            _loose.Select(Data.Loose.Count-1);
+            Refresh("Free part   /   Preview Rocket Kick. Choose Install to fit it, or keep it for another trick.");
+            _buttons[Work.Install].GrabFocus();
+            return;
+        }
         Refresh(result);
         if (!_buttons[op].Visible || _buttons[op].Disabled) _tabs[_slot].GrabFocus();
     }
@@ -290,7 +300,7 @@ public partial class TrickWorkshop : ScrollContainer
             button.Disabled = !enabled;
             button.Visible = visible && (op == Work.Unlock ? locked : !locked);
         }
-        Set(Work.Unlock, Data.CompletedMissionCount > 0 ? "Unlock Augments & Foundry   ·   Free starter tools" : "Locked   /   Clear one mission", Data.CompletedMissionCount > 0);
+        Set(Work.Unlock, Data.CompletedMissionCount > 0 ? "Unlock Augments & Foundry   ·   Free" : "Locked   /   Clear one mission", Data.CompletedMissionCount > 0);
         Set(Work.Inject, "Upgrade", sub != null && affordable, sub != null);
         _buttons[Work.Inject].TooltipText = _wheel.TooltipText;
         bool removable = trick.Slots.Count > 1 && sub?.InstanceId is not ("basic-Flip" or "basic-Grind");
@@ -299,7 +309,8 @@ public partial class TrickWorkshop : ScrollContainer
         Set(Work.Salvage, "Salvage · +1 scrap", removable, sub != null);
         _buttons[Work.Salvage].TooltipText = "Destroy this part and its upgrades for one scrap. Requires confirmation.";
         _buttons[Work.Extract].TooltipText = "Use one extractor to move the part to inventory with its rank intact.";
-        _guidance.Text = locked ? "" : sub == null ? "Craft installers at the Foundry."
+        _guidance.Text = locked ? (Data.CampaignVersion > 0 ? "Includes Rocket Kick, two installers and an extractor." : "") :
+            sub == null ? "Craft installers at the Foundry."
             : !removable ? "Starter effects and the last part stay installed."
             : "Extract keeps the part. Salvage destroys it. Craft tools at the Foundry.";
         if (!locked && removable && sub != null && Gear.Synergy is { } line && line.Missing(trick) == "" &&

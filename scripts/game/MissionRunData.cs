@@ -17,13 +17,17 @@ public sealed class MissionRunData
     public bool Finale { get; set; }
     public bool Undamaged { get; set; }
     public bool Opening { get; set; }
+    public int AreaIndex { get; set; } = -1;
+    internal bool ArrivalPending;
+    public bool FirstVisit { get; set; }
     public int GearBudget { get; set; }
     public int GearRolled { get; set; }
     public List<GearItem> Cargo { get; } = new();
     public List<SubmoduleItem> Parts { get; } = new();
     public int Tuners { get; set; }
     public MissionRoute Route { get; set; } = null!;
-    public int Reward => MissionRoute.Reward(Goal, DifficultyTier);
+    public int CourierTip { get; set; } = 5;
+    public int Reward => MissionRoute.Reward(Goal, DifficultyTier) + (Goal == MissionGoal.Courier ? CourierTip : 0);
     public bool HasBoss => MissionRoute.Guardian(Goal);
     public string DiscoveryId { get; set; } = string.Empty;
 

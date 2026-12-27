@@ -1,5 +1,15 @@
+// Index within a discovery is the permanent landing coordinate. Never reroll on a retry.
+public sealed class LandingArea
+{
+    public MissionGoal Goal { get; set; }
+    public int Visits { get; set; }
+    public int Clears { get; set; }
+    public double BestSeconds { get; set; }
+}
+
 public sealed class DiscoveryRecord
 {
+    public LandingArea[] Areas { get; set; }
     public int Sector { get; set; }
     public int MinPower { get; set; }
     public int MaxPower { get; set; }

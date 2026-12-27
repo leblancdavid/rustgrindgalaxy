@@ -11,7 +11,7 @@ public sealed class GameSettings
         ("ride_jump", "Charge / release jump", Key.Space), ("grind", "Hold to grind", Key.Shift),
         ("trick_flip", "Trick 1", Key.Key1), ("trick_grab", "Trick 2", Key.Key2),
         ("trick_alt_flip", "Trick 3", Key.Key3), ("trick_slot_4", "Trick 4", Key.Key4),
-        ("ultimate", "Ultimate", Key.Q), ("interact", "Use station", Key.E),
+        ("ultimate", "Ultimate", Key.Q), ("interact", "Use station / gate", Key.E),
         ("inventory", "Inventory", Key.I), ("stats", "Character stats", Key.C)
     };
     public static readonly Vector2I[] Sizes = { new(960,540), new(1280,720), new(1600,900), new(1920,1080), new(2560,1440) };

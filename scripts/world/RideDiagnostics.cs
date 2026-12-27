@@ -13,6 +13,8 @@ internal sealed class RideDiagnostics
         public DateTime StartedUtc = DateTime.UtcNow;
         public string Seed = "", DestinationSeed = "", Goal = "", Outcome = "left";
         public int Tier, Power, Segment, Checkpoint, Defeated, Scrap, Minerals, Gear, Parts, ScrapFound, MineralsFound;
+        public int Sector, Area, Retraces;
+        public bool FirstVisit, CampaignObjective;
         public int Jumps, Attempts, Completed, CleanLandings, FailedLandings, Falls, Deaths;
         public int PerfectLandings;
         public double Seconds, MenuSeconds, GrindSeconds, GrindDistance, Distance;
@@ -61,7 +63,12 @@ internal sealed class RideDiagnostics
         Stats.Goal = run.Goal.ToString();
         Stats.Tier = run.DifficultyTier;
         Stats.Power = run.Power;
+        Stats.Sector = run.Sector+1;
+        Stats.Area = run.AreaIndex+1;
+        Stats.FirstVisit = run.FirstVisit;
+        Stats.CampaignObjective = run.CampaignObjective;
         world.Player.Diagnostics = this;
+        world.Player.RailTravelled += distance => Stats.GrindDistance += distance;
         _panel = new Label
         {
             Name = "RideDebug", Position = new(14, 108), Visible = show,
@@ -114,11 +121,7 @@ internal sealed class RideDiagnostics
         Stats.Seconds += dt;
         Stats.PeakSpeed = Math.Max(Stats.PeakSpeed, speed);
         Stats.Distance += speed * dt;
-        if (p.IsGrinding)
-        {
-            Stats.GrindSeconds += dt;
-            Stats.GrindDistance += p.Velocity.Length() * dt;
-        }
+        if (p.IsGrinding) Stats.GrindSeconds += dt;
         if (!_panel.Visible) return;
         _sampleFrames++;
         if ((_refresh -= dt) > 0) return;

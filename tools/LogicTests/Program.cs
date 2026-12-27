@@ -4,9 +4,16 @@ static void Check(bool valid, string rule)
 }
 
 var sequence = new TrickSequence();
-sequence.Start(1, 2);
-sequence.Start(1, 2);
+sequence.Start(1, 2, "flip");
+sequence.Start(1, 2, "flip");
 Check(sequence.Power == .5f && sequence.NextPower == .25f && sequence.RepeatSlot == 2, "Repeated starts");
+sequence.Start(2, 2, "flip");
+Check(sequence.Power == .25f && sequence.RepeatSlot == 3, "Second binding shares repeat penalty");
+sequence.Start(1, 2, "flip");
+Check(sequence.Power == .25f, "Original binding keeps repeat penalty");
+sequence.Start(1, 2, "other");
+Check(sequence.Power == 1, "Separate copy restores power");
+sequence.Start(1, 2, "other");
 sequence.Complete("Ollie", 2, false);
 Check(sequence.LandingCharge == 0, "Plain jump");
 sequence.Complete("Flip", 2, true);
@@ -17,9 +24,9 @@ sequence.Extend(1);
 Check(!sequence.Expired(4, .5f) && sequence.Expired(1, 0), "Single extension and keeper");
 sequence.ClearCombo();
 Check(sequence.NextPower == .25f && sequence.AirTricks == 0, "Independent repeat window");
-for (int i=0;i<20;i++) sequence.Start(1,2);
+for (int i=0;i<20;i++) sequence.Start(1,2,"flip");
 Check(sequence.Power == .25f && sequence.NextPower == .25f, "Sustained repeat floor");
-sequence.Start(-1, 2);
+sequence.Start(-1, 2,"grind");
 Check(sequence.RepeatSlot == 1 && sequence.Power == 1, "Switch to grind");
 sequence.TickRepeat(2);
 Check(sequence.RepeatSlot == -1 && sequence.NextPower == 1, "Repeat expiry");

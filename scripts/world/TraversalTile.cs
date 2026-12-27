@@ -2,7 +2,7 @@ using Godot;
 using System.Linq;
 using Surface = GrindRail.Surface;
 
-// Lines have a safe lower deck. Crossings have real voids and a checkpoint on approach.
+// Lines have a safe lower deck. Crossings have real voids and use the normal beacon spacing.
 public sealed record TraversalTile(string Name, FloorSegment[] Floor, Vector2 Prize,
     (int First, int Last)[] Chains, (int Left, int Right, int Y)[] Platforms,
     int LaunchX = 0, int BoostX = 0, int GrindX = 0, string Hint = "", RideEvent Event = RideEvent.None,
@@ -36,6 +36,22 @@ public sealed record TraversalTile(string Name, FloorSegment[] Floor, Vector2 Pr
     public static readonly TraversalTile Intercept = new("Intercept",
         Deck((0,164),(220,164),(500,290),(780,290),(1060,164),(1280,164)),
         default, [], [(190,530,124),(640,1030,84)], Event: RideEvent.Intercept);
+    public static readonly TraversalTile Parkour = new("Parkour",
+        Deck((0,164),(200,164),(280,206),(380,164),(550,164),(640,226),(730,164),
+            (910,164),(1000,206),(1090,164),(1280,164)),
+        default, [], [], Event: RideEvent.Parkour);
+    public static readonly TraversalTile Grind = new("GrindLine",
+        Deck((0,164),(290,164),(520,268),(780,268),(1040,164),(1280,164)),
+        default, [], [(165,1110,116)], Event: RideEvent.Grind, Finishes: [Surface.Induction]);
+    public static readonly TraversalTile Damage = new("DamageRush",
+        Deck((0,164),(180,164),(340,198),(930,198),(1090,164),(1280,164)),
+        default, [], [(460,820,126)], Event: RideEvent.Damage);
+    public static readonly TraversalTile Freestyle = new("Freestyle",
+        Deck((0,164),(300,164),(490,218),(820,218),(1030,164),(1280,164)),
+        default, [], [], LaunchX: 230, Event: RideEvent.Freestyle);
+    public static readonly TraversalTile[] BonusEvents =
+        [Relay, CrystalRun, Intercept, Parkour, Grind, Damage, Freestyle];
+
     public static readonly TraversalTile Ravine = new("Ravine",
         Deck((0,164),(190,164),(500,426),(730,426),(1090,164),(1280,164)),
         new(620,185), [], [(145,1135,116)], RopeSag: 88);

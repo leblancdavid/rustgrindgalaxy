@@ -12,6 +12,18 @@ internal static class CampaignStory
     };
 
     private static readonly int[] Milestones = { 0, 1, 7, 14, 20, 21 };
+    // Short messages for the ride into a guardian arena. The log and the
+    // ending remain tied to successful extraction.
+    internal static readonly string[] Approach =
+    {
+        "Iva / The Keeper’s press hits the deck. Jump on the last tick.",
+        "Ren / Hear that whistle? Glass Fang’s cutting the air above the line.",
+        "Tug Nine / The roots close in pairs. Leave your board between them.",
+        "Iva / Get clear of that column, Ren. The mirrors go all the way up.",
+        "Dock crew / The Hollow can light two lanes. Take the dark one.",
+        "Iva / I’ve got the switch. Watch for the patterns it stole from the others."
+    };
+
     private static readonly string[][] Chapters =
     {
         new[]

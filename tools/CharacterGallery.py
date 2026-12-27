@@ -64,13 +64,36 @@ OVERDRIVE_FRAMES = ("menu-controls", "bridge-empty", "ui-sockets", "preview-inst
                     "ui-correction", "campaign-results")
 
 
-def overdrive_gallery():
-    """Settings, discovery, equipment and the ride from Menu, Campaign and Ui smoke runs."""
+def panel_gallery(frames, filename):
     sheet = Image.new("RGB", (1932, 1644), "#0a1121")
-    for i, name in enumerate(OVERDRIVE_FRAMES):
+    for i, name in enumerate(frames):
         frame = shot(name).resize((960, 540), Image.Resampling.LANCZOS)
         sheet.paste(frame, (972*(i%2), 552*(i//2)))
-    sheet.save(output / "Overdrive.jpg", quality=95, subsampling=0)
+    sheet.save(output / filename, quality=95, subsampling=0)
+
+
+def overdrive_gallery():
+    """Settings, discovery, equipment and the ride from Menu, Campaign and Ui smoke runs."""
+    panel_gallery(OVERDRIVE_FRAMES, "Overdrive.jpg")
+
+
+def discovery_gallery():
+    """DiscoverySmoke --campaign --1080p: two scans, a landing and the chart after reload."""
+    panel_gallery(("first-probe", "first-coordinate", "probe-prices", "second-coordinate",
+                   "second-discovery", "known-mission"), "MissionDiscovery.jpg")
+
+
+EVENT_FRAMES = ("dome-wave", "parkour", "grind-line", "damage-rush", "freestyle")
+
+
+def event_gallery():
+    """EventSmoke --campaign --1080p: the dome and the four bonus courses."""
+    sheet = Image.new("RGB", (1600, 1816), "#0a1121")
+    sheet.paste(shot(EVENT_FRAMES[0]).resize((1600, 900), Image.Resampling.LANCZOS))
+    for i, name in enumerate(EVENT_FRAMES[1:]):
+        frame = shot(name).resize((796, 448), Image.Resampling.LANCZOS)
+        sheet.paste(frame, (804*(i%2), 910+458*(i//2)))
+    sheet.save(output / "RouteEvents.jpg", quality=94, subsampling=0)
 
 
 def ship_gallery():
@@ -114,22 +137,37 @@ def ghost_gallery():
 
 
 def signal_gallery():
-    sheet = Image.new("RGB", (1448, 1070), "#111b2b")
+    sheet = Image.new("RGB", (1448, 1428), "#111b2b")
     for i, (name, caption) in enumerate([
         ("patrol", "Raider, scout, live trap, scrap and mineral"),
         ("suppressed", "Trap suppressed"),
         ("checkpoint-idle", "Checkpoint ahead"),
         ("checkpoint-on", "Respawn point saved"),
+        ("beacon-firing", "Signal launching"),
+        ("beacon-sky", "Beam at riding distance"),
         ("gate-locked", "Extraction locked"),
         ("gate-ready", "Ready to extract"),
     ]):
         x, y = 728*(i%2), 358*(i//2)
         frame = shot(name).resize((720, 405), Image.Resampling.LANCZOS)
-        top = [50, 34, 55][i//2]
+        top = [50, 34, 0, 55][i//2]
         sheet.paste(frame.crop((0, top, 720, top+308)), (x, y))
         label(sheet, x+360, y+330, caption)
     sheet.save(output / "RouteSignals.jpg", quality=96)
 
+
+def beacon_gallery():
+    """DownhillSmoke --all-biomes: keep the top edge visible in every shot."""
+    zones = ["Hills", "Desert", "Mountain", "Jungle", "Caves", "Underwater", "Ruins", "City", "Industrial"]
+    sheet = Image.new("RGB", (1744, 1104), "#111b2b")
+    for i, zone in enumerate(zones):
+        x, y = 584*(i%3), 368*(i//3)
+        sheet.paste(shot(f"uplink-{zone}").resize((576, 324), Image.Resampling.LANCZOS), (x, y))
+        label(sheet, x+288, y+345, zone)
+    sheet.save(output / "BeaconViews.jpg", quality=95)
+
+
+def salvage_gallery():
     variants = (source / "smoke-salvage-types.png").exists()
     sheet = Image.new("RGB", (1448, 1546 if variants else 690), "#111b2b")
     for i, (name, top, caption) in enumerate([
@@ -354,6 +392,11 @@ def motion_gallery():
     playback("motion", "TrickPlayback", ["Corkscrew", "Crail  /  Prism Beam", "Flip to 50-50", "Kickflip  /  Ice Lance"])
 
 
+def signal_playback():
+    """DownhillSmoke and RespawnSmoke --motion."""
+    playback("signal", "SignalPlayback", ["Checkpoint on a descent", "Shock trap  /  rearm and suppress", "Extraction gate"])
+
+
 def impact_gallery():
     """CombatArtSmoke --motion: record the strike, recoil and dissipating plume."""
     playback("impact", "ImpactPlayback", ["Flamethrower", "Acid Spit", "Ice Lance", "Carrier breakup"])
@@ -443,7 +486,7 @@ def mob_gallery():
         sheet.save(output / "RobotPaint.jpg", quality=96, subsampling=0)
 
     # Keep fixed crops so the moving parts can be compared against the chassis.
-    moving = ["Rotor", "Beast", "Moth", "Serpent", "Crab", "Bell", "Carrier"]
+    moving = ["Tread", "Rotor", "Beast", "Moth", "Serpent", "Crab", "Bell", "Carrier"]
     sheet = Image.new("RGB", (1304, 50+264*len(moving)), "#111b2b")
     for i, step in enumerate([0, 6, 12, 18]):
         frame = shot(f"mob-motion-{step}") if step else roster
@@ -496,14 +539,18 @@ if __name__ == "__main__":
         menu_gallery()
     if all((source / f"smoke-{name}.png").exists() for name in OVERDRIVE_FRAMES):
         overdrive_gallery()
+    if all((source / f"smoke-{name}.png").exists() for name in EVENT_FRAMES):
+        event_gallery()
     if (source / "smoke-ship-upgraded.png").exists():
         ship_gallery()
     if (source / "smoke-destination-3.png").exists():
         destination_gallery()
     if (source / "smoke-ghost-flip.png").exists():
         ghost_gallery()
-    if (source / "smoke-gate-ready.png").exists():
+    if all((source / f"smoke-{name}.png").exists() for name in ("gate-ready", "beacon-sky")):
         signal_gallery()
+    if (source / "smoke-fragments.png").exists():
+        salvage_gallery()
     if (source / "smoke-rail-contact.png").exists():
         riding_gallery()
     if all((source / f"smoke-{name}-on.png").exists() for name in ("rail-glow", "flame-light")):

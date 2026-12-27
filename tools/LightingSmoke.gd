@@ -62,11 +62,12 @@ func check_steps(raider,model):
 		await physics_frame
 		var planted = false
 		for side in 2:
-			var pose = legs[side].transform
-			# Bottom corners of the 9 x 4 boot, centered at (1,-10).
-			var y = minf((pose*Vector3(-3.5,-12,0)).y,(pose*Vector3(5.5,-12,0)).y)
+			var pose = legs[side].transform*legs[side].get_node("Boot").transform
+			var heel = (pose*Vector3(-3.5,-3,0)).y
+			var toe = (pose*Vector3(5.5,-3,0)).y
+			var y = minf(heel,toe)
 			assert(y>-.001)
-			if y<.001: planted = true
+			if y<.001 and absf(toe-heel)<.001: planted = true
 			if y>1.6: lifted[side] = true
 		assert(planted)
 	assert(lifted[0] and lifted[1])

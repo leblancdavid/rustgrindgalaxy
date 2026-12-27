@@ -1,6 +1,27 @@
 extends "res://tools/MissionSmoke.gd"
 
+func check_sky(camera,beam):
+	if DisplayServer.get_name()=="headless": return
+	# Check the actual rendered strip at the top edge with the HUD hidden.
+	paused = true
+	await RenderingServer.frame_post_draw
+	var lit = root.get_texture().get_image()
+	var screen = camera.unproject_position(beam.global_position)
+	var x = roundi(screen.x*lit.get_width()/root.get_visible_rect().size.x)
+	beam.hide()
+	await RenderingServer.frame_post_draw
+	var unlit = root.get_texture().get_image()
+	beam.show()
+	var changed = 0
+	for y in 8:
+		for column in range(x-3,x+4):
+			var delta = lit.get_pixel(column,y)-unlit.get_pixel(column,y)
+			if maxf(delta.g,delta.b)>.08: changed += 1
+	paused = false
+	assert(changed>=8,str("Missing beam at x=",x," in ",lit.get_size(),": ",changed," samples"))
+
 func run():
+	var record = "--motion" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless"
 	change_scene_to_file("res://scenes/game/MissionTerminal.tscn")
 	await scene_changed
 	await open_bridge()
@@ -14,6 +35,11 @@ func run():
 	var world = current_scene
 	var player = world.get_node("Player")
 	var start = player.position
+	# Random containers can break under either landing at the start. Keep
+	# their delayed drops out of the controlled cargo-loss test.
+	for prop in get_nodes_in_group("breakables"):
+		if prop.has_method("CollectAndShatter") and absf(prop.global_position.x-start.x)<128:
+			prop.queue_free()
 	await frames(15)
 	player.position.x += 60
 	# Die with an existing scorch while its texture would still be visible.
@@ -44,6 +70,7 @@ func run():
 	var view = root.get_camera_3d().get_parent()
 	var gate = view.get_node("ExtractionGate")
 	var post = view.get_node("Checkpoint")
+	var beam = post.get_node("On/Beam")
 	assert(post.get_node("Off").visible)
 	var actors = world.get_node("LevelRoot/TileLevelIndustrial/SpawnedActors")
 	var camera = Camera3D.new()
@@ -75,18 +102,45 @@ func run():
 	trap.Suppressed = 2
 	await frames(3)
 	assert(models[2].get_node("Off").visible and not models[2].get_node("On").visible)
+	var rack = models[2].get_node("Insulators")
+	assert(rack.position.y<0 and rack.position.y>-5.3)
+	await frames(17)
+	assert(is_equal_approx(rack.position.y,-5.3))
 	await capture("suppressed")
 	var options = load("res://tools/MobFixtures.cs").new()
 	world.add_child(options)
 	options.SetVisualOptions(true)
+	trap.Suppressed = 0
 	await frames(2)
-	var rotor = models[1].get_children().filter(func(n): return n.get_class() == "Node3D")[0]
+	assert(models[2].get_node("On").visible and is_zero_approx(rack.position.y))
+	trap.Suppressed = 2
+	var rotor = models[1].get_node("PortRotor")
 	var angle = rotor.rotation
 	await frames(5)
+	assert(models[2].get_node("Off").visible and is_equal_approx(rack.position.y,-5.3))
 	assert(rotor.rotation == angle and models[3].rotation == Vector3.ZERO)
 	options.SetVisualOptions(false)
 	await frames(3)
 	assert(rotor.rotation != angle)
+	# Reversing the mechanism mid-stroke must not delay the live warning.
+	trap.Suppressed = 0
+	await frames(8)
+	var half = rack.position.y
+	assert(models[2].get_node("On").visible and half<0 and half>-5.3)
+	trap.Suppressed = 2
+	await frames(2)
+	assert(models[2].get_node("Off").visible and rack.position.y<half and rack.position.y>-5.3)
+	await frames(8)
+	if record:
+		camera.size = 24
+		camera.position = models[2].position+camera.basis.z*500
+		for tick in 60:
+			if tick==6: trap.Suppressed = 0
+			if tick==34: trap.Suppressed = 2
+			if tick%2==0: await motion_frame("signal",1,tick)
+			await physics_frame
+		camera.size = 106
+		camera.position = Vector3(0,5016,0)+camera.basis.z*500
 	for device in devices:
 		device.queue_free()
 	for i in 3:
@@ -107,34 +161,87 @@ func run():
 	player.global_position = beacon.global_position + Vector2(-10,-140)
 	await frames(3)
 	assert(not beacon.Activated and post.get_node("Off").visible)
+	assert(not beam.is_visible_in_tree())
+	var fin = post.get_node("PortFin")
+	var folded = fin.rotation.z
 	await capture("checkpoint-idle")
-	# Segment six can be a Crystal Run. Cross the beacon without pulling
-	# the first event crystal (local x=170) into the fixed cargo sample.
-	player.global_position = beacon.global_position + Vector2(10, -140)
+	# The first Crystal Run pickup is 130 px beyond the beacon. Coast only
+	# a short distance so it stays outside the kit's 86 px attraction radius.
+	player.global_position = beacon.global_position + Vector2(10,-30)
+	player.velocity = Vector2(48,0)
 	await frames(4)
 	assert(beacon.Activated)
 	assert(post.get_node("On").visible)
+	check_beam(beacon,beam,camera)
+	assert(beam.get_instance_shader_parameter("age")<.12 and fin.rotation.z<folded)
+	camera.current = false
+	await frames(6)
+	await capture("beacon-firing")
+	await frames(13)
+	check_beam(beacon,beam,root.get_camera_3d())
+	assert(is_equal_approx(fin.rotation.z,.79))
+	await capture("beacon-sky")
+	await check_sky(root.get_camera_3d(),beam)
+	options.SetFeedback(true,false)
+	await frames(3)
+	check_beam(beacon,beam,root.get_camera_3d())
+	assert(beam.get_instance_shader_parameter("steady") and not beam.get_instance_shader_parameter("dim"))
+	assert(beam.get_instance_shader_parameter("age")==1.)
+	await check_sky(root.get_camera_3d(),beam)
+	options.SetFeedback(false,true)
+	await frames(3)
+	assert(not beam.get_instance_shader_parameter("steady") and beam.get_instance_shader_parameter("dim"))
+	await check_sky(root.get_camera_3d(),beam)
+	options.SetVisualOptions(false)
+	# Frame both the saved marker and the passing rider in the close-up.
+	camera.position.x = (post.position.x+player.global_position.x)*.5
+	camera.current = true
 	await capture("checkpoint-on")
+	assert(world.GetTotalCollectedMinerals()==0 and world.ScrapCollected==0,world.EventStatus())
+	# Bring the scenery to the gate for the close-up. Freeze the level and
+	# rider during the cut so we keep the original checkpoint and cargo.
+	var level = actors.get_parent()
+	var level_mode = level.process_mode
+	var rider_mode = player.process_mode
+	level.process_mode = Node.PROCESS_MODE_DISABLED
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	player.velocity = Vector2.ZERO
+	player.global_position = Vector2(gate.position.x-128,-gate.position.y-22)
 	world.MissionMaterialTarget = 4
 	assert(not world.CanExtract())
 	camera.position = gate.position+Vector3.UP*12+camera.basis.z*500
 	await frames(2)
 	assert(gate.get_node("Off").visible)
 	await capture("gate-locked")
+	if record:
+		for tick in 12:
+			if tick%2==0: await motion_frame("signal",2,tick)
+			await physics_frame
 	world.CollectMineral(0, 3)
 	world.CollectMineral(1, 1)
 	world.CollectScrap(5)
 	assert(world.CanExtract())
-	await frames(2)
-	assert(gate.get_node("On").visible and not gate.get_node("Off").visible)
+	for tick in range(12,60 if record else 32):
+		if record and tick%2==0: await motion_frame("signal",2,tick)
+		await physics_frame
+		if tick==13:
+			assert(gate.get_node("On").visible and not gate.get_node("Off").visible)
+			assert(gate.get_node("RightLock2").position.x>gate.get_node("RightLock0").position.x)
+	assert(is_equal_approx(gate.get_node("LeftLock0").position.x,-12.5))
 	await capture("gate-ready")
+	player.global_position = beacon.global_position+Vector2(4,-80)
+	player.process_mode = rider_mode
+	level.process_mode = level_mode
 	camera.current = false
 	assert(world.GetTotalCollectedMinerals() == 4 and world.ScrapCollected == 5)
 	player.TakeDamage(999)
 	assert(player.IsDead)
-	await frames(65)
-	assert(player.CurrentHealth == player.MaxHealth and player.HullDamaged)
-	assert(is_equal_approx(player.global_position.x, beacon.global_position.x))
+	# Sample the respawn itself before the next stretch of terrain can move Ren.
+	for tick in 65:
+		await physics_frame
+		if not player.IsDead: break
+	assert(not player.IsDead and player.CurrentHealth == player.MaxHealth and player.HullDamaged)
+	assert(player.global_position.distance_to(beacon.global_position+Vector2.UP*30)<.01,str(player.global_position,beacon.global_position))
 	assert(world.GetTotalCollectedMinerals() == 2 and world.ScrapCollected == 3)
 	assert(world.CanExtract())
 	player.TakeDamage(999)

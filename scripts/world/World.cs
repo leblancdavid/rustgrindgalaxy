@@ -38,30 +38,28 @@ public partial class World : Node2D
     private int _practiceDamage;
     private Node2D _movingTarget;
     public string EventStatus() => _mission.Race != null ? "" : _mission.Practice ?
-        $"Practice   ·   {_gameState.Settings.BackHint} to return   ·   No rewards" : Events.Status;
+        $"Practice   ·   {_gameState.Settings.BackHint} to return   ·   No rewards" :
+        CanRetrace ? $"[{_gameState.Settings.NameOf(9)}] Return to unfinished task" : Events.Status;
     public int SegmentIndex => Mathf.Clamp((int)(Player.Position.X / MissionRoute.Width), 0, _mission.Route.Segments.Count-1);
     public string Objective() => ObjectiveText(false);
     private string ObjectiveText(bool onHud)
     {
         if (_mission.Race is { } race) return RaceClock(race);
         if (_mission.Practice) return $"{_practiceDamage} damage   ·   {_practiceDamage / Mathf.Max(.1f,_practiceTime):0.0} DPS";
-        if (TimedOut) return "Time expired";
+        if (TimedOut) return _mission.Goal == MissionGoal.Escape ? "Shockwave caught you" : "Time expired";
         var goal = _mission.Goal;
         string clock = MissionRoute.Timed(goal) ? $"  {TimeSpanText(Remaining)}" : "";
+        if (goal == MissionGoal.Courier) return $"Deliver case  ·  +{_mission.CourierTip} scrap" + clock;
+        if (goal == MissionGoal.Escape) return $"Shockwave  ·  {Mathf.Max(0,(int)(Player.Position.X-WaveX))} px behind" + clock;
         if (CanExtract()) return "Reach extraction" + clock;
-        string quota = "";
-        if (MissionRoute.NeedsKills(goal) && Defeated < MissionRoute.Quota(_mission.DifficultyTier))
-            quota = $"Defeats {Defeated}/{MissionRoute.Quota(_mission.DifficultyTier)}";
-        if (MissionRoute.NeedsCargo(goal) && _mineralsFound < MissionMaterialTarget)
-            quota += $" Found {_mineralsFound}/{MissionMaterialTarget} minerals";
-        if (quota.Length > 0) return quota + clock;
+        if (!TasksDone) return TaskHint() + clock;
         if (_mission.HasBoss && ActiveLevel.Boss is { } boss && IsInstanceValid(boss))
         {
             // The arena health bar already gives the full readout. Keep HP in the pause menu.
             if (onHud && boss.Engaged) return boss.IsWarden ? "Defeat the guardian" : "Defeat the Sentinel";
             return $"{(boss.IsCrown ? "Crown of Rust" : boss.IsWarden ? "Warden" : "Sentinel")}   {boss.CurrentHealth}/{boss.MaxHealth} HP";
         }
-        return $"Found {_mineralsFound}/{MissionMaterialTarget} minerals";
+        return "Defeat the guardian";
     }
     private static string TimeSpanText(float seconds) => $"{Mathf.CeilToInt(seconds)/60}:{Mathf.CeilToInt(seconds)%60:00}";
     public string ProgressText() => $"{RouteText()}   •   {HudObjective()}";
@@ -87,6 +85,12 @@ public partial class World : Node2D
     public override void _Ready()
     {
         _gameState = GetNode<GameState>("/root/GameState");
+        if (!_gameState.ConfirmLanding())
+        {
+            ProcessMode = ProcessModeEnum.Disabled;
+            Callable.From(() => GetTree().ChangeSceneToFile("res://scenes/game/MissionTerminal.tscn")).CallDeferred();
+            return;
+        }
         _mission = _gameState.ActiveMission ?? MissionRunData.CreateFallback();
         _gameState.Sounds.StartScore(_mission.Sector,false);
         Player = GetNode<PlayerController>("Player");
@@ -97,13 +101,25 @@ public partial class World : Node2D
         _respawnPosition = Player.GlobalPosition;
 
         Player.ConfigureRider(_gameState.Loadout(), _gameState.Data, Mathf.Max(1, _mission.Power));
+        Events = new RideEvents(this,_mission);
+        Player.HullImpact += hit =>
+        {
+            if (_mission.Goal == MissionGoal.Courier && hit.Through > 0)
+                _mission.CourierTip = Mathf.Max(0,_mission.CourierTip-1);
+            if (Player.IsDead) Events.Cancel();
+        };
         Player.LandedTricks += count =>
         {
+            Events.Landed(count);
+            _gameState.Sounds.Landed(count,Player.LastLandingPerfect);
             if (Player.LastLandingPerfect) _mission.PerfectCount++;
+            if (_mission.Goal == MissionGoal.Freestyle)
+                Credit(count + (Player.LastLandingPerfect ? 1 : 0));
             _mission.LongestCombo = Mathf.Max(_mission.LongestCombo,count);
             HudLayer.Notify(Player.LastLandingPerfect ? $"Perfect landing   ×{count}" : $"Clean landing   ×{count}", .8f);
         };
         Player.GravityScale = _mission.GravityScale;
+        if (_mission.Goal == MissionGoal.RailRush) Player.RailTravelled += Credit;
         MissionMaterialTarget = _mission.MaterialTarget;
         Remaining = MissionRoute.TimeLimit(_mission.Goal,_mission.DifficultyTier);
         ApplyMissionModifiers();
@@ -116,8 +132,15 @@ public partial class World : Node2D
             if (_mission.Race == null) _movingTarget = ActiveLevel.GetNode<Node2D>("SpawnedActors/MovingTarget");
             Player.DamageDealt += (_,_,amount,_,_,_,_,_,_) => _practiceDamage += amount;
         }
-        Events = new RideEvents(this,_mission);
+        else Player.DamageDealt += (enemy,_,amount,_,_,_,_,_,_) => Events.Damage(enemy,amount);
         if (_mission.Opening) HudLayer.StartTutorial();
+        if (_mission.AreaIndex >= 0)
+        {
+            string name = _mission.Goal == MissionGoal.Boss ? Campaign.Guardians[_mission.Sector] :
+                MissionRoute.Goals[(int)_mission.Goal];
+            string prefix = _mission.FirstVisit ? "Discovered" : "Landing";
+            HudLayer.Notify($"{prefix}   /   {name}   ·   {MissionRoute.Brief(_mission.Goal,_mission.DifficultyTier)}",3.5f);
+        }
 
         foreach (var mineral in System.Enum.GetValues<MineralType>())
         {
@@ -145,8 +168,14 @@ public partial class World : Node2D
             GetViewport().SetInputAsHandled();
             return;
         }
-        if (_inventoryOpen || Player.IsDead || _missionComplete || TimedOut ||
-            !(e.IsActionPressed("inventory") || e.IsActionPressed("stats"))) return;
+        if (_inventoryOpen || Player.IsDead || _missionComplete || TimedOut) return;
+        if (e.IsActionPressed("interact") && CanRetrace)
+        {
+            GetViewport().SetInputAsHandled();
+            Retrace();
+            return;
+        }
+        if (!(e.IsActionPressed("inventory") || e.IsActionPressed("stats"))) return;
         GetViewport().SetInputAsHandled();
         _inventoryOpen = true;
         SetSimulationEnabled(false);
@@ -175,6 +204,7 @@ public partial class World : Node2D
             if (!_mission.Practice) _mission.RideSeconds += delta;
         }
         _gameState.Sounds.RideSound(Player,IsInstanceValid(ActiveLevel.Boss) && ActiveLevel.Boss.Engaged,
+            Events.Locked || MissionRoute.Timed(_mission.Goal) && Remaining < 20,
             _mission.Route.Segments[SegmentIndex].Zone,(float)delta);
         if (_mission.Practice && _mission.Race == null)
         {
@@ -183,9 +213,9 @@ public partial class World : Node2D
                 _movingTarget.Position = new(660 + 95 * Mathf.Sin((float)Engine.GetPhysicsFrames() / 40),_movingTarget.Position.Y);
             Player.RefillPracticeUltimate();
         }
-        HudLayer.UpdatePlayerState(Player);
         if (TimedOut)
         {
+            HudLayer.UpdatePlayerState(Player);
             if (Input.IsActionJustPressed("ui_accept")) ReturnToTerminal(false);
             return;
         }
@@ -201,15 +231,19 @@ public partial class World : Node2D
         {
             ActiveLevel.UpdateEncounters(Player.Position.X);
             Events.Update((float)delta);
-            if (!Events.Locked && MissionRoute.Timed(_mission.Goal) && (Remaining -= (float)delta) <= 0)
+            if (!Events.Locked && MissionRoute.Timed(_mission.Goal) &&
+                ((Remaining -= (float)delta) <= 0 || _mission.Goal == MissionGoal.Escape && Player.Position.X <= WaveX))
             {
                 TimedOut = true;
+                Events.Cancel();
                 _diagnostics?.Finish("timeout");
                 SetSimulationEnabled(false);
                 UpdateExtractionState();
-                return;
             }
         }
+
+        HudLayer.UpdatePlayerState(Player);
+        if (TimedOut) return;
 
         if (!Player.IsDead && !_missionComplete && Player.GlobalPosition.Y > ActiveLevel.FallLimit(Player.Position, FallRespawnThreshold))
         {
@@ -248,9 +282,7 @@ public partial class World : Node2D
 
     public bool CanExtract()
     {
-        return !TimedOut && (!_mission.HasBoss || _guardianDown)
-            && (!MissionRoute.NeedsCargo(_mission.Goal) || _mineralsFound >= MissionMaterialTarget)
-            && (!MissionRoute.NeedsKills(_mission.Goal) || Defeated >= MissionRoute.Quota(_mission.DifficultyTier));
+        return !TimedOut && (!_mission.HasBoss || _guardianDown) && TasksDone;
     }
 
     public int ScrapCollected { get; private set; }
@@ -258,15 +290,20 @@ public partial class World : Node2D
     public void EnemyDefeated(EnemyBase enemy)
     {
         if (_mission.Practice) return;
-        if (_missionComplete || Player.IsDead || TimedOut || _gameState.ActiveMission == null) return;
+        if (_missionComplete || TimedOut) return;
+        if (_gameState.ActiveMission == null) return;
+        // Reflections and contact hits resolve deferred. A dead rider can still
+        // remove a unique objective permanently; settle its credit before loot.
         Defeated++;
-        Events.Defeated(enemy);
+        if (ActiveLevel.Marks.Remove(enemy)) _progress++;
         if (enemy == ActiveLevel.Boss)
         {
             _guardianDown = true;
             _mission.BossPerfect = _mission.Goal == MissionGoal.Boss && !Player.HullDamaged && !Player.GodMode;
         }
         UpdateExtractionState();
+        if (Player.IsDead) return;
+        Events.Defeated(enemy);
         LootPickup.Spawn(ActiveLevel, enemy.GlobalPosition, Player, LootPickupType.Scrap, MineralType.Cinder,
             enemy.Tagged > 0 || GD.Randf() < Player.Stats["extra_scrap"] ? 2 : 1);
         Player.SpreadSpores(enemy);
@@ -336,6 +373,7 @@ public partial class World : Node2D
             return;
         }
 
+        Events.Cancel();
         _missionComplete = true;
         _gameState.Sounds.Play(GameAudio.Cue.Extract);
         _mission.Undamaged = !Player.HullDamaged && !Player.GodMode;
@@ -405,6 +443,7 @@ public partial class World : Node2D
 
     private void RespawnAtBeacon()
     {
+        Events.Cancel();
         _diagnostics?.Respawn(Player.IsDead);
         if (!Player.IsDead)
         {

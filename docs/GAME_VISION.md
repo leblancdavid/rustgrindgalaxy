@@ -6,6 +6,6 @@ The [3D game on main](../README.md) is the development target. The old 2D presen
 
 Ride a hoverboard through a hostile galaxy. Choose a destination from the ship, chain tricks to fight while moving, then extract with enough cargo to improve the next ride. A missed landing costs momentum. Destruction puts cargo at risk. Reaching the gate turns the run into permanent progress.
 
-The playable campaign spans six sectors. Its 11 mission types combine traversal, timed objectives, combat and salvage across ten biomes. Discoveries retain their identity while return trips vary the route. Equipment changes how a trick attacks, protects the rider or moves the board. Sector guardians gate travel, and prestige rematches follow the finale.
+Launch probes to find planets, derelict ships and stations. Land to reveal an area's mission. Its objective and landscape persist, while each new ride changes the route. The six-sector campaign has 15 mission types across ten biomes, including combat, salvage, trick challenges and a race against a shockwave. Equipment changes how a trick attacks, protects the rider or moves the board. Sector guardians gate travel, and prestige rematches follow the finale.
 
 See [Gameplay review and playtest guide](GAMEPLAY_REVIEW.md) for the current controls, scope and known gaps.

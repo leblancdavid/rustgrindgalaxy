@@ -46,6 +46,7 @@ func run():
 	assert(seen.size()==19)
 	await capture("mob-gallery")
 	var hinges = {
+		"Tread":{"RearWheel":Vector3(-10,-7,0),"DriveWheel":Vector3(-2,-7,0),"FrontWheel":Vector3(6,-7,0)},
 		"Crab":{"LeftClaw":Vector3(-15,3,0),"RightClaw":Vector3(15,3,0)},
 		"Carrier":{"Left/PortFan":Vector3(-15,4,0),"Right/StarboardFan":Vector3(15,4,0)},
 		"Bell":{"Tail/TailTip":Vector3(0,-8,0)},
@@ -66,6 +67,14 @@ func run():
 				if step == 18: assert(not is_equal_approx(motion[joint],joint.rotation.z))
 		if step in [6,12,18]:
 			await capture("mob-motion-"+str(step))
+	# Cancel one tick of travel while the fixture still supplies drive speed.
+	# With no displacement the wheel must hold its angle.
+	var tread = samples[seen.find("Tread")]
+	var wheel = tread[0].get_node("DriveWheel")
+	var angle = wheel.rotation.z
+	tread[1].global_position -= tread[1].velocity/60.0
+	fixtures.PoseShell(tread[0],tread[1],19.0/60.0,1.0/60.0,false)
+	assert(is_equal_approx(wheel.rotation.z,angle))
 	for body in hinges:
 		var pair = samples[seen.find(body)]
 		fixtures.PoseShell(pair[0],pair[1],1.0,1.0/60.0,true)

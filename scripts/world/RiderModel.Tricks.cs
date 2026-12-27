@@ -10,7 +10,7 @@ internal sealed partial class RiderModel
     internal int GripHand { get; private set; } = -1;
     internal bool BothHands { get; private set; }
     internal Vector3 GrindContact { get; private set; }
-    internal Vector3 Fingertips(int hand) => _hands[hand].ToGlobal(new(0,-3,0));
+    internal Vector3 Fingertips(int hand) => _fingers[hand].ToGlobal(new(0,-1.5f,0));
 
     private void MountPiston(PlaceholderModels model, Node3D elbow, int hand)
     {
@@ -186,6 +186,7 @@ internal sealed partial class RiderModel
         var turn = new Quaternion(Vector3.Down,reach/length);
         elbow.Quaternion = elbow.Quaternion.Slerp(turn,weight);
         _hands[hand].Rotation *= 1-weight;
+        _fingers[hand].Rotation *= 1-Mathf.SmoothStep(.45f,1,weight);
         Extend(hand,Mathf.Lerp(6.5f,length-3,weight));
     }
 

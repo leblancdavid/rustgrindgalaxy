@@ -28,7 +28,7 @@ public partial class MineralPickup : Area2D
 
     private void OnBodyEntered(Node2D body)
     {
-        if (IsQueuedForDeletion() || body is not PlayerController player)
+        if (IsQueuedForDeletion() || body is not PlayerController player || player.IsDead)
         {
             return;
         }

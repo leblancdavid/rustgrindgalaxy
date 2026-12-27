@@ -6,7 +6,7 @@
 
 Ren delivered the orders that let raiders board the mining fleet. The captains trusted Ren’s seal. When a familiar pair of knocks comes through the hull, Ren takes a board out onto the freight lines to find Iva and learn who sent those orders.
 
-**Bridge → Log** shows the latest message and a newest-first archive. Each sector has an arrival message, then transmissions on story clears 1, 7, 14, 20 and 21. Side jobs, failures and prestige never advance the story. The archive derives all 36 messages and the prologue transcript from saved sector and objective progress, so an existing campaign can catch up without replaying missions.
+**Bridge → Log** shows the latest message and a newest-first archive. Each sector has an arrival message, then transmissions on story clears 1, 7, 14, 20 and 21. The first biome change on each guardian approach brings a short radio hint about the upcoming attack. Side jobs, failures and prestige never advance the story. The archive derives all 36 messages and the prologue transcript from saved sector and objective progress, so an existing campaign can catch up without replaying missions.
 
 <details>
 <summary>Six-sector plot and ending (spoilers)</summary>
@@ -24,13 +24,13 @@ Ren delivered the orders that let raiders board the mining fleet. The captains t
 
 ## Current build
 
-Select a [save slot](GAMEPLAY_REVIEW.md#menus-and-saves) at the title screen. Aboard the 3D ship, ride to a station and press **E**. The Bridge defaults to the current objective. Extract from that objective in the current sector to advance. Side missions provide loot and resources. The Campaign log shows progress, sector conditions and medals.
+Select a [save slot](GAMEPLAY_REVIEW.md#menus-and-saves) at the title screen. Aboard the 3D ship, ride to a station and press **E**. The Bridge opens Discovery when you have no local destination. Otherwise it highlights an unfinished landing when available. The Campaign log shows progress, sector conditions and medals.
 
 | Station | Current functions |
 | --- | --- |
 | Foundry | Refine one or all raw minerals into matching plasma. Craft extractors and installers from scrap. |
 | Augments | Select a trick, [modify its sockets](TRICK_SUBMODULES.md) or tune power and speed. After one clear, unlock both Augments and the Foundry here. |
-| Bridge | **Discovery** compares the tier and Extraction payout for each free probe. **Missions** lists sites, objectives and rewards. **Log** opens the campaign archive. After a guardian, fund engine travel here. |
+| Bridge | **Discovery** compares probe prices and tiers. **Missions** shows destinations, landing areas and objectives discovered so far. **Log** opens the campaign archive. After a guardian, fund engine travel here. |
 | Systems | Spend scrap and minerals on hull and ollie, plasma on reactor, armor and core, and scrap on the mining ship. |
 | Hangar | Deploy drills or dispatch a mining ship. After one successful mission, collect its primary mineral. Yield is two plus the mining ship level at dispatch. |
 
@@ -38,9 +38,15 @@ A drill costs four scrap and requires a cleared site. It pays that site's second
 
 ### Discoveries and cargo
 
-`Campaign.Survey` fixes a discovery's Power range at approximately ±10% of rider Power, bounded by sector limits. Probe tier and sector set difficulty from 1 to 5. Extraction uses the low end; Hunt, Miniboss, Vault, Siege and Bounty use the high end. Other ordinary missions use the midpoint. Boss and prestige ratings follow the progression below. `MissionRoute` preserves the site's geography while each launch rolls a route.
+The first probe **of any tier** is free once per campaign and finds a planet. Subsequent probes cost **3 scrap for Basic, 6 for Survey and 9 for Deep**, including after sector travel. Each finds one planet, abandoned ship or station in the current sector. Payment and the new destination save together. Retries and revisits cost nothing, so a player who spent all their scrap can earn more at a known area.
 
-Mission Power sets a seeded gear budget. The first eligible defeat rolls cargo; subsequent defeats have an 8% chance while budget remains. Extraction fills any remaining rolls. Each roll can also add a tuner (12%). Hosts, loose parts and tuners enter storage on a successful extraction. The test fixture's immediate drops use different rules.
+Each destination has **four unknown landing areas**. The first five discoveries per sector cover every ordinary [mission type](GAMEPLAY_REVIEW.md#mission-discovery); further sites draw four distinct objectives from the pool. The chart saves the shuffled assignments. Any first coordinate gets the introductory Extraction by swapping two unseen assignments. The mission is revealed and saved when the ride opens. Leaving early retains that knowledge. The first extraction unlocks the rest of the chart. Each card records visits, clears and the best successful ride time.
+
+`Campaign.Survey` fixes a discovery's Power range at approximately ±10% of rider Power, bounded by sector limits. Probe tier and sector set difficulty from 1 to 5. Extraction uses the low end; Hunt, Miniboss, Vault, Siege and Bounty use the high end. Other ordinary missions use the midpoint. The Bridge shows exact Power and payout after landing. Boss and prestige ratings follow the progression below. `MissionRoute` keeps the biome order and landscape seed for each coordinate while each launch rolls a route.
+
+Older campaigns keep destinations, site totals, gear and campaign milestones. Their saves lack individual landing histories, so each existing destination gets a deterministic chart of unknown areas at no charge. Progress already earned counts toward the signal. The earlier full-kit mission selector is available only to the isolated debug fixture.
+
+Mission Power sets a seeded gear budget. Story clears 7 and 14 in each sector guarantee at least two finds. The first eligible defeat rolls cargo; subsequent defeats have an 8% chance while budget remains. Extraction fills any remaining rolls. Each roll can also add a tuner (12%). Hosts, loose parts and tuners enter storage on a successful extraction. The test fixture's immediate drops use different rules.
 
 ### Materials and spending
 
@@ -48,7 +54,7 @@ Open **Inventory → Materials** on the ship or during a ride. **Carried** is at
 
 | Resource | How to get it | What spends it |
 | --- | --- | --- |
-| Scrap | Defeated machines, pickups, mission reward, equipment sales and salvaging installed parts (1 each) | Hull and ollie upgrades, engine travel, mining ship upgrades, drills (4), extractors (3) and installers (2) |
+| Scrap | Defeated machines, upper caches, events, mission rewards, equipment sales and salvaging installed parts (1 each) | Probes (3/6/9), hull and ollie upgrades, engine travel, mining ship upgrades, drills (4), extractors (3) and installers (2) |
 | Raw minerals | Route pickups, patches, crates, mining ship and drills. Extract with at least one raw unit to earn `floor(sqrt(mission Power / 100))` extra primary units. | Hull and ollie spend scrap first, then the largest raw stacks. Foundry: 1 raw → 1 matching plasma. |
 | Plasma | Refining only | At Augments, upgrade a part using its [mineral recipe](COMBO_SYNERGIES.md#five-submodule-upgrade-tiers). Reactor, armor and core spend any plasma, largest stacks first. |
 | Tuners | Campaign cargo rolls, including rolls at extraction | Each tuning adjustment at Augments costs one tuner. Move a trick toward power or speed, up to two steps from neutral. |
@@ -62,24 +68,24 @@ Random trick drops can carry [combo synergies](COMBO_SYNERGIES.md#roll-catalog).
 
 ### Sectors and progression
 
-There are **126 required clears** across six sectors. Each uses 21 contracts assembled from 11 mission types and procedural routes. Recovery requires minerals and kills; Salvage rush and Bounty add deadlines; Vault and Siege combine a Sentinel fight with a mineral or kill quota. After defeating a sector guardian, pay scrap to upgrade the engine, then launch a probe in the next sector. Prior discoveries remain accessible.
+There are **126 required clears** across six sectors. Extract from 20 different areas in the current sector to locate a signal at its first discovery. Land at the signal, defeat the guardian and extract for clear 21. You can explore extra destinations to find different jobs. Repeating a cleared area yields loot and advances industry. After defeating a sector guardian, pay 20 / 35 / 50 / 65 / 80 scrap to travel, then launch a probe in the next sector. Prior discoveries remain accessible.
 
-| Sector | Special condition | Guardian | Power |
-| --- | --- | --- | ---: |
-| Rust Belt | Extra seams | Scrap Keeper | 130 |
-| Glass Reach | Lower gravity | Glass Fang | 180 |
-| Verdant Rift | More enemies | Spore Engine | 245 |
-| Solar Foundry | More shock traps | Sun Eater | 315 |
-| Hollow Crown | Unstable rails | The Hollow | 400 |
-| Last Orbit | More combat drones | Crown of Rust | 500 |
+| Sector | Special condition | Guardian | Power | Marked strike |
+| --- | --- | --- | ---: | --- |
+| Rust Belt | Extra seams | Scrap Keeper | 130 | Jump over the deck press or move clear. |
+| Glass Reach | Lower gravity | Glass Fang | 180 | Stay low under the aerial sweep. |
+| Verdant Rift | More enemies | Spore Engine | 245 | Hold the gap between the two strikes. |
+| Solar Foundry | More shock traps | Sun Eater | 315 | Ride out of the vertical beam. |
+| Hollow Crown | Unstable rails | The Hollow | 400 | Move toward the center of the arena into the safe lane. |
+| Last Orbit | More combat drones | Crown of Rust | 500 | Watch for a rotation of the five earlier patterns. |
 
 Guardians share a Warden chassis with sector-specific crests, attack patterns and movement. The Scrap Keeper alternates volleys with a marked ground press. The Crown has a third phase. Each guardian's first objective clear adds one guaranteed tuner and lights a trophy on the ship. After victory, challenge the Crown again at Power 525, increasing by 25 per prestige clear. Medals reward 1, 10 and 25 prestige victories, clearing without hull damage and winning below 80% of the challenge rating.
 
-The opening is a short 12-segment extraction with a basic jump, a Kickflip that fires Ice Lance, and a grind that grants a two-second Hardlight Shield worth 20% of hull. First extraction guarantees a Nose Grab with Chain Lightning. Unlock Augments after one clear. Spend refined plasma on the reactor (attack), armor (hull), core (system capacity) or submodules. Entering Verdant Rift unlocks Overclock.
+The opening is a short 12-segment extraction with a basic jump, a Kickflip that fires Ice Lance, and a grind that grants a two-second Hardlight Shield worth 20% of hull. First extraction guarantees a Nose Grab with Chain Lightning. Unlock Augments after one clear for Rocket Kick, two installers and one extractor. Spend refined plasma on the reactor (attack), armor (hull), core (system capacity) or submodules. Reactor, armor and core each cost 3 plasma at level zero, then 5 more per previous level of that system. Entering Verdant Rift unlocks Overclock.
 
 Death restores full hull at the last activated beacon or the mission start. The rider loses half of carried scrap and half of total carried minerals, rounding each loss down. Collection quotas count all minerals found during the run. Extraction pays out the surviving cargo. Falls return the rider without a cargo penalty or heal. Aborting forfeits unbanked loot and resources. Retry from the bridge for free.
 
-Current `Campaign.Rating` estimates offense from the best equipped aerial attack, intermittent rail and Ultimate attacks, and rider bonuses. Survival uses hull, defense effects, mitigation and dodge. The weighted geometric mean starts at 100. Probe ranges are frozen within sector limits. The boss and prestige objectives have separate ratings shown before launch. The detailed rotation test below is a proposed refinement.
+`Campaign.Rating` normalizes aerial attacks for execution time and takes the best equipped attack. Each host counts its strongest offensive effect fully and subsequent effects at half value. Rail attacks contribute 20% and Ultimate attacks 6% of their estimated output. Survival uses hull, defense effects, mitigation and dodge. The weighted geometric mean starts at 100. The detailed rotation test below is a proposed refinement.
 
 `ShipDeck` and `MissionView3D` share the 3D model builders and articulated rider. Movement and collision run in the XY simulation, and hidden transforms drive posing. The camera projects rider and target positions for screen-space combat cues. See the [environment inventory](ENVIRONMENT_INVENTORY.md) for the rendering pipeline.
 
@@ -87,19 +93,21 @@ Current `Campaign.Rating` estimates offense from the best equipped aerial attack
 
 Run `dotnet run --project tools/Simulation` for the [Power benchmarks and progression simulator](SIMULATION.md). The older smoke forecast below remains a separate comparison with fixed success probabilities.
 
-Build with `dotnet build`. Run `godot --headless --fixed-fps 60 --script res://tools/CampaignSmoke.gd -- --mission-smoke --campaign` with Godot .NET. This runs the opening and finale scenes with scripted completion, simulates intermediate settlements, reloads the save and checks prestige. `RouteSmoke.gd` exercises all eleven gate conditions using the separate full-kit fixture. Run these tests sequentially.
+Build with `dotnet build`. Run `godot --headless --fixed-fps 60 --script res://tools/CampaignSmoke.gd -- --mission-smoke --campaign` with Godot .NET. This runs the opening and finale scenes with scripted completion, simulates intermediate settlements, reloads the save and checks prestige. `DiscoverySmoke.gd` checks paid probes, discovery, migration, retries and first installation. `RouteSmoke.gd` exercises all 15 gate conditions using the separate full-kit fixture. Run these tests sequentially.
 
 10,000 seeded loot rolls per rating yielded 1.194, 1.468, 2.149 and 2.501 finds per clear at Power 100, 250, 500 and 700 respectively. With 18–22 segments per standard route, the model estimates **2:28 per successful mission** for travel and combat. The forecast across 10,000 campaigns including retries and ship time was **10.8 / 11.7 / 12.8 hours** at p10 / median / p90. Inputs include 215–295 px/s travel speed, 68–92% baseline clear probabilities, an additional 15 percentage points of failure risk for bosses and 1–4 minutes of ship time per clear. Combat time is estimated by goal. These are assumptions; the model does not play the levels or predict survival from gear. Actual completion time and difficulty need playtesting.
 
 ## Design targets for iteration
 
+The following design notes and older forecasts are proposals. Use [Current build](#current-build) for live rules and [Balance simulations](SIMULATION.md) for current estimates.
+
 ## First trip out
 
 1. New Game opens at the robot's ship terminal. Show **Power 100**, the two equipped items and one primary action: **Launch free probe**. Continue opens the last safe terminal state between missions.
-2. The first probe immediately finds a system with a safe, repeatable planet. Show **Planet 90–110 · You 100**. Highlight **Extraction 90**; show the deeper hunt at 110 so the player can see a reason to return.
+2. The first probe finds a planet. Show **Planet 90–110 · You 100** and highlight the first unknown area. Reveal the objective on touchdown.
 3. The short extraction route puts a rail before incoming fire and gives the player room to land a flip against an isolated raider. Include a mineral seam and an obvious exit. No mandatory kill or timed section.
 4. First successful extraction yields enough scrap for one basic improvement and a guaranteed level 1 common attack module with a different attack pattern. It counts toward the mission's gear total. Preview it against the starter; allow keeping both.
-5. Back at the terminal, compare the changed stats and Power, buy an upgrade and choose between the known hunt and a new probe. A failed run offers **Retry** and **Return to ship**. Never charge for retries or remove the last accessible route.
+5. Back at the terminal, compare the changed stats and Power, buy an upgrade and choose between an unexplored landing area and a new probe. A failed run offers **Retry** and **Return to ship**. Never charge for retries or remove the last accessible route.
 
 ### Fresh robot
 
@@ -136,7 +144,7 @@ Keep Power, scrap, current system and the tracked upgrade visible. Selecting a m
 | Bridge | Resume a known mission, review completed jobs, follow the next sector objective or launch a probe | Start |
 | Navigation → Probes | Choose sector, probe class and optional mineral bias. Show cost, success chance and predicted Power band before launch. Save results to the map | Free local scan at start; crafted deep-space probes later |
 | Navigation → System → Planet | Compare Power ranges, minerals, richness and hazards; pin or revisit a destination. Scanner reveals mining/expedition sites | First discovery |
-| Planet → Missions | Choose Extraction, Salvage, Hunt, Timed, Miniboss or Boss. Show exact Power, objective, estimated duration, threats, reward preview and failure rules before deploying | Extraction first; unlock others by local objectives |
+| Destination → Landings | Explore unknown areas. For visited areas, compare Power, objective, estimated duration, threats, rewards and failure rules | First landing teaches Extraction |
 | Cargo & Loadout | Review new gear, compare trigger effects, occupied sockets, damage, defense and projected Power. Equip, store, lock, sell or salvage | Start |
 | Workshop | Spend plasma on offense, defense or core. Preview costs, caps and changes. Later extract, install, refine, inject and tune individual components | Basic upgrades first; ship workshop upgrades unlock tools in stages |
 | Industry | Allocate minerals to conversion, review drill reserves, collection rate, transport status and time to depletion. Locate available seams | Conversion after first return; drills and orbital collection later |

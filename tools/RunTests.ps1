@@ -26,7 +26,7 @@ try {
     if ($LASTEXITCODE) { throw 'Rider logic checks failed' }
     $failed = @()
     # These cases share one isolated save. Keep restart immediately after keep-menu.
-    foreach ($case in 'Menu --keep-menu','Menu --verify-menu','Save --campaign','Tutorial --campaign','Campaign --campaign','Event --campaign',
+    foreach ($case in 'Menu --keep-menu','Menu --verify-menu','Save --campaign','Discovery --campaign','Tutorial --campaign','Campaign --campaign','Event --campaign',
         'Replay --campaign','Sector --campaign','Ghost --campaign','Mission','Ui','Trick','Technique','Socket --all-effects','Synergy --campaign','Ship','Mob','CombatArt','Recovery','Respawn','Passage',
         'Riding','Lighting','Motion','Defense','Crossing','Downhill','Route','Route --ride','Environment','Weather') {
         $test,$flag = $case.Split(' ')

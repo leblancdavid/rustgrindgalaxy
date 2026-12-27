@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using static EquipmentArt;
 
@@ -185,6 +186,9 @@ public partial class InventoryScreen
             float oldTime = current.Duration(old.ModuleType,stats["trick_speed"]);
             float newTime = next.Duration(item.ModuleType,totals["trick_speed"]);
             Change(timing,oldTime,newTime,"s",null);
+            if (item.ModuleType is ModuleType.Flip or ModuleType.Grab && old.ModuleType is ModuleType.Flip or ModuleType.Grab)
+                Change("Output / second",MathF.Round(current.Rating(old.ModuleType)/oldTime,1),
+                    MathF.Round(next.Rating(item.ModuleType)/newTime,1));
             if (item.ModuleType == ModuleType.Ultimate && (current.Variant == 0 || next.Variant == 0))
                 Change("Damage immunity",current.Variant == 0 ? oldTime : 0,next.Variant == 0 ? newTime : 0,"s");
         }
@@ -229,6 +233,14 @@ public partial class InventoryScreen
             if (keep) Column(_changes,$"{from} stays on another key. Its bonuses remain active.",Muted);
             if (shared) Column(_changes,$"{EquipmentArt.Name(item)} already contributes its bonuses on another key.",Muted);
             if (keep || shared) Column(_parts,"Shared parts stay active on another key and count once.",Muted);
+            if (shared) Column(_changes,"Both keys share repeat power. Alternate with a different module for full strength.",Gold);
+            if (item.Trick != null)
+                foreach (var trigger in Enum.GetValues<TrickTrigger>())
+                {
+                    string prior = old?.Trick?.Slots.GetValueOrDefault(trigger)?.Active.Name ?? "Empty";
+                    string nextPart = item.Trick.Slots.GetValueOrDefault(trigger)?.Active.Name ?? "Empty";
+                    if (prior != nextPart) Column(_changes,$"{Trigger(trigger)}   /   {prior} → {nextPart}",GameUi.Cyan);
+                }
         }
         _views.GetChild<Button>(1).Visible = _parts.GetChildCount() > 1;
         // Moving the pointer across another slot should not close the selected item's Details or Parts tab.

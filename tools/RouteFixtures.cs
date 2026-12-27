@@ -14,12 +14,18 @@ public partial class RouteFixtures : Node
         var grindZones = new HashSet<Biome>();
         var passageZones = new HashSet<Biome>();
         var passages = new HashSet<Passage>();
+        var eventKinds = new HashSet<RideEvent>();
+        var landings = new Random(731);
         for (int i = 1; i <= 1000; i++)
         {
             var d = new DiscoveryRecord { Seed = i, DifficultyTier = 1+i%5,
                 DestinationType = i%7 == 0 ? DestinationType.AbandonedStation : DestinationType.Planet,
                 EnvironmentTheme = (EnvironmentTheme)(i%4) };
-            var route = new MissionRoute(d,i+10);
+            var goal = (MissionGoal)((i/5) % MissionRoute.Goals.Length);
+            int area = landings.Next(Campaign.AreasPerSite);
+            var route = new MissionRoute(d,i+10,goal:goal,area:area);
+            if (Enumerable.Range(0,route.Segments.Count).Count(route.CanPlaceTarget) < MissionRoute.Quota(d.DifficultyTier))
+                return false;
             if (route.Segments.Count != MissionRoute.Length(d.DifficultyTier) ||
                 route.Segments.Count is < 18 or > 22 || route.Segments[^1].Kind != "FlatRun" ||
                 route.Segments.Count(s => s.Traversal?.IsCrossing == true) != 1 ||
@@ -32,8 +38,11 @@ public partial class RouteFixtures : Node
             if (route.Segments[^3] != grind &&
                 !TraversalTile.Lines.Any(line => line.All(t => route.Segments.Any(s => s.Traversal == t)))) return false;
             var events = route.Segments.Where(s => s.Traversal?.Event > RideEvent.None).ToList();
+            foreach (var segment in events) eventKinds.Add(segment.Traversal.Event);
+            bool lockdown = events.Any(s => s.Traversal.Event == RideEvent.Lockdown);
             if (route.Zones.Length < 2 || events.Count != 2 || events.Select(s => s.Kind).Distinct().Count() != 2 ||
-                !events.Any(s => s.Traversal.Event == RideEvent.Lockdown)) return false;
+                goal == MissionGoal.Siege && !lockdown || MissionRoute.Timed(goal) && lockdown ||
+                goal == MissionGoal.RailRush && !events.Any(s => s.Traversal == TraversalTile.Grind)) return false;
             var intro = new MissionRoute(d,i+10,true);
             if (intro.Segments[1].Floor.Min(f => f.EndY) > 44 ||
                 intro.Segments[9].Traversal != TraversalTile.Lockdown ||
@@ -41,7 +50,7 @@ public partial class RouteFixtures : Node
             if (d.DestinationType == DestinationType.Planet &&
                 (!route.Segments[2].Downhill || route.Segments.Count(s => s.Downhill) != DownhillRun.Tiles))
                 return false;
-            if (route.Itinerary != new MissionRoute(d,i+20).Itinerary ||
+            if (route.Itinerary != MissionRoute.Preview(d,area) || route.Itinerary != new MissionRoute(d,i+20,area:area).Itinerary ||
                 route.Zones.Distinct().Count() != route.Zones.Length ||
                 route.Segments.GroupBy(s => s.Zone).Any(g => g.Count() < 6 ||
                     !g.Any(s => s.Kind.Contains(' ')))) return false;
@@ -87,7 +96,8 @@ public partial class RouteFixtures : Node
         GD.Print($"1000 routes: {zones.Count} biomes, {kinds.Count} segment designs, {passages.Count} passages across {passageZones.Count} biomes");
         GD.Print("Grind biomes: ",string.Join(", ",grindZones),"; missing: ",
             string.Join(", ",TraversalTile.GrindLines.Where(t => !kinds.Contains(t.Name)).Select(t => t.Name)));
-        return zones.Count == 10 && grindZones.Count == 10 && kinds.Count == 72 &&
+        return zones.Count == 10 && grindZones.Count == 10 && kinds.Count == 76 &&
+            eventKinds.Count == Enum.GetValues<RideEvent>().Length-1 &&
             passageZones.Count == 10 && passages.Count == 5 &&
             TraversalTile.GrindLines.All(t => kinds.Contains(t.Name)) &&
             kinds.Contains("SteepRampDesc45") && kinds.Contains("SteepRampAsc45");
@@ -131,6 +141,29 @@ public partial class RouteFixtures : Node
         var rng = new System.Random(731);
         for (int i = 0; i < 500; i++)
             state.Data.Inventory.Add(TrickModule.Drop(i % 2 == 0 ? ModuleType.Grab : ModuleType.Flip, 4, rng));
+    }
+
+    public bool PrepareEvents(GameState state)
+    {
+        if (!GameState.Smoke) return false;
+        var site = state.GenerateDiscovery(ProbeTier.Basic);
+        if (!state.PrepareMission(site.Id,Array.FindIndex(site.Areas,a => a.Goal == MissionGoal.Timed))) return false;
+        var mission = state.ActiveMission;
+        mission.GravityScale = 1;
+        mission.Power = 100;
+        mission.RunSeed = 731;
+        var segments = mission.Route.Segments;
+        segments.Clear();
+        var flat = new MissionRoute.Segment(Biome.Industrial,"FlatRun",LevelTile.GetDefaultFloorSegments("FlatRun"),false);
+        segments.Add(flat);
+        void Add(TraversalTile line) => segments.Add(new(flat.Zone,line.Name,line.Floor,false,line));
+        Add(TraversalTile.Lockdown);
+        Add(TraversalTile.Lockdown);
+        foreach (var line in TraversalTile.BonusEvents) Add(line);
+        Add(TraversalTile.Parkour);
+        Add(TraversalTile.Damage);
+        segments.Add(flat);
+        return true;
     }
 
     public bool PreparePassages(GameState state)
@@ -198,9 +231,13 @@ public partial class RouteFixtures : Node
         return true;
     }
 
-    public Vector2 RailSeam(World world) => world.ActiveLevel.TileGenerator.ActiveTiles
-        .SelectMany(t => t.GetChildren().OfType<GrindRail>())
-        .First(r => r.NextRail != null && r.NextRail.GetParent() != r.GetParent()).EndPoint;
+    public double RailDistance { get; private set; }
+    public Vector2 RailSeam(World world)
+    {
+        world.Player.RailTravelled += distance => RailDistance += distance;
+        return world.ActiveLevel.TileGenerator.ActiveTiles.SelectMany(t => t.GetChildren().OfType<GrindRail>())
+            .First(r => r.NextRail != null && r.NextRail.GetParent() != r.GetParent()).EndPoint;
+    }
 
     // Show the real render path with fixed widths. Keep the sample spans
     // outside the scene tree so they never become playable rails.

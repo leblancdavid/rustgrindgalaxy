@@ -74,6 +74,11 @@ func run():
 	var view = root.get_camera_3d().get_parent()
 	var body = view.get_node("Rider")
 	var board = view.get_node("EnergyBoard")
+	# The fixture holds the carrier level. Measure the suspension relative
+	# to the moving pivot, excluding the depth sweep of end-over-end spins.
+	var anchor = rider.get_node("VisualContainer/BoardSprite")
+	var travel = func():
+		return Vector2(board.position.x,6-board.position.y)-anchor.global_position
 	var camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 116
@@ -139,13 +144,20 @@ func run():
 					assert(view.get_node("CombatLighting").get_children().any(func(l):return l.visible))
 					if rendered: assert(kit.CheckOrigin(view,mark),str("emitter ",i))
 			else:
+				var free = travel.call()
 				Input.action_press("trick_flip")
 				await frames(2)
 				Input.action_release("trick_flip")
-				await frames(3)
+				var during = travel.call()
+				await frames(2)
+				var settling = travel.call()
+				assert(free.length()>1 and during.distance_to(free)<.75,str("flip entry ",i))
+				assert(settling.length()>0 and settling.length()<during.length(),str("flip blend ",i))
+				await frames(1)
 				if i==3: await picture(camera,body,"cork-start")
 				await frames(roundi(60*duration*.34)-4)
 				assert(rider.IsFlipping and board.basis.is_finite() and not board.basis.is_equal_approx(Basis.IDENTITY))
+				assert(travel.call().length()<.001)
 				assert(kit.ArmAngles(view,rider).distance_to(start)>.2,str("open ",i))
 			var title: String = rider.LastStartedTrickName
 			assert(not seen.has(title),title)

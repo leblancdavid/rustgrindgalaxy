@@ -101,7 +101,7 @@ public partial class PlayerController
         // Count starts even with an empty start socket or a canceled trick.
         if (slot == TrickTrigger.OnStart && type != ModuleType.Ultimate)
         {
-            _sequence.Start(type == ModuleType.Grind ? -1 : ActiveTrickKey, Stats.ComboSeconds);
+            _sequence.Start(type == ModuleType.Grind ? -1 : ActiveTrickKey, Stats.ComboSeconds,Host(type)?.InstanceId);
             _normal.Time = 0;
             _normal.Ran = false;
             _bonuses = _chain.Start(Host(type));

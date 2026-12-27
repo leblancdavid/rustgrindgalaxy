@@ -13,7 +13,6 @@ public partial class MissionView3D : Node3D
     private Label3D? _ghostMarker;
     internal RiderModel.RacePose RecordRider() => _rider.Record(_world.Player);
     internal RiderModel Rider => _rider;
-    private readonly Node3D _fields = new();
     private readonly PlaceholderModels _models = new();
     private RobotPaint? _robotColors;
     private readonly Dictionary<Node2D, Node3D> _moving = new();
@@ -148,14 +147,6 @@ public partial class MissionView3D : Node3D
         _camera.Basis = RideBasis;
         _models.BuildSky(this,mission);
         if (mission.Power > 0 && !mission.Practice) BuildSectorRig(mission);
-        AddChild(_fields);
-        foreach (float x in new[] { RideEvents.Left, RideEvents.Right })
-        {
-            _models.Box(_fields,new(x,86,0),new(9,500,56),new Color("ff4356")).Transparency = .58f;
-            for (int i = 0; i < 24; i++)
-                _models.Box(_fields,new(x,i*16-158,25),new(13,4,4),new Color("ff4356"),.35f);
-        }
-
         _rider = new RiderModel(this,world.Player,_models);
         _feedback.Initialize(_camera,world.Player,_rider);
         _feedback.ArmorStruck += MarkImpact;
@@ -305,8 +296,7 @@ public partial class MissionView3D : Node3D
         var visibleCenter = new Vector2(_rider.Position.X,-_rider.Position.Y);
         _combatLights.Rider = Point(visibleCenter);
         UpdateSectorRig(player.CanProcess());
-        _fields.Visible = _world.Events.Locked;
-        if (_fields.Visible) _fields.Position = Point(_world.Events.Origin);
+        UpdateEventModels();
         for (int i = _flares.Count - 1; i >= 0 && player.CanProcess(); i--)
         {
             var (burst, age, radius, mineral, tint) = _flares[i];
@@ -356,12 +346,8 @@ public partial class MissionView3D : Node3D
         bool arena = IsInstanceValid(boss) && boss.Engaged;
         if (arena && !_preferences.ReducedMotion)
             target.X = player.Position.X + Mathf.Clamp((boss.Position.X-player.Position.X)*.4f,-115,115);
-        if (_fields.Visible)
-        {
-            target.X = _fields.Position.X + 640;
-            target.Y = _fields.Position.Y - 110 + rise*.32f;
-        }
-        float zoom = arena && !_preferences.ReducedMotion ? 48 : _fields.Visible ? 14 : 0;
+        if (_world.Events.Locked) target = Point(_world.Events.DomeCenter) + Vector3.Up*80;
+        float zoom = arena && !_preferences.ReducedMotion ? 48 : _world.Events.Locked ? 50 : 0;
         _camera.Size = Mathf.Lerp(_camera.Size,RideViewSize + zoom,1-Mathf.Exp(-7*(float)delta));
         _focus = _focus.DistanceTo(target) > 320 || delta == 0 ? target
             : _focus.Lerp(target, 1 - Mathf.Exp(-10 * (float)delta));
@@ -383,7 +369,7 @@ public partial class MissionView3D : Node3D
         _feedback.RideWeather = _models.UpdateLandscape(_focus, _rider, _time, tiles[segment], tiles[Mathf.Max(0,segment-1)].Zone,
             (player.Position.X - tiles[segment].Position.X) / MissionRoute.Width);
 
-        _gate.ShowState(_world.CanExtract());
+        _gate.ShowState(_world.CanExtract(),(float)delta,_preferences.ReducedMotion);
         Vector2? threat = null;
         float bestDistance = 300*300;
         bool lookAhead = !_preferences.ReducedMotion && !player.IsDead && !player.IsRecovering &&
@@ -438,10 +424,10 @@ public partial class MissionView3D : Node3D
                     else _models.LightSalvage(source,model.Position,_focus);
                     break;
                 case RespawnBeacon beacon:
-                    ((RouteSignal)model).ShowState(beacon.Activated);
+                    ((RouteSignal)model).ShowBeacon(beacon.Activated,(float)delta,_preferences);
                     break;
                 case ShockHazard hazard:
-                    ((RouteSignal)model).ShowState(hazard.Suppressed <= 0);
+                    ((RouteSignal)model).ShowState(hazard.Suppressed <= 0,(float)delta,_preferences.ReducedMotion);
                     break;
                 case EnemyBase enemy:
                     // Keep the projector upright through recoil, banking and facing flips.

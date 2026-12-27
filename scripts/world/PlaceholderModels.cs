@@ -392,21 +392,31 @@ public sealed partial class PlaceholderModels
         var region = MissionRoute.Regions[(int)tile.Zone];
         var surface = new Color(region.Ground);
         var trim = new Color(region.Accent);
-        if (tile.Event != RideEvent.None || tile.Transition)
+        if (tile.Event == RideEvent.Lockdown)
         {
-            var stations = tile.Event == RideEvent.Lockdown
-                ? new[] { RideEvents.Left, RideEvents.Right } : tile.Transition ? new[] { 640f } : new[] { 1160f };
-            foreach (float x in stations)
+            for (int side = -1; side <= 1; side += 2)
             {
-                var p = new Vector3(tile.Position.X+x,-tile.Position.Y-tile.GetGroundYAt(x),-42);
-                ReserveSignal(p.X,19);
-                var light = tile.Event == RideEvent.Lockdown ? Red : tile.Transition ? trim : Cyan;
-                Box(view,p+new Vector3(0,92,0),new(22,228,18),Ink);
-                Box(view,p+new Vector3(0,92,10),new(4,216,2),light);
-                for (int k = 0; k < 3; k++)
-                    Box(view,p+new Vector3(0,162+k*19,14),new(38,6,6),light,.28f);
-                Box(view,p+new Vector3(0,0,42),new(24,7,76),light);
+                float x = RideEvents.CenterX + side*RideEvents.Radius;
+                var p = new Vector3(tile.Position.X+x,-tile.Position.Y-tile.LeftGroundY,0);
+                ReserveSignal(p.X,25);
+                Hull(view,p+new Vector3(0,-5,0),new(44,13,52),Ink);
+                Hull(view,p+new Vector3(0,1,-21),new(27,14,13),Steel);
+                Strip(view,p+new Vector3(0,2,0),new(8,3,48),Red);
+                for (int i = -1; i <= 1; i++)
+                    Strip(view,p+new Vector3(i*8,-5,27),new(4,7,2),Red,-.35f);
             }
+        }
+        else if (tile.Event != RideEvent.None || tile.Transition)
+        {
+            float x = tile.Transition ? 640 : RideEvents.GateX;
+            var p = new Vector3(tile.Position.X+x,-tile.Position.Y-tile.GetGroundYAt(x),-42);
+            ReserveSignal(p.X,19);
+            var light = tile.Transition ? trim : Cyan;
+            Box(view,p+new Vector3(0,92,0),new(22,228,18),Ink);
+            Box(view,p+new Vector3(0,92,10),new(4,216,2),light);
+            for (int k = 0; k < 3; k++)
+                Box(view,p+new Vector3(0,162+k*19,14),new(38,6,6),light,.28f);
+            Box(view,p+new Vector3(0,0,42),new(24,7,76),light);
         }
         bool stairs = DressDeck(view, tile, actorXs);
         if (!tile.NaturalGround) BuildRim(view,tile,stairs,previous);

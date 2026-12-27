@@ -3,7 +3,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-public enum MissionGoal { Extraction, Timed, Hunt, Miniboss, Boss, Salvage, Recovery, Rush, Bounty, Vault, Siege }
+public enum MissionGoal { Extraction, Timed, Hunt, Miniboss, Boss, Salvage, Recovery, Rush, Bounty, Vault, Siege,
+    Courier, Freestyle, RailRush, Escape }
 public enum Biome { Industrial, Station, Jungle, Hills, Desert, Mountain, Underwater, Caves, Ruins, City }
 
 public sealed class MissionRoute
@@ -32,19 +33,28 @@ public sealed class MissionRoute
     public readonly int LandscapeSeed;
     public readonly EnvironmentTheme Theme;
     public string Itinerary => Describe(Zones);
-    public static string Preview(DiscoveryRecord destination) => Describe(Geography(destination));
+    public static string Preview(DiscoveryRecord destination, int area = 0) => Describe(Geography(destination,area));
     private static string Describe(Biome[] zones) => string.Join(" → ", zones.Select(z => Regions[(int)z].Name));
     public static readonly string[] Goals = { "Extraction", "Time trial", "Hunt", "Miniboss", "Boss", "Salvage",
-        "Recovery", "Salvage rush", "Bounty", "Vault", "Siege" };
+        "Recovery", "Salvage rush", "Bounty", "Vault", "Siege", "Courier", "Freestyle", "Rail rush", "Escape" };
     public static bool NeedsKills(MissionGoal goal) => goal is MissionGoal.Hunt or MissionGoal.Recovery or MissionGoal.Bounty or MissionGoal.Siege;
-    public static bool NeedsCargo(MissionGoal goal) => goal is MissionGoal.Salvage or MissionGoal.Recovery or MissionGoal.Rush or MissionGoal.Vault;
-    public static bool Timed(MissionGoal goal) => goal is MissionGoal.Timed or MissionGoal.Rush or MissionGoal.Bounty;
+    public static bool NeedsCargo(MissionGoal goal) => goal is MissionGoal.Salvage or MissionGoal.Recovery or MissionGoal.Rush;
+    public static bool Timed(MissionGoal goal) => goal is MissionGoal.Timed or MissionGoal.Rush or MissionGoal.Bounty or MissionGoal.Courier or MissionGoal.Escape;
     public static bool Guardian(MissionGoal goal) => goal is MissionGoal.Boss or MissionGoal.Miniboss or MissionGoal.Vault or MissionGoal.Siege;
-    public static int TimeLimit(MissionGoal goal,int tier) => Deadline(tier) + (goal == MissionGoal.Bounty ? 45 : goal == MissionGoal.Rush ? 20 : 0);
+    public static int TimeLimit(MissionGoal goal,int tier) => Deadline(tier) + (goal == MissionGoal.Bounty ? 45 :
+        goal is MissionGoal.Rush or MissionGoal.Courier ? 20 : goal == MissionGoal.Escape ? 10 : 0);
     // At 275 px/s, 84–102 seconds of travel leaves room for combat in a 2:30 ride.
     public static int Length(int tier) => 17 + tier;
     public static int Deadline(int tier) => (int)Math.Ceiling((Length(tier) * Width / 275f + 45 - tier * 4) / 5) * 5;
     public static int Quota(int tier) => 3 + tier / 2;
+    internal bool CanPlaceTarget(int index) => index > 0 && index < Segments.Count-1 &&
+        Segments[index] is { Traversal: null, Downhill: false, Transition: false };
+    public static int Targets(MissionGoal goal,int tier) => goal switch
+    {
+        MissionGoal.Bounty => 1, MissionGoal.Siege => 2, MissionGoal.Vault => 2,
+        MissionGoal.Freestyle => 4 + tier, MissionGoal.RailRush => 400 + 80*tier,
+        _ => Quota(tier)
+    };
     public static int Reward(MissionGoal goal, int tier) => 3 + tier * 2 + (goal switch
     {
         MissionGoal.Extraction => 0, MissionGoal.Salvage => 2, MissionGoal.Boss => 12,
@@ -54,20 +64,24 @@ public sealed class MissionRoute
     public static string Brief(MissionGoal goal, int tier) => goal switch
     {
         MissionGoal.Timed => $"Extract in {Deadline(tier)/60}:{Deadline(tier)%60:00}",
-        MissionGoal.Hunt => $"Defeat {Quota(tier)} enemies and extract",
+        MissionGoal.Hunt => $"Defeat {Quota(tier)} marked targets and extract",
         MissionGoal.Miniboss => "Defeat the Sentinel and extract",
         MissionGoal.Boss => "Defeat the Warden and extract",
         MissionGoal.Salvage => $"Collect {3+tier} minerals and extract",
         MissionGoal.Recovery => $"Collect {3+tier} minerals and defeat {Quota(tier)} enemies",
         MissionGoal.Rush => $"Collect {3+tier} minerals and extract in {TimeLimit(goal,tier)/60}:{TimeLimit(goal,tier)%60:00}",
-        MissionGoal.Bounty => $"Defeat {Quota(tier)} enemies and extract in {TimeLimit(goal,tier)/60}:{TimeLimit(goal,tier)%60:00}",
-        MissionGoal.Vault => $"Collect {3+tier} minerals and defeat the Sentinel",
-        MissionGoal.Siege => $"Defeat {Quota(tier)} enemies including the Sentinel",
+        MissionGoal.Bounty => $"Catch the marked elite and extract in {TimeLimit(goal,tier)/60}:{TimeLimit(goal,tier)%60:00}",
+        MissionGoal.Vault => "Collect both marked keys and defeat the Sentinel",
+        MissionGoal.Siege => "Destroy both marked turrets and defeat the Sentinel",
+        MissionGoal.Courier => $"Deliver the case in {TimeLimit(goal,tier)/60}:{TimeLimit(goal,tier)%60:00} · Avoid hits for up to +5 scrap",
+        MissionGoal.Freestyle => $"Score {Targets(goal,tier)} points · Land tricks, +1 for perfect landings",
+        MissionGoal.RailRush => $"Grind {Targets(goal,tier)} px across any number of rails",
+        MissionGoal.Escape => "Outrun the shockwave to the extraction gate",
         _ => "Reach the extraction gate"
     };
 
     // A destination keeps its geography on repeat visits. Only the ride through it changes.
-    private static Biome[] Geography(DiscoveryRecord d)
+    private static Biome[] Geography(DiscoveryRecord d, int area)
     {
         var rng = new Random((int)(d.Seed ^ (d.Seed >> 32)));
         Biome[][] paths = d.DestinationType != DestinationType.Planet
@@ -82,13 +96,15 @@ public sealed class MissionRoute
             };
         var path = paths[rng.Next(paths.Length)];
         // Keep the itinerary stable for return visits. Most planets have two changes of scenery.
-        return path.Take(path.Length == 3 && rng.Next(4) == 0 ? 2 : path.Length).ToArray();
+        int length = path.Length == 3 && rng.Next(4) == 0 ? 2 : path.Length;
+        return Enumerable.Range(0,length).Select(i => path[(i+area)%length]).ToArray();
     }
 
-    public MissionRoute(DiscoveryRecord destination, long seed, bool opening = false)
+    public MissionRoute(DiscoveryRecord destination, long seed, bool opening = false,
+        MissionGoal goal = MissionGoal.Extraction, int area = 0)
     {
-        Zones = Geography(destination);
-        LandscapeSeed = (int)(destination.Seed ^ (destination.Seed >> 32));
+        Zones = Geography(destination,area);
+        LandscapeSeed = (int)(destination.Seed ^ (destination.Seed >> 32)) ^ (area * 7919);
         Theme = destination.EnvironmentTheme;
         var rng = new Random((int)(seed ^ (seed >> 32)));
         int count = opening ? 12 : Length(destination.DifficultyTier);
@@ -99,9 +115,19 @@ public sealed class MissionRoute
         // Keep a normal approach after a biome change and a recovery tile after the gap.
         int gap = rng.Next(8,10);
         while ((gap-2)*Zones.Length/count != gap*Zones.Length/count) gap++;
-        var bonuses = new[] { TraversalTile.Relay, TraversalTile.CrystalRun, TraversalTile.Intercept };
-        var bonus = bonuses[rng.Next(bonuses.Length)];
-        bool lockdownFirst = rng.Next(2) == 0;
+        var bonuses = TraversalTile.BonusEvents;
+        var bonus = goal switch
+        {
+            MissionGoal.RailRush => TraversalTile.Grind, MissionGoal.Freestyle => TraversalTile.Freestyle,
+            MissionGoal.Salvage or MissionGoal.Rush => TraversalTile.CrystalRun,
+            MissionGoal.Escape or MissionGoal.Courier or MissionGoal.Timed => TraversalTile.Relay,
+            _ => bonuses[rng.Next(bonuses.Length)]
+        };
+        bool arena = goal == MissionGoal.Siege ||
+            goal is MissionGoal.Recovery or MissionGoal.Hunt or MissionGoal.Miniboss or MissionGoal.Vault && rng.Next(2) == 0;
+        var other = arena ? TraversalTile.Lockdown : bonuses[rng.Next(bonuses.Length)];
+        if (other == bonus) other = bonuses[(Array.IndexOf(bonuses,bonus)+1)%bonuses.Length];
+        if (rng.Next(2) == 0) (bonus,other) = (other,bonus);
         bool needsProfile = true;
         bool placedGrindLine = false;
         for (int i = 0; i < count; i++)
@@ -123,9 +149,9 @@ public sealed class MissionRoute
                 9 => TraversalTile.Lockdown, _ => null
             } : i switch
             {
-                5 => lockdownFirst ? TraversalTile.Lockdown : bonus,
+                5 => other,
                 _ when i == gap => crossing,
-                _ when i == count-5 => lockdownFirst ? bonus : TraversalTile.Lockdown,
+                _ when i == count-5 => bonus,
                 _ => null
             };
             if (challenge != null)

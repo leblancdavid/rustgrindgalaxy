@@ -14,6 +14,7 @@ public partial class ShipDeck : Node2D
     private readonly ShaderMaterial[] _shafts = new ShaderMaterial[5];
     private readonly Node3D[] _machines = new Node3D[5];
     private Node3D _tug;
+    private ShaderMaterial _sky;
     private GameState _state = null!;
     private PlayerController _player = null!;
     private bool _showBalance;
@@ -83,7 +84,7 @@ public partial class ShipDeck : Node2D
         _scene.AddChild(sun);
         _scene.AddChild(new DirectionalLight3D { Name = "PlanetBounce", RotationDegrees = new(-14,139,0),
             LightColor = new("ff9762"), LightEnergy = .82f, LightSpecular = .4f });
-        var nebula = SurfaceMaps.Sky();
+        var nebula = _sky = SurfaceMaps.Sky();
         nebula.SetShaderParameter("zenith",new Color("0a102c"));
         nebula.SetShaderParameter("dusk",new Color("633773"));
         nebula.SetShaderParameter("open_sky",1f);
@@ -202,6 +203,16 @@ public partial class ShipDeck : Node2D
     {
         var d = _state.Data;
         _state.Sounds.StartScore(d.Sector,true);
+        var planet = _scene.GetNode<MeshInstance3D>("Planet");
+        var day = new Color(Campaign.OrbitColors[d.Sector]);
+        var dusk = new Color("633773").Lerp(day,.28f);
+        _sky.SetShaderParameter("dusk",dusk);
+        ((ShaderMaterial)planet.MaterialOverride).SetShaderParameter("sunlit",day);
+        ((ShaderMaterial)planet.GetNode<MeshInstance3D>("Limb").MaterialOverride)
+            .SetShaderParameter("tint",day.Lerp(new Color("9ad8ff"),.48f));
+        ((ShaderMaterial)planet.GetNode<MeshInstance3D>("Rings").MaterialOverride)
+            .SetShaderParameter("dust",day.Lerp(new Color("cb8956"),.42f));
+        _scene.GetNode<DirectionalLight3D>("PlanetBounce").LightColor = day;
         for (int i=0;i<_badges.Length;i++) _badges[i].Visible = d.Medals.Contains(Campaign.Guardians[i]);
         _player.ConfigureRider(_state.Loadout(), d);
         _machines[4].Visible = d.ExpeditionDestination.Length == 0 || _state.ExpeditionReady;
@@ -305,6 +316,8 @@ public partial class ShipDeck : Node2D
             tip = $"Ride with {K(0)} / {K(1)} to the Bridge. Press [{K(9)}] to plan your first flight.";
         else if (d.CampaignVersion > 0 && d.CompletedMissionCount == 1 && d.Inventory.Exists(g => g.Name == "Nose grab" && !d.TrickKeys.ContainsValue(g.Id)))
             tip = $"Open [{K(10)}] Inventory and equip Nose grab on a second key to alternate attacks.";
+        else if (d.CampaignVersion > 0 && !d.WorkshopUnlocked && d.CompletedMissionCount <= 3)
+            tip = $"Ride left of the Bridge to Augments. Press [{K(9)}] to unlock the Foundry and claim Rocket Kick for free.";
         Label(0,524,960,tip,"c2d5eb");
     }
 }

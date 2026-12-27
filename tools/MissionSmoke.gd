@@ -55,6 +55,16 @@ func motion_frame(prefix, take, tick):
 	image.resize(640,360,Image.INTERPOLATE_LANCZOS)
 	assert(image.save_png("user://smoke-%s-%d-%02d.png"%[prefix,take,tick/2])==OK)
 
+func check_beam(beacon,beam,camera):
+	var lens = Vector3(beacon.global_position.x,24-beacon.global_position.y,0)
+	var bounds = beam.get_aabb()
+	var base = beam.to_global(Vector3.UP*bounds.position.y)
+	var top = beam.to_global(Vector3.UP*bounds.end.y)
+	assert(beam.is_visible_in_tree() and base.distance_to(lens)<.005)
+	assert(absf(camera.basis.x.dot(top-base))<.005)
+	assert(camera.basis.y.dot(top-camera.global_position)>camera.size*.5)
+	assert(beam.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+
 func check_layer_depth(view):
 	# Only the horizontal and vertical offsets change as the rider moves.
 	# Check the widest rotated crown or capstone against the flight lanes.

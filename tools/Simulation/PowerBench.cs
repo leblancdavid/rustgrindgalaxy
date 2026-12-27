@@ -59,7 +59,7 @@ static class PowerBench
             double total = 0;
             for (int i = 0; i < 10; i++)
             {
-                sequence.Start(alternate ? 1 + i % 2 : 1, 2);
+                sequence.Start(alternate ? 1 + i % 2 : 1, 2,alternate && i%2 == 1 ? "grab" : "flip");
                 total += sequence.Power;
             }
             return total;
@@ -91,13 +91,23 @@ static class PowerBench
             var tuned = Kit();
             tuned.TrickFor(1).Trick.Tune = tune;
             var r = Test($"Flip tune {tune:+0;-0}", data, tuned);
-            Check(Math.Abs(r.CycleDps - baseline.CycleDps) < .001, "tuning throughput");
+            Check(r.Power == baseline.Power && Math.Abs(r.CycleDps - baseline.CycleDps) < .001, "tuning throughput");
             Check(Measure(data, tuned, .6).Completions == (tune < 0 ? 10 : 0), "airtime");
         }
+        var extra = new SubmoduleItem("second", ModuleRarity.Common, "ice_lance", [new PassiveRoll("chill_duration",10)]);
+        var paired = Kit();
+        paired.TrickFor(1).Trick.Slots[TrickTrigger.OnStart] = extra;
+        var rail = Kit();
+        rail.Grind.Trick.Slots[TrickTrigger.OnComplete] = extra;
+        int pairedPower = Campaign.Rating(data, paired);
+        int railPower = Campaign.Rating(data, rail);
+        int ultimatePower = Campaign.Rating(data, Kit(true));
+        Check(pairedPower == (int)Math.Round(100*Math.Pow(1.5,.6)), "secondary socket contribution");
+        Check(railPower > baseline.Power && railPower < pairedPower &&
+            ultimatePower > baseline.Power && ultimatePower < pairedPower, "intermittent attacks");
         var empty = Kit();
         empty.TrickFor(1).Trick.Slots.Clear();
         var unarmed = Test("No attack", data, empty);
-        Check(unarmed.Dps == 0 && unarmed.Power < baseline.Power, "empty attack slot");
-        if (unarmed.Power > 0) Console.WriteLine($"Review: zero attack damage still scores {unarmed.Power} Power.");
+        Check(unarmed.Dps == 0 && unarmed.Power == 0, "empty attack slot");
     }
 }

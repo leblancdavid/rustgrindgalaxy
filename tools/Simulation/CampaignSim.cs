@@ -5,7 +5,7 @@ record Run(int Seed, Strategy Strategy)
 {
     public List<SectorResult> Sectors { get; } = new();
     public double Seconds;
-    public int Failures, Timeouts, Clears, Finds, Upgrades, LongestDrySpell;
+    public int Failures, Timeouts, Clears, Finds, Upgrades, LongestDrySpell, Probes, ProbeScrap;
     public string Status = "complete";
 }
 
@@ -15,9 +15,10 @@ static class CampaignSim
     const int AttemptLimit = 12;
     static double CombatSeconds(MissionGoal goal, int tier) => goal switch
     {
-        MissionGoal.Timed => 0, MissionGoal.Boss => 150, MissionGoal.Miniboss => 90,
-        MissionGoal.Hunt or MissionGoal.Recovery or MissionGoal.Bounty => MissionRoute.Quota(tier) * 7,
-        MissionGoal.Vault => 100, MissionGoal.Siege => 90 + MissionRoute.Quota(tier) * 7, _ => 40
+        MissionGoal.Timed or MissionGoal.Escape => 0, MissionGoal.Courier => 6, MissionGoal.Rush => 10,
+        MissionGoal.Boss => 150, MissionGoal.Miniboss => 90, MissionGoal.Bounty => 15,
+        MissionGoal.Hunt or MissionGoal.Recovery => MissionRoute.Quota(tier) * 7,
+        MissionGoal.Vault => 100, MissionGoal.Siege => 90 + MissionRoute.Targets(goal,tier) * 7, _ => 40
     };
 
     public static Run Play(int seed, Strategy strategy)
@@ -37,12 +38,33 @@ static class CampaignSim
                 kit = new(kit.Ollie, kit.Grind, kit.TrickFor(1), null, TrickModule.StarterUltimate().Build());
                 power = Campaign.Rating(d, kit);
             }
-            var site = new DiscoveryRecord { ProbeTier = (ProbeTier)player.Next(3) };
-            Campaign.Survey(d, site, power);
-            int tier = site.DifficultyTier, entry = power, failures = result.Failures, finds = result.Finds;
+            int entry = power, failures = result.Failures, finds = result.Finds;
             while (d.Objective < Campaign.Objectives)
             {
-                var goal = Campaign.Goal(d);
+                if (d.Objective < Campaign.AreaClears && d.Objective % Campaign.AreasPerSite == 0)
+                {
+                    var probe = (ProbeTier)player.Next(3);
+                    if (d.Scrap < Campaign.ProbeCost(d,probe)) probe = ProbeTier.Basic;
+                    int price = Campaign.ProbeCost(d,probe);
+                    if (d.Scrap < price) return result with { Status = $"probe S{d.Sector+1}" };
+                    d.Scrap -= price;
+                    result.ProbeScrap += price;
+                    result.Probes = ++d.ProbeLaunchCount;
+                    var found = new DiscoveryRecord { ProbeTier = probe, Seed = player.NextInt64() };
+                    Campaign.Survey(d,found,power);
+                    d.Discoveries.Add(found);
+                    result.Seconds += 15;
+                }
+                bool signal = d.Objective == Campaign.AreaClears;
+                var site = signal ? d.Discoveries.First(s => s.Sector == d.Sector) : d.Discoveries[^1];
+                int tier = site.DifficultyTier;
+                var area = site.Areas[signal ? Campaign.Signal : d.Objective % Campaign.AreasPerSite];
+                if (result.Clears == 0)
+                {
+                    var tutorial = site.Areas.Single(a => a.Goal == MissionGoal.Extraction);
+                    (tutorial.Goal,area.Goal) = (area.Goal,tutorial.Goal);
+                }
+                var goal = area.Goal;
                 int mission = Campaign.MissionPower(site, goal);
                 // Independent streams keep later objectives paired across spending strategies.
                 var rng = new Random(unchecked(seed * 1009 + result.Clears));
@@ -53,6 +75,7 @@ static class CampaignSim
                 int runSeed;
                 for (int attempt = 1; ; attempt++)
                 {
+                    area.Visits++;
                     runSeed = rng.Next();
                     double elapsed = length / (speed * (.9 + .25 * rng.NextDouble())) + fight;
                     bool timedOut = MissionRoute.Timed(goal) && elapsed > MissionRoute.TimeLimit(goal, tier);
@@ -69,7 +92,7 @@ static class CampaignSim
                 }
 
                 int before = power;
-                int budget = Campaign.Budget(mission, new Random(runSeed));
+                int budget = Campaign.GearBudget(mission,runSeed,d.Objective+1);
                 result.Finds += budget;
                 if (goal == MissionGoal.Boss)
                     result.Sectors.Add(new(d.Sector, result.Seconds / 3600, entry, power,
@@ -78,7 +101,7 @@ static class CampaignSim
                 {
                     for (int i = result.Clears == 0 ? 1 : 0; i < budget; i++)
                     {
-                        var loot = new Random(unchecked(runSeed + 7919 * i));
+                        var loot = Campaign.CargoRandom(runSeed,i);
                         loot.NextDouble(); // Tuner roll precedes the cargo type.
                         if (Campaign.CargoType(d, mission, loot) != ModuleType.Flip) continue;
                         var flip = Campaign.Host(mission, ModuleType.Flip, loot).Build();
@@ -95,6 +118,9 @@ static class CampaignSim
                 if (power > before) { result.Upgrades++; dry = 0; }
                 else result.LongestDrySpell = Math.Max(result.LongestDrySpell, ++dry);
                 result.Clears++;
+                if (!Campaign.CountsForCampaign(d,site,Array.IndexOf(site.Areas,area)))
+                    throw new InvalidOperationException("Duplicate or ineligible landing");
+                area.Clears++;
                 d.Objective++;
             }
             if (Campaign.Gate(d))
@@ -110,7 +136,8 @@ static class CampaignSim
 
     static void Spend(GameData d, Strategy strategy, ref int plasma)
     {
-        while (d.HullLevel < GameState.MaxLevel && d.Scrap >= Campaign.UpgradeCost(d.HullLevel))
+        while (d.HullLevel < GameState.MaxLevel &&
+            d.Scrap >= Campaign.UpgradeCost(d.HullLevel)+Campaign.ProbeCost(d,ProbeTier.Basic))
             d.Scrap -= Campaign.UpgradeCost(d.HullLevel++);
         while (true)
         {

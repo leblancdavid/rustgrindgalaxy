@@ -5,8 +5,9 @@ using System.Linq;
 
 public partial class GameState
 {
-    private static bool LegacyFixture => OS.GetCmdlineUserArgs().Contains("--mission-smoke")
+    private static bool LegacyFixture => Smoke && OS.IsDebugBuild()
         && !OS.GetCmdlineUserArgs().Contains("--campaign");
+    internal bool FullKit => Data.CampaignVersion == 0 && LegacyFixture;
     private static GameData FreshCampaign() => new() { CampaignVersion = 1, StarterTricks = TrickModule.CampaignKit() };
 
     public bool StartNewCampaign()
@@ -35,15 +36,73 @@ public partial class GameState
         return false;
     }
     public int Power => Campaign.Rating(Data, Loadout());
-    public bool IsObjective(DiscoveryRecord site, MissionGoal goal) =>
-        !Campaign.Gate(Data) && site.Sector == Data.Sector && goal == Campaign.Goal(Data);
+    private static void ValidateCharts(GameData data)
+    {
+        var counts = new int[Campaign.Sectors.Length];
+        foreach (var site in data.Discoveries)
+        {
+            int ordinal = counts[site.Sector]++;
+            // Older slots have aggregate visit counts but no record of individual landings.
+            // Keep their campaign milestones and unlock the new chart without charging again.
+            site.Areas ??= Campaign.Chart(site,ordinal);
+            if (site.Areas.Length != Campaign.AreasPerSite + (ordinal == 0 ? 1 : 0))
+                throw new System.Text.Json.JsonException("Invalid landing chart.");
+            for (int i=0;i<site.Areas.Length;i++)
+            {
+                var area = site.Areas[i];
+                if (area == null || !Enum.IsDefined(area.Goal) || (area.Goal == MissionGoal.Boss) != (i == Campaign.Signal)
+                    || area.Clears < 0 || area.Visits < area.Clears || area.BestSeconds < 0)
+                    throw new System.Text.Json.JsonException("Invalid landing area.");
+            }
+        }
+    }
 
-    public bool CanLaunch(DiscoveryRecord site, MissionGoal goal) =>
-        Data.CampaignVersion == 0 || (Data.CompletedMissionCount > 0 || goal == MissionGoal.Extraction)
-        && (goal != MissionGoal.Boss || site.Sector < Data.Sector || Data.Objective >= Campaign.Objectives - 1);
+    internal bool CanLand(DiscoveryRecord site, int index)
+    {
+        if (FullKit) return Enum.IsDefined((MissionGoal)index);
+        if (Data.CampaignVersion != 1 || !site.IsUnlocked || site.Sector > Data.Sector ||
+            index < 0 || index >= Campaign.VisibleAreas(Data,site)) return false;
+        // A failed tutorial keeps the same landing area until the first extraction.
+        return Data.CompletedMissionCount > 0 || site.Areas[index].Visits > 0 ||
+            !Data.Discoveries.Any(d => d.Areas.Any(a => a.Visits > 0));
+    }
+
+    internal int NextArea(DiscoveryRecord site)
+    {
+        if (FullKit || site.Sector != Data.Sector) return -1;
+        return Enumerable.Range(0,Campaign.VisibleAreas(Data,site))
+            .Where(i => CanLand(site,i) && Campaign.CountsForCampaign(Data,site,i))
+            .OrderByDescending(i => site.Areas[i].Visits > 0).FirstOrDefault(-1);
+    }
+
+    // Commit when World actually loads. A failed scene change or disk write leaves no intel.
+    internal bool ConfirmLanding()
+    {
+        if (ActiveMission is not { ArrivalPending:true } run) return true;
+        var site = GetDiscovery(run.DiscoveryId)!;
+        string before = System.Text.Json.JsonSerializer.Serialize(Data);
+        site.TimesVisited++;
+        if (run.AreaIndex >= 0)
+        {
+            var area = site.Areas[run.AreaIndex];
+            run.FirstVisit = area.Visits++ == 0;
+            if (run.Opening && run.FirstVisit)
+            {
+                // Any first coordinate can be the safe arrival. Only swap unseen jobs.
+                var arrival = site.Areas.FirstOrDefault(a => a.Goal == MissionGoal.Extraction);
+                if (arrival != null) arrival.Goal = area.Goal;
+                area.Goal = MissionGoal.Extraction;
+            }
+        }
+        CommitShipChange(before,"Landed.");
+        if (SaveError.Length > 0) { CancelLaunch(); return false; }
+        run.ArrivalPending = false;
+        return true;
+    }
 
     public int ContractPower(DiscoveryRecord site, MissionGoal goal) =>
-        Campaign.Finished(Data) && IsObjective(site, goal) ? Campaign.Challenge(Data) : Campaign.MissionPower(site,goal);
+        Campaign.Finished(Data) && site.Sector == Data.Sector && goal == MissionGoal.Boss
+            ? Campaign.Challenge(Data) : Campaign.MissionPower(site,goal);
 
     private void BeginContract(DiscoveryRecord site, MissionRunData run)
     {
@@ -61,13 +120,13 @@ public partial class GameState
                 if (!run.Modifiers.Contains(MissionModifierType.UnstableRails)) run.Modifiers.Add(MissionModifierType.UnstableRails);
                 break;
         }
-        run.CampaignObjective = IsObjective(site,run.Goal);
+        run.CampaignObjective = run.AreaIndex >= 0 && Campaign.CountsForCampaign(Data,site,run.AreaIndex);
+        if (run.AreaIndex >= 0) run.MissionTitle += $"  /  Area {run.AreaIndex+1:00}";
         run.Finale = site.Sector == Campaign.Last && run.Goal == MissionGoal.Boss;
         run.Opening = Data.CompletedMissionCount == 0 && run.Goal == MissionGoal.Extraction;
-        run.GearBudget = Campaign.Budget(run.Power, new Random((int)run.RunSeed));
+        run.GearBudget = Campaign.GearBudget(run.Power,run.RunSeed,run.CampaignObjective ? Data.Objective+1 : 0);
         if (run.Opening)
         {
-            run.Route = new MissionRoute(site,run.RunSeed,true);
             run.Modifiers.Clear();
             run.GravityScale = 1;
         }
@@ -79,7 +138,7 @@ public partial class GameState
     {
         if (run.GearRolled >= run.GearBudget) return "";
         if (!extracting && run.GearRolled > 0 && _loot.NextDouble() > .08) return "";
-        var rng = new Random(unchecked((int)run.RunSeed + 7919 * run.GearRolled++));
+        var rng = Campaign.CargoRandom(run.RunSeed,run.GearRolled++);
         bool first = Data.CompletedMissionCount == 0 && run.GearRolled == 1;
         if (rng.NextDouble() < .12) run.Tuners++;
         var type = first ? ModuleType.Grab : Campaign.CargoType(Data, run.Power, rng);
@@ -123,6 +182,18 @@ public partial class GameState
         result.RewardTuners = run.Tuners - result.CarriedTuners;
         var site = GetDiscovery(run.DiscoveryId)!;
         site.Clears++;
+        result.Opening = run.Opening;
+        if (run.AreaIndex >= 0)
+        {
+            var area = site.Areas[run.AreaIndex];
+            area.Clears++;
+            bool best = run.RideSeconds > 0 && (area.BestSeconds == 0 || run.RideSeconds < area.BestSeconds);
+            if (best) area.BestSeconds = run.RideSeconds;
+            string location = run.Goal == MissionGoal.Boss ? Campaign.Guardians[run.Sector] :
+                $"{MissionRoute.Goals[(int)run.Goal]}  ·  Area {run.AreaIndex+1:00}";
+            result.RideSummary = $"{location}   /   " +
+                $"{run.RideSeconds:0.0}s{(best ? "  Best" : "")}   ·   Longest combo ×{run.LongestCombo}   ·   {run.PerfectCount} perfect";
+        }
         Data.BestPowerCleared = Math.Max(Data.BestPowerCleared,run.Power);
         if (Data.DrillTrips > 0 && GetDiscovery(Data.DrillSite) is { } mine)
         {

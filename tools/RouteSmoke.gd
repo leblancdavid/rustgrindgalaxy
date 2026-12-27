@@ -19,7 +19,8 @@ func ride(player, gaps, grind_only := false):
 	hold("ui_right",not player.IsGrinding or player.GrindBalance < -.04)
 	hold("ui_left",player.IsGrinding and player.GrindBalance > .04)
 
-func check_seam(player, seam):
+func check_seam(player, fixtures):
+	var seam = fixtures.RailSeam(current_scene)
 	for direction in [1,-1]:
 		player.ResetTransientState()
 		player.position = seam + Vector2(-60*direction,-13)
@@ -29,9 +30,11 @@ func check_seam(player, seam):
 		for step in 22:
 			assert(player.IsGrinding)
 			var x = player.position.x
+			var distance = fixtures.RailDistance
 			await physics_frame
 			var movement = (player.position.x-x)*direction
 			assert(abs(movement-abs(player.velocity.x)/60.0) < .05)
+			assert(abs(movement-(fixtures.RailDistance-distance)) < .05)
 		assert((player.position.x-seam.x)*direction > 0)
 		Input.action_release("grind")
 		await frames(2)
@@ -41,7 +44,7 @@ func run():
 	var fixtures = load("res://tools/RouteFixtures.cs").new()
 	root.add_child(fixtures)
 	assert(fixtures.CheckRoutes())
-	for choice in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 1]:
+	for choice in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 14, 1]:
 		change_scene_to_file("res://scenes/game/MissionTerminal.tscn")
 		await scene_changed
 		await open_bridge()
@@ -57,7 +60,7 @@ func run():
 		var gate = level.get_node("ExtractionZone")
 		var player = world.get_node("Player")
 		assert(fixtures.CheckDeck(world))
-		assert(gate.monitoring == (choice < 2))
+		assert(gate.monitoring == (choice in [0,1,11,14]))
 		var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 		if choice == 0 and "--ride" in OS.get_cmdline_user_args():
 			player.GodMode = true
@@ -65,6 +68,13 @@ func run():
 			var start = Engine.get_physics_frames()
 			while not world.IsMissionComplete():
 				ride(player,gaps)
+				# This run exercises traversal with an invulnerable rider. Clear
+				# the mandatory wave so the route can continue past the dome.
+				if world.EventStatus().begins_with("LOCKDOWN"):
+					var center = level.get_node("SpawnedActors/DomeBarrier").position.x
+					for mob in get_nodes_in_group("mobs"):
+						if absf(mob.position.x-center) < 270:
+							mob.TakeDamage(9999,player)
 				await physics_frame
 				if Engine.get_physics_frames()-start > 36000:
 					push_error("Ride stalled at "+str(player.position)+" "+world.ProgressText())
@@ -86,14 +96,66 @@ func run():
 				await accept()
 				assert(current_scene.name == "MissionResults")
 				break
+		if choice in [0,1]:
+			var bin_path = "SpawnedActors/UpperCache" if choice == 0 else "SpawnedActors/LowerCache"
+			var cache = level.get_node(bin_path)
+			var lower = level.get_node("SpawnedActors/LowerCache")
+			assert(not cache.is_in_group("salvage") and lower.position.y > level.get_node("SpawnedActors/UpperCache").position.y)
+			if DisplayServer.get_name() != "headless":
+				player.position = lower.position + Vector2(-125,-50)
+				await frames(10)
+				await capture("route-cache-"+str(choice))
+			player.position = cache.position
+			player.velocity = Vector2.ZERO
+			await frames(4)
+			assert(world.GetTotalCollectedMinerals() == 2 and world.ScrapCollected == (3 if choice == 0 else 0))
+			assert(not is_instance_valid(lower) and not level.has_node("SpawnedActors/UpperCache"))
 		if choice in [2,6,8,10]:
 			for enemy in level.get_node("SpawnedActors").get_children():
-				if enemy.has_method("TakeDamage") and enemy.name != "Guardian":
+				if enemy.has_method("TakeDamage") and enemy.name != "Guardian" and not enemy.is_in_group("mission_targets"):
 					enemy.TakeDamage(999, player)
 					if world.Defeated >= 3+floori(world.GetMissionDifficulty()/2.0): break
 			assert(world.Defeated == 3+floori(world.GetMissionDifficulty()/2.0))
-			if choice in [6,10]: assert(not world.CanExtract())
+			assert(not world.CanExtract())
+		if choice in [2,8,10]:
+			var marks = get_nodes_in_group("mission_targets")
+			assert(marks.size() == (1 if choice == 8 else 2 if choice == 10 else 3+floori(world.GetMissionDifficulty()/2.0)))
+			if choice == 2:
+				player.position = gate.position - Vector2(100,0)
+				world.CollectScrap(3)
+				player.TakeDamage(1)
+				var health = player.CurrentHealth
+				await frames(3)
+				assert(world.EventStatus().contains("Return to unfinished task"))
+				var last = get_nodes_in_group("route_beacons").back()
+				assert(last.Activated)
+				await tap(KEY_E)
+				assert(player.position.x < marks[0].position.x and marks[0].position.x-player.position.x < 1300)
+				assert(not last.Activated and player.CurrentHealth == health)
+				assert(world.ScrapCollected == 3 and not world.CanExtract())
+				var spawn = player.position
+				player.position.y += 2000
+				await frames(3)
+				assert(absf(player.position.x-spawn.x)<2 and player.CurrentHealth == health)
+				player.position = last.position + Vector2(20,-24)
+				await frames(3)
+				assert(last.Activated)
+			if choice == 8:
+				player.position = gate.position - Vector2(100,0)
+				await frames(3)
+				var clock = world.Remaining
+				await tap(KEY_E)
+				assert(world.Remaining < clock and player.position.x < marks[0].position.x)
+				var start = marks[0].position
+				player.position = start + Vector2(-60,55)
+				await frames(25)
+				assert(marks[0].position.x > start.x)
+				await capture("bounty")
+			for mark in marks:
+				mark.TakeDamage(9999,player)
+			if choice == 10: assert(not world.CanExtract())
 		if choice in [3,4,9,10]:
+			player.GodMode = choice != 3
 			var boss = level.get_node("SpawnedActors/Guardian")
 			player.position = gate.position - Vector2(660,0)
 			await frames(24)
@@ -102,14 +164,75 @@ func run():
 			await frames(85)
 			assert(not gate.monitoring)
 			await capture("guardian-"+str(choice))
-			boss.TakeDamage(999,player)
-		if choice in [5,6,7,9]:
+			if choice == 3:
+				boss.process_mode = Node.PROCESS_MODE_DISABLED
+				player.position = Vector2(70,140)
+				await frames(80)
+				player.TakeDamage(999)
+				assert(player.IsDead)
+			boss.TakeDamage(9999,player)
+			if choice == 3:
+				assert(world.CanExtract())
+				await frames(75)
+				assert(not player.IsDead and world.CanExtract(), world.Objective())
+		if choice in [5,6,7]:
 			assert(not world.CanExtract())
-			world.CollectMineral(0,world.MissionMaterialTarget)
+			player.GodMode = true
+			var crystals = get_nodes_in_group("salvage").filter(func(m): return m.Amount == 1)
+			assert(crystals.size() >= world.MissionMaterialTarget)
+			assert(crystals.filter(func(m): return m.position.x < 1280).size() == 1)
+			for crystal in crystals:
+				if world.CanExtract(): break
+				if not is_instance_valid(crystal): continue
+				player.position = crystal.position
+				player.velocity = Vector2.ZERO
+				await frames(4)
+			assert(world.CanExtract())
+		if choice == 9:
+			world.CollectMineral(0,99)
+			assert(not world.CanExtract())
+			for key in get_nodes_in_group("mission_targets"):
+				assert(not key.is_in_group("salvage"))
+				player.position = key.position
+				await frames(6)
+		if choice == 11:
+			assert(world.Objective().contains("+5 scrap"))
+			player.TakeDamage(1)
+			assert(world.Objective().contains("+4 scrap"))
+		if choice == 12:
+			player.GodMode = true
+			for attempt in 10:
+				Input.action_press("ride_jump")
+				await frames(33)
+				Input.action_release("ride_jump")
+				await frames(3)
+				Input.action_press("trick_flip")
+				await frames(3)
+				Input.action_release("trick_flip")
+				await frames(85)
+				if world.CanExtract(): break
+		if choice == 13:
+			var tile = level.get_node("TileGenerator").get_children().filter(func(t): return t.has_method("GetGroundYAt") and t.Event == 6)[0]
+			player.position = tile.position + Vector2(210,103)
+			player.velocity = Vector2(260,40)
+			Input.action_press("grind")
+			for tick in 220:
+				await physics_frame
+				if world.CanExtract(): break
+				hold("ui_left",player.GrindBalance > .04)
+				hold("ui_right",player.GrindBalance < -.04)
+			for action in ["grind","ui_left","ui_right"]: Input.action_release(action)
+			player.ResetTransientState()
+		if choice == 14 and data.CompletedMissionCount == 15:
+			world._process(16.0)
+			assert(world.TimedOut and world.Remaining > 0 and not world.CanExtract())
+			await accept()
+			assert(current_scene.name == "MissionResults")
+			continue
 		await frames()
 		assert(gate.monitoring)
-		player.position = gate.position + Vector2(0,12)
-		player.velocity = Vector2.ZERO
+		player.position = gate.position + (Vector2(-5,-107) if choice == 0 else Vector2(0,12))
+		player.velocity = Vector2(240,0) if choice == 0 else Vector2.ZERO
 		await frames()
 		assert(world.IsMissionComplete())
 		var result = JSON.parse_string(FileAccess.get_file_as_string(SAVE))

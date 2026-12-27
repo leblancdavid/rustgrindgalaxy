@@ -91,7 +91,14 @@ public partial class World
 
     public override void _PhysicsProcess(double delta)
     {
-        if (_mission.Race is not {} race || _leavingRace) return;
+        if (_mission.Race is not {} race)
+        {
+            if (!_mission.Practice && !_missionComplete && !_inventoryOpen && !Player.IsDead &&
+                Player.Position.X >= ExtractionZone.Position.X && Player.Position.Y <= ExtractionZone.Position.Y+18)
+                TryCompleteMission();
+            return;
+        }
+        if (_leavingRace) return;
         if (_countdown > 0)
         {
             _racePanel.Text = $"Rider {race.Turn}   /   {1+(_countdown-1)/Engine.PhysicsTicksPerSecond}";

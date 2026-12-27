@@ -6,44 +6,61 @@ public static class Campaign
     public static readonly string[] Sectors = { "Rust Belt", "Glass Reach", "Verdant Rift", "Solar Foundry", "Hollow Crown", "Last Orbit" };
     public static readonly string[] Guardians = { "Scrap Keeper", "Glass Fang", "Spore Engine", "Sun Eater", "The Hollow", "Crown of Rust" };
     public static readonly int[] BossPower = { 130, 180, 245, 315, 400, 500 };
+    public static readonly string[] OrbitColors = { "ff9661", "7ee0ff", "83e8ab", "ffca52", "b79bff", "ff6878" };
     public static readonly string[] Conditions =
     {
         "Salvage yards · extra mineral seams", "Ice fields · reduced gravity", "Overgrowth · more raiders",
         "Foundries · more shock traps", "Relay interference · unstable rails", "Orbital siege · more combat drones"
     };
     public const int Objectives = 21;
+    public const int AreaClears = Objectives - 1;
     public const int Last = 5;
     public static bool Finished(GameData d) => d.Sector == Last && d.Objective == Objectives;
     public static bool Gate(GameData d) => d.Objective == Objectives && !Finished(d);
     public static int EngineCost(GameData d) => 20 + 15 * d.Sector;
     public static int Challenge(GameData d) => 525 + 25 * d.Prestige;
-    // Three legs of seven missions; the final objective is the sector guardian.
-    private static readonly string[] Contracts =
-    {
-        "ESHERTM" + "SHUTESV" + "MHKTSGB",
-        "ETHSEUM" + "TRSEHTV" + "MSKTHGB",
-        "EHSRHTM" + "UESTHSV" + "MTHKSGB",
-        "ESTHUTM" + "HSRTHEV" + "MSKHTGB",
-        "EHTRESM" + "THSUHTV" + "MSTKHGB",
-        "ESTHRTM" + "HUTSHSV" + "MTHKSGB"
-    };
+    public const int AreasPerSite = 4;
+    public const int Signal = AreasPerSite;
+    public static int ProbeCost(GameData data, ProbeTier tier) =>
+        data.CampaignVersion == 0 || data.ProbeLaunchCount == 0 && data.Discoveries.Count == 0 ? 0 : 3 * (1 + (int)tier);
 
-    public static MissionGoal Goal(GameData d)
+    // The first five surveys cover the whole pool, even with only Basic probes.
+    // Store the shuffled assignments: future balance changes mustn't move a known job.
+    private static readonly MissionGoal[][] Surveys =
+    [
+        [MissionGoal.Extraction, MissionGoal.Salvage, MissionGoal.Hunt, MissionGoal.Freestyle],
+        [MissionGoal.Timed, MissionGoal.Recovery, MissionGoal.Courier, MissionGoal.Miniboss],
+        [MissionGoal.Hunt, MissionGoal.Rush, MissionGoal.RailRush, MissionGoal.Vault],
+        [MissionGoal.Salvage, MissionGoal.Freestyle, MissionGoal.Bounty, MissionGoal.Escape],
+        [MissionGoal.Miniboss, MissionGoal.Siege, MissionGoal.Timed, MissionGoal.RailRush]
+    ];
+
+    public static LandingArea[] Chart(DiscoveryRecord site, int ordinal)
     {
-        if (d.Objective == Objectives) return Finished(d) ? MissionGoal.Boss : MissionGoal.Extraction;
-        return Contracts[d.Sector][d.Objective] switch
-        {
-            'H' => MissionGoal.Hunt, 'S' => MissionGoal.Salvage, 'T' => MissionGoal.Timed,
-            'M' => MissionGoal.Miniboss, 'B' => MissionGoal.Boss, 'E' => MissionGoal.Extraction,
-            'R' => MissionGoal.Recovery, 'U' => MissionGoal.Rush, 'K' => MissionGoal.Bounty,
-            'V' => MissionGoal.Vault, 'G' => MissionGoal.Siege,
-            _ => throw new InvalidOperationException("Unknown campaign objective.")
-        };
+        var rng = new Random((int)(site.Seed ^ (site.Seed >> 32)) ^ 0x41524541);
+        int group = ordinal == 0 ? 0 : 1 + (ordinal - 1 + site.Sector) % (Surveys.Length - 1);
+        var pool = ordinal < Surveys.Length ? Surveys[group].ToArray() :
+            Enum.GetValues<MissionGoal>().Where(g => g != MissionGoal.Boss).ToArray();
+        rng.Shuffle(pool);
+        var areas = pool.Take(AreasPerSite).Select(goal => new LandingArea { Goal = goal }).ToArray();
+        // The sector's first destination also hosts the signal that appears after 20 clears.
+        return ordinal == 0 ? [.. areas, new() { Goal = MissionGoal.Boss }] : areas;
     }
+
+    public static int VisibleAreas(GameData data, DiscoveryRecord site) =>
+        site.Sector < data.Sector || data.Objective >= AreaClears ? site.Areas.Length : AreasPerSite;
+
+    public static bool CountsForCampaign(GameData data, DiscoveryRecord site, int index) =>
+        data.Sector == site.Sector && !Gate(data) && index >= 0 && index < site.Areas.Length && (data.Objective >= AreaClears
+            ? index == Signal : index != Signal && site.Areas[index].Clears == 0);
 
     public static string Title(GameData d) => Finished(d) ? $"Prestige {d.Prestige}  ·  Next Crown P{Challenge(d)}" :
         Gate(d) ? $"Engine ready  ·  Travel to {Sectors[d.Sector + 1]}" :
-        $"{Sectors[d.Sector]}  {d.Objective + 1}/{Objectives}  ·  {MissionRoute.Goals[(int)Goal(d)]}";
+        d.Objective == AreaClears ? $"{Sectors[d.Sector]}  ·  Signal located" :
+        $"{Sectors[d.Sector]}  ·  {d.Objective}/{AreaClears} areas cleared";
+
+    public static string Progress(GameData d) => d.Objective == Objectives ? "Sector clear" :
+        d.Objective == AreaClears ? "Signal located" : $"{d.Objective}/{AreaClears} areas";
 
     public static int Rating(GameData d, PlayerLoadout loadout)
     {
@@ -54,21 +71,34 @@ public static class Campaign
         {
             if (host.Trick is not { } trick) continue;
             double output = trick.Rating(host.ModuleType) / 100d;
-            double damage = 0;
+            double damage = 0, strongest = 0;
             foreach (var part in trick.Slots.Values)
             {
                 double strength = output * part.Strength;
                 if (part.Active.Role == SubmoduleRole.Offense)
-                    damage += strength * (1 + stats.DamageBonus(part.Mineral));
+                {
+                    double hit = strength * (1 + stats.DamageBonus(part.Mineral));
+                    damage += hit;
+                    strongest = Math.Max(strongest,hit);
+                }
                 if (part.Active.Role == SubmoduleRole.Defense)
                     defense += strength * (1 + stats["shield_capacity"]);
             }
-            if (host.ModuleType == ModuleType.Ultimate) special += damage * .12;
-            else if (host.ModuleType == ModuleType.Grind) special += damage * .25;
-            else attack = Math.Max(attack, damage);
+            // A socket may need a different trigger or target. Discount secondary hits.
+            damage = strongest + .5*(damage-strongest);
+            if (host.ModuleType == ModuleType.Ultimate) special += damage * .06;
+            else if (host.ModuleType == ModuleType.Grind) special += damage * .2;
+            else
+            {
+                // Compare equal airtime. Longer moves and stronger tuning already
+                // multiply per-hit output by the corresponding increase in duration.
+                double reference = TrickModule.Technique(host.ModuleType,0).Seconds;
+                attack = Math.Max(attack, damage * reference / trick.Duration(host.ModuleType));
+            }
         }
         // Only one aerial trick can run at once. Treat rail and charged attacks as intermittent.
-        double offense = (Math.Max(.5, attack) + special) * (1 + .08 * d.Reactor) *
+        if (attack + special == 0) return 0;
+        double offense = (attack + special) * (1 + .08 * d.Reactor) *
             (1 + stats["critical_chance"] * .5) * (1 + stats["trick_speed"] * .5);
         double survival = Hull(d) / 100d * (1 + stats["max_life"]) *
             (1 + Math.Min(1, defense * .1)) / 1.1 /
@@ -79,7 +109,7 @@ public static class Campaign
     public static int Hull(GameData d) => 100 + 10 * d.HullLevel + 15 * d.Armor;
     public static float AttackScale(GameData d) => 10 * (1 + d.Reactor * .08f);
     public static int SystemLimit(GameData d) => 3 + 3 * d.Core;
-    public static int SystemCost(int level) => 3 + level * 2;
+    public static int SystemCost(int level) => 3 + level * 5;
     public static int UpgradeCost(int level) => 4 + level * 3;
 
     internal static int SurveyTier(GameData d, ProbeTier probe) => Math.Clamp(1 + d.Sector / 2 + (int)probe, 1, 5);
@@ -93,6 +123,7 @@ public static class Campaign
         site.MinPower = Math.Max(low, (int)Math.Round(center * .9));
         site.MaxPower = Math.Min(high, (int)Math.Round(center * 1.1));
         site.DifficultyTier = SurveyTier(d,site.ProbeTier);
+        site.Areas ??= Chart(site,d.Discoveries.Count(other => other.Sector == site.Sector && other != site));
     }
 
     public static int MissionPower(DiscoveryRecord site, MissionGoal goal) => goal switch
@@ -102,6 +133,14 @@ public static class Campaign
         MissionGoal.Miniboss or MissionGoal.Hunt or MissionGoal.Vault or MissionGoal.Siege or MissionGoal.Bounty => site.MaxPower,
         _ => (site.MinPower + site.MaxPower) / 2
     };
+
+    public static int GearBudget(int power, long seed, int clear)
+    {
+        int rolled = Budget(power,new Random((int)seed ^ 0x47454152));
+        return clear is 7 or 14 ? Math.Max(2,rolled) : rolled;
+    }
+
+    public static Random CargoRandom(long seed, int roll) => new(unchecked((int)seed + 7919 * roll));
 
     public static int Budget(int power, Random rng)
     {

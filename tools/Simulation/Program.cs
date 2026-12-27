@@ -13,7 +13,7 @@ PowerBench.Run();
 var strategies = Enum.GetValues<Strategy>();
 Console.WriteLine($"\n{count * (long)strategies.Length:N0} modeled campaigns, seeds {start}–{start+count-1}. Times in active hours.");
 using var output = args.Length == 3 ? new StreamWriter(File.Open(args[2], FileMode.CreateNew, FileAccess.Write)) : null;
-output?.WriteLine("strategy,seed,status,clears,hours,failures,timeouts,finds,power_gain_clears,longest_dry_spell," +
+output?.WriteLine("strategy,seed,status,clears,hours,failures,timeouts,finds,power_gain_clears,longest_dry_spell,probes,probe_scrap," +
     string.Join(",", Campaign.Sectors.Select((_,i) => $"s{i+1}_hours,s{i+1}_entry_power,s{i+1}_boss_build_power,s{i+1}_failures,s{i+1}_finds")));
 foreach (var strategy in strategies)
 {
@@ -22,7 +22,8 @@ foreach (var strategy in strategies)
     {
         if (run.Status == "complete" && (run.Clears != Campaign.Objectives * Campaign.Sectors.Length ||
             run.Sectors.Count != Campaign.Sectors.Length || run.Sectors.Sum(s => s.Finds) != run.Finds ||
-            run.Sectors.Sum(s => s.Failures) != run.Failures))
+            run.Sectors.Sum(s => s.Failures) != run.Failures ||
+            run.Probes != Campaign.Sectors.Length * Campaign.AreaClears / Campaign.AreasPerSite))
             throw new InvalidOperationException($"Settlement mismatch: {strategy} seed {run.Seed}");
         output?.WriteLine(Row(run));
     }
@@ -31,6 +32,7 @@ foreach (var strategy in strategies)
     var finished = runs.Where(r => r.Status == "complete").ToArray();
     Console.WriteLine($"\n{strategy}: {finished.Length}/{count} finished. Finish hours p10/50/90: {Range(finished.Select(r => r.Seconds / 3600))} (median target 28–34)");
     Console.WriteLine($"All runs p10/50/90: failures {Range(runs.Select(r => (double)r.Failures))}, clears gaining Power {Range(runs.Select(r => (double)r.Upgrades))}, longest dry spell {Range(runs.Select(r => (double)r.LongestDrySpell))}");
+    Console.WriteLine($"Finishers' probe spending p10/50/90: {Range(finished.Select(r => (double)r.ProbeScrap))} scrap");
     foreach (var group in runs.Where(r => r.Status != "complete").GroupBy(r => r.Status).OrderByDescending(g => g.Count()).Take(5))
         Console.WriteLine($"  {group.Key}: {group.Count()} stalls (example seed {group.First().Seed})");
     Console.WriteLine("Sector            cleared    hours p10/50/90      mean Power in→boss   fails/sector   finds/clear");
@@ -53,6 +55,6 @@ static string Range(IEnumerable<double> values)
 }
 
 static string Row(Run r) =>
-    $"{r.Strategy},{r.Seed},{r.Status},{r.Clears},{r.Seconds/3600:R},{r.Failures},{r.Timeouts},{r.Finds},{r.Upgrades},{r.LongestDrySpell}," +
+    $"{r.Strategy},{r.Seed},{r.Status},{r.Clears},{r.Seconds/3600:R},{r.Failures},{r.Timeouts},{r.Finds},{r.Upgrades},{r.LongestDrySpell},{r.Probes},{r.ProbeScrap}," +
     string.Join(",", Campaign.Sectors.Select((_, i) => r.Sectors.ElementAtOrDefault(i) is { } s
         ? $"{s.Hours:R},{s.EntryPower},{s.BossPower},{s.Failures},{s.Finds}" : ",,,,"));

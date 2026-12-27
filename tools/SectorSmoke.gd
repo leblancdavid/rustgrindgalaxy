@@ -131,8 +131,21 @@ func run():
 	assert(FileAccess.get_file_as_string(SAVE) == before)
 	assert(state.StartNewCampaign())
 	for i in 21:
-		assert(fixtures.LaunchFirstSector(state,i))
-		change_scene_to_file("res://scenes/world/World.tscn")
+		if i == 20:
+			state.LoadData()
+			change_scene_to_file("res://scenes/game/MissionTerminal.tscn")
+			await scene_changed
+			await open_bridge()
+			var signal_card = current_scene.get_node(MENU+"Areas/Area5")
+			assert(signal_card.is_visible_in_tree() and signal_card.button_pressed and signal_card.text == "Unknown")
+			assert(current_scene.get_node(MENU+"Browse/Brief/Rating").text.contains("Power unknown"))
+			var launch = current_scene.get_node(MENU+"Actions/LaunchButton")
+			assert(launch.text == "Follow the signal" and not launch.disabled)
+			await capture("guardian-signal")
+			launch.pressed.emit()
+		else:
+			assert(fixtures.LaunchFirstSector(state,i))
+			change_scene_to_file("res://scenes/world/World.tscn")
 		await scene_changed
 		await frames(5)
 		check_gantries()
@@ -141,6 +154,7 @@ func run():
 		if i == 20:
 			var boss = actors.get_node("Guardian")
 			assert(boss.IsWarden and boss.Sector == 0)
+			assert(current_scene.get_node("Hud/Notice").text.contains("Scrap Keeper"))
 			player.position = boss.position + Vector2(-90,85)
 			player.GodMode = true
 			await frames(10)
@@ -161,6 +175,10 @@ func run():
 			assert(not boss.PressWarning)
 		for enemy in actors.get_children():
 			if enemy.has_method("TakeDamage"): enemy.TakeDamage(100000,player)
+		for key in get_nodes_in_group("mission_targets"):
+			if key is Area2D:
+				key.body_entered.emit(player)
+		fixtures.FinishScoreTasks(state,current_scene)
 		current_scene.CollectMineral(0,8)
 		await frames(3)
 		assert(current_scene.CanExtract())
@@ -169,7 +187,21 @@ func run():
 		assert(fixtures.CheckStory(state,i+1))
 		await frames(3)
 	state.LoadData()
-	assert(fixtures.FinishFirstSector(state))
+	assert(fixtures.FirstSectorCleared(state))
+	change_scene_to_file("res://scenes/game/MissionTerminal.tscn")
+	await scene_changed
+	await open_bridge()
+	var travel = current_scene.get_node(MENU+"Travel")
+	assert(travel.is_visible_in_tree() and not travel.disabled)
+	travel.pressed.emit()
+	await frames()
+	current_scene.find_children("*","AcceptDialog",true,false)[0].hide()
+	await frames()
+	var basic = current_scene.get_node(MENU+"ProbeButtons/BasicButton")
+	assert(basic.is_visible_in_tree() and basic.has_focus() and basic.tooltip_text.begins_with("3 scrap"))
+	assert(not current_scene.get_node(MENU+"Actions").visible)
+	assert(JSON.parse_string(FileAccess.get_file_as_string(SAVE)).Sector == 1)
+	await capture("next-sector")
 	# Jump to each remaining guardian in the disposable campaign.
 	for sector in range(1,6):
 		assert(fixtures.LaunchGuardian(state,sector))
@@ -178,6 +210,11 @@ func run():
 		player = current_scene.get_node("Player")
 		var guardian = current_scene.get_node("LevelRoot/TileLevelIndustrial/SpawnedActors/Guardian")
 		player.GodMode = true
+		var tiles = current_scene.get_node("LevelRoot/TileLevelIndustrial/TileGenerator").get_children()
+		var change = tiles.filter(func(t): return t.has_method("GetGroundYAt") and t.Transition)[0]
+		player.position = change.position + Vector2(80,130)
+		await frames(4)
+		assert(current_scene.get_node("Hud/Notice").text.contains(" / "))
 		player.position = guardian.position + Vector2(-110,85)
 		await frames(12)
 		check_gantries()
@@ -188,6 +225,15 @@ func run():
 		assert(current_scene.ProgressText().contains("Defeat the guardian"))
 		assert(current_scene.Objective().ends_with(" HP"))
 		await capture("guardian-"+str(sector))
+		for n in 300:
+			if guardian.PressWarning: break
+			await physics_frame
+		assert(guardian.PressWarning)
+		assert(guardian.PressAdvice == ["", "STAY LOW", "HOLD CENTER", "LEAVE THE BEAM", "MOVE RIGHT", "JUMP OR MOVE"][sector])
+		await frames(26)
+		await capture("strike-"+str(sector))
+		await frames(40)
+		assert(not guardian.PressWarning)
 		guardian.TakeDamage(guardian.MaxHealth,player)
 		await frames(4)
 		assert(current_scene.CanExtract())
@@ -199,6 +245,12 @@ func run():
 	await frames()
 	assert(current_scene.find_child("SummaryLabel",true,false).text.contains("I waited"))
 	await frames(20)
+	var loot = current_scene.find_child("Loot",true,false)
+	assert(loot.get_parent().get_global_rect().encloses(loot.get_child(0).get_global_rect()))
+	for card in loot.get_children():
+		for label in card.get_children():
+			assert(card.get_global_rect().encloses(label.get_global_rect()),
+				"%s: %s outside %s" % [label.text,label.get_global_rect(),card.get_global_rect()])
 	await capture("epilogue")
 	fixtures.queue_free()
 	await finish("SECTOR SMOKE PASSED")

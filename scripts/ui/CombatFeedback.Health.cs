@@ -48,12 +48,16 @@ public partial class CombatFeedback
         if (_boss.IsWarden) Threshold(140);
         if (_boss.IsCrown) Threshold(280f/3);
         if (!_boss.PressWarning) return;
-        var p = _boss.PressPoint;
-        var extent = new Vector2(_boss.PressRadius,0);
-        var rect = new Rect2(Project(p-extent-Vector2.Down*42),Project(p+extent)-Project(p-extent-Vector2.Down*42));
-        DrawRect(rect,Fade(Colors.OrangeRed,.17f + .27f*_boss.PressProgress));
-        DrawRect(rect,Gold,false,2);
-        DrawLine(rect.Position,rect.Position+Vector2.Right*rect.Size.X*_boss.PressProgress,Colors.White,4);
-        Text("JUMP OR MOVE",rect.Position-Vector2.Down*7,13,Hot);
+        foreach (var zone in _boss.StrikeZones)
+        {
+            var start = Project(zone.Position);
+            var rect = new Rect2(start,Project(zone.End)-start);
+            DrawRect(rect,Fade(Colors.OrangeRed,_settings.ReducedFlash ? .16f : .14f + .18f*_boss.PressProgress));
+            DrawRect(rect,Gold,false,2);
+            var edge = new Vector2(start.X,Mathf.Max(85,start.Y));
+            DrawLine(edge,edge+Vector2.Right*rect.Size.X*_boss.PressProgress,Colors.White,4);
+        }
+        GameUi.Slab(this,new(origin.X+68,origin.Y+20,144,23),GameUi.Ink,5);
+        DrawString(GameUi.Italic,origin+new Vector2(68,36),_boss.PressAdvice,HorizontalAlignment.Center,144,14,GameUi.Amber);
     }
 }
