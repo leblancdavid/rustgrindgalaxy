@@ -94,7 +94,7 @@ public partial class InventoryScreen : ColorRect
         Place(_filter,28,71,120,30);
         Place(_search,153,71,128,30);
         foreach (var name in new[] { "All items", "Modules", "Flips", "Grabs", "Grinds", "Jumps", "Ultimates", "Loose parts",
-            "Favorites", "Locked", "Ranged", "Close range" })
+            "Favorites", "Locked", "Ranged", "Close range", "Hold attacks" })
             _filter.AddItem(name);
         var sky = GameUi.Nebula;
         mount.Draw += () =>
@@ -123,7 +123,7 @@ public partial class InventoryScreen : ColorRect
                     state.EndPractice();
             };
         }
-        _filter.TooltipText = "Range filters match installed attacks. A trick can have both kinds.";
+        _filter.TooltipText = "A trick can have both ranges. Hold attacks finds grabs with an offensive During socket.";
         _search.TooltipText = "Search by name, mineral, quality, synergy, ranged or close range.";
         _filter.ItemSelected += _ =>
         {
@@ -302,7 +302,9 @@ public partial class InventoryScreen : ColorRect
             if (keepParts) _pinnedView = 1;
             Inspect(_selected,null);
         }
-        SetHint($"{(_practice ? "Practice only" : "Equipped")}   ·   {EquipmentArt.Name(item)}",slot);
+        string advice = item.ModuleType != ModuleType.Grab ? "" : TapGrab(item)
+            ? ". Tap in the air." : ". Hold through reach. Release before landing.";
+        SetHint($"{(_practice ? "Practice only" : "Equipped")}   ·   {EquipmentArt.Name(item)}",slot,advice);
     }
 
     private void Preview()
@@ -580,6 +582,8 @@ public partial class InventoryScreen : ColorRect
                 9 => _state.Data.Locked.Contains(b.Id),
                 10 => b.HasAttack(true),
                 11 => b.HasAttack(false),
+                12 => b.Item?.ModuleType == ModuleType.Grab &&
+                    b.Item.Trick?.Slots.GetValueOrDefault(TrickTrigger.During)?.Active.Role == SubmoduleRole.Offense,
                 _ => Category(b.Item) == filter
             };
             if (show && query.Length > 0)

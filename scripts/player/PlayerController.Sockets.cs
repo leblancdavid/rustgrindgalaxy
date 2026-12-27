@@ -13,7 +13,8 @@ public partial class PlayerController
         public readonly HashSet<ulong> Affected = new();
         public SubmoduleItem Item;
         public ModuleType Host;
-        public bool Ran;
+        public bool Ran, Gripped;
+        public int Attacks;
         public float Time, NextTick, NextVisual, Distance, Earned, Shield;
         public Vector2 LastPoint;
         public void Stop()
@@ -66,7 +67,8 @@ public partial class PlayerController
     private ModuleInstance Host(ModuleType type) => type is ModuleType.Flip or ModuleType.Grab && ActiveTrickKey > 0
         ? Loadout?.TrickFor(ActiveTrickKey) : Loadout?.GetModule(type);
     private float TrickSeconds(ModuleType type) => Host(type)?.Trick?.Duration(type, Stats["trick_speed"]) ?? 0;
-    private float GrabPhaseTime(float time) => Host(ModuleType.Grab)?.Trick == null ? time : time * TrickSeconds(ModuleType.Grab) / .22f;
+    private float GrabPhaseTime(bool release = false) =>
+        TrickModule.GrabPhase(Host(ModuleType.Grab)?.Trick == null ? .22f : TrickSeconds(ModuleType.Grab),release);
     public int RepeatSlot => _sequence.RepeatSlot;
     public float NextRepeatPower => _sequence.NextPower;
     private float Output(ModuleType type, SubmoduleItem item) => item.Strength * Host(type).Trick.Rating(type) / 100
@@ -103,7 +105,9 @@ public partial class PlayerController
         {
             _sequence.Start(type == ModuleType.Grind ? -1 : ActiveTrickKey, Stats.ComboSeconds,Host(type)?.InstanceId);
             _normal.Time = 0;
-            _normal.Ran = false;
+            _normal.Ran = _normal.Gripped = false;
+            _normal.Attacks = 0;
+            _shatter = ShatterOutcome.None;
             _bonuses = _chain.Start(Host(type));
         }
         var item = Host(type)?.Trick?.Slots.GetValueOrDefault(slot);
@@ -125,10 +129,22 @@ public partial class PlayerController
         Running.Item = Host(type)?.Trick?.Slots.GetValueOrDefault(TrickTrigger.During);
         Running.LastPoint = GlobalPosition;
         Running.Time = Running.NextTick = Running.NextVisual = Running.Distance = Running.Earned = 0;
+        if (type == ModuleType.Grab)
+        {
+            Running.Gripped = true;
+            Diagnostics?.HoldGrab(ActiveTrickKey,0);
+        }
         RunChannel(0);
     }
 
     private void StopChannel() => Running.Stop();
+
+    private void CountDuringAttack()
+    {
+        if (Running.Host is not (ModuleType.Flip or ModuleType.Grab)) return;
+        _normal.Attacks++;
+        Diagnostics?.DuringAttack(ActiveTrickKey);
+    }
 
     private void RunChannel(float dt)
     {
@@ -146,17 +162,17 @@ public partial class PlayerController
             || a.Id is "thermal_scan" or "trajectory_lens" or "survey_pulse" or "prospector" or "breach_charge")
         {
             if (c.Time + .00001f < c.NextTick) return;
-            c.NextTick += a.IntervalSeconds > 0 ? a.IntervalSeconds : .15f;
+            c.NextTick += a.TickSeconds;
         }
         float power = Intensity(c);
         // A slower flip already gets more ticks. Divide its fixed attack budget between them.
         if (c.Host == ModuleType.Flip && a.Role == SubmoduleRole.Offense &&
             a.Mode is DuringMode.Pulse or DuringMode.Continuous)
         {
-            float interval = a.IntervalSeconds > 0 ? a.IntervalSeconds : .15f;
-            float ticks = Mathf.Ceil(TrickSeconds(c.Host) / interval - .0001f);
-            power *= Mathf.Ceil(.5f / interval) / Mathf.Max(1, ticks);
+            power *= Mathf.Ceil(.5f / a.TickSeconds) / a.FlipTicks(TrickSeconds(c.Host));
         }
+        // Contact checks run every physics frame. Count only new contacts.
+        if (a.Role == SubmoduleRole.Offense && a.Mode != DuringMode.PerTarget) CountDuringAttack();
         Activate(a, power, true, dt, c == _normal ? _bonuses.During : default);
         c.Ran = true;
     }
@@ -177,6 +193,7 @@ public partial class PlayerController
             if (IsGrinding || IsFlipping || HoldingGrab && IsGrabInputHeld())
             {
                 _normal.Time += dt;
+                if (HoldingGrab) Diagnostics?.HoldGrab(ActiveTrickKey,dt);
                 if (IsGrinding && Mathf.Abs(_railSpeed) <= .1f) _held.Clear();
                 else if (!IsFlipping || _channelTime < TrickSeconds(ModuleType.Flip) - .00001f) RunChannel(dt);
             }

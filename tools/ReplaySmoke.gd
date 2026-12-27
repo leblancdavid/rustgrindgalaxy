@@ -91,6 +91,7 @@ func run():
 	assert(well_damage > 0 and ride.Damage.gravity_well == well_damage and ride.Damage.backdraft == guard_damage)
 	assert(not ride.Damage.has("periodic") and not ride.Damage.has("blast_furnace"))
 	assert(ride.Attempts == 3 and ride.Completed == 2 and ride.Tricks["2"].Completed == 1)
+	assert(ride.Tricks["2"].Holds == 1 and ride.Tricks["2"].HoldSeconds > .9 and ride.Tricks["2"].DuringAttacks == 0)
 	assert(ride.Tricks["1"].Name == ride.Tricks["3"].Name and ride.Tricks["1"].Completed == 1)
 	assert(ride.Tricks["3"].Attempts == 1 and ride.Tricks["3"].Completed == 0)
 	assert(state.PrepareReplay(true, "42", true))
@@ -98,4 +99,28 @@ func run():
 	await scene_changed
 	assert(layout() != original)
 	await frames(12)
+	# A contact channel checks distance every frame but strikes each target once.
+	rider = current_scene.get_node("Player")
+	fixture = load("res://tools/TrickFixtures.cs").new()
+	fixture.EquipGuard(rider,"","static_discharge",false)
+	fixture.free()
+	rider.GravityScale = .001
+	rider.position = Vector2(100,-220)
+	rider.velocity = Vector2.ZERO
+	await frames(3)
+	target = dummy(rider,Vector2(28,0),500)
+	close = dummy(rider,Vector2(-28,0),500)
+	Input.action_press("trick_grab")
+	await frames(24)
+	var remaining = target.CurrentHealth + close.CurrentHealth
+	assert(target.CurrentHealth < 500 and close.CurrentHealth < 500)
+	await frames(30)
+	Input.action_release("trick_grab")
+	await frames(12)
+	assert(target.CurrentHealth + close.CurrentHealth == remaining)
+	current_scene.TryCompleteMission()
+	lines = FileAccess.get_file_as_string("user://smoke-rides.jsonl").strip_edges().split("\n")
+	ride = JSON.parse_string(lines[-1]).Ride
+	assert(ride.Seed == "42" and ride.Tricks["2"].DuringAttacks == 2)
+	assert(ride.Damage.static_discharge == 1000 - remaining)
 	await finish("REPLAY SMOKE PASSED")

@@ -8,6 +8,13 @@ public partial class PlayerController
         float Lifetime, Color Tint, bool Ultimate, bool Follow, bool Miss, bool Activation,
         bool Relayed = false, Node2D? Target = null, bool Held = false);
     public event System.Action<AttackCue> AttackShown;
+    internal event System.Action<EnemyBase> ChillApplied;
+
+    private void Chill(EnemyBase enemy, float seconds)
+    {
+        enemy.Chill(seconds);
+        ChillApplied?.Invoke(enemy);
+    }
 
     // Raider origins sit at the floor. Aim at the center of the hurt area instead.
     internal static Vector2 AimPoint(EnemyBase e) => e.GlobalPosition + (e is RaiderEnemy ? Vector2.Up * 16 : Vector2.Zero);
@@ -125,12 +132,20 @@ public partial class PlayerController
         {
             case AttackTarget.Burst:
                 ShowAttack(a.Id, RiderCenter, RiderCenter, radius, .43f);
+                bool practiceShatter = PracticeFeedback && !_castingUltimate && a.Id == "shatter" && HasActiveTrick();
+                if (practiceShatter && _shatter == ShatterOutcome.None) _shatter = ShatterOutcome.Missed;
                 foreach (var e in Nearby(radius))
                 {
-                    if (a.Id == "shatter" && e.SlowRemaining <= 0) { e.Chill(2 * factor * (1 + Stats["chill_duration"])); continue; }
-                    if (a.Id == "frost_nova") e.Chill(2 * (1 + Stats["chill_duration"]));
+                    if (a.Id == "shatter" && e.SlowRemaining <= 0)
+                    {
+                        Chill(e,2 * factor * (1 + Stats["chill_duration"]));
+                        if (practiceShatter && _shatter != ShatterOutcome.Detonated) _shatter = ShatterOutcome.Chilled;
+                        continue;
+                    }
+                    if (a.Id == "frost_nova") Chill(e,2 * (1 + Stats["chill_duration"]));
                     Hit(e, a.Id == "shatter" ? 2 : a.Id == "void_rupture" ? 2 - _life / _capacity : 1);
                     if (a.Id == "shatter") e.Thaw();
+                    if (practiceShatter) _shatter = ShatterOutcome.Detonated;
                 }
                 return;
             case AttackTarget.Contact:
@@ -138,6 +153,7 @@ public partial class PlayerController
                 foreach (var e in Nearby(SubmoduleCatalog.ContactRange))
                     if (_affected.Add(e.GetInstanceId()))
                     {
+                        CountDuringAttack();
                         ShowAttack(a.Id, RiderCenter, AimPoint(e), 32);
                         Hit(e, a.Id == "void_rupture" ? 2 - _life / _capacity : 1);
                     }
@@ -375,7 +391,7 @@ public partial class PlayerController
             if (id == "ice_aegis" && source != null)
             {
                 if (once) source.Distract(.5f * p);
-                source.Chill(p * (1 + Stats["chill_duration"]));
+                Chill(source,p * (1 + Stats["chill_duration"]));
             }
             if (id == "mirror_coil" && source != null)
             {

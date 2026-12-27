@@ -95,7 +95,41 @@ Filtering changed **20 choices**. Those 20 fights took a median 44.3 seconds unf
 
 **Scrap Keeper accounted for both exceptions.** On seed 731, the close-range Gravity Well on Corkscrew's During trigger beat the ranged Varial kickflip, 12.6 seconds to 14.3. On seed 733 both lists picked 360 inward heel with Gravity Well on Complete. The pilot completed six of eight attempts and the wells dealt 231 of 390 HP. That fight took 14.7 seconds against Kickflip's 13.9.
 
-This pilot starts a charged jump within 265 horizontal pixels of the boss. It does not aim to make contact or set up chill, and other passives and trick times change with each swap. The comparison supports showing reach and preserving a ranged option on tied swaps. Try other attack patterns, grab holds and unaided runs before adjusting Power weights, the combat allowance or guardian HP.
+This pilot starts a charged jump within 265 horizontal pixels of the boss. It does not aim to make contact or set up chill, and other passives and trick times change with each swap. The comparison supports showing reach and preserving a ranged option on tied swaps.
+
+## Guardian inputs
+
+All **144 additional rides** in three [guardian tests](GAMEPLAY_REVIEW.md#first-guardian-comparison) extracted. Seeds 731–738 matched the previous run seeds, destination seeds, sectors, mission Power and guardian HP. Each sweep accounted for all 48,880 HP in its damage log. Paired pilots matched rider Power and the selected item's name, level, execution time and socket IDs. They earned gear and upgrades through scripted settlements, restored the original bindings between sectors and left the Ultimate unused. Fight times include time away and recovery.
+
+**Tap versus hold.** Both pilots equip the highest positive **Power gain** under **Hold attacks** on key 3. Both start the grab on ascent and queue the original Nose grab on key 2. One releases key 3 immediately. The other holds into descent, releasing when vertical speed reaches 165 px/s. This also delays the queued attack. Only time between reach and release counts as grip time.
+
+Scrap Keeper on seeds 733 and 738 had no eligible spare. Both pilots reverted to Kickflip on those two routes. The table excludes them and groups the other 46 fights by the targeting rule of the **During** socket. Some grabs also attacked on Start or Complete. Times are medians in seconds; deaths are combat totals.
+
+| During attack | Fights | Tap | Hold | Hold faster | Deaths: tap / hold |
+|---|---:|---:|---:|---:|---:|
+| Ranged | 25 | 40.73 | 18.08 | 20 | 23 / 19 |
+| Close range | 21 | 41.38 | 49.38 | 7 | 20 / 23 |
+| All eligible | 46 | 41.10 | 25.49 | 27 | 43 / 42 |
+
+The median time saved **per pair** was 3.94 seconds. Holding won 18 of 27 fights when During was the grab's only attack, and 9 of 19 when another trigger also attacked. The tap pilot completed 911 of 1,027 grabs with zero During activations. The hold pilot completed 485 of 714, established 618 grips lasting a combined 316.17 seconds and recorded 727 During activations. These include misses and attacks before interruptions. Four contact builds never touched the boss, and one Velocity Cannon build never traveled far enough during grip to fire.
+
+- On seed 731 against Scrap Keeper, both pilots equipped Roast beef at Power 167. The tap pilot completed 15 grabs without firing Executioner. Holding established nine grips for a total of 3.93 seconds. Executioner dealt 205 of 390 HP, cutting the fight from 31.9 to 16.3 seconds.
+- The same seed gave the pilot Truckdriver with Velocity Cannon on Start and Ice Lance during the hold. Against Sun Eater, taps finished in 6.5 seconds and holds took 14.5. In the held run the opening attack still dealt 813 of 945 HP.
+- On seed 732 against Spore Engine, Stalefish needed contact for Static Discharge. All 22 grips missed contact. Nose grab's Chain Lightning accounted for the entire 735 HP.
+
+**Approach and timing.** The closer pilot takes the same unfiltered flip, steers on the ground toward the guardian and starts later in the jump, while rising at 235–350 px/s. The earlier pilot starts while rising faster than 400 px/s. This changes both position and timing, so the test cannot separate their effects.
+
+| Selected flip | Fights | Earlier / closer median seconds | Closer faster | Deaths: earlier / closer |
+|---|---:|---:|---:|---:|
+| Close range only | 20 | 44.33 / 19.19 | 19 | 23 / 16 |
+| Includes ranged | 28 | 12.91 / 12.11 | 11 | 9 / 14 |
+| All | 48 | 21.24 / 15.65 | 30 | 32 / 30 |
+
+On the 20 close-range routes, the pilot finished 164 of 186 flips and dealt 9,602 of 16,805 HP with the selected flip's sockets. The rest came from Chain Lightning (4,960) and board strikes (2,243). Only Double hardflip with Caustic Wake on Complete on seed 738 took longer from close up. The [ranged alternatives](#earned-flips) still beat the closer pilot on 16 of those 20 routes, with eight combat deaths.
+
+On seed 731 against Glass Fang, the same Power 229 Corkscrew that dealt no Shatter damage in the first sweep now dealt 250 of 540 HP through Shatter. Fight time fell from 60.1 to 18.7 seconds. The [Practice example](art/PracticeTricks.jpg) shows how range, pulse timing and chill affect this attack.
+
+The **HOLD** cue tells players how to use a socket. A short tap can still be useful to reach the next attack sooner. These pilots used one release threshold and one approach for every guardian. Power weights, guardian HP, route lengths and the campaign model's combat allowance remain unchanged pending unaided playtests.
 
 ## Campaign assumptions
 

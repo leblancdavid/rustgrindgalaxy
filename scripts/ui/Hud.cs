@@ -14,6 +14,7 @@ public partial class Hud : CanvasLayer
     internal float CastCaptionTop => _effects.Position.Y + (_effects.Text.Length == 0 ? 0 : _effects.GetMinimumSize().Y + 5);
     private ulong _nextEffects;
     private Label _guide;
+    private Label _practiceTricks;
     private GameSettings _controls;
     private bool _landed;
     private readonly Label _objective = new() { Name = "Objective", HorizontalAlignment = HorizontalAlignment.Right, MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -98,6 +99,18 @@ public partial class Hud : CanvasLayer
         _notice.AddThemeStyleboxOverride("normal",Readout(GameUi.Rust));
         AddChild(_cargo);
         _cargo.Visible = state.ActiveMission?.Practice != true;
+        if (state.ActiveMission is { Practice:true, Race:null })
+        {
+            _practiceTricks = new Label { Name = "PracticeTricks", Position = new(14,12),
+                MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+            _practiceTricks.AddThemeFontOverride("font",GameUi.Body);
+            _practiceTricks.AddThemeFontSizeOverride("font_size",15);
+            _practiceTricks.AddThemeColorOverride("font_color",GameUi.Paper);
+            var panel = Readout(GameUi.Amber);
+            panel.ContentMarginTop = panel.ContentMarginBottom = 4;
+            _practiceTricks.AddThemeStyleboxOverride("normal",panel);
+            AddChild(_practiceTricks);
+        }
         _cargo.Position = new(14,12);
         _cargo.AddThemeConstantOverride("separation",6);
         AddChild(_objective);
@@ -277,6 +290,13 @@ public partial class Hud : CanvasLayer
                 if (_cargo.Visible) Cargo(world);
                 _route = world.RouteText();
                 _objective.QueueRedraw();
+            }
+            if (_practiceTricks != null && _practiceTricks.Text != player.PracticeResult)
+            {
+                _practiceTricks.Text = player.PracticeResult;
+                _practiceTricks.Visible = player.PracticeResult.Length > 0;
+                _practiceTricks.ResetSize();
+                _effects.Position = new(16,Mathf.Max(55,_practiceTricks.Size.Y+18));
             }
             if (Time.GetTicksMsec() >= _nextEffects)
             {

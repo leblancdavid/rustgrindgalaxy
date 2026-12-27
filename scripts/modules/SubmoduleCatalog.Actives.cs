@@ -69,7 +69,8 @@ public static partial class SubmoduleCatalog
         Add(Azure, Offense, "frost_nova", "Frost Nova", Pulse,
             "Damage nearby enemies and slow them by 40% for 2 s.", "Pulse a smaller damaging chill field.");
         Add(Azure, Offense, "shatter", "Shatter", Pulse,
-            "Detonate chill for bonus damage on nearby enemies, or apply chill.", "Alternate chilling and detonating each affected target.");
+            "Chill nearby enemies. On chilled targets, consume chill to deal double damage instead.",
+            "Each pulse chills nearby enemies or consumes existing chill for double damage.");
         Add(Azure, Defense, "ice_aegis", "Ice Aegis", Reactive,
             "Block one projectile and freeze its shooter for 0.5 s.", "Block one projectile per second and chill its shooter.", interval: 1);
         Add(Azure, Defense, "cold_snap", "Cold Snap", Continuous,

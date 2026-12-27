@@ -72,7 +72,9 @@ public partial class ModuleBar : Control
         if (EquipmentArt.Slot(_loadout,i) is not { } item) return i == 6 ? "Ultimate offline" : "Empty trick slot";
         var settings = GetNode<GameState>("/root/GameState").Settings;
         string repeat = Repeating(item) ? $"\n{RepeatLabel} power. Switch modules or wait to restore full power." : "";
-        string special = i == 6 ? "\nLand tricks, hit enemies or grind to charge." : "";
+        string special = i == 6 ? "\nLand tricks, hit enemies or grind to charge." :
+            EquipmentArt.TapGrab(item) ? "\nTap in the air. Give the grab time to finish." :
+            item.ModuleType == ModuleType.Grab ? "\nHold through reach. Release before landing." : "";
         string sockets = item.Trick == null ? GearItem.Describe(item) : EquipmentArt.SocketSummary(item);
         foreach (var slot in System.Enum.GetValues<TrickTrigger>())
             if (_bonuses[i][slot] is { Percent: > 0 } bonus)
@@ -139,7 +141,8 @@ public partial class ModuleBar : Control
                 if (bonus > 0)
                     DrawString(GameUi.Display,new(x+35,48),$"+{bonus}%",HorizontalAlignment.Center,38,12,Gold);
                 else if (hold)
-                    DrawString(GameUi.Display,new(x+36,48),"HOLD",HorizontalAlignment.Center,36,11,GameUi.Muted);
+                    DrawString(GameUi.Display,new(x+36,48),EquipmentArt.TapGrab(item) ? "TAP" : "HOLD",
+                        HorizontalAlignment.Center,36,11,GameUi.Muted);
             }
             else DrawString(GameUi.Body,new(x,48),"+",HorizontalAlignment.Center,76,22,new("637884"));
             string label = item == null ? (i == 6 ? "Offline" : "Empty") : EquipmentArt.SlotName(item);

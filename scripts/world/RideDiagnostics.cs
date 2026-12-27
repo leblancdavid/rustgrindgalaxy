@@ -11,8 +11,9 @@ internal sealed class RideDiagnostics
     internal sealed class TrickUse
     {
         public string Name = "";
-        public int Level, Attempts, Completed;
+        public int Level, Attempts, Completed, Holds, DuringAttacks;
         public float Seconds;
+        public double HoldSeconds;
         public Dictionary<TrickTrigger,string> Sockets = new();
     }
 
@@ -159,6 +160,15 @@ internal sealed class RideDiagnostics
         Stats.Tricks[key].Completed++;
         Stats.Completed++;
     }
+
+    internal void HoldGrab(int key, float dt)
+    {
+        var use = Stats.Tricks[key];
+        if (dt == 0) use.Holds++;
+        use.HoldSeconds += dt;
+    }
+
+    internal void DuringAttack(int key) => Stats.Tricks[key].DuringAttacks++;
 
     internal void Hit(EnemyBase enemy, int dealt, string ability)
     {

@@ -6,6 +6,26 @@ using System.Collections.Generic;
 // Smoke-test fixtures exercise the same gear conversion as a saved drop.
 public partial class TrickFixtures : Node
 {
+    public bool PreparePractice(GameState state)
+    {
+        if (!GameState.Smoke || state.Data.CampaignVersion != 1 || state.ActiveMission != null) return false;
+        var data = state.Data;
+        data.CompletedMissionCount = 2;
+        data.WorkshopUnlocked = true;
+        void Add(int key, ModuleType type, int variant, TrickTrigger trigger, string id, string stat, int tune = 0)
+        {
+            var trick = new TrickModule { Variant = variant, Tune = tune };
+            trick.Slots[trigger] = new($"part-{id}",ModuleRarity.Common,id,[new(stat,SubmoduleCatalog.Passive(stat).Minimum)]);
+            data.Inventory.Add(new GearItem(id,type,ModuleRarity.Common,trick.Technique(type).Name,[]) { Trick = trick });
+            if (key > 0) data.TrickKeys[key] = id;
+        }
+        Add(2,ModuleType.Grab,4,TrickTrigger.OnComplete,"frost_nova","chill_duration");
+        Add(3,ModuleType.Flip,4,TrickTrigger.During,"shatter","chill_duration");
+        Add(0,ModuleType.Grab,2,TrickTrigger.During,"mirror_coil","trick_speed");
+        Add(0,ModuleType.Grab,1,TrickTrigger.During,"prism_beam","target_range",1);
+        return state.SaveCampaign();
+    }
+
     // A deterministic spare with an overlapping bonus and a new percentage-point roll.
     public void AddComparisonItems(GameState state)
     {
@@ -73,6 +93,14 @@ public partial class TrickFixtures : Node
             Check(seen.Count == 3 && singles.Count == 3, "Random slot coverage");
         }
         var data = state.Data;
+        var corkscrew = new TrickModule { Variant = 3 };
+        var shatter = SubmoduleCatalog.Active("shatter");
+        Check(shatter.FlipTicks(corkscrew.Duration(ModuleType.Flip)) == 2 &&
+            shatter.FlipTicks(corkscrew.Duration(ModuleType.Flip,.08f)) == 1, "A faster flip can skip the second pulse");
+        var nose = Campaign.FirstGrab(new Random(731));
+        Check(EquipmentArt.TapGrab(nose.Build()) &&
+            !EquipmentArt.TapGrab((nose with { Synergy = new(SynergyKind.HoldFast) }).Build()),
+            "Hold Fast needs grip time even with an empty During socket");
         foreach (var type in new[] { ModuleType.Flip,ModuleType.Grab,ModuleType.Grind })
         {
             var variants = new HashSet<int>();
@@ -343,6 +371,8 @@ public partial class TrickFixtures : Node
             }
             if (active.Mode == DuringMode.Pulse) Check(active.IntervalSeconds > 0, active.Id);
             if (active.Mode == DuringMode.Distance) Check(active.DistancePixels > 0, active.Id);
+            Check((EquipmentArt.AttackTiming(active,ModuleType.Flip,.5f).Length > 0) ==
+                (active.Role == SubmoduleRole.Offense), $"Attack timing: {active.Id}");
         }
         string Reach(string id,TrickTrigger slot,ModuleType type = ModuleType.Flip) =>
             EquipmentArt.AttackRange(SubmoduleCatalog.Active(id),slot,type,new RiderStats());
@@ -353,8 +383,10 @@ public partial class TrickFixtures : Node
         Check(Reach("void_rupture",TrickTrigger.OnComplete).Contains("80 px") &&
             Reach("void_rupture",TrickTrigger.During).Contains("30 px"), "Rupture reach");
         Check(Reach("velocity_cannon",TrickTrigger.During,ModuleType.Grab).StartsWith("Hold") &&
-            Reach("velocity_cannon",TrickTrigger.During).Contains("Every 100 px") &&
+            EquipmentArt.AttackTiming(SubmoduleCatalog.Active("velocity_cannon"),ModuleType.Grab,.22f) == "Every 100 px of travel" &&
             !Reach("velocity_cannon",TrickTrigger.OnStart).Contains("Every"), "Cannon charge");
+        Check(EquipmentArt.AttackTiming(SubmoduleCatalog.Active("static_discharge"),ModuleType.Grab,.22f) ==
+            "Once per enemy on contact", "Repeated contact does not count as a timed pulse");
         foreach (var passive in SubmoduleCatalog.Passives)
         {
             Check(passive.Step > 0 && passive.Maximum >= passive.Minimum &&

@@ -263,6 +263,11 @@ func run():
 		check_icon(kit,inventory.find_child("Slot2",true,false),["ff8965"])
 		check_icon(kit,inventory.find_child("Slot4",true,false),["68d8ff","a5ee6d","ffda4c"])
 	var details = inventory.find_child("ItemDetails",true,false)
+	inventory.find_child("Slot3",true,false).grab_focus()
+	await frames()
+	# The full-kit Nose grab has a defensive During socket, unlike the first campaign drop.
+	assert(details.get_parsed_text().contains("Hold · Reach 0.10s · Release 0.12s"))
+	assert(details.get_parsed_text().contains("Hold through reach"))
 	var varial = inventory.find_child("Slot4",true,false)
 	var left = inventory.find_child("InventoryPanel",true,false).get_global_rect()
 	var middle = inventory.find_child("EquippedPanel",true,false).get_global_rect()

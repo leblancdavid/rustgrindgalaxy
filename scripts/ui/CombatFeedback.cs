@@ -54,6 +54,7 @@ public partial class CombatFeedback : Node2D
         player.HullImpact += OnHullImpact;
         player.Intercepted += OnIntercepted;
         player.AttackShown += OnCast;
+        player.ChillApplied += ShowHealth;
         player.DamageDealt += OnDamage;
     }
 
@@ -61,6 +62,7 @@ public partial class CombatFeedback : Node2D
     {
         if (_player == null) return;
         _player.AttackShown -= OnCast;
+        _player.ChillApplied -= ShowHealth;
         _player.DamageDealt -= OnDamage;
         _player.HullFeedback -= Hull;
         _player.HullImpact -= OnHullImpact;
@@ -292,13 +294,22 @@ public partial class CombatFeedback : Node2D
         _hull.Add((kind,amount,_time));
     }
 
+    // An initial Shatter can chill without dealing damage.
+    private void ShowHealth(EnemyBase enemy)
+    {
+        _bars.RemoveAll(b => b.Enemy == enemy);
+        if (enemy.CurrentHealth > 0 && enemy != _boss)
+            _bars.Add((enemy,_time + Mathf.Max(2.4f,enemy.SlowRemaining+.2f)));
+    }
+
     private void OnDamage(EnemyBase enemy, Vector2 point, int amount, int left, int max, MineralType? mineral, bool critical, bool periodic, Vector2 incoming)
     {
         var material = ImpactFor(enemy);
+        if (enemy.SlowRemaining > 0 && enemy != _boss)
+            material = material with { NumberHeight = material.NumberHeight + 9 };
         AddImpact(enemy,point,incoming,mineral,material,periodic ? .58f : critical || left==0 ? 1.32f : 1,
             lethal:left==0,periodic:periodic);
-        _bars.RemoveAll(b => b.Enemy == enemy);
-        if (left > 0 && enemy != _boss) _bars.Add((enemy,_time + 2.4f));
+        ShowHealth(enemy);
         ulong id = enemy.GetInstanceId();
         Color color = Tint(mineral);
         for (int i = _hits.Count - 1; i >= 0; i--)

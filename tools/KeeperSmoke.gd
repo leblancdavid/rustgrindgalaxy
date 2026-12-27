@@ -9,17 +9,18 @@ func run():
 	var state = root.get_node("GameState")
 	var fixture = load("res://tools/CampaignFixtures.cs").new()
 	var upgraded = "--starter" not in args
-	var ranged = "--ranged-flips" in args
-	var compare = ranged or "--compare-flips" in args
+	var modes = ["--compare-flips","--ranged-flips","--close-flips","--tap-grabs","--hold-grabs"].filter(func(m): return m in args)
+	assert(modes.size() <= 1)
+	var mode = "" if modes.is_empty() else modes[0]
 	var sectors = POWER.size() if "--all-guardians" in args else 1
 	for sector in sectors:
 		assert(fixture.StageGuardian(state,sector,upgraded))
 		var baseline = state.Power
-		if compare: assert(state.Preset(1,"Store") == "Stored loadout 1.")
-		await ride_signal(state,sector,upgraded,compare,ranged)
+		if mode: assert(state.Preset(1,"Store") == "Stored loadout 1.")
+		await ride_signal(state,sector,upgraded,mode)
 		assert(fixture.CheckStory(state,21))
 		if sector == 0: assert(fixture.FirstSectorCleared(state))
-		if compare:
+		if mode:
 			# Restore the baseline before surveying so the next sector gets
 			# the same Power bands and cargo rolls as the control campaign.
 			assert(state.Preset(1,"Use") == "Equipped loadout 1." and state.Power == baseline)
@@ -29,13 +30,15 @@ func run():
 	fixture.free()
 	await finish("KEEPER SMOKE PASSED")
 
-func equip_flip(state,sector,ranged):
+func equip_spare(state,sector,mode):
 	await tap(KEY_I)
 	var kit = current_scene.get_node("Loadout")
 	var category = kit.find_child("ItemFilter",true,false)
-	category.select(2)
-	category.item_selected.emit(2)
-	if ranged:
+	var grab = mode.ends_with("-grabs")
+	var filter = 12 if grab else 2
+	category.select(filter)
+	category.item_selected.emit(filter)
+	if mode == "--ranged-flips":
 		var search = kit.find_child("Search",true,false)
 		search.text = "ranged"
 		search.text_changed.emit(search.text)
@@ -47,13 +50,16 @@ func equip_flip(state,sector,ranged):
 	var gain = grid.get_child(0).get_meta("power_gain") if grid.get_child_count() else 0
 	if gain > 0:
 		var spare = grid.get_child(0)
-		assert(spare.get_meta("category") == 2 and kit.find_child("TargetSlot",true,false).selected == 2)
-		if ranged:
-			var preview = kit.find_child("Comparison",true,false).get_node("Totals")
+		assert(spare.get_meta("category") == (3 if grab else 2) and kit.find_child("TargetSlot",true,false).selected == 2)
+		var preview = kit.find_child("Comparison",true,false).get_node("Totals")
+		if mode == "--ranged-flips":
 			assert(preview.find_children("*","Label",true,false).any(func(l): return l.text.contains("Ranged · ")))
+		if grab:
+			assert(category.text == "Hold attacks")
+			assert(preview.find_children("*","Label",true,false).any(func(l): return l.text.contains("Hold · Reach ") and l.text.contains("Release ")))
 		var id = spare.get_meta("id")
-		print("Flip: +",gain," Power   ",spare.accessibility_name,"   ",spare.accessibility_description)
-		await capture("guardian-flip-"+str(sector+1))
+		print(mode,": +",gain," Power   ",spare.accessibility_name,"   ",spare.accessibility_description)
+		await capture(("guardian-grab-" if grab else "guardian-flip-")+str(sector+1))
 		var before = state.Power
 		kit.find_child("Equip",true,false).grab_focus()
 		await tap(KEY_ENTER)
@@ -62,10 +68,10 @@ func equip_flip(state,sector,ranged):
 	await tap(KEY_I)
 	return gain > 0
 
-func ride_signal(state,sector,upgraded,compare,ranged):
+func ride_signal(state,sector,upgraded,mode):
 	change_scene_to_file("res://scenes/game/MissionTerminal.tscn")
 	await scene_changed
-	var swapped = compare and await equip_flip(state,sector,ranged)
+	var swapped = mode != "" and await equip_spare(state,sector,mode)
 	await open_bridge()
 	var menu = current_scene.get_node(MENU)
 	var signal_card = menu.get_node("Areas/Area5")
@@ -80,23 +86,32 @@ func ride_signal(state,sector,upgraded,compare,ranged):
 	var power = state.Power
 	# The automatic Ultimate unlock also contributes to Power from sector 3.
 	if sector == 0 and not swapped: assert(power > 130 if upgraded else power == 100)
-	var ride_log = await ride_to_gate(false,swapped)
+	var ride_log = await ride_to_gate(false,mode if swapped else "")
 	assert(ride_log.Goal == "Boss" and ride_log.Area == 5 and ride_log.Sector == sector+1)
 	assert(ride_log.Power == POWER[sector] and ride_log.RiderPower == power)
 	var fight = ride_log.Boss
 	assert(fight.MaxHealth == hp and fight.EngagedSeconds > 0)
-	# On the regression seed, equal Power hides two different targeting rules.
-	if compare and upgraded and sector == 0 and "--survey-seed=731" in OS.get_cmdline_user_args():
+	# On the regression seed, compare the same grab with and without grip,
+	# and two equal-Power flips with different targeting rules.
+	if mode != "" and upgraded and sector == 0 and "--survey-seed=731" in OS.get_cmdline_user_args():
 		assert(swapped and power == 167)
-		var sockets = ride_log.Tricks["3"].Sockets
-		if ranged:
-			assert(sockets.OnStart == "chain_lightning")
+		var choice = ride_log.Tricks["3"]
+		if mode.ends_with("-grabs"):
+			assert(choice.Sockets.During == "executioner")
+			assert((fight.Damage.get("executioner",0) > 0) == (mode == "--hold-grabs"))
+			assert(choice.DuringAttacks == choice.Holds)
+		elif mode == "--ranged-flips":
+			assert(choice.Sockets.OnStart == "chain_lightning")
 		else:
-			assert(sockets.During == "gravity_well" and fight.Damage.gravity_well > 0)
+			assert(choice.Sockets.During == "gravity_well" and fight.Damage.gravity_well > 0)
 	if swapped:
-		var flip = ride_log.Tricks["3"]
-		assert(flip.Attempts > 0 and not flip.Sockets.is_empty())
-		print("Arena flip: ",flip)
+		var trick = ride_log.Tricks["3"]
+		assert(trick.Attempts > 0 and not trick.Sockets.is_empty())
+		if mode == "--hold-grabs":
+			assert(trick.Holds > 0 and trick.HoldSeconds > 0 and trick.Sockets.has("During"))
+		elif mode == "--tap-grabs":
+			assert(trick.Holds == 0 and trick.DuringAttacks == 0 and trick.Sockets.has("During"))
+		print("Arena trick: ",trick)
 	else:
 		assert(fight.Damage.ice_lance > 0 and fight.Damage.chain_lightning > 0)
 	print("Guardian %d: rider P%d, %d/%d deaths during fight, %.1f hull lost, %.2fs engaged, %.2fs away (%.2fs recovering), damage: %s" % [

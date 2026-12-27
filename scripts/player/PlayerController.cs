@@ -95,8 +95,6 @@ public partial class PlayerController : CharacterBody2D
 	// Floor for |cos(theta)| while an axis flip is edge-on, so the board shows
 	// a thin edge sliver instead of vanishing for a frame.
 	private const float TrickEdgeMinScale = 0.06f;
-	private const float GrabSetupDurationSeconds = 0.10f;
-	private const float GrabReleaseDurationSeconds = 0.12f;
 	private const float FailedLandingVisualRecoverSpeed = 7.5f;
 	private const float FailedLandingBodyTiltDegrees = 60.0f;
 	private const float FailedLandingBoardTiltDegrees = 22.0f;

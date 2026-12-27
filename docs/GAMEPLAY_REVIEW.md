@@ -55,7 +55,7 @@ Require `FIRSTFLIGHT SMOKE PASSED` and no errors. Repeat with `738` for Time tri
 | Left / Right | Accelerate, rotate in the air, or correct balance on a rail. Release to coast. |
 | Space | Hold up to half a second on ground or rail, then release to ollie. Release up to 0.10 s after riding off an edge. Press up to 0.12 s before landing to queue the next jump. |
 | Shift | Hold while descending onto a glowing edge for 3 extra pixels of catch range above and below it. Keep the white needle centered. Ollie to leave early. |
-| 1–4 | Tap for a flip, hold for a grab, according to the equipped technique. Level the board before landing. |
+| 1–4 | Tap for a flip. Follow the grab’s **TAP** or **HOLD** cue. Release and level the board before landing. |
 | I | Inspect inventory. During a mission, this pauses the ride. Press I or Esc to resume. |
 | C | Open character stats at the terminal or pause to inspect the current rider. I switches to inventory; C or Esc closes the sheet. |
 | Q | Trigger the equipped Ultimate when the gold bar is full. |
@@ -135,6 +135,10 @@ Collect magnetic scrap from defeated machines. Extract to bank [campaign gear, l
 
 **Changes** and **Details** show range with the proposed loadout's bonuses. Watch for the warning when a swap would leave all four numbered keys without a ranged attack. Grind and Ultimate attacks can still work, but require a rail or charge. The warning leaves the choice to you.
 
+**Tap or hold:** The first Nose grab fires Chain Lightning on **Start**. Tap its key in the air. **Hold attacks** finds grabs with an offensive **During** socket. Keep the key down through the reach, then release early enough to finish before landing. **Changes** and **Details** show the reach and release times with the proposed gear. The action bar shows **TAP** or **HOLD** beside a grab unless a synergy percentage occupies that space.
+
+**Set up Shatter:** Steer toward a flying enemy before jumping. Start a **During** burst near the enemy’s height. For a **Complete** burst, start earlier so you finish the flip there. The first Shatter chills a fresh target without dealing damage. Use Shatter again while the cyan **CHILL** countdown is visible to detonate it. Frost Nova can supply the initial chill. Ice Lance pierces enemies and leaves them unchilled. Look at the pulse count on a flip: a fast rotation may only fire once.
+
 [Example: Gorilla adds 4 Power on key 3. Compare the reach of its burst with a ranged flip and see the warning on a replacement.](art/PowerGain.jpg)
 
 **Compare a swap:** Select a spare and choose the destination beside **Equipped**, or hold it over a compatible slot. Cyan outlines the target. With a keyboard or controller, press Enter or A on a spare trick to focus the key selector. Move right to the inspector tabs or down to **Equip** or **Replace**. Dropping the module also confirms the swap. The result stays in the inspector after replacement.
@@ -156,7 +160,7 @@ The HUD shows up to three live effects or cooldowns; see **Stats → Properties*
 
 Search spares by name, type, rarity, active or mineral. The grid displays 20 results per page. **Manage** protects a selected item with a favorite star or lock and saves five sets of bindings. Presets reference the actual items; tuning an item changes it in every preset. Bulk sale includes eligible matches on every page. Read the confirmation carefully.
 
-**Practice** starts a separate four-segment deck with two harmless targets and a rail line. The damage clock starts on the first hit. Open inventory to try a different binding and reset the meter. An equipped Ultimate refills between activations. Esc or the gate returns to the ship. Practice changes, rewards, deaths and clears never enter the campaign.
+**Practice** starts a separate four-segment deck with two harmless targets and a rail line. The damage clock starts on the first hit. [The last two air tricks](art/PracticeTricks.jpg) stay visible after landing. Compare a tap with a hold, check for skipped attacks and try queuing Shatter after Frost Nova. Cast counts include misses. Check the damage meter for hits. Changing gear resets both displays. An equipped Ultimate refills between activations. Esc or the gate returns to the ship. Practice changes, rewards, deaths and clears never enter the campaign.
 
 **Try any trick:** Open **Inventory → Practice** aboard ship, then press **I → [Trick library](art/PracticeLibrary.jpg)**. Pick **Flips**, **Grabs** or **Grinds**. Each has three pages of eight techniques. Search by name or sort by name or base time. Select a sample and use **Equip** or **Replace**, then close inventory. Tap its number for a flip, hold it for a grab, or catch a rail with Shift for a grind. Library samples have empty sockets. Choose **My gear** to compare a trick with your own equipped effects. Compact slots abbreviate some names; the inspector shows the full name.
 
@@ -267,7 +271,7 @@ Build with `dotnet build` and use the Godot 4.6 .NET debug executable from the p
 
 Seeds are decimal strings to preserve signed 64-bit values. `Sector` and `Area` are one-based (area 5 is the signal, 0 indicates no campaign coordinate). `FirstVisit`, `CampaignObjective` and `Retraces` distinguish new landings, progression and returns from locked gates. Speed uses absolute horizontal velocity; distance integrates sampled velocity. `GrindDistance` sums actual movement along rails, including transfers, using the same measurement as Rail rush. Ride time excludes inventory and pause time. `Received` counts actual hull loss. `ScrapFound` and `MineralsFound` include pickups later lost on death.
 
-`Tricks` records flips and grabs by numbered slot used, including separate counts for shared bindings. Each entry has the name, level, execution seconds excluding grab hold, socket IDs by trigger, attempts and completions. Completing a trick does not guarantee an attack hit or a safe landing.
+`Tricks` records flips and grabs by numbered slot used, including separate counts for shared bindings. Each entry has the name, level, execution seconds excluding grab hold, socket IDs by trigger, attempts and completions. `Holds` counts established grips, including interrupted ones. `HoldSeconds` sums active grip time across attempts, excluding reach and release. `DuringAttacks` counts offensive casts from the During socket, including misses. For contact attacks it counts each new enemy touched per trick. Completing a trick does not guarantee an attack hit or a safe landing.
 
 Average DPS divides credited damage by ride time, including travel. `Damage` groups hits by ability across bindings. Wells, pools, corrosion, stored discharges, Backdraft explosions and Mirror Coil reflections retain their ability IDs. Board contact uses `strike`. Judgment Mark's bonus counts toward the hit that detonates it. Other hits can appear under `periodic` or `other`.
 
@@ -289,6 +293,11 @@ Run again with `--starter` appended. Require `KEEPER SMOKE PASSED` on each run. 
 To ride all six guardian missions, use `--quit-after 96000` and append `--all-guardians` to the default command. The test pays for travel, settles each sector's ordinary areas by script, buys upgrades and reloads the save before following each signal. Reactor and armor reach levels 4, 6, 8, 9, 10 and 11 respectively. The pilot keeps the two introductory attacks throughout and leaves the Ultimate unused.
 
 To [compare earned flips](SIMULATION.md#earned-flips), repeat the same survey with `--compare-flips` and then `--ranged-flips`. For six sectors, allow `--quit-after 180000`. Both use the ship's **Flips → Power gain** list. The second searches for `ranged` first. If the top flip raises Power, the pilot equips it on key 3, uses it in the arena and still follows with Nose grab. The pilot restores the original bindings from a preset before the next survey so that equipment cannot change future Power bands. Check `Seed`, `DestinationSeed`, `Power` and `Boss.MaxHealth` across the three runs.
+
+For an [input comparison](SIMULATION.md#guardian-inputs), use one of these options per run, again restoring the original bindings between sectors:
+
+- `--close-flips` takes the same flip as `--compare-flips`. The pilot steers toward the guardian while charging and starts the trick later in the ascent.
+- `--tap-grabs` and `--hold-grabs` both select the highest positive **Power gain** under **Hold attacks**. Tap releases key 3 before grip. Hold keeps it down into descent. Both queue Nose grab on key 2. Compare the name, level, duration and sockets on key 3 as well as rider Power. If there is no upgrade, both use the baseline combo.
 
 ### Reproduce a mission
 
@@ -456,15 +465,17 @@ For the [landing chart example](art/MissionDiscovery.jpg), run `DiscoverySmoke.g
 
 For the [Power comparison](art/PowerGain.jpg), run [FirstFlightSmoke](#first-hour-playtest) with seed 736 and then [KeeperSmoke](#first-guardian-comparison) with seed 731 and `--ranged-flips`. For both commands, replace `--headless` with `--windowed` and append `--540p`. Then run `python -B -c "from tools.CharacterGallery import power_gallery; power_gallery()"`.
 
+For [grab timing and Shatter](art/PracticeTricks.jpg), run `PracticeSmoke.gd` windowed at `--fixed-fps 60` with `-- --mission-smoke --campaign --540p`, then `python -B -c "from tools.CharacterGallery import practice_gallery; practice_gallery()"`.
+
 `SectorSmoke --campaign` checks protected sales, preset reload, controller input, all nine Practice library pages, temporary bindings, save isolation, five Rust Belt probes, 20 first clears, the guardian signal, travel and all six guardian arenas. It checks the approach messages, attack warnings and finale layout. Windowed runs check scenery against both gantries and the full swing of the entrance hoist on each route. The test supplies quota items, trick and grind credit and defeats enemies by script. Human playtesting is still needed for route difficulty, attack readability, controller comfort and music mix.
 
 `RidingSmoke` checks buffered jump expiry and launch, landing compression and rebound, dust, a moving perfect landing, camera lead, charged releases inside and outside the edge window, and a descending rail catch. Run windowed to check that the two wake ribbons stay connected through takeoff and save `smoke-perfect.png` and `smoke-edge-jump.png`. In ride logs, `PerfectLandings` is a subset of `CleanLandings`.
 
 For the inventory and HUD examples, run `UiSmoke.gd` windowed at `--fixed-fps 60` with `-- --mission-smoke --4k`, then run `python -B -c "from tools.CharacterGallery import console_gallery; console_gallery()"`. The test adds spare modules, a loose submodule and an installer to the isolated full-kit save.
 
-`dotnet run --project tools/LogicTests` exercises the shared trick sequence and effect timers without Godot. The runner also invokes `ReplaySmoke` with `--mission-smoke --campaign --ride-debug --ride-log` to compare regenerated layouts, check F3 and verify recorded actions and damage. Release exports exclude the C# smoke fixtures.
+`dotnet run --project tools/LogicTests` exercises the shared trick sequence and effect timers without Godot. The runner also invokes `ReplaySmoke` with `--mission-smoke --campaign --ride-debug --ride-log` to compare regenerated layouts, check F3 and verify recorded actions, grip time, delayed damage and one contact per enemy per trick. Release exports exclude the C# smoke fixtures.
 
-Run `pwsh -File tools/RunTests.ps1` for the build, rider logic, 38 sequential Godot checks and 17,500 simulated campaigns. The runner checks success markers and engine errors because a Godot assertion can exit with code zero. `SaveSmoke` intentionally blocks writes to the isolated slot and emits save warnings. `TutorialSmoke` verifies prompts, repeat power, audio resources and first Grab equipment. It adds a durable target to check the campaign Kickflip's Ice Lance hit and the lifetime of its blue light. Run it windowed to check the music lead after a landing and save screenshots.
+Run `pwsh -File tools/RunTests.ps1` for the build, rider logic, 42 sequential Godot checks and 17,500 simulated campaigns. The runner checks success markers and engine errors because a Godot assertion can exit with code zero. `SaveSmoke` intentionally blocks writes to the isolated slot and emits save warnings. `TutorialSmoke` verifies prompts, repeat power, audio resources and first Grab equipment. It adds a durable target to check the campaign Kickflip's Ice Lance hit and the lifetime of its blue light. Run it windowed to check the music lead after a landing and save screenshots.
 
 Run scripts sequentially. `--mission-smoke` isolates saves and settings and normally selects the full-kit fixture. Add `--campaign` for the campaign, save, tutorial and event tests. For example:
 
@@ -476,7 +487,8 @@ godot --headless --fixed-fps 60 --script res://tools/CampaignSmoke.gd -- --missi
 | --- | --- | --- |
 | `DiscoverySmoke.gd` | `--mission-smoke --campaign` | Mission pool coverage, first probe, tier costs, canceled launches, chart migration, keyboard and simulated controller landing selection, saved reveals, free retries, first installation and funding probes after spending the last scrap on an installer or travel |
 | `FirstFlightSmoke.gd` | `--mission-smoke --campaign --ride-log --survey-seed=736`, then `738` | Normal-damage opening and paid rides. Check Ice Lance and Chain Lightning against the Sentinel, then a separate timed extraction. Allow 20,000 frames each. |
-| `KeeperSmoke.gd` | `--mission-smoke --campaign --ride-log --survey-seed=731` with each of `--starter`, `--all-guardians`, `--compare-flips`, `--ranged-flips` | [First guardian comparison](#first-guardian-comparison), six baseline guardian rides and two inventory choices at the first guardian. Allow 16,000 frames for one ride or 96,000 for the baseline sweep. |
+| `KeeperSmoke.gd` | `--mission-smoke --campaign --ride-log --survey-seed=731` with each of `--starter`, `--all-guardians`, `--compare-flips`, `--ranged-flips`, `--close-flips`, `--tap-grabs`, `--hold-grabs` | [First guardian comparison](#first-guardian-comparison), six baseline guardian rides, earned flips, approach timing and held grabs. Allow 16,000 frames for one ride or 96,000 for the baseline sweep. |
+| `PracticeSmoke.gd` | `--mission-smoke --campaign` | Test equipment in an isolated slot: grab filtering, tuned reach and release, beam casts after taps and holds, late release, Shatter with and without Frost Nova, meter reset and unchanged save. |
 | `CampaignSmoke.gd`, `EventSmoke.gd`, `SaveSmoke.gd`, `TutorialSmoke.gd` | `--mission-smoke --campaign` | Opening, progression, prestige, events, write failures and onboarding |
 | `MenuSmoke.gd` | `--mission-smoke --keep-menu`, then `--mission-smoke --verify-menu` | Saves and settings across restarts |
 | `UiSmoke.gd` | `--mission-smoke` | Full-kit inventory, swap previews and applied results, shared bindings, caps, socket counts, installation, stat tabs, simulated controller input, hull warnings and rail correction. Windowed runs check the rendered mineral stripes, including repeated minerals and an empty middle socket. Default 960×540; add `--1080p` or `--4k` for higher resolutions. |
@@ -542,6 +554,6 @@ Playtest wide gaps, steep rail transitions and late checkpoints across tiers. Ch
 
 Run the [Windows export script](../README.md#package-for-windows-x64) separately from smoke tests. It stages the runtime directories, builds C#, imports assets and exports with a temporary preset. A headless editor warning about `RendererDummy` preview textures at shutdown after `savepack` is reported separately. Game errors fail verification.
 
-For one headless launch the script attaches `PackageSmoke.gd` through a temporary `override.cfg`. It checks the release binary, title scene, Bridge, first free probe, unknown area 03 and landing notification. It moves the rider to the gate for an airborne extraction, reloads the isolated campaign, finds Nose grab with the **Ranged** filter, checks its reach and equips it. It buys a second Basic probe for three scrap, abandons area 04, reloads again and checks that only that area reveals its mission. A free retry must keep the same objective and bindings, increment visits and leave scrap and campaign progress unchanged.
+For one headless launch the script attaches `PackageSmoke.gd` through a temporary `override.cfg`. It checks the release binary, title scene, Bridge, first free probe, unknown area 03 and landing notification. It moves the rider to the gate for an airborne extraction, reloads the isolated campaign, finds Nose grab with the **Ranged** filter, checks its tap cue, timing and range, then equips it. It buys a second Basic probe for three scrap, abandons area 04, reloads again and checks that only that area reveals its mission. A free retry must keep the same objective and bindings, increment visits and leave scrap and campaign progress unchanged.
 
 The package includes Godot's license and third-party notices, the game and font licenses, and notices for the bundled .NET runtime. The script requires `PACKAGE SMOKE PASSED`, removes the override and copies the verified directory to the destination. Test normal startup, graphics, controls and sound on a second machine before distribution.

@@ -89,6 +89,11 @@ def power_gallery():
     panel_gallery(("first-paid-clear", "first-power-gain", "guardian-flip-1", "last-ranged-trick"), "PowerGain.jpg")
 
 
+def practice_gallery():
+    """PracticeSmoke --campaign --540p: timing, tap versus hold, and a chill combo."""
+    panel_gallery(("hold-details", "hold-practice", "chill-practice", "shatter-practice"), "PracticeTricks.jpg")
+
+
 def arena_gallery():
     """RouteSmoke --540p: the same damaged guardian at respawn and on re-entry."""
     panel_gallery(("guardian-respawn", "guardian-4"), "ArenaCheckpoint.jpg")

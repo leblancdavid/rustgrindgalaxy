@@ -230,10 +230,13 @@ func run():
 			await physics_frame
 		assert(guardian.PressWarning)
 		assert(guardian.PressAdvice == ["", "STAY LOW", "HOLD CENTER", "LEAVE THE BEAM", "MOVE RIGHT", "JUMP OR MOVE"][sector])
+		# Check that CHILL and the strike warning fit together on Glass Fang's bar.
+		if sector == 1: guardian.Chill(.8)
 		await frames(26)
+		if sector == 1: assert(guardian.PressWarning and guardian.SlowRemaining > 0)
 		await capture("strike-"+str(sector))
 		await frames(40)
-		assert(not guardian.PressWarning)
+		assert(not guardian.PressWarning and guardian.SlowRemaining == 0)
 		guardian.TakeDamage(guardian.MaxHealth,player)
 		await frames(4)
 		assert(current_scene.CanExtract())

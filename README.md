@@ -31,6 +31,8 @@ Choose one of the four **Unknown** areas and [land to discover its mission](docs
 
 Short on scrap? **Bridge → Discovery** points you to a free landing, even in an earlier sector. After extraction, sort your inventory by [Power gain](docs/art/PowerGain.jpg) to compare spares. Try the **Ranged** filter for flying enemies. Check when the attack fires and how far it reaches before choosing a trick.
 
+Tap your first **Nose grab** in the air to fire Chain Lightning. The **Hold attacks** filter finds grabs that attack while you hold the board. [Try both inputs in Practice](docs/art/PracticeTricks.jpg) to see which attacks fired and how much damage they dealt.
+
 Play as Ren, a rail courier whose seal let raiders board the mining fleet. Follow a signal from Ren’s missing sister Iva through six sectors. **Bridge → Log** keeps the transmissions you’ve uncovered.
 
 To try all 72 riding techniques, choose **Inventory → Practice** aboard ship. Press **I → Trick library**, pick a flip, grab or grind and equip it. These copies have empty sockets and disappear when you leave Practice. Switch to **My gear** to test your own abilities against stationary and moving targets.

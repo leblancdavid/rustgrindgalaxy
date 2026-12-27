@@ -160,7 +160,13 @@ public partial class InventoryScreen
             if (part.Rank > 0) text += $"   ·   Output {trick.Rating(type)*part.Strength:0.#}";
             string range = AttackRange(part.Active,slot,type,_detailStats);
             if (range != "") text += "\n" + Paint(range,GameUi.Cyan);
+            if (range != "" && slot == TrickTrigger.During)
+                text += "\n" + Paint(AttackTiming(part.Active,type,trick.Duration(type,_detailStats["trick_speed"])),GameUi.Cyan);
+            if (type == ModuleType.Flip && part.Active.Target(slot == TrickTrigger.During) is AttackTarget.Burst or AttackTarget.Orbit)
+                text += slot == TrickTrigger.OnComplete ? "\nFinish the flip near the target." :
+                    "\nMove close and start at the target’s height.";
             text += "\n" + part.Active.Describe(slot);
+            if (part.ActiveId == "shatter") text += "\nFrost Nova also chills. Ice Lance doesn't.";
             var matches = PotentialSources(_detailLoadout,_detailHost).Where(s => s.Targets(type,slot,part)).Select(s => s.Name).Distinct();
             string sources = string.Join(", ",matches);
             if (sources.Length > 0) text += Paint($"\nCan gain: {sources}",Gold);
@@ -168,6 +174,8 @@ public partial class InventoryScreen
         else
         {
             string when = slot switch { TrickTrigger.OnStart => "Triggers when the trick starts.",
+                TrickTrigger.During when type == ModuleType.Grab => "Triggers only while holding the board.",
+                TrickTrigger.OnComplete when type == ModuleType.Grab => "Triggers after release, before landing.",
                 TrickTrigger.During => "Runs while the trick is active.", _ => "Triggers when the trick finishes." };
             text = Section($"{Trigger(slot)}   /   Empty",GameUi.Cyan) + $"\n{when}\n";
             text += Paint(IsSample(_detailHost) ? "Practice copies have empty sockets. Extract the trick as cargo to customize it." :
@@ -177,6 +185,12 @@ public partial class InventoryScreen
         }
         if (_detailHost.Synergy is { } line)
             text = Paint($"Synergy   /   {line.Describe(trick)}",Gold) + "\n" + text;
+        if (type == ModuleType.Grab)
+        {
+            text = Paint(GrabTiming(_detailHost,_detailStats),Gold) + "\n" + text;
+            text += trick.Slots.ContainsKey(TrickTrigger.During)
+                ? "\nHold through reach. Release before landing." : "\nFinish the release before landing.";
+        }
         if (type == ModuleType.Grind) text += Paint("\nGrind for the minimum time and exit cleanly to trigger Complete.",Muted);
         if (type == ModuleType.Ultimate && trick.Variant == 0) text += Paint("\nImmune to damage while active.",GameUi.Cyan);
         if (trick.Slots.Count > 0)

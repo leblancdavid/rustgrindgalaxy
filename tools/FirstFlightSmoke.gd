@@ -4,7 +4,7 @@ const RIDE_LOG := "user://smoke-rides.jsonl"
 
 # Drive the real rider from the first probe to the gate. No respawn edits,
 # teleports, scripted hits, cargo grants or invulnerability.
-func ride_to_gate(opening, use_spare_flip := false):
+func ride_to_gate(opening, spare := ""):
 	var world = current_scene
 	var rider = world.get_node("Player")
 	assert(not rider.GodMode)
@@ -29,13 +29,21 @@ func ride_to_gate(opening, use_spare_flip := false):
 			fight = get_nodes_in_group("mobs").any(func(m): return rider.position.distance_to(m.position) < 260)
 		if fight: fight_ticks += 1
 		if locked or fight or (practice and rider.position.x > 570):
-			hold("ui_right",practice and not locked and rider.is_on_floor())
-			hold("ui_left",fight and rider.is_on_floor() and rider.velocity.x > 20)
+			var close = fight and spare == "--close-flips"
+			# Steer on the deck, then start the flip closer to the drone's height.
+			var offset = boss.position.x-rider.position.x-rider.velocity.x*.55 if close else 0
+			hold("ui_right",rider.is_on_floor() and (offset > 20 or practice and not locked))
+			hold("ui_left",rider.is_on_floor() and (offset < -20 if close else fight and rider.velocity.x > 20))
 			hold("ride_jump",rider.is_on_floor() and rider.JumpCharge < 1)
-			var flip = not rider.is_on_floor() and rider.velocity.y < -400
-			hold("trick_flip",flip and not (use_spare_flip and fight))
-			hold("trick_alt_flip",flip and use_spare_flip and fight)
-			hold("trick_grab",not opening and rider.IsFlipping and rider.velocity.y > -240)
+			var start_trick = not rider.is_on_floor() and rider.velocity.y < -400
+			if close: start_trick = rider.velocity.y > -350 and rider.velocity.y < -235
+			var use_spare = fight and spare != ""
+			var grabbing = rider.ActiveTrickKey == 3 and rider.IsGrabbing
+			var sustain = grabbing and spare == "--hold-grabs" and rider.velocity.y < 165
+			hold("trick_flip",start_trick and not use_spare)
+			hold("trick_alt_flip",use_spare and (sustain or start_trick and not grabbing))
+			# Queue Nose grab on key 2 behind either the flip or the earned grab.
+			hold("trick_grab",grabbing or not opening and rider.IsFlipping and rider.velocity.y > -240)
 			if rider.IsFlipping: practice = false
 		else:
 			hold("trick_flip",false)
@@ -45,7 +53,7 @@ func ride_to_gate(opening, use_spare_flip := false):
 			# Release direction in the air to keep the board level.
 			if not rider.is_on_floor() and not rider.IsGrinding: hold("ui_right",false)
 		await physics_frame
-		if Engine.get_physics_frames()-start > 60*(480 if use_spare_flip else 240):
+		if Engine.get_physics_frames()-start > 60*(480 if spare != "" else 240):
 			push_error("Ride stalled at %s: %s" % [rider.position,world.ProgressText()])
 			quit(1)
 			return
@@ -65,6 +73,8 @@ func ride_to_gate(opening, use_spare_flip := false):
 		var completed = 0
 		for use in ride_log.Tricks.values():
 			assert(use.Attempts >= use.Completed and use.Seconds > 0 and use.Level >= 1)
+			assert(use.Holds <= use.Attempts and (use.Holds > 0 or use.HoldSeconds == 0))
+			assert(use.DuringAttacks == 0 or use.Sockets.has("During"))
 			attempts += int(use.Attempts)
 			completed += int(use.Completed)
 		assert(attempts == ride_log.Attempts and completed == ride_log.Completed)
@@ -109,6 +119,8 @@ func run():
 	await tap(KEY_ENTER)
 	await frames()
 	await tap(KEY_I)
+	var details = current_scene.find_child("ItemDetails",true,false)
+	assert(details.get_parsed_text().contains("Tap · Reach 0.10s · Release 0.12s"))
 	var equip = current_scene.find_child("Equip",true,false)
 	equip.grab_focus()
 	await tap(KEY_ENTER)
@@ -126,6 +138,7 @@ func run():
 	assert(paid.TrickKeys["2"] == first.Inventory[0].Id and paid.Scrap == first.Scrap-3)
 	assert(paid.ProbeLaunchCount == 2 and paid.Discoveries[1].Areas[0].Visits == 1)
 	var notice = current_scene.get_node("Hud/Notice").text
+	assert(not current_scene.get_node("Hud").has_node("PracticeTricks"))
 	print("Paid landing: ", notice)
 	assert(notice.begins_with("Discovered"))
 	var ride_log = await ride_to_gate(false)

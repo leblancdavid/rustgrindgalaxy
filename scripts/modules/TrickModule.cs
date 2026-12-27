@@ -63,6 +63,9 @@ public sealed partial class TrickModule
     public float Duration(ModuleType type, float speed = 0, int? tune = null)
         => Technique(type).Seconds * (1 + .15f * (tune ?? Tune)) / (type == ModuleType.Ultimate ? 1 : 1 + speed);
 
+    // Authored grab times include the reach and release, excluding the hold.
+    internal static float GrabPhase(float duration, bool release) => (release ? .12f : .10f) * duration / .22f;
+
     public static TrickModule RollTechnique(ModuleType type, int level, Random rng) =>
         new() { Level = level, Variant = rng.Next(Forms(type).Length) };
 

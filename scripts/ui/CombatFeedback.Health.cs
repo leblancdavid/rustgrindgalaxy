@@ -26,9 +26,10 @@ public partial class CombatFeedback
             float alpha = Mathf.Min(1,(until-_time)*4);
             DrawRect(new(at, new(width,6)),Fade(Ink,alpha));
             DrawRect(new(at+Vector2.One,new((width-2)*enemy.CurrentHealth/enemy.MaxHealth,4)),Fade(Colors.Salmon,alpha));
-            string status = enemy.AcidTicks > 0 ? "ACID" : enemy.SlowRemaining > 0 ? "SLOW" :
-                enemy.Marked > 0 ? "MARK" : enemy.WeaknessRemaining > 0 ? "WEAK" : "";
-            if (status != "") Text(status,at-Vector2.Down*3,10,Fade(Hot,alpha));
+            string status = enemy.AcidTicks > 0 ? "ACID" : enemy.Marked > 0 ? "MARK" : enemy.WeaknessRemaining > 0 ? "WEAK" : "";
+            bool chilled = enemy.SlowRemaining > 0;
+            if (chilled) DrawChill(enemy,at+new Vector2(width/2-30,-3));
+            if (status != "") Text(status,at+new Vector2(chilled ? width/2+34 : 0,-3),10,Fade(Hot,alpha));
         }
         if (!IsInstanceValid(_boss) || !_boss.ShowArena) return;
         var origin = new Vector2(GetViewportRect().Size.X/2-140,34);
@@ -47,6 +48,7 @@ public partial class CombatFeedback
         void Threshold(float x) => DrawLine(origin+Vector2.Right*x,origin+new Vector2(x,8),Ink,2);
         if (_boss.IsWarden) Threshold(140);
         if (_boss.IsCrown) Threshold(280f/3);
+        if (_boss.SlowRemaining > 0) DrawChill(_boss,origin+new Vector2(134,-6));
         if (!_boss.PressWarning || !_boss.Engaged || _player.IsDead) return;
         foreach (var zone in _boss.StrikeZones)
         {
@@ -60,4 +62,7 @@ public partial class CombatFeedback
         GameUi.Slab(this,new(origin.X+68,origin.Y+20,144,23),GameUi.Ink,5);
         DrawString(GameUi.Italic,origin+new Vector2(68,36),_boss.PressAdvice,HorizontalAlignment.Center,144,14,GameUi.Amber);
     }
+
+    private void DrawChill(EnemyBase enemy, Vector2 at) =>
+        Text($"CHILL {Mathf.Ceil(enemy.SlowRemaining*10)/10:0.0}s",at,12,GameUi.Cyan);
 }

@@ -21,6 +21,9 @@ public sealed record SubmoduleActive(
         _ => throw new ArgumentOutOfRangeException(nameof(trigger))
     };
 
+    internal float TickSeconds => IntervalSeconds > 0 ? IntervalSeconds : .15f;
+    internal int FlipTicks(float duration) => Math.Max(1,(int)MathF.Ceiling(duration / TickSeconds - .0001f));
+
     // The same part can aim at a distant enemy on release and stay near the
     // rider while held. Use its actual socket in combat and in the inventory.
     internal AttackTarget Target(bool during) => Id switch

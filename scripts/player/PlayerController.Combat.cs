@@ -235,7 +235,7 @@ public partial class PlayerController
         if (MobNearby(65)) Guard(0.6f * Power(DarkSiphonHold));
         Repair(Power(RepairGrip));
         Burst(_grabEffects.GrabReleaseDamage, 64, new Color("57edb6"), MineralType.Verdant);
-        Burst(Power(ColdWakeRelease), 72, Colors.SkyBlue, MineralType.Azure, e => e.Chill(1.5f * Power(ColdWakeRelease) * (1 + Stats["chill_duration"])));
+        Burst(Power(ColdWakeRelease), 72, Colors.SkyBlue, MineralType.Azure, e => Chill(e,1.5f * Power(ColdWakeRelease) * (1 + Stats["chill_duration"])));
         Burst(Power(VoidDropField) * (MobNearby(34) ? 4 : 2), 56, Colors.Violet, MineralType.Umbra);
     }
 

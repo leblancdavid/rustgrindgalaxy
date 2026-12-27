@@ -78,6 +78,32 @@ internal static class EquipmentArt
 
     public static string Unit(SubmodulePassive stat) => stat.Unit == BonusUnit.Percent ? "%" : " pp";
 
+    // A tap runs Start and Complete. A held grip is also useful for Hold Fast,
+    // older intrinsic effects and empty practice copies.
+    internal static bool TapGrab(ModuleInstance item) => item.ModuleType == ModuleType.Grab &&
+        item.Trick is { Slots.Count: > 0 } trick && !trick.Slots.ContainsKey(TrickTrigger.During) &&
+        item.Synergy?.Kind != SynergyKind.HoldFast && item.Properties.Count == 0;
+
+    internal static string GrabTiming(ModuleInstance item, RiderStats stats)
+    {
+        float duration = item.Trick.Duration(ModuleType.Grab,stats["trick_speed"]);
+        return $"{(TapGrab(item) ? "Tap" : "Hold")} · Reach {TrickModule.GrabPhase(duration,false):0.00}s" +
+            $" · Release {TrickModule.GrabPhase(duration,true):0.00}s";
+    }
+
+    internal static string AttackTiming(SubmoduleActive active, ModuleType type, float duration)
+    {
+        if (active.Role != SubmoduleRole.Offense) return "";
+        if (active.Mode == DuringMode.PerTarget) return "Once per enemy on contact";
+        if (active.Mode == DuringMode.Distance) return $"Every {active.DistancePixels} px of travel";
+        if (type == ModuleType.Flip)
+        {
+            int count = active.FlipTicks(duration);
+            return count == 1 ? "One pulse at the start of the flip" : $"{count} pulses · {active.TickSeconds:0.##}s apart";
+        }
+        return (type == ModuleType.Grab ? "At grip, then every " : "Every ") + $"{active.TickSeconds:0.##}s";
+    }
+
     internal static string AttackRange(SubmoduleActive active, TrickTrigger slot, ModuleType type, RiderStats stats)
     {
         bool during = slot == TrickTrigger.During;
@@ -98,7 +124,6 @@ internal static class EquipmentArt
         {
             "shatter" => " · Chill first",
             "judgment_mark" => " · Next hit detonates",
-            _ when during && active.Mode == DuringMode.Distance => $" · Every {active.DistancePixels} px",
             _ => ""
         });
     }

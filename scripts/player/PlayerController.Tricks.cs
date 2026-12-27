@@ -10,9 +10,9 @@ public partial class PlayerController : CharacterBody2D
 		? Mathf.Clamp(_trickElapsed/GetTrickDefinition(_activeTrick).DurationSeconds,0,1) : 0;
 	internal float Grip => !IsGrabbing ? 0 : _activeTrickPhase switch
 	{
-		TrickPhase.Startup => Mathf.SmoothStep(0,GrabPhaseTime(GrabSetupDurationSeconds),_trickElapsed),
+		TrickPhase.Startup => Mathf.SmoothStep(0,GrabPhaseTime(),_trickElapsed),
 		TrickPhase.Active => 1,
-		_ => 1-Mathf.SmoothStep(0,GrabPhaseTime(GrabReleaseDurationSeconds),_trickElapsed)
+		_ => 1-Mathf.SmoothStep(0,GrabPhaseTime(release:true),_trickElapsed)
 	};
 	internal float GrabTilt => GrabHoldAngleRadians;
 	internal float TurnThrust => IsGrinding || IsOnFloor() || IsRecovering || IsDead ? 0
@@ -97,7 +97,7 @@ public partial class PlayerController : CharacterBody2D
 				{
 					case TrickPhase.Startup:
 					{
-						var progress = Mathf.Clamp(_trickElapsed / GrabPhaseTime(GrabSetupDurationSeconds), 0.0f, 1.0f);
+						var progress = Mathf.Clamp(_trickElapsed / GrabPhaseTime(), 0.0f, 1.0f);
 						_trickRotationOffset = Mathf.LerpAngle(0.0f, GrabHoldAngleRadians, progress);
 
 						if (progress >= 1.0f)
@@ -126,7 +126,7 @@ public partial class PlayerController : CharacterBody2D
 
 					case TrickPhase.Recovery:
 					{
-						var progress = Mathf.Clamp(_trickElapsed / GrabPhaseTime(GrabReleaseDurationSeconds), 0.0f, 1.0f);
+						var progress = Mathf.Clamp(_trickElapsed / GrabPhaseTime(release:true), 0.0f, 1.0f);
 						_trickRotationOffset = Mathf.LerpAngle(_trickRecoveryStartRotation, 0.0f, progress);
 
 						if (progress >= 1.0f)
@@ -188,6 +188,7 @@ public partial class PlayerController : CharacterBody2D
 		Diagnostics?.CompleteTrick(ActiveTrickKey);
 		StopChannel();
 		FireSlot(IsGrabbing ? ModuleType.Grab : ModuleType.Flip, TrickTrigger.OnComplete);
+		if (PracticeFeedback) RecordPracticeTrick(true);
 		if (IsGrabbing)
 			ReleaseGrab();
 		else if (IsFlipping)
@@ -209,6 +210,7 @@ public partial class PlayerController : CharacterBody2D
 
 	private void CancelActiveTrick()
 	{
+		if (PracticeFeedback && HasActiveTrick()) RecordPracticeTrick(false);
 		if (HasActiveTrick()) StopChannel();
 		_activeTrick = TrickKind.None;
 		_activeTrickPhase = TrickPhase.None;
@@ -375,6 +377,7 @@ public partial class PlayerController : CharacterBody2D
 		_landingArmor = _railArmorTimeRemaining = 0;
 		_struck.Clear();
 		CancelActiveTrick();
+		PracticeResult = _lastPracticeTrick = "";
 		ClearQueuedTrick();
 		CancelJumpCharge();
 		ResetComboAndFallState();

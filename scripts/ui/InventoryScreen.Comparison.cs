@@ -217,6 +217,7 @@ public partial class InventoryScreen
                     Column(_changes,$" {item.ModuleType}   ·   {trick.Duration(item.ModuleType,totals["trick_speed"]):0.00}s{hold}" +
                         $"   ·   Output {trick.Rating(item.ModuleType):0.#}",GameUi.Paper);
                 }
+                if (item.ModuleType == ModuleType.Grab) Column(_changes," "+GrabTiming(item,totals),Gold);
                 foreach (var trigger in Enum.GetValues<TrickTrigger>())
                 {
                     var prior = old?.Trick?.Slots.GetValueOrDefault(trigger)?.Active;
@@ -225,7 +226,12 @@ public partial class InventoryScreen
                     if (prior == incoming && range == "") continue;
                     string change = prior == null || prior == incoming ? "" : $"{prior.Name} → ";
                     Column(_changes,$"{Trigger(trigger)}   /   {change}{incoming?.Name ?? "Empty"}",GameUi.Cyan);
-                    if (range != "") Column(_changes,$"   {range}",GameUi.Paper);
+                    if (range != "")
+                    {
+                        Column(_changes,$"   {range}",GameUi.Paper);
+                        if (trigger == TrickTrigger.During)
+                            Column(_changes,"   "+AttackTiming(incoming,item.ModuleType,trick.Duration(item.ModuleType,totals["trick_speed"])),Muted);
+                    }
                 }
             }
             Title(_parts);
