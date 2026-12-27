@@ -12,7 +12,7 @@ public partial class World
             !Campaign.Finished(_gameState.Data))
         {
             _heardApproach = true;
-            _gameState.Sounds.Signal(this,false);
+            Sounds.Transmission(this, CampaignStory.Approach[_mission.Sector], _mission.Sector, 20, approach:true);
             return CampaignStory.Approach[_mission.Sector];
         }
         return $"Entering {MissionRoute.Regions[(int)zone].Name}";

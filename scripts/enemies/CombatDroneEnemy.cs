@@ -38,6 +38,7 @@ public partial class CombatDroneEnemy : EnemyBase
     public string PressAdvice { get; private set; } = "";
     internal Rect2[] StrikeZones { get; private set; } = [];
     public float PressProgress => 1 - _pressTime / .95f;
+    internal int StrikePattern { get; private set; }
     private float _pressTime;
     private bool _introduced, _phaseTwo;
     public void ConfigureBoss(bool warden, int tier, int sector = 0)
@@ -87,7 +88,7 @@ public partial class CombatDroneEnemy : EnemyBase
                     if (zone.HasPoint(Player.GlobalPosition))
                         Player.ReceiveImpact(1,this,false,true,false,Vector2.Down);
                 }
-                GetNode<GameState>("/root/GameState").Sounds.Play(GameAudio.Cue.Break);
+                GetNode<GameState>("/root/GameState").Sounds.Play(GameAudio.Cue.Press);
                 _burstTimer = Enraged ? .95f : 1.35f;
             }
             return;
@@ -121,7 +122,6 @@ public partial class CombatDroneEnemy : EnemyBase
                 MarkStrike(new(x,tile.Position.Y+y));
                 _pressTime = .95f;
                 Velocity = Vector2.Zero;
-                GetNode<GameState>("/root/GameState").Sounds.Play(GameAudio.Cue.Alarm);
                 return;
             }
         }
@@ -148,10 +148,10 @@ public partial class CombatDroneEnemy : EnemyBase
     {
         // Freeze the pattern when the warning starts. Even if the phase changes
         // during the windup, the HUD and hit test use the same world rectangles.
-        int pattern = IsCrown ? (_volley/2-1)%Campaign.Last : Sector;
+        StrikePattern = IsCrown ? (_volley/2-1)%Campaign.Last : Sector;
         Rect2 Band(float offset, float halfWidth, float height, float bottom = 0) =>
             new(floor.X+offset-halfWidth,floor.Y-bottom-height,halfWidth*2,height+2);
-        switch (pattern)
+        switch (StrikePattern)
         {
             case 1:
                 PressAdvice = "STAY LOW";

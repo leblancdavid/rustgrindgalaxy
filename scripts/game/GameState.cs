@@ -214,7 +214,7 @@ public partial class GameState : Node
             Data.Scrap -= price;
             Data.Discoveries.Add(discovery);
             Data.ProbeLaunchCount++;
-        }, "Discovered.");
+        }, "Discovered.", GameAudio.Cue.Probe);
         return Data.Discoveries.Contains(discovery) ? discovery : null;
     }
 

@@ -146,6 +146,7 @@ public partial class PlayerController : CharacterBody2D
 	private bool ExitRail(bool jumping = false, bool failed = false)
 	{
 		bool completed = !failed && _channelTime >= TrickSeconds(ModuleType.Grind);
+		if (!failed) _sounds?.Play(GameAudio.Cue.Leave);
 		if (failed) _chain.Clear();
 		StopChannel();
 		BreakNearby(Power(TrickEffect.FurnaceExit));
@@ -203,13 +204,16 @@ public partial class PlayerController : CharacterBody2D
 				return;
 			}
 
+			float strain = rail.Strain;
 			if (transitionCount == 0 && !rail.GrindThrough(deltaSeconds))
 			{
+				_sounds?.Play(GameAudio.Cue.Snap);
 				velocity = rail.Tangent * _railSpeed;
 				velocity.Y = Mathf.Max(velocity.Y, 50f);
 				ExitRail(failed: true);
 				return;
 			}
+			if (strain < .61f && rail.Strain >= .61f) _sounds?.Play(GameAudio.Cue.Creak);
 
 			_grindElapsedTime += deltaSeconds;
 			UpdateGrindBalance(deltaSeconds, inputDirection);

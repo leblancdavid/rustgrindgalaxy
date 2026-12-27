@@ -218,7 +218,11 @@ public partial class PlayerController : CharacterBody2D
 		Diagnostics?.Landing(error, clean);
 		if (clean)
 		{
-			if (incoming.Y > 100) _sounds.Play(GameAudio.Cue.Land);
+			if (incoming.Y > 100)
+			{
+				float impact = Mathf.Clamp((incoming.Y - 100) / 480, 0, 1);
+				_sounds.Play(GameAudio.Cue.Land, -9 + 9*impact, 1.15f - .22f*impact);
+			}
 			FinalizeSuccessfulLandingCombo();
 			ClearFailedLandingState();
 			if (Mathf.Abs(_approachSpeed) > Mathf.Abs(velocity.X) && _approachSpeed * velocity.X >= 0)

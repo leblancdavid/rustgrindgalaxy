@@ -106,7 +106,7 @@ public sealed class GameSettings
     public static string RightAction { get; private set; } = "ui_right";
     public static readonly int[] Scales = { 50, 67, 75, 85, 100 };
     public int Mode, Resolution = 1, Limit, Samples = 2, Volume = 100, RenderScale = 4;
-    public bool Vsync = true;
+    public bool Vsync = true, Chirps = true;
     public bool Numbers = true, ReducedFlash, ReducedMotion, Vibration = true, Hints = true, Contrast;
     public static readonly string[] Buses = { "Music","SFX","Ambience","UI" };
     public int[] Mix { get; } = { 65,100,60,90 };
@@ -131,6 +131,7 @@ public sealed class GameSettings
             Vibration = Read("vibration",1,1) == 1;
             Contrast = Read("contrast",0,1) == 1;
             Hints = Read("hints",1,1) == 1;
+            Chirps = Read("chirps",1,1) == 1;
             for (int i=0;i<Mix.Length;i++) Mix[i] = Read(Buses[i],Mix[i],100);
             for (int i = 0; i < Keys.Length; i++)
             {
@@ -238,6 +239,7 @@ public sealed class GameSettings
         _file.SetValue("settings","vibration",Vibration ? 1 : 0);
         _file.SetValue("settings","contrast",Contrast ? 1 : 0);
         _file.SetValue("settings","hints",Hints ? 1 : 0);
+        _file.SetValue("settings","chirps",Chirps ? 1 : 0);
         ApplyMix();
         return _file.Save(Path) == Error.Ok;
     }

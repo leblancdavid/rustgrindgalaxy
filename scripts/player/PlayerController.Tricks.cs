@@ -101,6 +101,7 @@ public partial class PlayerController : CharacterBody2D
 
 						if (progress >= 1.0f)
 						{
+							_sounds?.Play(GameAudio.Cue.Grab);
 							_activeTrickPhase = IsGrabInputHeld() ? TrickPhase.Active : TrickPhase.Recovery;
 							if (HoldingGrab) StartChannel(ModuleType.Grab);
 							_trickRecoveryStartRotation = _trickRotationOffset;

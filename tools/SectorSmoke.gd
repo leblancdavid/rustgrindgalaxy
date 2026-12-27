@@ -194,7 +194,10 @@ func run():
 	assert(travel.is_visible_in_tree() and not travel.disabled)
 	travel.pressed.emit()
 	await frames()
-	current_scene.find_children("*","AcceptDialog",true,false)[0].hide()
+	var log_dialog = current_scene.find_children("*","AcceptDialog",true,false)[0]
+	if DisplayServer.get_name() != "headless":
+		assert(log_dialog.get_node("Dialogue").stream.resource_path.ends_with("Ren.wav"))
+	log_dialog.hide()
 	await frames()
 	var basic = current_scene.get_node(MENU+"ProbeButtons/BasicButton")
 	assert(basic.is_visible_in_tree() and basic.has_focus() and basic.tooltip_text.begins_with("3 scrap"))
@@ -231,7 +234,16 @@ func run():
 		assert(guardian.PressAdvice == ["", "STAY LOW", "HOLD CENTER", "LEAVE THE BEAM", "MOVE RIGHT", "JUMP OR MOVE"][sector])
 		# Check that CHILL and the strike warning fit together on Glass Fang's bar.
 		if sector == 1: guardian.Chill(.8)
+		if sector == 5 and DisplayServer.get_name() != "headless":
+			assert(is_equal_approx(state.get_node("Sounds/Tick").pitch_scale, .76))
 		await frames(26)
+		if DisplayServer.get_name() != "headless":
+			var cue: String = ["", "Whistle", "Roots", "Lens", "Hollow", "Tick"][sector]
+			var sound = state.get_node("Sounds/"+cue)
+			# The Crown borrows the Keeper's press. Two short ticks have started
+			# by now, but the real-time mixer can already have finished both.
+			if sector == 5: assert(is_equal_approx(sound.pitch_scale, .99))
+			else: assert(sound.playing, cue)
 		if sector == 1: assert(guardian.PressWarning and guardian.SlowRemaining > 0)
 		await capture("strike-"+str(sector))
 		await frames(40)
@@ -247,6 +259,10 @@ func run():
 	await frames()
 	assert(current_scene.find_child("SummaryLabel",true,false).text.contains("I waited"))
 	await frames(20)
+	if DisplayServer.get_name() != "headless":
+		assert(current_scene.get_node("RailSignal").playing)
+		await frames(48)
+		assert(current_scene.get_node("DockLatches").playing)
 	var loot = current_scene.find_child("Loot",true,false)
 	assert(loot.get_parent().get_global_rect().encloses(loot.get_child(0).get_global_rect()))
 	for card in loot.get_children():

@@ -165,6 +165,9 @@ public partial class LootProp : Area2D
     public void CollectAndShatter(PlayerController player)
     {
         if (_shattered) return;
+        if (player.GetParent() is World world)
+            world.Sounds.Play(Type == LootType.MineralPatch ? GameAudio.Cue.Quartz : GameAudio.Cue.Crate,
+                pitch:Type == LootType.Scrap ? 1.35f : 1, dx:GlobalPosition.X - player.GlobalPosition.X);
         var rng = new RandomNumberGenerator();
         rng.Randomize();
         var totalAmount = rng.RandiRange(MinAmount, MaxAmount);

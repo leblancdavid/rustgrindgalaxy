@@ -248,7 +248,11 @@ public partial class PlayerController : CharacterBody2D
 	private void ChargeUltimate(float amount)
 	{
 		if (!OverclockActive && !IsDead && Loadout?.Ultimate != null)
+		{
+			bool ready = UltimateCharge >= 1;
 			UltimateCharge = Mathf.Min(1f, UltimateCharge + amount * (1 + Stats["ultimate_charge"] + Buff("overcharger")));
+			if (!ready && UltimateCharge >= 1) _sounds?.Play(GameAudio.Cue.Ready);
+		}
 	}
 
 	private void UpdateUltimate(float delta)
@@ -358,8 +362,17 @@ public partial class PlayerController : CharacterBody2D
 	public override void _Ready()
 	{
 		_sounds = GetNode<GameState>("/root/GameState").Sounds;
-		AttackShown += cue => { if (!cue.Activation && !cue.Miss && cue.Id is not ("cut" or "strike")) _sounds.Play(GameAudio.Cue.Cast); };
-		DamageDealt += (_, _, _, left, _, _, _, _, _) => _sounds.Play(left == 0 ? GameAudio.Cue.Break : GameAudio.Cue.Hit);
+		// A continuous socket refreshes its visual several times. Only the
+		// first activation gets the accent; attack pulses still feed the mix.
+		AttackShown += cue =>
+		{
+			if (!cue.Activation || !cue.Held || !Running.Ran) _sounds.Cast(cue);
+		};
+		HullImpact += _sounds.Impact;
+		Intercepted += (_, _) => _sounds.Play(GameAudio.Cue.Block, -3, 1.18f);
+		DamageDealt += (_, point, _, left, _, _, critical, periodic, _) =>
+			_sounds.Play(left == 0 ? GameAudio.Cue.Break : GameAudio.Cue.Hit,
+				left > 0 && periodic ? -8 : critical ? 2 : 0, critical ? .83f : 1, point.X - GlobalPosition.X);
 		AddToGroup("player");
 		_boardContact = GetNode<Marker2D>("BoardContact");
 		_visualContainer = GetNode<Node2D>("VisualContainer");
@@ -579,9 +592,10 @@ public partial class PlayerController : CharacterBody2D
 		}
 		float through = Mathf.Min(1, damage / exposed);
 		HullDamaged = true;
-		_sounds?.Play(GameAudio.Cue.Damage);
 		float before = _life;
 		_life = Mathf.Max(0, before - damage);
+		if (IsDead) _sounds?.Play(GameAudio.Cue.Break, 0, .74f);
+		else if (before > _capacity*.25f && _life <= _capacity*.25f) _sounds?.Play(GameAudio.Cue.LowHull);
 		bool braced = !IsDead && (source != null || bullet) && Buff("safety_net") > 0;
 		// The impact listener needs the final hull state to identify a lethal hit.
 		HullImpact?.Invoke(new(incoming, element, round, through, guard, braced));

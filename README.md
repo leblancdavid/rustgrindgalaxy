@@ -22,10 +22,11 @@ Use Godot 4.6 .NET with Forward Plus and the .NET SDK. From this directory:
 
 ```sh
 dotnet build
+godot --headless --path . --import
 godot --path .
 ```
 
-Alternatively, open `project.godot` in the .NET editor and press **F5**. The project starts at `scenes/ui/GameMenu.tscn`. Choose **New game**, pick a slot, ride to the **Bridge** and press **E**. Launch your free first probe. Basic gives the easiest start.
+Run the import step on a fresh checkout or when assets change. Alternatively, open `project.godot` in the .NET editor and press **F5**. The project starts at `scenes/ui/GameMenu.tscn`. Choose **New game**, pick a slot, ride to the **Bridge** and press **E**. Launch your free first probe. Basic gives the easiest start.
 
 Choose one of the four **Unknown** areas and [land to discover its mission](docs/art/MissionDiscovery.jpg). Your first landing teaches Extraction. Other landings can uncover a chase, a trick challenge, a vault or another [objective](docs/GAMEPLAY_REVIEW.md#mission-discovery). The Bridge remembers each one, even after a failed ride. Revisits are free. Further probes cost **3 / 6 / 9 scrap** for Basic, Survey and Deep. Clear 20 different areas in a sector to locate its guardian signal.
 
@@ -38,6 +39,8 @@ Play as Ren, a rail courier whose seal let raiders board the mining fleet. Follo
 To try all 72 riding techniques, choose **Inventory → Practice** aboard ship. Press **I → Trick library**, pick a flip, grab or grind and equip it. These copies have empty sockets and disappear when you leave Practice. Switch to **My gear** to test your own abilities against stationary and moving targets.
 
 Open **Inventory → Race** aboard ship to take turns racing a friend’s ghost. **Manage** stores five loadouts and protects favorite items. See the [playtest guide](docs/GAMEPLAY_REVIEW.md) for controls and accessibility options.
+
+[Listen to 47 seconds of game audio](docs/audio/SoundCheck.mp3). In **Settings → Sound and accessibility**, use **Hear Ren** to cycle through the radio voices. Turning off **Dialogue chirps** keeps the captions, steel knocks and combat warnings.
 
 ## Verify the game
 
@@ -65,7 +68,8 @@ Use `-Templates 'C:\path\to\4.6.3.stable.mono'` for a custom template directory 
 | [Tricks and equipment](docs/TRICK_SUBMODULES.md) | Loadout, sockets, combat, workshop and effect catalogs |
 | [Combo synergies and the mineral wheel](docs/COMBO_SYNERGIES.md) | All 15 rolls, matching sockets, plasma recipes and Chromatic progression |
 | [3D environment](docs/ENVIRONMENT_INVENTORY.md) | Rider, terrain, biome art, weather, lighting, grind lines and passages |
-| [Balance simulations](docs/SIMULATION.md) · [Soundtrack](docs/MUSIC_PLAN.md) | Power benchmarks, campaign forecasts and music production status |
+| [Balance simulations](docs/SIMULATION.md) | Power benchmarks and campaign forecasts |
+| [Soundtrack](docs/MUSIC_PLAN.md) · [Sound effects and dialogue](docs/SFX_PLAN.md) | Adaptive score, effects, radio voices, recording sources and listening tests |
 | [Contributor guide](AGENTS.md) | Runtime ownership, editing conventions and checks |
 
 ## Reference material

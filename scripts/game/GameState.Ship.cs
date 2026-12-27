@@ -26,7 +26,7 @@ public partial class GameState
     {
         if (FindGear(id) == null && !Data.Loose.Any(s => s.InstanceId == id)) return "Select an item.";
         var set = favorite ? Data.Favorites : Data.Locked;
-        return SaveShipChange(() => { if (!set.Remove(id)) set.Add(id); }, "Protection updated.");
+        return SaveShipChange(() => { if (!set.Remove(id)) set.Add(id); }, "Protection updated.", GameAudio.Cue.Click);
     }
 
     internal string Preset(int index, string action)
@@ -118,21 +118,25 @@ public partial class GameState
         {
             Data.RecoveredMinerals[key] -= amount;
             Data.Plasma[mineral] = Data.Plasma.GetValueOrDefault(mineral) + amount;
-        }, $"Refined {amount} {key} plasma.");
+        }, $"Refined {amount} {key} plasma.", GameAudio.Cue.Vent);
     }
 
-    private string SaveShipChange(System.Action change, string message)
+    private string SaveShipChange(System.Action change, string message, GameAudio.Cue? sound = GameAudio.Cue.Equip)
     {
         if (_unreadable || ActiveMission != null) return "Ship controls unavailable.";
         string before = JsonSerializer.Serialize(Data);
         change();
-        return CommitShipChange(before, message);
+        return CommitShipChange(before, message, sound);
     }
 
-    private string CommitShipChange(string before, string message)
+    private string CommitShipChange(string before, string message, GameAudio.Cue? sound = GameAudio.Cue.Equip)
     {
         SaveData();
-        if (SaveError.Length == 0) return message;
+        if (SaveError.Length == 0)
+        {
+            if (sound.HasValue) Sounds.Play(sound.Value);
+            return message;
+        }
         Data = JsonSerializer.Deserialize<GameData>(before)!;
         return SaveError = "Could not save. Change canceled.";
     }

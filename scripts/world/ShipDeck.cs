@@ -235,6 +235,7 @@ public partial class ShipDeck : Node2D
 
     public void Suspend()
     {
+        _state.Sounds.StopRide();
         ProcessMode = ProcessModeEnum.Disabled;
         _scene.Hide();
         Hide();
@@ -243,6 +244,7 @@ public partial class ShipDeck : Node2D
     public override void _Process(double delta)
     {
         _time += (float)delta;
+        _state.Sounds.BoardSound(_player,(float)delta);
         AnimateEquipment((float)delta);
         _tug.Position = new(Mathf.PosMod(112+_equipmentTime*13,728)-44,
             -137+6*Mathf.Sin(_equipmentTime*.45f),-129);
@@ -265,6 +267,7 @@ public partial class ShipDeck : Node2D
         }
         if (near == Nearby) return;
         Nearby = near;
+        if (near != null && _time > .35f) _state.Sounds.Play(GameAudio.Cue.Focus);
         for (int n = 0; n < 5; n++) _lights[n].Visible = near == (Station)n;
         QueueRedraw();
     }

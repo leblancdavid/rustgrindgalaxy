@@ -97,9 +97,12 @@ public partial class PlayerController
 
     private void FireSlot(ModuleType type, TrickTrigger slot)
     {
-        if (slot == TrickTrigger.OnStart)
+        if (slot == TrickTrigger.OnStart && type != ModuleType.Grab)
             _sounds?.Play(type == ModuleType.Grind ? GameAudio.Cue.Grind :
                 type == ModuleType.Ultimate ? GameAudio.Cue.Ultimate : GameAudio.Cue.Trick);
+        if (slot == TrickTrigger.OnComplete && type != ModuleType.Grind)
+            _sounds?.Play(type == ModuleType.Grab ? GameAudio.Cue.Release :
+                type == ModuleType.Ultimate ? GameAudio.Cue.Down : GameAudio.Cue.Catch);
         // Count starts even with an empty start socket or a canceled trick.
         if (slot == TrickTrigger.OnStart && type != ModuleType.Ultimate)
         {
@@ -128,6 +131,7 @@ public partial class PlayerController
         Running.Host = type;
         Running.Item = Host(type)?.Trick?.Slots.GetValueOrDefault(TrickTrigger.During);
         Running.LastPoint = GlobalPosition;
+        Running.Ran = false;
         Running.Time = Running.NextTick = Running.NextVisual = Running.Distance = Running.Earned = 0;
         if (type == ModuleType.Grab)
         {

@@ -92,6 +92,7 @@ public partial class MissionResults : Control
 		{
 			_summaryLabel.Text = result.Transmission;
 			if (Campaign.Finished(_gameState.Data)) _gameState.Sounds.Signal(this,true);
+			else _gameState.Sounds.Transmission(this, result.Transmission, _gameState.Data.Sector, _gameState.Data.Objective);
 			_summaryLabel.AddThemeColorOverride("font_color",GameUi.Cyan);
 			_summaryLabel.AddThemeConstantOverride("line_spacing",0);
 		}

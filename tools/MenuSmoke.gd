@@ -160,6 +160,8 @@ func run():
 	current_scene.find_children("*","HSlider",true,false)[0].value = 0
 	check_settings()
 	await capture("comfort")
+	var chirps = current_scene.find_children("*","CheckBox",true,false).filter(func(b): return b.text == "Dialogue chirps")[0]
+	chirps.button_pressed = false
 	await press("Apply")
 	await press("Back")
 	await press("Graphics")
@@ -175,6 +177,7 @@ func run():
 	await press("Slot 2")
 	assert(FileAccess.file_exists(path))
 	assert(current_scene.has_node("Prologue/Signal"))
+	assert(not current_scene.has_node("Prologue/Signal/Dialogue"))
 	await capture("prologue")
 	await tap(KEY_ENTER)
 	await capture("prologue-convoy")
@@ -182,6 +185,8 @@ func run():
 	await capture("prologue-hull")
 	await tap(KEY_ENTER)
 	await frames(90)
+	if DisplayServer.get_name() != "headless":
+		assert(current_scene.get_node("Prologue/Signal/RailSignal").playing)
 	await capture("prologue-signal")
 	await tap(KEY_ESCAPE)
 	await frames()

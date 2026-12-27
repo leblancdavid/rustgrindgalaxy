@@ -142,6 +142,7 @@ public partial class GameMenu : CanvasLayer
             row.Attach(_display);
         }
         if (focus) button.GrabFocus();
+        if (_simple) button.FocusEntered += () => _state.Sounds.Play(GameAudio.Cue.Focus);
         return button;
     }
 
@@ -346,8 +347,21 @@ public partial class GameMenu : CanvasLayer
         var rumble = Toggle("Controller vibration",Settings.Vibration);
         var hints = Toggle("Ride lessons",Settings.Hints);
         var contrast = Toggle("Highlight rails",Settings.Contrast);
+        var chirps = Toggle("Dialogue chirps",Settings.Chirps);
+        string[] speakers = ["Ren", "Iva", "crew"];
+        int speaker = 0;
+        var preview = new Button { Text = "Hear Ren", Disabled = !Settings.Chirps };
+        grid.AddChild(preview);
+        chirps.Toggled += on => preview.Disabled = !on;
+        preview.Pressed += () =>
+        {
+            _state.Sounds.Preview(preview, speaker);
+            speaker = (speaker+1) % speakers.Length;
+            preview.Text = $"Hear {speakers[speaker]}";
+        };
         SettingsActions(() =>
         {
+            Settings.Chirps = chirps.ButtonPressed;
             Settings.Numbers = numbers.ButtonPressed;
             Settings.ReducedFlash = flash.ButtonPressed;
             Settings.ReducedMotion = motion.ButtonPressed;

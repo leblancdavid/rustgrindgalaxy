@@ -22,6 +22,8 @@ public partial class World : Node2D
     public Dictionary<MineralType, int> CollectedMinerals { get; } = new();
 
     private GameState _gameState = null!;
+    internal GameAudio Sounds => _gameState.Sounds;
+    private bool _nearLockedGate;
     private MissionRunData _mission = null!;
     private float _deathTimer;
 
@@ -178,6 +180,7 @@ public partial class World : Node2D
         if (!(e.IsActionPressed("inventory") || e.IsActionPressed("stats"))) return;
         GetViewport().SetInputAsHandled();
         _inventoryOpen = true;
+        Sounds.PauseRide(true);
         SetSimulationEnabled(false);
         var screen = new InventoryScreen { Name = "Loadout" };
         HudLayer.AddChild(screen);
@@ -185,6 +188,7 @@ public partial class World : Node2D
         {
             _inventoryOpen = false;
             _closedInventory = true;
+            Sounds.PauseRide(false);
             SetSimulationEnabled(true);
         }, e.IsActionPressed("stats"));
     }
@@ -202,10 +206,13 @@ public partial class World : Node2D
         {
             _diagnostics?.Tick(delta);
             if (!_mission.Practice) _mission.RideSeconds += delta;
+            Sounds.RideSound(Player,IsInstanceValid(ActiveLevel.Boss) && ActiveLevel.Boss.ShowArena,
+                Events.Locked || MissionRoute.Timed(_mission.Goal) && Remaining < 20,
+                Player.Position.X - WaveX,(float)delta);
+            bool locked = CanRetrace;
+            if (locked && !_nearLockedGate) Sounds.Play(GameAudio.Cue.Denied);
+            _nearLockedGate = locked;
         }
-        _gameState.Sounds.RideSound(Player,IsInstanceValid(ActiveLevel.Boss) && ActiveLevel.Boss.ShowArena,
-            Events.Locked || MissionRoute.Timed(_mission.Goal) && Remaining < 20,
-            _mission.Route.Segments[SegmentIndex].Zone,(float)delta);
         if (_mission.Practice && _mission.Race == null)
         {
             if (_practiceDamage > 0) _practiceTime += (float)delta;
@@ -235,6 +242,8 @@ public partial class World : Node2D
                 ((Remaining -= (float)delta) <= 0 || _mission.Goal == MissionGoal.Escape && Player.Position.X <= WaveX))
             {
                 TimedOut = true;
+                Sounds.StopRide();
+                Sounds.Play(GameAudio.Cue.Denied, 2, .75f);
                 Events.Cancel();
                 _diagnostics?.Finish("timeout");
                 SetSimulationEnabled(false);
@@ -308,6 +317,7 @@ public partial class World : Node2D
             enemy.Tagged > 0 || GD.Randf() < Player.Stats["extra_scrap"] ? 2 : 1);
         Player.SpreadSpores(enemy);
         var reward = _gameState.DropEquipment(_mission.DifficultyTier);
+        if (reward.Length > 0 && _gameState.SaveError.Length == 0) Sounds.Play(GameAudio.Cue.Salvage);
         if (enemy is CombatDroneEnemy { IsWarden:true } warden)
             HudLayer.Notify($"{Campaign.Guardians[warden.Sector]} defeated   ·   Extract to claim rewards",3);
         else if (reward.Length > 0) HudLayer.Notify(reward);
@@ -320,7 +330,7 @@ public partial class World : Node2D
         CollectedMinerals[mineral] = CollectedMinerals.GetValueOrDefault(mineral) + amount;
         _mineralsFound += amount;
         if (_diagnostics != null) _diagnostics.Stats.MineralsFound += amount;
-        _gameState.Sounds.Play(GameAudio.Cue.Loot);
+        Sounds.Play(GameAudio.Cue.Mineral, pitch:.91f + .04f*(int)mineral);
         UpdateExtractionState();
     }
 
@@ -375,9 +385,10 @@ public partial class World : Node2D
 
         Events.Cancel();
         _missionComplete = true;
-        _gameState.Sounds.Play(GameAudio.Cue.Extract);
+        Sounds.StopRide();
         _mission.Undamaged = !Player.HullDamaged && !Player.GodMode;
         _gameState.CompleteActiveMission(CollectedMinerals, ScrapCollected);
+        Sounds.Play(_gameState.SaveError.Length == 0 ? GameAudio.Cue.Extract : GameAudio.Cue.Denied);
         _diagnostics?.Finish("extracted");
         Callable.From(() => SetSimulationEnabled(false)).CallDeferred();
     }
@@ -444,6 +455,7 @@ public partial class World : Node2D
     private void RespawnAtBeacon()
     {
         Events.Cancel();
+        Sounds.Play(GameAudio.Cue.Reform);
         _diagnostics?.Respawn(Player.IsDead);
         if (!Player.IsDead)
         {
@@ -467,6 +479,7 @@ public partial class World : Node2D
         }
 
         Player.ReviveAt(_respawnPosition);
+        if (lostScrap + lostMinerals > 0) Sounds.Play(GameAudio.Cue.Spill);
         HudLayer.UpdatePlayerState(Player);
         HudLayer.Notify(lostMinerals + lostScrap == 0 ? "Respawned   •   No cargo lost" :
             $"Respawned   •   Lost {lostMinerals} minerals and {lostScrap} scrap", 2.6f);
@@ -474,6 +487,7 @@ public partial class World : Node2D
 
     public void SetRespawnPoint(Vector2 position)
     {
+        Sounds.Play(GameAudio.Cue.Beacon);
         _respawnPosition = position;
         if (_diagnostics != null) _diagnostics.Stats.Checkpoint = (int)(position.X / MissionRoute.Width) + 1;
     }

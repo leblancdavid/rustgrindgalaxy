@@ -53,8 +53,7 @@ internal partial class OpeningSequence : Control
     {
         _age = 0;
         _caption.Text = CampaignStory.Opening[_shot];
-        if (_shot == 3) _state.Sounds.Signal(this,false);
-        else _state.Sounds.Play(_shot == 1 ? GameAudio.Cue.Alarm : GameAudio.Cue.Click);
+        _state.Sounds.Opening(this, _shot);
     }
 
     private void Advance(bool skip)

@@ -227,7 +227,7 @@ public partial class MissionView3D : Node3D
         AddChild(model);
         if (source is EnemyBase attacker)
         {
-            attacker.AreaReleased += _feedback.ReleaseArea;
+            attacker.AreaReleased += OnAreaReleased;
             float size = source is BiomeMob mob ? mob.Species.Size : 1;
             if (attacker is CombatDroneEnemy { IsGuardian: true }) size = attacker.Scale.Y;
             _contacts[attacker] = _models.Contact(model,52*size,"EnemyContact");
@@ -272,11 +272,17 @@ public partial class MissionView3D : Node3D
             _moving.Add(source, model);
     }
 
+    private void OnAreaReleased(EnemyBase source, Vector2 center, float radius)
+    {
+        _feedback.ReleaseArea(source, center, radius);
+        _world.Sounds.AreaAttack(source, center.X - _world.Player.GlobalPosition.X);
+    }
+
     private void Unregister(Node node)
     {
         if (node is EnemyBase enemy)
         {
-            enemy.AreaReleased -= _feedback.ReleaseArea;
+            enemy.AreaReleased -= OnAreaReleased;
             _status.Remove(enemy);
             _warnings.Remove(enemy);
             _armorHealth.Remove(enemy);
@@ -405,7 +411,12 @@ public partial class MissionView3D : Node3D
                     }
                     var round = (ProjectileModel)model;
                     if (round.Fresh && IsInstanceValid(shot.Shooter) && _moving.TryGetValue(shot.Shooter,out var shooter))
+                    {
                         _feedback.Fire(shot,shooter);
+                        float dx = shot.Shooter.GlobalPosition.X - player.GlobalPosition.X;
+                        if (player.CanProcess() && Mathf.Abs(dx) < 495)
+                            _world.Sounds.Play(GameAudio.Cue.Shot, 0, shot.ArcGravity != 0 ? .61f : 1, dx);
+                    }
                     _feedback.MeetShield(round,shot);
                     round.Follow(_models,shot,(float)delta,_preferences,_feedback.Plane(round.Position));
                     if (round.Visible) _feedback.Trace(round,shot,_combatLights);
@@ -434,6 +445,7 @@ public partial class MissionView3D : Node3D
                     _contacts[enemy].Position = model.Position+PlaceholderModels.ContactOffset;
                     if (enemy.ProcessMode==ProcessModeEnum.Disabled && Mathf.Abs(model.Position.X-_focus.X)>poseRange)
                         break;
+                    _world.Sounds.Consider(enemy, enemy.GlobalPosition - player.GlobalPosition);
                     if (enemy.CurrentHealth > 0 && !_preferences.ReducedMotion)
                     {
                         var offset = enemy.GlobalPosition-player.RiderCenter;
@@ -528,6 +540,8 @@ public partial class MissionView3D : Node3D
         _rider.LookAhead(threat,(float)delta);
         _models.StirPlants(player,mobWake);
         // Use this frame's rider and board transforms for the shield, wake and cast lights.
+        if (!_world.IsMissionComplete())
+            _world.Sounds.Landscape(player, _feedback.RideWeather, tiles[segment].Zone, (float)delta);
         _feedback.UpdateEffects(_combatLights);
         _combatLights.Present(_preferences.ReducedFlash);
         _models.ReflectLights(_combatLights);

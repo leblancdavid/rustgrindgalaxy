@@ -283,6 +283,7 @@ public partial class InventoryScreen : ColorRect
         {
             _loadout = _loadout.WithModule(item,slot-1);
             _player.GetParent<World>().TryPracticeKit(_loadout);
+            _state.Sounds.Play(GameAudio.Cue.Equip);
         }
         else
         {

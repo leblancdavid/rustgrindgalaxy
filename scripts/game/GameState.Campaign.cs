@@ -110,7 +110,7 @@ public partial class GameState
                 area.Goal = MissionGoal.Extraction;
             }
         }
-        CommitShipChange(before,"Landed.");
+        CommitShipChange(before,"Landed.", null);
         if (SaveError.Length > 0) { CancelLaunch(); return false; }
         run.ArrivalPending = false;
         return true;
@@ -247,7 +247,7 @@ public partial class GameState
                 Data.StarterTricks.Add(TrickModule.Starters().First(g => g.Type == ModuleType.Ultimate));
         }, Data.Scrap - Campaign.EngineCost(Data) < Campaign.ProbeCost(Data,ProbeTier.Basic)
             ? "Sector reached. Previous destinations are still open."
-            : "Sector reached. Launch a probe to begin.");
+            : "Sector reached. Launch a probe to begin.", null);
     }
 
     public int SystemLimit => Campaign.SystemLimit(Data);

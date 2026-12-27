@@ -103,7 +103,7 @@ public partial class MissionTerminal : Control
         nav.GetNode<Button>("Gear").Pressed += () => OpenGear(false);
         nav.GetNode<Button>("Stats").Pressed += () => OpenGear(true);
         nav.GetNode<Button>("Return").Pressed += ReturnToDeck;
-        nav.GetNode<Button>("Log").Pressed += OpenLog;
+        nav.GetNode<Button>("Log").Pressed += () => OpenLog();
         _travel = GetNode<Button>($"{ContentRoot}/Travel");
         GameUi.Primary(_travel);
         _travel.Pressed += () =>
@@ -115,7 +115,7 @@ public partial class MissionTerminal : Control
             RefreshCatalog();
             ShowPage(false);
             _statusLabel.Text = message;
-            if (_gameState.Data.Sector != previous) OpenLog();
+            if (_gameState.Data.Sector != previous) OpenLog(arrival:true);
         };
         _miningShip = UpgradeRow("MiningShip", "+1 mineral per expedition", "Only scrap can pay for this upgrade. Applies to the next dispatch.");
         foreach (var (system,effect,tip) in new[]
@@ -240,7 +240,7 @@ public partial class MissionTerminal : Control
         _deck.Resume();
     }
 
-    private void OpenLog()
+    private void OpenLog(bool arrival = false)
     {
         var d = _gameState.Data;
         var dialog = new AcceptDialog { Title = "Campaign log", OkButtonText = "Back", DialogAutowrap = true };
@@ -297,6 +297,7 @@ public partial class MissionTerminal : Control
             });
         };
         dialog.PopupCentered(new Vector2I(800,432));
+        if (arrival) _gameState.Sounds.Transmission(dialog, archive[0].Text, d.Sector, 0);
         dialog.VisibilityChanged += () =>
         {
             if (!dialog.Visible && _scanning && _panel.Visible)
@@ -307,6 +308,8 @@ public partial class MissionTerminal : Control
     private void Interact(ShipDeck.Station station)
     {
         _deck.Suspend();
+        _gameState.Sounds.Play(station is ShipDeck.Station.Mining or ShipDeck.Station.Hangar
+            ? GameAudio.Cue.Vent : GameAudio.Cue.Click);
         if (station == ShipDeck.Station.Workshop)
         {
             var screen = new ColorRect { Name = "Augments", Theme = Theme, Color = GameUi.Ink };
@@ -463,7 +466,6 @@ public partial class MissionTerminal : Control
             return;
         }
         _scanning = false;
-        _gameState.Sounds.Play(GameAudio.Cue.Probe);
         PopulateSectors();
         _sector.Select(_sector.GetItemIndex(discovery.Sector+1));
         RefreshCatalog(discovery.Id);

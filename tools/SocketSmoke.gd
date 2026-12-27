@@ -183,6 +183,8 @@ func run():
 	await frames(6)
 	ride_button(JOY_BUTTON_LEFT_SHOULDER,false)
 	assert(player.OverclockActive and player.UltimateChannelPower == 3.0)
+	if DisplayServer.get_name() != "headless":
+		assert(state.get_node("Sounds/Overdrive").playing)
 	assert(player.ChannelPower > 1 and battery.CurrentHealth == hp - 6)
 	var view = root.get_camera_3d().get_parent()
 	var lights = view.get_node("CombatLighting").get_children()
@@ -259,6 +261,7 @@ func run():
 		var samples = {"ice_lance": "ice-lance", "chain_lightning": "lightning",
 			"velocity_cannon": "velocity-cannon", "prism_beam": "prism"}
 		var rendered := DisplayServer.get_name() != "headless"
+		var loops = {"flamethrower":"Torch", "prism_beam":"Beam"}
 		var camera = Camera3D.new()
 		current_scene.add_child(camera)
 		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -275,6 +278,8 @@ func run():
 			var active: String = fixtures.EquipEffect(player, i)
 			# Let the preceding flip's completion effect and damage number fade.
 			await frames(125 if last in ["caustic_wake","sanctuary"] else 65 if last=="gravity_well" else 40)
+			if rendered and last in loops:
+				assert(not state.get_node("Sounds/"+loops[last]).playing, last)
 			last = active
 			player.position = Vector2(80, -300)
 			player.velocity = Vector2.ZERO
@@ -317,6 +322,7 @@ func run():
 			if i == 10:
 				await capture("trick-utility")
 			if rendered:
+				if active in loops: assert(state.get_node("Sounds/"+loops[active]).playing, active)
 				assert(geometry.get_aabb().is_finite(),active)
 				if active in brushes:
 					var params = geometry.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]

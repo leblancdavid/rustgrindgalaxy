@@ -101,12 +101,13 @@ public partial class World
         if (_leavingRace) return;
         if (_countdown > 0)
         {
+            if (_countdown % Engine.PhysicsTicksPerSecond == 0) Sounds.Play(GameAudio.Cue.Count);
             _racePanel.Text = $"Rider {race.Turn}   /   {1+(_countdown-1)/Engine.PhysicsTicksPerSecond}";
             if (--_countdown > 0) return;
             _racePanel.Hide();
             _racing = true;
             SetSimulationEnabled(true);
-            _gameState.Sounds.Play(GameAudio.Cue.Click);
+            Sounds.Play(GameAudio.Cue.Go);
         }
         if (!_racing) return;
         if (race.Turn == 1)
@@ -120,7 +121,8 @@ public partial class World
         _finishTicks = crossed ? _raceTick : -1;
         if (race.Turn == 1) race.FirstTicks = _finishTicks;
         RacePrompts(race);
-        _gameState.Sounds.Play(GameAudio.Cue.Extract);
+        Sounds.StopRide();
+        Sounds.Play(crossed ? GameAudio.Cue.Extract : GameAudio.Cue.Denied);
     }
 
     internal RiderModel.RacePose? GhostPose => _mission.Race is { Turn:2 } race && _racing

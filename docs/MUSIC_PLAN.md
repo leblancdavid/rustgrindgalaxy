@@ -4,7 +4,7 @@
 
 ## Live effects
 
-`GameAudio` synthesizes 19 short cues. Menu selections, scans, launch and rail knocks use UI. The opening plays two pairs of knocks; the finale answers with three. Movement, combat, warnings, breaks, recovery and extraction use SFX. A continuous board tone follows speed, charge and rail contact. Ambience carries filtered wind with biome and speed variation.
+See [sound effects and dialogue](SFX_PLAN.md) for the board, combat, ten biomes, radio voices, opening and finale. `GameAudio` plays an offline library of recorded foley and synthesized sounds. UI carries the electronic speech, steel knocks and menu sounds. SFX carries the board, impacts, weapons, warnings and opening soundscapes. Ambience carries the ship, regions and weather. During a marked strike or a hit to the hull, the game briefly lowers the score and competing sounds.
 
 The original score layers a 16-bar synth sequence, an answering lead and a four-bar percussion loop. Each sector changes the key, melodic offset and tempo (104–124 BPM). The ship lowers the melody and fades the other layers down. During a ride, speed brings up the drums. A moving grind or clean trick landing brings in the lead; longer combos and perfect landings keep it in the mix longer. Lockdown and the last 20 seconds of timed rides accelerate the music by 6%. Sentinel and guardian encounters take priority at +12.5%. The faster tempo persists through a respawn at the arena entrance or a brief retreat across the attack boundary. All three layers change speed together.
 

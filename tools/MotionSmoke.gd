@@ -186,6 +186,7 @@ func burst(steady,dim,take,interrupt=false):
 	await clear_shooter(drone)
 
 func rearm(drone,lens):
+	var warning = root.get_node("GameState/Sounds/Warning") if DisplayServer.get_name()!="headless" else null
 	for i in 40:
 		await physics_frame
 		if drone.BurstWarning: break
@@ -196,19 +197,23 @@ func rearm(drone,lens):
 		await physics_frame
 	var slowed = lens.get_instance_shader_parameter("charge")
 	assert(is_equal_approx(slowed-charge,4./33.))
+	if warning: assert(warning.playing)
 	paused = true
 	await frames(5)
 	assert(lens.get_instance_shader_parameter("charge")==slowed)
+	if warning: assert(warning.stream_paused)
 	paused = false
 	# Stay inside the retreat radius, then let the drone get clear.
-	for i in 8:
+	for i in 12:
 		drone.position = player.position+Vector2(9,-30)
 		await physics_frame
 		assert(not drone.BurstWarning and lens.get_instance_shader_parameter("charge")<0)
+	if warning: assert(not warning.playing and not warning.stream_paused)
 	drone.position = player.position+Vector2(141,-64)
 	await frames(2)
 	charge = lens.get_instance_shader_parameter("charge")
 	assert(charge>=0 and charge<.07)
+	if warning: assert(warning.playing)
 	assert(not get_nodes_in_group("hostile_bullets").any(func(b): return b.Shooter==drone))
 
 func volley(species,offset,take):

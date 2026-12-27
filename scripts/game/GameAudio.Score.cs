@@ -38,13 +38,6 @@ public partial class GameAudio
             _score = Stem("Orbit","Music");
             _drums = Stem("Pulse","Music");
             _lead = Stem("Rail","Music");
-            _wind = Stem("Air","Ambience");
-            _motor = Stem("Board","SFX");
-            var rng = new Random(57);
-            double air = 0;
-            _wind.Stream = Loop(Rate*4,i => (air = .96*air + .09*(rng.NextDouble()-.5)) *
-                (1.5 + Math.Sin(Math.Tau*i/(Rate*4))) * Math.Min(1,Math.Min(i,Rate*4-i)/300d));
-            _motor.Stream = Loop(Rate,i => .48*Math.Sin(Math.Tau*72*i/Rate) + .18*Math.Sin(Math.Tau*145*i/Rate));
         }
         if (_sector != sector)
         {
@@ -84,30 +77,30 @@ public partial class GameAudio
                 return env*(.38*Tone(note,t)+.08*Tone(note+12,t));
             });
         }
-        foreach (var voice in new[] { _score,_drums,_lead,_motor,_wind })
+        foreach (var voice in new[] { _score,_drums,_lead })
             if (!voice.Playing) voice.Play();
         _phrase = 0;
         _lead.VolumeDb = -60;
         _score.VolumeDb = ship ? -22 : -16;
         _drums.VolumeDb = ship ? -60 : -19;
-        _motor.VolumeDb = -60;
-        _wind.VolumeDb = ship ? -32 : -22;
+        if (ship) Blend(_ship, -19, 1);
     }
 
     internal void Landed(int tricks, bool perfect) => _phrase = Mathf.Max(_phrase,1+tricks+(perfect ? 2 : 0));
 
-    internal void RideSound(PlayerController rider, bool boss, bool danger, Biome zone, float dt)
+    internal void RideSound(PlayerController rider, bool boss, bool danger, float waveDistance, float dt)
     {
         if (!_playback || _score == null) return;
         float speed = Mathf.Clamp(Mathf.Abs(rider.Velocity.X)/360,0,1);
         float k = 1-Mathf.Exp(-6*dt);
-        _motor.PitchScale = Mathf.Lerp(_motor.PitchScale,.7f+speed+rider.JumpCharge*.4f,k);
-        _motor.VolumeDb = Mathf.Lerp(_motor.VolumeDb,rider.IsDead ? -60 : -44+speed*20+(rider.IsGrinding ? 5 : 0),k);
-        _wind.PitchScale = Mathf.Lerp(_wind.PitchScale,.65f+.065f*(int)zone+.25f*speed,k);
+        BoardSound(rider,dt);
+        float wave = 1 - Mathf.SmoothStep(0,1200,waveDistance);
+        Blend(_wave, wave > 0 && !rider.IsDead ? -30+wave*20 : -70,k,.74f+wave*.53f);
         _phrase = rider.IsDead ? 0 : Mathf.Max(0,_phrase-dt);
         if (rider.IsGrinding && speed > .25f) _phrase = Mathf.Max(_phrase,1);
-        _lead.VolumeDb = Mathf.Lerp(_lead.VolumeDb,_phrase > 0 ? -18 : boss ? -26 : -60,k);
-        _drums.VolumeDb = Mathf.Lerp(_drums.VolumeDb,boss ? -11 : danger ? -14 : -23+speed*4,k);
+        _score.VolumeDb = Mathf.Lerp(_score.VolumeDb,-16-_duck,k);
+        _lead.VolumeDb = Mathf.Lerp(_lead.VolumeDb,(_phrase > 0 ? -18 : boss ? -26 : -60)-_duck,k);
+        _drums.VolumeDb = Mathf.Lerp(_drums.VolumeDb,(boss ? -11 : danger ? -14 : -23+speed*4)-_duck,k);
         _lead.PitchScale = _score.PitchScale = _drums.PitchScale =
             Mathf.Lerp(_score.PitchScale,boss ? 1.125f : danger ? 1.06f : 1,k);
     }
@@ -118,8 +111,14 @@ public partial class GameAudio
         _score.Stop();
         _lead.Stop();
         _drums.Stop();
-        _motor.Stop();
-        _wind.Stop();
+        StopRide();
+        _ship.Stop();
+        foreach (var (cue, effect) in _effects)
+        {
+            effect.Next = 0;
+            if (effect.UI || cue == Cue.Extract) continue;
+            foreach (var voice in effect.Takes) voice.Stop();
+        }
         _lead.PitchScale = _score.PitchScale = _drums.PitchScale = 1;
     }
 }

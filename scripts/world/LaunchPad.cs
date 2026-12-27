@@ -76,5 +76,6 @@ public partial class LaunchPad : Area2D
 		var velocity = player.Velocity;
 		velocity.Y = LaunchVelocity;
 		player.Velocity = velocity;
+		GetNode<GameState>("/root/GameState").Sounds.Play(GameAudio.Cue.Spring);
 	}
 }

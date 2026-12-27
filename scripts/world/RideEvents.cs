@@ -246,6 +246,7 @@ public sealed class RideEvents(World world, MissionRunData mission)
     {
         int bonus = Reward;
         string result = Locked ? "Dome down" : "Event cleared";
+        if (success) world.Sounds.Play(Locked ? GameAudio.Cue.Reform : GameAudio.Cue.Beacon);
         Cancel();
         if (success) world.CollectScrap(bonus);
         world.HudLayer.Notify(success ? $"{result}   •   +{bonus} scrap" : "Event missed   •   Keep riding");
