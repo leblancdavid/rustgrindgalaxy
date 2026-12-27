@@ -206,7 +206,7 @@ Enemy markers: green for acid, blue for chill, purple for increased incoming dam
 | Recovery | Meet both mineral and kill quotas. |
 | Salvage rush | Meet the mineral quota and extract within the time trial limit plus 20 seconds. |
 | Bounty | Pursue and defeat the marked elite and extract within the time trial limit plus 45 seconds. |
-| Vault | Collect both marked keys and defeat the Sentinel. Ordinary crystals cannot replace a key. |
+| Vault | Collect both marked keys and defeat the Sentinel. Ordinary crystals cannot replace a key. If you miss one, return from the locked gate and ride along the ground to the marker. |
 | Siege | Destroy both marked turrets and defeat the Sentinel. |
 | Salvage | Collect 4–8 minerals. Scrap does not count toward the quota. |
 | Courier | Deliver the case within the time trial limit plus 20 seconds. Each hit through the shield reduces the five-scrap tip by one, down to zero. |
@@ -509,7 +509,13 @@ godot --headless --fixed-fps 60 --quit-after 7000 --script res://tools/DownhillS
 godot --headless --fixed-fps 60 --quit-after 10000 --script res://tools/CrossingSmoke.gd -- --mission-smoke
 ```
 
-`RouteSmoke` checks 1,000 route plans, probes both sides of deck joins in live missions and exercises all 15 objectives. It uses positioning and scripted damage, collects real mineral pickups and vault keys, and sends riding inputs for Freestyle and Rail rush. It checks both cache choices, returns from a locked gate, checkpoint reactivation, simultaneous rider and boss death, airborne extraction, timeout and the shockwave. At the guardian checkpoint it checks cargo loss, phase retention, attack range, camera and HUD behavior. A windowed run also checks music tempo and captures `smoke-guardian-respawn.png`. The separate `--ride` mode rides right, charges jumps and balances on long crossings with damage disabled. Require `ROUTE SMOKE PASSED` for each run.
+`RouteSmoke` checks 1,000 route plans, probes both sides of deck joins in live missions and exercises all 15 objectives. It uses positioning and scripted damage, collects real mineral pickups and sends riding inputs for Freestyle and Rail rush. In Vault it defeats the Sentinel first, returns from the locked gate twice and rides to each key without jumping. The gate must stay locked until the second pickup. It also checks both cache choices, checkpoint reactivation, simultaneous rider and boss death, airborne extraction, timeout and the shockwave. At the guardian checkpoint it checks cargo loss, phase retention, attack range, camera and HUD behavior. A windowed run also checks music tempo and captures `smoke-guardian-respawn.png`. The separate `--ride` mode rides right, charges jumps and balances on long crossings with damage disabled. Require `ROUTE SMOKE PASSED` for each run.
+
+To repeat the Vault check on 180 layouts, run the optional sweep separately. It includes split decks and routes where a randomly placed launch pad used to send the rider over a key. Require 180 `Completed scenario 9` lines and `ROUTE SMOKE PASSED`.
+
+```sh
+godot --headless --fixed-fps 60 --quit-after 128000 --script res://tools/RouteSmoke.gd -- --mission-smoke --survey-seed=745 --vault-sweep
+```
 
 For the [arena checkpoint comparison](art/ArenaCheckpoint.jpg), run `RouteSmoke.gd` with `--windowed --fixed-fps 60` and `-- --mission-smoke --540p`, then `python -B -c "from tools.CharacterGallery import arena_gallery; arena_gallery()"`. Run the gallery command before another windowed sector test replaces the guardian capture. These two frames use the full-kit test's health values.
 

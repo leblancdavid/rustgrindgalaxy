@@ -273,17 +273,26 @@ public partial class TileLevelIndustrial : MissionLevel
             MissionGoal.Vault => "KEY", MissionGoal.Siege => "TURRET", _ => ""
         };
         if (MarkName.Length == 0) return;
-        // Space objectives across safe decks. None can disappear with a timed event.
-        var tiles = TileGenerator.ActiveTiles.Where((t,i) =>
-            mission.Route.CanPlaceTarget(i) && t.GetGroundYAt(560) != -1).ToArray();
+        // On split decks, put the key before the raised platform and the first
+        // possible crystal at x=140. The return from a locked gate starts at x=40.
+        bool vault = mission.Goal == MissionGoal.Vault;
+        float MarkerX(int index) => vault && mission.Route.Segments[index].Kind == "MultiLevel" ? 112 : 560;
+        var tiles = TileGenerator.ActiveTiles;
+        var decks = Enumerable.Range(0,tiles.Count).Where(i =>
+            mission.Route.CanPlaceTarget(i) && tiles[i].GetGroundYAt(MarkerX(i)) != -1).ToArray();
         int count = MissionRoute.Targets(mission.Goal,mission.DifficultyTier);
         for (int i=0;i<count;i++)
         {
-            var tile = tiles[(2*i+1)*tiles.Length/(2*count)];
-            var surface = tile.Position+new Vector2(560,tile.GetGroundYAt(560));
+            int index = decks[(2*i+1)*decks.Length/(2*count)];
+            var tile = tiles[index];
+            float x = MarkerX(index);
+            var surface = tile.Position+new Vector2(x,tile.GetGroundYAt(x));
             Node2D mark;
-            if (mission.Goal == MissionGoal.Vault)
+            if (vault)
             {
+                // A forced launch on the approach can carry the rider over the key.
+                foreach (var pad in tile.GetChildren().OfType<LaunchPad>())
+                    if (pad.Position.X - pad.PadWidth/2 <= x) pad.QueueFree();
                 var key = ActorScene("res://scenes/world/MineralPickup.tscn").Instantiate<MineralPickup>();
                 key.Mineral = mission.SecondaryMineral;
                 key.Position = surface+Vector2.Up*15;

@@ -44,7 +44,11 @@ func run():
 	var fixtures = load("res://tools/RouteFixtures.cs").new()
 	root.add_child(fixtures)
 	assert(fixtures.CheckRoutes())
-	for choice in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 14, 1]:
+	var scenarios = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 14, 1]
+	if "--vault-sweep" in OS.get_cmdline_user_args():
+		scenarios.resize(180)
+		scenarios.fill(9)
+	for choice in scenarios:
 		change_scene_to_file("res://scenes/game/MissionTerminal.tscn")
 		await scene_changed
 		await open_bridge()
@@ -229,10 +233,25 @@ func run():
 		if choice == 9:
 			world.CollectMineral(0,99)
 			assert(not world.CanExtract())
-			for key in get_nodes_in_group("mission_targets"):
+			var keys = get_nodes_in_group("mission_targets")
+			assert(keys.size() == 2)
+			for i in keys.size():
+				var key = keys[i]
 				assert(not key.is_in_group("salvage"))
-				player.position = key.position
-				await frames(6)
+				var pos = key.position
+				# Ride to each missed key from the locked gate's return point.
+				player.position = gate.position - Vector2(100,0)
+				player.velocity = Vector2.ZERO
+				await frames(3)
+				await tap(KEY_E)
+				assert(player.position.x < pos.x and pos.x-player.position.x < 1280)
+				for tick in 240:
+					if not is_instance_valid(key): break
+					hold("ui_right",player.is_on_floor())
+					await physics_frame
+				hold("ui_right",false)
+				assert(not is_instance_valid(key), "Missed key %s at %s: %s" % [pos,player.position,world.ProgressText()])
+				assert(world.CanExtract() == (i == 1),world.ProgressText())
 		if choice == 11:
 			assert(world.Objective().contains("+5 scrap"))
 			player.TakeDamage(1)
@@ -268,7 +287,7 @@ func run():
 			assert(current_scene.name == "MissionResults")
 			continue
 		await frames()
-		assert(gate.monitoring)
+		assert(gate.monitoring,world.ProgressText())
 		player.position = gate.position + (Vector2(-5,-107) if choice == 0 else Vector2(0,12))
 		player.velocity = Vector2(240,0) if choice == 0 else Vector2.ZERO
 		await frames()
