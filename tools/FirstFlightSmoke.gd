@@ -58,13 +58,21 @@ func ride_to_gate(opening):
 		file.seek(log_start)
 		var ride_log = JSON.parse_string(file.get_line()).Ride
 		assert(ride_log.Outcome == "extracted" and ride_log.FirstVisit and ride_log.CampaignObjective)
+		if ride_log.Boss:
+			var fight = ride_log.Boss
+			assert(ride_log.Checkpoint == ride_log.Segment)
+			assert(fight.Entries >= 1 and fight.EngagedSeconds > 0)
+			assert(fight.EngagedSeconds + fight.AwaySeconds <= ride_log.Seconds)
+			assert(fight.Deaths <= ride_log.Deaths and fight.RecoverySeconds <= fight.AwaySeconds)
+			assert((fight.Deaths > 0) == (fight.RecoverySeconds > 0))
+			assert(fight.HullLost <= ride_log.Received.values().reduce(func(a,b): return a+b,0) + .01)
+			assert(fight.Damage.values().reduce(func(a,b): return a+b,0) == fight.MaxHealth)
+			for ability in fight.Damage: assert(fight.Damage[ability] <= ride_log.Damage[ability])
 		if opening:
+			assert(ride_log.RiderPower == 100 and ride_log.Boss == null)
 			assert(ride_log.Goal == "Extraction" and ride_log.Damage.ice_lance > 0 and ride_log.PerfectLandings > 0)
-		elif "--survey-seed=736" in OS.get_cmdline_user_args():
-			assert(ride_log.Goal == "Miniboss" and ride_log.Damage.chain_lightning > 0 and ride_log.Damage.ice_lance > 0)
-		elif "--survey-seed=738" in OS.get_cmdline_user_args():
-			assert(ride_log.Goal == "Timed" and world.Remaining > 0)
 		if ride_log.Goal in ["Timed","Courier"]: print("Time left: %.2fs" % world.Remaining)
+		return ride_log
 
 func run():
 	assert("--campaign" in OS.get_cmdline_user_args())
@@ -110,7 +118,11 @@ func run():
 	var notice = current_scene.get_node("Hud/Notice").text
 	print("Paid landing: ", notice)
 	assert(notice.begins_with("Discovered"))
-	await ride_to_gate(false)
+	var ride_log = await ride_to_gate(false)
+	if ride_log and "--survey-seed=736" in OS.get_cmdline_user_args():
+		assert(ride_log.Goal == "Miniboss" and ride_log.Boss.Damage.chain_lightning > 0 and ride_log.Boss.Damage.ice_lance > 0)
+	if ride_log and "--survey-seed=738" in OS.get_cmdline_user_args():
+		assert(ride_log.Goal == "Timed" and current_scene.Remaining > 0)
 	assert(JSON.parse_string(FileAccess.get_file_as_string(SAVE)).Objective == 2)
 	await tap(KEY_ENTER)
 	await frames()

@@ -56,7 +56,7 @@ public partial class World : Node2D
         if (_mission.HasBoss && ActiveLevel.Boss is { } boss && IsInstanceValid(boss))
         {
             // The arena health bar already gives the full readout. Keep HP in the pause menu.
-            if (onHud && boss.Engaged) return boss.IsWarden ? "Defeat the guardian" : "Defeat the Sentinel";
+            if (onHud && boss.ShowArena) return boss.IsWarden ? "Defeat the guardian" : "Defeat the Sentinel";
             return $"{(boss.IsCrown ? "Crown of Rust" : boss.IsWarden ? "Warden" : "Sentinel")}   {boss.CurrentHealth}/{boss.MaxHealth} HP";
         }
         return "Defeat the guardian";
@@ -69,7 +69,7 @@ public partial class World : Node2D
         var route = _mission.Route;
         var zone = route.Segments[SegmentIndex].Zone;
         // Leave room for the objective beside the guardian bar on the longest region name.
-        string region = zone == Biome.Station && IsInstanceValid(ActiveLevel.Boss) && ActiveLevel.Boss.Engaged
+        string region = zone == Biome.Station && IsInstanceValid(ActiveLevel.Boss) && ActiveLevel.Boss.ShowArena
             ? "Station" : MissionRoute.Regions[(int)zone].Name;
         return $"{region}   {SegmentIndex+1}/{route.Segments.Count}";
     }
@@ -203,7 +203,7 @@ public partial class World : Node2D
             _diagnostics?.Tick(delta);
             if (!_mission.Practice) _mission.RideSeconds += delta;
         }
-        _gameState.Sounds.RideSound(Player,IsInstanceValid(ActiveLevel.Boss) && ActiveLevel.Boss.Engaged,
+        _gameState.Sounds.RideSound(Player,IsInstanceValid(ActiveLevel.Boss) && ActiveLevel.Boss.ShowArena,
             Events.Locked || MissionRoute.Timed(_mission.Goal) && Remaining < 20,
             _mission.Route.Segments[SegmentIndex].Zone,(float)delta);
         if (_mission.Practice && _mission.Race == null)

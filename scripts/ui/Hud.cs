@@ -265,7 +265,7 @@ public partial class Hud : CanvasLayer
                 _guide.Visible = _controls.Hints && _guide.Text.Length > 0;
             }
             var boss = world.ActiveLevel.Boss;
-            bool arena = eventActive || IsInstanceValid(boss) && boss.Engaged && boss.CurrentHealth > 0;
+            bool arena = eventActive || IsInstanceValid(boss) && boss.ShowArena;
             int raw = world.GetTotalCollectedMinerals();
             if (raw != _lastRaw || world.ScrapCollected != _lastScrap || arena != _inArena)
             {

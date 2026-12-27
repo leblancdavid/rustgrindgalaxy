@@ -28,7 +28,12 @@ public partial class CombatDroneEnemy : EnemyBase
     public bool IsCrown => IsWarden && Sector == Campaign.Last;
     private int _volley;
     public bool Enraged => IsWarden && CurrentHealth * 2 <= MaxHealth;
-    public bool Engaged => IsGuardian && Player != null && Mathf.Abs(Player.Position.X - _anchor.X) <= 600;
+    private const float ArenaRadius = 600;
+    private bool InRange(float radius) => IsGuardian && Player != null && Mathf.Abs(Player.Position.X - _anchor.X) <= radius;
+    public bool Engaged => InRange(ArenaRadius);
+    // A hit can push the rider across the attack boundary several times per
+    // fight. Keep the camera, score and health bar steady through the beacon.
+    internal bool ShowArena => CurrentHealth > 0 && InRange(ArenaRadius + (_introduced ? 180 : 0));
     public bool PressWarning => _pressTime > 0;
     public string PressAdvice { get; private set; } = "";
     internal Rect2[] StrikeZones { get; private set; } = [];

@@ -97,12 +97,7 @@ public partial class PlayerController
         if (enemy.CurrentHealth >= before) return false;
         ChargeUltimate(0.05f * (before - enemy.CurrentHealth) / _attackScale);
         int dealt = before - enemy.CurrentHealth;
-        if (Diagnostics is { } telemetry)
-        {
-            string ability = telemetry.Attack ?? (periodic ? "periodic" : "other");
-            var hits = telemetry.Stats.Damage;
-            hits[ability] = hits.GetValueOrDefault(ability) + dealt;
-        }
+        Diagnostics?.Hit(enemy,dealt,periodic);
         DamageDealt?.Invoke(enemy, point, dealt, enemy.CurrentHealth, enemy.MaxHealth, mineral, critical, periodic, direction);
         float leech = Mathf.Min(_leechBudget, dealt * Buff("leech"));
         _leechBudget -= leech;

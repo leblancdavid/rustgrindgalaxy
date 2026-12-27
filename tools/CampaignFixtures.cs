@@ -54,6 +54,45 @@ public partial class CampaignFixtures : Node
         && state.Data.RideSeconds > 0 && CampaignStory.Archive(state.Data).Count() == 7
         && Campaign.Gate(state.Data) && state.Data.ProbeLaunchCount == 5;
 
+    // Settle five Basic charts per sector. Keep the same two attacks and a
+    // fixed upgrade schedule so random cargo can't change the next build.
+    public bool StageGuardian(GameState state, int sector, bool upgraded)
+    {
+        if (!GameState.Smoke || state.FullKit || state.ActiveMission != null || sector is < 0 or > Campaign.Last)
+            return false;
+        if (sector > 0) state.Travel();
+        if (state.Data.Sector != sector || state.Data.Objective != 0 || state.Data.Discoveries.Count != 5*sector)
+            return false;
+        for (int i=0;i<Campaign.AreaClears;i++)
+        {
+            Check(LaunchNext(state) && state.ConfirmLanding(),"guardian approach");
+            var mineral = state.ActiveMission!.PrimaryMineral;
+            state.CompleteActiveMission(new Dictionary<MineralType,int> { [mineral] = 5 },0);
+        }
+        int level = upgraded ? new[] { 4,6,8,9,10,11 }[sector] : 0;
+        if (sector == 0) state.Equip(state.Data.Inventory[0].Build(),2);
+        if (upgraded)
+        {
+            if (sector == 0)
+            {
+                state.Modify(GameState.Work.Unlock,"starter-Flip",TrickTrigger.OnComplete);
+                for (int i=0;i<GameState.MaxLevel;i++) state.Purchase(GameState.Upgrade.Hull);
+            }
+            foreach (var mineral in Enum.GetValues<MineralType>()) state.RefineMineral(mineral,all:true);
+            if (state.SystemLimit < level) state.ImproveSystem("Core");
+            for (int i=state.Data.Reactor;i<level;i++)
+            {
+                state.ImproveSystem("Reactor");
+                state.ImproveSystem("Armor");
+            }
+        }
+        state.Call("LoadData");
+        var d = state.Data;
+        return state.SaveError == "" && d.Objective == Campaign.AreaClears && d.ProbeLaunchCount == 5*(sector+1) &&
+            state.Loadout().TrickFor(2)?.DisplayName == "Nose grab" &&
+            d.HullLevel == (upgraded ? GameState.MaxLevel : 0) && d.Reactor == level && d.Armor == level;
+    }
+
     // Skip ahead to the travel decision with too little scrap. SectorSmoke plays
     // the full sector and checks normal travel with a funded probe.
     public bool StageTravelShortfall(GameState state)

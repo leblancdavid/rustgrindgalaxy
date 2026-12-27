@@ -89,6 +89,11 @@ def power_gallery():
     panel_gallery(("first-paid-clear", "first-power-gain"), "PowerGain.jpg")
 
 
+def arena_gallery():
+    """RouteSmoke --540p: the same damaged guardian at respawn and on re-entry."""
+    panel_gallery(("guardian-respawn", "guardian-4"), "ArenaCheckpoint.jpg")
+
+
 EVENT_FRAMES = ("dome-wave", "parkour", "grind-line", "damage-rush", "freestyle")
 
 

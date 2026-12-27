@@ -341,7 +341,7 @@ public partial class TileLevelGenerator : Node2D
         }
     }
 
-    private void PlaceBeacon(LevelTile tile)
+    internal void PlaceBeacon(LevelTile tile)
     {
         var beacon = _beaconScene.Instantiate<RespawnBeacon>();
         AddChild(beacon);

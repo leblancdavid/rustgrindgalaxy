@@ -60,6 +60,11 @@ func run():
 		var gate = level.get_node("ExtractionZone")
 		var player = world.get_node("Player")
 		assert(fixtures.CheckDeck(world))
+		var generator = level.get_node("TileGenerator")
+		var beacons = get_nodes_in_group("route_beacons")
+		var arena = choice in [3,4,9,10]
+		var regular = floori((generator.GeneratedTileCount-1) / float(generator.BeaconInterval))
+		assert(beacons.size() == regular + int(arena))
 		assert(gate.monitoring == (choice in [0,1,11,14]))
 		var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 		if choice == 0 and "--ride" in OS.get_cmdline_user_args():
@@ -154,13 +159,46 @@ func run():
 			for mark in marks:
 				mark.TakeDamage(9999,player)
 			if choice == 10: assert(not world.CanExtract())
-		if choice in [3,4,9,10]:
+		if arena:
 			player.GodMode = choice != 3
 			var boss = level.get_node("SpawnedActors/Guardian")
+			var entrance = beacons.back()
+			assert(not entrance.Activated)
+			if choice == 4:
+				player.position = entrance.position + Vector2(-2,-28)
+				await frames(4)
+				assert(not boss.Engaged and world.ProgressText().ends_with(" HP"))
 			player.position = gate.position - Vector2(660,0)
 			await frames(24)
-			assert(boss.can_process() and boss.IsWarden == (choice == 4))
+			assert(entrance.Activated and boss.Engaged and boss.can_process() and boss.IsWarden == (choice == 4))
 			boss.TakeDamage(int(boss.MaxHealth * .6), player)
+			if choice == 4:
+				var zoom = root.get_camera_3d().size
+				var hp = boss.CurrentHealth
+				world.CollectScrap(5)
+				world.CollectMineral(0,4)
+				var scrap = world.ScrapCollected
+				var minerals = world.GetTotalCollectedMinerals()
+				player.GodMode = false
+				player.TakeDamage(999)
+				assert(player.IsDead)
+				await frames(75)
+				assert(player.CurrentHealth == player.MaxHealth and not boss.Engaged)
+				assert(is_equal_approx(player.position.x,entrance.position.x))
+				assert(boss.CurrentHealth == hp and boss.Enraged and not world.CanExtract())
+				assert(world.ScrapCollected == ceili(scrap*.5) and world.GetTotalCollectedMinerals() == ceili(minerals*.5))
+				# The fight stays on the HUD through the respawn, even out of attack range.
+				assert(world.ProgressText().contains("Defeat the guardian") and world.Objective().ends_with(" HP"))
+				assert(root.get_camera_3d().size >= zoom-.1)
+				if DisplayServer.get_name() != "headless":
+					for stem in ["Orbit","Pulse","Rail"]:
+						assert(root.get_node("GameState/Sounds/"+stem).pitch_scale > 1.12)
+				await capture("guardian-respawn")
+				player.GodMode = true
+				player.position = entrance.position - Vector2(260,65)
+				await frames(4)
+				assert(not boss.Engaged and world.ProgressText().ends_with(" HP"))
+				player.position = gate.position - Vector2(660,0)
 			await frames(85)
 			assert(not gate.monitoring)
 			await capture("guardian-"+str(choice))

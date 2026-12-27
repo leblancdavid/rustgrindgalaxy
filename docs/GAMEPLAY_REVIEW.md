@@ -67,7 +67,9 @@ Gold pads launch; green pads boost. A [checkpoint](art/RouteSignals.jpg) shows a
 
 A fall returns you to the last activated beacon or the start, with health and cargo unchanged. Destruction restores full health there and removes half the carried scrap and half the total carried minerals, rounding each loss down. Minerals already found still count toward quotas. Timeout or abandonment forfeits unbanked cargo.
 
-Regular beacons default to every sixth segment, excluding the final tile. Crossings have no guaranteed extra beacon. Landing with an unfinished trick or outside the slope tolerance ejects the board, cancels the combo and starts a rebound, slide and remount. Recovery depends on impact angle and bonuses; the push-off waits for ground contact.
+Regular beacons default to every sixth segment, excluding the final tile. Miniboss, Vault, Siege and guardian missions have one extra beacon just before the final fight. If you die there, you [return just outside the arena](art/ArenaCheckpoint.jpg). The enemy keeps the damage you dealt and the usual cargo loss applies. Crossings have no guaranteed extra beacon.
+
+Landing with an unfinished trick or outside the slope tolerance ejects the board, cancels the combo and starts a rebound, slide and remount. Recovery depends on impact angle and bonuses; the push-off waits for ground contact.
 
 **Hull and tricks:** The ten plates beside Ren’s helmet show hull integrity. Each plate represents 10% of maximum HP. The gauge turns amber at half health and red at 25% or less, when **HULL LOW** appears. The cyan **SHIELD** row shows extra HP that can absorb a hit. The trick bar lights the active binding and shows jump charge, repeat power and Ultimate readiness. Hover over a binding for details.
 
@@ -162,7 +164,9 @@ The replay stores P1’s body, joints and board pose in memory for this match on
 
 Health bars follow wounded enemies for 2.4 seconds. Damage numbers combine rapid hits and appear above the enemy's status and health. Direct damage appears in white, criticals in gold with an exclamation mark and periodic damage in mineral colors. Cyan marks absorbed damage, salmon marks hull loss and green marks repairs. See the [attack comparisons](ENVIRONMENT_INVENTORY.md#combat-at-ride-distance) for standard and reduced effects.
 
-When a Sentinel or guardian engages, its name and HP appear at the top center. Guardians enter phase II at half health. The Crown enters phase III below one third. Marks on the bar show these thresholds. Cargo switches to a total mineral count during the fight. Pause to review the detailed objective and HP. Watch for a transmission at the first region change on a guardian approach. During a strike, get clear of the marked rectangles before the white lines fill. The [sector table](CAMPAIGN_LOOP.md#sectors-and-progression) lists the counters.
+When a Sentinel or guardian engages, its name and HP appear at the top center. The health bar, wider camera view and combat music stay active through a short retreat or a respawn at the arena beacon. Ride farther back to return to the normal view. **Steady camera and reduce motion** keeps the usual zoom throughout.
+
+Guardians enter phase II at half health. The Crown enters phase III below one third. Marks on the bar show these thresholds. Cargo switches to a total mineral count during the fight. Pause to review the detailed objective and HP. Watch for a transmission at the first region change on a guardian approach. During a strike, get clear of the marked rectangles before the white lines fill. The [sector table](CAMPAIGN_LOOP.md#sectors-and-progression) lists the counters.
 
 **Augment** opens the selected socket at the Augments station. You can also press Enter or controller A while the socket has focus. After one clear, unlock modifications, refining and crafting. **Extract** keeps the part and its upgrades. **Salvage** asks for confirmation before destroying the part for one scrap. Drag a loose crystal onto an equipped trick to preview an empty trigger, or select the trigger and part at Augments. Only **Install** spends an installer. Returning to inventory shows the updated socket. Craft tools at the Foundry. See [Trick modules](TRICK_SUBMODULES.md#playing-and-balancing-the-first-build) for timing, scaling and caps.
 
@@ -258,6 +262,23 @@ Build with `dotnet build` and use the Godot 4.6 .NET debug executable from the p
 - Add `--ride-log` to record locally. Used alone, it starts with the panel hidden. It replaces `user://last-launch.json` with a copy of the campaign and launch inputs at mission start and appends a summary to `user://rides.jsonl` at extraction, timeout or scene exit. These files stay on the machine. Delete them to clear them; the log has no automatic size limit.
 
 Seeds are decimal strings to preserve signed 64-bit values. `Sector` and `Area` are one-based (area 5 is the signal, 0 indicates no campaign coordinate). `FirstVisit`, `CampaignObjective` and `Retraces` distinguish new landings, progression and returns from locked gates. Speed uses absolute horizontal velocity; distance integrates sampled velocity. `GrindDistance` sums actual movement along rails, including transfers, using the same measurement as Rail rush. Ride time excludes inventory and pause time. Attempts count started flips and grabs. Average DPS divides credited damage by ride time, including travel. Direct socket attacks use ability IDs; indirect hits can appear under `periodic` or `other`. `Received` counts actual hull loss. `ScrapFound` and `MineralsFound` include pickups later lost on death.
+
+Compare `RiderPower` at launch with the mission's `Power`. A ride with a Sentinel or guardian also records a `Boss` object:
+
+- `MaxHealth` and `Damage` isolate the target's starting HP and damage by attack. The ride-wide `Damage` includes these hits.
+- `EngagedSeconds` counts time alive within the arena while the boss is alive. `AwaySeconds` counts time dead or outside the arena after the first engagement until the fight ends. Neither includes the initial approach or the ride to the gate after victory.
+- `Entries` counts each engagement. A rider can leave and re-enter without dying. `RecoverySeconds` is the part of `AwaySeconds` spent dead and getting back into the fight after a death.
+- `Boss.Deaths` and `Boss.HullLost` count deaths and hull loss from any source between the first engagement and the boss's defeat. `Ride.Deaths` covers the whole ride.
+
+### First guardian comparison
+
+```sh
+godot --headless --fixed-fps 60 --quit-after 16000 --script res://tools/KeeperSmoke.gd -- --mission-smoke --campaign --ride-log --survey-seed=731
+```
+
+Run again with `--starter` appended. Require `KEEPER SMOKE PASSED` on each run. Both pilots use Kickflip and Nose grab. The test settles the first 20 areas by script with five collected minerals per clear, then launches the signal through the Bridge. The default pilot spends the proceeds on hull 5, core 1, reactor 4 and armor 4. The starter pilot skips those purchases. Both ride the full guardian route with normal damage and the same input rules as [FirstFlightSmoke](#first-hour-playtest). See the [checkpoint comparison](SIMULATION.md#scrap-keeper).
+
+To ride all six guardian missions, use `--quit-after 96000` and append `--all-guardians` to the default command. The test pays for travel, settles each sector's ordinary areas by script, buys upgrades and reloads the save before following each signal. Reactor and armor reach levels 4, 6, 8, 9, 10 and 11 respectively. The pilot keeps the two introductory attacks throughout and leaves the Ultimate unused.
 
 ### Reproduce a mission
 
@@ -433,7 +454,7 @@ For the inventory and HUD examples, run `UiSmoke.gd` windowed at `--fixed-fps 60
 
 `dotnet run --project tools/LogicTests` exercises the shared trick sequence and effect timers without Godot. The runner also invokes `ReplaySmoke` with `--mission-smoke --campaign --ride-debug --ride-log` to compare regenerated layouts, check F3 and verify recorded actions and damage. Release exports exclude the C# smoke fixtures.
 
-Run `pwsh -File tools/RunTests.ps1` for the build, rider logic, 34 sequential Godot checks and 17,500 simulated campaigns. The runner checks success markers and engine errors because a Godot assertion can exit with code zero. `SaveSmoke` intentionally blocks writes to the isolated slot and emits save warnings. `TutorialSmoke` verifies prompts, repeat power, audio resources and first Grab equipment. It adds a durable target to check the campaign Kickflip's Ice Lance hit and the lifetime of its blue light. Run it windowed to check the music lead after a landing and save screenshots.
+Run `pwsh -File tools/RunTests.ps1` for the build, rider logic, 36 sequential Godot checks and 17,500 simulated campaigns. The runner checks success markers and engine errors because a Godot assertion can exit with code zero. `SaveSmoke` intentionally blocks writes to the isolated slot and emits save warnings. `TutorialSmoke` verifies prompts, repeat power, audio resources and first Grab equipment. It adds a durable target to check the campaign Kickflip's Ice Lance hit and the lifetime of its blue light. Run it windowed to check the music lead after a landing and save screenshots.
 
 Run scripts sequentially. `--mission-smoke` isolates saves and settings and normally selects the full-kit fixture. Add `--campaign` for the campaign, save, tutorial and event tests. For example:
 
@@ -445,6 +466,7 @@ godot --headless --fixed-fps 60 --script res://tools/CampaignSmoke.gd -- --missi
 | --- | --- | --- |
 | `DiscoverySmoke.gd` | `--mission-smoke --campaign` | Mission pool coverage, first probe, tier costs, canceled launches, chart migration, keyboard and simulated controller landing selection, saved reveals, free retries, first installation and funding probes after spending the last scrap on an installer or travel |
 | `FirstFlightSmoke.gd` | `--mission-smoke --campaign --ride-log --survey-seed=736`, then `738` | Normal-damage opening and paid rides. Check Ice Lance and Chain Lightning against the Sentinel, then a separate timed extraction. Allow 20,000 frames each. |
+| `KeeperSmoke.gd` | `--mission-smoke --campaign --ride-log --survey-seed=731` with `--starter`, then `--all-guardians` | [First guardian comparison](#first-guardian-comparison) and six full guardian rides. Allow 16,000 and 96,000 frames respectively. |
 | `CampaignSmoke.gd`, `EventSmoke.gd`, `SaveSmoke.gd`, `TutorialSmoke.gd` | `--mission-smoke --campaign` | Opening, progression, prestige, events, write failures and onboarding |
 | `MenuSmoke.gd` | `--mission-smoke --keep-menu`, then `--mission-smoke --verify-menu` | Saves and settings across restarts |
 | `UiSmoke.gd` | `--mission-smoke` | Full-kit inventory, swap previews and applied results, shared bindings, caps, socket counts, installation, stat tabs, simulated controller input, hull warnings and rail correction. Windowed runs check the rendered mineral stripes, including repeated minerals and an empty middle socket. Default 960×540; add `--1080p` or `--4k` for higher resolutions. |
@@ -477,7 +499,9 @@ godot --headless --fixed-fps 60 --quit-after 7000 --script res://tools/DownhillS
 godot --headless --fixed-fps 60 --quit-after 10000 --script res://tools/CrossingSmoke.gd -- --mission-smoke
 ```
 
-`RouteSmoke` checks 1,000 route plans, probes both sides of deck joins in live missions and exercises all 15 objectives. It uses positioning and scripted damage, collects real mineral pickups and vault keys, and sends riding inputs for Freestyle and Rail rush. It checks both cache choices, returns from a locked gate, checkpoint reactivation, simultaneous rider and boss death, airborne extraction, timeout and the shockwave. The separate `--ride` mode rides right, charges jumps and balances on long crossings with damage disabled. Require `ROUTE SMOKE PASSED` for each run.
+`RouteSmoke` checks 1,000 route plans, probes both sides of deck joins in live missions and exercises all 15 objectives. It uses positioning and scripted damage, collects real mineral pickups and vault keys, and sends riding inputs for Freestyle and Rail rush. It checks both cache choices, returns from a locked gate, checkpoint reactivation, simultaneous rider and boss death, airborne extraction, timeout and the shockwave. At the guardian checkpoint it checks cargo loss, phase retention, attack range, camera and HUD behavior. A windowed run also checks music tempo and captures `smoke-guardian-respawn.png`. The separate `--ride` mode rides right, charges jumps and balances on long crossings with damage disabled. Require `ROUTE SMOKE PASSED` for each run.
+
+For the [arena checkpoint comparison](art/ArenaCheckpoint.jpg), run `RouteSmoke.gd` with `--windowed --fixed-fps 60` and `-- --mission-smoke --540p`, then `python -B -c "from tools.CharacterGallery import arena_gallery; arena_gallery()"`. Run the gallery command before another windowed sector test replaces the guardian capture. These two frames use the full-kit test's health values.
 
 `CrossingSmoke` deliberately misses the first jump before any beacon, checks the return to spawn, repositions for the rail approach and rides all five crossings at 1.05× gravity. It checks transfers and lower routes in [all ten biomes](art/GrindLines.jpg). The windowed test verifies the outlines of five rock openings across four of those layouts, including both sides of the recharge island. It checks the rail joints, matching strand ends and clearance beneath the grind line, including the tops of upright supports on slopes. It also photographs [all 16 grind profiles](art/GrindSurfaces.jpg). Require `CROSSING SMOKE PASSED`.
 

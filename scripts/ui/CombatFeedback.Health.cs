@@ -30,7 +30,7 @@ public partial class CombatFeedback
                 enemy.Marked > 0 ? "MARK" : enemy.WeaknessRemaining > 0 ? "WEAK" : "";
             if (status != "") Text(status,at-Vector2.Down*3,10,Fade(Hot,alpha));
         }
-        if (!IsInstanceValid(_boss) || !_boss.Engaged || _boss.CurrentHealth <= 0) return;
+        if (!IsInstanceValid(_boss) || !_boss.ShowArena) return;
         var origin = new Vector2(GetViewportRect().Size.X/2-140,34);
         string name = _boss.IsWarden ? Campaign.Guardians[_boss.Sector] : "Sentinel";
         string phase = !_boss.IsWarden ? "" : _boss.IsCrown && _boss.CurrentHealth*3 < _boss.MaxHealth
@@ -47,7 +47,7 @@ public partial class CombatFeedback
         void Threshold(float x) => DrawLine(origin+Vector2.Right*x,origin+new Vector2(x,8),Ink,2);
         if (_boss.IsWarden) Threshold(140);
         if (_boss.IsCrown) Threshold(280f/3);
-        if (!_boss.PressWarning) return;
+        if (!_boss.PressWarning || !_boss.Engaged || _player.IsDead) return;
         foreach (var zone in _boss.StrikeZones)
         {
             var start = Project(zone.Position);

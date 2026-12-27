@@ -343,7 +343,7 @@ public partial class MissionView3D : Node3D
         if (_preferences.ReducedMotion) { lead = 55; downhill = 0; }
         var target = Point(player.Position) + new Vector3(lead, 20 - .58f * rise - downhill, 0);
         var boss = _world.ActiveLevel.Boss;
-        bool arena = IsInstanceValid(boss) && boss.Engaged;
+        bool arena = IsInstanceValid(boss) && boss.ShowArena;
         if (arena && !_preferences.ReducedMotion)
             target.X = player.Position.X + Mathf.Clamp((boss.Position.X-player.Position.X)*.4f,-115,115);
         if (_world.Events.Locked) target = Point(_world.Events.DomeCenter) + Vector3.Up*80;

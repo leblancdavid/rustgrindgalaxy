@@ -147,6 +147,9 @@ public partial class TileLevelIndustrial : MissionLevel
             if (tile.Transition || tile.Downhill) continue;
             if (final && mission.HasBoss)
             {
+                // The regular cadence skips the last tile. Respawn just outside
+                // the arena so a death doesn't repeat the approach.
+                generator.PlaceBeacon(tile);
                 Boss = combat.Instantiate<CombatDroneEnemy>();
                 Boss.Name = "Guardian";
                 Boss.Position = tile.Position + new Vector2(680, 64);

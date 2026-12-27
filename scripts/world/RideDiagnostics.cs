@@ -8,12 +8,21 @@ using File = System.IO.File;
 // Created only for an opted-in debug ride. Keep engine objects out of the log.
 internal sealed class RideDiagnostics
 {
+    internal sealed class BossFight
+    {
+        public int MaxHealth, Entries, Deaths;
+        public float HullLost;
+        public double EngagedSeconds, AwaySeconds, RecoverySeconds;
+        public Dictionary<string,int> Damage = new();
+    }
+
     internal sealed class Totals
     {
         public DateTime StartedUtc = DateTime.UtcNow;
         public string Seed = "", DestinationSeed = "", Goal = "", Outcome = "left";
         public int Tier, Power, Segment, Checkpoint, Defeated, Scrap, Minerals, Gear, Parts, ScrapFound, MineralsFound;
-        public int Sector, Area, Retraces;
+        public int Sector, Area, Retraces, RiderPower;
+        public BossFight? Boss;
         public bool FirstVisit, CampaignObjective;
         public int Jumps, Attempts, Completed, CleanLandings, FailedLandings, Falls, Deaths;
         public int PerfectLandings;
@@ -31,6 +40,7 @@ internal sealed class RideDiagnostics
     private readonly bool _record;
     private double _refresh;
     private bool _finished;
+    private bool _engaged, _returning;
     private bool _spawnLanding = true;
     private ulong _sampleTime;
     private int _sampleFrames;
@@ -63,6 +73,9 @@ internal sealed class RideDiagnostics
         Stats.Goal = run.Goal.ToString();
         Stats.Tier = run.DifficultyTier;
         Stats.Power = run.Power;
+        Stats.RiderPower = state.Power;
+        if (world.ActiveLevel.Boss is { } boss)
+            Stats.Boss = new() { MaxHealth = boss.MaxHealth };
         Stats.Sector = run.Sector+1;
         Stats.Area = run.AreaIndex+1;
         Stats.FirstVisit = run.FirstVisit;
@@ -113,6 +126,30 @@ internal sealed class RideDiagnostics
         else Stats.FailedLandings++;
     }
 
+    internal void Hit(EnemyBase enemy, int dealt, bool periodic)
+    {
+        string ability = Attack ?? (periodic ? "periodic" : "other");
+        Stats.Damage[ability] = Stats.Damage.GetValueOrDefault(ability) + dealt;
+        if (Stats.Boss is { } fight && enemy == _world.ActiveLevel.Boss)
+            fight.Damage[ability] = fight.Damage.GetValueOrDefault(ability) + dealt;
+    }
+
+    private CombatDroneEnemy? LiveBoss => _world.ActiveLevel.Boss is { } boss &&
+        GodotObject.IsInstanceValid(boss) && boss.CurrentHealth > 0 ? boss : null;
+
+    internal void Hurt(string cause, float lost, bool lethal)
+    {
+        Stats.Received[cause] = Stats.Received.GetValueOrDefault(cause) + lost;
+        if (lethal) Stats.Deaths++;
+        if (Stats.Boss is not { Entries: > 0 } fight || LiveBoss == null) return;
+        fight.HullLost += lost;
+        if (lethal)
+        {
+            fight.Deaths++;
+            _returning = true;
+        }
+    }
+
     internal void Tick(double dt)
     {
         if (_finished) return;
@@ -122,6 +159,24 @@ internal sealed class RideDiagnostics
         Stats.PeakSpeed = Math.Max(Stats.PeakSpeed, speed);
         Stats.Distance += speed * dt;
         if (p.IsGrinding) Stats.GrindSeconds += dt;
+        // Exclude the approach and exit. After first contact, separate the
+        // time spent dead or outside the arena from live combat.
+        if (Stats.Boss is { } fight && LiveBoss is { } boss)
+        {
+            bool active = !p.IsDead && boss.Engaged;
+            if (active)
+            {
+                if (!_engaged) fight.Entries++;
+                _returning = false;
+                fight.EngagedSeconds += dt;
+            }
+            else if (fight.Entries > 0)
+            {
+                fight.AwaySeconds += dt;
+                if (_returning) fight.RecoverySeconds += dt;
+            }
+            _engaged = active;
+        }
         if (!_panel.Visible) return;
         _sampleFrames++;
         if ((_refresh -= dt) > 0) return;

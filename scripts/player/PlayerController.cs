@@ -606,13 +606,8 @@ public partial class PlayerController : CharacterBody2D
 		// The impact listener needs the final hull state to identify a lethal hit.
 		HullImpact?.Invoke(new(incoming, element, round, through, guard, braced));
 		HullFeedback?.Invoke(before - _life, "hit");
-		if (Diagnostics is { } telemetry)
-		{
-			var hits = telemetry.Stats.Received;
-			string cause = source?.GetType().Name ?? (hazard ? "hazard" : bullet ? "projectile" : "other");
-			hits[cause] = hits.GetValueOrDefault(cause) + (before - _life);
-			if (IsDead) telemetry.Stats.Deaths++;
-		}
+		Diagnostics?.Hurt(source?.GetType().Name ?? (hazard ? "hazard" : bullet ? "projectile" : "other"),
+			before - _life, IsDead);
 		if (braced) Consume("safety_net");
 		else if (!IsDead && (source != null || bullet))
 		{

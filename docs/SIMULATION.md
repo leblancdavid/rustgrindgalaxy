@@ -22,7 +22,7 @@ Arguments are **runs per strategy**, **first seed**, and optionally a new CSV pa
 
 ## Opening rides
 
-Eight [FirstFlightSmoke](GAMEPLAY_REVIEW.md#first-hour-playtest) runs in Godot 4.6.3 .NET used survey seeds 731–738, fixed 60 Hz physics, normal hull damage and the campaign starter kit. Each run bought a second Basic probe immediately after equipping Nose grab. All 16 rides extracted. These are scripted inputs with advance knowledge of gap positions. The table uses one pass through the eight seeds; cargo varied on repeats.
+Eight [FirstFlightSmoke](GAMEPLAY_REVIEW.md#first-hour-playtest) runs in Godot 4.6.3 .NET used survey seeds 731–738, fixed 60 Hz physics, normal hull damage and the campaign starter kit. Each run bought a second Basic probe immediately after equipping Nose grab. All 16 rides extracted. These are scripted inputs with advance knowledge of gap positions. The table uses one pass through the eight seeds before the arena checkpoint change; cargo varied on repeats.
 
 | Ride | Seeds | Time to gate (s) | Observations |
 |---|---|---:|---|
@@ -32,7 +32,43 @@ Eight [FirstFlightSmoke](GAMEPLAY_REVIEW.md#first-hour-playtest) runs in Godot 4
 | Miniboss | 736, 737 | 91.9, 176.3 | Both used Ice Lance and Chain Lightning. Three deaths on 737 left just two carried scrap and five minerals. |
 | Time trial | 738 | 82.9 | 42.1 s left on a 125 s clock |
 
-Opening cargo ranged from 8–11 scrap and 10–19 minerals before mission rewards. Paid landings returned 5–35 minerals. The Sentinel attack inputs lasted 5.7 and 8.1 seconds, excluding time outside close range and checkpoint travel. The 90-second Miniboss allowance in the model combines many possible delays. These two rides are insufficient to project later guardians. Keep tracking time lost to deaths separately from time attacking.
+Opening cargo ranged from 8–11 scrap and 10–19 minerals before mission rewards. Paid landings returned 5–35 minerals. The Sentinel attack inputs lasted 5.7 and 8.1 seconds, excluding time outside close range and checkpoint travel.
+
+With the arena checkpoint and [combat diagnostics](GAMEPLAY_REVIEW.md#ride-diagnostics), repeats of 736 and 737 took 91.9 and 147.0 seconds. The pilot spent 6.75 and 9.08 seconds engaged with the Sentinel. All three deaths on the second ride occurred outside the fight. The model's 90-second Miniboss allowance combines many possible delays; tracking combat separately helps identify where a ride slows down.
+
+## Scrap Keeper
+
+[KeeperSmoke](GAMEPLAY_REVIEW.md#first-guardian-comparison) settled the first 20 areas by script and rode the entire signal mission with normal damage. Both builds alternated Kickflip and Nose grab against the same Power 130 guardian (390 HP). The upgraded build spent earned resources on hull 5, core 1, reactor 4 and armor 4. Survey seeds 731–738 produced matching route and destination seeds for all four groups. All 32 rides extracted.
+
+Times below are medians in seconds across eight rides per row. Engaged time counts live combat in the arena. Away time includes death, return travel and any other movement outside the arena between first contact and victory. Death counts cover the full rides.
+
+| Build | Last checkpoint | Ride | Engaged | Away | Total deaths |
+|---|---:|---:|---:|---:|---:|
+| Starter, P100 | Segment 12 | 139.8 | 19.1 | 33.4 | 10 |
+| Starter, P100 | Arena entrance, segment 18 | 107.8 | 18.2 | 5.2 | 8 |
+| Upgraded, P159 | Segment 12 | 100.7 | 13.0 | 2.3 | 0 |
+| Upgraded, P159 | Arena entrance, segment 18 | 100.7 | 13.0 | 2.2 | 0 |
+
+With the new beacon, seven starter deaths happened during the fight and one on the approach. Returning after a combat death took 1.32–1.58 seconds, median 1.33, including the restart delay. Median hull lost during the fight was 52 for the starter and 36 for the upgraded build. The checkpoint also applies to Sentinel arenas. Enemy health, route length and the cargo penalty stayed the same.
+
+## Six guardian rides
+
+Eight `KeeperSmoke.gd --all-guardians` campaigns used survey seeds 731–738 and the arena beacon. Each launched 30 Basic probes, settled 120 ordinary landings by script and rode the six signal missions with normal damage. The pilot bought hull 5 and raised reactor and armor together to levels 4, 6, 8, 9, 10 and 11 across the six sectors. It passed up all gear after Nose grab. Overclock contributes to Power from sector three; the pilot never activated it.
+
+All **48 guardian rides** extracted. Times are medians in seconds across eight runs per guardian. The fight column measures first contact to victory, including time spent out of range and recovering. The model column applies the simulator's combat allowance at the same rider and mission Power: `150 / clamp(rider Power / mission Power, 0.5, 2)`. It excludes approach, exit and failed attempts. Deaths are totals across the eight runs.
+
+| Guardian | Rider / mission Power | Full ride | Engaged | Fight | Model | Deaths in fight / whole ride |
+|---|---:|---:|---:|---:|---:|---:|
+| Scrap Keeper | 159 / 130 | 100.7 | 13.0 | 15.2 | 122.6 | 0 / 0 |
+| Glass Fang | 180 / 180 | 110.0 | 19.5 | 23.3 | 150.0 | 3 / 3 |
+| Spore Engine | 241 / 245 | 111.1 | 19.4 | 21.4 | 152.5 | 2 / 3 |
+| Sun Eater | 253 / 315 | 125.9 | 25.5 | 33.5 | 186.8 | 8 / 10 |
+| The Hollow | 266 / 400 | 142.0 | 31.3 | 45.8 | 225.6 | 13 / 15 |
+| Crown of Rust | 278 / 500 | 172.2 | 57.3 | 75.0 | 269.8 | 16 / 19 |
+
+The pilot died one to three times per Crown fight and crossed into attack range 13–21 times. The camera, health bar and music now stay in combat mode through short retreats. Diagnostics still use the actual attack boundary.
+
+The forecast substantially overestimates time in these fights. The pilot knows every gap, alternates two attacks, keeps the damage already dealt after a death and never abandons a ride. The **NoDrops** simulation has similar Power but ignores Nose grab and treats a failure as a lost attempt. Keep these measurements separate from unaided campaign timing. Compare manual runs and builds using later drops before setting a new allowance or adjusting guardian health.
 
 ## Campaign assumptions
 
@@ -58,7 +94,7 @@ Finish percentiles include finishers only. Sector hours are cumulative through e
 
 ## Current forecast
 
-First-flight timing, spending and equipment checks, based on `b2eb981`. .NET SDK 9.0.307, seeds 731–3230, 2,500 runs per strategy. **17,492 of 17,500** campaigns finished.
+First-flight timing, spending and equipment checks from `de30f9d`. .NET SDK 9.0.307, seeds 731–3230, 2,500 runs per strategy. **17,492 of 17,500** campaigns finished.
 
 | Strategy | Finished | Hours p10 / median / p90 | Median failures | Median longest dry spell (clears) | Mean build Power at final guardian |
 |---|---:|---:|---:|---:|---:|

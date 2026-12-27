@@ -27,7 +27,8 @@ try {
     $failed = @()
     # These cases share one isolated save. Keep restart immediately after keep-menu.
     foreach ($case in 'Menu --keep-menu','Menu --verify-menu','Save --campaign','Discovery --campaign','Tutorial --campaign',
-        'FirstFlight --survey-seed=736','FirstFlight --survey-seed=738','Campaign --campaign','Event --campaign',
+        'FirstFlight --survey-seed=736','FirstFlight --survey-seed=738','Keeper --starter','Keeper --all-guardians',
+        'Campaign --campaign','Event --campaign',
         'Replay --campaign','Sector --campaign','Ghost --campaign','Mission','Ui','Trick','Technique','Socket --all-effects','Synergy --campaign','Ship','Mob','CombatArt','Recovery','Respawn','Passage',
         'Riding','Lighting','Motion','Defense','Crossing','Downhill','Route','Route --ride','Environment','Weather') {
         $test,$flag = $case.Split(' ')
@@ -38,6 +39,10 @@ try {
         if ($test -eq 'FirstFlight') {
             $frames = 20000
             $options += '--campaign','--ride-log'
+        }
+        if ($test -eq 'Keeper') {
+            $frames = if ($flag -eq '--all-guardians') { 96000 } else { 16000 }
+            $options += '--campaign','--ride-log','--survey-seed=731'
         }
         $marker = switch ($case) {
             'Recovery' { 'RECOVERY PASSED' }

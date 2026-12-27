@@ -17,7 +17,9 @@ The first extraction has contextual lessons and awards Nose grab. Unlocking Augm
 
 The [campaign story](CAMPAIGN_LOOP.md#story-progression) keeps 126 required clears and adds a skippable prologue, six chapters and a transmission archive. Inventory offers a two-player local ghost race. Compare the campaign log’s active riding clock with total session time when evaluating pacing.
 
-The automated [first flight](GAMEPLAY_REVIEW.md#first-hour-playtest) rides the opening and a paid landing with normal damage. The [sector check](GAMEPLAY_REVIEW.md#verification-and-remaining-playtests) exercises five Rust Belt discoveries, 20 area clears, the guardian signal, travel and all six guardian arenas. An unaided campaign still needs testing. Check whether players notice the **Power gain** sort, how often they can execute the suggested attacks, controller navigation on hardware and sustained audio comfort. [Simulation results](SIMULATION.md#current-forecast) show that mineral spending and equipment choice can both put a build far above guardian Power. Measure live guardian fights before changing health or route length.
+The automated [first flight](GAMEPLAY_REVIEW.md#first-hour-playtest) rides the opening and a paid landing with normal damage. The [Scrap Keeper comparison](SIMULATION.md#scrap-keeper) measures two builds and checks the arena checkpoint. A separate [six-sector playtest](SIMULATION.md#six-guardian-rides) cleared all six guardians in eight campaigns with the same two attacks. Ordinary missions in that test settle by script.
+
+An unaided campaign still needs testing. Check whether players notice the **Power gain** sort, how often they can execute the suggested attacks, controller navigation on hardware and sustained audio comfort. [Simulation results](SIMULATION.md#current-forecast) show that mineral spending and equipment choice can both put a build far above guardian Power. Compare manual guardian fights and builds using later drops before changing health or route length.
 
 ## Archived integration review
 
