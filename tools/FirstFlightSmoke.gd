@@ -4,7 +4,7 @@ const RIDE_LOG := "user://smoke-rides.jsonl"
 
 # Drive the real rider from the first probe to the gate. No respawn edits,
 # teleports, scripted hits, cargo grants or invulnerability.
-func ride_to_gate(opening):
+func ride_to_gate(opening, use_spare_flip := false):
 	var world = current_scene
 	var rider = world.get_node("Player")
 	assert(not rider.GodMode)
@@ -32,21 +32,24 @@ func ride_to_gate(opening):
 			hold("ui_right",practice and not locked and rider.is_on_floor())
 			hold("ui_left",fight and rider.is_on_floor() and rider.velocity.x > 20)
 			hold("ride_jump",rider.is_on_floor() and rider.JumpCharge < 1)
-			hold("trick_flip",not rider.is_on_floor() and rider.velocity.y < -400)
+			var flip = not rider.is_on_floor() and rider.velocity.y < -400
+			hold("trick_flip",flip and not (use_spare_flip and fight))
+			hold("trick_alt_flip",flip and use_spare_flip and fight)
 			hold("trick_grab",not opening and rider.IsFlipping and rider.velocity.y > -240)
 			if rider.IsFlipping: practice = false
 		else:
 			hold("trick_flip",false)
+			hold("trick_alt_flip",false)
 			hold("trick_grab",false)
 			ride(rider,gaps)
 			# Release direction in the air to keep the board level.
 			if not rider.is_on_floor() and not rider.IsGrinding: hold("ui_right",false)
 		await physics_frame
-		if Engine.get_physics_frames()-start > 60*240:
+		if Engine.get_physics_frames()-start > 60*(480 if use_spare_flip else 240):
 			push_error("Ride stalled at %s: %s" % [rider.position,world.ProgressText()])
 			quit(1)
 			return
-	for action in ["ui_left","ui_right","grind","ride_jump","trick_flip","trick_grab"]: hold(action,false)
+	for action in ["ui_left","ui_right","grind","ride_jump","trick_flip","trick_grab","trick_alt_flip"]: hold(action,false)
 	print("Ride: %.2fs, Lockdown: %.2fs, attacking: %.2fs, %d kills, %d scrap carried, %d minerals"%[
 		(Engine.get_physics_frames()-start)/60.0,dome_ticks/60.0,fight_ticks/60.0,world.Defeated,
 		world.ScrapCollected,world.GetTotalCollectedMinerals()])
@@ -58,6 +61,13 @@ func ride_to_gate(opening):
 		file.seek(log_start)
 		var ride_log = JSON.parse_string(file.get_line()).Ride
 		assert(ride_log.Outcome == "extracted" and ride_log.FirstVisit and ride_log.CampaignObjective)
+		var attempts = 0
+		var completed = 0
+		for use in ride_log.Tricks.values():
+			assert(use.Attempts >= use.Completed and use.Seconds > 0 and use.Level >= 1)
+			attempts += int(use.Attempts)
+			completed += int(use.Completed)
+		assert(attempts == ride_log.Attempts and completed == ride_log.Completed)
 		if ride_log.Boss:
 			var fight = ride_log.Boss
 			assert(ride_log.Checkpoint == ride_log.Segment)
@@ -146,10 +156,21 @@ func compare_reward():
 	sort.select(4)
 	sort.item_selected.emit(4)
 	await frames()
-	assert(kit.find_child("SpareItems",true,false).get_child(0).get_meta("power_gain") == gain)
-	assert(kit.find_child("TargetSlot",true,false).selected == 2)
-	assert(kit.find_child("Comparison",true,false).get_node("Totals").is_visible_in_tree())
+	var grid = kit.find_child("SpareItems",true,false)
+	var target = kit.find_child("TargetSlot",true,false)
+	var totals = kit.find_child("Comparison",true,false).get_node("Totals")
+	assert(grid.get_child(0).get_meta("power_gain") == gain)
+	assert(target.selected == 2 and totals.is_visible_in_tree())
+	assert(totals.find_children("*","Label",true,false).any(func(l): return l.text.contains("Burst · 80 px radius")))
 	await capture("first-power-gain")
+	var search = kit.find_child("Search",true,false)
+	search.text = "Ranged"
+	search.text_changed.emit(search.text)
+	assert(grid.get_child_count() == 0)
+	search.text = "Close range"
+	search.text_changed.emit(search.text)
+	grid.get_child(0).grab_focus()
+	assert(target.selected == 2)
 	var state = root.get_node("GameState")
 	var power = state.Power
 	kit.find_child("Equip",true,false).grab_focus()
@@ -157,3 +178,16 @@ func compare_reward():
 	assert(state.Power == power + gain)
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	assert(saved.TrickKeys["2"] == saved.Inventory[0].Id and saved.TrickKeys["3"] == saved.Inventory[1].Id)
+	# Copy Gorilla to key 2. Only replacing Kickflip now would remove the last ranged trick.
+	target.select(1)
+	target.item_selected.emit(1)
+	assert(not totals.find_children("*","Label",true,false).any(func(l): return l.text.contains("No ranged attack")))
+	kit.find_child("Equip",true,false).pressed.emit()
+	await frames()
+	var before = FileAccess.get_file_as_string(SAVE)
+	target.select(0)
+	target.item_selected.emit(0)
+	await frames()
+	assert(totals.find_children("*","Label",true,false).any(func(l): return l.text.contains("No ranged attack")))
+	assert(FileAccess.get_file_as_string(SAVE) == before)
+	await capture("last-ranged-trick")

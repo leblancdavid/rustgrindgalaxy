@@ -17,9 +17,9 @@ The first extraction has contextual lessons and awards Nose grab. Unlocking Augm
 
 The [campaign story](CAMPAIGN_LOOP.md#story-progression) keeps 126 required clears and adds a skippable prologue, six chapters and a transmission archive. Inventory offers a two-player local ghost race. Compare the campaign log’s active riding clock with total session time when evaluating pacing.
 
-The automated [first flight](GAMEPLAY_REVIEW.md#first-hour-playtest) rides the opening and a paid landing with normal damage. The [Scrap Keeper comparison](SIMULATION.md#scrap-keeper) measures two builds and checks the arena checkpoint. A separate [six-sector playtest](SIMULATION.md#six-guardian-rides) cleared all six guardians in eight campaigns with the same two attacks. Ordinary missions in that test settle by script.
+The automated [first flight](GAMEPLAY_REVIEW.md#first-hour-playtest) rides the opening and a paid landing with normal damage. The [Scrap Keeper comparison](SIMULATION.md#scrap-keeper) measures two builds and checks the arena checkpoint. A [six-sector playtest](SIMULATION.md#six-guardian-rides) cleared all six guardians in eight campaigns with the same two attacks. Two more sweeps compared [earned flips](SIMULATION.md#earned-flips) on the same routes. Filtering by range changed 20 choices and shortened 19 of those fights. Ordinary missions in these tests settle by script.
 
-An unaided campaign still needs testing. Check whether players notice the **Power gain** sort, how often they can execute the suggested attacks, controller navigation on hardware and sustained audio comfort. [Simulation results](SIMULATION.md#current-forecast) show that mineral spending and equipment choice can both put a build far above guardian Power. Compare manual guardian fights and builds using later drops before changing health or route length.
+An unaided campaign still needs testing. Check whether players notice **Power gain**, the range filters and the warning when replacing their last ranged flip or grab. Test controller navigation on hardware and sustained audio comfort. [Simulation results](SIMULATION.md#current-forecast) show that mineral spending and equipment choice can both put a build far above guardian Power. Compare manual guardian fights, held grabs and close-range combos before changing health or route length.
 
 ## Archived integration review
 

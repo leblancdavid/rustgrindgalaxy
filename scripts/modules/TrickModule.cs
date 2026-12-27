@@ -10,6 +10,16 @@ public sealed partial class TrickModule
     public int Tune { get; set; }
     public Dictionary<TrickTrigger, SubmoduleItem> Slots { get; set; } = new();
 
+    internal bool HasAttack(bool ranged)
+    {
+        foreach (var (slot,part) in Slots)
+        {
+            var target = part.Active.Target(slot == TrickTrigger.During);
+            if (target != AttackTarget.None && (target == AttackTarget.Ranged) == ranged) return true;
+        }
+        return false;
+    }
+
     public sealed record Form(string Name, float Seconds, float Difficulty,
         int X = 0, int Y = 0, int Z = 0, float Tilt = 0)
     {

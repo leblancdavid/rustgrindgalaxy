@@ -107,6 +107,14 @@ static class PowerBench
         var spare = (TrickModule.CampaignKit().First() with { Id = "spare" }).Build();
         Check(Campaign.BestSwap(data,shared,spare).Key == 2 && shared.TrickFor(2) == grab,
             "replace a shared binding before losing the strongest attack");
+        var close = Campaign.FirstGrab(new Random(732)).Build();
+        close.Trick.Slots[TrickTrigger.OnStart] = extra with { ActiveId = "blast_furnace" };
+        var full = Kit(true).WithModule(close,2).WithModule(close,3).WithModule(close,4);
+        spare.Trick.Slots[TrickTrigger.OnComplete] = extra with { ActiveId = "frost_nova" };
+        Check(Campaign.Rating(data,full.WithModule(spare,1)) == Campaign.Rating(data,full.WithModule(spare,2)) &&
+            Campaign.BestSwap(data,full,spare).Key == 2, "tie keeps the last ranged flip even with an Ultimate");
+        spare.Trick.Slots[TrickTrigger.OnComplete] = extra;
+        Check(Campaign.BestSwap(data,full,spare).Key == 1, "ranged replacement preserves the normal key order");
         var rail = Kit();
         rail.Grind.Trick.Slots[TrickTrigger.OnComplete] = extra;
         int pairedPower = Campaign.Rating(data, paired);

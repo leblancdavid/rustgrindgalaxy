@@ -1,6 +1,7 @@
 enum Strategy { Balanced, ReactorFirst, ArmorFirst, NoDrops, SpendFirst, RefineAll, CompareGear }
 
-record SectorResult(int Sector, double Hours, int EntryPower, int BossPower, int Failures, int Finds, int Revisits);
+record SectorResult(int Sector, double Hours, int EntryPower, int BossPower, int Failures, int Finds, int Revisits,
+    bool RangedAirTrick);
 record Run(int Seed, Strategy Strategy)
 {
     public List<SectorResult> Sectors { get; } = new();
@@ -109,7 +110,7 @@ static class CampaignSim
                 result.Finds += budget;
                 if (goal == MissionGoal.Boss)
                     result.Sectors.Add(new(d.Sector, result.Seconds / 3600, entry, power,
-                        result.Failures - failures, result.Finds - finds, result.Revisits - revisits));
+                        result.Failures - failures, result.Finds - finds, result.Revisits - revisits, kit.HasRangedAirTrick));
                 if (strategy != Strategy.NoDrops)
                 {
                     bool compare = strategy == Strategy.CompareGear;

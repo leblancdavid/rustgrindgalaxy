@@ -196,12 +196,13 @@ public partial class PlayerController
             Attack(SubmoduleCatalog.Active("flamethrower"), Timed("flame"), true);
         }
         if (Timed("discharge") > 0)
-            foreach (var enemy in Nearby(32))
+            foreach (var enemy in Nearby(SubmoduleCatalog.DischargeRange))
             {
                 float p = Consume("discharge");
                 ShowAttack("static_discharge", RiderCenter, AimPoint(enemy), 55);
                 foreach (var target in Nearby(55, enemy.GlobalPosition))
-                    HitMob(target, 2 * p, MineralType.Solar, incoming: AimPoint(enemy).DirectionTo(AimPoint(target)));
+                    HitMob(target, 2 * p, MineralType.Solar, incoming: AimPoint(enemy).DirectionTo(AimPoint(target)),
+                        ability: "static_discharge");
                 break;
             }
         if (_clock >= _scanTick)

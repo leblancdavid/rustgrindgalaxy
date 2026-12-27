@@ -336,10 +336,25 @@ public partial class TrickFixtures : Node
         foreach (var active in SubmoduleCatalog.Actives)
         {
             foreach (var trigger in Enum.GetValues<TrickTrigger>())
+            {
                 Check(!string.IsNullOrWhiteSpace(active.Describe(trigger)), active.Id);
+                string range = EquipmentArt.AttackRange(active,trigger,ModuleType.Flip,new RiderStats());
+                Check((range.Length > 0) == (active.Role == SubmoduleRole.Offense), $"Attack reach: {active.Id}");
+            }
             if (active.Mode == DuringMode.Pulse) Check(active.IntervalSeconds > 0, active.Id);
             if (active.Mode == DuringMode.Distance) Check(active.DistancePixels > 0, active.Id);
         }
+        string Reach(string id,TrickTrigger slot,ModuleType type = ModuleType.Flip) =>
+            EquipmentArt.AttackRange(SubmoduleCatalog.Active(id),slot,type,new RiderStats());
+        Check(Reach("gravity_well",TrickTrigger.OnComplete).StartsWith("Ranged") &&
+            Reach("gravity_well",TrickTrigger.During).Contains("45 px ahead"), "Well placement");
+        Check(Reach("halo_blades",TrickTrigger.OnStart).Contains("345 px") &&
+            Reach("halo_blades",TrickTrigger.During,ModuleType.Ultimate).Contains("82.8 px"), "Blade reach");
+        Check(Reach("void_rupture",TrickTrigger.OnComplete).Contains("80 px") &&
+            Reach("void_rupture",TrickTrigger.During).Contains("30 px"), "Rupture reach");
+        Check(Reach("velocity_cannon",TrickTrigger.During,ModuleType.Grab).StartsWith("Hold") &&
+            Reach("velocity_cannon",TrickTrigger.During).Contains("Every 100 px") &&
+            !Reach("velocity_cannon",TrickTrigger.OnStart).Contains("Every"), "Cannon charge");
         foreach (var passive in SubmoduleCatalog.Passives)
         {
             Check(passive.Step > 0 && passive.Maximum >= passive.Minimum &&

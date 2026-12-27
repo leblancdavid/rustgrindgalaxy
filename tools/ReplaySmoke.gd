@@ -46,12 +46,53 @@ func run():
 	assert(ride.Seed == SEED and ride.Outcome == "extracted")
 	assert(ride.Jumps == 1 and ride.Completed == 1 and ride.Attempts == 1 and ride.MenuSeconds > 0)
 	assert(ride.CleanLandings == 1 and ride.PerfectLandings == 1 and ride.Damage.ice_lance > 0)
+	var flip = ride.Tricks["1"]
+	assert(flip.Name == "Kickflip" and flip.Level == 1 and flip.Seconds == 0.5)
+	assert(flip.Sockets.OnComplete == "ice_lance" and flip.Completed == 1 and flip.Attempts == 1)
 	assert(state.PrepareReplay(true, "", true))
 	reload_current_scene()
 	await scene_changed
 	assert(layout() == original)
 	await frames(12)
+	# Test delayed hits on separate targets. Neither should touch the board.
+	var fixture = load("res://tools/TrickFixtures.cs").new()
+	rider = current_scene.get_node("Player")
+	fixture.EquipGuard(rider,"gravity_well","backdraft",false)
+	fixture.free()
+	rider.GravityScale = .001
+	rider.position = Vector2(100,-220)
+	rider.velocity = Vector2.ZERO
+	await frames(3)
+	target = dummy(rider,Vector2(95,0),500)
+	Input.action_press("trick_grab")
+	await frames(64)
+	var close = dummy(rider,Vector2(-60,0),500)
+	rider.ReceiveHit(1,close,true,false,false)
+	await frames(3)
+	assert(rider.IsGrabbing and close.CurrentHealth < 500)
+	Input.action_release("trick_grab")
+	await frames(15)
+	var well_damage = 500-target.CurrentHealth
+	var guard_damage = 500-close.CurrentHealth
+	# Keys 1 and 3 share Kickflip. Only the second binding is interrupted.
+	Input.action_press("trick_flip")
+	await frames(3)
+	Input.action_release("trick_flip")
+	await frames(32)
+	Input.action_press("trick_alt_flip")
+	await frames(3)
+	Input.action_release("trick_alt_flip")
+	assert(rider.ActiveTrickKey == 3)
+	rider.ReceiveHit(1,close,true,false,false)
+	assert(not rider.IsFlipping)
 	current_scene.TryCompleteMission()
+	lines = FileAccess.get_file_as_string("user://smoke-rides.jsonl").strip_edges().split("\n")
+	ride = JSON.parse_string(lines[-1]).Ride
+	assert(well_damage > 0 and ride.Damage.gravity_well == well_damage and ride.Damage.backdraft == guard_damage)
+	assert(not ride.Damage.has("periodic") and not ride.Damage.has("blast_furnace"))
+	assert(ride.Attempts == 3 and ride.Completed == 2 and ride.Tricks["2"].Completed == 1)
+	assert(ride.Tricks["1"].Name == ride.Tricks["3"].Name and ride.Tricks["1"].Completed == 1)
+	assert(ride.Tricks["3"].Attempts == 1 and ride.Tricks["3"].Completed == 0)
 	assert(state.PrepareReplay(true, "42", true))
 	reload_current_scene()
 	await scene_changed

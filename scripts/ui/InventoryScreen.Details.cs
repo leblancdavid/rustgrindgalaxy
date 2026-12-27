@@ -13,6 +13,7 @@ public partial class InventoryScreen
     private readonly Control _sockets = new() { Name = "TrickSockets" };
     private ModuleInstance _detailHost;
     private PlayerLoadout _detailLoadout;
+    private RiderStats _detailStats;
     private TrickTrigger? _selectedSocket;
     private TrickTrigger _shownSocket;
     private Control DetailsFocus => _detailHost == null ? _info : _sockets.GetChild<Button>((int)_shownSocket);
@@ -119,14 +120,15 @@ public partial class InventoryScreen
         _bound.TooltipText = _bound.Text;
     }
 
-    private void ShowTrick(ModuleInstance item,float speed,PlayerLoadout projected)
+    private void ShowTrick(ModuleInstance item,RiderStats stats,PlayerLoadout projected)
     {
         _detailHost = item;
         _detailLoadout = projected;
+        _detailStats = stats;
         var trick = item.Trick;
         var type = item.ModuleType;
         string time = type == ModuleType.Grind ? "Min. time" : "Duration";
-        _timing.Text = $"{type}    Output {trick.Rating(type):0.#}    {time} {trick.Duration(type,speed):0.00}s" +
+        _timing.Text = $"{type}    Output {trick.Rating(type):0.#}    {time} {trick.Duration(type,stats["trick_speed"]):0.00}s" +
             (type == ModuleType.Grab ? " + hold" : "");
         BoundLabel(item);
         foreach (var slot in Enum.GetValues<TrickTrigger>())
@@ -156,6 +158,8 @@ public partial class InventoryScreen
             text = Section(part.Active.Name,Mineral(part.Mineral)) + $"   ·   {part.Mineral}   /   {part.Active.Role}\n" +
                 Paint(Grade(part.Quality),Gold) + $"   ·   {part.UpgradeLabel}";
             if (part.Rank > 0) text += $"   ·   Output {trick.Rating(type)*part.Strength:0.#}";
+            string range = AttackRange(part.Active,slot,type,_detailStats);
+            if (range != "") text += "\n" + Paint(range,GameUi.Cyan);
             text += "\n" + part.Active.Describe(slot);
             var matches = PotentialSources(_detailLoadout,_detailHost).Where(s => s.Targets(type,slot,part)).Select(s => s.Name).Distinct();
             string sources = string.Join(", ",matches);

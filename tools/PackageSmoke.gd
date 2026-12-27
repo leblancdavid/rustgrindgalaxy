@@ -28,10 +28,37 @@ func open_bridge():
 	if not menu.is_visible_in_tree() or menu.has_node("Actions/Goal"): return null
 	return menu
 
+func equip_grab(menu):
+	var tree = get_tree()
+	menu.get_node("Navigation/Gear").pressed.emit()
+	await tree.physics_frame
+	var kit = tree.current_scene.get_node("Loadout")
+	var filter = kit.find_child("ItemFilter",true,false)
+	var grid = kit.find_child("SpareItems",true,false)
+	filter.select(10)
+	filter.item_selected.emit(10)
+	if filter.text != "Ranged" or grid.get_child_count() == 0: return false
+	# A second drop can also be ranged and appear first under Newest.
+	var saved = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	var matches = grid.get_children().filter(func(b): return b.get_meta("id","") == saved.Inventory[0].Id)
+	if matches.size() != 1 or matches[0].accessibility_name != "Nose grab": return false
+	matches[0].grab_focus()
+	var details = kit.find_child("ItemDetails",true,false)
+	if not details.is_visible_in_tree() or not details.get_parsed_text().contains("Ranged · 345 px"): return false
+	kit.find_child("Equip",true,false).pressed.emit()
+	await tree.physics_frame
+	saved = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	if saved.TrickKeys.get("2") != saved.Inventory[0].Id: return false
+	print("Ranged Nose grab equipped")
+	kit.find_child("Back",true,false).pressed.emit()
+	await tree.physics_frame
+	return menu.is_visible_in_tree()
+
 func paid_landing(state, scrap):
 	var tree = get_tree()
 	var menu = await open_bridge()
 	if not menu or menu.get_node("Areas/Area3").text != "Extraction": return false
+	if not await equip_grab(menu): return false
 	menu.get_node("Navigation/Discovery").pressed.emit()
 	var basic = menu.get_node("ProbeButtons/BasicButton")
 	if basic.disabled or not basic.tooltip_text.begins_with("3 scrap"): return false
@@ -69,8 +96,9 @@ func paid_landing(state, scrap):
 	if not notice.begins_with("Landing") or not notice.contains(goal): return false
 	saved = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	var area = saved.Discoveries[1].Areas[3]
-	return saved.ProbeLaunchCount == 2 and saved.Scrap == scrap-3 and saved.Objective == 1 \
-		and saved.FailedMissionCount == 1 and area.Visits == 2 and area.Clears == 0
+	return saved.TrickKeys.get("2") == saved.Inventory[0].Id and saved.ProbeLaunchCount == 2 \
+		and saved.Scrap == scrap-3 and saved.Objective == 1 and saved.FailedMissionCount == 1 \
+		and area.Visits == 2 and area.Clears == 0
 
 func run():
 	var tree = get_tree()

@@ -29,7 +29,7 @@ Alternatively, open `project.godot` in the .NET editor and press **F5**. The pro
 
 Choose one of the four **Unknown** areas and [land to discover its mission](docs/art/MissionDiscovery.jpg). Your first landing teaches Extraction. Other landings can uncover a chase, a trick challenge, a vault or another [objective](docs/GAMEPLAY_REVIEW.md#mission-discovery). The Bridge remembers each one, even after a failed ride. Revisits are free. Further probes cost **3 / 6 / 9 scrap** for Basic, Survey and Deep. Clear 20 different areas in a sector to locate its guardian signal.
 
-Short on scrap? **Bridge → Discovery** points you to a free landing, even in an earlier sector. After extraction, sort your inventory by [Power gain](docs/art/PowerGain.jpg) to see which spares would raise your rating. You choose which trick to equip.
+Short on scrap? **Bridge → Discovery** points you to a free landing, even in an earlier sector. After extraction, sort your inventory by [Power gain](docs/art/PowerGain.jpg) to compare spares. Try the **Ranged** filter for flying enemies. Check when the attack fires and how far it reaches before choosing a trick.
 
 Play as Ren, a rail courier whose seal let raiders board the mining fleet. Follow a signal from Ren’s missing sister Iva through six sectors. **Bridge → Log** keeps the transmissions you’ve uncovered.
 

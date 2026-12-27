@@ -50,7 +50,7 @@ Older campaigns keep destinations, site totals, gear and campaign milestones. Th
 
 Mission Power sets a seeded gear budget. Story clears 7 and 14 in each sector guarantee at least two finds. The first eligible defeat rolls cargo; subsequent defeats have an 8% chance while budget remains. Extraction fills any remaining rolls. Each roll can also add a tuner (12%). Hosts, loose parts and tuners enter storage on a successful extraction. The test fixture's immediate drops use different rules.
 
-A mint **+Power** on a reward card shows the gain from equipping that module in its best slot. Each comparison starts with the current kit. Gains on different cards can compete for the same slot. Use the [Power gain sort](GAMEPLAY_REVIEW.md#trick-combat-and-loot) in ship inventory to compare again after a swap.
+A mint **+Power** on a reward card shows the gain from equipping that module in its best slot. Each comparison starts with the current kit. Gains on different cards can compete for the same slot. Use the [Power gain sort and range filters](GAMEPLAY_REVIEW.md#trick-combat-and-loot) in ship inventory to compare again after a swap. An equal-Power choice favors a free key, then keeping at least one ranged flip or grab for airborne targets.
 
 ### Materials and spending
 

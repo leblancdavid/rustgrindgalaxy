@@ -8,6 +8,14 @@ using File = System.IO.File;
 // Created only for an opted-in debug ride. Keep engine objects out of the log.
 internal sealed class RideDiagnostics
 {
+    internal sealed class TrickUse
+    {
+        public string Name = "";
+        public int Level, Attempts, Completed;
+        public float Seconds;
+        public Dictionary<TrickTrigger,string> Sockets = new();
+    }
+
     internal sealed class BossFight
     {
         public int MaxHealth, Entries, Deaths;
@@ -29,6 +37,7 @@ internal sealed class RideDiagnostics
         public double Seconds, MenuSeconds, GrindSeconds, GrindDistance, Distance;
         public float PeakSpeed, LastLandingError;
         public double MeanSpeed => Distance / Math.Max(.001, Seconds);
+        public Dictionary<int,TrickUse> Tricks = new();
         public Dictionary<string,int> Damage = new();
         public Dictionary<string,float> Received = new();
     }
@@ -46,7 +55,6 @@ internal sealed class RideDiagnostics
     private int _sampleFrames;
     private readonly ulong _started = Time.GetTicksMsec();
     private readonly ulong _initialFrame = Engine.GetProcessFrames();
-    internal string? Attack;
 
     internal static RideDiagnostics? Start(World world, GameState state, MissionRunData run)
     {
@@ -126,9 +134,34 @@ internal sealed class RideDiagnostics
         else Stats.FailedLandings++;
     }
 
-    internal void Hit(EnemyBase enemy, int dealt, bool periodic)
+    // Count the physical key used, even when two bindings share an item.
+    // A grab's duration excludes the variable hold between reach and release.
+    internal void StartTrick(int key)
     {
-        string ability = Attack ?? (periodic ? "periodic" : "other");
+        if (!Stats.Tricks.TryGetValue(key,out var use))
+        {
+            var rider = _world.Player;
+            var item = rider.Loadout?.TrickFor(key);
+            Stats.Tricks[key] = use = new() { Name = item?.DisplayName ?? "" };
+            if (item?.Trick is { } trick)
+            {
+                use.Level = trick.Level;
+                use.Seconds = trick.Duration(item.ModuleType,rider.Stats["trick_speed"]);
+                foreach (var (slot,part) in trick.Slots) use.Sockets[slot] = part.ActiveId;
+            }
+        }
+        use.Attempts++;
+        Stats.Attempts++;
+    }
+
+    internal void CompleteTrick(int key)
+    {
+        Stats.Tricks[key].Completed++;
+        Stats.Completed++;
+    }
+
+    internal void Hit(EnemyBase enemy, int dealt, string ability)
+    {
         Stats.Damage[ability] = Stats.Damage.GetValueOrDefault(ability) + dealt;
         if (Stats.Boss is { } fight && enemy == _world.ActiveLevel.Boss)
             fight.Damage[ability] = fight.Damage.GetValueOrDefault(ability) + dealt;

@@ -71,7 +71,7 @@ public partial class PlayerController
         Callable.From(() =>
         {
             if (!IsInstanceValid(enemy) || enemy.CurrentHealth <= 0 || enemy.IsQueuedForDeletion()) return;
-            if (!HitMob(enemy, amount, mineral, elementalBonus: elemental / amount)) return;
+            if (!HitMob(enemy, amount, mineral, elementalBonus: elemental / amount, ability: "strike")) return;
             ShowAttack("strike", RiderCenter, AimPoint(enemy), life: .21f, tint: mineral.HasValue
                 ? EquipmentArt.Mineral(mineral.Value) : Colors.LightCyan);
             if (flip) FlipHit(enemy);
@@ -80,7 +80,7 @@ public partial class PlayerController
     }
 
     internal bool HitMob(EnemyBase enemy, float amount, MineralType? mineral = null, bool periodic = false,
-        float? elementalBonus = null, Vector2? incoming = null)
+        float? elementalBonus = null, Vector2? incoming = null, string? ability = null)
     {
         var before = enemy.CurrentHealth;
         if (before <= 0 || enemy.IsQueuedForDeletion()) return false;
@@ -97,7 +97,7 @@ public partial class PlayerController
         if (enemy.CurrentHealth >= before) return false;
         ChargeUltimate(0.05f * (before - enemy.CurrentHealth) / _attackScale);
         int dealt = before - enemy.CurrentHealth;
-        Diagnostics?.Hit(enemy,dealt,periodic);
+        Diagnostics?.Hit(enemy,dealt,ability ?? (periodic ? "periodic" : "other"));
         DamageDealt?.Invoke(enemy, point, dealt, enemy.CurrentHealth, enemy.MaxHealth, mineral, critical, periodic, direction);
         float leech = Mathf.Min(_leechBudget, dealt * Buff("leech"));
         _leechBudget -= leech;

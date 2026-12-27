@@ -85,8 +85,8 @@ def discovery_gallery():
 
 
 def power_gallery():
-    """FirstFlightSmoke --survey-seed=736: compare a reward in an empty slot."""
-    panel_gallery(("first-paid-clear", "first-power-gain"), "PowerGain.jpg")
+    """FirstFlightSmoke seed 736 and KeeperSmoke seed 731 with --ranged-flips."""
+    panel_gallery(("first-paid-clear", "first-power-gain", "guardian-flip-1", "last-ranged-trick"), "PowerGain.jpg")
 
 
 def arena_gallery():

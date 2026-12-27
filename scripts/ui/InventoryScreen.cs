@@ -39,7 +39,7 @@ public partial class InventoryScreen : ColorRect
     private bool _statsFirst;
     private string GearHint => _library ? "Try a trick with empty sockets. These bindings last for this practice ride." :
         _practice ? "Practice only. Changing gear resets the damage meter." :
-        PowerSort ? "Numbers show the best Power change for each module. You can choose a different key." :
+        PowerSort ? "Best Power gain per module. Filter by range or change keys." :
         _mission ? "Change gear aboard ship." : "Drag a module onto Ren or choose a slot to compare.";
 
     private void SetHint(string text, int slot = -1, string afterKey = "")
@@ -93,7 +93,8 @@ public partial class InventoryScreen : ColorRect
         Frame("InspectorPanel",613,331);
         Place(_filter,28,71,120,30);
         Place(_search,153,71,128,30);
-        foreach (var name in new[] { "All items", "Modules", "Flips", "Grabs", "Grinds", "Jumps", "Ultimates", "Loose parts", "Favorites", "Locked" })
+        foreach (var name in new[] { "All items", "Modules", "Flips", "Grabs", "Grinds", "Jumps", "Ultimates", "Loose parts",
+            "Favorites", "Locked", "Ranged", "Close range" })
             _filter.AddItem(name);
         var sky = GameUi.Nebula;
         mount.Draw += () =>
@@ -122,7 +123,8 @@ public partial class InventoryScreen : ColorRect
                     state.EndPractice();
             };
         }
-        _filter.TooltipText = "Filter inventory";
+        _filter.TooltipText = "Range filters match installed attacks. A trick can have both kinds.";
+        _search.TooltipText = "Search by name, mineral, quality, synergy, ranged or close range.";
         _filter.ItemSelected += _ =>
         {
             ApplyFilter();
@@ -548,6 +550,7 @@ public partial class InventoryScreen : ColorRect
     private readonly record struct Spare(ModuleInstance Item, SubmoduleItem Part)
     {
         public string Id => Item?.InstanceId ?? Part.InstanceId;
+        public bool HasAttack(bool ranged) => Item?.Trick?.HasAttack(ranged) == true;
     }
     private readonly List<Spare> _spares = new();
     private Spare[] _matches = Array.Empty<Spare>();
@@ -575,10 +578,14 @@ public partial class InventoryScreen : ColorRect
                 1 => b.Item != null,
                 8 => _state.Data.Favorites.Contains(b.Id),
                 9 => _state.Data.Locked.Contains(b.Id),
+                10 => b.HasAttack(true),
+                11 => b.HasAttack(false),
                 _ => Category(b.Item) == filter
             };
             if (show && query.Length > 0)
             {
+                if (query.Equals("ranged",StringComparison.OrdinalIgnoreCase)) return b.HasAttack(true);
+                if (query.Equals("close range",StringComparison.OrdinalIgnoreCase)) return b.HasAttack(false);
                 string text = b.Item == null ? $"{b.Part.Active.Name} {b.Part.Mineral} {b.Part.Quality} {b.Part.UpgradeLabel}" :
                     $"{EquipmentArt.Name(b.Item)} {b.Item.Rarity} {b.Item.ModuleType} " +
                     (b.Item.Synergy == null ? "" : $"Synergy {b.Item.Synergy.Describe(b.Item.Trick)} ") +
@@ -830,7 +837,7 @@ public partial class InventoryScreen : ColorRect
         var projected = replace ? _loadout.WithModule(item,target-1) : _loadout;
         afterStats.Resolve(projected);
         _grade.Text = IsSample(item) ? "Practice" : Grade(item.Rarity) + (item.Trick == null ? "" : $"   ·   Lv {item.Trick.Level}");
-        if (item.Trick != null) ShowTrick(item,afterStats["trick_speed"],projected);
+        if (item.Trick != null) ShowTrick(item,afterStats,projected);
         else
         {
             _info.Text = Paint(Grade(item.Rarity),Gold) + $"   ·   {item.ModuleType}   ·   " +

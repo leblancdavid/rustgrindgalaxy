@@ -11,6 +11,7 @@ public sealed class RiderStats
     public float Raw(string id) => (float)(_totals.GetValueOrDefault(id) / 100);
     public float this[string id] => Math.Clamp(Raw(id), -Limit(id), Limit(id));
     public float TargetRange => SubmoduleCatalog.TargetRange * (1 + this["target_range"]);
+    internal float BurstRadius(float reach) => SubmoduleCatalog.NearbyRange * reach * (1 + this["explosion_radius"]);
     public float ComboSeconds => 2 * (1 + this["combo_duration"]);
     public float BufferSeconds => .2f * (1 + this["trick_buffer"]);
     public float DamageBonus(MineralType? mineral) => this["all_damage"] + ElementBonus(mineral);

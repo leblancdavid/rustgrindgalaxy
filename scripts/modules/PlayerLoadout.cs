@@ -16,6 +16,7 @@ public sealed class PlayerLoadout
 
     private readonly ModuleInstance[] _tricks;
     public ModuleInstance TrickFor(int key) => _tricks[key - 1];
+    public bool HasRangedAirTrick => System.Array.Exists(_tricks,item => item?.Trick?.HasAttack(ranged:true) == true);
     public void BindTrick(int key, ModuleInstance item)
     {
         if (item.ModuleType is not (ModuleType.Grab or ModuleType.Flip))

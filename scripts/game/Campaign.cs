@@ -63,18 +63,20 @@ public static class Campaign
     public static string Progress(GameData d) => d.Objective == Objectives ? "Sector clear" :
         d.Objective == AreaClears ? "Signal located" : $"{d.Objective}/{AreaClears} areas";
 
-    // A spare is compared independently against the equipped loadout. An
-    // empty key wins a tie so adding a new trick preserves existing bindings.
+    // On equal Power, prefer an empty key, then keep a ranged flip or grab
+    // available. Grinding and a charged Ultimate aren't always an option.
     public static (int Key, int Power) BestSwap(GameData data, PlayerLoadout kit, ModuleInstance item)
     {
         if (item.ModuleType is not (ModuleType.Flip or ModuleType.Grab))
             return (0,Rating(data,kit.WithModule(item)));
-        int key = 1, best = -1;
+        int key = 1, best = -1, priority = -1;
         for (int i=1;i<=4;i++)
         {
-            int power = Rating(data,kit.WithModule(item,i));
-            if (power > best || power == best && kit.TrickFor(i) == null && kit.TrickFor(key) != null)
-                (key,best) = (i,power);
+            var preview = kit.WithModule(item,i);
+            int power = Rating(data,preview);
+            int tie = kit.TrickFor(i) == null ? 2 : preview.HasRangedAirTrick ? 1 : 0;
+            if (power > best || power == best && tie > priority)
+                (key,best,priority) = (i,power,tie);
         }
         return (key,best);
     }

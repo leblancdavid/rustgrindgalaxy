@@ -68,7 +68,34 @@ All **48 guardian rides** extracted. Times are medians in seconds across eight r
 
 The pilot died one to three times per Crown fight and crossed into attack range 13–21 times. The camera, health bar and music now stay in combat mode through short retreats. Diagnostics still use the actual attack boundary.
 
-The forecast substantially overestimates time in these fights. The pilot knows every gap, alternates two attacks, keeps the damage already dealt after a death and never abandons a ride. The **NoDrops** simulation has similar Power but ignores Nose grab and treats a failure as a lost attempt. Keep these measurements separate from unaided campaign timing. Compare manual runs and builds using later drops before setting a new allowance or adjusting guardian health.
+The forecast substantially overestimates time in these fights. The pilot knows every gap, alternates two attacks, keeps the damage already dealt after a death and never abandons a ride. The **NoDrops** simulation has similar Power but ignores Nose grab and treats a failure as a lost attempt. Keep these measurements separate from unaided campaign timing.
+
+## Earned flips
+
+Two more [KeeperSmoke sweeps](GAMEPLAY_REVIEW.md#first-guardian-comparison) used the same survey seeds, 731–738. All 96 additional rides extracted. Run seed, destination seed, mission Power and guardian HP matched the original 48 rides. The pilot opened inventory at each signal and sorted earned flips by **Power gain**. In the second sweep it searched for `ranged` first. Every selection raised Power and fit on key 3. The pilot used that flip in the arena, still followed with Nose grab, and restored the starter bindings before the next sector. It left the Ultimate unused.
+
+Fight times are medians in seconds across eight rides per guardian, including time away. Deaths are totals during those fights. The last column gives the number of routes where filtering changed the selected flip.
+
+| Guardian | Kickflip | Highest Power gain | Highest ranged gain | Deaths: Kickflip / all / ranged | Changed picks |
+|---|---:|---:|---:|---:|---:|
+| Scrap Keeper | 15.2 | 13.6 | 12.3 | 0 / 0 / 0 | 4 |
+| Glass Fang | 23.3 | 23.5 | 11.5 | 3 / 3 / 1 | 4 |
+| Spore Engine | 21.4 | 10.6 | 9.7 | 2 / 2 / 0 | 3 |
+| Sun Eater | 33.5 | 31.5 | 11.7 | 8 / 7 / 4 | 4 |
+| The Hollow | 45.8 | 41.5 | 15.2 | 13 / 13 / 6 | 4 |
+| Crown of Rust | 75.0 | 26.5 | 26.5 | 16 / 7 / 6 | 1 |
+
+Across all 48 routes, median fight times were 28.12 seconds with Kickflip, 21.24 with the highest Power gain and 13.47 with the highest ranged gain. Median full rides took 118.88, 116.77 and 102.52 seconds respectively. The first two sweeps preceded the expanded damage logging, so some delayed hits and board strikes appear under `periodic` or `other` in those logs.
+
+The unfiltered choice beat Kickflip in 30 of 48 fights. When that flip had a ranged socket it won 27 of 28 comparisons. Close-range choices won 3 of 20. Completion rates were similar: 195 of 231 ranged flips and 427 of 504 close-range flips completed.
+
+Filtering changed **20 choices**. Those 20 fights took a median 44.3 seconds unfiltered and 14.0 seconds filtered. The filtered choice was faster on 19 of those routes, with 8 combat deaths instead of 23. Median rider Power fell from 315 to 311. Across all 48 routes the filtered pilot beat Kickflip in 47 fights and completed 337 of 387 arena flips. Total time recovering from combat deaths was 57.9 seconds with Kickflip, 44.5 unfiltered and 23.7 filtered.
+
+**Glass Fang, seed 731:** both choices gave Power 229. Corkscrew finished 18 of 27 attempts. Shatter needs a chilled enemy nearby to deal damage and registered no damage in the 60.1-second fight. The ranged choice, 360 shove-it, finished 8 of 9 attempts. Cinder Mortar dealt 258 of the 540 HP in 16.7 seconds. Nose grab's Chain Lightning and board strikes accounted for the rest.
+
+**Scrap Keeper accounted for both exceptions.** On seed 731, the close-range Gravity Well on Corkscrew's During trigger beat the ranged Varial kickflip, 12.6 seconds to 14.3. On seed 733 both lists picked 360 inward heel with Gravity Well on Complete. The pilot completed six of eight attempts and the wells dealt 231 of 390 HP. That fight took 14.7 seconds against Kickflip's 13.9.
+
+This pilot starts a charged jump within 265 horizontal pixels of the boss. It does not aim to make contact or set up chill, and other passives and trick times change with each swap. The comparison supports showing reach and preserving a ranged option on tied swaps. Try other attack patterns, grab holds and unaided runs before adjusting Power weights, the combat allowance or guardian HP.
 
 ## Campaign assumptions
 
@@ -90,11 +117,11 @@ The forecast credits base mission scrap only. It omits carried scrap, event bonu
 
 The simulator estimates speed (245–295 px/s with per-attempt variation), baseline skill (68–92%), combat seconds by goal and ship time (1–4 minutes after a clear, 45 seconds after a failure, 15 seconds per probe). The opening adds seven seconds for lessons, jumps and Lockdown, calibrated to the observed median. Each doubling of build Power relative to mission Power adds 25 percentage points to clear chance; bosses subtract 15 points. Relative Power also scales combat time after the opener. A timeout counts as a failure. Failed attempts award nothing. Twelve failed attempts on one area, an unaffordable Basic probe after a funding ride or an unaffordable engine ends the simulated run. A live player can keep revisiting for scrap.
 
-Finish percentiles include finishers only. Sector hours are cumulative through each guardian; sector means cover players who cleared that sector. The CSV retains stalled runs with blank fields for uncleared sectors. First-hour clears count campaign progress at extraction. Power gains count all successful rides including funding revisits. A clear can raise Power both from gear and a purchase, and counts once in the combined total. A dry spell counts consecutive clears without either increase. The gear gap ignores purchases. These counts exclude the free Ultimate at travel.
+Finish percentiles include finishers only. Sector hours are cumulative through each guardian; sector means cover players who cleared that sector. The CSV retains stalled runs with blank fields for uncleared sectors. `s1_ranged_air_trick` through `s6_ranged_air_trick` record whether a flip or grab had a ranged socket going into the guardian, before counting its drops. The model reports this flag without changing clear chance. First-hour clears count campaign progress at extraction. Power gains count all successful rides including funding revisits. A clear can raise Power both from gear and a purchase, and counts once in the combined total. A dry spell counts consecutive clears without either increase. The gear gap ignores purchases. These counts exclude the free Ultimate at travel.
 
 ## Current forecast
 
-First-flight timing, spending and equipment checks from `de30f9d`. .NET SDK 9.0.307, seeds 731–3230, 2,500 runs per strategy. **17,492 of 17,500** campaigns finished.
+First-flight timing, spending and equipment checks with the ranged tie preference. .NET SDK 9.0.307, seeds 731–3230, 2,500 runs per strategy. **17,492 of 17,500** campaigns finished.
 
 | Strategy | Finished | Hours p10 / median / p90 | Median failures | Median longest dry spell (clears) | Mean build Power at final guardian |
 |---|---:|---:|---:|---:|---:|
@@ -110,7 +137,9 @@ Probe spending was **156 / 174 / 189 scrap** at p10 / median / p90 for finishers
 
 **First hour:** Balanced reached the first clear in a median 1.3 minutes including the first probe, paid for the next probe at 18.6 minutes and cleared 13 areas in the first hour. SpendFirst took 22.2 minutes to buy its next probe and cleared 12 areas in that hour. Balanced reached the first guardian clear in a median **1.7 hours**, averaging 1.31 finds per clear in Rust Belt and 2.09 in Last Orbit.
 
-**Gear:** Balanced gained Power from gear on a median 10 clears, from purchases on 23 and from either on 31. Comparing every new module raised those counts to 29, 23 and 45. The median longest gap between gear gains fell from 30 to 14 clears. Mean Power at the Crown reached 965 against a target of 500. Check how often players can land the suggested attacks and how much damage those attacks actually deal before increasing drop rates or changing guardian health.
+**Gear:** Balanced gained Power from gear on a median 10 clears, from purchases on 23 and from either on 31. Comparing every new module raised those counts to 29, 23 and 45. The median longest gap between gear gains fell from 30 to 14 clears. Mean Power at the Crown reached 965 against a target of 500.
+
+**Range:** Balanced entered 3,580 of 15,000 guardian fights without a ranged flip or grab. CompareGear did so in 57 of 15,000 fights across 52 campaigns. CompareGear uses all four keys and equips Nose grab, so the difference includes the effect of keeping more attacks available. See [earned flips](#earned-flips) for what happened with an input-driven rider.
 
 The **10.6-hour** Balanced median remains below the [28–34 hour target](CAMPAIGN_LOOP.md#campaign-pacing). Median components were 4.5 hours on successful rides, 0.5 on failed attempts and 5.6 aboard ship. The campaign log's riding clock excludes ship time. The model does not measure time spent learning the opening controls, searching for a preferred objective or mastering trick rotations. Compare total session time, attack completions, damage and retries with live play before changing route length.
 

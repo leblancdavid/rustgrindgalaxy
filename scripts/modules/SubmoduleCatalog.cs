@@ -7,6 +7,7 @@ public enum SubmoduleRole { Offense, Defense, Movement, Utility }
 public enum TrickTrigger { OnStart, During, OnComplete }
 public enum DuringMode { Continuous, Pulse, Distance, PerTarget, Reactive }
 public enum BonusUnit { Percent, PercentagePoints }
+internal enum AttackTarget { None, Ranged, Burst, Contact, Orbit, Trail, Ahead }
 
 public sealed record SubmoduleActive(
     string Id, MineralType Mineral, SubmoduleRole Role, string Name,
@@ -18,6 +19,19 @@ public sealed record SubmoduleActive(
         TrickTrigger.OnStart or TrickTrigger.OnComplete => OneShot,
         TrickTrigger.During => During,
         _ => throw new ArgumentOutOfRangeException(nameof(trigger))
+    };
+
+    // The same part can aim at a distant enemy on release and stay near the
+    // rider while held. Use its actual socket in combat and in the inventory.
+    internal AttackTarget Target(bool during) => Id switch
+    {
+        "blast_furnace" or "frost_nova" or "shatter" => AttackTarget.Burst,
+        "void_rupture" => during ? AttackTarget.Contact : AttackTarget.Burst,
+        "static_discharge" => AttackTarget.Contact,
+        "halo_blades" when during => AttackTarget.Orbit,
+        "caustic_wake" => AttackTarget.Trail,
+        "gravity_well" when during => AttackTarget.Ahead,
+        _ => Role == SubmoduleRole.Offense ? AttackTarget.Ranged : AttackTarget.None
     };
 }
 
@@ -57,6 +71,8 @@ public static partial class SubmoduleCatalog
     public const float DefaultBuffSeconds = 1.5f;
     public const float TargetRange = 345;
     public const float NearbyRange = 80;
+    internal const float UltimateReach = 1.8f, OrbitRadius = 46, WakeRadius = 34, WellRadius = 72, WellOffset = 45;
+    internal const float ContactRange = 30, DischargeRange = 32;
     private const decimal GenericDamageMin = 3, GenericDamageMax = 6, MineralScale = 1.5m;
     private static readonly Dictionary<string, SubmoduleActive> ActiveById = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, SubmodulePassive> PassiveById = new(StringComparer.Ordinal);

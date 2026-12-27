@@ -77,6 +77,32 @@ internal static class EquipmentArt
     };
 
     public static string Unit(SubmodulePassive stat) => stat.Unit == BonusUnit.Percent ? "%" : " pp";
+
+    internal static string AttackRange(SubmoduleActive active, TrickTrigger slot, ModuleType type, RiderStats stats)
+    {
+        bool during = slot == TrickTrigger.During;
+        float reach = type == ModuleType.Ultimate ? SubmoduleCatalog.UltimateReach : 1;
+        string range = active.Target(during) switch
+        {
+            AttackTarget.Ranged => $"Ranged · {stats.TargetRange:0.#} px",
+            AttackTarget.Burst => $"Burst · {stats.BurstRadius(reach):0.#} px radius",
+            AttackTarget.Contact => $"Contact · {(during ? SubmoduleCatalog.ContactRange : SubmoduleCatalog.DischargeRange)} px",
+            AttackTarget.Orbit => $"Orbit · {SubmoduleCatalog.OrbitRadius*reach:0.#} px radius",
+            AttackTarget.Trail => $"Trail · {SubmoduleCatalog.WakeRadius*reach:0.#} px radius",
+            AttackTarget.Ahead => $"{SubmoduleCatalog.WellOffset} px ahead · {SubmoduleCatalog.WellRadius*reach:0.#} px radius",
+            _ => ""
+        };
+        if (range == "") return "";
+        if (during && type == ModuleType.Grab) range = "Hold · " + range;
+        return range + (active.Id switch
+        {
+            "shatter" => " · Chill first",
+            "judgment_mark" => " · Next hit detonates",
+            _ when during && active.Mode == DuringMode.Distance => $" · Every {active.DistancePixels} px",
+            _ => ""
+        });
+    }
+
     public static string SocketSummary(ModuleInstance item) =>
         (item.Synergy == null ? "" : $"Synergy · {item.Synergy.Describe(item.Trick)}\n") + string.Join("\n",
         System.Enum.GetValues<TrickTrigger>().Select(slot => $"{Trigger(slot)}   " +

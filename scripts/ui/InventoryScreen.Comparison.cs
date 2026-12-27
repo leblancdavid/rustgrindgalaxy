@@ -178,6 +178,8 @@ public partial class InventoryScreen
         Column(header,"After",GameUi.Paper,49);
         Column(header,"Change ",GameUi.Paper,59);
         Change("Rider power",Campaign.Rating(_state.Data,before),Campaign.Rating(_state.Data,after));
+        if (before.HasRangedAirTrick && !after.HasRangedAirTrick)
+            Column(_changes,"No ranged attack left on flips or grabs.",Gold);
         if (old?.Trick is { } current && item.Trick is { } next)
         {
             Change("Output",MathF.Round(current.Rating(old.ModuleType),1),MathF.Round(next.Rating(item.ModuleType),1));
@@ -207,6 +209,25 @@ public partial class InventoryScreen
         {
             bool keep = old != null && after.GetAllModules().Any(m => m.InstanceId == old.InstanceId);
             bool shared = before.GetAllModules().Any(m => m.InstanceId == item.InstanceId);
+            if (item.Trick is { } trick)
+            {
+                if (old?.Trick == null)
+                {
+                    string hold = item.ModuleType == ModuleType.Grab ? " + hold" : "";
+                    Column(_changes,$" {item.ModuleType}   ·   {trick.Duration(item.ModuleType,totals["trick_speed"]):0.00}s{hold}" +
+                        $"   ·   Output {trick.Rating(item.ModuleType):0.#}",GameUi.Paper);
+                }
+                foreach (var trigger in Enum.GetValues<TrickTrigger>())
+                {
+                    var prior = old?.Trick?.Slots.GetValueOrDefault(trigger)?.Active;
+                    var incoming = trick.Slots.GetValueOrDefault(trigger)?.Active;
+                    string range = incoming == null ? "" : AttackRange(incoming,trigger,item.ModuleType,totals);
+                    if (prior == incoming && range == "") continue;
+                    string change = prior == null || prior == incoming ? "" : $"{prior.Name} → ";
+                    Column(_changes,$"{Trigger(trigger)}   /   {change}{incoming?.Name ?? "Empty"}",GameUi.Cyan);
+                    if (range != "") Column(_changes,$"   {range}",GameUi.Paper);
+                }
+            }
             Title(_parts);
             bool changed = false, points = false;
             foreach (var stat in SubmoduleCatalog.Passives)
@@ -234,13 +255,6 @@ public partial class InventoryScreen
             if (shared) Column(_changes,$"{EquipmentArt.Name(item)} already contributes its bonuses on another key.",Muted);
             if (keep || shared) Column(_parts,"Shared parts stay active on another key and count once.",Muted);
             if (shared) Column(_changes,"Both keys share repeat power. Alternate with a different module for full strength.",Gold);
-            if (item.Trick != null)
-                foreach (var trigger in Enum.GetValues<TrickTrigger>())
-                {
-                    string prior = old?.Trick?.Slots.GetValueOrDefault(trigger)?.Active.Name ?? "Empty";
-                    string nextPart = item.Trick.Slots.GetValueOrDefault(trigger)?.Active.Name ?? "Empty";
-                    if (prior != nextPart) Column(_changes,$"{Trigger(trigger)}   /   {prior} → {nextPart}",GameUi.Cyan);
-                }
         }
         _views.GetChild<Button>(1).Visible = _parts.GetChildCount() > 1;
         // Moving the pointer across another slot should not close the selected item's Details or Parts tab.

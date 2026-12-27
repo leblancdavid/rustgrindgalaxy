@@ -145,7 +145,7 @@ public partial class PlayerController : CharacterBody2D
 
 	private void StartFlipTrick(TrickKind trick)
 	{
-		if (Diagnostics != null) Diagnostics.Stats.Attempts++;
+		Diagnostics?.StartTrick((int)trick);
 		_struck.Clear();
 		ClearQueuedTrick();
 		_activeTrick = trick;
@@ -163,7 +163,7 @@ public partial class PlayerController : CharacterBody2D
 
 	private void StartGrabTrick()
 	{
-		if (Diagnostics != null) Diagnostics.Stats.Attempts++;
+		Diagnostics?.StartTrick(_grabKey);
 		_grabEntrySpeed = Velocity.X;
 		ClearQueuedTrick();
 		_activeTrick = TrickKind.Grab;
@@ -185,7 +185,7 @@ public partial class PlayerController : CharacterBody2D
 
 	private void CompleteActiveTrick()
 	{
-		if (Diagnostics != null) Diagnostics.Stats.Completed++;
+		Diagnostics?.CompleteTrick(ActiveTrickKey);
 		StopChannel();
 		FireSlot(IsGrabbing ? ModuleType.Grab : ModuleType.Flip, TrickTrigger.OnComplete);
 		if (IsGrabbing)

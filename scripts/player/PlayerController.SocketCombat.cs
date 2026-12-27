@@ -76,7 +76,7 @@ public partial class PlayerController
     {
         public Vector2 Point;
         public float Until, Next, Strength, Radius, Pull;
-        public MineralType Mineral;
+        public SubmoduleActive Attack;
     }
     private readonly List<Zone> _zones = new();
     private void TickZones()
@@ -87,13 +87,13 @@ public partial class PlayerController
             if (z.Until <= _clock) { _zones.RemoveAt(i); continue; }
             if (_clock < z.Next) continue;
             z.Next += .2f;
-            bool gravity = z.Mineral == MineralType.Umbra;
+            bool gravity = z.Attack.Id == "gravity_well";
             float radius = z.Radius;
             foreach (var e in Nearby(radius, z.Point))
             {
                 if (gravity && e.CanProcess()) e.MoveAndCollide((z.Point - e.GlobalPosition).LimitLength(12 * z.Pull));
-                HitMob(e, .55f * z.Strength, z.Mineral, true, incoming: gravity
-                    ? AimPoint(e).DirectionTo(z.Point) : Vector2.Up);
+                HitMob(e, .55f * z.Strength, z.Attack.Mineral, true, incoming: gravity
+                    ? AimPoint(e).DirectionTo(z.Point) : Vector2.Up, ability: z.Attack.Id);
             }
         }
     }
@@ -104,34 +104,26 @@ public partial class PlayerController
         foreach (var other in Nearby(80, dead.GlobalPosition))
         {
             other.AcidPower = dead.AcidPower;
+            other.AcidSource = "spore_bloom";
             other.Corrode(4);
             ShowAttack("spore_bloom", AimPoint(dead), AimPoint(other), relayed: true);
         }
     }
 
-    private void Attack(SubmoduleActive a, float p, bool held, float factor = 1)
-    {
-        if (Diagnostics == null) { ResolveAttack(a, p, held, factor); return; }
-        string? previous = Diagnostics.Attack;
-        Diagnostics.Attack = a.Id;
-        try { ResolveAttack(a, p, held, factor); }
-        finally { Diagnostics.Attack = previous; }
-    }
-
-    private void ResolveAttack(SubmoduleActive a, float normal, bool held, float factor)
+    private void Attack(SubmoduleActive a, float normal, bool held, float factor = 1, string? source = null)
     {
         float p = normal * factor;
         var mineral = a.Mineral;
         float damage = p * (held && a.Mode == DuringMode.Pulse ? 1.6f : 2);
-        float reach = _castingUltimate ? 1.8f : 1;
-        float radius = 80 * reach * (1 + Stats["explosion_radius"]);
+        float reach = _castingUltimate ? SubmoduleCatalog.UltimateReach : 1;
+        float radius = Stats.BurstRadius(reach);
         void Hit(EnemyBase e, float multiplier = 1, Vector2? origin = null)
         {
-            HitMob(e, damage * multiplier, mineral, incoming: origin?.DirectionTo(AimPoint(e)));
+            HitMob(e, damage * multiplier, mineral, incoming: origin?.DirectionTo(AimPoint(e)), ability: source ?? a.Id);
         }
-        switch (a.Id)
+        switch (a.Target(held))
         {
-            case "blast_furnace": case "frost_nova": case "shatter": case "void_rupture" when !held:
+            case AttackTarget.Burst:
                 ShowAttack(a.Id, RiderCenter, RiderCenter, radius, .43f);
                 foreach (var e in Nearby(radius))
                 {
@@ -141,31 +133,33 @@ public partial class PlayerController
                     if (a.Id == "shatter") e.Thaw();
                 }
                 return;
-            case "static_discharge": case "void_rupture":
+            case AttackTarget.Contact:
                 if (!held) { Store("discharge", p); return; }
-                foreach (var e in Nearby(30))
+                foreach (var e in Nearby(SubmoduleCatalog.ContactRange))
                     if (_affected.Add(e.GetInstanceId()))
                     {
                         ShowAttack(a.Id, RiderCenter, AimPoint(e), 32);
                         Hit(e, a.Id == "void_rupture" ? 2 - _life / _capacity : 1);
                     }
                 return;
-            case "halo_blades" when held:
-                ShowAttack(a.Id, RiderCenter, RiderCenter, 46 * reach, .51f, follow: true);
-                foreach (var e in Nearby(46 * reach)) Hit(e, .6f);
+            case AttackTarget.Orbit:
+                float orbit = SubmoduleCatalog.OrbitRadius * reach;
+                ShowAttack(a.Id, RiderCenter, RiderCenter, orbit, .51f, follow: true);
+                foreach (var e in Nearby(orbit)) Hit(e, .6f);
                 return;
-            case "caustic_wake": case "gravity_well":
+            case AttackTarget.Trail: case AttackTarget.Ahead: case AttackTarget.Ranged when a.Id == "gravity_well":
                 bool well = a.Id == "gravity_well";
-                var center = well ? held ? GlobalPosition + Vector2.Right * GetVisualTravelDirection() * 45 : Aim()?.GlobalPosition : GlobalPosition;
+                var center = well ? held ? GlobalPosition + Vector2.Right * GetVisualTravelDirection() * SubmoduleCatalog.WellOffset
+                    : Aim()?.GlobalPosition : GlobalPosition;
                 if (center == null)
                 {
                     ShowAttack(a.Id, RiderCenter, RiderCenter, miss: true);
                     return;
                 }
                 float life = held ? .38f : well ? 1 : 2;
-                float zoneRadius = (well ? 72 : 34) * reach;
+                float zoneRadius = (well ? SubmoduleCatalog.WellRadius : SubmoduleCatalog.WakeRadius) * reach;
                 ShowAttack(a.Id, RiderCenter, center.Value, zoneRadius, life);
-                _zones.Add(new Zone { Point = center.Value, Mineral = mineral, Strength = p * (held ? .55f : 1),
+                _zones.Add(new Zone { Point = center.Value, Attack = a, Strength = p * (held ? .55f : 1),
                     Pull = normal * (held ? .55f : 1), Radius = zoneRadius, Until = _clock + life, Next = _clock });
                 return;
         }
@@ -212,6 +206,7 @@ public partial class PlayerController
                     target.Infected = 3;
                 }
                 target.AcidPower = .55f * p;
+                target.AcidSource = a.Id;
                 target.Corrode(9, 1f / 3);
                 ShowAttack(a.Id, RiderCenter, AimPoint(target), life: .36f);
                 Hit(target, .5f);
@@ -385,10 +380,10 @@ public partial class PlayerController
             if (id == "mirror_coil" && source != null)
             {
                 float reflected = blocked / _hitScale * p * (once ? 1 : factor) * (1 + Stats["reflection_damage"]);
-                Callable.From(() => { if (IsInstanceValid(source)) HitMob(source, reflected, MineralType.Solar); }).CallDeferred();
+                Callable.From(() => { if (IsInstanceValid(source)) HitMob(source, reflected, MineralType.Solar, ability: id); }).CallDeferred();
             }
             if (id == "backdraft")
-                Callable.From(() => Attack(SubmoduleCatalog.Active("blast_furnace"), p, false)).CallDeferred();
+                Callable.From(() => Attack(SubmoduleCatalog.Active("blast_furnace"), p, false, source: id)).CallDeferred();
             if (damage <= 0) return 0;
         }
         damage *= passive;

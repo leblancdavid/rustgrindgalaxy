@@ -37,6 +37,7 @@ public abstract partial class EnemyBase : CharacterBody2D
         * (1 + (Player?.Stats["detection_range"] ?? 0));
     internal float DamageRemainder;
     internal float Tagged, Marked, Curse, Dread, Infected, AcidPower;
+    internal string? AcidSource;
     internal float Judgment;
     internal float CurseStrength, DreadStrength;
     internal float WindupSlow;
@@ -135,8 +136,8 @@ public abstract partial class EnemyBase : CharacterBody2D
         {
             AcidTicks--;
             _acidTimer += _acidInterval;
-            if (Player != null) Player.HitMob(this, AcidPower > 0 ? AcidPower : 1, MineralType.Verdant, true);
-            if (AcidTicks == 0) AcidPower = 0;
+            Player?.HitMob(this, AcidPower > 0 ? AcidPower : 1, MineralType.Verdant, true, ability: AcidSource);
+            if (AcidTicks == 0) { AcidPower = 0; AcidSource = null; }
             if (CurrentHealth <= 0) return;
         }
         UpdateHurtFlash(dt);
