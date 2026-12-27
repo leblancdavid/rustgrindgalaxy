@@ -10,7 +10,7 @@ dotnet run --project tools/Simulation -- 2500 731 baseline.csv
 dotnet run --project tools/Simulation -- 1 972
 ```
 
-Arguments are **runs per strategy**, **first seed**, and optionally a new CSV path. The default is 2,500 seeds starting at 731 for each of four strategies. CSV output refuses to overwrite existing files. Replay any row with its seed and one run; compare the same strategy. Keep the code revision and .NET version alongside results.
+Arguments are **runs per strategy**, **first seed**, and optionally a new CSV path. The default is 2,500 seeds starting at 731 for each of seven strategies. CSV output refuses to overwrite existing files. Replay any row with its seed and one run; compare the same strategy. Keep the code revision and .NET version alongside results.
 
 ## Reading the results
 
@@ -20,36 +20,63 @@ Arguments are **runs per strategy**, **first seed**, and optionally a new CSV pa
 
 `Campaign.Rating` compares the best aerial attack at equal airtime. It counts each host’s strongest attack at full strength and additional attacks at half strength. Grind and Ultimate attacks contribute 20% and 6% of their estimated output. The benchmark checks these relationships, duplicate bindings and the absence of offensive sockets. Tuning Kickflip from −2 to +2 keeps Power at 100 and ideal DPS at 40. In the 0.6-second window, completions fall from ten to zero.
 
+## Opening rides
+
+Eight [FirstFlightSmoke](GAMEPLAY_REVIEW.md#first-hour-playtest) runs in Godot 4.6.3 .NET used survey seeds 731–738, fixed 60 Hz physics, normal hull damage and the campaign starter kit. Each run bought a second Basic probe immediately after equipping Nose grab. All 16 rides extracted. These are scripted inputs with advance knowledge of gap positions. The table uses one pass through the eight seeds; cargo varied on repeats.
+
+| Ride | Seeds | Time to gate (s) | Observations |
+|---|---|---:|---|
+| Introductory Extraction | 731–738 | 58.5–66.6 | Median 62.8 s, mean horizontal speeds 237–270 px/s, 2.63 s in Lockdown, three perfect landings and no deaths on every ride |
+| Recovery | 731, 733 | 94.8, 86.5 | Six and three defeats respectively |
+| Courier | 732, 734, 735 | 84.5, 84.6, 82.0 | At least 60 s left on each 145 s clock |
+| Miniboss | 736, 737 | 91.9, 176.3 | Both used Ice Lance and Chain Lightning. Three deaths on 737 left just two carried scrap and five minerals. |
+| Time trial | 738 | 82.9 | 42.1 s left on a 125 s clock |
+
+Opening cargo ranged from 8–11 scrap and 10–19 minerals before mission rewards. Paid landings returned 5–35 minerals. The Sentinel attack inputs lasted 5.7 and 8.1 seconds, excluding time outside close range and checkpoint travel. The 90-second Miniboss allowance in the model combines many possible delays. These two rides are insufficient to project later guardians. Keep tracking time lost to deaths separately from time attacking.
+
 ## Campaign assumptions
 
-`CampaignSim.cs` buys five probes per sector, clears each destination’s four areas in order, then returns to the first destination for the guardian. That gives **30 probes and 126 clears** across six sectors. Each survey uses the current build Power and a random probe tier, falling back to Basic if needed. The first probe is free. Later Basic, Survey and Deep probes cost 3, 6 and 9 scrap. The first landing gets Extraction. Failed attempts retry the same area for free. There are no optional probes or repeat clears for extra loot.
+`CampaignSim.cs` buys five probes per sector, clears each destination’s four areas in order, then returns to the first destination for the guardian. That gives **30 probes and 126 required clears** across six sectors. Each survey uses the current build Power and a random probe tier, falling back to Basic if needed. The first probe is free. Later Basic, Survey and Deep probes cost 3, 6 and 9 scrap. The first landing gets Extraction. Failed attempts retry the same area for free. When a Basic probe is unaffordable, the pilot revisits the first known Extraction on a full route, saves the payout and resumes surveying. This earns gear without advancing the campaign.
 
-Game code supplies the charts, Power bands, route lengths, quotas, deadlines, base rewards, gear budgets, cargo types, flip rolls and upgrade prices. Clears 7 and 14 in each sector grant at least two finds. Counts include unused items and the guaranteed first Nose grab. The budget roll uses a separate seed from the individual drops.
+Game code supplies the charts, Power bands, route lengths, quotas, deadlines, base rewards, gear budgets, cargo types, equipment rolls, swap comparisons and upgrade prices. Clears 7 and 14 in each sector grant at least two finds. Counts include unused items and the guaranteed first Nose grab. The budget roll uses a separate seed from the individual drops. The simulation and Godot use different random generators; a simulation seed does not reproduce a survey sequence.
 
-All strategies buy hull while reserving enough scrap for a Basic probe, unlock the workshop after the first clear, refine an assumed 3–7 minerals per clear, upgrade core when both systems cap, and equip the free Ultimate in sector three. Balanced buys the lower system level first. ReactorFirst and ArmorFirst prioritize one until capped. These three equip only flips that raise Power. NoDrops buys balanced systems and ignores all found equipment to stress poor gear luck.
+All strategies unlock the workshop after the first clear, upgrade core when both systems cap, and equip the free Ultimate in sector three. Each variant changes one part of **Balanced**, which buys hull with scrap while reserving a Basic probe, sets aside 3–7 plasma per clear for systems, prioritizes the lower of reactor and armor, and equips only flips that raise Power on key 1.
 
-The forecast credits base mission scrap only. It omits bonus events, caches, sales, Courier tips, retries for profit, socket installations and combo execution. Use the [mineral wheel pacing checks](COMBO_SYNERGIES.md#pacing-checks-for-playtests) to compare targeted clears with and without mining ships and drills. Temporary synergy boosts are excluded from loadout Power.
+| Variant | Change from Balanced |
+|---|---|
+| ReactorFirst / ArmorFirst | Prioritize one system until it caps. |
+| NoDrops | Ignore all found equipment to stress poor gear luck. |
+| SpendFirst | Buy hull and ollie with available scrap, keeping no probe reserve except after a funding revisit. |
+| RefineAll | Refine an assumed 15–25 minerals per clear and put the entire yield toward systems. This tests a larger mineral budget than the baseline. |
+| CompareGear | Equip the first Nose grab, then check each new module in drop order using the ship's **Power gain** comparison. Equip a module only if it raises Power, preserving other bindings. Ignore loose parts and previously discarded options. |
 
-The simulator estimates speed (245–295 px/s with per-attempt variation), baseline skill (68–92%), combat seconds by goal and ship time (1–4 minutes after a clear, 45 seconds after a failure, 15 seconds per probe). Each doubling of build Power relative to mission Power adds 25 percentage points to clear chance; bosses subtract 15 points. Relative Power also scales combat time. A timeout counts as a failure. Failed attempts award nothing. Twelve failed attempts on one area, an unaffordable Basic probe or an unaffordable engine ends the simulated run. A live player can revisit a known area to earn scrap.
+The forecast credits base mission scrap only. It omits carried scrap, event bonuses, caches, sales, Courier tips, optional farming, socket installations and combo execution. It assigns plasma directly and assumes no unrefined minerals available for hull or ollie. Use the [mineral wheel pacing checks](COMBO_SYNERGIES.md#pacing-checks-for-playtests) to compare targeted clears with and without mining ships and drills. Temporary synergy boosts are excluded from loadout Power.
 
-Finish percentiles include finishers only. Sector hours are cumulative through each guardian; sector means cover players who cleared that sector. The CSV retains stalled runs with blank fields for uncleared sectors. A dry spell counts consecutive clears without a Power increase from loot or spending. The free Ultimate at travel is excluded from that count.
+The simulator estimates speed (245–295 px/s with per-attempt variation), baseline skill (68–92%), combat seconds by goal and ship time (1–4 minutes after a clear, 45 seconds after a failure, 15 seconds per probe). The opening adds seven seconds for lessons, jumps and Lockdown, calibrated to the observed median. Each doubling of build Power relative to mission Power adds 25 percentage points to clear chance; bosses subtract 15 points. Relative Power also scales combat time after the opener. A timeout counts as a failure. Failed attempts award nothing. Twelve failed attempts on one area, an unaffordable Basic probe after a funding ride or an unaffordable engine ends the simulated run. A live player can keep revisiting for scrap.
+
+Finish percentiles include finishers only. Sector hours are cumulative through each guardian; sector means cover players who cleared that sector. The CSV retains stalled runs with blank fields for uncleared sectors. First-hour clears count campaign progress at extraction. Power gains count all successful rides including funding revisits. A clear can raise Power both from gear and a purchase, and counts once in the combined total. A dry spell counts consecutive clears without either increase. The gear gap ignores purchases. These counts exclude the free Ultimate at travel.
 
 ## Current forecast
 
-Landing charts, paid probes and revised Power and system costs, working tree based on `7c2ee56`. .NET SDK 9.0.307, seeds 731–3230, 2,500 runs per strategy.
+First-flight timing, spending and equipment checks, based on `b2eb981`. .NET SDK 9.0.307, seeds 731–3230, 2,500 runs per strategy. **17,492 of 17,500** campaigns finished.
 
 | Strategy | Finished | Hours p10 / median / p90 | Median failures | Median longest dry spell (clears) | Mean build Power at final guardian |
 |---|---:|---:|---:|---:|---:|
 | Balanced | 2,500 | 10.0 / 10.6 / 11.3 | 19 | 10 | 615 |
-| ReactorFirst | 2,500 | 10.1 / 10.6 / 11.3 | 19 | 10 | 617 |
+| ReactorFirst | 2,500 | 10.0 / 10.6 / 11.3 | 19 | 10 | 617 |
 | ArmorFirst | 2,500 | 10.1 / 10.6 / 11.4 | 20 | 10 | 605 |
 | NoDrops | 2,492 | 11.3 / 12.2 / 13.2 | 42 | 11 | 273 |
+| SpendFirst | 2,500 | 10.1 / 10.7 / 11.4 | 19 | 10 | 617 |
+| RefineAll | 2,500 | 9.5 / 9.9 / 10.3 | 7 | 20 | 909 |
+| CompareGear | 2,500 | 9.5 / 9.9 / 10.3 | 7 | 8 | 965 |
 
-Probe spending was **156 / 174 / 189 scrap** at p10 / median / p90 for finishers in every strategy. No run stalled on a probe or engine purchase under the reserve policy. Eight NoDrops runs reached the attempt limit, four at each of the last two guardians. Seeds 2051 and 906 reproduce a stall in sectors five and six respectively.
+Probe spending was **156 / 174 / 189 scrap** at p10 / median / p90 for finishers with a reserve and **153 / 171 / 189** for SpendFirst. Of the SpendFirst pilots, 423 needed no funding ride, 1,241 needed one and 836 needed two. All 2,077 recovered through free revisits. Carried scrap can reduce that need in live play. Eight NoDrops runs reached the attempt limit, four at each of the last two guardians. Seeds 2051 and 906 reproduce a stall in sectors five and six respectively.
 
-Balanced reached the first guardian clear in a median **1.7 hours**, averaging 1.31 finds per clear in Rust Belt. By Last Orbit that rose to 2.09 finds per clear. The median campaign gained Power on 31 clears. Measure the first hour, spending choices and gaps between useful drops with new players, including those who spend their last scrap before buying a probe.
+**First hour:** Balanced reached the first clear in a median 1.3 minutes including the first probe, paid for the next probe at 18.6 minutes and cleared 13 areas in the first hour. SpendFirst took 22.2 minutes to buy its next probe and cleared 12 areas in that hour. Balanced reached the first guardian clear in a median **1.7 hours**, averaging 1.31 finds per clear in Rust Belt and 2.09 in Last Orbit.
 
-The **10.6-hour** Balanced median remains below the [28–34 hour target](CAMPAIGN_LOOP.md#campaign-pacing). The forecast includes estimated ship time, unlike the campaign log’s riding clock. It does not measure time spent learning the opening controls, searching for a preferred objective or mastering trick rotations. Compare total session time, attack completions, damage and retries with live play before changing route length or guardian health.
+**Gear:** Balanced gained Power from gear on a median 10 clears, from purchases on 23 and from either on 31. Comparing every new module raised those counts to 29, 23 and 45. The median longest gap between gear gains fell from 30 to 14 clears. Mean Power at the Crown reached 965 against a target of 500. Check how often players can land the suggested attacks and how much damage those attacks actually deal before increasing drop rates or changing guardian health.
+
+The **10.6-hour** Balanced median remains below the [28–34 hour target](CAMPAIGN_LOOP.md#campaign-pacing). Median components were 4.5 hours on successful rides, 0.5 on failed attempts and 5.6 aboard ship. The campaign log's riding clock excludes ship time. The model does not measure time spent learning the opening controls, searching for a preferred objective or mastering trick rotations. Compare total session time, attack completions, damage and retries with live play before changing route length.
 
 ## Historical baseline
 

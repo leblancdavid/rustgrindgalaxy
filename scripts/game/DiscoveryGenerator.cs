@@ -47,6 +47,12 @@ public sealed class DiscoveryGenerator
     public DiscoveryGenerator()
     {
         _rng.Randomize();
+        // Reproduce a sequence of probes and launches in an isolated playtest.
+        if (!OS.IsDebugBuild() || !GameState.Smoke) return;
+        const string prefix = "--survey-seed=";
+        foreach (string arg in OS.GetCmdlineUserArgs())
+            if (arg.StartsWith(prefix) && ulong.TryParse(arg[prefix.Length..],out var seed))
+                _rng.Seed = seed;
     }
 
     public DiscoveryRecord GenerateDiscovery(ProbeTier probeTier, bool firstPlanet = false)

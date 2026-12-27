@@ -216,6 +216,16 @@ public partial class MissionTerminal : Control
 
     private void TrackCampaign()
     {
+        if (_fundingLanding is { } landing)
+        {
+            _scanning = false;
+            _sector.Select(_sector.GetItemIndex(landing.Site.Sector+1));
+            RefreshCatalog(landing.Site.Id);
+            _areaIndex = landing.Index;
+            ShowPage(false);
+            FocusArea();
+            return;
+        }
         var data = _gameState.Data;
         var next = data.Discoveries.FirstOrDefault(site => _gameState.NextArea(site) >= 0);
         if (next == null) { OpenScanner(); return; }
@@ -349,24 +359,32 @@ public partial class MissionTerminal : Control
         var d = _gameState.Data;
         if (discovery)
         {
+            _map.CustomMinimumSize = new(0,ProbeShortfall > 0 ? 170 : 190);
             _map.ShowSector(d);
-            root.GetNode<Label>("Empty").Text = d.Scrap < Campaign.ProbeCost(d,ProbeTier.Basic)
-                ? "Need scrap? Open Missions and revisit a landing area for free. Extract to bank its rewards."
+            if (ProbeShortfall > 0) OfferFreeLanding();
+            root.GetNode<Label>("Empty").Text = ProbeShortfall > 0
+                ? $"Need {ProbeShortfall} more scrap for a Basic probe. All landings are free. Extract to bank the reward."
                 : "Each probe locates a planet, ship or station. Land in different areas to discover their missions.";
         }
         _travel.Visible = !upgrades && !discovery && Campaign.Gate(d);
         _systems.Visible = upgrades;
         if (d.CampaignVersion > 0)
         {
-            intro.Text = Campaign.Title(d) + (HasLocalSite ? "" : "    /    Launch a probe");
+            intro.Text = Campaign.Title(d) + (HasLocalSite || ProbeShortfall > 0 ? "" : "    /    Launch a probe");
             if (d.CompletedMissionCount == 0)
                 intro.Text = discovery ? (d.Discoveries.Count == 0 ? "First flight   /   Your first probe is free. Basic is the easiest start."
                     : "First flight   /   Open Missions to land at your discovery.")
                     : d.Discoveries.Any(site => site.TimesVisited > 0)
                         ? "First flight   /   Retry your landing for free. Extract to unlock the other areas."
                         : "First flight   /   Choose a landing area. Your mission will appear on arrival.";
-            if (!upgrades && Campaign.Gate(d))
-                intro.Text = $"Sector cleared. Travel to {Campaign.Sectors[d.Sector+1]} or run side missions for scrap.";
+            if (!upgrades && !discovery && Campaign.Gate(d))
+            {
+                int left = d.Scrap - Campaign.EngineCost(d);
+                int probe = Campaign.ProbeCost(d,ProbeTier.Basic);
+                intro.Text = left < 0 ? $"Sector cleared. Need {-left} more scrap for travel. Revisit an area for free." :
+                    left < probe ? $"Travel leaves {left} scrap. Your next Basic probe costs {probe}. You can still revisit for free." :
+                    $"Sector cleared. Travel to {Campaign.Sectors[d.Sector+1]} or run side missions for scrap.";
+            }
         }
         var help = root.GetNode<Label>("Help");
         help.Visible = !_travel.Visible && !discovery;
@@ -377,7 +395,9 @@ public partial class MissionTerminal : Control
                 d.Objective == Campaign.AreaClears ? "The signal appeared at this sector's first destination." :
                 "Clear 20 different areas to locate the signal. Revisit any area for loot.";
         bool ready = !upgrades && !discovery;
-        root.GetNode<Control>("Browse").Visible = root.GetNode<Control>("Actions").Visible = ready;
+        root.GetNode<Control>("Browse").Visible = _launchButton.Visible = ready;
+        root.GetNode<Control>("Actions").Visible = ready || discovery && ProbeShortfall > 0 && _track.Visible;
+        _track.SizeFlagsHorizontal = discovery ? SizeFlags.ExpandFill : SizeFlags.Fill;
         root.GetNode<Control>("Areas").Visible = ready && !_gameState.FullKit;
         root.GetNode<Control>("Empty").Visible = discovery;
         _statusLabel.Text = _gameState.SaveError;

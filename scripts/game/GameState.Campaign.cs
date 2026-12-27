@@ -75,6 +75,22 @@ public partial class GameState
             .OrderByDescending(i => site.Areas[i].Visits > 0).FirstOrDefault(-1);
     }
 
+    // Even after travel the player can return to the opening Extraction. Older
+    // charts may have no recorded clears; never rank unseen areas by their job.
+    internal (DiscoveryRecord Site, int Index)? FundingLanding()
+    {
+        if (FullKit) return null;
+        var landings = from site in Data.Discoveries
+                       from i in Enumerable.Range(0,Campaign.AreasPerSite)
+                       where CanLand(site,i)
+                       let area = site.Areas[i]
+                       orderby area.Clears > 0 descending, area.Visits > 0 descending,
+                           area.Visits > 0 && area.Goal == MissionGoal.Extraction descending, site.MinPower
+                       select (site,i);
+        var best = landings.FirstOrDefault();
+        return best.site == null ? null : best;
+    }
+
     // Commit when World actually loads. A failed scene change or disk write leaves no intel.
     internal bool ConfirmLanding()
     {
@@ -148,20 +164,7 @@ public partial class GameState
             run.Parts.Add(part);
             return $"Cargo: {part.Active.Name} · Extract to keep";
         }
-        GearItem item;
-        if (first)
-        {
-            item = Campaign.Host(100,ModuleType.Grab,rng, guaranteed: true);
-            item.Trick.Variant = 0;
-            item.Trick.Slots.Clear();
-            item.Trick.Slots[TrickTrigger.OnStart] = new(Guid.NewGuid().ToString("N"),ModuleRarity.Common,
-                "chain_lightning",new[] { new PassiveRoll("grind_speed",5) });
-            item = item with { Name = "Nose grab" };
-        }
-        else
-        {
-            item = Campaign.Host(run.Power,type.Value,rng);
-        }
+        var item = first ? Campaign.FirstGrab(rng) : Campaign.Host(run.Power,type.Value,rng);
         run.Cargo.Add(item);
         string bonus = item.Synergy is { } synergy ? $" · Synergy: {synergy.Name}" : "";
         return $"Cargo: {item.Name}{bonus} · Extract to keep";
@@ -242,7 +245,9 @@ public partial class GameState
             Data.Sector++;
             if (Data.Sector == 2 && !Data.StarterTricks.Any(g => g.Type == ModuleType.Ultimate))
                 Data.StarterTricks.Add(TrickModule.Starters().First(g => g.Type == ModuleType.Ultimate));
-        }, "Sector reached. Launch a probe to begin.");
+        }, Data.Scrap - Campaign.EngineCost(Data) < Campaign.ProbeCost(Data,ProbeTier.Basic)
+            ? "Sector reached. Previous destinations are still open."
+            : "Sector reached. Launch a probe to begin.");
     }
 
     public int SystemLimit => Campaign.SystemLimit(Data);

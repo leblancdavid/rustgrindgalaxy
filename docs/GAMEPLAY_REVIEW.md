@@ -40,6 +40,14 @@ Start a fresh slot and let the player find the Bridge without directions. Record
 
 After the session, ask the player to point out an unvisited area, a known but unfinished mission and a cleared area. Check whether they can predict which ones advance the campaign. Compare elapsed time with the riding clock in **Bridge → Log** and, when enabled, the [ride log](#ride-diagnostics). The [simulation](SIMULATION.md#current-forecast) estimates time aboard ship and cannot measure how long learning the controls takes.
 
+**Automated comparison, debug only:** start a disposable campaign at the title menu, ride the opener, equip Nose grab, buy a Basic probe and ride the first area of that discovery:
+
+```sh
+godot --headless --fixed-fps 60 --quit-after 20000 --script res://tools/FirstFlightSmoke.gd -- --mission-smoke --campaign --ride-log --survey-seed=736
+```
+
+Require `FIRSTFLIGHT SMOKE PASSED` and no errors. Repeat with `738` for Time trial, `732` for Courier or `731` for Recovery. The rider uses the route's gap positions to time inputs. It takes normal damage and must defeat enemies with equipped tricks. [Read the observations](SIMULATION.md#opening-rides) alongside the modeled first hour. The scripted pilot buys another probe after one clear; the model finishes the first chart before buying it.
+
 ## Ride, recover, extract
 
 | Input | Action |
@@ -119,6 +127,10 @@ A failed landing cancels pending landing effects and unfinished tricks. Catching
 
 Collect magnetic scrap from defeated machines. Extract to bank [campaign gear, loose parts and tuners](CAMPAIGN_LOOP.md#materials-and-spending). Open **Inventory** on the ship. Spare modules and loose parts are on the left, Ren’s equipped slots are in the middle and the inspector is on the right. Flip and Grab fit keys 1–4; Jump, Grind and Ultimate have dedicated slots. During a mission, the loadout is read-only.
 
+**Find an upgrade:** Look for a mint **+Power** on a reward card. Aboard ship, change the inventory sort from **Newest** to **Power gain**. The grid shows the best change for each module in place of its level. Select a flip or grab to preview the highest-rated key; ties favor an empty key. You can change the key before equipping. The list updates after each swap. Loose parts appear last because their effects depend on installation. Check timing and triggers too: Nose grab gives you a second attack at the same Power.
+
+[Example: the Gorilla grab adds 4 Power in slot 3 and keeps Kickflip and Nose grab on their original keys.](art/PowerGain.jpg)
+
 **Compare a swap:** Select a spare and choose the destination beside **Equipped**, or hold it over a compatible slot. Cyan outlines the target. With a keyboard or controller, press Enter or A on a spare trick to focus the key selector. Move right to the inspector tabs or down to **Equip** or **Replace**. Dropping the module also confirms the swap. The result stays in the inspector after replacement.
 
 - **Changes** compares rider Power, output, timing, socket effects and effective bonuses before and after the swap. For flips and grabs, output per second divides the technique rating by execution time, excluding the grab hold. Actual damage also depends on which effects fire and hit. Mint marks a gain, including less damage taken. Red marks a loss. Duration changes appear in cyan.
@@ -173,6 +185,8 @@ Enemy markers: green for acid, blue for chill, purple for increased incoming dam
 2. **Missions:** Select a destination, then one of its four landing cards. Left/right moves focus, Enter or A selects a card, and Down moves to launch. The [preview](ENVIRONMENT_INVENTORY.md#crew-deck-equipment) shows the landing marker, minerals, biome order, tier and Power range. The mission and exact payout stay hidden until you land.
 3. **Land:** Read the discovery notice and top-right HUD. Every mission ends at the gate on the right. A failed or abandoned ride keeps the mission revealed. The same coordinate always gives the same objective. Return visits change the route and cost nothing.
 4. **Explore:** Each new area cleared in the current sector advances the campaign once, up to 20. Revisit cleared areas for loot to buy more probes. Use **Find next area** to locate unfinished work. At 20 clears, follow the signal at the sector's first discovery. Its Power can exceed the original survey range and appears on the chart after landing. After travel, close the transmission to return to Discovery.
+
+**Short on scrap:** **Retry** means the mission is known but unfinished. **Revisit** means you have cleared it. If you cannot afford a Basic probe, **Discovery** focuses a shortcut back to a free landing. A known Extraction awards at least five scrap. If your next engine upgrade would leave too little for a probe, the Bridge warns you before travel. You can still depart and earn scrap at an earlier destination.
 
 | Scenario | Gate condition |
 | --- | --- |
@@ -253,6 +267,8 @@ godot --path . --script res://tools/Replay.gd -- --mission-smoke --campaign --se
 ```
 
 `--last` restores the logged launch, including destination, loadout and campaign state. Add `--seed=42` to change its run seed. A seed alone uses a fixed test planet and starter equipment. Replay regenerates the route and initial encounter layout; player actions, combat randomness and loot may vary. Replay, benchmarks and smoke checks share a disposable save. Run them separately. Logs from these runs use `smoke-launch.json` and `smoke-rides.jsonl`.
+
+To repeat a sequence of discoveries and rides, use `--mission-smoke --campaign --survey-seed=736` in a debug build. Start a fresh campaign and repeat the same probe and launch choices in order. The sequence starts over when the game starts. Pickup amounts and combat can still vary. The option has no effect on normal saves or release builds.
 
 ### Windowed performance benchmark
 
@@ -407,6 +423,8 @@ To refresh the [Overdrive gallery](art/Overdrive.jpg), run `MenuSmoke.gd`, `Camp
 
 For the [landing chart example](art/MissionDiscovery.jpg), run `DiscoverySmoke.gd` windowed at `--fixed-fps 60` with `-- --mission-smoke --campaign --1080p`, then `python -B -c "from tools.CharacterGallery import discovery_gallery; discovery_gallery()"`. All six frames come from the same campaign. The second destination and its hidden assignments vary by run.
 
+For the [Power comparison](art/PowerGain.jpg), run the [first flight](#first-hour-playtest) command with seed 736, replacing `--headless` with `--windowed` and appending `--540p`. Then run `python -B -c "from tools.CharacterGallery import power_gallery; power_gallery()"`.
+
 `SectorSmoke --campaign` checks protected sales, preset reload, controller input, all nine Practice library pages, temporary bindings, save isolation, five Rust Belt probes, 20 first clears, the guardian signal, travel and all six guardian arenas. It checks the approach messages, attack warnings and finale layout. Windowed runs check scenery against both gantries and the full swing of the entrance hoist on each route. The test supplies quota items, trick and grind credit and defeats enemies by script. Human playtesting is still needed for route difficulty, attack readability, controller comfort and music mix.
 
 `RidingSmoke` checks buffered jump expiry and launch, landing compression and rebound, dust, a moving perfect landing, camera lead, charged releases inside and outside the edge window, and a descending rail catch. Run windowed to check that the two wake ribbons stay connected through takeoff and save `smoke-perfect.png` and `smoke-edge-jump.png`. In ride logs, `PerfectLandings` is a subset of `CleanLandings`.
@@ -415,7 +433,7 @@ For the inventory and HUD examples, run `UiSmoke.gd` windowed at `--fixed-fps 60
 
 `dotnet run --project tools/LogicTests` exercises the shared trick sequence and effect timers without Godot. The runner also invokes `ReplaySmoke` with `--mission-smoke --campaign --ride-debug --ride-log` to compare regenerated layouts, check F3 and verify recorded actions and damage. Release exports exclude the C# smoke fixtures.
 
-Run `pwsh -File tools/RunTests.ps1` for the build, rider logic, 32 sequential Godot checks and 10,000 simulated campaigns. The runner checks success markers and engine errors because a Godot assertion can exit with code zero. `SaveSmoke` intentionally blocks writes to the isolated slot and emits save warnings. `TutorialSmoke` verifies prompts, repeat power, audio resources and first Grab equipment. It adds a durable target to check the campaign Kickflip's Ice Lance hit and the lifetime of its blue light. Run it windowed to check the music lead after a landing and save screenshots.
+Run `pwsh -File tools/RunTests.ps1` for the build, rider logic, 34 sequential Godot checks and 17,500 simulated campaigns. The runner checks success markers and engine errors because a Godot assertion can exit with code zero. `SaveSmoke` intentionally blocks writes to the isolated slot and emits save warnings. `TutorialSmoke` verifies prompts, repeat power, audio resources and first Grab equipment. It adds a durable target to check the campaign Kickflip's Ice Lance hit and the lifetime of its blue light. Run it windowed to check the music lead after a landing and save screenshots.
 
 Run scripts sequentially. `--mission-smoke` isolates saves and settings and normally selects the full-kit fixture. Add `--campaign` for the campaign, save, tutorial and event tests. For example:
 
@@ -425,7 +443,8 @@ godot --headless --fixed-fps 60 --script res://tools/CampaignSmoke.gd -- --missi
 
 | Scripts in `tools/` | Arguments after `--` | Coverage |
 | --- | --- | --- |
-| `DiscoverySmoke.gd` | `--mission-smoke --campaign` | Mission pool coverage, first probe, tier costs, insufficient scrap, canceled launches, chart migration, keyboard and simulated controller landing selection, saved reveals after failure, free retries, revisit earnings and first Augments installation |
+| `DiscoverySmoke.gd` | `--mission-smoke --campaign` | Mission pool coverage, first probe, tier costs, canceled launches, chart migration, keyboard and simulated controller landing selection, saved reveals, free retries, first installation and funding probes after spending the last scrap on an installer or travel |
+| `FirstFlightSmoke.gd` | `--mission-smoke --campaign --ride-log --survey-seed=736`, then `738` | Normal-damage opening and paid rides. Check Ice Lance and Chain Lightning against the Sentinel, then a separate timed extraction. Allow 20,000 frames each. |
 | `CampaignSmoke.gd`, `EventSmoke.gd`, `SaveSmoke.gd`, `TutorialSmoke.gd` | `--mission-smoke --campaign` | Opening, progression, prestige, events, write failures and onboarding |
 | `MenuSmoke.gd` | `--mission-smoke --keep-menu`, then `--mission-smoke --verify-menu` | Saves and settings across restarts |
 | `UiSmoke.gd` | `--mission-smoke` | Full-kit inventory, swap previews and applied results, shared bindings, caps, socket counts, installation, stat tabs, simulated controller input, hull warnings and rail correction. Windowed runs check the rendered mineral stripes, including repeated minerals and an empty middle socket. Default 960×540; add `--1080p` or `--4k` for higher resolutions. |

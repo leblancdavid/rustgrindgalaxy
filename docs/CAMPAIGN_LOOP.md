@@ -40,6 +40,8 @@ A drill costs four scrap and requires a cleared site. It pays that site's second
 
 The first probe **of any tier** is free once per campaign and finds a planet. Subsequent probes cost **3 scrap for Basic, 6 for Survey and 9 for Deep**, including after sector travel. Each finds one planet, abandoned ship or station in the current sector. Payment and the new destination save together. Retries and revisits cost nothing, so a player who spent all their scrap can earn more at a known area.
 
+If a Basic probe costs more than you have, **Discovery** shows the shortfall and focuses a shortcut to a free landing. It takes you to the chart so you can review the route before launching. Cleared areas come first, with preference for a known Extraction at low Power. During the first lesson it leads back to your unfinished landing. If every area is unknown, the shortcut uses public survey information and keeps all the objectives hidden.
+
 Each destination has **four unknown landing areas**. The first five discoveries per sector cover every ordinary [mission type](GAMEPLAY_REVIEW.md#mission-discovery); further sites draw four distinct objectives from the pool. The chart saves the shuffled assignments. Any first coordinate gets the introductory Extraction by swapping two unseen assignments. The mission is revealed and saved when the ride opens. Leaving early retains that knowledge. The first extraction unlocks the rest of the chart. Each card records visits, clears and the best successful ride time.
 
 `Campaign.Survey` fixes a discovery's Power range at approximately ±10% of rider Power, bounded by sector limits. Probe tier and sector set difficulty from 1 to 5. Extraction uses the low end; Hunt, Miniboss, Vault, Siege and Bounty use the high end. Other ordinary missions use the midpoint. The Bridge shows exact Power and payout after landing. Boss and prestige ratings follow the progression below. `MissionRoute` keeps the biome order and landscape seed for each coordinate while each launch rolls a route.
@@ -47,6 +49,8 @@ Each destination has **four unknown landing areas**. The first five discoveries 
 Older campaigns keep destinations, site totals, gear and campaign milestones. Their saves lack individual landing histories, so each existing destination gets a deterministic chart of unknown areas at no charge. Progress already earned counts toward the signal. The earlier full-kit mission selector is available only to the isolated debug fixture.
 
 Mission Power sets a seeded gear budget. Story clears 7 and 14 in each sector guarantee at least two finds. The first eligible defeat rolls cargo; subsequent defeats have an 8% chance while budget remains. Extraction fills any remaining rolls. Each roll can also add a tuner (12%). Hosts, loose parts and tuners enter storage on a successful extraction. The test fixture's immediate drops use different rules.
+
+A mint **+Power** on a reward card shows the gain from equipping that module in its best slot. Each comparison starts with the current kit. Gains on different cards can compete for the same slot. Use the [Power gain sort](GAMEPLAY_REVIEW.md#trick-combat-and-loot) in ship inventory to compare again after a swap.
 
 ### Materials and spending
 
@@ -69,6 +73,8 @@ Random trick drops can carry [combo synergies](COMBO_SYNERGIES.md#roll-catalog).
 ### Sectors and progression
 
 There are **126 required clears** across six sectors. Extract from 20 different areas in the current sector to locate a signal at its first discovery. Land at the signal, defeat the guardian and extract for clear 21. You can explore extra destinations to find different jobs. Repeating a cleared area yields loot and advances industry. After defeating a sector guardian, pay 20 / 35 / 50 / 65 / 80 scrap to travel, then launch a probe in the next sector. Prior discoveries remain accessible.
+
+The Bridge shows how much scrap the engine still needs. If travel would leave you with less than three scrap, it shows the remaining balance before departure. You can travel with zero left, revisit a previous sector for free and use the payout to scan the new one. A clear in the old sector leaves the new sector's progress unchanged.
 
 | Sector | Special condition | Guardian | Power | Marked strike |
 | --- | --- | --- | ---: | --- |
@@ -93,7 +99,7 @@ Death restores full hull at the last activated beacon or the mission start. The 
 
 Run `dotnet run --project tools/Simulation` for the [Power benchmarks and progression simulator](SIMULATION.md). The older smoke forecast below remains a separate comparison with fixed success probabilities.
 
-Build with `dotnet build`. Run `godot --headless --fixed-fps 60 --script res://tools/CampaignSmoke.gd -- --mission-smoke --campaign` with Godot .NET. This runs the opening and finale scenes with scripted completion, simulates intermediate settlements, reloads the save and checks prestige. `DiscoverySmoke.gd` checks paid probes, discovery, migration, retries and first installation. `RouteSmoke.gd` exercises all 15 gate conditions using the separate full-kit fixture. Run these tests sequentially.
+Build with `dotnet build`. Run `godot --headless --fixed-fps 60 --script res://tools/CampaignSmoke.gd -- --mission-smoke --campaign` with Godot .NET. This runs the opening and finale scenes with scripted completion, simulates intermediate settlements, reloads the save and checks prestige and equipment comparisons. `DiscoverySmoke.gd` checks paid probes, discovery, migration, retries, first installation and running out of scrap before and after travel. [FirstFlightSmoke](GAMEPLAY_REVIEW.md#first-hour-playtest) uses riding inputs and normal damage. `RouteSmoke.gd` exercises all 15 gate conditions using the separate full-kit fixture. Run these tests sequentially.
 
 10,000 seeded loot rolls per rating yielded 1.194, 1.468, 2.149 and 2.501 finds per clear at Power 100, 250, 500 and 700 respectively. With 18–22 segments per standard route, the model estimates **2:28 per successful mission** for travel and combat. The forecast across 10,000 campaigns including retries and ship time was **10.8 / 11.7 / 12.8 hours** at p10 / median / p90. Inputs include 215–295 px/s travel speed, 68–92% baseline clear probabilities, an additional 15 percentage points of failure risk for bosses and 1–4 minutes of ship time per clear. Combat time is estimated by goal. These are assumptions; the model does not play the levels or predict survival from gear. Actual completion time and difficulty need playtesting.
 

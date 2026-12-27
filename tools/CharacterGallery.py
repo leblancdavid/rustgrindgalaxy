@@ -65,7 +65,8 @@ OVERDRIVE_FRAMES = ("menu-controls", "bridge-empty", "ui-sockets", "preview-inst
 
 
 def panel_gallery(frames, filename):
-    sheet = Image.new("RGB", (1932, 1644), "#0a1121")
+    rows = (len(frames) + 1) // 2
+    sheet = Image.new("RGB", (1932, 552 * rows - 12), "#0a1121")
     for i, name in enumerate(frames):
         frame = shot(name).resize((960, 540), Image.Resampling.LANCZOS)
         sheet.paste(frame, (972*(i%2), 552*(i//2)))
@@ -81,6 +82,11 @@ def discovery_gallery():
     """DiscoverySmoke --campaign --1080p: two scans, a landing and the chart after reload."""
     panel_gallery(("first-probe", "first-coordinate", "probe-prices", "second-coordinate",
                    "second-discovery", "known-mission"), "MissionDiscovery.jpg")
+
+
+def power_gallery():
+    """FirstFlightSmoke --survey-seed=736: compare a reward in an empty slot."""
+    panel_gallery(("first-paid-clear", "first-power-gain"), "PowerGain.jpg")
 
 
 EVENT_FRAMES = ("dome-wave", "parkour", "grind-line", "damage-rush", "freestyle")

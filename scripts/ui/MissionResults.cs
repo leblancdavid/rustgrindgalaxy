@@ -114,7 +114,9 @@ public partial class MissionResults : Control
 		_detailsLabel.Hide();
 		var loot = new HFlowContainer { Name = "Loot", SizeFlagsHorizontal = SizeFlags.ExpandFill };
 		_details.AddChild(loot);
-		void Card(string title, string grade, ModuleRarity rarity, Color color, string tooltip, System.Action<Control> draw)
+		var kit = _gameState.Loadout();
+		int power = Campaign.Rating(_gameState.Data,kit);
+		void Card(string title, string grade, ModuleRarity rarity, Color color, string tooltip, System.Action<Control> draw, int gain = 0)
 		{
 			var card = new Panel { CustomMinimumSize = new(258,56), TooltipText = tooltip, ClipContents = true };
 			var plate = GameUi.Box("192641",color.Darkened(.28f).ToHtml(false));
@@ -128,6 +130,18 @@ public partial class MissionResults : Control
 			name.Position = new(50,5);
 			name.Size = new(201,21);
 			card.AddChild(name);
+			if (gain > 0)
+			{
+				var bonus = GameUi.Heading($"+{gain} Power",13);
+				bonus.Name = "PowerGain";
+				bonus.AddThemeColorOverride("font_color",GameUi.Mint);
+				bonus.MouseFilter = MouseFilterEnum.Ignore;
+				card.AddChild(bonus);
+				float width = bonus.GetCombinedMinimumSize().X;
+				bonus.Position = new(251-width,6);
+				name.Size = new(195-width,21);
+				card.TooltipText = $"Best swap: +{gain} Power. Sort Inventory by Power gain to compare.\n{tooltip}";
+			}
 			card.AddChild(new Label { ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
 				Text = grade, Position = new(72,28), Size = new(180,21), Modulate = GameUi.Muted });
 			loot.AddChild(card);
@@ -140,6 +154,7 @@ public partial class MissionResults : Control
 		foreach (var gear in result.Gear)
 		{
 			var item = gear.Build();
+			int gain = Campaign.BestSwap(_gameState.Data,kit,item).Power - power;
 			string detail = gear.Trick is { Slots.Count: > 0 } trick
 				? $"Lv {trick.Level}  /  {trick.Slots.OrderBy(s => s.Key).First().Value.Active.Name}" +
 					(trick.Slots.Count > 1 ? $" +{trick.Slots.Count-1}" : "")
@@ -149,7 +164,7 @@ public partial class MissionResults : Control
 				{
 					EquipmentArt.Glyph(c,new(25,28),item,1.25f);
 					if (gear.Synergy != null) EquipmentArt.SynergyMark(c,new(43,13));
-				});
+				},gain);
 		}
 		foreach (var part in result.Parts)
 			Card(part.Active.Name,$"{part.Quality}   /   {part.Mineral}",part.Quality,EquipmentArt.Mineral(part.Mineral),

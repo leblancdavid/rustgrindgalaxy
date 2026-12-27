@@ -6,7 +6,9 @@ public partial class MissionTerminal
 {
     private readonly Button[] _areas = new Button[Campaign.AreasPerSite+1];
     private int _areaIndex;
+    private (DiscoveryRecord Site, int Index)? _fundingLanding;
     private bool HasLocalSite => _gameState.Data.Discoveries.Any(s => s.Sector == _gameState.Data.Sector);
+    private int ProbeShortfall => Campaign.ProbeCost(_gameState.Data,ProbeTier.Basic) - _gameState.Data.Scrap;
 
     private void OpenScanner()
     {
@@ -18,8 +20,22 @@ public partial class MissionTerminal
     private void FocusScanner()
     {
         var basic = GetNode<Button>($"{ContentRoot}/ProbeButtons/BasicButton");
-        if (basic.IsVisibleInTree())
-            (basic.Disabled ? GetNode<Button>($"{ContentRoot}/Navigation/Missions") : basic).GrabFocus();
+        if (!basic.IsVisibleInTree()) return;
+        if (!basic.Disabled) basic.GrabFocus();
+        else if (_track.IsVisibleInTree()) _track.GrabFocus();
+        else GetNode<Button>($"{ContentRoot}/Navigation/Missions").GrabFocus();
+    }
+
+    private void OfferFreeLanding(DiscoveryRecord? selected = null)
+    {
+        _fundingLanding = _gameState.FundingLanding();
+        _track.Visible = false;
+        if (_fundingLanding is not { } landing || landing.Site == selected && landing.Index == _areaIndex) return;
+        var area = landing.Site.Areas[landing.Index];
+        _track.Text = area.Visits == 0 ? "Find free landing" :
+            $"Find free {(area.Clears > 0 ? "revisit" : "retry")}   ·   {MissionRoute.Goals[(int)area.Goal]}   +{MissionRoute.Reward(area.Goal,landing.Site.DifficultyTier)} scrap";
+        _track.TooltipText = $"Show {landing.Site.DisplayName}, area {landing.Index+1:00}. Extract to bank the reward.";
+        _track.Visible = true;
     }
 
     private void RefreshProbes()
@@ -146,13 +162,21 @@ public partial class MissionTerminal
         bool known = area.Visits > 0;
         bool objective = Campaign.CountsForCampaign(data,site,index);
         bool canExplore = data.Discoveries.Any(s => _gameState.NextArea(s) >= 0);
-        _track.Visible = !objective && !Campaign.Gate(data);
-        _track.Text = canExplore ? "Find next area" : "Search with probe";
+        bool gate = Campaign.Gate(data);
+        _fundingLanding = null;
+        if (gate ? data.Scrap < Campaign.EngineCost(data) : !canExplore && ProbeShortfall > 0)
+            OfferFreeLanding(site);
+        else
+        {
+            _track.Visible = !objective && !gate;
+            _track.Text = canExplore ? "Find next area" : "Search with probe";
+            _track.TooltipText = canExplore ? "Locate an unfinished landing in the current sector." : "Open Discovery to compare probes.";
+        }
         _launchButton.Disabled = _areas[index].Disabled;
         string location = index == Campaign.Signal ? "Signal" : $"Area {index+1:00}";
         _launchButton.Text = _launchButton.Disabled ? "Finish your first landing" :
             !known ? index == Campaign.Signal ? "Follow the signal" : $"Land in area {index+1:00}" :
-            $"{(objective ? "Launch" : "Revisit")}  ·  {MissionRoute.Goals[(int)area.Goal]}";
+            $"{(area.Clears == 0 ? "Retry" : "Revisit")}  ·  {MissionRoute.Goals[(int)area.Goal]}";
         int tier = site.DifficultyTier;
         // The new signal can exceed the original survey's Power range.
         string power = known ? _gameState.ContractPower(site,area.Goal).ToString() :
@@ -164,7 +188,8 @@ public partial class MissionTerminal
         _detailLabel.Text = $"{reward}   ·   {site.PrimaryMineral} / {site.SecondaryMineral}\n" +
             $"Route   {MissionRoute.Preview(site,index)}\n{Campaign.Sectors[site.Sector]}   ·   {Campaign.Conditions[site.Sector]}";
         _statusLabel.Text = _gameState.SaveError.Length > 0 ? _gameState.SaveError :
-            Campaign.Gate(data) ? "" : !canExplore ? "Launch a probe to discover more areas. Revisit for free to earn scrap." :
+            gate ? "" : !canExplore && ProbeShortfall > 0 ? $"Need {ProbeShortfall} more scrap for a Basic probe. Revisit for free to earn scrap." :
+            !canExplore ? "Launch a probe to discover more areas. Revisit for free to earn scrap." :
             objective ? "Campaign   /   Extract here to advance." : "Side mission   /   Loot only.";
     }
 }

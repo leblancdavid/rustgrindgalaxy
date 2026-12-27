@@ -22,6 +22,17 @@ public sealed class PlayerLoadout
             throw new System.ArgumentException("Numbered slots accept flips and grabs only.");
         _tricks[key - 1] = item;
     }
+
+    // Preview a single replacement without mutating the rider's bindings.
+    public PlayerLoadout WithModule(ModuleInstance item, int key = 1)
+    {
+        var preview = new PlayerLoadout(item.ModuleType == ModuleType.Ollie ? item : Ollie,
+            item.ModuleType == ModuleType.Grind ? item : Grind, null, null,
+            item.ModuleType == ModuleType.Ultimate ? item : Ultimate);
+        _tricks.CopyTo(preview._tricks,0);
+        if (item.ModuleType is ModuleType.Flip or ModuleType.Grab) preview.BindTrick(key,item);
+        return preview;
+    }
     public ModuleInstance Ultimate { get; }
 
     public IEnumerable<ModuleInstance> GetAllModules()

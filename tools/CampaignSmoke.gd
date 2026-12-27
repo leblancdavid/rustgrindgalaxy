@@ -1,5 +1,71 @@
 extends "res://tools/MissionSmoke.gd"
 
+func check_power_sort(inventory):
+	var saved = FileAccess.get_file_as_string(SAVE)
+	var sort = inventory.find_child("Sort",true,false)
+	var grid = inventory.find_child("SpareItems",true,false)
+	var target = inventory.find_child("TargetSlot",true,false)
+	var totals = inventory.find_child("Comparison",true,false).get_node("Totals")
+	var filter = inventory.find_child("ItemFilter",true,false)
+	assert(sort.get_item_text(4) == "Power gain")
+	sort.select(4)
+	sort.item_selected.emit(4)
+	await frames()
+	var best = grid.get_child(0).get_meta("power_gain")
+	assert(best > 0)
+	var last = best
+	while true:
+		for button in grid.get_children():
+			if button is Button:
+				var gain = button.get_meta("power_gain",-999999)
+				assert(gain <= last and (button.get_meta("category") == 7) == (gain == -999999))
+				last = gain
+		var next = inventory.find_child("NextPage",true,false)
+		if next.disabled: break
+		next.pressed.emit()
+		await frames(2)
+	filter.select(2)
+	filter.item_selected.emit(2)
+	grid.get_child(0).grab_focus()
+	await frames()
+	var key = target.selected
+	var gain = grid.get_child(0).get_meta("power_gain")
+	assert(gain > 0 and target.visible)
+	assert(totals.get_child(2).get_child(3).text.strip_edges() == "+%d" % gain)
+	assert(grid.get_child(0).accessibility_description.begins_with("Best swap: +%d Power" % gain))
+	await capture("power-sort")
+	# All four keys share the starter. Choose a different key with the same gain.
+	assert(key == 0)
+	var chosen = 1
+	target.select(chosen)
+	target.item_selected.emit(target.selected)
+	grid.get_child(1).mouse_entered.emit()
+	grid.get_child(1).mouse_exited.emit()
+	assert(target.selected == chosen)
+	assert(FileAccess.get_file_as_string(SAVE) == saved)
+	var state = root.get_node("GameState")
+	var power = state.Power
+	var id = grid.get_child(0).get_meta("id")
+	inventory.find_child("Equip",true,false).pressed.emit()
+	await frames()
+	assert(state.Power == power + gain)
+	assert(inventory.find_child("Slot%d" % (chosen+2),true,false).get_meta("id") == id)
+	assert(inventory.find_child("Slot2",true,false).get_meta("id") == "starter-Flip")
+	assert(not grid.get_children().any(func(b): return b.get_meta("id","") == id))
+	var search = inventory.find_child("Search",true,false)
+	search.text = "no such mineral"
+	search.text_changed.emit(search.text)
+	assert(grid.get_child_count() == 0)
+	search.clear()
+	search.text_changed.emit("")
+	var next_best = grid.get_child(0)
+	next_best.grab_focus()
+	var change = totals.get_child(2).get_child(3).text.strip_edges()
+	var updated_gain = next_best.get_meta("power_gain")
+	assert(change == ("—" if updated_gain == 0 else "%+d" % updated_gain))
+	filter.select(0)
+	filter.item_selected.emit(0)
+
 func drag_item(source, target, check_swap := false):
 	var start = source.get_global_rect().get_center()
 	var end = target.get_global_rect().get_center()
@@ -141,6 +207,7 @@ func run():
 	assert(receipt.get_child(22).text == "5" and receipt.get_child(25).text == receipt.get_child(26).text)
 	var loot_cards = current_scene.find_child("Loot",true,false)
 	assert(loot_cards.get_child_count() > 0)
+	assert(not loot_cards.get_child(0).has_node("PowerGain")) # First Nose grab adds a new attack at equal Power.
 	assert(loot_cards.get_parent().get_global_rect().encloses(loot_cards.get_child(0).get_global_rect()))
 	assert(current_scene.find_child("Return",true,false).get_global_rect().end.y <= root.get_visible_rect().size.y)
 	await frames(14)
@@ -195,6 +262,7 @@ func run():
 	await drag_item(inventory.find_child("Slot2",true,false),inventory.find_child("Slot5",true,false),true)
 	assert(spares.get_children().filter(func(b): return b.get_meta("id","") == spare_id).size() == 1)
 	assert(not spares.get_children().any(func(b): return b.get_meta("id","") == "starter-Flip"))
+	await check_power_sort(inventory)
 	var sort = inventory.find_child("Sort",true,false)
 	for mode in [1,2,3,0]:
 		sort.select(mode)

@@ -71,6 +71,12 @@ static class PowerBench
             if (!pass) throw new InvalidOperationException($"Power regression: {label}");
         }
         Check(baseline.Power == 100 && baseline.Dps == 10 && Math.Abs(baseline.EffectiveHp - 100/.9) < .001, "starter");
+        var grab = Campaign.FirstGrab(new Random(731)).Build();
+        var swap = Campaign.BestSwap(data,kit,grab);
+        Check(swap == (2,baseline.Power) && kit.TrickFor(2) == null, "preview prefers a free key and leaves bindings intact");
+        var rotation = kit.WithModule(grab,swap.Key).WithModule(TrickModule.StarterUltimate().Build());
+        Check(rotation.TrickFor(2) == grab && rotation.TrickFor(3) == null && kit.Ultimate == null, "travel preserves keys");
+        Check(Campaign.BestSwap(data,kit,rotation.Ultimate) == (0,Campaign.Rating(data,rotation)), "dedicated slot");
         kit.BindTrick(2, kit.TrickFor(1));
         Check(Measure(data, kit, 1) == baseline, "duplicate binding");
         Console.WriteLine("Build             Power   DPS   EHP   ideal flip DPS   short jumps (0.6s)");
@@ -97,6 +103,10 @@ static class PowerBench
         var extra = new SubmoduleItem("second", ModuleRarity.Common, "ice_lance", [new PassiveRoll("chill_duration",10)]);
         var paired = Kit();
         paired.TrickFor(1).Trick.Slots[TrickTrigger.OnStart] = extra;
+        var shared = paired.WithModule(grab,2).WithModule(grab,3).WithModule(grab,4);
+        var spare = (TrickModule.CampaignKit().First() with { Id = "spare" }).Build();
+        Check(Campaign.BestSwap(data,shared,spare).Key == 2 && shared.TrickFor(2) == grab,
+            "replace a shared binding before losing the strongest attack");
         var rail = Kit();
         rail.Grind.Trick.Slots[TrickTrigger.OnComplete] = extra;
         int pairedPower = Campaign.Rating(data, paired);

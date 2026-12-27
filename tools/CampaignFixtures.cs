@@ -54,6 +54,17 @@ public partial class CampaignFixtures : Node
         && state.Data.RideSeconds > 0 && CampaignStory.Archive(state.Data).Count() == 7
         && Campaign.Gate(state.Data) && state.Data.ProbeLaunchCount == 5;
 
+    // Skip ahead to the travel decision with too little scrap. SectorSmoke plays
+    // the full sector and checks normal travel with a funded probe.
+    public bool StageTravelShortfall(GameState state)
+    {
+        if (!GameState.Smoke || state.ActiveMission != null || state.Data.Sector != 0) return false;
+        var d = state.Data;
+        d.Objective = Campaign.Objectives;
+        d.Scrap = Campaign.EngineCost(d) - MissionRoute.Reward(MissionGoal.Extraction,d.Discoveries[0].DifficultyTier);
+        return state.SaveCampaign();
+    }
+
     private static void CheckMissionPool()
     {
         for (int sector=0;sector<Campaign.Sectors.Length;sector++)
@@ -120,6 +131,11 @@ public partial class CampaignFixtures : Node
         Check(chart.SequenceEqual(state.Data.Discoveries.SelectMany(s => s.Areas).Select(a => a.Goal)) &&
             state.Data.Objective == 1 && state.Data.Discoveries[0].Clears == 2 && state.Data.Inventory.Count > 0,
             "migration preserves progress");
+        // Unrevealed objectives cannot influence the suggestion, even when an
+        // unseen Extraction is available elsewhere on a migrated chart.
+        first = state.Data.Discoveries[0];
+        (first.Areas[0].Goal,first.Areas[1].Goal) = (MissionGoal.Hunt,MissionGoal.Extraction);
+        Check(state.FundingLanding() == (first,0),"blind landing on migrated chart");
         return state.StartNewCampaign();
     }
 

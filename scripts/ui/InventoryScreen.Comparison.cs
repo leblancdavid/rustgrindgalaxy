@@ -245,7 +245,7 @@ public partial class InventoryScreen
         _views.GetChild<Button>(1).Visible = _parts.GetChildCount() > 1;
         // Moving the pointer across another slot should not close the selected item's Details or Parts tab.
         bool pinned = _dragSlot < 0 && item == _selected && slot == TargetSlot(item);
-        ShowView(pinned && _pinnedView.HasValue ? _pinnedView.Value : old == null ? 2 : 0);
+        ShowView(pinned && _pinnedView.HasValue ? _pinnedView.Value : old == null && !PowerSort ? 2 : 0);
     }
 
     private void Part(RiderStats.Contribution source,SubmodulePassive stat,bool adding,bool alreadyActive)

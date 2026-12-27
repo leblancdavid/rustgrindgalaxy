@@ -1,0 +1,147 @@
+extends "res://tools/RouteSmoke.gd"
+
+const RIDE_LOG := "user://smoke-rides.jsonl"
+
+# Drive the real rider from the first probe to the gate. No respawn edits,
+# teleports, scripted hits, cargo grants or invulnerability.
+func ride_to_gate(opening):
+	var world = current_scene
+	var rider = world.get_node("Player")
+	assert(not rider.GodMode)
+	var logging = "--ride-log" in OS.get_cmdline_user_args()
+	var log_start = 0
+	if logging and FileAccess.file_exists(RIDE_LOG):
+		log_start = FileAccess.open(RIDE_LOG,FileAccess.READ).get_length()
+	var fixture = load("res://tools/RouteFixtures.cs").new()
+	var gaps = fixture.Gaps(world)
+	fixture.free()
+	var start = Engine.get_physics_frames()
+	var dome_ticks = 0
+	var fight_ticks = 0
+	var recovery = world.Objective().contains("Defeats")
+	var boss = world.get_node_or_null("LevelRoot/TileLevelIndustrial/SpawnedActors/Guardian")
+	var practice = opening
+	while not world.IsMissionComplete() and not world.TimedOut:
+		var locked = world.EventStatus().begins_with("LOCKDOWN")
+		if locked: dome_ticks += 1
+		var fight = is_instance_valid(boss) and boss.Engaged and absf(rider.position.x-boss.position.x) < 265
+		if recovery and world.Defeated < 3:
+			fight = get_nodes_in_group("mobs").any(func(m): return rider.position.distance_to(m.position) < 260)
+		if fight: fight_ticks += 1
+		if locked or fight or (practice and rider.position.x > 570):
+			hold("ui_right",practice and not locked and rider.is_on_floor())
+			hold("ui_left",fight and rider.is_on_floor() and rider.velocity.x > 20)
+			hold("ride_jump",rider.is_on_floor() and rider.JumpCharge < 1)
+			hold("trick_flip",not rider.is_on_floor() and rider.velocity.y < -400)
+			hold("trick_grab",not opening and rider.IsFlipping and rider.velocity.y > -240)
+			if rider.IsFlipping: practice = false
+		else:
+			hold("trick_flip",false)
+			hold("trick_grab",false)
+			ride(rider,gaps)
+			# Release direction in the air to keep the board level.
+			if not rider.is_on_floor() and not rider.IsGrinding: hold("ui_right",false)
+		await physics_frame
+		if Engine.get_physics_frames()-start > 60*240:
+			push_error("Ride stalled at %s: %s" % [rider.position,world.ProgressText()])
+			quit(1)
+			return
+	for action in ["ui_left","ui_right","grind","ride_jump","trick_flip","trick_grab"]: hold(action,false)
+	print("Ride: %.2fs, Lockdown: %.2fs, attacking: %.2fs, %d kills, %d scrap carried, %d minerals"%[
+		(Engine.get_physics_frames()-start)/60.0,dome_ticks/60.0,fight_ticks/60.0,world.Defeated,
+		world.ScrapCollected,world.GetTotalCollectedMinerals()])
+	assert(world.IsMissionComplete())
+	if opening: assert(dome_ticks > 0 and not practice)
+	if logging:
+		var file = FileAccess.open(RIDE_LOG,FileAccess.READ)
+		assert(file and file.get_length() > log_start)
+		file.seek(log_start)
+		var ride_log = JSON.parse_string(file.get_line()).Ride
+		assert(ride_log.Outcome == "extracted" and ride_log.FirstVisit and ride_log.CampaignObjective)
+		if opening:
+			assert(ride_log.Goal == "Extraction" and ride_log.Damage.ice_lance > 0 and ride_log.PerfectLandings > 0)
+		elif "--survey-seed=736" in OS.get_cmdline_user_args():
+			assert(ride_log.Goal == "Miniboss" and ride_log.Damage.chain_lightning > 0 and ride_log.Damage.ice_lance > 0)
+		elif "--survey-seed=738" in OS.get_cmdline_user_args():
+			assert(ride_log.Goal == "Timed" and world.Remaining > 0)
+		if ride_log.Goal in ["Timed","Courier"]: print("Time left: %.2fs" % world.Remaining)
+
+func run():
+	assert("--campaign" in OS.get_cmdline_user_args())
+	# GameState creates a blank smoke slot on startup. Start at an empty slot in the menu.
+	if FileAccess.file_exists(SAVE): DirAccess.remove_absolute(SAVE)
+	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
+	await scene_changed
+	await frames()
+	for button in current_scene.find_children("*","Button",true,false):
+		if button.text == "New game": button.grab_focus()
+	await tap(KEY_ENTER)
+	assert(root.gui_get_focus_owner().text.begins_with("Slot 1"))
+	await tap(KEY_ENTER)
+	await tap(KEY_ESCAPE)
+	await open_bridge()
+	await tap(KEY_ENTER)
+	await tap(KEY_DOWN)
+	await tap(KEY_ENTER)
+	await ride_to_gate(true)
+	var first = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	assert(first.Objective == 1 and first.Scrap >= 5 and first.Discoveries[0].Areas[0].Clears == 1)
+	await tap(KEY_ENTER)
+	await frames()
+	await tap(KEY_ENTER)
+	await frames()
+	await tap(KEY_I)
+	var equip = current_scene.find_child("Equip",true,false)
+	equip.grab_focus()
+	await tap(KEY_ENTER)
+	await tap(KEY_I)
+	await open_bridge()
+	var menu = current_scene.get_node(MENU)
+	menu.get_node("Navigation/Discovery").grab_focus()
+	await tap(KEY_ENTER)
+	assert(menu.get_node("ProbeButtons/BasicButton").has_focus())
+	await tap(KEY_ENTER)
+	assert(menu.get_node("Areas/Area1").has_focus() and menu.get_node("Areas/Area1").text == "Unknown")
+	await tap(KEY_DOWN)
+	await tap(KEY_ENTER)
+	var paid = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	assert(paid.TrickKeys["2"] == first.Inventory[0].Id and paid.Scrap == first.Scrap-3)
+	assert(paid.ProbeLaunchCount == 2 and paid.Discoveries[1].Areas[0].Visits == 1)
+	var notice = current_scene.get_node("Hud/Notice").text
+	print("Paid landing: ", notice)
+	assert(notice.begins_with("Discovered"))
+	await ride_to_gate(false)
+	assert(JSON.parse_string(FileAccess.get_file_as_string(SAVE)).Objective == 2)
+	await tap(KEY_ENTER)
+	await frames()
+	await capture("first-paid-clear")
+	if "--survey-seed=736" in OS.get_cmdline_user_args():
+		await compare_reward()
+	await finish("FIRSTFLIGHT SMOKE PASSED")
+
+func compare_reward():
+	var card = current_scene.find_child("Loot",true,false).get_child(0)
+	var badge = card.get_node("PowerGain")
+	assert(card.get_global_rect().encloses(badge.get_global_rect()))
+	assert(not badge.get_global_rect().intersects(card.get_child(0).get_global_rect()))
+	var gain = int(badge.text.get_slice(" ",0))
+	assert(gain > 0)
+	await tap(KEY_ENTER)
+	await frames()
+	await tap(KEY_I)
+	var kit = current_scene.get_node("Loadout")
+	var sort = kit.find_child("Sort",true,false)
+	sort.select(4)
+	sort.item_selected.emit(4)
+	await frames()
+	assert(kit.find_child("SpareItems",true,false).get_child(0).get_meta("power_gain") == gain)
+	assert(kit.find_child("TargetSlot",true,false).selected == 2)
+	assert(kit.find_child("Comparison",true,false).get_node("Totals").is_visible_in_tree())
+	await capture("first-power-gain")
+	var state = root.get_node("GameState")
+	var power = state.Power
+	kit.find_child("Equip",true,false).grab_focus()
+	await tap(KEY_ENTER)
+	assert(state.Power == power + gain)
+	var saved = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	assert(saved.TrickKeys["2"] == saved.Inventory[0].Id and saved.TrickKeys["3"] == saved.Inventory[1].Id)

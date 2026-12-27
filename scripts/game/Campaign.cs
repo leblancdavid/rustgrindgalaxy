@@ -55,12 +55,29 @@ public static class Campaign
             ? index == Signal : index != Signal && site.Areas[index].Clears == 0);
 
     public static string Title(GameData d) => Finished(d) ? $"Prestige {d.Prestige}  ·  Next Crown P{Challenge(d)}" :
-        Gate(d) ? $"Engine ready  ·  Travel to {Sectors[d.Sector + 1]}" :
+        Gate(d) ? d.Scrap < EngineCost(d) ? $"Sector clear  ·  Need {EngineCost(d)-d.Scrap} more scrap for travel" :
+            $"Engine ready  ·  Travel to {Sectors[d.Sector + 1]}" :
         d.Objective == AreaClears ? $"{Sectors[d.Sector]}  ·  Signal located" :
         $"{Sectors[d.Sector]}  ·  {d.Objective}/{AreaClears} areas cleared";
 
     public static string Progress(GameData d) => d.Objective == Objectives ? "Sector clear" :
         d.Objective == AreaClears ? "Signal located" : $"{d.Objective}/{AreaClears} areas";
+
+    // A spare is compared independently against the equipped loadout. An
+    // empty key wins a tie so adding a new trick preserves existing bindings.
+    public static (int Key, int Power) BestSwap(GameData data, PlayerLoadout kit, ModuleInstance item)
+    {
+        if (item.ModuleType is not (ModuleType.Flip or ModuleType.Grab))
+            return (0,Rating(data,kit.WithModule(item)));
+        int key = 1, best = -1;
+        for (int i=1;i<=4;i++)
+        {
+            int power = Rating(data,kit.WithModule(item,i));
+            if (power > best || power == best && kit.TrickFor(i) == null && kit.TrickFor(key) != null)
+                (key,best) = (i,power);
+        }
+        return (key,best);
+    }
 
     public static int Rating(GameData d, PlayerLoadout loadout)
     {
@@ -141,6 +158,16 @@ public static class Campaign
     }
 
     public static Random CargoRandom(long seed, int roll) => new(unchecked((int)seed + 7919 * roll));
+
+    public static GearItem FirstGrab(Random rng)
+    {
+        var item = Host(100,ModuleType.Grab,rng,guaranteed:true);
+        item.Trick.Variant = 0;
+        item.Trick.Slots.Clear();
+        item.Trick.Slots[TrickTrigger.OnStart] = new(Guid.NewGuid().ToString("N"),ModuleRarity.Common,
+            "chain_lightning",new[] { new PassiveRoll("grind_speed",5) });
+        return item with { Name = "Nose grab" };
+    }
 
     public static int Budget(int power, Random rng)
     {
