@@ -72,7 +72,7 @@ public partial class CombatDroneEnemy : EnemyBase
             _introduced = true;
             _phaseTwo = Enraged;
             _burstTimer = 1.6f;
-            GetNode<GameState>("/root/GameState").Sounds.Play(GameAudio.Cue.Alarm);
+            GetNode<GameState>("/root/GameState").Sounds.GuardianAlarm(this);
             if (Player.GetParent() is World world)
                 world.HudLayer.Notify((IsWarden ? Campaign.Guardians[Sector] : "Sentinel") +
                     (Enraged ? "   /   Phase 2" : "   /   Incoming"), 1.35f);

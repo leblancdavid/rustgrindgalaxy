@@ -86,8 +86,33 @@ public partial class PlayerController
         public SubmoduleActive Attack;
     }
     private readonly List<Zone> _zones = new();
+    // Sequence the sounds on the socket clock so inventory and pause freeze
+    // flight. These accents follow the cast without delaying damage.
+    private readonly List<(float At, float X, bool Mortar)> _impactSounds = new();
+
+    private void WakeSplash(Vector2 point)
+    {
+        // Let droplets fall through gaps silently. Estimate flight from the
+        // board to the first solid surface under the cast.
+        using var ray = PhysicsRayQueryParameters2D.Create(point + Vector2.Up*4, point + Vector2.Down*720, 1);
+        using var hit = GetWorld2D().DirectSpaceState.IntersectRay(ray);
+        if (hit.Count == 0) return;
+        float height = ((Vector2)hit["position"]).Y - ray.From.Y;
+        float flight = (Mathf.Sqrt(310*310 + 2*1100*height) - 310) / 1100;
+        _impactSounds.Add((_clock + flight, point.X, false));
+    }
+
     private void TickZones()
     {
+        for (int i = _impactSounds.Count - 1; i >= 0; i--)
+        {
+            var sound = _impactSounds[i];
+            if (_clock < sound.At) continue;
+            _impactSounds.RemoveAt(i);
+            float dx = sound.X - GlobalPosition.X;
+            if (sound.Mortar) _sounds?.MortarImpact(dx);
+            else _sounds?.Play(GameAudio.Cue.WakeDrop, dx:dx);
+        }
         for (int i = _zones.Count - 1; i >= 0; i--)
         {
             var z = _zones[i];
@@ -175,6 +200,7 @@ public partial class PlayerController
                 float life = held ? .38f : well ? 1 : 2;
                 float zoneRadius = (well ? SubmoduleCatalog.WellRadius : SubmoduleCatalog.WakeRadius) * reach;
                 ShowAttack(a.Id, RiderCenter, center.Value, zoneRadius, life);
+                if (!well) WakeSplash(center.Value);
                 _zones.Add(new Zone { Point = center.Value, Attack = a, Strength = p * (held ? .55f : 1),
                     Pull = normal * (held ? .55f : 1), Radius = zoneRadius, Until = _clock + life, Next = _clock });
                 return;
@@ -214,6 +240,7 @@ public partial class PlayerController
             case "cinder_mortar":
                 var impact = origin + target.Velocity.LimitLength(200) * .14f;
                 ShowAttack(a.Id, RiderCenter, impact, radius * .65f, .42f);
+                _impactSounds.Add((_clock + .25f, impact.X, true));
                 foreach (var e in Nearby(radius * .65f, impact)) Hit(e, origin: impact);
                 break;
             case "acid_spit": case "spore_bloom":

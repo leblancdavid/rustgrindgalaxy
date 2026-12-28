@@ -3,6 +3,8 @@ using Godot;
 using System;
 using System.Linq;
 
+internal enum ListeningPreset { Balanced, Immersive, Headphones, Night, Combat }
+
 public sealed class GameSettings
 {
     private const int Jump = 2, FirstTrick = 4;
@@ -108,8 +110,11 @@ public sealed class GameSettings
     public int Mode, Resolution = 1, Limit, Samples = 2, Volume = 100, RenderScale = 4;
     public bool Vsync = true, Chirps = true;
     public bool Numbers = true, ReducedFlash, ReducedMotion, Vibration = true, Hints = true, Contrast;
-    public static readonly string[] Buses = { "Music","SFX","Ambience","UI" };
-    public int[] Mix { get; } = { 65,100,60,90 };
+    public const string BoardBus = "Board", ReflectionsBus = "Reflections";
+    public static readonly string[] Buses = { "Music","SFX","Ambience","UI",BoardBus,ReflectionsBus };
+    public int[] Mix { get; } = { 65,100,60,90,75,70 };
+    internal ListeningPreset Preset { get; set; }
+    internal event Action? MixChanged;
 
     public void Initialize(Window window)
     {
@@ -132,6 +137,8 @@ public sealed class GameSettings
             Contrast = Read("contrast",0,1) == 1;
             Hints = Read("hints",1,1) == 1;
             Chirps = Read("chirps",1,1) == 1;
+            int preset = _file.GetValue("settings","listening",0).AsInt32();
+            Preset = Enum.IsDefined((ListeningPreset)preset) ? (ListeningPreset)preset : ListeningPreset.Balanced;
             for (int i=0;i<Mix.Length;i++) Mix[i] = Read(Buses[i],Mix[i],100);
             for (int i = 0; i < Keys.Length; i++)
             {
@@ -219,15 +226,28 @@ public sealed class GameSettings
         return _file.Save(Path) == Error.Ok;
     }
 
-    private void ApplyMix()
+    internal void ApplyMix()
     {
         for (int i=0;i<Mix.Length;i++)
         {
             int bus = AudioServer.GetBusIndex(Buses[i]);
             if (bus < 0) continue;
             AudioServer.SetBusMute(bus,Mix[i] == 0);
-            AudioServer.SetBusVolumeDb(bus,Mathf.LinearToDb(Math.Max(1,Mix[i])/100f));
+            // Apply trims to the saved faders without accumulating them on each switch.
+            float trim = (Preset,Buses[i]) switch
+            {
+                (ListeningPreset.Immersive,"Ambience") => 3,
+                (ListeningPreset.Immersive,ReflectionsBus) => 2,
+                (ListeningPreset.Headphones,ReflectionsBus) => -2,
+                (ListeningPreset.Night,"Ambience") => 2,
+                (ListeningPreset.Combat,"Ambience") => -5,
+                (ListeningPreset.Combat,"Music" or BoardBus) => -3,
+                (ListeningPreset.Combat,ReflectionsBus) => -6,
+                _ => 0
+            };
+            AudioServer.SetBusVolumeDb(bus,Mathf.LinearToDb(Math.Max(1,Mix[i])/100f) + trim);
         }
+        MixChanged?.Invoke();
     }
 
     public bool SaveComfort()
@@ -240,6 +260,7 @@ public sealed class GameSettings
         _file.SetValue("settings","contrast",Contrast ? 1 : 0);
         _file.SetValue("settings","hints",Hints ? 1 : 0);
         _file.SetValue("settings","chirps",Chirps ? 1 : 0);
+        _file.SetValue("settings","listening",(int)Preset);
         ApplyMix();
         return _file.Save(Path) == Error.Ok;
     }

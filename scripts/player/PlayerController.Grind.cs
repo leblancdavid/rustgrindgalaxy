@@ -65,6 +65,7 @@ public partial class PlayerController : CharacterBody2D
 		// keep the live balance and just get a small jerk in the turn direction.
 		if (_activeRail != null)
 		{
+			_sounds?.RailJoint(rail.RenderedFinish, _railSpeed);
 			_balanceValue = Mathf.Clamp(
 				_balanceValue + entryCurve * BalanceMaxOffset * JunctionBalanceJerkRatio,
 				-BalanceMaxOffset,

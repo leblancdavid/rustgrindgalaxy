@@ -125,10 +125,8 @@ public sealed partial class PlaceholderModels
 
     internal void ReflectLights(CombatLighting combat) => _lighting.ReflectLights(combat);
 
-    internal WeatherState UpdateLandscape(Vector3 focus, RiderModel rider, float time, LevelTile tile, Biome previous, float fraction)
+    internal WeatherState UpdateLandscape(Vector3 focus, RiderModel rider, float time, Biome previous, Biome zone, float blend)
     {
-        var zone = tile.Zone;
-        float blend = tile.Transition ? Mathf.SmoothStep(0,1,fraction) : 1;
         float elevation = CameraElevation(focus);
         var weather = _weather.Update(focus,elevation,rider.Position,time,previous,zone,blend);
         float lightTime = _weather.SteadyLights ? 0 : time;
@@ -239,6 +237,7 @@ public sealed partial class PlaceholderModels
                 if (_backdrop.Place(form,foot.X,scale))
                 {
                     Landmark(view,batch,form,foot,scale,shade,body);
+                    SoundSites.Add((foot+Vector3.Up*56*scale,tile.Zone));
                     if (scale>=1 && form is (Form.Broadleaf or Form.Palm))
                         ExposedRoots(batch,new(foot.X,foot.Y+25,0),slope,scale*.79f);
                 }

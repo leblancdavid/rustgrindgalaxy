@@ -40,7 +40,9 @@ To try all 72 riding techniques, choose **Inventory → Practice** aboard ship. 
 
 Open **Inventory → Race** aboard ship to take turns racing a friend’s ghost. **Manage** stores five loadouts and protects favorite items. See the [playtest guide](docs/GAMEPLAY_REVIEW.md) for controls and accessibility options.
 
-[Listen to 47 seconds of game audio](docs/audio/SoundCheck.mp3). In **Settings → Sound and accessibility**, use **Hear Ren** to cycle through the radio voices. Turning off **Dialogue chirps** keeps the captions, steel knocks and combat warnings.
+[Weapons and ship machinery, before and after](docs/audio/DeckCheck.mp3) · [Compare the five presets](docs/audio/PresetCheck.mp3) · [Patrols, five biomes and cover](docs/audio/SpaceCheck.mp3) · [Mountain encounter, surfaces and guardians](docs/audio/FieldCheck.mp3) · [Opening and first ride](docs/audio/SoundCheck.mp3) · [Starter ride comparison](docs/audio/MixComparison.mp3).
+
+In **Settings → Sound and accessibility**, choose a [listening preset](docs/SFX_PLAN.md#listening-presets): **Balanced**, **Immersive**, **Headphones**, **Night mode** or **Combat focus**. Changing presets preserves your six volume sliders, including **Motor & grind** and **Reverb & echo**. **Hear Ren** cycles through the radio voices. Turning off **Dialogue chirps** keeps the captions, steel knocks and combat warnings.
 
 ## Verify the game
 

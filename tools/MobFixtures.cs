@@ -125,7 +125,7 @@ public partial class MobFixtures : Node
     {
         var shot = GD.Load<PackedScene>("res://scenes/projectiles/BulletProjectile.tscn").Instantiate<BulletProjectile>();
         actors.AddChild(shot);
-        shot.Initialize(position,Vector2.Right,240);
+        shot.Initialize(position,kind == 5 ? Vector2.Down : Vector2.Right,240);
         switch (kind)
         {
             case 1: shot.ArcGravity = 780; break;

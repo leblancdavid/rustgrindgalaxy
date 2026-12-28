@@ -5,6 +5,7 @@ public sealed partial class PlaceholderModels
 {
     private readonly List<LevelTile> _land = new();
     private readonly List<Vector3> _vents = new();
+    internal readonly List<(Vector3 Point, Biome Zone)> SoundSites = new();
     private readonly MeshInstance3D[] _steam = new MeshInstance3D[24];
     private readonly Node3D[] _weeds = new Node3D[3];
     private readonly Node3D[] _bugs = new Node3D[15];
@@ -128,6 +129,7 @@ public sealed partial class PlaceholderModels
             for (int j=-1;j<=1;j++)
                 batch.Part(basePoint+new Vector3(j*5,6,9),new(2.5f,6,2),ArmorDetails.Brass,-.42f);
             _vents.Add(basePoint+Vector3.Up*18);
+            SoundSites.Add((_vents[^1],tile.Zone));
         }
     }
 
@@ -218,7 +220,9 @@ public sealed partial class PlaceholderModels
                 float scale = rng.Next(62,87)*.01f;
                 var ground = new Vector3(tile.Position.X+x,-tile.Position.Y-y,0);
                 // Leave room for a drum and its fittings in front of the mast.
-                batch.Draw(tall,ground+new Vector3(0,-7-Mathf.Abs(left-right)*.1f,hardware ? -42 : -32),scale,paint,trim);
+                var stem = ground+new Vector3(0,-7-Mathf.Abs(left-right)*.1f,hardware ? -42 : -32);
+                batch.Draw(tall,stem,scale,paint,trim);
+                SoundSites.Add((stem+Vector3.Up*42*scale,tile.Zone));
                 if (tile.NaturalGround && tall is (Form.Broadleaf or Form.Palm))
                     ExposedRoots(batch,ground,slope,scale);
             }

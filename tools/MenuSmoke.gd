@@ -82,6 +82,9 @@ func run():
 		assert(InputMap.action_get_events("shared_jump")[0].button_index == JOY_BUTTON_Y)
 		assert(InputMap.action_get_events("grind")[1].button_index == JOY_BUTTON_A)
 		assert(AudioServer.is_bus_mute(AudioServer.get_bus_index("Music")))
+		assert(AudioServer.is_bus_mute(AudioServer.get_bus_index("Board")))
+		assert(AudioServer.is_bus_effect_enabled(0,0) and AudioServer.get_bus_effect(0,0) is AudioEffectCompressor)
+		assert(is_equal_approx(AudioServer.get_bus_volume_linear(AudioServer.get_bus_index("Reflections")), .41))
 		assert(is_equal_approx(root.scaling_3d_scale,0.75))
 		change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 		await scene_changed
@@ -155,11 +158,18 @@ func run():
 	await press("Apply")
 	await press("Back")
 	await press("Sound and accessibility")
+	var preset = root.gui_get_focus_owner()
+	assert(preset is OptionButton and preset.accessibility_name == "Listening preset")
+	preset.select(3)
 	await tap(KEY_LEFT)
 	assert(current_scene.find_children("*","Button",true,false).any(func(b): return b.text == "Back [Esc]"))
-	current_scene.find_children("*","HSlider",true,false)[0].value = 0
+	var sliders = current_scene.find_children("*","HSlider",true,false)
+	assert(sliders.size() == 6)
+	sliders[0].value = 0
 	check_settings()
 	await capture("comfort")
+	sliders[4].value = 0
+	sliders[5].value = 41
 	var chirps = current_scene.find_children("*","CheckBox",true,false).filter(func(b): return b.text == "Dialogue chirps")[0]
 	chirps.button_pressed = false
 	await press("Apply")

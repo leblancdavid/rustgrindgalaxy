@@ -16,6 +16,9 @@ import soundfile as sf
 OUT = Path(__file__).resolve().parents[1] / "assets/audio"
 RATE = 44100
 TAU = 2 * np.pi
+BIOMES = ("Industrial", "Station", "Jungle", "Hills", "Desert", "Mountain", "Underwater", "Caves", "Ruins", "City")
+AMBIENCE = ("Ship", *BIOMES, "Rain", "Air")
+BAYS = ("Foundry", "Augments", "Bridge", "Systems", "Hangar")
 rng = np.random.default_rng(731)
 
 
@@ -411,8 +414,7 @@ def scenery(kind, length):
 
 
 def ambience():
-    for kind in ("Ship", "Industrial", "Station", "Jungle", "Hills", "Desert", "Mountain",
-                 "Underwater", "Caves", "Ruins", "City", "Rain", "Air"):
+    for kind in AMBIENCE:
         left = scenery(kind, 14)
         right = scenery(kind, 14)
         render(kind, np.column_stack((left+.4*right, right+.4*left)), True)
@@ -491,11 +493,303 @@ def machinery():
     render("Decoy", mix(ren, (.54, .55*echo), (1.08, .24*echo)))
 
 
+def patrols():
+    # A planted boot has weight, a little grit and a loose latch. Small feet
+    # get a much shorter pair of clicks so a running pack doesn't sound heavy.
+    for i, suffix in enumerate(("", "2", "3")):
+        sole = foley(f"footstep_concrete_{i:03}", .91, .19, 4200)
+        render("Step"+suffix, mix(.76*sole, .53*punch(109, .14),
+                                  (.013, .51*impact("Plate_light", i, .88, .12)),
+                                  (.051, .21*impact("Metal_light", 4-i, 1.17, .071)),
+                                  (.032, .14*jet(.134, 386, 1840))))
+        render("Skitter"+suffix, mix(.62*foley(f"footstep0{i}", 1.55, .093),
+                                     .48*impact("Tin_medium", i, 1.76, .06),
+                                     (.028+i*.004, .34*impact("Generic_light", 4-i, 1.44, .053)),
+                                     .15*shape(tone(.066, 791, 318, bite=.45), .002, 49)))
+
+    length = 5
+    t = time(length)
+    # Offset the two fans and vary the load slowly. Keep the carrier below
+    # drone charge tones, and leave air between the blades.
+    blades = 18*t + .08*np.sin(TAU*1.6*t) + .16*np.sin(TAU*.6*t)
+    rotor = 0
+    for phase in (blades, 1.043*blades+.38):
+        rotor += (.67+.32*np.sin(TAU*phase)) * (
+            .23*np.sin(TAU*phase*6) + .095*np.sin(TAU*phase*12) + .054*np.sin(TAU*phase*31)
+            + .94*air(length, 220, 1210) + .31*air(length, 1430, 4350))
+    render("Rotor", rotor, True)
+
+    wings = .13*air(length, 180, 1200)
+    for i, pos in enumerate(np.arange(.024, length-.23, .316)):
+        pos += rng.uniform(-.026, .026)
+        put(wings, pos, jet(.215, 219, 1880, .028), .96)
+        put(wings, pos+.063, jet(.121, 1160, 3940, .017), .46)
+        put(wings, pos+.011, foley(f"cloth{i%4+1}", 1.85, .148), .21)
+    render("Flutter", wings, True)
+
+    wheels = (.45+.11*np.sin(TAU*8*t)) * (air(length, 110, 710) + .22*air(length, 810, 2660))
+    wheels += .073*np.sin(TAU*149*t + .57*np.sin(TAU*7.8*t))
+    for i, pos in enumerate(np.arange(.024, length-.1, .083)):
+        put(wheels, pos, impact("Metal_light", i%5, 1.18, .073), .15 if i%4 else .27)
+    render("Roll", wheels, True)
+
+    # Bolted-down sentries swivel in short, irregular strokes.
+    servo = .069*air(length, 123, 480)
+    for i, pos in enumerate((.07, .41, 1.51, 2.3, 2.75, 4.07, 4.52)):
+        n = .18 + .043*(i%3)
+        stroke = tone(n, 263+i*8, 182 if i%2 else 413, bite=.68) + .49*air(n, 215, 1720)
+        put(servo, pos, shape(stroke, .025, 3, .052), .22)
+        put(servo, pos+n-.017, impact("Generic_light", i%5, .89, .091), .27)
+    render("Servo", servo, True)
+
+
+def board_contact():
+    # Retain the board's suspension and a tiny latch inside every surface.
+    # Replace the steel deck impact rather than doubling its transient.
+    for i, suffix in enumerate(("", "2", "3")):
+        body = mix(.52*impact("Soft_heavy", i, .89), .41*punch(),
+                   (.012, .19*impact("Metal_light", i, 1.28, .1)))
+        grit = mix(*[(t, impact("Mining", (i+j)%5, 1.38+.16*j, .14)*(.33-.067*j))
+                     for j, t in enumerate((.018, .047, .097, .165))])
+        render("LandRock"+suffix, mix(body, grit, foley(f"footstep_concrete_{i:03}", .72),
+                                      .28*impact("Mining", i, .74)))
+        render("LandSand"+suffix, mix(body, .62*grit, .86*jet(.45, 390, 6700, .012),
+                                      (.018, .68*foley(f"footstep_grass_{i:03}", .73, .27, 2900))))
+        render("LandSnow"+suffix, mix(body, 1.1*foley(f"footstep_snow_{i:03}", .74),
+                                      (.055, .62*foley(f"footstep_snow_{4-i:03}", 1.38)),
+                                      .4*jet(.29, 1800, 5200, .038)))
+        render("LandLeaf"+suffix, mix(.83*body, foley(f"footstep_grass_{i:03}", .78),
+                                      (.024, .65*foley(f"footstep_grass_{4-i:03}", 1.39)),
+                                      (.036, .35*foley(f"cloth{i+1}", 1.3, .24))))
+        bubbles = [(.021+j*.039, .13*shape(tone(.084, f, 1.92*f), .004, 45))
+                   for j, f in enumerate(rng.uniform(180, 710, 5))]
+        render("LandReef"+suffix, mix(band(body, 55, 1400), .75*jet(.33, 64, 671, .022), *bubbles))
+        render("Whiz"+suffix, mix(1.2*jet(.19, 480, 6600, .032), .55*jet(.22, 180, 870, .047),
+                                  (.007, .19*shape(tone(.141, 2080-i*220, 410, bend=2), .021, 14))))
+        if i < 2:
+            render("Joint"+suffix, mix(impact("Plate_light", i, 1.28, .107), .29*steel(307, .14),
+                                       (.021, .52*impact("Metal_light", i+2, 1.6, .094))))
+            render("JointSoft"+suffix, mix(impact("Wood_light", i, .83, .107), .25*punch(139, .1),
+                                           (.024, .49*foley(f"cloth{i+2}", 1.76, .124))))
+            render("Pass"+suffix, mix(shape(air(.35, 90, 570), .127, 1, .22),
+                                      (.04, .44*shape(air(.23, 505, 2300+i*900), .073, 0, .15))))
+
+    # A shared low gust with finer uncorrelated eddies over each shoulder.
+    t = time(7)
+    low = air(7, 68, 234)*(.71+.35*air(7, .9, 3.4))
+    def shoulder():
+        flutter = .55 + .34*air(7, 4, 12) + .13*np.sin(TAU*15*t)
+        return low + flutter*(air(7, 223, 1210) + .45*air(7, 1270, 5100))
+    render("Turbulence", np.column_stack((shoulder(), shoulder())), True)
+
+
+def landmarks():
+    # Mono, placed by the mission's 3D listener. Give each site two possible
+    # events with different rhythms, separated at run time by several seconds.
+    def pair(zone, a, b):
+        render("Local"+zone, a)
+        render("Local"+zone+"2", b)
+
+    pair("Industrial", mix(impact("Plate_medium", 1, .69), (.068, 1.6*jet(.88, 420, 4520, .041)),
+                           (.39, .59*foley("metalLatch", .7))),
+         mix(foley("creak3", 1.4, .39), (.19, jet(.47, 102, 610)), (.37, impact("Metal_heavy", 2, .73))))
+    pair("Station", room(mix(foley("doorClose_2", .75), (.16, jet(1.02, 189, 2090, .16))), .52),
+         mix(arc(.089), (.12, .34*shape(air(.62, 420, 3100), .04, 2)),
+             (.16, .11*shape(tone(.29, 810, 690, bite=1.4), .04, 9)), (.58, .76*arc(.091))))
+
+    def call(length, base, rise):
+        t = time(length)
+        freq = base + rise*np.sin(np.pi*t/length) + 28*np.sin(49*t)
+        phase = TAU*np.cumsum(freq)/RATE
+        return shape(np.sin(phase)+.22*np.sin(phase*2.012), length*.23, .45, length*.61)
+    grass = [foley(f"footstep_grass_{i:03}", s) for i, s in enumerate((.56, .94, 1.17, .81))]
+    pair("Jungle", room(mix(call(.34, 728, 440), (.24, .65*call(.48, 560, 334))), .58, .46),
+         mix(grass[0], (.14, grass[1]), (.23, grass[2]), (.33, .42*call(.26, 905, 390))))
+    pair("Hills", mix(call(.18, 1408, 420), (.34, .75*call(.115, 1550, 210)),
+                      (.49, .54*call(.19, 1259, 355))),
+         mix(shape(air(1.21, 300, 2960), .37, .67, .82), (.15, grass[3]), (.37, .61*grass[0])))
+    pair("Desert", mix(shape(air(1.38, 780, 6590), .45, .63, .9), .58*jet(.89, 140, 630, .32)),
+         mix(*[(.014*i**1.55, impact("Tin_medium", i%5, 1.43, .12)*(.8-.064*i)) for i in range(11)]))
+
+    fall = mix(*[(pos, impact("Mining", i, .63+i*.14)*(.98-i*.19))
+                 for i, pos in enumerate((0, .12, .28, .53, .63))])
+    pair("Mountain", room(mix(impact("Glass_medium", 1, .7), (.11, foley("creak1", 1.4, .49)),
+                              (.24, .62*impact("Glass_light", 2, .82))), .81, .44), room(fall, .94, .51))
+    pair("Underwater", room(mix(ping(663, 1.08, .02), (.48, .38*ping(660, .81, .02))), .62, .38),
+         room(mix(call(1.62, 142, 92), .27*call(1.62, 287, 188)), .88, .67))
+    pair("Caves", room(mix(shape(tone(.16, 493, 1120, bend=4), .002, 24),
+                           (.34, .62*shape(tone(.19, 380, 870, bend=4), .003, 23))), 1.14, .89),
+         room(mix(.78*fall, 1.4*jet(1.31, 55, 350, .075)), 1.22, .74))
+    pair("Ruins", mix(arc(.19), (.25, .79*arc(.06)), (.4, arc(.38)), (.58, .77*impact("Plate_light", 2))),
+         room(mix(foley("creak3", .66, .85), (.51, impact("Plate_heavy", 3, .63))), .67, .43))
+    pair("City", shape(air(1.32, 145, 1060)+.28*tone(1.32, 346, 139, bite=.6), .59, 0, .73),
+         mix(shape(air(1.52, 90, 660), .76, 0, .76), (.39, .17*call(.45, 370, -13)),
+             (.39, .12*call(.43, 462, -17))))
+
+
+def reactions():
+    for i, suffix in enumerate(("", "2")):
+        render("Spot"+suffix, mix(impact("Generic_light", i, 1.48, .081),
+                                  .38*shape(tone(.084, 508+i*118, 720, bite=.66), .013, 16),
+                                  (.094, .26*shape(tone(.115, 790, 1170-i*204, bite=.53), .009, 19))))
+        t = time(.286)
+        jaw = tone(.286, 213+i*43, 68, bend=1.6, bite=1.13) + .63*air(.286, 192, 1250)
+        render("Snarl"+suffix, mix(shape(jaw*(.68+.31*np.sin(TAU*(26*t-29*t*t))), .022, 8, .08),
+                                   (.024, .53*foley("creak1", 2.14, .21))))
+        render("Sputter"+suffix, mix(*[(pos, mix(.52*arc(.071), .21*impact("Metal_light", j, 1.35, .094),
+                                                 .24*shape(tone(.12, 171, 61, bite=1.37), .002, 22)))
+                                         for j, pos in enumerate((0, .074+i*.043, .236-i*.032))]))
+        render("BreakLight"+suffix, mix(.56*punch(121, .17), .73*arc(.148),
+                                        impact("Tin_medium", i, 1.36, .23), (.043, foley("handleCoins", 1.46, .28))))
+        render("BreakHeavy"+suffix, mix(.9*punch(49, .5), impact("Metal_heavy", i, .57),
+                                        (.086, impact("Plate_heavy", i+2, .61)),
+                                        (.21, .54*impact("Mining", i, .65)), 1.5*jet(.85, 48, 820, .06)))
+        render("BreakCrystal"+suffix, mix(.62*punch(72, .31), impact("Glass_heavy", i, .75),
+                                          (.052, .58*impact("Mining", i, 1.38)),
+                                          (.12, .29*steel(628+i*44, .56))))
+
+    # Short mechanical signatures beneath the arena alarm. Keep clear of the
+    # first charge and never use the sisters' knock pattern or a warning tick.
+    render("KeeperDrive", mix(foley("metalLatch", .58), (.12, impact("Metal_heavy", 1, .48)),
+                              (.16, 1.2*jet(.64, 80, 870))))
+    render("FangDrive", mix(impact("Glass_light", 3, .57), .52*steel(381, .7),
+                            .25*shape(tone(.56, 1380, 378, bite=.13), .052, 5)))
+    render("SporeDrive", mix(foley("creak1", .73, .6), (.17, .67*foley("creak3", .9, .62)),
+                             .46*shape(tone(.72, 76, 126, bite=1), .19, 2, .34)))
+    render("SunDrive", mix(arc(.36), .49*shape(tone(.69, 86, 196, bite=1.68), .09, 2.5, .31),
+                           (.26, .78*jet(.48, 160, 1700))))
+    render("HollowDrive", shape(tone(.76, 189, 82, bite=.64)+tone(.76, 197, 91, bite=.74), .086, 2, .3))
+    render("CrownDrive", mix(.59*steel(186, .73), impact("Plate_heavy", 1, .62),
+                             (.14, .39*steel(278, .61)), (.21, .74*arc(.46)), (.28, .31*steel(374, .49))))
+
+
+def shells():
+    for i, suffix in enumerate(("", "2", "3")):
+        # A common short impulse, then different resonances in the shell.
+        thud = punch(108+i*8, .16)
+        render("HitPlate"+suffix, mix(.81*thud, impact("Plate_heavy", i, .76, .17),
+                                      .37*steel(185+i*13, .24), (.023, .53*impact("Metal_medium", i, .84))))
+        render("HitCrystal"+suffix, mix(.51*thud, impact("Glass_light", i, 1.08, .16),
+                                        .31*ping(1084+i*65, .26), (.017, .26*ping(1615+i*82, .19))))
+        render("HitBloom"+suffix, mix(.57*thud, impact("Punch_medium", i, .94),
+                                      (.009, .67*foley("cloth"+str(i+1), 1.37, .18)),
+                                      (.028, .6*jet(.2, 350, 2100, .013))))
+        if i < 2:
+            chips = [(.095+.026*j**1.48+rng.uniform(0, .028),
+                      (.64-.041*j)*impact(("Tin_medium", "Mining", "Plate_light")[j%3],
+                                          (j+i)%5, rng.uniform(.71, 1.58), .135)) for j in range(10)]
+            render("Debris"+suffix, room(mix(punch(48+i*5, .58), 1.27*jet(.72, 46, 470, .039),
+                                              .25*ping(144, .31, .48), *chips), .32, .19))
+    render("Crack", mix(.62*punch(69, .32), impact("Plate_heavy", 1, .63),
+                        (.024, impact("Plank_medium", 4, .82)), (.052, .73*impact("Mining", 2, 1.07)),
+                        (.139, .42*impact("Metal_light", 4, .71))))
+    # A split transient with a short rising overtone reads on small speakers.
+    render("Critical", mix(punch(94, .24), (.023, .85*foley("drawKnife2", 1.67, .16)),
+                           (.041, .38*shape(tone(.14, 490, 984, bite=.35), .012, 18)),
+                           (.058, .23*ping(1480, .19, .07))))
+
+
+def weapons():
+    # The original six mineral launches remain on their signature attacks.
+    # Short directional tails answer them from the far end of each stroke.
+    def sweep(length, start, end, high):
+        return mix(shape(air(length, 193, high), length*.24, 1, length*.62),
+                   .26*shape(tone(length, start, end, bite=.28), .015, 5, length*.39))
+
+    render("Ignite", mix(foley("metalClick", 1.31, .13), (.015, jet(.28, 90, 1250, .04)), .47*arc(.11)))
+    render("Mortar", mix(impact("Metal_heavy", 4, .66, .22), .87*punch(73, .26),
+                         (.025, jet(.31, 260, 2400, .01))))
+    render("MortarAir", sweep(.25, 620, 192, 2170))
+    render("MortarBurst", room(mix(punch(57, .49), 1.87*jet(.61, 52, 1020, .004),
+                                   (.021, impact("Mining", 0, .72)), (.064, .72*arc(.35))), .34))
+    render("Spores", mix(foley("clothBelt", .96, .2), jet(.26, 320, 2190, .041),
+                         .21*shape(tone(.21, 162, 334), .007, 17)))
+    render("BloomPop", mix(sweep(.17, 261, 630, 2800), (.111, .38*impact("Punch_medium", 2, 1.46)),
+                           (.129, .31*foley("footstep_grass_001", 1.52, .16))))
+    render("AcidSplash", mix(sweep(.15, 683, 170, 1730), (.084, .8*jet(.31, 980, 4700, .008)),
+                             *[(.09+i*.024, .16*ping(335+137*i, .078)) for i in range(5)]))
+    render("Wake", mix(jet(.33, 680, 4200, .025), .49*sweep(.25, 433, 129, 1670)))
+    render("WakeDrop", mix(jet(.23, 330, 3300, .004), .16*shape(tone(.094, 260, 740), .003, 35)))
+    render("IceTrail", mix(sweep(.15, 1430, 586, 4030), (.067, .47*impact("Glass_light", 4, 1.33, .155)),
+                           (.092, .16*ping(1280, .22, .04))))
+    render("Nova", room(mix(punch(90, .27), sweep(.46, 320, 980, 4390), (.04, .35*steel(325, .58)),
+                           (.083, .53*impact("Glass_medium", 3, .83))), .33))
+    render("Shatter", mix(impact("Glass_heavy", 1, .84), .53*punch(81, .19),
+                          *[(i*.019, (.49-i*.047)*impact("Glass_light", i%5, .86+.11*i, .18)) for i in range(9)]))
+    render("ChainArc", mix(arc(.14), (.052, .76*arc(.114)), (.087, .29*steel(371, .142))))
+    render("Cannon", mix(impact("Plate_medium", 3, .95, .16), .76*punch(77, .24), .55*arc(.19)))
+    render("BoltTrail", mix(sweep(.127, 1730, 281, 5260), (.069, .61*impact("Tin_medium", 1, .89, .104))))
+    render("Discharge", mix(.62*punch(146, .21), arc(.115), (.036, .84*arc(.2)),
+                            (.055, .29*shape(tone(.134, 718, 83, bite=1.4), .003, 19))))
+    render("RayTrail", mix(sweep(.16, 1250, 632, 3490), (.052, .27*ping(1320, .28, .04))))
+    render("Mark", mix(foley("metalClick", 1.26, .11), .32*ping(554, .28), (.064, .28*ping(830, .41))))
+    render("Blades", mix(foley("knifeSlice2", 1.35, .25), .19*steel(581, .24), .77*jet(.24, 193, 2010)))
+    render("BladeSweep", mix(sweep(.22, 907, 339, 4180), (.078, .43*foley("drawKnife1", 1.46, .17))))
+    render("Sever", mix(foley("knifeSlice", .71, .24), .62*punch(66, .23), .29*ping(174, .38, .73)))
+    render("VoidSlice", mix(sweep(.16, 700, 123, 1660), (.081, .72*impact("Punch_heavy", 1, .93))))
+    render("Well", room(mix(jet(.18, 72, 841)[::-1], (.138, .79*punch(52, .46)),
+                            .31*shape(tone(.59, 122, 83, bite=.91), .038, 4, .22)), .42))
+
+
+def drive():
+    t = time(4)
+    whine = np.sin(TAU*156*t+.61*np.sin(TAU*41*t))
+    render("Strain", (air(4, 77, 430)+.32*whine)*(.69+.19*np.sin(TAU*17*t)), True)
+    render("Coils", .37*tone(4, 221, bite=.23)+.28*tone(4, 224)+air(4, 215, 1090), True)
+    render("Unsteady", (air(4, 465, 3200)+.21*whine)*np.maximum(0, np.sin(TAU*13*t)+.53*air(4, 6, 31)), True)
+    loose = air(4, 120, 470)*.08
+    for j, pos in enumerate(np.arange(0, 3.9, .12)):
+        put(loose, pos+rng.uniform(0, .061), impact("Tin_medium", j%5, rng.uniform(.7, 1.37), .092),
+            rng.uniform(.11, .46))
+    render("Rattle", loose, True)
+    render("Combo", mix(.49*foley("metalLatch", 1.32, .15), (.035, .33*ping(440, .35, .08)),
+                        (.118, .29*ping(659, .51, .04)), (.162, .19*ping(880, .34, .03))))
+
+
+def ship_deck():
+    # Keep the bays in mono. The listener rides past their fixed positions.
+    t = time(7)
+    pump = .69+.26*np.sin(TAU*1.4*t+.38*np.sin(TAU*.37*t))
+    foundry = (air(7, 56, 245)+.21*tone(7, 94, bite=.54))*pump
+    for i in range(12):
+        put(foundry, rng.uniform(.05, 6.8), jet(.18, 630, 2090), .18)
+    render("BayFoundry", foundry, True)
+    render("BayAugments", .19*tone(7, 188, bite=.71)+air(7, 143, 710)*pump+.21*air(7, 940, 2430), True)
+    render("BayBridge", .16*tone(7, 123)+.12*tone(7, 185)+air(7, 185, 645)+.12*air(7, 668, 1230), True)
+    render("BaySystems", air(7, 64, 560)+.19*tone(7, 122, bite=.83)+.17*tone(7, 126)+.36*arc(7), True)
+    render("BayHangar", air(7, 53, 253)+.33*air(7, 305, 1100)*pump+.11*tone(7, 205, bite=.51), True)
+    render("Ratchet", room(mix(*[(.072*i, .63*impact("Metal_medium", i%5, 1.2, .084))
+                                 for i in (0, 1, 2, 3, 7, 8)], (.69, foley("metalLatch", .67))), .49, .38))
+    render("Welder", room(mix(arc(.35), (.43, .64*arc(.11)), (.68, .82*arc(.34)),
+                              (.11, .31*jet(.82, 146, 970))), .41, .48))
+    render("DockBot", room(mix(foley("creak3", 1.54, .42), (.064, .37*shape(tone(.49, 101, 363, bite=.7), .09, 1, .24)),
+                               (.61, .33*ping(693, .14)), (.78, .26*ping(522, .23))), .43, .31))
+    render("HullCreak", room(mix(foley("creak1", .43, 1.43, 1220), (.24, .62*foley("creak2", .57, 1.17, 1030)),
+                                 .32*shape(tone(1.7, 78, 54, bite=.55), .28, .92, .77)), .86, .63))
+    render("Hydraulic", mix(foley("metalLatch", .86), (.045, jet(.64, 270, 2350, .051)),
+                            (.076, .58*foley("doorOpen_2", 1.33, .5, 1780)), (.39, .39*impact("Plate_medium", 4, .67))))
+    render("Seal", mix(jet(.37, 460, 2710, .043), (.085, .79*foley("doorClose_3", .92, .32, 1620)),
+                       (.24, .43*foley("metalClick", .71))))
+
+
 def check_clips():
     """Measure decoded assets, including any changes introduced by Vorbis."""
     clips = [*OUT.glob("*.wav"), *OUT.glob("*.ogg")]
-    if not clips:
-        raise ValueError(f"No clips in {OUT}")
+    # A stereo patrol loop loses positional information. Keep ambience wide
+    # and check both events per biome, even if a recording only plays one.
+    required = {name + ".ogg" for name in (*AMBIENCE, "Turbulence", "Rotor", "Flutter", "Roll", "Servo")}
+    required.update(f"Local{zone}{take}.wav" for zone in BIOMES for take in ("", "2"))
+    required.update(f"Bay{bay}.ogg" for bay in BAYS)
+    required.update(f"{name}.ogg" for name in ("Strain", "Coils", "Unsteady", "Rattle"))
+    required.update(f"{name}.wav" for name in ("Ratchet", "Welder", "DockBot", "HullCreak", "Hydraulic", "Seal"))
+    required.update(f"Hit{material}{take}.wav" for material in ("Bloom", "Crystal", "Plate") for take in ("", "2", "3"))
+    required.update(name + ".wav" for name in (
+        "Crack", "Critical", "Debris", "Debris2", "Combo", "Ignite", "Mortar", "MortarAir", "MortarBurst",
+        "Spores", "BloomPop", "AcidSplash", "Wake", "WakeDrop", "IceTrail", "Nova", "Shatter", "ChainArc",
+        "Cannon", "BoltTrail", "Discharge", "RayTrail", "Mark", "Blades", "BladeSweep", "Sever", "VoidSlice", "Well"))
+    missing = required.difference(path.name for path in clips)
+    if missing:
+        raise ValueError(f"Missing audio: {sorted(missing)}")
     for path in clips:
         y, rate = sf.read(path, always_2d=True)
         if rate != RATE or len(y) < .06*RATE or not np.isfinite(y).all() or not .1 < np.max(abs(y)) < 1:
@@ -506,32 +800,42 @@ def check_clips():
         elif path.stem in ("OreRail", "Raid", "Wreck"):
             if y.shape != (8*RATE, 2):
                 raise ValueError(f"Opening shots need eight seconds of stereo: {path}")
+        elif y.shape[1] != (2 if path.stem in (*AMBIENCE, "Turbulence") else 1):
+            raise ValueError(f"Wrong channel count for loop: {path}")
         elif np.max(abs(y[0]-y[-1])) > 4*np.std(np.diff(y, axis=0)):
             raise ValueError(f"Large step at loop seam: {path}")
     print(f"Checked {len(clips)} clips at {RATE} Hz.")
 
 
-def preview(folder):
-    """Keep the relative levels of all four AudioSmoke master-bus captures."""
+def preview(title, filename, takes):
+    """Keep the relative levels of the Godot master-bus captures."""
     parts = []
-    for name, tail in (("radio", .06), ("opening", .1), ("ride", .32), ("keeper", .33)):
+    for folder, name, tail in takes:
         path = folder / f"smoke-sound-{name}.wav"
         y, rate = sf.read(path, always_2d=True)
         if y.shape[1] != 2 or len(y) < rate or not .03 < np.max(abs(y)) < .999:
             raise ValueError(f"Expected a clean stereo take: {path}")
         if rate != RATE:
             y = signal.resample_poly(y, RATE, rate, axis=0)
+        if name.startswith("site-"):
+            # The test waits for the next event, then records another 140 ticks.
+            # Keep the event and a little of the preceding background.
+            y = y[-round(2.85*RATE):]
+        if name.startswith("preset-"):
+            # First two of ten passes: Industrial to the right, Station to
+            # the left. Use the recorded clock, including on the dummy driver.
+            y = y[:round(len(y)/5)]
         print(f"{sum(map(len, parts))/RATE:5.2f}s  {name}")
-        ramp, fade = round(.004*RATE), round(tail*RATE)
+        ramp, fade = round((.08 if name.startswith(("site-", "preset-", "cover")) else .004)*RATE), round(tail*RATE)
         y[:ramp] *= np.linspace(0, 1, ramp)[:, None]
         y[-fade:] *= np.cos(np.linspace(0, np.pi/2, fade))[:, None]**2
         parts.extend([y, np.zeros((round(.23*RATE), 2))])
-    target = OUT.parents[1] / "docs/audio/SoundCheck.mp3"
+    target = OUT.parents[1] / f"docs/audio/{filename}.mp3"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "2",
                     "-i", "-", "-c:a", "libmp3lame", "-q:a", "0",
-                    "-metadata", "title=Rust Grind Galaxy | Sound check",
+                    "-metadata", f"title=Rust Grind Galaxy | {title}",
                     "-metadata", "album=Rust Grind Galaxy",
-                    "-metadata", "comment=Radio / Ore Rail / Extraction / Scrap Keeper. Recorded from Godot. Foley includes CC0 sounds by Kenney.",
+                    "-metadata", "comment=Recorded from Godot. Foley includes CC0 sounds by Kenney.",
                     str(target)], input=np.vstack(parts).astype("<f4").tobytes(), check=True)
 
 
@@ -540,9 +844,34 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="Validate existing sounds without rerendering")
     mode.add_argument("--preview", type=Path, metavar="DIR", help="Build the MP3 from AudioSmoke recordings")
+    mode.add_argument("--space", type=Path, metavar="DIR", help="Build the MP3 from AcousticsSmoke recordings")
+    mode.add_argument("--field", type=Path, nargs=2, metavar=("BEFORE", "AFTER"), help="Build a FieldAudioSmoke comparison")
+    mode.add_argument("--mix", type=Path, nargs=2, metavar=("BEFORE", "AFTER"), help="Build the MixSmoke comparison")
+    mode.add_argument("--presets", type=Path, metavar="DIR", help="Compare MixSmoke --long-mix listening presets")
+    mode.add_argument("--compare", type=Path, nargs=2, metavar=("BEFORE", "AFTER"), help="Compare two AudioSmoke rides")
     args = parser.parse_args()
     if args.preview:
-        preview(args.preview)
+        preview("Sound check", "SoundCheck", [(args.preview, name, fade) for name, fade in
+                (("radio", .06), ("opening", .1), ("ride", .32), ("keeper", .33))])
+    elif args.space:
+        preview("Patrols, reflections and cover", "SpaceCheck", [(args.space, name, .16) for name in
+                ("rotor", "wings", "Step", "Skitter", "Desert", "Station", "Mountain", "Underwater", "Caves", "cover")])
+    elif args.field:
+        before, after = args.field
+        preview("On the mountain: before and after, then individual sounds", "FieldCheck",
+                [(before, "encounter", .19), (after, "encounter", .19)] +
+                [(after, name, .18) for name in ("surfaces", "joints", "pass", "breaks", "guardians",
+                                               "site-Station", "site-Jungle", "site-Underwater", "site-Caves")])
+    elif args.mix:
+        before, after = args.mix
+        preview("Weapons and ship: before and after, then individual sounds", "DeckCheck",
+                [(folder, name, .15) for name in ("duel", "bays") for folder in (before, after)] +
+                [(after, name, .15) for name in ("armor", "climb", "weapons")])
+    elif args.presets:
+        preview("Listening presets: Balanced, Immersive, Headphones, Night mode, Combat focus", "PresetCheck",
+                [(args.presets, f"preset-{i}", .16) for i in range(5)])
+    elif args.compare:
+        preview("Starter ride: before and after", "MixComparison", [(folder, "ride", .32) for folder in args.compare])
     else:
         if not args.check:
             rides()
@@ -553,4 +882,12 @@ if __name__ == "__main__":
             ambience()
             opening()
             machinery()
+            patrols()
+            board_contact()
+            landmarks()
+            reactions()
+            shells()
+            weapons()
+            drive()
+            ship_deck()
         check_clips()

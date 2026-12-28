@@ -33,6 +33,13 @@ func finish(marker):
 	for voice in root.get_node("GameState/Sounds").get_children():
 		if voice is AudioStreamPlayer:
 			voice.stop()
+	if DisplayServer.get_name() != "headless":
+		# A fixed-step run can draw all seven cleanup frames inside one
+		# audio block. Let the mixer stop and release its playback handles.
+		var block = AudioServer.get_time_since_last_mix() + AudioServer.get_time_to_next_mix()
+		var until = Time.get_ticks_usec() + roundi(clampf(2 * block, 0, .25) * 1000000)
+		while Time.get_ticks_usec() < until:
+			await process_frame
 	await frames(4)
 	var cleanup = load("res://tools/TrickFixtures.cs").new()
 	cleanup.DrainWrappers()

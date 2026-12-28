@@ -57,6 +57,7 @@ public partial class ShipDeck : Node2D
         AddChild(_scene);
         _rider = new RiderModel(_scene,_player,_models);
         BuildInterior(rail);
+        PrepareDeckAudio();
         Resume();
     }
 
@@ -230,11 +231,19 @@ public partial class ShipDeck : Node2D
         _scene.Show();
         Show();
         ProcessMode = ProcessModeEnum.Inherit;
+        if (_stationOpen) _state.Sounds.Play(GameAudio.Cue.Seal);
+        _stationOpen = false;
         QueueRedraw();
     }
 
-    public void Suspend()
+    public void Suspend(bool station = false)
     {
+        if (station)
+        {
+            _stationOpen = true;
+            _state.Sounds.Play(GameAudio.Cue.Hydraulic, pitch:Nearby == Station.Hangar ? .81f : 1);
+        }
+        StopDeckAudio();
         _state.Sounds.StopRide();
         ProcessMode = ProcessModeEnum.Disabled;
         _scene.Hide();
@@ -245,6 +254,7 @@ public partial class ShipDeck : Node2D
     {
         _time += (float)delta;
         _state.Sounds.BoardSound(_player,(float)delta);
+        UpdateDeckAudio((float)delta);
         AnimateEquipment((float)delta);
         _tug.Position = new(Mathf.PosMod(112+_equipmentTime*13,728)-44,
             -137+6*Mathf.Sin(_equipmentTime*.45f),-129);

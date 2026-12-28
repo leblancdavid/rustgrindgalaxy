@@ -7,12 +7,34 @@ internal partial class ProjectileModel : Node3D
     private Node3D _fins;
     private MeshInstance3D _wake;
     private bool _returning;
+    private bool _passed;
+    private Vector2 _previousOffset;
     private float _age, _sample;
     internal readonly Vector2[] History = new Vector2[10];
     internal int Samples { get; private set; }
     internal bool Fresh => _wake == null;
     internal Color Tail { get; private set; }
     internal bool Coils { get; private set; }
+
+    // Work in the moving rider's frame. A returning blade, guided round or
+    // weaving shot can cross the screen several times, but gets one pass.
+    internal void ListenForPass(Vector2 offset, float dt, GameAudio audio)
+    {
+        if (_passed) return;
+        var from = _previousOffset;
+        _previousOffset = offset;
+        if (Fresh || dt <= 0) return;
+        var step = offset - from;
+        if (from.Dot(step) >= 0 || offset.Dot(step) < 0) return;
+        float speed = step.Length()/dt;
+        if (speed < 75 || speed > 1800) return;
+        // Wait for closest approach. Leave the entire rotating 16x28 hull
+        // plus the 6x6 round clear for the separate impact and shield cues.
+        var closest = offset.Slide(step.Normalized());
+        if (closest.LengthSquared() is < 21*21 or > 52*52) return;
+        _passed = true;
+        audio.NearMiss(closest, step/dt);
+    }
 
     internal void Follow(PlaceholderModels models, BulletProjectile shot, float dt, GameSettings settings, Vector2 projected)
     {

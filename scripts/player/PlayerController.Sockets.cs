@@ -91,6 +91,7 @@ public partial class PlayerController
         _timers.Clear();
         _pendingGround.Clear();
         _zones.Clear();
+        _impactSounds.Clear();
         _shield = _bankedSpeed = _leechReset = _leechBudget = 0;
         _lock = null;
     }

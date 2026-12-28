@@ -83,7 +83,7 @@ public partial class GameAudio
         _lead.VolumeDb = -60;
         _score.VolumeDb = ship ? -22 : -16;
         _drums.VolumeDb = ship ? -60 : -19;
-        if (ship) Blend(_ship, -19, 1);
+        if (ship) Blend(_ship, -22, 1);
     }
 
     internal void Landed(int tricks, bool perfect) => _phrase = Mathf.Max(_phrase,1+tricks+(perfect ? 2 : 0));

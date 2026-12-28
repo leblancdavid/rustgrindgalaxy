@@ -10,6 +10,7 @@ internal struct GroundStride
     internal float Air { get; private set; }
     internal float Rise { get; private set; }
     internal float Land { get; private set; }
+    internal bool Footfall { get; private set; }
 
     internal float Advance(EnemyBase actor,float facing,float size,float rate,float speed,float dt)
     {
@@ -18,7 +19,8 @@ internal struct GroundStride
         _lastX = x;
         if (Mathf.Abs(travel)>12) travel = 0; // Repositioned between samples.
         bool airborne = actor.CanProcess() && !actor.IsOnFloor();
-        if (!airborne && _fallSpeed>50)
+        Footfall = !airborne && _fallSpeed>50;
+        if (Footfall)
         {
             _impact = Mathf.Clamp((_fallSpeed-50)/215,0,1);
             _landAge = 0;
@@ -29,7 +31,10 @@ internal struct GroundStride
         Air = Mathf.Lerp(Air,airborne ? 1 : 0,1-Mathf.Exp(-25*dt));
         Rise = Mathf.Lerp(Rise,Mathf.Clamp(-_fallSpeed/220,-1,1),1-Mathf.Exp(-18*dt));
         if (airborne || actor.CanProcess() && actor.CurrentState==EnemyState.Stagger) travel = 0;
+        // Opposite soles plant on alternate zero crossings of the lift.
+        float before = Phase;
         Phase = Mathf.PosMod(Phase+travel*rate,Mathf.Tau);
+        if (travel != 0 && Mathf.Cos(before)*Mathf.Cos(Phase) < 0) Footfall = true;
         // Smooth before clamping: a fast renderer can sample the same
         // physics position several times between consecutive steps.
         float pace = Mathf.Abs(travel)/Mathf.Max(.001f,speed*dt);
@@ -47,6 +52,7 @@ internal partial class PatrolRig : Node3D
     internal float Windup { get; private set; }
     private float _phase, _follow, _look, _lift, _bank;
     private GroundStride _stride;
+    internal bool Footfall => _stride.Footfall;
 
     internal void Pose(EnemyBase enemy, Vector2 target, float time, float delta, bool reduced, Vector2 push, float fall)
     {

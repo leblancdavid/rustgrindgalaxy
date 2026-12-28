@@ -150,6 +150,7 @@ public partial class RaiderEnemy : EnemyBase
     private void PerformMeleeAttack()
     {
         if (_meleeHitbox == null) return;
+        if (Player?.GetParent() is World world) world.Sounds.AttackReleased(this, Player);
 
         _meleeHitbox.Position = new(15*LookDirection,-16);
         _meleeHitbox.Monitoring = true;

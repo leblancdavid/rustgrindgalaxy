@@ -307,7 +307,7 @@ public partial class MissionTerminal : Control
 
     private void Interact(ShipDeck.Station station)
     {
-        _deck.Suspend();
+        _deck.Suspend(station:true);
         _gameState.Sounds.Play(station is ShipDeck.Station.Mining or ShipDeck.Station.Hangar
             ? GameAudio.Cue.Vent : GameAudio.Cue.Click);
         if (station == ShipDeck.Station.Workshop)

@@ -226,6 +226,29 @@ public partial class TrickFixtures : Node
         return repair is > 4 and < 4.7f && mirror is > .55f and <= .706f && player.Cooldown("heat_screen") == 0;
     }
 
+    public string[] OffenseIds() => SubmoduleCatalog.Actives
+        .Where(a => a.Role == SubmoduleRole.Offense).Select(a => a.Id).ToArray();
+
+    // Exercise the same preset trims as the menu without writing a test preference.
+    public void ListenWith(int preset)
+    {
+        if (!GameState.Smoke) return;
+        var settings = GetNode<GameState>("/root/GameState").Settings;
+        settings.Preset = (ListeningPreset)preset;
+        settings.ApplyMix();
+    }
+
+    public void TuneBoard(PlayerController rider)
+    {
+        if (!GameState.Smoke) return;
+        var kit = TrickModule.CampaignKit();
+        var flip = kit.Single(g => g.Type == ModuleType.Flip);
+        flip.Trick.Slots[TrickTrigger.OnComplete] = new("test-critical",ModuleRarity.Common,"ice_lance",
+            [new PassiveRoll("critical_chance",60)]);
+        rider.ConfigureRider(rider.Loadout!.WithModule(flip.Build()),
+            new GameData { CampaignVersion = 1, HullLevel = 5, OllieLevel = 5 });
+    }
+
     // Base campaign power. Only the contact test adds passive defenses.
     public void EquipGuard(PlayerController player, string id, string held, bool armored)
     {

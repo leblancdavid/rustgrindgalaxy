@@ -185,6 +185,12 @@ public partial class RouteFixtures : Node
         return true;
     }
 
+    // Compare the same take, pitch and gain in every gallery biome.
+    public void SnapRail(World world)
+    {
+        if (GameState.Smoke) world.Sounds.Play(GameAudio.Cue.Snap);
+    }
+
     public bool PrepareGallery(GameState state)
     {
         if (!OS.GetCmdlineUserArgs().Contains("--mission-smoke")) return false;

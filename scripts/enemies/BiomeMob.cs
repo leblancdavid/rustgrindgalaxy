@@ -25,7 +25,7 @@ public partial class BiomeMob : EnemyBase
     internal float BackflipTurn => !Lunging || Species.Attack!=MobAttack.Backflip ? 0
         : Mathf.SmoothStep(.02f,FlightTime*.87f,.62f-_motion);
     internal float Stance { get; private set; }
-    private bool Rooted => !_air && Species.Body is MobBody.Bloom or MobBody.Idol or MobBody.Sentry
+    internal bool Rooted => !_air && Species.Body is MobBody.Bloom or MobBody.Idol or MobBody.Sentry
         or MobBody.Fungus or MobBody.Crystal or MobBody.Cannon or MobBody.Mask;
     private Vector2 _home, _aim, _lock;
     private const float Gravity = 900;
@@ -285,6 +285,7 @@ public partial class BiomeMob : EnemyBase
 
     private void Release()
     {
+        if (Player?.GetParent() is World world) world.Sounds.AttackReleased(this, Player);
         switch (Species.Attack)
         {
             case MobAttack.Ram:

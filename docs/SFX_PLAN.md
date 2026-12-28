@@ -1,13 +1,55 @@
 # Rust Grind Galaxy sound effects and dialogue
 
-> **Playable sound pass for the 3D campaign.** The [soundtrack plan](MUSIC_PLAN.md) covers music. All speech is captioned, with short electronic phrases for the characters. [Listen to the game mix](audio/SoundCheck.mp3): Ren, Iva and the crew, the opening, a starter ride and the Scrap Keeper.
+> **Sound in the 3D campaign.** All speech is captioned, with short electronic phrases for the characters. The [soundtrack plan](MUSIC_PLAN.md) covers the adaptive score.
+
+### Combat and the ship
+
+[Listen to the comparison](audio/DeckCheck.mp3) with the volume fixed. The first two pairs use the same attacks and station visits before and after the latest changes. The final three takes isolate the effects.
+
+| Time | Listen for |
+| --- | --- |
+| 0:00 and 0:04.32 | Chain Lightning, Ice Lance and Cinder Mortar. In the second take, follow the mortar from launch at 0:07.16 to the blast on the right at 0:07.42. |
+| 0:08.66 and 0:17.90 | Foundry, Augments, Bridge, Systems and Hangar. Listen for hydraulics at 0:24.60 and the pressure release at 0:25.81. |
+| 0:27.11 | Crystal on the right, a soft shell on the left, then heavy plating. The plate cracks at 0:29.37, a critical lands at 0:30.14 and parts break away at 0:30.92. |
+| 0:32.56 | An upgraded board grinding uphill near the edge of balance. |
+| 0:34.58 | The other 15 offensive abilities. Listen for Caustic Wake at 0:38.30 and the splash when it reaches the ground at 0:38.98. |
+
+### Voices, first ride and patrols
+
+[Listen to the opening and first ride](audio/SoundCheck.mp3).
 
 | Time | Listen for |
 | --- | --- |
 | 0:00 | Ren’s clipped reply, Iva’s rising voice, then a crew radio. |
 | 0:03 | The ore rail, the convoy raid and a failing drive. Listen for the two pairs of knocks at 0:28. |
 | 0:30 | A probe and launch, charged jump, Kickflip with Ice Lance and rail contact. Compare the shield block at 0:35 with the hull hit and low double pulse at 0:37. |
-| 0:39 | The signal and Iva’s warning. At 0:45 the Keeper ticks three times. Listen for the jump just before the press lands. |
+| 0:39 | The signal and Iva’s warning. The Keeper's latch closes under the alarm at 0:41.79. Listen for the three ticks at 0:45 and the jump just before the press lands. |
+
+[Compare the starter ride before and after balancing](audio/MixComparison.mp3). The new mix starts at **0:08.68**. Keep playback volume fixed. Listen for the launch, the Ice Lance hit and the extraction latch in each take. The end of the ride used to be the loudest moment. In the new take, the hull hit and low-health warning stand out.
+
+[Hear the patrols, five different spaces and a wall moving into the sound path](audio/SpaceCheck.mp3). Headphones help with the first two passes. The quieter sounds here are at their in-game levels.
+
+| Time | Listen for |
+| --- | --- |
+| 0:00 | Rivet Rotor approaches from the right, passes overhead and fades to the left. |
+| 0:05.62 | Echo Bat flutters in the opposite direction. |
+| 0:11.23 | Canopy Ox plants heavy feet. At 0:13.49 a Glow Grub skitters in, then winds up for a pounce. |
+| 0:15.74 | The same rail snaps in Desert, Station, Mountain, Underwater and Caves, in that order. |
+| 0:25.53 | A rotor hovers on the right. A wall blocks it at 0:26.53. The sound clears at 0:28.03. |
+
+### Mountain encounter and individual sounds
+
+[Listen to the mountain comparison](audio/FieldCheck.mp3). The first two takes include the score, motor and weather. Keep the volume fixed. The later sections isolate individual groups of sounds.
+
+| Time | Listen for |
+| --- | --- |
+| 0:00 | Earlier mix. Land in Mountain, face a Glow Grub and accelerate past a projectile. |
+| 0:06.92 | Same encounter with snow under the board. The grub spots Ren at 0:07.48, winds up at 0:08.69 and lunges at 0:09.06. The round slips behind to the left at 0:11.10. |
+| 0:13.83 | Six landings: steel, rock, snow, leaves, sand and reef. |
+| 0:20.01 | Two clacks on a three-span descent. At 0:21.82 a returning blade passes to the right. |
+| 0:23.81 | A damaged Foundry Plow sputters and crumples on the right. A Hail Prism breaks on the left. |
+| 0:27.57 | Guardian arrivals: Scrap Keeper, Glass Fang, Spore Engine, Sun Eater, the Hollow and Crown of Rust. |
+| 0:34.86 | Station interference, a Jungle rustle at 0:37.94, Underwater sonar at 0:41.02 and cave drops at 0:44.10. |
 
 ## What should the game sound like?
 
@@ -15,9 +57,25 @@ Start with a length of steel rail. Drag a bolt along it for the grind, snap a cl
 
 Let the machinery sound old enough to need repairs. Give the board a smooth electric drive underneath the loose fittings. Save the clearest electronic sounds for things the player needs to understand: a shield catching a shot, a weapon about to fire, a familiar voice on the radio.
 
-**In the current build:** [GameAudio](../scripts/game/GameAudio.cs) plays 83 short WAVs and 31 Vorbis tracks. [Riding and warnings](../scripts/game/GameAudio.Ride.cs) use 28 loops. The other three tracks are stereo opening scenes. The [story player](../scripts/game/GameAudio.Story.cs) adds speech and knocks separately. The [score](../scripts/game/GameAudio.Score.cs) still follows speed, tricks and danger.
+**In the current build:** [GameAudio](../scripts/game/GameAudio.cs) uses 194 short WAVs and 45 Vorbis tracks. [Riding, weather and warnings](../scripts/game/GameAudio.Ride.cs) use 33 loops, [patrols](../scripts/game/GameAudio.Mobs.cs) use four and [ship equipment](../scripts/world/ShipDeck.Audio.cs) uses five. The other three tracks are stereo opening scenes. The [story player](../scripts/game/GameAudio.Story.cs) adds speech and knocks separately. The [score](../scripts/game/GameAudio.Score.cs) follows speed, tricks and danger.
+
+### Listening presets
+
+Choose a **Listening preset** under **Settings → Sound and accessibility**, then **Apply**. The preset is shared across slots. Switching presets keeps the six saved slider values and respects mutes. Older settings files start on Balanced.
+
+[Compare all five presets](audio/PresetCheck.mp3) in menu order. Listen for a group approaching from the right, then another from the left. Each pass includes a flying enemy, a heavy machine winding up, a rail snap and a breakup. The score and weather continue through the test.
+
+| Starts | Preset | What changes |
+| --- | --- | --- |
+| 0:00 | Balanced | Default mix. Try this first when comparing a new pair of speakers. |
+| 0:07.43 | Immersive | Raises Ambience by 3 dB and reflections by 2 dB. Try the ship, then ride through a hatch. |
+| 0:14.85 | Headphones | Widens movement and directional effects. Reduces reflections by 2 dB. Follow the heavy machine on the right at 0:16.04 and on the left at 0:19.60. |
+| 0:22.28 | Night mode | Compresses louder sounds on the master bus, with a small lift for quiet sounds and ambience. |
+| 0:29.70 | Combat focus | Lowers the score and motor by 3 dB, ambience by 5 dB and reflections by 6 dB. Brings enemy warnings forward by lowering competing effects during windups. |
 
 Under **Settings → Sound and accessibility**, **Hear Ren** previews Ren, Iva and crew in turn. **Dialogue chirps** defaults on. Disable it and choose **Apply** to keep text, steel knocks, opening machinery and warnings without speech. **UI** controls the radio, knocks, menus and station actions. **SFX** controls riding, combat, pickups and opening machinery. **Ambience** controls ventilation, environmental sound and weather. The **Music** slider controls the three score layers.
+
+Two controls fine-tune **SFX**. **Motor & grind** starts at 75% and covers drive, Overclock, held charge, rail joints and sustained rail friction. Lower it to keep the brief latch, release and rail failure cues clear on long rides. **Reverb & echo** starts at 70%. At zero, you can still hear the original impacts and the direction of approaching enemies. Muting SFX silences both groups. Existing settings keep their saved volumes.
 
 ## Talking and cutscenes
 
@@ -50,14 +108,72 @@ The first listening test is a single jump. Close your eyes and listen for when t
 | --- | --- |
 | Coast, charge, ollie | Speed brings up air past the helmet. The motor rises with charge, clicks once at full charge and vents on release. The motor drops 6 dB in the air. |
 | Flip, grab, grind | A rotating swish and boot catch for flips, glove slap and release for grabs. A grind has a bite, continuous friction and a release. The 72 techniques share these gestures, timed to the actual move. |
-| [Rail contact](ENVIRONMENT_INVENTORY.md#grind-surfaces) | Steel rasp, chain chatter, rope or vine rub and stone grit follow the visible surface through connected spans. Poor balance makes the contact stutter. A worn line creaks at 61% strain before it snaps. |
+| [Rail contact](ENVIRONMENT_INVENTORY.md#grind-surfaces) | Steel rasp, chain chatter, rope or vine rub and stone grit follow the visible surface. Each change of span adds a small clack, softer on timber, vines and rope. Poor balance makes the contact stutter. A worn line creaks at 61% strain before it snaps. |
 | Touchdown and recovery | A harder impact makes the suspension thump louder and lower. A crisp latch marks perfect landings. On a bail, hear the board skitter away, armor slide and the drive catch again on remount. |
 | Tricks with sockets | A starter Kickflip ends in the sharp ice fracture of Ice Lance. Nose Grab fires Chain Lightning as the reach begins. Hardlight Shield powers up when the board bites into the rail. |
-| Hits and protection | Full block: hollow, elastic ring. Hull damage: short crunch near the helmet. Partial block: ring with a smaller crunch. Enemy armor dents farther away. Reserve a loose shower of parts for a kill. |
+| Hits and protection | Full block: hollow, elastic ring. Hull damage: short crunch near the helmet. Partial block: ring with a smaller crunch. Enemy armor dents farther away. Loose parts follow heavy breakups and blasts. |
 | Low hull and destruction | Crossing 25% hull triggers a descending double pulse just after the impact. Upper harmonics help it carry on small speakers. On destruction the motor cuts out. Cargo rattles away on respawn only if something was lost. |
 | Ultimate | One brief ready cue. Overclock adds a motor surge, a low sustained layer and a spin-down when it ends. |
 
-Attacks combine a gesture, an elemental sound and a result. **Cinder** ignites gas, **Solar** arcs, **Umbra** pulls inward, **Azure** cracks ice, **Verdant** fizzes and **Lumen** rings like glass. A missed cast gets no impact. Prism Beam and Flamethrower sustain a single loop between damage pulses. Rapid hits share a cooldown so hitting a crowd keeps the volume under control.
+The board strains uphill on the ground or a rail. Permanent Ollie, hull and reactor upgrades add a faint coil tone at speed and lower the motor pitch.
+
+Near the edge of balance, listen for an irregular electrical flutter. At 25% hull or less, a loose fitting rattles while moving. A perfect landing with at least two completed air tricks gets a quiet rising chord in place of the single latch. These details follow **Motor & grind**.
+
+[Weapon sounds](../scripts/game/GameAudio.Combat.cs) follow the socket and its actual target. **Cinder** ignites gas, **Solar** arcs, **Umbra** pulls inward, **Azure** cracks ice, **Verdant** fizzes and **Lumen** rings like glass. All 18 offensive sockets have distinct cues. Listen for the launch at the rider and a short sweep toward the target on Ice Lance or Velocity Cannon. Cinder Mortar's burst follows a quarter-second whistle. Caustic Wake's splash is timed to the distance to the floor below the cast. A missed targeted cast gets no impact. Prism Beam and Flamethrower sustain a single loop between damage pulses. Other sockets share defense, movement or utility cues with mineral-dependent pitch.
+
+Ordinary metal, heavy plating, crystalline shells and softer bodies have separate impact sounds. Crossing half health on a surviving heavy or guardian adds an armor crunch. This is an audible indication of wear; damage rules stay the same. Direct criticals carry a short rising overtone. Periodic damage stays quieter. A heavy breakup, Bomb Bot explosion or mortar hit can scatter a second layer of falling parts. Shared cooldowns limit impacts and debris in crowds.
+
+The full-charge sustain drops 4 dB over half a second. Rail friction settles by 2 dB over the first second. A flurry of shots, hits, breaks, scrap, minerals or menu focus changes keeps its first attack. Subsequent sounds in the same group drop by up to 4 dB, returning to full level after 350 ms beyond the cooldown.
+
+### Speed, surfaces and close calls
+
+The same suspension spring sits under six clean landing sounds. Ship, Industrial, Station and City decks ring with steel. Listen for snow in Mountain, grass and leaves in Hills and Jungle, loose grit in Desert, stone chips in Caves and Ruins, and bubbles over a muffled thump Underwater. Each has three takes. A transition deck changes material halfway across. Impact speed controls the level and pitch.
+
+At speed, the steady wind eases down as a rougher stereo rush comes up. Descents bring out more of that rush. Above 245 px/s, passing a nearby vent, column or tree adds a brief puff of air on **Ambience**. The sound stays at the prop as it falls behind. Rail clacks follow actual joints in either direction, with an 80 ms minimum gap.
+
+[Projectile passes](../scripts/world/ProjectileModel.cs) use the shot's movement relative to the rider. Both positions are sampled at the same physics tick so a faster display doesn't change the pitch. A near miss between 21 and 52 px from the center of the collision box makes a short falling whistle toward the side the shot exits. A vertical shot sounds on the side it passes. A returning blade gets one sound, even if it comes close twice. Hits, blocks and wide misses keep their usual feedback. Near misses work with reduced motion enabled. The marked guardian strike suppresses new whistles and joint clacks.
+
+### Hearing enemies approach
+
+The [3D listener](../scripts/game/GameAudio.Mobs.cs) travels with Ren, keeping screen left and right stable when she flips or the camera looks ahead. An enemy can be heard from up to 620 px away. Listen for a quiet, muffled sound at the edge of the screen, a brighter sound as it approaches and a small pitch drop as it passes. Distance includes height. A flyer directly overhead stays centered.
+
+| Movement | What to hear |
+| --- | --- |
+| Raiders and walkers | Footsteps follow the stride and landing. Heavy machines plant a lower boot. Small runners and pack members skitter. Each foot type rotates through three takes. |
+| Treads and Bomb Bots | A rolling motor and loose plates rise with speed. Listen for the separate fuse on a Bomb Bot. |
+| Flyers | Rotor blades beat against each other on drones. Wings, moths, rays, bells and serpents have a softer flutter. |
+| Fixed sentries | A servo sweeps, stops against a latch and rests. |
+
+One ground enemy and one flyer lead the movement mix. Each can crossfade to a replacement over 120 ms, with the outgoing sound staying on its own side. A slight preference for the current source keeps close pack members from swapping every frame. Radial velocity bends the pitch by up to 10%, easing through the point of closest approach. Movement recedes during attack warnings. Staggered, distracted, sleeping and defeated enemies drop out of the movement mix.
+
+Each selected source checks for terrain between the rider and its aim point every 100 ms. Cover lowers direct movement by up to 8 dB, rolls off highs above 820 Hz and takes 3 dB off the room send. Warnings retain their separate path. Wind past the helmet changes with travel direction. Rain, snow and blowing sand soften distant scenery; sounds coming against the wind lose more detail.
+
+The closest member of a newly alerted group can chirp once within 460 px. A biome enemy or melee raider gives a short electronic growl on attack release. Interrupting a windup cancels that growl. A motor at one-third health or less can misfire in a quiet gap. Small machines chatter at a higher pitch; heavy machines sound lower. On destruction, listen for loose tin on small bodies, cracking glass on crystal, bell and idol shells, and folding plates on heavies and bosses. All four breakup sounds share one cooldown, including the original metal burst.
+
+### Sounds anchored to the landscape
+
+[Scenery sounds](../scripts/game/GameAudio.Scenery.cs) come from the placed 3D vents, tall props and landmarks. One can start within 340 px, normally every 5–10 seconds after the first. The sound stays in place and loses level and brightness with distance. The next event waits through attack warnings and recovery. All of these sounds, including their recorded tails, follow **Ambience**. Choosing sites and clips uses a separate random sequence from enemy behavior and loot.
+
+| Place | Listen for |
+| --- | --- |
+| Industrial / Station | A pressure release or piston stroke in the yard. Airlock doors or a brief burst of interference at the station. |
+| Jungle / Hills | A two-part call or a rustle near the canopy. Higher birdsong or grass moving on an open slope. |
+| Desert / Mountain | Blown sand or rattling scrap. Ice cracking or rocks tumbling downhill. |
+| Underwater / Caves | A sonar return or a low, bending call. Drips or falling stone with a long tail. |
+| Ruins / City | Arcing cables or a seized mechanism. A passing motor or a distant two-tone horn. |
+
+### Biome acoustics
+
+The [reflection mix](../scripts/game/GameAudio.Acoustics.cs) follows the same position on the transition deck as the sky and weather, in either direction. The two ambient loops crossfade at equal power. Impacts, board contacts, weapons and patrols feed a shared SFX bus. It filters out low rumble, adds reflections at 47 and 191 ms, then adds a room tail. The delay times stay fixed while their levels, brightness and the reverb change. Distant patrols lose direct sound faster than reflections.
+
+| Biomes | What to hear on a rail snap |
+| --- | --- |
+| Industrial, Station, City | A short metallic reflection in the yard, a larger enclosed space on the station and a lighter street reflection in the city. |
+| Jungle, Hills, Desert | Foliage softens the high end. Hills sound open. The desert has the faintest return. |
+| Mountain, Ruins | A distinct distant echo on the mountainside. Broken walls add a closer reflection in the ruins. |
+| Underwater, Caves | A muffled wash underwater. A clear second impact and the longest tail in the caves. |
+
+Listen for the change in reflections below a trapdoor, down in a waterfall basin, or next to a lift, inverter or portal. On a two-level bridge the lower route gets a short, close reflection. The upper route, gaps and suspended rails sound more open. The environmental bus leaves radio voices, steel knocks, warning ticks, shield and hull feedback, pickup chimes, menus and music alone. Inventory and pause silence the return, including any buffered tail.
 
 ### Warnings players can learn
 
@@ -75,7 +191,13 @@ Two [approach messages](../scripts/game/CampaignStory.cs) give audible instructi
 
 The [attack's actual progress](../scripts/enemies/CombatDroneEnemy.cs) drives the warning, including slows and cancellations. Marked strikes have priority. Other enemies compete by distance for a single warning, with a slight preference for the current attacker. A drone charges through the muzzle marks. Firing comes from fresh projectiles. All visual cues remain available with audio muted.
 
+At arena entry each guardian has a distinct mechanical sound under the alarm: the Keeper's latch, Glass Fang's glass scrape, the Spore Engine's twisting roots, the Sun Eater's electrical surge, the Hollow's slipping motors and the Crown's stack of steel resonances. Phase two raises the pitch. If the phase changes during a marked strike, the extra sound stays out of the way. The Crown still uses the original attack warnings when borrowing another guardian's strike.
+
 ## Ship, routes and rewards
+
+Ride from left to right across the [ship deck](../scripts/world/ShipDeck.Audio.cs). The furnace pump, Augments motor, soft Bridge hum, Systems buzz and Hangar fans stay with their machines. Jump and land to compare the close workbench with the more reflective cargo bay. The Hangar quiets while the mining ship is away. Behind the bulkhead, a ratchet, welder, service robot or occasional hull creak sounds between stretches of quiet.
+
+Entering a station opens a hydraulic door. Returning to the deck releases the seal. Machinery and maintenance stop during station work and inventory. These sounds follow **Ambience**. The station's button feedback and transaction confirmations stay on **UI**.
 
 | Where | What to hear |
 | --- | --- |
@@ -90,9 +212,11 @@ The [runtime library](../assets/audio/) is ready to play. [BuildSounds.py](../to
 
 1. Download the original ZIPs. Put them in `assets/audio/_staging/` as `impact-sounds.zip` and `rpg-audio.zip`, alongside an empty `.gdignore`. Keep the ZIPs there, outside version control and exports.
 2. For an offline rebuild, install Python 3.12 with NumPy, SciPy and SoundFile, and put FFmpeg with `libvorbis` on `PATH`. The first pass used NumPy 2.5.5, SciPy 1.18.1, SoundFile 0.14.0 and FFmpeg 8.0.1. Run `python tools/BuildSounds.py` from the project root. This replaces the rendered files. Run `dotnet build` and `godot --headless --import` before testing.
-3. Short cues use mono 16-bit PCM sources. Longer layers use Vorbis. The renderer overlaps the loop ends, moves the cut to a quiet crossing and tapers the codec boundary. Godot enables looping at runtime. Landings, swishes, armor hits, breaks, scrap and minerals rotate through three takes each. Rapid repeats share a cooldown. Nearby threats pan modestly left or right through SFX. Damage and marked strikes lower competing layers; a master limiter caps peaks at −1.2 dBFS.
+3. Short cues use mono 16-bit PCM sources. Longer layers use Vorbis. The renderer overlaps the loop ends, moves the cut to a quiet crossing and tapers the codec boundary. Godot enables looping at runtime. Landings, swishes, armor hits, scrap and minerals rotate through three takes each. Breaks have two or three takes per material. Rapid repeats share a cooldown. Nearby threats pan modestly left or right through SFX.
 
-Run `python tools/BuildSounds.py --check` to check the decoded files without the ZIPs. This checks sample rates, signal levels, one-shot endpoints, shot lengths and loop seams. The same checks run after a rebuild.
+The SFX chain uses a high shelf at 3.2 kHz and gentle compression for overlapping peaks. On an isolated rail snap, the shelf reduced 4 kHz by 1.1 dB and 8 kHz by 1.5 dB, with less than 0.1 dB of change below 1 kHz. Hull damage, enemy warnings, criticals, armor cracks, explosions and Ultimate activations briefly lower competing layers. The master limiter comes last, with its ceiling set to −2.3 dBFS. The recordings below document successive builds. Each preview preserves the relative levels of its original takes.
+
+Run `python tools/BuildSounds.py --check` to check the decoded files without the ZIPs. It verifies sample rates, signal levels, one-shot endpoints, shot lengths and loop seams. It also checks that ambience is stereo, positional sources are mono and each biome has both local events. The same checks run after a rebuild.
 
 ## Recording the game mix
 
@@ -104,12 +228,82 @@ godot --path . --windowed --max-fps 60 --script res://tools/AudioSmoke.gd -- --m
 
 This test records the master bus after the limiter to `user://smoke-sound-{radio,opening,ride,keeper}.wav`. It checks the clips, preview and setting, opening, launch, charged jump, Ice Lance, shield, rail contact, inventory suspension, hull damage, extraction and Keeper timing. The ride uses a dummy target and scripted placement on a real rail. The guardian fixture skips earlier contracts, uses damage immunity and checks that the starter ollie clears the marked height. Require `AUDIO SMOKE PASSED` with no errors.
 
-The fixture allows 200 ms for output and reaction after both the first and last ticks. For a faster check, replace `--max-fps 60` with `--fixed-fps 60` and omit `--record-effects`. `--audio-driver Dummy` silences local output while the mixer still runs. The preview joins the four recordings at their original levels, with short fades and gaps between takes. It measures −23.7 LUFS integrated and −4.5 dBTP.
+The fixture allows 200 ms for output and reaction after both the first and last ticks. The starter ollie cleared the strike by 28.8 px in the recorded run. For a faster check, replace `--max-fps 60` with `--fixed-fps 60` and omit `--record-effects`. `--audio-driver Dummy` silences local output while the mixer still runs. The preview joins the four recordings at their original levels, with short fades and gaps between takes. It measures −24.9 LUFS integrated and −6.2 dBTP. Folding to mono changed integrated loudness by 0.1 LU.
 
-To update the MP3, run `python tools/BuildSounds.py --preview "<recordings directory>"` with the folder printed by `AudioSmoke`. This overwrites `docs/audio/SoundCheck.mp3` and reports the start of each section. Check timing and levels again after replacing it.
+The comparison uses two seed-731 runs. Their load times and individual attack timing vary. The loudest 100 ms at extraction fell by 6.0 dB and the launch by 3.8 dB (K-weighted master recordings). At default settings, sustained full-speed grinding is 6.5 dB lower: 2 dB from speed tuning, 2 dB as the contact settles and 2.5 dB from the new fader. The Keeper’s tick gains are unchanged.
+
+To update the MP3, run `python tools/BuildSounds.py --preview "<recordings directory>"` with the folder printed by `AudioSmoke`. This overwrites `docs/audio/SoundCheck.mp3` and reports the start of each section. To rebuild `MixComparison.mp3`, save the earlier ride to a separate folder first, then use `--compare "<earlier folder>" "<new folder>"`. Check timing and levels again after replacing previews.
+
+### Recording patrols and reflections
+
+```sh
+godot --path . --windowed --max-fps 60 --script res://tools/AcousticsSmoke.gd -- --mission-smoke --540p --survey-seed=731 --record-effects
+python tools/BuildSounds.py --space "<recordings directory>"
+```
+
+[AcousticsSmoke](../tools/AcousticsSmoke.gd) uses the full-kit gallery and mutes music, motor, ambience and UI for this test only. It samples the ten profiles, adds a two-way border between Underwater and Caves, tests competing sources and checks pause, inventory and removal. The flyers follow scripted paths. The walkers use their own AI. Recording adds stereo checks, a dry reference snap with the reflections bus muted and a stationary rotor with and without cover. Require `ACOUSTICS SMOKE PASSED` with no errors.
+
+In the recorded passes, the approaching side was 6.2 dB louder for the rotor and 6.6 dB louder for the bat. That reversed to 4.2 and 3.5 dB on the departing side. Each lost less than 1 dB RMS on a mono fold-down. Aligning each snap with the dry recording showed the first difference at about 47 ms. All five snaps peaked at −11.7 dBFS.
+
+In the final take, the test places a terrain wall between the rider and the rotor, then removes it from the terrain layer. The direct path dropped 8.0 dB. Including cave reflections, the recorded sound fell 8.6 dB RMS overall and 13.3 dB in the 2.3–12.5 kHz band. The two unobstructed sections were within 0.2 dB of each other.
+
+### Recording movement, reactions and scenery
+
+```sh
+godot --path . --windowed --max-fps 60 --script res://tools/FieldAudioSmoke.gd -- --mission-smoke --540p --survey-seed=731 --record-effects
+python tools/BuildSounds.py --field "<earlier folder>" "<new folder>"
+```
+
+[FieldAudioSmoke](../tools/FieldAudioSmoke.gd) uses the full-kit gallery. It drops the rider onto the snow, spawns a Glow Grub with its normal AI, then moves the rider at 360 px/s past a 240 px/s round. The whistle's pitch scale was 0.904 at 60, 120 and 144 fps. For comparisons, save `smoke-sound-encounter.wav` before changing the mix. The next run overwrites it.
+
+Both takes in the preview last 6.69 seconds and measure −28.9 LUFS integrated. In the new take, the loudest 100 ms of the landing fell by 1.7 dB and the breakup by 3.3 dB. The pounce warning stayed within 0.4 dB of the earlier take. These measurements use the K-weighted master with the score and weather running. Individual timings vary slightly with the mixer and physics clock.
+
+The remaining takes isolate impacts, a three-span rail, a returning blade with reduced motion enabled, two enemy shells and all six guardian arrivals. The test disables random balance drift for the rail recording. It checks a direct hit and a wide miss for unwanted whistles, fires a shot vertically past the left side and interrupts a pounce. It waits for a sound at a placed prop in each biome and checks distance, pause and extraction. Opening inventory also freezes a 3D sound queued for the next physics tick.
+
+The preview keeps the final 2.85 seconds of four scenery recordings to shorten the wait. The complete preview measures −29.4 LUFS integrated and −10.4 dBTP. Folding it to mono changes loudness by 0.1 LU. The isolated blade was 7.8 dB louder on the right. Require `FIELD AUDIO SMOKE PASSED` with no errors.
+
+### Recording combat, the ship and listening presets
+
+```sh
+godot --path . --windowed --max-fps 60 --script res://tools/MixSmoke.gd -- --mission-smoke --540p --survey-seed=731 --record-effects
+python tools/BuildSounds.py --mix "<earlier folder>" "<new folder>"
+```
+
+[MixSmoke](../tools/MixSmoke.gd) uses the full-kit gallery with scripted sockets at campaign damage scale. The three attacks use the grab input against stationary targets. The ship take visits each station for 80 physics ticks, enters the Hangar and returns. Preserve `smoke-sound-duel.wav` and `smoke-sound-bays.wav` from the earlier build in a separate folder before recording a comparison. The remaining takes isolate weapons, armor and motor sounds. The fixture disables random balance drift, fits a test critical passive and seeds one roll so the same hit always triggers it. Require `MIX SMOKE PASSED` with no errors.
+
+The earlier and later combat takes measured −26.8 and −27.2 LUFS integrated. Over 2.8–6.5 kHz the later take was 1.0 dB quieter in RMS. The mortar burst was 6.0 dB louder on its target side over the first 150 ms. The ship went from −35.6 to −34.2 LUFS. The second build used Godot's 60 fps movie clock for these takes to keep the physics and audio clocks together.
+
+The 48.76-second `DeckCheck.mp3` measures −29.3 LUFS integrated and −8.0 dBTP. Averaging left and right and playing that signal through both channels gives −29.5 LUFS. A 100 Hz–12 kHz stereo filter gives −30.0 LUFS, and a 240 Hz–7.5 kHz mono filter gives −30.9 LUFS. These are rough checks for loss of detail on a TV or small speaker. They cannot measure intelligibility, fatigue or latency on physical devices.
+
+Add `--long-mix` after the `--` separator for a three-minute scripted mission test. This replaces the short checks with ten passes per preset, alternating direction through all biomes at 300 px/s. Four enemies per pass use their own AI. The fixture snaps a rail, delivers grouped hits and counts active players. With recording on, it writes `smoke-sound-preset-0.wav` through `smoke-sound-preset-4.wav` in menu order. Preset changes here apply only to the running test. Require `LONG MIX SMOKE PASSED`. Allow at least 12,000 frames at 60 fps.
+
+Use `python tools/BuildSounds.py --presets "<recordings directory>"` to build `PresetCheck.mp3` from the first two passes of each take. To synchronize sample timing across presets, replace `--max-fps 60` with `--fixed-fps 60 --write-movie "<temporary folder>/mix.avi"` in the Godot command. The preview still uses the master WAVs. The dummy driver alone can record fewer samples than expected during a busy run.
+
+The busiest sample in the three-minute recording had 20 active players. Accelerated runs with the dummy driver reached 28. Each preset used the same pool. The following measurements cover each complete 36-second take. The preview measures −25.4 LUFS integrated and −6.3 dBTP, with a 0.5 LU change in mono.
+
+| Preset | Integrated loudness | True peak | Heavy warning above preceding sound | Louder on the approaching side |
+| --- | ---: | ---: | ---: | ---: |
+| Balanced | −24.7 LUFS | −7.0 dBTP | 7.6 dB | 5.9 dB |
+| Immersive | −24.4 LUFS | −6.4 dBTP | 7.8 dB | 6.0 dB |
+| Headphones | −24.6 LUFS | −6.0 dBTP | 8.3 dB | 8.3 dB |
+| Night mode | −27.7 LUFS | −12.5 dBTP | 2.9 dB | 6.1 dB |
+| Combat focus | −25.9 LUFS | −7.1 dBTP | 9.2 dB | 6.7 dB |
+
+The last two columns are medians over ten Foundry Plow warnings per preset. Align each attack with `Tread.wav`. Compare the loudest 100 ms in the 130 ms before and after onset using K-weighting. For direction, compare left and right RMS in the first 130 ms. The weather, score and enemies continue to play, so the readings include other sounds.
+
+All 50 warnings were louder on the approaching side. With the TV filter and 20% of each channel mixed into its opposite, the smallest difference was 2.8 dB. Averaging the two channels to mono cost at most 1.2 dB RMS on any of these warnings.
+
+Night mode mixes 76% compressed audio with 24% of the original signal so a second warning can cut through an attack. Through the small-speaker filter, the median warning still rose 2.3 dB. In a separate Balanced campaign recording, the Keeper's last tick rose 16.9 dB through that filter, using 150 ms windows.
+
+### Repeated rail contact
+
+Run `MixSmoke` separately with `--long-grind` in place of `--long-mix`. Allow 9,000 frames. The fixture fits an upgraded board, disables random balance drift and catches a downhill rail in each biome four times. It checks for a single friction layer during each grind and for the friction, coils and balance flutter to stop after each ride. With `--record-effects`, the two-minute test saves four takes, `smoke-sound-rail-lap-0.wav` through `smoke-sound-rail-lap-3.wav`. Require `REPEATED GRINDS PASSED`.
+
+The four recorded laps covered steel, stone and fiber. They ranged from −25.7 to −25.4 LUFS integrated, with a highest true peak of −9.8 dBTP. The mix got quieter after all 40 grinds, by a median of 5.7 dB RMS. This compares 0.49–1.31 seconds with 2.24–2.94 seconds in each three-second cycle, including the score and weather. The median change in sustained level from the first lap to the fourth was less than 0.1 dB.
 
 ## Remaining listening tests
 
-- Ask a new player to distinguish block, partial block and hull damage, recognize the sisters by sound and jump on Iva's cue. Check real reaction time and audio latency on headphones, small speakers and mono.
+- Ask a new player to distinguish block, partial block and hull damage, recognize the sisters by sound and jump on Iva's cue. Check real reaction time and audio latency on headphones, a television and small speakers, including mono.
+- Approach a mixed pack in each direction with the score on. Listen for an offscreen rotor, the first few footfalls and the transition into a warning. Repeat on a long rail, at a border and with reflections at zero.
 - Repeat a grind for several minutes in Practice. Skip each shot, stagger a drone mid-charge, pause mid-attack and respawn during a guardian fight. Listen for fatigue, clicks, lingering loops and warnings that no longer match a threat.
 - Compare the effects with music muted, the live score, [Furnace Teeth](music/02b.mp3) and [Low Gravity Dub](music/04d.mp3) at matched levels. The two reference tracks remain outside the game.

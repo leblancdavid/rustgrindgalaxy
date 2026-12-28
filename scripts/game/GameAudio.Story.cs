@@ -23,13 +23,13 @@ public partial class GameAudio
     {
         var voice = Local(owner, "Dialogue", "UI");
         voice.Stream = GD.Load<AudioStreamWav>($"{Folder}{clip}.wav");
-        voice.VolumeDb = -9;
+        voice.VolumeDb = -11;
         voice.Play();
         if (radio)
         {
             var noise = Local(owner, "Receiver", "UI");
             noise.Stream = GD.Load<AudioStreamWav>($"{Folder}Radio.wav");
-            noise.VolumeDb = -23;
+            noise.VolumeDb = -26;
             noise.Play();
         }
     }

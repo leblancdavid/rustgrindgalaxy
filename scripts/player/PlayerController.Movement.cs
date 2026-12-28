@@ -221,8 +221,9 @@ public partial class PlayerController : CharacterBody2D
 			if (incoming.Y > 100)
 			{
 				float impact = Mathf.Clamp((incoming.Y - 100) / 480, 0, 1);
-				_sounds.Play(GameAudio.Cue.Land, -9 + 9*impact, 1.15f - .22f*impact);
+				_sounds.Touchdown(this, impact);
 			}
+			bool linked = _sequence.AirTricks >= 2;
 			FinalizeSuccessfulLandingCombo();
 			ClearFailedLandingState();
 			if (Mathf.Abs(_approachSpeed) > Mathf.Abs(velocity.X) && _approachSpeed * velocity.X >= 0)
@@ -230,7 +231,7 @@ public partial class PlayerController : CharacterBody2D
 			velocity.X = RestoreMomentum(velocity.X);
 			if (LastLandingPerfect)
 			{
-				_sounds.Play(GameAudio.Cue.Perfect);
+				_sounds.Play(linked ? GameAudio.Cue.Combo : GameAudio.Cue.Perfect);
 				float headroom = Mathf.Max(0, GroundSpeed * 1.6f - Mathf.Abs(velocity.X));
 				velocity.X += Mathf.Sign(velocity.X) * Mathf.Min(PerfectSpeedBonus, headroom);
 				ChargeUltimate(PerfectChargeBonus);

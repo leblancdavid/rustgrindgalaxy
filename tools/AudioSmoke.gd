@@ -1,7 +1,7 @@
 extends "res://tools/MenuSmoke.gd"
 
-# Windowed only. With --record-effects use real time (no --fixed-fps). Tap
-# the game's Master bus after the limiter; never open an input device.
+# Windowed only. Record with real-time playback or Godot's movie clock.
+# Tap the game's Master bus after the limiter; never open an input device.
 var recorder: AudioEffectRecord
 var sounds: Node
 
@@ -22,6 +22,7 @@ func end_take(label):
 	var path = "user://smoke-sound-" + label + ".wav"
 	assert(clip.save_to_wav(path) == OK)
 	print(ProjectSettings.globalize_path(path), "  ", clip.get_length(), " s, peak %.1f dBFS" % linear_to_db(peak / 32768.0))
+	return clip
 
 func bridge():
 	# A real-time scene load can run several catch-up physics ticks before
@@ -40,10 +41,16 @@ func run():
 		recorder = AudioEffectRecord.new()
 		AudioServer.add_bus_effect(0, recorder)
 	for voice in sounds.get_children():
+		if voice.stream is AudioStreamPolyphonic:
+			assert(voice.bus == "Reflections" and voice.stream.polyphony == 12)
+			continue
 		assert(voice.stream and voice.stream.get_length() > .05, str(voice.name))
 		if voice.stream is AudioStreamOggVorbis: assert(voice.stream.loop)
-	for side in ["Left","Right"]:
+	for side in ["Left","Right","Board","Reflections"]:
 		assert(AudioServer.get_bus_send(AudioServer.get_bus_index(side)) == "SFX")
+	for motor in ["Board","Charge","Overdrive","Steel","Chain","Fiber","Stone","Strain","Coils","Rattle","Unsteady"]:
+		assert(sounds.get_node(motor).bus == "Board")
+	assert(AudioServer.get_bus_send(AudioServer.get_bus_index("Wind")) == "Ambience")
 	DirAccess.remove_absolute(SAVE)
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 	await scene_changed
@@ -51,13 +58,46 @@ func run():
 	await press("Settings")
 	await press("Sound and accessibility")
 	check_settings()
+	var sliders = current_scene.find_children("*","HSlider",true,false)
+	assert(sliders.size() == 6 and sliders[4].accessibility_name == "Motor & grind" and sliders[5].accessibility_name == "Reverb & echo")
+	var board = AudioServer.get_bus_index("Board")
+	var room = AudioServer.get_bus_index("Reflections")
+	var preset = root.gui_get_focus_owner()
+	assert(preset is OptionButton and preset.selected == 0 and preset.item_count == 5)
+	await capture("audio-settings")
+	sliders[4].value = 0
+	sliders[5].value = 0
 	var chirps = current_scene.find_children("*","CheckBox",true,false).filter(func(b): return b.text == "Dialogue chirps")[0]
 	chirps.button_pressed = false
+	preset.select(1)
 	await press("Apply")
 	var config = ConfigFile.new()
 	assert(config.load("user://smoke-settings.cfg") == OK and config.get_value("settings","chirps") == 0)
+	assert(AudioServer.is_bus_mute(board) and AudioServer.is_bus_mute(room))
+	assert(not AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")))
+	sliders[4].value = 75
+	sliders[5].value = 70
 	chirps.button_pressed = true
-	await press("Apply")
+	var pan = AudioServer.get_bus_effect(AudioServer.get_bus_index("Right"),0)
+	var ambience = AudioServer.get_bus_index("Ambience")
+	var night = 0
+	var compressor = AudioServer.get_bus_effect(0,night)
+	var limiter = AudioServer.get_bus_effect(0,night+1)
+	assert(compressor is AudioEffectCompressor and compressor.mix > 0 and compressor.mix < 1)
+	assert(limiter is AudioEffectHardLimiter and is_equal_approx(limiter.ceiling_db,-2.3))
+	for i in [1,2,3,4,0]:
+		preset.select(i)
+		await press("Apply")
+		assert(config.load("user://smoke-settings.cfg") == OK and config.get_value("settings","listening") == i)
+		assert(config.get_value("settings","Board") == 75 and config.get_value("settings","Reflections") == 70)
+		assert(AudioServer.is_bus_effect_enabled(0,night) == (i == 3))
+		assert(is_equal_approx(pan.pan,.56 if i == 2 else .42))
+		assert(absf(AudioServer.get_bus_volume_db(ambience)-linear_to_db(.60)-[0,3,0,2,-5][i]) < .01)
+		assert(absf(AudioServer.get_bus_volume_db(room)-linear_to_db(.70)-[0,2,-2,0,-6][i]) < .01)
+		assert(absf(AudioServer.get_bus_volume_db(board)-linear_to_db(.75)+(3 if i == 4 else 0)) < .01)
+	assert(not AudioServer.is_bus_mute(board) and not AudioServer.is_bus_mute(room))
+	assert(is_equal_approx(AudioServer.get_bus_volume_linear(board), .75))
+	assert(is_equal_approx(AudioServer.get_bus_volume_linear(room), .70))
 	if recorder: await frames(14)
 	begin_take()
 	for test in ["Ren","Iva","crew"]:
@@ -106,6 +146,7 @@ func ride_take():
 	assert(sounds.get_node("Charge").playing and sounds.get_node("Charged").playing)
 	Input.action_release("ride_jump")
 	await frames(3)
+	assert(sounds.get_node("Reflections").playing)
 	await tap(KEY_1)
 	await frames(30)
 	assert(sounds.get_node("Ice").playing and not is_instance_valid(target))
@@ -134,10 +175,13 @@ func ride_take():
 	await tap(KEY_I)
 	for i in 4: await process_frame
 	assert(current_scene.has_node("Hud/Loadout") and sounds.get_node("Board").stream_paused)
+	var reverb = AudioServer.get_bus_effect(AudioServer.get_bus_index("Reflections"),3)
+	assert(reverb.dry == 0 and reverb.wet == 0)
 	await tap(KEY_I)
 	for i in 4: await process_frame
 	assert(not current_scene.has_node("Hud/Loadout"))
 	assert(sounds.get_node("Board").playing and not sounds.get_node("Board").stream_paused)
+	assert(reverb.dry > 0 and reverb.wet > 0 and not sounds.get_node("Reflections").stream_paused)
 	await frames(23)
 	# Compare the shield ring with an unshielded hit and the low-hull pulse.
 	for i in 40:
@@ -148,11 +192,16 @@ func ride_take():
 	await frames(4)
 	assert(not rider.IsDead and rider.Life <= .25*rider.Capacity)
 	assert(sounds.get_node("Damage").playing and sounds.get_node("LowHull").playing)
-	await frames(51)
+	Input.action_press("ui_right")
+	await frames(24)
+	assert(sounds.get_node("Rattle").playing)
+	Input.action_release("ui_right")
+	await frames(27)
 	current_scene.TryCompleteMission()
 	assert(sounds.get_node("Extract").playing)
 	await frames(66)
-	assert(not sounds.get_node("Board").playing and not sounds.get_node("Air").playing)
+	assert(not sounds.get_node("Board").playing and not sounds.get_node("Air").playing and not sounds.get_node("Rattle").playing)
+	assert(not sounds.get_node("Reflections").playing and reverb.wet == 0 and reverb.dry == 0)
 	end_take("ride")
 	await tap(KEY_ENTER)
 	await frames()

@@ -16,6 +16,7 @@ internal partial class MobShell : Node3D
     private float _spin, _lastCharge, _kick, _aim, _brightness, _lensPitch;
     private float _bank, _brace, _climb, _speed, _thrust, _surge;
     private GroundStride _walk;
+    internal bool Footfall => _walk.Footfall;
 
     internal Vector3 Muzzle(MobBody body, Vector2 direction)
     {

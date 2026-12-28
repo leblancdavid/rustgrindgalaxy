@@ -21,6 +21,8 @@ public partial class MissionView3D : Node3D
     private readonly Dictionary<EnemyBase, int> _armorHealth = new();
     private readonly Dictionary<EnemyBase, Decal> _contacts = new();
     private RiderModel _rider = null!;
+    private CollisionShape2D _riderHull = null!;
+    private ulong _lastPassTick;
     private readonly CombatFeedback _feedback = new() { Name = "CombatFeedback" };
     private CombatLighting _combatLights;
     private RouteSignal _gate = null!;
@@ -145,6 +147,8 @@ public partial class MissionView3D : Node3D
         ProcessPriority = 100;
         _camera.Current = true;
         _camera.Basis = RideBasis;
+        _riderHull = world.Player.GetNode<CollisionShape2D>("CollisionShape2D");
+        world.Sounds.Listen(this, _models.SoundSites, mission.RunSeed);
         _models.BuildSky(this,mission);
         if (mission.Power > 0 && !mission.Practice) BuildSectorRig(mission);
         _rider = new RiderModel(this,world.Player,_models);
@@ -296,7 +300,8 @@ public partial class MissionView3D : Node3D
     {
         _time += (float)delta;
         var player = _world.Player;
-        if (player.CanProcess()) _wearTime += (float)delta;
+        bool playing = player.CanProcess();
+        if (playing) _wearTime += (float)delta;
         _models.CoolArmor(_wearTime,_preferences.ReducedFlash,player.IsDead ? _rider.Frame : null);
         _rider.Update(player,_time,_feedback);
         var visibleCenter = new Vector2(_rider.Position.X,-_rider.Position.Y);
@@ -372,8 +377,10 @@ public partial class MissionView3D : Node3D
             }
         }
         _models.UpdatePassages(_time);
-        _feedback.RideWeather = _models.UpdateLandscape(_focus, _rider, _time, tiles[segment], tiles[Mathf.Max(0,segment-1)].Zone,
-            (player.Position.X - tiles[segment].Position.X) / MissionRoute.Width);
+        var tile = tiles[segment];
+        var previous = tiles[Mathf.Max(0,segment-1)].Zone;
+        float blend = tile.Transition ? Mathf.SmoothStep(0, MissionRoute.Width, player.Position.X - tile.Position.X) : 1;
+        _feedback.RideWeather = _models.UpdateLandscape(_focus, _rider, _time, previous, tile.Zone, blend);
 
         _gate.ShowState(_world.CanExtract(),(float)delta,_preferences.ReducedMotion);
         Vector2? threat = null;
@@ -383,6 +390,15 @@ public partial class MissionView3D : Node3D
         float forward = _rider.Facing;
         float nearestWake = 440;
         Vector4 mobWake = default;
+        // Shots advance each draw; the rider moves on physics ticks. Sample
+        // both at the last tick so extra draws don't reverse an overtake.
+        ulong tick = Engine.GetPhysicsFrames();
+        float tickSeconds = 1f / Engine.PhysicsTicksPerSecond;
+        float passDt = (tick - _lastPassTick) * tickSeconds;
+        _lastPassTick = tick;
+        bool listenForPass = passDt > 0 && delta > 0 && playing && !player.IsDead && !_world.IsMissionComplete();
+        float rewind = listenForPass ? Mathf.Clamp((float)(Engine.GetPhysicsInterpolationFraction()*tickSeconds/delta), 0, 1) : 0;
+        var hullCenter = _riderHull.GlobalPosition;
         // Leave room for offscreen shadows. A gallery camera can inspect any
         // actor, including the dormant patrols far down the track.
         float poseRange = _camera.Current ? _camera.Size*GetViewport().GetVisibleRect().Size.Aspect()*.5f+240
@@ -417,6 +433,12 @@ public partial class MissionView3D : Node3D
                         if (player.CanProcess() && Mathf.Abs(dx) < 495)
                             _world.Sounds.Play(GameAudio.Cue.Shot, 0, shot.ArcGravity != 0 ? .61f : 1, dx);
                     }
+                    if (listenForPass)
+                    {
+                        var atTick = shot.GlobalPosition;
+                        if (!round.Fresh) atTick = atTick.Lerp(new Vector2(last.X, -last.Y), rewind);
+                        round.ListenForPass(atTick - hullCenter, passDt, _world.Sounds);
+                    }
                     _feedback.MeetShield(round,shot);
                     round.Follow(_models,shot,(float)delta,_preferences,_feedback.Plane(round.Position));
                     if (round.Visible) _feedback.Trace(round,shot,_combatLights);
@@ -445,7 +467,6 @@ public partial class MissionView3D : Node3D
                     _contacts[enemy].Position = model.Position+PlaceholderModels.ContactOffset;
                     if (enemy.ProcessMode==ProcessModeEnum.Disabled && Mathf.Abs(model.Position.X-_focus.X)>poseRange)
                         break;
-                    _world.Sounds.Consider(enemy, enemy.GlobalPosition - player.GlobalPosition);
                     if (enemy.CurrentHealth > 0 && !_preferences.ReducedMotion)
                     {
                         var offset = enemy.GlobalPosition-player.RiderCenter;
@@ -516,14 +537,21 @@ public partial class MissionView3D : Node3D
                             player.GlobalPosition.X<enemy.GlobalPosition.X ? -1 : 1,
                         _ => enemy.Velocity.X<0 ? -1 : 1
                     };
+                    bool footfall = false;
                     if (model is PatrolRig patrol)
+                    {
                         patrol.Pose(enemy,player.RiderCenter,_time,(float)delta,_preferences.ReducedMotion,push,fall);
+                        footfall = patrol.Footfall;
+                    }
                     if (enemy is BiomeMob mob)
                     {
-                        model.GetChild<MobShell>(0).Animate(mob,player.RiderCenter,_time,(float)delta,
-                            _preferences.ReducedMotion,_preferences.ReducedFlash,push,fall);
+                        var shell = model.GetChild<MobShell>(0);
+                        shell.Animate(mob,player.RiderCenter,_time,(float)delta,_preferences.ReducedMotion,
+                            _preferences.ReducedFlash,push,fall);
+                        footfall = shell.Footfall;
                         UpdateMobWarning(mob);
                     }
+                    _world.Sounds.Consider(enemy, enemy.GlobalPosition - player.RiderCenter, footfall);
                     PoseEnemy(enemy,model,facing,push,fall);
                     _feedback.TrackAttack(enemy,model,_combatLights);
                     break;
@@ -541,7 +569,7 @@ public partial class MissionView3D : Node3D
         _models.StirPlants(player,mobWake);
         // Use this frame's rider and board transforms for the shield, wake and cast lights.
         if (!_world.IsMissionComplete())
-            _world.Sounds.Landscape(player, _feedback.RideWeather, tiles[segment].Zone, (float)delta);
+            _world.Sounds.Landscape(player, _feedback.RideWeather, previous, tile, blend, (float)delta);
         _feedback.UpdateEffects(_combatLights);
         _combatLights.Present(_preferences.ReducedFlash);
         _models.ReflectLights(_combatLights);

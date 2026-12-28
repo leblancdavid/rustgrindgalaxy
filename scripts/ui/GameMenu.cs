@@ -155,15 +155,15 @@ public partial class GameMenu : CanvasLayer
         GameUi.BackHint(Add("Back",Options,parent:row),Settings,"Back");
     }
 
-    private static HSlider Volume(GridContainer grid, string name, int volume)
+    private static HSlider Volume(GridContainer grid, string name, int volume, int height = 32)
     {
-        var line = new HBoxContainer { CustomMinimumSize = new(245,32) };
+        var line = new HBoxContainer { CustomMinimumSize = new(245,height) };
         var label = new Label { Text = name, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         var amount = GameUi.Heading($"{volume}%",14);
         line.AddChild(label);
         line.AddChild(amount);
         var slider = new HSlider { Value = volume, Step = 1, AccessibilityName = name,
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new(0,32) };
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new(0,height) };
         grid.AddChild(line);
         grid.AddChild(slider);
         slider.ValueChanged += value => amount.Text = $"{value}%";
@@ -277,15 +277,7 @@ public partial class GameMenu : CanvasLayer
         grid.AddThemeConstantOverride("v_separation",8);
         grid.AddThemeConstantOverride("h_separation",18);
         _page.AddChild(grid);
-        OptionButton Choice(string title, string[] items, int selected)
-        {
-            grid.AddChild(new Label { Text = title });
-            var option = new OptionButton { AccessibilityName = title, CustomMinimumSize = new(0,34), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-            grid.AddChild(option);
-            foreach (string item in items) option.AddItem(item);
-            option.Select(selected);
-            return option;
-        }
+        OptionButton Choice(string title, string[] items, int selected) => SettingChoice(grid,title,items,selected);
         var mode = Choice("Display mode",new[] {"Windowed","Fullscreen","Exclusive fullscreen"},Settings.Mode);
         var size = Choice("Window size",GameSettings.Sizes.Select(s => $"{s.X} × {s.Y}").ToArray(),Settings.Resolution);
         size.Disabled = mode.Selected != 0;
@@ -320,19 +312,51 @@ public partial class GameMenu : CanvasLayer
         });
     }
 
+    private static OptionButton SettingChoice(GridContainer grid, string title, string[] items, int selected)
+    {
+        var label = new Label { Text = title };
+        grid.AddChild(label);
+        var option = new OptionButton { AccessibilityName = title, CustomMinimumSize = new(0,34), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        grid.AddChild(option);
+        option.FocusEntered += () => label.AddThemeColorOverride("font_color",GameUi.Amber);
+        option.FocusExited += () => label.RemoveThemeColorOverride("font_color");
+        foreach (string item in items) option.AddItem(item);
+        option.Select(selected);
+        return option;
+    }
+
     private void Comfort()
     {
         Page("Sound and accessibility","Adjust the mix and ride assists. Apply to save.",Options,simple:false);
         var grid = new GridContainer { Columns = 2 };
         grid.AddThemeConstantOverride("h_separation",18);
-        grid.AddThemeConstantOverride("v_separation",8);
+        grid.AddThemeConstantOverride("v_separation",3);
         _page.AddChild(grid);
+        var preset = SettingChoice(grid,"Listening preset",
+            ["Balanced","Immersive","Headphones","Night mode","Combat focus"],(int)Settings.Preset);
+        string Detail() => (ListeningPreset)preset.Selected switch
+        {
+            ListeningPreset.Immersive => "Bring the surroundings and echoes closer.",
+            ListeningPreset.Headphones => "Widen left and right cues and soften echoes.",
+            ListeningPreset.Night => "Soften loud peaks and bring up quiet detail.",
+            ListeningPreset.Combat => "Pull back music and scenery to hear threats.",
+            _ => "Keep movement, music and warnings balanced."
+        };
+        void Describe() => _message.Text = Detail() + " Apply to save.";
+        preset.ItemSelected += _ => Describe();
+        preset.FocusEntered += Describe;
+        preset.GrabFocus();
         var mix = (int[])Settings.Mix.Clone();
         for (int i=0;i<mix.Length;i++)
         {
             int index = i;
-            var slider = Volume(grid,GameSettings.Buses[i],mix[i]);
-            if (i == 0) slider.GrabFocus();
+            string name = GameSettings.Buses[i] switch
+            {
+                GameSettings.BoardBus => "Motor & grind",
+                GameSettings.ReflectionsBus => "Reverb & echo",
+                var bus => bus
+            };
+            var slider = Volume(grid,name,mix[i],26);
             slider.ValueChanged += n => mix[index]=(int)n;
         }
         CheckBox Toggle(string name, bool value)
@@ -361,6 +385,7 @@ public partial class GameMenu : CanvasLayer
         };
         SettingsActions(() =>
         {
+            Settings.Preset = (ListeningPreset)preset.Selected;
             Settings.Chirps = chirps.ButtonPressed;
             Settings.Numbers = numbers.ButtonPressed;
             Settings.ReducedFlash = flash.ButtonPressed;

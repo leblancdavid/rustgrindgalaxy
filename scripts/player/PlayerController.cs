@@ -296,6 +296,8 @@ public partial class PlayerController : CharacterBody2D
 	public float JumpCharge => _jumpChargeTime / Mathf.Max(MaxJumpHoldTime, 0.01f);
 
 	private int _baseHealth, _hullLevel, _ollieLevel;
+	internal float DriveTuning { get; private set; }
+	internal bool OnSuspension => _activeRail?.Suspended == true;
 	public float Life => _life;
 	public float Capacity => _capacity;
 	public float Barrier => _shield + _normal.Shield + _ultimate.Shield;
@@ -307,6 +309,7 @@ public partial class PlayerController : CharacterBody2D
 	private float _attackScale = 1, _hitScale = 1;
 	internal void ConfigureRider(PlayerLoadout loadout, GameData data, int power = 100)
 	{
+		DriveTuning = Mathf.Clamp((data.OllieLevel + data.HullLevel + data.Reactor) / (2f * GameState.MaxLevel), 0, 1);
 		_hullLevel = data.HullLevel;
 		if (data.CampaignVersion > 0)
 		{
@@ -370,9 +373,8 @@ public partial class PlayerController : CharacterBody2D
 		};
 		HullImpact += _sounds.Impact;
 		Intercepted += (_, _) => _sounds.Play(GameAudio.Cue.Block, -3, 1.18f);
-		DamageDealt += (_, point, _, left, _, _, critical, periodic, _) =>
-			_sounds.Play(left == 0 ? GameAudio.Cue.Break : GameAudio.Cue.Hit,
-				left > 0 && periodic ? -8 : critical ? 2 : 0, critical ? .83f : 1, point.X - GlobalPosition.X);
+		DamageDealt += (enemy, point, dealt, _, _, _, critical, periodic, _) =>
+			_sounds.EnemyHit(enemy, point.X - GlobalPosition.X, dealt, critical, periodic);
 		AddToGroup("player");
 		_boardContact = GetNode<Marker2D>("BoardContact");
 		_visualContainer = GetNode<Node2D>("VisualContainer");

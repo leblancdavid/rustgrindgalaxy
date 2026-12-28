@@ -4,11 +4,11 @@
 
 ## Live effects
 
-See [sound effects and dialogue](SFX_PLAN.md) for the board, combat, ten biomes, radio voices, opening and finale. `GameAudio` plays an offline library of recorded foley and synthesized sounds. UI carries the electronic speech, steel knocks and menu sounds. SFX carries the board, impacts, weapons, warnings and opening soundscapes. Ambience carries the ship, regions and weather. During a marked strike or a hit to the hull, the game briefly lowers the score and competing sounds.
+See [sound effects and dialogue](SFX_PLAN.md) for the board, combat, ten biomes, radio voices, opening and finale. `GameAudio` plays an offline library of recorded foley and synthesized sounds. UI carries the electronic speech, steel knocks and menu sounds. SFX carries the board, patrols, impacts, weapons, warnings and opening soundscapes. Ambience carries the ship, regions and weather. Attack warnings, hull damage, critical hits, armor cracks, explosions and Ultimate activations briefly lower the score and competing sounds.
 
 The original score layers a 16-bar synth sequence, an answering lead and a four-bar percussion loop. Each sector changes the key, melodic offset and tempo (104–124 BPM). The ship lowers the melody and fades the other layers down. During a ride, speed brings up the drums. A moving grind or clean trick landing brings in the lead; longer combos and perfect landings keep it in the mix longer. Lockdown and the last 20 seconds of timed rides accelerate the music by 6%. Sentinel and guardian encounters take priority at +12.5%. The faster tempo persists through a respawn at the arena entrance or a brief retreat across the attack boundary. All three layers change speed together.
 
-Adjust Music, Ambience, SFX and UI under **Sound and accessibility**. Headless tests skip playback. Check transitions, the guardian approach signal and rapid hits on speakers and headphones. The longer playlist below remains a production proposal.
+Under **Sound and accessibility**, adjust Music, SFX, Ambience, UI, Motor & grind and Reverb & echo. The [listening presets](SFX_PLAN.md#listening-presets) preserve these settings. [Compare the five mixes](audio/PresetCheck.mp3) with the score playing. Combat focus lowers the score by 3 dB. Night mode compresses the combined mix. Headless tests skip playback. Check transitions, the guardian approach signal and rapid hits on speakers and headphones. The longer playlist below remains a production proposal.
 
 ## Approved templates
 
@@ -40,9 +40,15 @@ Use the first reference for the groove and borrow one element from the second. W
 
 For each arrangement, identify the quietest section and the loudest return. Give them different instrumentation, playing intensity and volume. Preserve drum attacks and the quieter passages when matching overall song loudness. Keep effects and warning sounds audible during the peak. Vary the shape across later batches: try a gradual build, alternating short bursts and rests, or a song that gets quieter as it ends.
 
+## First audition — proposed
+
+Try one **55-second Pressure Lock** sketch. At 192 BPM in 4/4, play 16 bars of punk (0:00), eight bars of half-time metal (0:20), four bars of solo synth (0:30) and 16 bars with the full band back in double time (0:35). Check the actual transition times by ear.
+
+Match the sketch to the live score’s loudness and ride the same section with each. Put the Keeper’s last tick under the full-band return. Check that you can time the jump, tell which side a patrol is on and follow a radio reply without changing the volume. If a cue gets lost, thin the arrangement before turning up the effects.
+
 ## Production workflow
 
-1. **Sketch the transition first.** Start with a 45–60 second excerpt covering both sides of the biggest change. Adapt the reference prompt, replacing its tempo and arrangement. For [Eleven Music](https://elevenlabs.io/docs/api-reference/music/compose), send `prompt`, `model_id`, `music_length_ms` and `force_instrumental: true` to `POST /v1/music`. Keep `title` and `song_id` as local metadata. Check shared quota and commercial game and soundtrack distribution terms before production. Keep credentials out of Git.
+1. **Sketch the transition first.** Check the shared quota and [music terms](https://elevenlabs.io/music-terms) for game eligibility, soundtrack streaming and downloadable releases separately. Start with a 45–60 second excerpt covering both sides of the biggest change. Adapt the reference prompt, replacing its tempo and arrangement. For [Eleven Music](https://elevenlabs.io/docs/api-reference/music/compose), send `prompt`, `model_id: "music_v2_5"`, `music_length_ms` and `force_instrumental: true` to `POST /v1/music`. The archived prompts record `music_v1`, [scheduled for removal on January 31, 2027](https://elevenlabs.io/docs/overview/capabilities/music). Keep `title` and `song_id` as local metadata. Keep credentials out of Git.
 2. **Build full songs in batches of five.** Target 40 mission tracks averaging 3:15: 11 punk, 9 rock/metal, 8 ska, 6 dub and 6 G-funk. Count hybrids once by their main groove. Measure a full shuffle after trims and overlaps; exceed two hours without repeats. The template clips and loop repetitions do not count.
 3. **Score story scenes separately.** Target ten cues averaging two minutes: three solemn, three escalating pairs and a homecoming. Try a shared D–A–F call over a low drone, stretching the notes for quiet scenes and adding a pulse for danger. Prepare an intro, a sustainable middle and an exit for variable reading times.
 4. **Review and archive.** Save candidates under `assets/music/_staging/` with `.gdignore`. Audition on a route with gameplay sounds. Record prompts, source IDs, edits, measured tempo and key, first downbeat, transitions and loop points for keepers. Check each loop over three wraps and test early exits. Preserve source quality through editing and export approved game assets separately.
