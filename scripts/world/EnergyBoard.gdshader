@@ -5,6 +5,8 @@ uniform float power;
 uniform float opacity;
 uniform float charge = 1.;
 uniform vec3 mineral : source_color = vec3(1.);
+// Kicktail rise and power match the sampled deck. Pattern 0 is the stock field.
+uniform vec4 profile = vec4(3.3,6.,0.,0.);
 varying vec3 local;
 
 void vertex() {
@@ -13,9 +15,16 @@ void vertex() {
 
 void fragment() {
     float x = local.x;
-    float tip = pow(abs(x)/22.,6.);
-    float y = local.y-3.3*tip;
+    float tip = pow(abs(x)/22.,profile.y);
+    float y = local.y-profile.x*tip;
     float wave = sin(x*.39+clock*6.+local.z*.28);
+    float phase = x*.42+clock*4.;
+    if (profile.z == 1.) wave = 2.4*abs(sin(phase))-1.;
+    if (profile.z == 2.) wave = sin(phase)+.64*sin(phase*2.-local.z);
+    if (profile.z == 3.) wave = 1.65*asin(sin(phase))*.64;
+    if (profile.z == 4.) wave = cos(abs(x)*.85-clock*5.)*1.85;
+    if (profile.z == 5.) wave = .8*sign(local.z);
+    if (profile.z == 6.) wave = sin(phase*.6)*2.*cos(local.z*.42);
     float line = 1.-smoothstep(.06,.5,abs(y-.46*wave));
     float arc = 1.-smoothstep(.04,.36,abs(y+sin(x*.61-clock*8.)*1.48));
     float rim = pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),1.7);
@@ -39,6 +48,7 @@ void fragment() {
         (1.-smoothstep(.16,.66,wings))*smoothstep(3.,4.,emblem.x)*(1.-smoothstep(8.,9.,emblem.x));
     seal *= smoothstep(.5,1.8,-y);
     float wire = edge+arc*.46+trace*(.36+cuts*.5)+bus*.58;
+    if (profile.w > 0.) wire += .9*(1.-smoothstep(.08,.55,abs(across-2.4)))*cuts;
     float core = line*(.64+surge)+spine+edge*.48+seal;
     float energy = (field+1.25*wire+1.18*core)*(.58+power*.68);
     // Let the scenery show through the field while keeping the currents distinct.
@@ -56,6 +66,7 @@ void fragment() {
         + vec3(.32)*core;
     vec3 insert = vec3(.028,.044,.077)+.08*mineral+.12*smoothstep(-1.,1.5,y);
     ALBEDO = mix(ALBEDO,insert+mineral*(1.36*inlay+.61*stud),rail);
+    if (profile.w >= 2.) ALBEDO = mix(ALBEDO,vec3(1.3,.68,.13),rail*inlay);
     ALPHA = max(ALPHA,opacity*rail*.89);
     if (charge < 1.) {
         vec3 cell = floor(local * .55);

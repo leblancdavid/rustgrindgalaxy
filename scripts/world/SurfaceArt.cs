@@ -62,9 +62,10 @@ public sealed partial class PlaceholderModels
         return texture;
     }
 
-    private static FinishMap GroundFinish(Biome zone) => zone switch
+    private static FinishMap GroundFinish(Biome zone) => MissionRoute.Habitat(zone) switch
     {
-        Biome.Industrial or Biome.Station or Biome.City => FinishMap.Panel,
+        Biome.Industrial or Biome.Station or Biome.City or Biome.Outpost
+            or Biome.Hangar or Biome.GunDeck or Biome.Reactor => FinishMap.Panel,
         Biome.Mountain => FinishMap.Ice, Biome.Desert => FinishMap.Sandstone,
         Biome.Jungle or Biome.Hills => FinishMap.Moss, Biome.Ruins => FinishMap.Masonry,
         Biome.Underwater => FinishMap.Reef, _ => FinishMap.Basalt
@@ -74,7 +75,7 @@ public sealed partial class PlaceholderModels
     // Keep the metal skin on the road and expose stone beneath it.
     private static FinishMap RockFinish(Biome zone) => zone switch
     {
-        Biome.Industrial => FinishMap.Basalt,
+        Biome.Industrial or Biome.Dynamo => FinishMap.Basalt,
         Biome.City or Biome.Station => FinishMap.Masonry,
         _ => GroundFinish(zone)
     };

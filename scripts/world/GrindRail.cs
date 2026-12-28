@@ -47,7 +47,10 @@ public partial class GrindRail : Node2D
     public bool IsWorn => _wornRoot != null;
     public bool IsCollapsed => _wornRoot is { _repair: > 0 };
     public float Strain => (_wornRoot?._wear ?? 0) / WearSeconds;
-    internal float Shake(float time) => IsWorn ? Strain*Strain*Mathf.Sin(time*75)*2.5f : 0;
+    // All bends move with the board, but stored wear alone never moves a line.
+    internal float Shake(float time, GrindRail? active) =>
+        IsWorn && !IsCollapsed && active?._wornRoot == _wornRoot
+            ? .55f*Strain*Strain*Mathf.Sin(time*38) : 0;
 
     // One budget for the entire line, including bends and cross-tile links.
     internal void MarkWorn()

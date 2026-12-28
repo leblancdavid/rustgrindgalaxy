@@ -16,6 +16,7 @@ public partial class MobFixtures : Node
             var pair = MobRoster.Locals[zone];
             _roster.Add((pair.Ground, false));
             _roster.Add((pair.Air, true));
+            if (MissionRoute.Habitat(zone) != zone) continue; // Shared reinforcements already covered.
             var alternate = MobRoster.Alternates[zone];
             _roster.Add((alternate.Ground, false));
             _roster.Add((alternate.Air, true));

@@ -1,6 +1,6 @@
 # Rust Grind Galaxy Ship System
 
-> **Design history.** The [rideable 3D ship](CAMPAIGN_LOOP.md#current-build) has Mining, Workshop, Bridge, Upgrades and Hangar stations. Its industry includes refining, mining expeditions and deployed drills. Treat the broader automation and ship defense ideas below as proposals.
+> **Design history.** The [rideable 3D ship](CAMPAIGN_LOOP.md#current-build) has Foundry, Augments, Bridge, Systems and Hangar stations. Its industry includes crafting, mining expeditions and deployed drills. The live game spends minerals directly. Treat the automation and ship defense ideas below as proposals.
 
 ## Status
 

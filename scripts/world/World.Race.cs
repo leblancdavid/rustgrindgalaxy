@@ -1,16 +1,8 @@
 using Godot;
-using System.Collections.Generic;
-
-internal sealed class GhostRace
-{
-    internal int Turn = 1;
-    internal readonly List<RiderModel.RacePose> Trace = new();
-    internal int FirstTicks;
-}
 
 public partial class World
 {
-    private const int RaceLimitSeconds = 120;
+    private int RaceLimitSeconds => _mission.Race.Solo ? TrialRecord.LimitSeconds : 120;
     private Label _racePanel = null!;
     private int _raceTick, _countdown, _finishTicks;
     private bool _racing, _finishedTurn, _leavingRace;
@@ -21,6 +13,7 @@ public partial class World
     // Keep the ghost's jump clear of the HUD and show the time to beat mid-ride.
     private string RaceClock(GhostRace race)
     {
+        if (race.Solo) return $"{RaceTime(_raceTick)}   /   " + (race.FirstTicks>0 ? $"Best   {RaceTime(race.FirstTicks)}" : $"Limit   {RaceLimitSeconds}s");
         string target = race.Turn == 1 ? $"Limit   {RaceLimitSeconds}s" : $"P1   {RaceTime(race.FirstTicks)}";
         return $"P{race.Turn}   {RaceTime(_raceTick)}      /      {target}";
     }
@@ -51,6 +44,15 @@ public partial class World
     {
         if (_racing || _countdown > 0) return;
         var accept = _gameState.Settings.AcceptHint;
+        if (race.Solo)
+        {
+            string best = race.FirstTicks<0 ? _finishedTurn ? "First attempt" : "Set a time" :
+                $"{(_finishedTurn ? "Previous best" : "Best")}   {RaceTime(race.FirstTicks)}";
+            _racePanel.Text = _finishedTurn
+                ? $"{race.Verdict}   /   {RaceTime(_finishTicks)}\n{best}     ·     {_mission.Style.Score} style\n[{accept}]   Return to ship"
+                : $"{_mission.MissionTitle}\n{best}   ·   Reach the gate within {RaceLimitSeconds}s\n[{accept}]   Ready      [{_gameState.Settings.BackHint}]   Quit";
+            return;
+        }
         if (!_finishedTurn)
         {
             string target = race.Turn == 1 ? "Set the time to beat" : $"Chase P1   /   {RaceTime(race.FirstTicks)}";
@@ -84,13 +86,14 @@ public partial class World
         if (!_finishedTurn) { _countdown = 3 * Engine.PhysicsTicksPerSecond; return; }
         _leavingRace = true;
         var race = _mission.Race!;
-        if (race.Turn == 2) { LeavePractice(); return; }
+        if (race.Solo || race.Turn == 2) { LeavePractice(); return; }
         race.Turn = 2;
         if (GetTree().ReloadCurrentScene() != Error.Ok) LeavePractice();
     }
 
     public override void _PhysicsProcess(double delta)
     {
+        RideFeedback((float)delta);
         if (_mission.Race is not {} race)
         {
             if (!_mission.Practice && !_missionComplete && !_inventoryOpen && !Player.IsDead &&
@@ -119,12 +122,20 @@ public partial class World
         SetSimulationEnabled(false);
         _racePanel.Show();
         _finishTicks = crossed ? _raceTick : -1;
-        if (race.Turn == 1) race.FirstTicks = _finishTicks;
+        if (race.Solo) race.Verdict = _gameState.FinishTrial(race,_finishTicks);
+        else if (race.Turn == 1) race.FirstTicks = _finishTicks;
         RacePrompts(race);
         Sounds.StopRide();
         Sounds.Play(crossed ? GameAudio.Cue.Extract : GameAudio.Cue.Denied);
     }
 
-    internal RiderModel.RacePose? GhostPose => _mission.Race is { Turn:2 } race && _racing
-        && _raceTick > 0 && _raceTick <= race.Trace.Count ? race.Trace[_raceTick-1] : null;
+    internal RiderModel.RacePose? GhostPose
+    {
+        get
+        {
+            if (!_racing || _raceTick<=0 || _mission.Race is not { } race) return null;
+            var trace = race.Solo ? race.Previous : race.Trace;
+            return _raceTick<=trace.Count ? trace[_raceTick-1] : null;
+        }
+    }
 }

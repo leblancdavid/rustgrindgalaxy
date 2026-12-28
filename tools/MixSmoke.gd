@@ -199,6 +199,18 @@ func board():
 	await frames(41)
 	assert(rider.LastLandingPerfect and sounds.get_node("Combo").bus == "Board",rider.LastLandedComboSummary)
 	rider.set_physics_process(false)
+	# Hold speed constant while swapping the Board slot in the live loadout.
+	rider.ResetTransientState()
+	rider.velocity = Vector2(360,0)
+	var motor = sounds.get_node("Board")
+	await frames(48)
+	var pitch = motor.pitch_scale
+	var level = motor.volume_db
+	for gear in [1,21,0]:
+		tricks.FitBoard(rider,gear)
+		await frames(36)
+		assert(absf(motor.pitch_scale/pitch - (1-.056*gear/21)) < .001)
+		assert(absf(motor.volume_db-level) < .1)
 	return true
 
 func deck_take():
@@ -251,10 +263,16 @@ func rooms():
 	# Above and below the hatch and bridge, over the gap, in the basin,
 	# and at the entrance to each of the three vertical transitions.
 	for t in [[5,140,.72],[5,360,.48],[7,104,.32],[7,163,.22],[6,110,.262],
-			[1,523,.69],[2,160,.51],[3,160,.51],[4,160,.51]]:
+			[1,523,.69],[2,160,.51],[3,160,.51],[4,160,.51],
+			[9,491,.16],[10,537,.72],[11,572,.37],[12,162,.51],[13,787,.69],[16,723,.37]]:
 		rider.position = path[t[0]].position+Vector2(620,t[1])
 		await frames(44)
 		assert(absf(reverb.room_size-t[2]) < .004,str(t,": ",reverb.room_size))
+		if t[0] == 9 or t[0] == 10:
+			var flow = sounds.get_node("Current")
+			assert(flow.playing and flow.bus == "Ambience" and flow.volume_db > -23)
+			assert(absf(flow.pitch_scale-(.61 if t[0]==9 else .36)) < .01)
+		if t[0] in [11,16]: assert(not sounds.get_node("Current").playing)
 	return true
 
 # Four laps of the same ten downhill rails. Keep the backing mix live and

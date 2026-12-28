@@ -5,12 +5,13 @@ render_mode unshaded, depth_draw_never, cull_disabled, fog_disabled;
 
 uniform vec3 sky;   // cloud, mist, sunlight
 uniform vec3 storm; // rain, snow, sand
-uniform vec2 travel;
+uniform float wind;
 uniform float clock;
 uniform bool foreground = false;
 uniform vec3 rider;
 uniform vec3 horizon : source_color;
 uniform vec2 depth_light; // reef, cave
+uniform vec4 atmosphere; // Cinder, Verdant, Umbra, vacuum
 uniform float drift;
 
 float flecks(vec2 p, vec2 cell, vec2 half_size) {
@@ -33,27 +34,32 @@ float bubbles(vec2 p) {
     return (gleam+edge*(.29-.18*q.y))*.39*seed;
 }
 
-vec4 distant_weather(vec2 screen, vec2 origin) {
-    vec2 p = screen + travel;
-    vec2 cloud = (screen + travel*.36)/vec2(165.,46.);
+vec4 distant_weather(vec2 screen, vec2 world) {
+    vec2 p = world - vec2(wind,0.);
+    vec2 cloud = (world - vec2(wind*.36,0.))/vec2(165.,46.);
     float wisps = .65*noise_at(cloud) + .35*noise_at(cloud*2.7+clock*.12);
     float cover = sky.x*(.065+.19*wisps)*smoothstep(-75.,155.,-screen.y);
-    float fog = sky.y*(.065+.28*wisps);
-    float sand = storm.z*(.08+.34*noise_at(p/vec2(190.,24.)));
+    float fog = sky.y*(.046+.226*wisps);
+    // Narrow banks form behind the track in pockets of low visibility.
+    // Anchor them to world positions so the camera can ride through a gap.
+    vec2 valley = world/vec2(187.,-59.);
+    float bank = noise_at(valley+vec2(-drift*.034,.13*wisps));
+    fog += smoothstep(.53,.86,bank+.13*wisps)*(.064+.23*sky.y+.11*storm.y)
+        *smoothstep(-135.,16.,screen.y)*(1.-depth_light.x)*(1.-atmosphere.w);
+    float sand = storm.z*(.054+.27*noise_at(p/vec2(190.,24.)));
     // Shared slant with the destination sun. Break broad light into narrow
     // shafts in clear weather, letting the fog pick up their outer edges.
-    float ray = (screen.x+screen.y*sunlight.x+travel.x*.19)/73.;
+    float ray = (world.x+world.y*sunlight.x-wind*.19)/73.;
     float rays = smoothstep(.42,.91,noise_at(vec2(ray,drift*.07)));
     float streaks = noise_at(vec2(ray*6.4,drift*.09));
     float shafts = (.16*sky.z+.068*sky.y)*rays*(.44+.88*streaks)
                    *smoothstep(-132.,164.,-screen.y)*(1.-depth_light.y);
     if (sunlight.z > .001) {
-        vec2 world = origin+vec2(screen.x,-screen.y);
-        shafts += sunlight.z*light_gap(world)*.145*smoothstep(-92.,147.,-screen.y);
+        shafts += sunlight.z*light_gap(vec2(world.x,-world.y))*.145*smoothstep(-92.,147.,-screen.y);
     }
     float flakes = 0.;
     if (storm.x > .001) {
-        vec2 rain = vec2(p.x-screen.y*.14,p.y-clock*420.);
+        vec2 rain = vec2(p.x-world.y*.14,p.y-clock*420.);
         flakes += .53*storm.x*(flecks(rain,vec2(23.,46.),vec2(.82,10.))+
             .52*flecks(rain*1.51+vec2(0.,clock*116.),vec2(21.,44.),vec2(.9,9.)));
     }
@@ -71,16 +77,27 @@ vec4 distant_weather(vec2 screen, vec2 origin) {
     vec3 mist = mix(vec3(.32,.42,.54),horizon,.19);
     mist = mix(mist,vec3(.059,.046,.135),depth_light.y);
     mist = mix(mist,vec3(.013,.12,.19),depth_light.x);
+    mist = mix(mist,vec3(.083,.26,.20),atmosphere.y);
     vec3 color = vec3(.095,.13,.19)*cover + mix(mist,dust,storm.z)*fog
         + dust*sand + mix(vec3(1.,.89,.7),horizon,.32)*shafts + mix(vec3(.69,.84,1.),dust,storm.z)*flakes;
     float skyline = smoothstep(-155.,15.,screen.y+28.*wisps);
-    float air = (.08+.15*wisps)*skyline;
+    float air = (.056+.116*wisps)*skyline*(1.-.62*atmosphere.w);
     vec3 glow = mix(vec3(.08,.14,.28),horizon*.46, .25+.52*wisps);
     color += air*glow;
     float alpha = cover+fog+sand+shafts+flakes+air;
+    if (atmosphere.x > .001) {
+        // Embers lift out of the valley, in front of the mountains but
+        // behind the player. The clock also stops in Reduced Motion.
+        vec2 ash = world+vec2(-wind*.58,clock*47.);
+        ash.x += 6.*sin(.041*ash.y+clock);
+        float sparks = flecks(ash,vec2(39.,33.),vec2(1.1,2.4));
+        float lava = atmosphere.x*(.13*bank*skyline+.74*sparks)*smoothstep(-189.,9.,screen.y);
+        color += vec3(1.,.19,.035)*lava;
+        alpha += lava;
+    }
     if (depth_light.x > .001) {
         // Refracted light fans out from the surface behind the playable plane.
-        float u = (screen.x+travel.x*.43+screen.y*.36)*.024;
+        float u = (world.x-wind*.43+world.y*.36)*.024;
         float wave = u+.32*sin(u*1.76+drift*.59)+.16*sin(u*3.7-drift*.44);
         float band = pow(.5+.5*cos(wave*2.),4.)+.35*pow(.5+.5*sin(wave*7.),6.);
         float caustic = depth_light.x*band*smoothstep(-160.,255.,-screen.y)*(.17+.26*wisps);
@@ -90,7 +107,7 @@ vec4 distant_weather(vec2 screen, vec2 origin) {
         float ripples = noise_at(vec2(u*2.,screen.y*.21)+wave*.7+drift*.36);
         color += vec3(.011,.099,.164)*water
             + vec3(.032,.29,.34)*surface*depth_light.x*(.36+.46*streaks+.46*ripples);
-        vec2 current = screen+travel*.82+vec2(3.*sin(u+drift),drift*19.);
+        vec2 current = world+vec2(3.*sin(u+drift)-wind*.82,drift*19.);
         float air_glints = depth_light.x*bubbles(current);
         color += vec3(.46,.96,1.)*air_glints;
         alpha += caustic+water+air_glints;
@@ -98,22 +115,23 @@ vec4 distant_weather(vec2 screen, vec2 origin) {
     if (depth_light.y > .001) {
         float ceiling = smoothstep(0.,135.,-screen.y);
         float shade = depth_light.y*(.12+.29*smoothstep(-120.,145.,screen.y));
-        vec2 cave = (screen+travel*.34)/vec2(102.,52.);
+        vec2 cave = (world-vec2(wind*.34,0.))/vec2(102.,52.);
         float pool = smoothstep(.32,.92,noise_at(cave)+.24*wisps);
-        float sparks = flecks(screen+travel*.57-vec2(0.,drift*8.),vec2(26.,21.),vec2(1.2,1.5));
+        float sparks = flecks(world-vec2(wind*.57,drift*8.),vec2(26.,21.),vec2(1.2,1.5));
         vec3 glow_color = mix(vec3(.018,.12,.24),vec3(.21,.043,.38),wisps);
+        shade += atmosphere.z*.15;
         color += shade*vec3(.013,.009,.042)+depth_light.y*glow_color*pool
-            *(.16+.36*ceiling+sparks*1.6);
+            *(.12+.31*ceiling+sparks*1.9);
         alpha += shade;
     }
     return vec4(color/max(alpha,.001),min(alpha,.92));
 }
 
-vec4 near_weather(vec2 screen, float height) {
-    vec2 p = screen + travel + vec2(273.,119.);
+vec4 near_weather(vec2 world, float height) {
+    vec2 p = world + vec2(273.-wind,119.);
     float fleck = 0.;
     if (storm.x > .001) {
-        vec2 rain = vec2(p.x-screen.y*.15,p.y-clock*660.);
+        vec2 rain = vec2(p.x-world.y*.15,p.y-clock*660.);
         fleck += storm.x*flecks(rain,vec2(54.,96.),vec2(1.45,18.));
     }
     if (storm.y > .001) {
@@ -135,15 +153,20 @@ vec4 near_weather(vec2 screen, float height) {
     return vec4(color/max(alpha,.001),min(alpha,.56));
 }
 
+varying vec2 world_xy;
+void vertex() {
+    world_xy = (MODEL_MATRIX*vec4(VERTEX,1.)).xy*vec2(1.,-1.);
+}
+
 void fragment() {
-    vec2 screen = (UV-.5)*vec2(1800.,540.);
     vec4 weather;
     if (foreground) {
-        weather = near_weather(screen, VERTEX.y);
-        vec2 offset = VERTEX.xy-(VIEW_MATRIX*vec4(rider,1.)).xy;
+        weather = near_weather(world_xy, VERTEX.y);
+        vec3 board = (VIEW_MATRIX*vec4(rider,1.)).xyz;
+        vec2 offset = VERTEX.xy-board.xy*(VERTEX.z/board.z);
         weather.a *= mix(.16,1.,smoothstep(18.,68.,length(offset)));
     } else {
-        weather = distant_weather(screen,MODEL_MATRIX[3].xy);
+        weather = distant_weather(VERTEX.xy*vec2(1.,-1.),world_xy);
     }
     ALBEDO = weather.rgb;
     ALPHA = weather.a;

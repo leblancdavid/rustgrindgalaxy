@@ -148,10 +148,10 @@ tooltip_text = "Search two tiers higher, up to tier 5. Expect longer routes and 
 [node name="Browse" type="HBoxContainer" parent="Panel/Margin/Scroll/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 14
+theme_override_constants/separation = 12
 
 [node name="Sites" type="VBoxContainer" parent="Panel/Margin/Scroll/VBox/Browse"]
-custom_minimum_size = Vector2(310, 0)
+custom_minimum_size = Vector2(230, 0)
 layout_mode = 2
 
 [node name="Sector" type="OptionButton" parent="Panel/Margin/Scroll/VBox/Browse/Sites"]
@@ -164,23 +164,49 @@ layout_mode = 2
 size_flags_vertical = 3
 allow_reselect = true
 
-[node name="Brief" type="VBoxContainer" parent="Panel/Margin/Scroll/VBox/Browse"]
+[node name="Survey" type="RichTextLabel" parent="Panel/Margin/Scroll/VBox/Browse/Sites"]
 layout_mode = 2
-size_flags_horizontal = 3
+bbcode_enabled = true
+fit_content = true
+scroll_active = false
+
+[node name="Brief" type="VBoxContainer" parent="Panel/Margin/Scroll/VBox/Browse"]
+custom_minimum_size = Vector2(252, 0)
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Location" type="Label" parent="Panel/Margin/Scroll/VBox/Browse/Brief"]
+layout_mode = 2
+autowrap_mode = 3
 
 [node name="Rating" type="Label" parent="Panel/Margin/Scroll/VBox/Browse/Brief"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.39, 0.92, 1, 1)
 
+[node name="Patrol" type="Label" parent="Panel/Margin/Scroll/VBox/Browse/Brief"]
+layout_mode = 2
+autowrap_mode = 3
+vertical_alignment = 1
+
 [node name="Objective" type="Label" parent="Panel/Margin/Scroll/VBox/Browse/Brief"]
 layout_mode = 2
 autowrap_mode = 3
+theme_override_constants/line_spacing = 0
 
 [node name="DetailLabel" type="Label" parent="Panel/Margin/Scroll/VBox/Browse/Brief"]
 layout_mode = 2
 autowrap_mode = 3
 theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(0.75, 0.82, 0.9, 1)
+theme_override_constants/line_spacing = 1
+
+[node name="Conditions" type="Label" parent="Panel/Margin/Scroll/VBox/Browse/Brief"]
+layout_mode = 2
+size_flags_vertical = 10
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.68, 0.76, 0.85, 1)
+theme_override_constants/line_spacing = 0
 
 [node name="Empty" type="Label" parent="Panel/Margin/Scroll/VBox"]
 layout_mode = 2
@@ -189,10 +215,6 @@ autowrap_mode = 3
 vertical_alignment = 1
 horizontal_alignment = 1
 text = "A probe locates a planet, ship or station. Land in an unknown area to discover its mission."
-
-[node name="Areas" type="HBoxContainer" parent="Panel/Margin/Scroll/VBox"]
-layout_mode = 2
-theme_override_constants/separation = 8
 
 [node name="Actions" type="HBoxContainer" parent="Panel/Margin/Scroll/VBox"]
 layout_mode = 2

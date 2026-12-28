@@ -72,7 +72,7 @@ public partial class LootProp : Area2D
         if (GetWorld2D()?.DirectSpaceState is not PhysicsDirectSpaceState2D space)
             return;
 
-        _query.Transform = new Transform2D(0, GlobalPosition);
+        _query.Transform = GlobalTransform;
         var hits = space.IntersectShape(_query);
         foreach (var result in hits)
         {
@@ -174,7 +174,7 @@ public partial class LootProp : Area2D
         var rng = new RandomNumberGenerator();
         rng.Randomize();
         var totalAmount = rng.RandiRange(MinAmount, MaxAmount);
-        var mouth = GlobalPosition + Vector2.Up * (18 - FloorDepth);
+        var mouth = ToGlobal(Vector2.Up * (18 - FloorDepth));
         if (Type == LootType.Crate && player.BonusMaterial())
             LootPickup.Spawn(GetParent(), mouth, player, LootPickupType.Mineral, _primaryMineral, 1);
 

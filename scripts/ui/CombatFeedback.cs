@@ -5,8 +5,7 @@ using Cue = PlayerController.AttackCue;
 // Batch attacks in world space. Readouts and gauges use the HUD.
 public partial class CombatFeedback : Node2D
 {
-    private Camera3D _camera;
-    private float _depthSlope;
+    private Camera3D _camera, _rideCamera;
     private readonly ImmediateMesh _casts = new(), _debris = new();
     private ImmediateMesh _effects;
     private readonly ShaderMaterial _paint = SurfaceMaps.Effect("CombatPaint");
@@ -27,6 +26,7 @@ public partial class CombatFeedback : Node2D
     private readonly List<(ulong Id, Vector2 Point, int Amount, int Left, Color Color, float Born, uint Sequence, Impact Style, bool Critical, bool Periodic)> _hits = new();
     private readonly List<(EnemyBase Enemy, float Until)> _bars = new();
     private readonly List<(string Kind, float Amount, float Born)> _hull = new();
+    private readonly Vector2[] _numberPositions = new Vector2[12];
     private GameSettings _settings;
     private CombatDroneEnemy _boss;
     private float _time;
@@ -35,8 +35,7 @@ public partial class CombatFeedback : Node2D
 
     internal void Initialize(Camera3D camera, PlayerController player, RiderModel rider)
     {
-        _camera = camera;
-        _depthSlope = camera.GlobalBasis.Z.Y/camera.GlobalBasis.Z.Z;
+        _camera = _rideCamera = camera;
         camera.GetParent().AddChild(new MeshInstance3D { Name = "AttackGeometry", Mesh = _casts,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         camera.GetParent().AddChild(new MeshInstance3D { Name = "ImpactGeometry", Mesh = _debris,
@@ -56,6 +55,7 @@ public partial class CombatFeedback : Node2D
         player.AttackShown += OnCast;
         player.ChillApplied += ShowHealth;
         player.DamageDealt += OnDamage;
+        player.LandedTricks += Touchdown;
     }
 
     public override void _ExitTree()
@@ -64,6 +64,7 @@ public partial class CombatFeedback : Node2D
         _player.AttackShown -= OnCast;
         _player.ChillApplied -= ShowHealth;
         _player.DamageDealt -= OnDamage;
+        _player.LandedTricks -= Touchdown;
         _player.HullFeedback -= Hull;
         _player.HullImpact -= OnHullImpact;
         _player.Intercepted -= OnIntercepted;
@@ -137,12 +138,16 @@ public partial class CombatFeedback : Node2D
             Mouth = cue.From, Launch = cue.From, End = cue.To, AimOffset = offset });
     }
 
-    // Effects share a plane at z=16. Project along the tilted orthographic view
-    // so a far glove, a near nozzle and a rolling deck all meet it exactly.
-    internal Vector2 Plane(Vector3 p) => new(p.X,-p.Y+(p.Z-16)*_depthSlope);
+    internal Vector2 Plane(Vector3 p)
+    {
+        var hit = MissionView3D.AtDepth(_camera,p,16);
+        return new(hit.X,-hit.Y);
+    }
 
     internal void PoseRider(float delta)
     {
+        // A close-up may use a different lens in the same 3D viewport.
+        _camera = _rideCamera.GetViewport().GetCamera3D() ?? _rideCamera;
         BeginHostileFrame();
         _tractors.Clear();
         _previousTime = _time;
@@ -224,13 +229,13 @@ public partial class CombatFeedback : Node2D
         return Plane(BoardPose * new Vector3((cue.Id=="air_brake" ? 19 : -19)*sign,1,0));
     }
 
-    internal void UpdateEffects(CombatLighting lights)
+    internal void UpdateEffects(CombatLighting lights, PassageTile passage = null)
     {
         PositionDrops();
         if (_player.CanProcess())
         {
             ResolveEmitters();
-            BuildEffects();
+            BuildEffects(lights,passage);
         }
         if (_settings.ReducedFlash) return;
         LightBoard(lights);
@@ -255,7 +260,8 @@ public partial class CombatFeedback : Node2D
                 float power = cue.Id switch
                 {
                     "threat_fade" or "shadow_dash" or "phase_skin" or "ghost_descent" => .19f,
-                    "rocket_kick" or "blast_lift" or "afterburner" or "heat_screen" or "hardlight_shield" or "overcharger" => 1.16f,
+                    "hardlight_shield" or "static_discharge" => .41f,
+                    "rocket_kick" or "blast_lift" or "afterburner" or "heat_screen" or "overcharger" => 1.16f,
                     _ => shot.Role == SubmoduleRole.Utility ? .48f : .73f
                 };
                 var center = cue.Id == "sanctuary" && !cue.Follow ? cue.To : shot.Mouth;
@@ -357,7 +363,7 @@ public partial class CombatFeedback : Node2D
         if (Visible) QueueRedraw();
     }
 
-    private Vector2 Project(Vector2 p) => _camera.UnprojectPosition(new Vector3(p.X, -p.Y, 6));
+    private Vector2 Project(Vector2 p,float z = 6) => _camera.UnprojectPosition(MissionView3D.Point(p,z));
     private static Color Fade(Color c, float alpha) => new(c, Mathf.Clamp(alpha, 0, 1));
     private static Vector3 Point(Vector2 p) => new(p.X,-p.Y,16);
     private void BeginSurface()
@@ -430,7 +436,7 @@ public partial class CombatFeedback : Node2D
         DrawString(font, pos.Round(), text, HorizontalAlignment.Left, -1, size, color);
     }
 
-    private void BuildEffects()
+    private void BuildEffects(CombatLighting lights, PassageTile passage)
     {
         _paint.SetShaderParameter("clock",_settings.ReducedMotion || _settings.ReducedFlash ? 0 : _time);
         _paint.SetShaderParameter("dim",_settings.ReducedFlash);
@@ -438,28 +444,31 @@ public partial class CombatFeedback : Node2D
         _effects.ClearSurfaces();
         _building = false;
         Vector2 rider = RiderPosition;
-        DrawBoardTrail();
+        DrawBoardTrail(passage);
         DrawCausticWake();
-        if (_player.DischargeReady && !_player.IsDead)
+        bool visibleRider = !_player.IsDead && _rider.Frame.Visible;
+        if (_player.DischargeReady && visibleRider)
         {
             for (int i = 0; i < 3; i++)
             {
                 float angle = (_settings.ReducedMotion ? 0 : _time * 4) + i * Mathf.Tau / 3;
-                Lightning(rider + Vector2.FromAngle(angle) * 26, rider + Vector2.FromAngle(angle + 1) * 26,
-                    .54f, Tint(MineralType.Solar), _settings.ReducedFlash ? Gold : Hot);
+                float alpha = _settings.ReducedFlash ? .34f : .68f;
+                Lightning(rider + Vector2.FromAngle(angle) * 27, rider + Vector2.FromAngle(angle + .65f) * 27,
+                    .39f, Fade(Gold,alpha), Fade(Hot,alpha));
             }
         }
         // Keep the rider visible throughout hit protection, including mid-flip.
-        if (!_player.IsDead && _player.ShowShield)
-            Shield(rider, ShieldRadius, Fade(Ion, .8f));
-        else if (!_player.IsDead && _player.InvulnerabilityTimeRemaining > 0)
-            Shield(rider, 25, Fade(Ion, .7f*Mathf.SmoothStep(0,.14f,_player.InvulnerabilityTimeRemaining)));
+        if (visibleRider && _player.ShowShield)
+            Shield(rider, ShieldRadius, Fade(Ion, _player.IsGrinding ? .37f : .47f),true);
+        else if (visibleRider && _player.InvulnerabilityTimeRemaining > 0)
+            Shield(rider, 25, Fade(Ion, .52f*Mathf.SmoothStep(0,.14f,_player.InvulnerabilityTimeRemaining)),true);
         foreach (var shot in _shots)
             if (!_player.IsDead || !shot.Cue.Follow) DrawCast(shot, (_time - shot.Born) / shot.Cue.Lifetime, rider);
         if (_building) _effects.SurfaceEnd();
         _building = false;
         _effects = _debris;
         _effects.ClearSurfaces();
+        if (passage != null && !_player.IsDead) DrawPassage(passage,lights);
         DrawTractors();
         DrawHostile();
         DrawImpacts();
@@ -504,7 +513,8 @@ public partial class CombatFeedback : Node2D
             }
             if (float.IsFinite(world.WaveX))
             {
-                float front = Project(new(world.WaveX,0)).X;
+                // The wave catches the board at its current elevation, even far downhill.
+                float front = Project(new(world.WaveX,_player.GlobalPosition.Y),0).X;
                 if (front > 0)
                 {
                     DrawRect(new Rect2(0,0,front,viewport.Y),new Color(GameUi.Warning,.32f));
@@ -518,17 +528,33 @@ public partial class CombatFeedback : Node2D
             int line = kind == "block" ? 0 : kind == "hit" ? 1 : 2;
             Color color = line == 0 ? Ion : line == 1 ? Colors.Salmon : Colors.LightGreen;
             string prefix = line == 0 ? "BLOCK " : line == 1 ? "−" : "+";
-            Text($"{prefix}{amount:0.#}", Project(RiderPosition) + new Vector2(_player.IsGrinding ? -110 : -58,-55 + 16*line - 22*(_time-born)),
+            Text($"{prefix}{amount:0.#}", Project(RiderPosition) + new Vector2(_player.IsGrinding ? -110 : -58,-55 + 16*line - (_settings.ReducedMotion ? 0 : 22*(_time-born))),
                 14, Fade(color, (.8f - (_time-born))*5));
         }
-        if (_settings.Numbers)
-        foreach (var hit in _hits)
+        // Newest hit gets the nearest line. Stagger slower periodic numbers
+        // above it and keep the strip across the top clear for objectives.
+        int used = 0;
+        var bounds = GetViewportRect().Size;
+        for (int i=_hits.Count-1;_settings.Numbers && i>=0 && used<_numberPositions.Length;i--)
         {
+            var hit = _hits[i];
             float age = _time - hit.Born;
             Vector2 point = Project(hit.Point);
+            if (point.X<0 || point.X>bounds.X || point.Y<0 || point.Y>bounds.Y) continue;
             float alpha = Mathf.Min(1, (.64f - age) * 6);
-            var pos = point + new Vector2(5, -hit.Style.NumberHeight - 24 * age);
-            pos.Y = Mathf.Max(16, pos.Y);
+            var pos = point + new Vector2(5, -hit.Style.NumberHeight - (_settings.ReducedMotion ? 0 : 24*age));
+            pos.X = Mathf.Min(pos.X,bounds.X-51);
+            pos.Y = Mathf.Clamp(pos.Y,93,bounds.Y-100);
+            for (int j=0;j<used;j++)
+            {
+                var gap = (pos-_numberPositions[j]).Abs();
+                if (gap.X>=49 || gap.Y>=18) continue;
+                pos.Y = _numberPositions[j].Y-19;
+                if (pos.Y<91) { pos.Y = 93; pos.X -= 50; }
+                j = -1;
+            }
+            if (pos.X<0) continue;
+            _numberPositions[used++] = pos;
             Text($"−{hit.Amount}" + (hit.Critical ? "!" : ""), pos, hit.Critical ? 20 : hit.Periodic ? 11 : age < .1f ? 17 : 14,
                 Fade(hit.Critical ? Gold : hit.Periodic ? hit.Color : Colors.White, alpha));
         }

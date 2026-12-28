@@ -25,12 +25,9 @@ func run():
 	assert(current_scene.name == "MissionTerminal")
 	await tap(KEY_I)
 	var kit = current_scene.get_node("Loadout")
-	var filter = kit.find_child("ItemFilter",true,false)
 	var grid = kit.find_child("SpareItems",true,false)
 	# The other spare grab has Mirror Coil during the hold.
-	filter.select(12)
-	filter.item_selected.emit(12)
-	assert(filter.text == "Hold attacks" and grid.get_children().filter(func(b): return b.has_meta("id")).size() == 1)
+	assert(grid.get_children().any(func(b): return b.get_meta("id","") == "mirror_coil"))
 	assert(grid.get_child(0).get_meta("id") == "prism_beam")
 	grid.get_child(0).grab_focus()
 	# Replace the starter flip and keep Frost Nova and Shatter on keys 2 and 3.

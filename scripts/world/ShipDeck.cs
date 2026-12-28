@@ -1,12 +1,12 @@
 using Godot;
 
-// Same XY simulation and orthographic model presentation as MissionView3D.
+// Same XY simulation as MissionView3D, with a fixed orthographic view of the deck.
 public partial class ShipDeck : Node2D
 {
     public enum Station { Mining, Workshop, Bridge, Upgrades, Hangar }
     private static readonly string[] Lights = { "52ff98", "ffb43c", "33eeff", "d4a2ff", "ffdb71" };
     private static readonly string[] Names = { "Foundry", "Augments", "Bridge", "Systems", "Hangar" };
-    private static readonly string[] Actions = { "Refine & craft", "Sockets & tuning", "Discover & launch", "Permanent upgrades", "Ship & drill expeditions" };
+    private static readonly string[] Actions = { "Craft parts & tools", "Sockets & tuning", "Discover & launch", "Permanent upgrades", "Ship & drill expeditions" };
     private readonly PlaceholderModels _models = new();
     private readonly Node3D _scene = new() { Name = "ShipInterior" };
     private readonly Node3D[] _lights = new Node3D[5];
@@ -56,7 +56,9 @@ public partial class ShipDeck : Node2D
         AddChild(_player);
         AddChild(_scene);
         _rider = new RiderModel(_scene,_player,_models);
+        _rider.ReflectSky(new("78bcf7"));
         BuildInterior(rail);
+        BuildServiceDeck();
         PrepareDeckAudio();
         Resume();
     }
@@ -90,6 +92,7 @@ public partial class ShipDeck : Node2D
         nebula.SetShaderParameter("dusk",new Color("633773"));
         nebula.SetShaderParameter("open_sky",1f);
         nebula.SetShaderParameter("orbital",true);
+        nebula.SetShaderParameter("ship_deck",true);
         _scene.AddChild(new MeshInstance3D
         {
             Name = "OrbitalSky", Mesh = new QuadMesh { Size = new(2400,640) },
@@ -220,8 +223,9 @@ public partial class ShipDeck : Node2D
         ((ShaderMaterial)planet.GetNode<MeshInstance3D>("Rings").MaterialOverride)
             .SetShaderParameter("dust",day.Lerp(new Color("cb8956"),.42f));
         _scene.GetNode<DirectionalLight3D>("PlanetBounce").LightColor = day;
-        for (int i=0;i<_badges.Length;i++) _badges[i].Visible = d.Medals.Contains(Campaign.Guardians[i]);
+        DisplayTrophies(d);
         _player.ConfigureRider(_state.Loadout(), d);
+        _rider.ColorsFor(d.Style);
         _machines[4].Visible = d.ExpeditionDestination.Length == 0 || _state.ExpeditionReady;
         _cargo.Visible = _state.ExpeditionReady;
         _away.Visible = !_machines[4].Visible;
@@ -262,6 +266,7 @@ public partial class ShipDeck : Node2D
         _state.Sounds.BoardSound(_player,(float)delta);
         UpdateDeckAudio((float)delta);
         AnimateEquipment((float)delta);
+        ServiceDeck();
         _tug.Position = new(Mathf.PosMod(112+_equipmentTime*13,728)-44,
             -137+6*Mathf.Sin(_equipmentTime*.45f),-129);
         _models.UpdateHighlights(_state.Settings.ReducedFlash || _state.Settings.ReducedMotion ? 0 : _equipmentTime);
@@ -338,5 +343,11 @@ public partial class ShipDeck : Node2D
         else if (d.CampaignVersion > 0 && !d.WorkshopUnlocked && d.CompletedMissionCount <= 3)
             tip = $"Ride left of the Bridge to Augments. Press [{_state.Settings.InteractHint}] to unlock the Foundry and claim Rocket Kick for free.";
         Label(0,524,960,tip,"c2d5eb");
+        if (_radio.Length>0)
+        {
+            float w = GameUi.Body.GetStringSize(_radio,fontSize:15).X+34;
+            GameUi.Faceplate(this,new(480-w/2,414,w,32),8,new Color("09152bf2"),GameUi.Cyan);
+            Label(0,436,960,_radio,"d2faf5");
+        }
     }
 }

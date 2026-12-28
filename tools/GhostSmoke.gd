@@ -1,16 +1,31 @@
 extends "res://tools/MissionSmoke.gd"
 
 func run():
+	var geared = "--gear" in OS.get_cmdline_user_args()
+	if geared:
+		var fixtures = load("res://tools/CampaignFixtures.cs").new()
+		assert(fixtures.StageRiderGear(root.get_node("GameState")))
+		fixtures.free()
 	var original = FileAccess.get_file_as_string(SAVE)
 	change_scene_to_file("res://scenes/game/MissionTerminal.tscn")
 	await scene_changed
 	await frames(12)
 	await tap(KEY_I)
-	var race = current_scene.get_node("Loadout").find_child("Race",true,false)
+	var bag = current_scene.get_node("Loadout")
+	if geared:
+		var grid = bag.find_child("SpareItems",true,false)
+		for slot in [14,15,16]:
+			grid.get_children().filter(func(b): return b.get_meta("category",-1)==slot).back().grab_focus()
+			await tap(KEY_F)
+		original = FileAccess.get_file_as_string(SAVE)
+		assert(JSON.parse_string(original).Equipped.size()==3)
+	var race = bag.find_child("Race",true,false)
+	var first_board
 	race.pressed.emit()
 	await scene_changed
 	for turn in [1,2]:
 		await frames(12)
+		assert(not current_scene.find_child("CourierShuttle",true,false))
 		var panel = current_scene.get_node("Hud/RacePanel")
 		assert(panel.visible and panel.text.contains("Rider "+str(turn)))
 		var rider = current_scene.get_node("Player")
@@ -18,7 +33,10 @@ func run():
 		assert(not current_scene.get_node("Hud/Cargo").visible)
 		assert(root.get_visible_rect().encloses(panel.get_global_rect()))
 		assert(panel.get_global_rect().get_center().distance_to(root.get_visible_rect().get_center()) <= 1)
-		if turn == 1: await capture("race-start")
+		if turn == 1:
+			first_board = root.get_camera_3d().get_parent().get_node("EnergyBoard").mesh
+			if geared: assert(first_board.get_aabb().size.y>7)
+			await capture("race-start")
 		await tap(KEY_ENTER)
 		ride_button(JOY_BUTTON_B,true)
 		await frames(2)
@@ -40,6 +58,11 @@ func run():
 			replay = ghost.get_node("Rider")
 			assert(ghost.visible and ghost.get_node("Marker").visible)
 			var deck = ghost.get_node("EnergyBoard")
+			assert(deck.mesh == first_board)
+			if geared:
+				for part in ["Brow","Chest","Shoulder","Jet"]:
+					var fitting = replay.find_child(part,true,false)
+					assert(fitting.is_visible_in_tree() and fitting.material_override==deck.material_override)
 			assert(not deck.get_node("BoardLight").visible)
 			assert(deck.material_override.get_shader_parameter("strength") < .2)
 			assert(ghost.get_node("Marker").text == "P1 + P2")
@@ -76,7 +99,7 @@ func run():
 			assert(rider.ActiveTrickKey == 1)
 			ride_button(JOY_BUTTON_A,false)
 			await frames(84)
-			assert(rider.is_on_floor())
+			assert(rider.is_on_floor() and not rider.IsRecovering, "Held-right jump must land cleanly before reversing")
 			ride_button(JOY_BUTTON_DPAD_RIGHT,false)
 			ride_button(JOY_BUTTON_DPAD_LEFT,true)
 			await frames(30)

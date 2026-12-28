@@ -8,15 +8,21 @@ func hold(action, down):
 func ride(player, gaps, grind_only := false):
 	var charge = false
 	var grind = grind_only
-	for gap in gaps:
+	for i in gaps.size():
+		var gap = gaps[i]
 		var distance = gap.x-player.position.x
-		if distance > 12 and distance < 260 and player.is_on_floor():
+		# At boost speed a full jump can overshoot the middle island.
+		# Charge over one gap width for the first hop, then use the runway.
+		var island = i+1<gaps.size() and gaps[i+1].x-gap.y < 500
+		var windup = gap.y-gap.x if island else 260
+		if distance > 12 and distance < windup and player.is_on_floor():
 			charge = true
 		if gap.y-gap.x > 400 and distance < 100 and player.position.x < gap.y+50:
 			grind = true
 	hold("ride_jump",charge)
 	hold("grind",grind)
-	hold("ui_right",not player.IsGrinding or player.GrindBalance < -.04)
+	# Release direction in free fall to keep the board level for the next jump.
+	hold("ui_right",player.GrindBalance < -.04 if player.IsGrinding else player.is_on_floor() or player.BoostersActive)
 	hold("ui_left",player.IsGrinding and player.GrindBalance > .04)
 
 func check_seam(player, fixtures):
@@ -75,6 +81,7 @@ func run():
 			player.GodMode = true
 			var gaps = fixtures.Gaps(world)
 			var start = Engine.get_physics_frames()
+			var peak = player.position.x
 			while not world.IsMissionComplete():
 				ride(player,gaps)
 				# This run exercises traversal with an invulnerable rider. Clear
@@ -85,8 +92,10 @@ func run():
 						if absf(mob.position.x-center) < 270:
 							mob.TakeDamage(9999,player)
 				await physics_frame
+				peak = maxf(peak,player.position.x)
 				if Engine.get_physics_frames()-start > 36000:
-					push_error("Ride stalled at "+str(player.position)+" "+world.ProgressText())
+					push_error("Ride stalled at %s %s; reached x=%.1f, gaps %s, gravity %.3f" %
+						[player.position,world.ProgressText(),peak,gaps,player.GravityScale])
 					quit(1)
 					return
 			Input.action_release("ui_right")
@@ -119,6 +128,58 @@ func run():
 			await frames(4)
 			assert(world.GetTotalCollectedMinerals() == 2 and world.ScrapCollected == (3 if choice == 0 else 0))
 			assert(not is_instance_valid(lower) and not level.has_node("SpawnedActors/UpperCache"))
+			if choice==0:
+				var secret = level.get_node("SpawnedActors/HiddenCache")
+				var overlook = generator.find_child("Overlook",true,false)
+				assert(overlook and not secret.is_in_group("salvage"))
+				# A crate on the takeoff deck can send magnetic ore to the
+				# rider mid-grind. Isolate the cache's exact three-unit payout.
+				for prop in get_nodes_in_group("breakables"):
+					if prop.get_parent() == overlook.get_parent(): prop.set_process(false)
+				player.ResetTransientState()
+				player.GodMode = true
+				player.position = secret.position+Vector2(-70,107)
+				player.velocity = Vector2.ZERO
+				await frames(9)
+				assert(not current_scene.find_child("OverlookReward",true,false))
+				# Ride the approach from the lower deck. Let go of right in
+				# the air and wait until clear of the ordinary rail to catch.
+				player.position = overlook.StartPoint+Vector2(-157,94)
+				await frames(22)
+				assert(player.is_on_floor())
+				hold("ui_right",true)
+				hold("ride_jump",true)
+				await frames(33)
+				hold("ride_jump",false)
+				await physics_frame
+				hold("ui_right",false)
+				await frames(15)
+				Input.action_press("grind")
+				for i in 70:
+					if player.IsGrinding: break
+					await physics_frame
+				assert(player.IsGrinding and absf(player.position.y-overlook.StartPoint.y)<15,
+					str("Missed overlook: ",player.position-overlook.StartPoint))
+				await frames(6)
+				assert(current_scene.find_child("OverlookReward",true,false).visible)
+				await capture("arcade-overlook")
+				var minerals = world.GetTotalCollectedMinerals()
+				for frame in 150:
+					if not is_instance_valid(secret): break
+					hold("ui_right",player.GrindBalance<-.04)
+					hold("ui_left",player.GrindBalance>.04)
+					await physics_frame
+				for action in ["grind","ui_right","ui_left"]: hold(action,false)
+				assert(not is_instance_valid(secret) and world.GetTotalCollectedMinerals()==minerals+3)
+				await frames(3)
+				await capture("arcade-cache")
+				# Clear the rail before testing the gate. Releasing grind
+				# buffers a catch; it doesn't end an active slide.
+				for frame in 45:
+					if not player.IsGrinding: break
+					await physics_frame
+				assert(not player.IsGrinding and world.get_node("Hud/Style").text.ends_with(" px"))
+				player.ResetTransientState()
 		if choice in [2,6,8,10]:
 			for enemy in level.get_node("SpawnedActors").get_children():
 				if enemy.has_method("TakeDamage") and enemy.name != "Guardian" and not enemy.is_in_group("mission_targets"):

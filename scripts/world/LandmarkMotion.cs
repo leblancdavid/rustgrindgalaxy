@@ -3,23 +3,80 @@ using System.Collections.Generic;
 
 public sealed partial class PlaceholderModels
 {
-    private readonly record struct Machine(Node3D Mount, float X, float Speed, Form Kind, float Phase);
+    private readonly record struct Machine(Node3D Mount, float X, Form Kind, float Phase);
     private readonly List<Machine> _machines = new();
     private float _bladeAngle;
 
+    private static void LostFreight(Scenery frame,Vector3 foot,Biome zone,int stage,float slope)
+    {
+        bool frozen = zone==Biome.Mountain;
+        bool overgrown = zone is Biome.Hills or Biome.Jungle or Biome.Underwater;
+        var red = new Color("ac4733");
+        var ivory = new Color("cdbd9c");
+        var hull = new Color("506078");
+        var mount = new Basis(Vector3.Back,slope);
+        void Part(float x,float y,float z,float w,float h,float d,Color tint,float roll=0,
+            FinishMap finish=FinishMap.Enamel) =>
+            frame.Part(foot+mount*new Vector3(x,y,z),new(w,h,d),tint,slope+roll,finish:finish);
+
+        // Tail up, cockpit buried. The split wing and shipping crate repeat
+        // the courier's ivory stripes and winged parcel insignia.
+        float pitch = -.26f-stage*.12f;
+        void Wreck(float x,float y,float z,float w,float h,float depth,Color c,float angle=0,FinishMap map=FinishMap.Enamel)
+        {
+            var at = new Vector2(x,y).Rotated(pitch);
+            Part(at.X-21,at.Y+50-stage*11,z,w,h,depth,c,angle+pitch,map);
+        }
+        Wreck(-2,-2,0,103,34,27,hull,0,FinishMap.Bulkhead);
+        Wreck(-28,16,0,64,11,30,red);
+        Wreck(-47,32,0,21,42,14,red,.49f);
+        Wreck(-55,43,0,21,7,15,ivory,.49f);
+        Wreck(-61,2,0,18,28,24,Ink,0,FinishMap.Radiator);
+        Wreck(32,12,0,43,20,25,Ink,-.34f);
+        Wreck(31,14,13,33,11,3,new("45829a"),-.34f);
+        Wreck(48,-4,0,27,22,26,red,-.26f);
+        Wreck(-4,1,16,46,24,6,red);
+        Wreck(-4,1,20,11,11,2,ivory,.785f);
+        for (int s=-1;s<=1;s+=2)
+        {
+            Wreck(-4+s*13,4,20,12,4,2,ivory,s*.13f);
+            Wreck(-4+s*11,-2,20,7,2,2,ivory);
+        }
+        Part(51,26,7,74,13,15,hull,.43f,FinishMap.Panel);
+        Part(78,39,8,17,14,16,red,.43f);
+        Part(72,29,26,31,33,24,ivory,-.2f,FinishMap.Bulkhead);
+        Part(72,29,39,28,7,2,red,-.2f);
+        if (stage==0)
+        {
+            // A bent distress mast still carries a faded pennant.
+            Part(89,48,0,3,102,3,ArmorDetails.Alloy,-.14f);
+            Part(81,91,0,29,13,3,red,.14f,FinishMap.Canvas);
+            Part(74,90,2,4,12,2,ivory,.14f);
+        }
+        if (frozen) Wreck(-15,22,0,65,6,32,new("c8e7ff"),0,FinishMap.Ice);
+        if (overgrown)
+            for (int i=0;i<5;i++)
+                Wreck(-39+11*i,6,22,4,34+i%3*9,4,new("4c7749"),.16f*i,FinishMap.Moss);
+        for (int j=0;j<6;j++)
+            Part(-80+31*j,4,30,38,39+stage*10,26,hull.Darkened(.4f),j*.63f,
+                frozen ? FinishMap.Ice : overgrown ? FinishMap.Moss : FinishMap.Basalt);
+    }
+
     // Moving parts share their frame's parallax parent and scale. Each assembly
     // uses one batch, with all its pieces authored relative to the bearing.
-    private void Landmark(Node3D layer, Scenery frame, Form kind, Vector3 foot, float scale, Color body, Color accent)
+    private void Landmark(Node3D section, Scenery frame, Form kind, Vector3 foot, float scale, Color body, Color accent,
+        float slope = 0)
     {
         if (kind is not (Form.Windmill or Form.Derrick or Form.Dock))
         {
-            frame.Draw(kind,foot,scale,body,accent);
+            frame.Draw(kind,foot,scale,body,accent,slope);
             return;
         }
         var parts = new Scenery();
         var lights = new Scenery();
         var dark = body.Darkened(.32f);
         var edge = accent.Lerp(Ice,.17f);
+        var layer = section.GetParent();
         if (layer==_ridge)
         {
             // Raise the bearing above adjacent trees and service tanks. Extend the
@@ -32,7 +89,7 @@ public sealed partial class PlaceholderModels
             frame.Part(foot,new(29*scale,6,22*scale),dark);
             frame.Part(foot+Vector3.Up*3,new(24*scale,2,23*scale),accent);
         }
-        frame.Draw(kind,foot,scale,body,accent);
+        frame.Draw(kind,foot,scale,body,accent,slope);
         var rng = SiteRandom(foot,(int)kind);
         var steel = body.Lerp(new Color("8397a8"),.47f);
         Vector3 pivot;
@@ -92,14 +149,15 @@ public sealed partial class PlaceholderModels
             parts.Part(new(0,-35,0),new(3.5f,3.5f,18),edge,.785f);
             for (int s=-1;s<=1;s+=2) parts.Part(new(0,-35+s*5,0),new(21,1.8f,17),body);
         }
-        var mount = parts.Attach(layer,Casting,name);
+        var mount = parts.Attach(section,Casting,name);
         if (layer!=_foreground) AttachLights(lights,mount);
         mount.SetMeta("mechanism",name);
-        mount.Position = foot+pivot*scale;
+        // Move the bearing with the tilted frame. Hanging loads still swing
+        // around the vertical and rotors keep their own angular motion.
+        mount.Position = foot+pivot.Rotated(Vector3.Back,slope)*scale;
         mount.Scale = Vector3.One*scale;
         float phase = Mathf.PosMod(foot.X*.019f+foot.Y*.013f,Mathf.Tau);
-        float speed = layer==_ridge ? RidgeSpeed : layer==_foreground ? FringeSpeed : 1;
-        _machines.Add(new(mount,mount.Position.X,speed,kind,phase));
+        if (mount.IsInsideTree()) _machines.Add(new(mount,mount.GlobalPosition.X,kind,phase));
         mount.Rotation = Vector3.Back*Angle(kind,phase);
     }
 
@@ -202,7 +260,7 @@ public sealed partial class PlaceholderModels
         _bladeAngle += dt*(.42f+Mathf.Min(1.4f,Mathf.Abs(wind)*.015f));
         foreach (var machine in _machines)
         {
-            if (Mathf.Abs(machine.X-focus.X*machine.Speed)>850) continue;
+            if (Mathf.Abs(machine.X-focus.X)>1100) continue;
             machine.Mount.Rotation = Vector3.Back*Angle(machine.Kind,machine.Phase);
         }
     }

@@ -14,6 +14,8 @@ func run():
 	var bag = current_scene.get_node("Loadout")
 	bag.find_child("Slot2",true,false).grab_focus()
 	await frames()
+	var details = bag.find_child("ItemDetails",true,false)
+	assert(details.get_parsed_text().contains("Level 40 · Convergence"))
 	await capture("synergy-bag")
 	bag.find_child("Workshop",true,false).pressed.emit()
 	await frames()
@@ -25,6 +27,8 @@ func run():
 	assert(upgrade.disabled and checks.CheckPurchase(state))
 	bench.find_child("Back",true,false).pressed.emit()
 	await frames()
+	assert(details.get_parsed_text().contains("Level 41 · Chromatic 1"))
+	await capture("synergy-chromatic")
 	bag.find_child("Train",true,false).pressed.emit()
 	await scene_changed
 	var rider = current_scene.get_node("Player")
@@ -161,7 +165,7 @@ func boosted_effects(rider,checks):
 		assert(is_equal_approx(rider.ChannelPower,1.22),active)
 		if active == "salvage_magnet":
 			# The unboosted magnet adds another 75 px, with the same passive as base reach.
-			assert(is_equal_approx(rider.AttractionRadius,base_radius + base_radius * 1.22))
+			assert(is_equal_approx(rider.AttractionRadius,base_radius + 75 * 1.22 * base_radius / rider.MineralPickupRadius))
 			assert(is_equal_approx(rider.SalvagePower,75.0 / 45), "Unchanged pull speed")
 		if active == "blast_lift":
 			assert(absf(rider.velocity.y - before_y + 130 * 1.22) < 1, "Boosted lift: %s" % (rider.velocity.y - before_y))

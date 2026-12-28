@@ -38,6 +38,18 @@ func run():
 	await frames(10)
 	for i in equipment.size(): assert(poses[i] == equipment[i].transform)
 	settings.SetVisualOptions(false)
+	# The idle sequence starts over when Reduced Motion is turned off.
+	var torso = deck.get_node("Rider/Torso")
+	var helmet = torso.find_child("Visor",true,false).get_parent()
+	var arm = torso.get_node("RearArm")
+	var rest = arm.rotation.z
+	var forward = helmet.rotation.y
+	await frames(125)
+	assert(helmet.rotation.z<-.3 and torso.rotation.z<-.12)
+	await frames(175)
+	assert(absf(arm.rotation.z-rest)>.65)
+	await frames(220)
+	assert(absf(helmet.rotation.y-forward)>.9)
 	var planet = deck.get_node("Planet")
 	var rings = planet.get_node("Rings")
 	var normal = planet.material_override.get_shader_parameter("ring_normal")
@@ -95,7 +107,41 @@ func run():
 	await tap(KEY_ESCAPE)
 	await visit(72)
 	await capture("mining")
-	assert(current_scene.get_node("Industry").find_child("Solar", true, false).disabled)
+	var foundry = current_scene.get_node("Industry")
+	var minerals = foundry.find_child("Mineral",true,false)
+	var effects = foundry.find_child("Effect",true,false)
+	var chips: Image
+	if "--icon-guide" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":
+		assert(root.size == Vector2i(960,540), "The icon guide uses --540p.")
+		chips = Image.create_empty(12*58,6*58,false,Image.FORMAT_RGB8)
+	assert(minerals.item_count == 6)
+	for i in minerals.item_count:
+		assert(minerals.get_item_icon(i) != null)
+		minerals.select(i)
+		minerals.item_selected.emit(i)
+		assert(effects.item_count == 12)
+		for j in effects.item_count:
+			assert(effects.get_item_icon(j) != null)
+			effects.select(j)
+			effects.item_selected.emit(j)
+			await frames(2)
+			assert(root.get_visible_rect().encloses(foundry.get_global_rect()),effects.get_item_text(j))
+			if chips:
+				var preview = foundry.find_children("*","TextureRect",true,false).filter(
+					func(b): return b.texture == effects.get_item_icon(j)).front()
+				assert(preview.is_visible_in_tree())
+				await RenderingServer.frame_post_draw
+				var frame = root.get_texture().get_image()
+				frame.convert(Image.FORMAT_RGB8)
+				var origin = Vector2i(preview.get_global_rect().get_center()) - Vector2i(29,29)
+				chips.blit_rect(frame,Rect2i(origin,Vector2i(58,58)),Vector2i(j*58,i*58))
+		assert(foundry.find_child("CraftPart",true,false).disabled)
+	if chips:
+		var path = "user://smoke-icons-Chips.png"
+		assert(chips.save_png(path)==OK)
+		print(ProjectSettings.globalize_path(path))
+	for action in ["CraftPart","BuyTuner","BuyInstaller","BuyExtractor"]:
+		assert(foundry.find_child(action,true,false).disabled)
 	await tap(KEY_ESCAPE)
 	await visit(568)
 	var console = current_scene.get_node("Industry")
@@ -136,10 +182,16 @@ func run():
 	await tap(KEY_ESCAPE)
 	assert(craft.visible and not cargo.visible and not away.visible)
 	await visit(444)
-	current_scene.get_node(MENU + "Systems/MiningShip").pressed.emit()
+	var mining = current_scene.get_node(MENU + "Systems/MiningShip")
+	var balance = JSON.parse_string(FileAccess.get_file_as_string(SAVE)).Scrap
+	assert(not mining.disabled and mining.text.ends_with("30 scrap"))
+	mining.grab_focus()
+	await tap(KEY_ENTER)
 	state.LoadData()
 	save = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	assert(save.MiningShipLevel == 1 and save.ExpeditionDestination == "")
+	assert(save.Scrap == balance - 30 and mining.disabled and mining.text.ends_with("45 scrap"))
+	assert(current_scene.get_node(MENU + "Navigation/Upgrades").has_focus())
 	await tap(KEY_ESCAPE)
 	await tap(KEY_I)
 	var bag = current_scene.get_node("Loadout")

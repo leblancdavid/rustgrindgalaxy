@@ -10,8 +10,7 @@ public static class MaterialTable
         var data = state.Data;
         var scrap = $"{EquipmentArt.Inline("Scrap",21)} {data.Scrap} scrap";
         if (hangar) return $"{scrap}     Mining ship Lv {data.MiningShipLevel}";
-        return $"{scrap}     {EquipmentArt.Inline("Minerals",21)} {state.GetTotalRecoveredMinerals()} raw" +
-            $"     {EquipmentArt.Inline("Plasma",21)} {data.TotalPlasma} plasma";
+        return $"{scrap}     {EquipmentArt.Inline("Minerals",21)} {data.TotalMinerals} minerals";
     }
 
     public static GridContainer Build(GameState state, World world = null, MissionResultData result = null)
@@ -19,9 +18,9 @@ public static class MaterialTable
         var data = state.Data;
         bool receipt = result != null;
         bool cargo = world != null || receipt;
-        var grid = new GridContainer { Name = "MaterialTable", Columns = receipt ? 7 : cargo ? 5 : 4 };
+        var grid = new GridContainer { Name = "MaterialTable", Columns = receipt ? 6 : cargo ? 4 : 3 };
         grid.AddThemeConstantOverride("v_separation", 2);
-        grid.AddThemeConstantOverride("h_separation", 12);
+        grid.AddThemeConstantOverride("h_separation", receipt ? 10 : 12);
         Color muted = GameUi.Muted, gold = GameUi.Amber, green = GameUi.Mint;
         // Use the laid-out label bounds so the bands line up in all three table widths.
         grid.Draw += () =>
@@ -37,7 +36,8 @@ public static class MaterialTable
                 if (receipt)
                 {
                     var gained = grid.GetChild<Label>(i+4);
-                    grid.DrawRect(new(gained.Position.X-5,band.Position.Y,gained.Size.X+10,band.Size.Y),new Color(green,.09f));
+                    grid.DrawRect(new(gained.Position.X-5,band.Position.Y,gained.Size.X+10,band.Size.Y),
+                        new Color(green,gained.Text == "0" ? .04f : .13f));
                 }
                 grid.DrawRect(new Rect2(band.Position,new Vector2(2,band.Size.Y)),cell.GetThemeColor("font_color"));
             }
@@ -49,6 +49,7 @@ public static class MaterialTable
             var label = new Label {
                 Text = text, VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = first ? HorizontalAlignment.Left : HorizontalAlignment.Right,
+                SizeFlagsVertical = receipt ? Control.SizeFlags.ExpandFill : Control.SizeFlags.Fill,
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
             };
             label.AddThemeColorOverride("font_color",color);
@@ -59,8 +60,9 @@ public static class MaterialTable
             if (icon != null) EquipmentArt.Prefix(label,icon,receipt ? 18 : 21);
             grid.AddChild(label);
         }
-        void Count(System.Numerics.BigInteger value, Color color) => Cell(value.ToString(), value == 0 ? muted : color);
-        void Row(string name, Color color, string element, int carried, int reward, int drill, int stored, System.Numerics.BigInteger? plasma = null)
+        var zero = new Color("849bb8");
+        void Count(System.Numerics.BigInteger value, Color color) => Cell(value.ToString(), value == 0 ? zero : color);
+        void Row(string name, Color color, string element, int carried, int reward, int drill, System.Numerics.BigInteger stored)
         {
             Cell(name,color,name == "Tuners" ? "Tuner" : name);
             if (!receipt) Cell(element, muted);
@@ -72,21 +74,18 @@ public static class MaterialTable
                 Count(carried + reward + drill, green);
             }
             Count(stored, Colors.White);
-            if (plasma.HasValue) Count(plasma.Value, Colors.White);
-            else Cell("—", muted);
         }
 
         Cell("Material", muted);
         if (!receipt) Cell("Element", muted);
-        if (cargo) Cell("Carried", gold);
+        if (cargo) Cell("Carried", receipt ? muted : gold);
         if (receipt)
         {
-            Cell("Reward", gold);
-            Cell("Drill", gold);
+            Cell("Reward", muted);
+            Cell("Drill", muted);
             Cell("Gained", green);
         }
         Cell("Stored", muted);
-        Cell("Plasma", muted);
         Row("Scrap", gold, "—", world?.ScrapCollected ?? (result?.Scrap - result?.ScrapReward ?? 0),
             result?.ScrapReward ?? 0, 0, data.Scrap);
         Row("Tuners", GameUi.Cyan, "—", result?.CarriedTuners ?? state.ActiveMission?.Tuners ?? 0,
@@ -99,10 +98,10 @@ public static class MaterialTable
             int carried = world?.CollectedMinerals.GetValueOrDefault(type)
                 ?? (result?.CollectedMinerals.GetValueOrDefault(key) ?? 0) - bonus;
             Row(key, EquipmentArt.Mineral(type), SubmoduleCatalog.Element(type).ToString(), carried, bonus, drill,
-                data.RecoveredMinerals.GetValueOrDefault(key), data.Plasma.GetValueOrDefault(type));
+                data.RecoveredMinerals.GetValueOrDefault(type));
         }
         Row("Minerals", green, "—", world?.GetTotalCollectedMinerals() ?? (result?.TotalCollected - result?.MineralBonus ?? 0),
-            result?.MineralBonus ?? 0, result?.DrillYield ?? 0, state.GetTotalRecoveredMinerals(), data.TotalPlasma);
+            result?.MineralBonus ?? 0, result?.DrillYield ?? 0, data.TotalMinerals);
         return grid;
     }
 }

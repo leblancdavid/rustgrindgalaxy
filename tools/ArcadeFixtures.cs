@@ -1,0 +1,120 @@
+using Godot;
+using System;
+using System.Linq;
+using System.Text.Json;
+
+public partial class ArcadeFixtures : Node
+{
+    public void Vibration(bool enabled)
+    {
+        if (GameState.Smoke) GetNode<GameState>("/root/GameState").Settings.Vibration = enabled;
+    }
+
+    public void SprintDay(int day)
+    {
+        if (GameState.Smoke && day>0 && day<=DateOnly.MaxValue.DayNumber) GameState.SmokeDay = day;
+    }
+
+    public bool CheckDailyCourses()
+    {
+        if (!GameState.Smoke) return false;
+        const string prefix = "--sprint-date=";
+        foreach (string arg in OS.GetCmdlineUserArgs())
+        {
+            if (!arg.StartsWith(prefix)) continue;
+            if (!DateOnly.TryParseExact(arg[prefix.Length..],"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None,out var date) || date.DayNumber==0) return false;
+            GameState.SmokeDay = date.DayNumber;
+        }
+        int today = GameState.Today;
+        GD.Print($"Daily sprint: {DateOnly.FromDayNumber(today):yyyy-MM-dd} / {MissionRoute.Preview(GameState.DailySite(today))}");
+        var days = Enumerable.Range(today,MineralWheel.Order.Count).ToArray();
+        var courses = days.Select(GameState.DailySite).ToArray();
+        return courses.Select(d => d.PrimaryMineral).ToHashSet().SetEquals(MineralWheel.Order) &&
+            courses.Select(d => MissionRoute.Preview(d)).Distinct().Count()==courses.Length &&
+            courses.Zip(days).All(pair => MineralWheel.Distance(pair.First.PrimaryMineral,pair.First.SecondaryMineral)==1 &&
+                pair.First.Seed==GameState.DailySite(pair.Second).Seed);
+    }
+
+    public bool CheckMastery()
+    {
+        if (!GameState.Smoke) return false;
+        var ride = new RideStyle();
+        var records = new StyleRecords();
+        if (ride.Grade!="D" || records.Available!=1) return false;
+        foreach (var type in new[] { ModuleType.Flip, ModuleType.Grab, ModuleType.Grind })
+            for (int i=0;i<TrickModule.Count(type);i++)
+            {
+                int id = StyleRecords.Id(type,i);
+                if (type==ModuleType.Grind)
+                {
+                    ride.StartRail();
+                    if (ride.Grind(299) || ride.FinishRail(id)!=299) return false;
+                }
+                else
+                {
+                    ride.Complete(id);
+                    ride.Land(false);
+                    ride.Clear();
+                }
+                ride.Bank(records);
+                if (records.Mastered.Contains(id) || !records.Best.ContainsKey(id)) return false;
+                if (type==ModuleType.Grind)
+                {
+                    ride.StartRail();
+                    if (ride.Grind(240) || !ride.Grind(60) || ride.Grind(15) || ride.FinishRail(id)!=315) return false;
+                }
+                else
+                {
+                    ride.Complete(id);
+                    if (!ride.Complete(id).EndsWith("×2")) return false;
+                    ride.Land(true);
+                    ride.Clear();
+                }
+                ride.Bank(records);
+                int total = records.Mastered.Count;
+                if (!records.Mastered.Contains(id) || records.Best[id]!=(type==ModuleType.Grind ? 315 : 2) ||
+                    records.Available!=(total<3 ? 2 : total<6 ? 3 : 4)) return false;
+            }
+        records.Paint = records.Trail = 3;
+        var copy = JsonSerializer.Deserialize<StyleRecords>(JsonSerializer.Serialize(records));
+        if (copy.Mastered.Count!=72 || !copy.IsValid() || copy.RailPixels!=315 || ride.Grade!="S") return false;
+        copy.Mastered.Add(999);
+        if (copy.IsValid()) return false;
+        var bare = new RideStyle();
+        var empty = new StyleRecords();
+        bare.Grind(310);
+        bare.FinishRail(-1);
+        bare.Bank(empty);
+        if (empty.Best.Any() || empty.Mastered.Any() || empty.RailPixels!=310) return false;
+        var grades = new RideStyle();
+        foreach (var (length,grade) in new[] { (200,"C"),(500,"B"),(700,"A"),(1000,"S") })
+        {
+            grades.Grind(length);
+            grades.FinishRail(-1);
+            if (grades.Grade!=grade) return false;
+        }
+        return true;
+    }
+
+    public bool Revisit(GameState state) => GameState.Smoke && state.PrepareMission(state.Data.Discoveries[0].Id);
+
+    public void StageDrop(World world,bool loose)
+    {
+        if (!GameState.Smoke) return;
+        var run = GetNode<GameState>("/root/GameState").ActiveMission;
+        var view = world.GetViewport().GetCamera3D().GetParent<MissionView3D>();
+        if (loose)
+        {
+            var part = SubmoduleCatalog.Roll(ModuleRarity.Unique,MineralType.Umbra,SubmoduleRole.Offense,new Random(731),false);
+            run.Parts.Add(part);
+            view.RevealPart(part);
+        }
+        else
+        {
+            var visor = RiderGear.Roll(ModuleType.Visor,MineralType.Azure,ModuleRarity.Legendary,10,new Random(731),false);
+            run.Cargo.Add(visor);
+            view.RevealGear(visor,world.Player.Position+new Vector2(85,-27));
+        }
+    }
+}

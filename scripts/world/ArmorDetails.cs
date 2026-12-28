@@ -25,6 +25,9 @@ internal sealed class ArmorDetails : IDisposable
 
     public void Dispose() => _mesh.Dispose();
 
+    // Unmarked parts can carry shader-specific detail in the same draw.
+    public void SetSurfaceData(Vector2 data) => _mesh.SetUV2(data);
+
     internal static FinishMap Finish(Color tint) =>
         tint == Carbon || tint == Seal ? FinishMap.Carbon : tint == Brass ? FinishMap.Copper :
         tint == Iron || tint == Alloy ? FinishMap.Alloy : FinishMap.Enamel;
@@ -171,7 +174,11 @@ public sealed partial class PlaceholderModels
 {
     private readonly ShaderMaterial _hardware = SurfaceMaps.Armor(GD.Load<Shader>("res://scripts/world/Hardware.gdshader"));
 
-    internal void Fit(Node3D parent, ArrayMesh mesh, bool castShadow = true) =>
-        parent.AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = _hardware,
-            CastShadow = castShadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off });
+    internal MeshInstance3D Fit(Node3D parent, ArrayMesh mesh, bool castShadow = true)
+    {
+        var part = new MeshInstance3D { Mesh = mesh, MaterialOverride = _hardware,
+            CastShadow = castShadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off };
+        parent.AddChild(part);
+        return part;
+    }
 }

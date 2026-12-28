@@ -38,7 +38,7 @@ public partial class GameState
                 campaign.CompletedMissionCount = 1;
                 var site = new DiscoveryRecord { Id = "benchmark", DisplayName = "Test planet", Seed = 57,
                     DestinationType = DestinationType.Planet, EnvironmentTheme = EnvironmentTheme.Rocky,
-                    ProbeTier = ProbeTier.Survey, PrimaryMineral = MineralType.Azure, SecondaryMineral = MineralType.Cinder };
+                    ProbeTier = ProbeTier.Survey, PrimaryMineral = MineralType.Azure, SecondaryMineral = MineralType.Umbra };
                 Campaign.Survey(campaign, site, 100);
                 campaign.Discoveries.Add(site);
                 launch = new(campaign, site.Id, MissionGoal.Extraction, seed.Value);

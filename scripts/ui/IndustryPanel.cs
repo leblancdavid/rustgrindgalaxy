@@ -12,6 +12,8 @@ public partial class IndustryPanel : PanelContainer
     private string _lastLeft, _lastRight;
     private bool _hangar;
     private string _shipSite = "", _drillSite = "";
+    private MineralType? _mineral;
+    private int _effectIndex, _trickIndex;
 
     public void Open(GameState state, ShipDeck.Station station, Action close)
     {
@@ -42,7 +44,7 @@ public partial class IndustryPanel : PanelContainer
         var data = _state.Data;
         var top = new HBoxContainer();
         _rows.AddChild(top);
-        var title = GameUi.Title(_hangar ? "Hangar   /   Expeditions" : "Foundry   /   Materials",23);
+        var title = GameUi.Title(_hangar ? "Hangar   /   Expeditions" : "Foundry   /   Crafting",23);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         top.AddChild(title);
         top.AddChild(new RichTextLabel { BbcodeEnabled = true, FitContent = true, ScrollActive = false,
@@ -62,8 +64,8 @@ public partial class IndustryPanel : PanelContainer
             column.AddChild(GameUi.Heading(title.ToUpperInvariant(),16));
             return column;
         }
-        var main = Column(_hangar ? "Mining ship" : "Refine   /   1 raw → 1 plasma",_hangar ? 406 : 500);
-        var side = Column(_hangar ? "Drill" : "Craft tools",0);
+        var main = Column(_hangar ? "Mining ship" : "Socket part   /   Common",_hangar ? 406 : 444);
+        var side = Column(_hangar ? "Drill" : "Tools   /   Any minerals",0);
         Button Add(Container parent, string name, string text, bool enabled, Action action)
         {
             var button = new Button { Name = name, Text = text, CustomMinimumSize = new(0,36) };
@@ -142,9 +144,9 @@ public partial class IndustryPanel : PanelContainer
                     seam.ShowSite(mines[target.Selected],true);
                 };
                 side.AddChild(target);
-                var deploy = new Button { Name = "Drill", Text = "Deploy drill · 4 scrap",
+                var deploy = new Button { Name = "Drill", Text = $"Deploy drill · {Campaign.DrillCost} scrap",
                     TooltipText = "Automatically collects secondary minerals for your next five successful missions." };
-                GameUi.SetEnabled(deploy,data.Scrap >= 4);
+                GameUi.SetEnabled(deploy,data.Scrap >= Campaign.DrillCost);
                 side.AddChild(deploy);
                 deploy.Pressed += () => Refresh(_state.DeployDrill(mines[target.Selected].Id));
                 GameUi.InlineChoice(target,() => (deploy.Disabled ? back : deploy).GrabFocus());
@@ -154,66 +156,99 @@ public partial class IndustryPanel : PanelContainer
         }
         else
         {
-            var extractor = new Label { Text = $"Extractors   /   {data.Extractors}\nRemove a part intact." };
-            EquipmentArt.Prefix(extractor,"Extractor",30);
-            side.AddChild(extractor);
-            Add(side,"BuyExtractor","Craft extractor   ·   3 scrap",data.WorkshopUnlocked && data.Scrap >= 3,
-                () => Refresh(_state.CraftTool(GameState.Work.BuyExtractor)));
-            var installer = new Label { Text = $"Installers   /   {data.Installers}\nFit a part in an empty socket." };
-            EquipmentArt.Prefix(installer,"Installer",30);
-            side.AddChild(installer);
-            Add(side,"BuyInstaller","Craft installer   ·   2 scrap",data.WorkshopUnlocked && data.Scrap >= 2,
-                () => Refresh(_state.CraftTool(GameState.Work.BuyInstaller)));
-            if (!data.WorkshopUnlocked) side.AddChild(new Label { Text = "Unlock at Augments after one clear.", AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = new("ffd493") });
-            var table = new GridContainer { Columns = 5 };
-            table.AddThemeConstantOverride("v_separation",8);
-            GameUi.StripeRows(table);
-            main.AddChild(table);
-            void Cell(string value,int width,bool header = false)
+            void Tool(GameState.Work action, string icon, int count, string use, (int Scrap,int Minerals) price)
             {
-                var cell = header ? GameUi.Heading(value,14) : new Label { Text = value };
-                cell.CustomMinimumSize = new(width,0);
-                cell.SizeFlagsHorizontal = width == 0 ? SizeFlags.ExpandFill : SizeFlags.Fill;
-                cell.HorizontalAlignment = width == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Center;
-                table.AddChild(cell);
+                var label = new Label { Text = $"{icon}   ×{count}   /   {use}" };
+                EquipmentArt.Prefix(label,icon,29);
+                side.AddChild(label);
+                Add(side,action.ToString(),$"Craft   ·   {price.Scrap} scrap + {price.Minerals} minerals",
+                    data.WorkshopUnlocked && data.Scrap >= price.Scrap && data.TotalMinerals >= price.Minerals,
+                    () => Refresh(_state.CraftTool(action)));
             }
-            Cell("Mineral",0,true);
-            Cell("Raw",46,true);
-            Cell("Plasma",56,true);
-            Cell("",84);
-            Cell("",84);
-            foreach (var mineral in MineralWheel.Order)
+            Tool(GameState.Work.BuyExtractor,"Extractor",data.Extractors,"Remove a part intact",Campaign.ExtractorCost);
+            Tool(GameState.Work.BuyInstaller,"Installer",data.Installers,"Fit a part in a socket",Campaign.InstallerCost);
+            Tool(GameState.Work.BuyTuner,"Tuner",data.Tuners,"Tune power or speed",Campaign.TunerCost);
+            side.AddChild(new Label { Text = data.WorkshopUnlocked ? "Uses your largest mineral stacks first."
+                : "Unlock at Augments after one clear.", Modulate = data.WorkshopUnlocked ? GameUi.Muted : GameUi.Amber });
+
+            main.AddThemeConstantOverride("separation",7);
+            OptionButton Choice(string name, string label)
             {
-                int count = data.RecoveredMinerals.GetValueOrDefault(mineral.ToString());
-                var plasma = data.Plasma.GetValueOrDefault(mineral);
-                Cell(mineral.ToString(),0);
-                var label = table.GetChild<Label>(-1);
-                label.AddThemeColorOverride("font_color",EquipmentArt.Mineral(mineral));
-                EquipmentArt.Prefix(label,mineral.ToString(),24);
-                Cell(count.ToString(),46);
-                Cell(plasma.ToString(),56);
-                foreach (bool all in new[] { false,true })
-                {
-                    var refine = new Button { Name = mineral + (all ? "All" : ""), Text = all ? "Refine all" : "Refine 1",
-                        CustomMinimumSize = new(84,32) };
-                    GameUi.SetEnabled(refine,data.WorkshopUnlocked && count > 0);
-                    table.AddChild(refine);
-                    refine.Pressed += () => Refresh(_state.RefineMineral(mineral,all));
-                }
+                var field = new OptionButton { Name = name, AccessibilityName = label, CustomMinimumSize = new(0,34) };
+                main.AddChild(field);
+                return field;
             }
+            var stock = data.RecoveredMinerals;
+            _mineral ??= MineralWheel.Order.MaxBy(m => stock.GetValueOrDefault(m));
+            var mineral = Choice("Mineral","Recipe mineral");
+            foreach (var m in MineralWheel.Order)
+            {
+                EquipmentArt.AddChoice(mineral,EquipmentArt.Icon(m.ToString()),$"{m}   /   {stock.GetValueOrDefault(m)} stored");
+                if (m == _mineral) mineral.Select(mineral.ItemCount-1);
+            }
+            var effect = Choice("Effect","Part effect");
+            var trick = Choice("Family","Preview on trick");
+            var families = SubmoduleCatalog.Families;
+            foreach (var type in families.Take(data.Sector >= 2 ? 4 : 3))
+                EquipmentArt.AddChoice(trick,EquipmentArt.Icon(type.ToString()),$"Preview on   /   {type}");
+            trick.Select(_trickIndex);
+            var badge = new TextureRect { CustomMinimumSize = new(52,52), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered };
+            var preview = new HBoxContainer();
+            main.AddChild(preview);
+            preview.AddChild(badge);
+            var description = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                CustomMinimumSize = new(0,80), SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            description.AddThemeFontSizeOverride("font_size",14);
+            description.AddThemeConstantOverride("line_spacing",2);
+            preview.AddChild(description);
+            var bonus = GameUi.Heading("",14);
+            bonus.Modulate = GameUi.Mint;
+            main.AddChild(bonus);
+            SubmoduleActive[] choices = [];
+            var craft = Add(main,"CraftPart","",false,() =>
+                Refresh(_state.CraftPart(choices[_effectIndex].Id,families[_trickIndex])));
+            GameUi.Primary(craft);
+            void ShowRecipe()
+            {
+                _effectIndex = effect.Selected;
+                _trickIndex = trick.Selected;
+                var active = choices[_effectIndex];
+                badge.Texture = EquipmentArt.PartIcon(active);
+                description.Text = $"Start / Complete: {active.OneShot}\nDuring: {active.During}";
+                var family = families[_trickIndex];
+                var stat = PassiveCatalog.FamilyBonus(family,active.Role != SubmoduleRole.Offense);
+                var scale = family == ModuleType.Ultimate ? TrickModule.UltimatePassive : 1;
+                bonus.Text = $"{stat.Describe(stat.Minimum*scale)}   ·   Adapts on install";
+                var price = Campaign.PartCost;
+                craft.Text = $"Craft part   ·   {price.Scrap} scrap + {price.Minerals} {active.Mineral}";
+                GameUi.SetEnabled(craft,data.WorkshopUnlocked && data.Scrap >= price.Scrap &&
+                    stock.GetValueOrDefault(active.Mineral) >= price.Minerals);
+                GameUi.FocusLine(true,false,mineral,effect,trick,craft);
+            }
+            void ListParts()
+            {
+                _mineral = MineralWheel.Order[mineral.Selected];
+                choices = SubmoduleCatalog.Actives.Where(a => a.Mineral == _mineral).ToArray();
+                effect.Clear();
+                foreach (var part in choices)
+                    EquipmentArt.AddChoice(effect,EquipmentArt.PartIcon(part),$"{part.Role}   /   {part.Name}");
+                effect.Select(_effectIndex);
+                ShowRecipe();
+            }
+            mineral.ItemSelected += _ => ListParts();
+            effect.ItemSelected += _ => ShowRecipe();
+            trick.ItemSelected += _ => ShowRecipe();
+            GameUi.InlineChoice(mineral,() => effect.GrabFocus());
+            GameUi.InlineChoice(effect,() => trick.GrabFocus());
+            GameUi.InlineChoice(trick,() => (craft.Disabled ? mineral : craft).GrabFocus());
+            ListParts();
         }
         static Button[] Enabled(Control column) => column.FindChildren("*","Button",owned:false)
             .OfType<Button>().Where(b => !b.Disabled).ToArray();
-        _left = Enabled(main);
+        _left = _hangar ? Enabled(main) : main.GetChildren().OfType<Button>().ToArray();
         _right = Enabled(side);
-        if (_hangar) GameUi.FocusLine(true,false,_left);
-        else
-        {
-            // The Foundry has two actions per available mineral. Stay in the
-            // same column when skipping rows that have no raw material.
-            for (int column=0;column<2;column++)
-                GameUi.FocusLine(true,false,_left.Where((_,i) => i%2 == column).ToArray());
-        }
+        GameUi.FocusLine(true,false,_left);
         GameUi.FocusLine(true,false,_right);
         foreach (var button in _left) button.FocusEntered += () => _lastLeft = button.Name;
         foreach (var button in _right) button.FocusEntered += () => _lastRight = button.Name;
@@ -223,17 +258,17 @@ public partial class IndustryPanel : PanelContainer
         var hints = GameUi.Shortcuts(footer,_state.Settings,focus =>
         {
             bool choosing = focus is OptionButton;
-            string action = !choosing ? "Select" : focus.Name == "Destination" ? "Go to Dispatch" :
+            string action = !choosing ? "Select" : !_hangar ? "Next" : focus.Name == "Destination" ? "Go to Dispatch" :
                 _right.Length > 1 ? "Go to Deploy" : "Done";
             return [(_state.Settings.SideHint,_left.Length > 0 && _right.Length > 0 ? "Switch side" : ""),
-                ("← →",choosing ? "Destination" : ""),(_state.Settings.AcceptHint,action)];
+                ("← →",choosing ? (_hangar ? "Destination" : "Change") : ""),(_state.Settings.AcceptHint,action)];
         });
         hints.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         hints.SizeFlagsStretchRatio = 1.5f;
         hints.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         footer.MoveChild(back,-1);
         // Rebuilds replace every button. Keep a repeatable action under the cursor.
-        var enabled = _left.Concat(_right);
+        var enabled = _left.Concat(_right).Where(b => !b.Disabled);
         var next = enabled.FirstOrDefault(b => b.Name == prior)
             ?? enabled.FirstOrDefault(b => b.Name == "Collect" || b.Name == "Dispatch")
             ?? enabled.FirstOrDefault();
@@ -253,7 +288,7 @@ public partial class IndustryPanel : PanelContainer
             var focus = GetViewport().GuiGetFocusOwner();
             bool left = _left.Contains(focus);
             var other = left ? _right : _left;
-            var sameKind = other.Where(b => (b is OptionButton) == (focus is OptionButton));
+            var sameKind = other.Where(b => !b.Disabled && (!_hangar || (b is OptionButton) == (focus is OptionButton)));
             var next = sameKind.FirstOrDefault(b => b.Name == (left ? _lastRight : _lastLeft)) ?? sameKind.FirstOrDefault();
             (next ?? other[0]).GrabFocus();
             GetViewport().SetInputAsHandled();

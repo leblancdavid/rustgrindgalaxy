@@ -22,6 +22,18 @@ public record MobSpecies(string Name, MobBody Body, string Shell, MobAttack Atta
 
 public static class MobRoster
 {
+    static MobRoster()
+    {
+        foreach (Biome zone in System.Enum.GetValues<Biome>())
+        {
+            var habitat = MissionRoute.Habitat(zone);
+            if (habitat == zone) continue;
+            Alternates[zone] = Alternates[habitat];
+            GroundPacks[zone] = GroundPacks[habitat];
+            Reinforcements[zone] = Reinforcements[habitat];
+        }
+    }
+
     public static readonly MobSpecies SiegeWalker = new("Siege Walker", MobBody.SiegeWalker, "da6939",
         MobAttack.Mortar, 310, .74f, 2.35f, 225, MobRole.Heavy);
     public static readonly MobSpecies Carrier = new("Storm Carrier", MobBody.Carrier, "728ec9",
@@ -41,7 +53,13 @@ public static class MobRoster
         [Biome.Underwater] = PackRunner("Reef Nipper", MobBody.Crab, "ff7d91"),
         [Biome.Caves] = PackRunner("Glow Grub", MobBody.Beetle, "d296ff"),
         [Biome.Ruins] = PackRunner("Urn Spider", MobBody.Crab, "f1c86a"),
-        [Biome.City] = PackRunner("Curb Hopper", MobBody.Tread, "48efff")
+        [Biome.City] = PackRunner("Curb Hopper", MobBody.Tread, "48efff"),
+        [Biome.Asteroid] = PackRunner("Pit Digger", MobBody.Crab, "94a6cb"),
+        [Biome.Barrens] = PackRunner("Flint Mite", MobBody.Beetle, "e39463"),
+        [Biome.Outpost] = PackRunner("Survey Bug", MobBody.Tread, "faca58"),
+        [Biome.Hangar] = PackRunner("Tow Jack", MobBody.Tread, "75d8ff"),
+        [Biome.GunDeck] = PackRunner("Fuse Runner", MobBody.Crab, "ff7c58"),
+        [Biome.Reactor] = PackRunner("Heat Sink", MobBody.Beetle, "48fcd2")
     };
 
     private static MobSpecies Heavy(string name, MobBody body, string color, MobAttack attack) =>
@@ -94,7 +112,31 @@ public static class MobRoster
         [Biome.City] = (
             Heavy("Riot Crawler", MobBody.Tread, "4966c5", MobAttack.Pulse),
             Runner("Lane Cutter", MobBody.Tread, "ff469b", MobAttack.RushShot),
-            Swarm("Traffic Bug", MobBody.Wing, "4ffaff"))
+            Swarm("Traffic Bug", MobBody.Wing, "4ffaff")),
+        [Biome.Asteroid] = (
+            Heavy("Ore Hauler", MobBody.Tread, "809aad", MobAttack.Ram),
+            Runner("Prospector", MobBody.Crab, "d5a954", MobAttack.Pounce),
+            Swarm("Core Sample", MobBody.Crystal, "adc9ff")),
+        [Biome.Barrens] = (
+            Heavy("Fault Breaker", MobBody.Beetle, "9b6152", MobAttack.Stomp),
+            Runner("Ridgeback", MobBody.Beast, "edaf88", MobAttack.Ram),
+            Swarm("Cinder Kite", MobBody.Wing, "e37a47")),
+        [Biome.Outpost] = (
+            Heavy("Bunker Guard", MobBody.Tread, "b49262", MobAttack.Pulse),
+            Runner("Lookout", MobBody.Tread, "ffc079", MobAttack.RushShot),
+            Swarm("Spotter", MobBody.Rotor, "f5dd82")),
+        [Biome.Hangar] = (
+            Heavy("Deck Tractor", MobBody.Tread, "477fb2", MobAttack.Ram),
+            Runner("Launch Hook", MobBody.Crab, "6acdff", MobAttack.Pounce),
+            Swarm("Escort", MobBody.Wing, "63b4ff")),
+        [Biome.GunDeck] = (
+            Heavy("Shell Loader", MobBody.Crab, "ac5439", MobAttack.Stomp),
+            Runner("Breach Team", MobBody.Tread, "ff7e63", MobAttack.RushShot),
+            Swarm("Tracer", MobBody.Wing, "ffd28f")),
+        [Biome.Reactor] = (
+            Heavy("Core Keeper", MobBody.Tread, "55abbb", MobAttack.Pulse),
+            Runner("Flux Runner", MobBody.Beetle, "6de4bf", MobAttack.Ram),
+            Swarm("Arc Spark", MobBody.Rotor, "64ffdc"))
     };
 
     public static readonly MobSpecies CommonGround = new("Scrap Springer", MobBody.Tread, "e96938", MobAttack.Pounce, 170, .38f, 1.4f, 235);
@@ -133,7 +175,43 @@ public static class MobRoster
             new("Glyph Wisp", MobBody.Idol, "ffde79", MobAttack.Fan, 285, .48f, 1.75f, 195)),
         [Biome.City] = (
             new("Patrol Jack", MobBody.Tread, "538bec", MobAttack.Fork, 300, .36f, 1.4f, 270),
-            new("Pursuit Dart", MobBody.Wing, "29dffc", MobAttack.Dive, 295, .46f, 1.6f, 460))
+            new("Pursuit Dart", MobBody.Wing, "29dffc", MobAttack.Dive, 295, .46f, 1.6f, 460)),
+        [Biome.Asteroid] = (
+            new("Rock Hopper", MobBody.Crab, "ab94cf", MobAttack.Pounce, 194, .36f, 1.4f, 295),
+            new("Drift Shard", MobBody.Crystal, "9fcafa", MobAttack.Recall, 240, .43f, 1.8f, 285)),
+        [Biome.Barrens] = (
+            new("Stone Ram", MobBody.Beast, "dc986b", MobAttack.Ram, 250, .41f, 1.6f, 390),
+            new("Ash Glider", MobBody.Ray, "d9a381", MobAttack.Rain, 182, .48f, 1.75f, 167)),
+        [Biome.Outpost] = (
+            new("Relay Guard", MobBody.Sentry, "eebc66", MobAttack.Snipe, 320, .61f, 1.8f, 425),
+            new("Range Finder", MobBody.Rotor, "d8c49b", MobAttack.Sweep, 277, .44f, 1.65f, 221)),
+        [Biome.Hangar] = (
+            new("Deck Marshal", MobBody.Tread, "619eff", MobAttack.RushShot, 238, .38f, 1.55f, 270),
+            new("Picket Fighter", MobBody.Wing, "99eaff", MobAttack.Strafe, 291, .37f, 1.6f, 280)),
+        [Biome.GunDeck] = (
+            new("Broadside Gun", MobBody.Cannon, "d56443", MobAttack.Mortar, 307, .53f, 1.9f, 277),
+            new("Fire Control", MobBody.Sentry, "fd947c", MobAttack.Volley, 292, .42f, 1.9f, 220)),
+        [Biome.Reactor] = (
+            new("Arc Coil", MobBody.Sentry, "4bcbb6", MobAttack.Pulse, 148, .42f, 1.6f, 91),
+            new("Coolant Wyrm", MobBody.Serpent, "7effed", MobAttack.Helix, 263, .45f, 1.8f, 190)),
+        [Biome.Caldera] = (
+            new("Lava Lobber", MobBody.Cannon, "ff572b", MobAttack.Mortar, 275, .5f, 1.75f, 272),
+            new("Ash Moth", MobBody.Moth, "ffa64b", MobAttack.Rain, 179, .45f, 1.8f, 164)),
+        [Biome.Dynamo] = (
+            new("Polar Coil", MobBody.Sentry, "ffbd31", MobAttack.Pulse, 148, .4f, 1.75f, 93),
+            new("Arc Relay", MobBody.Rotor, "ffe752", MobAttack.Fork, 285, .42f, 1.6f, 240)),
+        [Biome.SunDunes] = (
+            new("Sun Lens", MobBody.Idol, "ffeca9", MobAttack.Snipe, 310, .6f, 1.9f, 390),
+            new("Mirror Kite", MobBody.Ray, "fff7d8", MobAttack.Sweep, 267, .41f, 1.7f, 223)),
+        [Biome.Abyss] = (
+            new("Deep Lurker", MobBody.Crab, "a883ff", MobAttack.Pounce, 184, .41f, 1.6f, 260),
+            new("Night Eye", MobBody.Mask, "ce86ff", MobAttack.Recall, 245, .46f, 1.9f, 304)),
+        [Biome.IceFjord] = (
+            new("Icebreaker", MobBody.Beetle, "82d6ff", MobAttack.Ram, 247, .46f, 1.75f, 384),
+            new("Snow Squall", MobBody.Crystal, "98ecff", MobAttack.Fan, 273, .47f, 1.9f, 185)),
+        [Biome.Wildwood] = (
+            new("Seed Pod", MobBody.Bloom, "a3ed65", MobAttack.Nova, 221, .49f, 2.1f, 150),
+            new("Bramble Fly", MobBody.Moth, "71ef8d", MobAttack.Dive, 247, .35f, 1.4f, 360))
     };
 
     public static readonly Dictionary<Biome, (MobSpecies Ground, MobSpecies Air)> Alternates = new()
@@ -167,6 +245,24 @@ public static class MobRoster
             new("Orrery Keeper", MobBody.Rotor, "ffdf89", MobAttack.Spiral, 260, .51f, 2, 190)),
         [Biome.City] = (
             new("Rooftop Courier", MobBody.Tread, "46b4ff", MobAttack.Backflip, 210, .33f, 1.4f, 292),
-            new("Skyline Interceptor", MobBody.Wing, "ff5396", MobAttack.Strafe, 285, .39f, 1.55f, 275))
+            new("Skyline Interceptor", MobBody.Wing, "ff5396", MobAttack.Strafe, 285, .39f, 1.55f, 275)),
+        [Biome.Asteroid] = (
+            new("Seam Splitter", MobBody.Cannon, "bd996f", MobAttack.Mortar, 303, .5f, 1.8f, 281),
+            new("Claim Jumper", MobBody.Rotor, "99abdf", MobAttack.Dive, 253, .34f, 1.4f, 385)),
+        [Biome.Barrens] = (
+            new("Crag Scarab", MobBody.Beetle, "d67f51", MobAttack.Stomp, 208, .46f, 1.7f, 267),
+            new("Dust Devil", MobBody.Serpent, "ffe5ae", MobAttack.Spiral, 238, .46f, 1.8f, 150)),
+        [Biome.Outpost] = (
+            new("Sentry Cart", MobBody.Tread, "ec9254", MobAttack.Fork, 294, .39f, 1.5f, 255),
+            new("Signal Flare", MobBody.Wing, "ffe189", MobAttack.Seeker, 282, .47f, 2.1f, 160)),
+        [Biome.Hangar] = (
+            new("Dock Rat", MobBody.Crab, "5393e2", MobAttack.Backflip, 193, .37f, 1.49f, 262),
+            new("Catapult Dart", MobBody.Wing, "80dbff", MobAttack.Dive, 285, .4f, 1.5f, 410)),
+        [Biome.GunDeck] = (
+            new("Range Officer", MobBody.Sentry, "ffc28b", MobAttack.Snipe, 318, .6f, 1.8f, 410),
+            new("Flak Drone", MobBody.Rotor, "ff9066", MobAttack.Fan, 278, .48f, 1.7f, 188)),
+        [Biome.Reactor] = (
+            new("Flux Regulator", MobBody.Crystal, "79faca", MobAttack.Mark, 256, .64f, 1.9f, 46),
+            new("Plasma Vent", MobBody.Sentry, "82efd9", MobAttack.Nova, 226, .49f, 2.1f, 147))
     };
 }

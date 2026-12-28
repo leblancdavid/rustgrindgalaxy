@@ -88,6 +88,7 @@ func rail_gallery(fixtures):
 	assert(seam >= 18)
 	assert(roundi(strands.get_instance_color(0).a*255) == 23)
 	assert(gallery.get_node("Timber/GrindEdge").get_instance_shader_parameter("section").y == 22)
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 236
 	for page in 2:
 		camera.global_position = gallery.position + camera.global_basis.z*500 + Vector3.DOWN*page*232
@@ -177,10 +178,39 @@ func run():
 		for action in ["ui_left","ui_right","grind","ride_jump"]: hold(action,false)
 		print(tile.CrossingHint," reached ",player.position.x-tile.position.x," grind ",rail)
 		assert(ground and (not tile.CrossingHint.begins_with("Long gap") or rail))
+		if tile.CrossingHint.begins_with("Double gap"):
+			# A fast approach in low gravity used to send the pilot past the
+			# island. Require two clean landings before the next checkpoint.
+			player.ResetTransientState()
+			player.position = tile.position+Vector2(14,160)
+			player.GravityScale = .7
+			player.velocity = Vector2(0,60)
+			await frames(6)
+			assert(player.is_on_floor())
+			player.velocity.x = 450
+			var landings = 0
+			for tick in 230:
+				var grounded = player.is_on_floor()
+				ride(player,gaps)
+				await physics_frame
+				assert(not player.IsRecovering and player.position.y<tile.position.y+180)
+				if not grounded and player.is_on_floor(): landings += 1
+				if player.position.x>tile.position.x+1140 and player.is_on_floor(): break
+			assert(landings==2 and player.position.x>tile.position.x+1140)
+			for action in ["ui_left","ui_right","grind","ride_jump"]: hold(action,false)
 	assert(tested.size() == 5 and openings == 5)
 	await check_seam(player, fixtures)
 	var worn = get_nodes_in_group("grind_rails").filter(func(r): return r.Suspended and r.IsWorn and r.global_position.x < 2560)
 	assert(worn.size() == 10)
+	var view = root.get_camera_3d().get_parent()
+	var line = []
+	for edge in view.find_children("GrindEdge","MeshInstance3D",true,false):
+		var model = edge.get_parent()
+		for rail in worn:
+			if is_equal_approx(rail.global_position.x,model.position.x):
+				line.append([model,rail])
+	assert(line.size()==worn.size())
+	var peak = 0.0
 	player.ResetTransientState()
 	player.position = worn[0].global_position + Vector2(0,-13)
 	player.velocity = Vector2(220,40)
@@ -190,13 +220,18 @@ func run():
 		if tick == 40: await capture("worn-rail")
 		if worn[0].IsCollapsed: break
 		assert(tick < 75)
-		if tick > 5: assert(player.IsGrinding)
+		if tick > 5:
+			assert(player.IsGrinding)
+			var shift = line[0][0].position.y+line[0][1].global_position.y
+			for pair in line:
+				assert(absf(pair[0].position.y+pair[1].global_position.y-shift)<.001)
+			peak = maxf(peak,absf(shift))
+	assert(peak>.25 and peak<=.56,str(peak))
 	assert(not player.IsGrinding and player.velocity.x > 0)
 	assert(worn.all(func(r): return r.IsCollapsed and not r.is_in_group("grind_rails")))
 	for action in ["ui_left","ui_right","grind"]: hold(action,false)
 	var fragments = get_nodes_in_group("rail_fragments")
 	assert(fragments.size() >= worn.size())
-	var view = root.get_camera_3d().get_parent()
 	var chips = view.find_children("BrokenSpan","Node3D",true,false)
 	assert(chips.size() == fragments.size() and chips.all(func(n): return not n.has_node("GrindEdge")))
 	for piece in fragments:
@@ -214,10 +249,22 @@ func run():
 	player.position = worn[0].global_position + Vector2(0,-13)
 	player.velocity = Vector2(220,40)
 	hold("grind",true)
-	await frames(6)
+	await frames(7)
 	assert(player.IsGrinding)
+	hold("ride_jump",true)
+	await frames(16)
+	assert(player.JumpCharge>0)
+	hold("ride_jump",false)
 	hold("grind",false)
-	print("Worn line collapsed and recovered")
+	await frames(3)
+	assert(not player.IsGrinding and worn[0].Strain>.15,str([player.IsGrinding,worn[0].Strain]))
+	var strain = worn[0].Strain
+	for tick in 10:
+		await physics_frame
+		assert(worn[0].Strain==strain)
+		for pair in line:
+			assert(absf(pair[0].position.y+pair[1].global_position.y)<.001)
+	print("Worn line: synchronized shake, collapse, repair and stillness after dismount passed")
 	var decks = tiles.filter(func(t): return t.has_method("GetGroundYAt"))
 	player.GodMode = true
 	var gallery = decks.slice(-11,-1)

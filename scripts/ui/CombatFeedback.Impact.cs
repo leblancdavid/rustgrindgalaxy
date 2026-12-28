@@ -33,7 +33,7 @@ public partial class CombatFeedback
     }
 
     private readonly record struct Blow(Node2D Victim, Vector2 Point, Vector2 Direction, float Born,
-        float Strength, Impact Material, MineralType? Element, bool Blocked, bool Repeat, bool Braced)
+        float Strength, Impact Material, MineralType? Element, bool Blocked, bool Repeat, bool Braced, MineralType? Previous)
     {
         internal bool Guard => Blocked && Victim!=null;
         internal Color FlashColor => Blocked ? Material.Tint : Element==null ? Gold : Tint(Element);
@@ -42,15 +42,16 @@ public partial class CombatFeedback
     // The shield and its light travel with the rider. Ricochets, armor sparks
     // and a round vaporized by Heat Screen stay where the collision happened.
     private Vector2 Contact(Blow hit) => hit.Guard ? RiderPosition-hit.Direction*ShieldRadius
+        : hit.Blocked ? Plane(MissionView3D.Point(hit.Point))
         : hit.Victim==null ? hit.Point : hit.Point-hit.Direction*7;
-    private readonly record struct Chip(Vector2 Position, Vector2 Velocity, float Born, float Life,
+    private readonly record struct ImpactChip(Vector2 Position, Vector2 Velocity, float Born, float Life,
         float Spin, float Width, Color Color, bool Ice, bool Spark, bool Bounced);
     private readonly List<Blow> _blows = new();
     internal event System.Action<Node2D,Vector2,MineralType?,float> ArmorStruck;
     private const int ChipLimit = 160;
-    private readonly List<Chip> _chips = new(ChipLimit);
+    private readonly List<ImpactChip> _chips = new(ChipLimit);
 
-    private void AddChip(Chip chip)
+    private void AddChip(ImpactChip chip)
     {
         if (_chips.Count==ChipLimit) _chips.RemoveAt(0);
         _chips.Add(chip);
@@ -71,8 +72,9 @@ public partial class CombatFeedback
             hit.Through*(_player.IsDead ? 1.32f : 1),lethal:_player.IsDead,braced:hit.Braced);
     }
 
+    // Preserve the collision point until the camera has followed this tick.
     private void OnIntercepted(Vector2 point, Vector2 direction) =>
-        AddImpact(null,Plane(new(point.X,-point.Y,0)),direction,MineralType.Cinder,new(ImpactKind.Fire,Ember),
+        AddImpact(null,point,direction,MineralType.Cinder,new(ImpactKind.Fire,Ember),
             .48f,blocked:true);
 
     internal void BlastParticles(Vector3 center)
@@ -114,13 +116,27 @@ public partial class CombatFeedback
             _blows[i] = previous with { Strength = Mathf.Max(strength,previous.Strength) };
             return;
         }
+        // Resolve a visual reaction at the hit location, even if the second
+        // strike destroyed the hull. Damage and status rolls stay in HitMob.
+        MineralType? other = null;
+        if (victim is EnemyBase && element!=null && !blocked && !repeat && !periodic && !_settings.ReducedMotion)
+            for (int i=_blows.Count-1;i>=0 && _time-_blows[i].Born<.48f;i--)
+            {
+                var last = _blows[i];
+                if (last.Victim!=victim || last.Element==null || last.Blocked) continue;
+                if (last.Element!=element && last.Previous==null) other = last.Element;
+                break;
+            }
         if (_blows.Count == 32) _blows.RemoveAt(0);
-        _blows.Add(new(victim,point,direction,_time,strength,material,element,blocked,repeat,braced));
+        _blows.Add(new(victim,point,direction,_time,strength,material,element,blocked,repeat,braced,other));
         if (!blocked && !lethal && !repeat)
             ArmorStruck?.Invoke(victim,direction,element,strength);
         if (_settings.ReducedMotion) return;
         int count = periodic || repeat ? 4 : lethal ? 14 : blocked && victim!=null ? 6 : 9;
         var start = Contact(_blows[^1]);
+        if (other is MineralType.Cinder or MineralType.Azure && element is MineralType.Cinder or MineralType.Azure)
+            for (int i=-1;i<=1;i++)
+                Smoke(start,new Vector2(59*i,-72+13*i),new("cdeefe"),16,.48f,54);
         if (!blocked) ContactSmoke(start,direction,element,material.Kind,repeat ? .68f : strength);
         else if (victim==null) Smoke(start,Vector2.Up*37-direction*46,Ash,12,.39f,29,true);
         for (int i=0;i<count;i++)
@@ -285,6 +301,27 @@ public partial class CombatFeedback
             {
                 var current = hit.Victim == _player ? RiderPosition : PlayerController.AimPoint((EnemyBase)hit.Victim);
                 if (current.DistanceSquaredTo(hit.Point)<160*160) attached += current-hit.Point;
+            }
+            if (hit.Previous is { } other && t<.81f)
+            {
+                var first = Fade(Tint(other),fade);
+                for (int side=-1;side<=1;side+=2)
+                {
+                    var axis = Vector2.FromAngle(side*2.4f*t+hit.Direction.Angle())*side;
+                    var rim = axis.Orthogonal()*side;
+                    var a = attached+axis*(13+23*t);
+                    var b = attached-axis*(13+23*t);
+                    var color = side<0 ? first : tint;
+                    if (other==MineralType.Solar || hit.Element==MineralType.Solar)
+                        Lightning(a,attached+rim*28,.71f,color,Fade(Hot,fade));
+                    else if (other==MineralType.Umbra || hit.Element==MineralType.Umbra)
+                        Sweep(a,attached+rim*56,attached,4*(1-t),color);
+                    else
+                    {
+                        Sweep(a,attached+rim*(52+13*t),b,2.2f,color);
+                        Glint(a,9*(1-t),color,t*5);
+                    }
+                }
             }
             int count = hit.Element==MineralType.Cinder ? (hit.Repeat ? 1 : 3) : (hit.Repeat ? 2 : 4);
             for (int i=0;i<count;i++)

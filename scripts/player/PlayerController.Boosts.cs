@@ -16,6 +16,7 @@ public partial class PlayerController : CharacterBody2D
 	public void ApplySpeedBoost(float multiplier, float duration, Vector2 impulse, float accelMultiplier = 1f)
 	{
 		_sounds?.Play(GameAudio.Cue.Boost);
+		Boosted?.Invoke();
 		_boostMultiplier = multiplier;
 		_speedBoostTimer = duration;
 		// Consecutive pads refresh the boost without stacking unlimited horizontal speed.
@@ -28,6 +29,7 @@ public partial class PlayerController : CharacterBody2D
 	public void ApplyGrindBoost(float multiplier, float duration, float impulse = 0f, float accelMultiplier = 1f)
 	{
 		_sounds?.Play(GameAudio.Cue.Boost);
+		Boosted?.Invoke();
 		_boostMultiplier = multiplier;
 		_grindBoostTimer = duration;
 		_boostAccelMultiplier = accelMultiplier;

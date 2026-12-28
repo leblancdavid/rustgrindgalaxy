@@ -75,7 +75,6 @@ public partial class CombatFeedback
         _vapor.SetShaderParameter("dim",_settings.ReducedFlash);
         // Slide along the sightline from the effects plane at Z=16 to Z=-15.
         // Opaque armor occludes the cloud without hiding the contact flash.
-        var behind = new Vector3(0,-31*_depthSlope,-31);
         for (int i=_clouds.Count-1;i>=0;i--)
         {
             var cloud = _clouds[i];
@@ -87,7 +86,7 @@ public partial class CombatFeedback
             float wisp = Mathf.Sin(t*5+seed*13)*cloud.Radius*t*.29f;
             var p = cloud.Start+cloud.Velocity*drag+new Vector2(
                 wisp+RideWeather.Wind*(age-drag)*.48f,-cloud.Rise*age*(.48f+.52f*t));
-            var center = Point(p)+behind;
+            var center = MissionView3D.AtDepth(_camera,Point(p),-15);
             float radius = cloud.Radius*(.39f+.89f*Mathf.Sqrt(t));
             float turn = seed*6.28f+(seed-.5f)*t*1.83f;
             var across = Vector2.FromAngle(turn)*radius;

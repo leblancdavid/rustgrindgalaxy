@@ -6,7 +6,8 @@ public partial class CombatFeedback
     private readonly RandomNumberGenerator _trailRandom = new();
     internal WeatherState RideWeather { get; set; }
     internal Transform3D BoardPose { get; set; }
-    private readonly List<(Vector2 Start, Vector2 Velocity, float Born, float Life, bool Spark, Color Tint, float Rain)> _trail = new();
+    private enum Chip { Dust, Filing, Ice, Wood, Leaf, Rock, Shard, Arc }
+    private readonly List<(Vector2 Start, Vector2 Velocity, float Born, float Life, Chip Kind, Color Tint, float Rain)> _trail = new();
     private readonly List<(Vector3 Near, Vector3 Far, float Born, float Strength)> _wake = new();
     private Vector2 _lastContact;
     private float _spacingLeft, _nextDust;
@@ -15,26 +16,34 @@ public partial class CombatFeedback
     private static readonly Color Ion = new("47eaff");
     private static readonly Color Ember = new("ff681d"), Gold = new("ffcd42"), Dust = new("d5c6b2");
 
-    private Color GrindTint => _player.GrindFinish switch
+    private (Chip Kind,Color Tint) Friction => _player.GrindFinish switch
     {
-        GrindRail.Surface.IceShelf => new("89bcfc"),
-        GrindRail.Surface.Neon or GrindRail.Surface.Induction => Ion,
-        GrindRail.Surface.Vine or GrindRail.Surface.Rope or GrindRail.Surface.Timber => new("ffae47"),
-        GrindRail.Surface.Stone or GrindRail.Surface.Wall or GrindRail.Surface.Spine => new("ff9563"),
-        GrindRail.Surface.Geode => new("d69aff"),
-        GrindRail.Surface.Chain or GrindRail.Surface.Truss => new("8ec9ff"),
-        _ => Ember
+        GrindRail.Surface.IceShelf => (Chip.Ice,new("a1e6ff")),
+        GrindRail.Surface.Neon or GrindRail.Surface.Induction => (Chip.Arc,Ion),
+        GrindRail.Surface.Vine => (Chip.Leaf,new("a6eb5a")),
+        GrindRail.Surface.Rope or GrindRail.Surface.Timber => (Chip.Wood,new("f1b566")),
+        GrindRail.Surface.Stone or GrindRail.Surface.Wall or GrindRail.Surface.Ledge or GrindRail.Surface.Spine => (Chip.Rock,new("c4ac9b")),
+        GrindRail.Surface.Geode => (Chip.Shard,new("db9aff")),
+        GrindRail.Surface.Chain or GrindRail.Surface.Truss => (Chip.Filing,new("8ec9ff")),
+        _ => (Chip.Filing,Ember)
     };
 
     private void LightBoard(CombatLighting lights)
     {
-        if (_player.IsDead || _player.IsRecovering) return;
+        if (_player.IsDead || _player.IsRecovering || !_rider.Frame.Visible) return;
         if (_player.IsGrinding && _player.UseSparkFx)
         {
             var patch = _rider.GrindContact;
             float speed = Mathf.Clamp(_player.Velocity.Length()/280,0,1);
             float pulse = _settings.ReducedMotion ? 0 : .48f*Mathf.Sin(23*_time)+.26f*Mathf.Sin(39*_time);
-            lights.Offer(patch,GrindTint,51+11*speed,5.5f+speed*1.9f+pulse);
+            var (kind,tint) = Friction;
+            float heat = kind switch
+            {
+                Chip.Ice => .12f,
+                Chip.Leaf or Chip.Wood or Chip.Rock => .29f,
+                _ => .82f
+            };
+            lights.Offer(patch,tint,51+11*speed,heat*(5.5f+speed*1.9f+pulse));
         }
         else if (!_settings.ReducedMotion)
         {
@@ -69,7 +78,7 @@ public partial class CombatFeedback
     {
         var side = Vector3.Zero;
         var data = new Vector2((float)Brush.Ribbon,near ? .1f : .65f);
-        var tint = _rider.BoardTint;
+        var tint = _rider.TrailTint;
         var ice = tint.Lightened(.58f);
         for (int i=_wake.Count-1;i>0;i--)
         {
@@ -105,48 +114,127 @@ public partial class CombatFeedback
             _nextDust = _time+1f/12;
         }
         velocity.X += RideWeather.Wind*.18f;
-        _trail.Add((origin,velocity,_time,life,false,tint,RideWeather.Rain));
+        _trail.Add((origin,velocity,_time,life,Chip.Dust,tint,RideWeather.Rain));
     }
 
-    private void DrawBoardTrail()
+    private float _touchTime = -1;
+    private Vector2 _touch, _normal;
+    private int _landedCount;
+
+    private void Touchdown(int count)
+    {
+        if (!_player.LastLandingPerfect || !_player.IsOnFloor()) return;
+        _touchTime = _time;
+        _landedCount = count;
+        _touch = _player.GlobalPosition;
+        _normal = _player.GetFloorNormal();
+    }
+
+    private void LandingSweep()
+    {
+        float t = (_time-_touchTime)/.42f;
+        if (t>=1 || _player.IsDead) return;
+        float spread = _settings.ReducedMotion ? .26f : t*(2-t);
+        float opacity = (1-t*t)*(_settings.ReducedFlash ? .45f : 1);
+        var center = _touch+_normal*3;
+        for (int s=-1;s<=1;s+=2)
+        {
+            var axis = s*_normal.Orthogonal();
+            var tip = center+axis*(19+spread*65);
+            var tail = center+axis*(12+spread*25);
+            Sweep(tail,tip+_normal*4,tip+_normal*10,3.4f,Fade(Gold,opacity));
+            Filament(tail,tip,1.6f,Fade(Hot,opacity));
+            Glint(tip,6*(1-t),Fade(Hot,opacity),axis.Angle());
+            if (_landedCount<2 || _settings.ReducedMotion) continue;
+            for (int i=0;i<Mathf.Min(_landedCount+1,6);i++)
+            {
+                var star = center+axis*(21+spread*(18+13*i))+_normal*(10+(i%3+1)*14*4*t*(1-t));
+                Glint(star,6*(1-t),Fade(i%2==0 ? Gold : _rider.TrailTint,opacity),s*t*3);
+            }
+        }
+    }
+
+    private void Exhaust(Vector2 a,Vector2 bend,Vector2 b,float opacity)
+    {
+        var tint = _rider.TrailTint;
+        var jet = _rider.DriveMineral;
+        var axis = a.DirectionTo(b);
+        var edge = axis.Orthogonal();
+        var offset = (bend-a.Lerp(b,.5f))*.5f;
+        float phase = _time*19+2*axis.Angle();
+        float roll = Mathf.Sin(phase);
+        float scale = Mathf.Clamp(a.DistanceTo(b)/31,.3f,1);
+        float width = scale*(jet switch { MineralType.Cinder => 4.4f, MineralType.Lumen => 1.7f, _ => 3.3f });
+        var brush = jet switch { MineralType.Cinder => Brush.Fire, MineralType.Azure => Brush.Crystal, _ => Brush.Ribbon };
+        Sweep(a,bend,b,width,Fade(tint.Darkened(.32f),opacity),.5f,brush:brush);
+        if (jet is MineralType.Verdant or MineralType.Umbra)
+        {
+            float split = scale*(jet == MineralType.Verdant ? 5+roll : 7*roll);
+            for (int s=-1;s<=1;s+=2)
+                Sweep(a,bend+s*edge*split,b-s*edge*(split*.42f),1.7f*scale,Fade(tint,opacity),.4f);
+        }
+        else if (jet == MineralType.Solar)
+        {
+            for (int i=0;i<3;i++)
+                Crescent(Bow(a,b,offset,.26f+i*.29f+.04f*roll),axis,1,(4-i)*scale,1.2f*scale,Fade(tint,opacity));
+        }
+        else Sweep(a,a.Lerp(bend,.87f),Bow(a,b,offset,.87f),width*.72f,Fade(tint,opacity),.62f,brush:brush);
+        float core = .61f+.07f*roll;
+        Sweep(a,a.Lerp(bend,core),Bow(a,b,offset,core),1.25f*scale,Fade(Hot,opacity),.78f);
+        // Two wisps wind around the core. Fade the far half of each turn
+        // and carry the tips along the same curve as the nozzle and flame.
+        for (int i=0;i<2;i++)
+        {
+            float u = Mathf.PosMod(_time*4+i*.5f,1);
+            float angle = phase-u*Mathf.Tau;
+            var tip = Bow(a,b,offset,.28f+.84f*u)+edge*(scale*(2+2*u)*Mathf.Sin(angle));
+            var tail = Bow(a,b,offset,.08f+.78f*u);
+            var turn = tail.Lerp(tip,.5f)+edge*(scale*3*Mathf.Cos(angle));
+            float alpha = Mathf.Sin(u*Mathf.Pi)*(.71f+.27f*Mathf.Cos(angle));
+            Sweep(tail,turn,tip,scale,Fade(tint.Lightened(.47f),opacity*alpha),0,0,5);
+        }
+    }
+
+    private void DrawBoardTrail(PassageTile passage)
     {
         bool grind = _player.IsGrinding;
         Vector2 contact = grind ? Plane(_rider.GrindContact) : _player.GlobalPosition;
+        bool channel = !grind && passage != null && passage.OnSurface(contact);
         Vector2 step = contact - _lastContact;
         _lastContact = contact;
         float distance = step.Length();
-        if (distance > 90 || _player.IsDead)
+        bool reset = distance > 90 || _player.IsDead || !_rider.Frame.Visible;
+        if (reset)
         {
             _trail.Clear();
             _wake.Clear();
             _descent = 0;
+            _touchTime = -1;
             _spacingLeft = 0;
             distance = 0;
+            if (!_rider.Frame.Visible)
+            {
+                DrawSpray(null,false,true);
+                return;
+            }
         }
 
         DrawWake();
+        LandingSweep();
         if (!_settings.ReducedMotion && !_player.IsDead && !_player.IsRecovering)
         {
             var (start,control,end,power) = _rider.SteeringJet();
             if (power>0)
             {
-                var a = Plane(start);
-                var bend = Plane(control);
-                var b = Plane(end);
-                var offset = (bend-a.Lerp(b,.5f))*.5f;
                 float opacity = (_settings.ReducedFlash ? .46f : .91f)*Mathf.Sqrt(power);
-                var tint = _rider.BoardTint;
-                Sweep(a,bend,b,4.5f,Fade(tint.Darkened(.32f),opacity),.5f);
-                Sweep(a,a.Lerp(bend,.87f),Bow(a,b,offset,.87f),3.2f,Fade(tint,opacity),.62f);
-                Sweep(a,a.Lerp(bend,.68f),Bow(a,b,offset,.68f),1.8f,Fade(Hot,opacity),.78f);
-                float travel = Mathf.PosMod(_time*5,1);
-                var spark = Bow(a,b,offset,.74f+travel*.4f);
-                Mote(spark,1.5f-travel,Fade(tint,opacity*(1-travel)));
+                Exhaust(Plane(start),Plane(control),Plane(end),opacity);
             }
         }
         bool reduced = _settings.ReducedMotion;
         bool moving = !_player.IsDead && (grind ? _player.UseSparkFx :
             _player.UseDustFx && _player.IsOnFloor() && Mathf.Abs(_player.Velocity.X) > _player.MoveSpeedThreshold);
+        DrawSpray(channel ? passage : null,moving,reset);
+        if (channel) moving = false;
         if (!moving || _spacingLeft == 0 || grind != _wasGrinding)
         {
             _spacingLeft = 0;
@@ -159,7 +247,7 @@ public partial class CombatFeedback
         }
         else
         {
-            if (_descent > 170 && !_player.IsDead && !grind && _player.UseDustFx)
+            if (_descent > 170 && !_player.IsDead && !grind && !channel && _player.UseDustFx)
             {
                 var normal = _player.GetFloorNormal();
                 float force = Mathf.Clamp(_descent/320,.6f,1.5f);
@@ -177,14 +265,16 @@ public partial class CombatFeedback
         {
             var direction = _player.Velocity.Normalized();
             var up = direction.Orthogonal() * Mathf.Sign(direction.X);
-            var cooling = GrindTint;
+            var (kind,cooling) = Friction;
+            bool hot = kind is Chip.Arc or Chip.Filing;
             if (grind)
             {
                 float pulse = reduced || _settings.ReducedFlash ? 0 : Mathf.Sin(_time*37);
-                var flare = Fade(cooling,_settings.ReducedFlash ? .46f : 1);
-                Stamp(Brush.Flash,contact,new(12+pulse*1.2f,6),flare,direction.Angle());
-                Filament(contact-direction*(18+3*pulse),contact,1.38f,flare);
-                if (EmitAt(9)) Smoke(contact,-direction*53+up*21,Fade(Ash.Lerp(cooling,.2f),.58f),7,.31f,17);
+                var flare = Fade(cooling,(_settings.ReducedFlash ? .46f : 1)*(hot ? .91f : .37f));
+                Stamp(Brush.Flash,contact,new(10+pulse*1.2f,5),flare,direction.Angle());
+                if (hot) Filament(contact-direction*(16+3*pulse),contact,1.17f,flare);
+                if (kind is not (Chip.Leaf or Chip.Arc) && EmitAt(kind==Chip.Rock ? 15 : 7))
+                    Smoke(contact,-direction*53+up*21,Fade(Ash.Lerp(cooling,hot ? .2f : .74f),.52f),7,.31f,17);
             }
             // Space bursts along the path so fast rides leave a continuous trail.
             _spacingLeft -= distance;
@@ -193,11 +283,15 @@ public partial class CombatFeedback
                 var origin = contact + step.Normalized() * _spacingLeft;
                 if (grind)
                 {
-                    for (int i = 0; i < (reduced ? 1 : 3); i++)
+                    for (int i = 0; i < (reduced || kind is Chip.Leaf or Chip.Arc ? 1 : hot ? 3 : 2); i++)
                     {
                         var velocity = -direction * _trailRandom.RandfRange(65, 201)
                             + up * _trailRandom.RandfRange(17, i==1 ? 165 : 94);
-                        _trail.Add((origin, velocity, _time, _trailRandom.RandfRange(.125f,.25f), true,cooling,0));
+                        float life = _trailRandom.RandfRange(.16f,.28f);
+                        if (kind==Chip.Leaf) { velocity *= .46f; life *= 1.7f; }
+                        if (kind==Chip.Arc) life *= .57f;
+                        if (kind==Chip.Rock) velocity *= .64f;
+                        _trail.Add((origin,velocity,_time,life,kind,cooling,0));
                     }
                     _spacingLeft += reduced ? 10 : 6;
                 }
@@ -222,14 +316,49 @@ public partial class CombatFeedback
                 continue;
             }
             var center = p.Start + p.Velocity * age;
-            if (p.Spark)
+            if (p.Kind == Chip.Arc)
+            {
+                var foot = p.Start+p.Velocity*age*.4f;
+                float alpha = (1-t)*(_settings.ReducedFlash ? .45f : 1);
+                Lightning(foot,center+Vector2.Up*5,.62f,Fade(p.Tint,alpha),Fade(Hot,alpha));
+            }
+            else if (p.Kind == Chip.Filing)
             {
                 center.Y += 320 * age * age;
                 float span = Mathf.Min(age,.09f-.044f*t);
                 var tail = center-(p.Velocity+Vector2.Down*(640*age-320*span))*span;
                 var tint = p.Tint.Lerp(Hot,.21f*(1-t));
                 float alpha = (1-Mathf.SmoothStep(.42f,1,t))*(_settings.ReducedFlash ? .48f : 1);
-                Filament(tail,center,1.12f-.61f*t,Fade(tint,alpha));
+                Filament(tail,center,.94f-.54f*t,Fade(tint,alpha));
+                if (p.Life > .23f) Spike(center,center+p.Velocity*.021f,.79f,Fade(Hot,alpha));
+            }
+            else if (p.Kind != Chip.Dust)
+            {
+                float angle = p.Velocity.Angle()+(reduced ? 0 : t*(3+17*p.Life));
+                center.Y += (p.Kind switch { Chip.Leaf => 109, Chip.Rock => 495, _ => 316 })*age*age;
+                if (p.Kind == Chip.Leaf && !reduced) center.X += 6*Mathf.Sin(t*7);
+                float size = (.67f+1.9f*p.Life)*(1-.45f*t);
+                float alpha = (1-t*t)*(_settings.ReducedFlash ? .65f : 1);
+                var axis = Vector2.FromAngle(angle)*size;
+                var side = axis.Orthogonal();
+                if (p.Kind==Chip.Leaf)
+                {
+                    Sweep(center-axis*4,center+side*2,center+axis*4,2.6f,Fade(p.Tint,alpha),0,0,4,Brush.Plain);
+                    Beam(center-axis*4,center+axis*2,Fade(new Color("337840"),alpha),.8f);
+                }
+                else if (p.Kind==Chip.Wood)
+                {
+                    Spike(center-axis*3,center+axis*5,size,Fade(p.Tint,alpha));
+                    Beam(center-axis*3,center+axis*2,Fade(new Color("8c472a"),alpha),.63f);
+                }
+                else
+                {
+                    var tip = center+axis*(p.Kind==Chip.Shard ? 5 : 2.35f);
+                    var basePoint = center-axis*2;
+                    var light = p.Kind==Chip.Rock ? p.Tint : p.Tint.Lightened(.65f);
+                    Face(Point(basePoint),Point(center+side*1.8f),Point(tip),Fade(light,alpha));
+                    Face(Point(basePoint),Point(tip),Point(center-side*1.4f),Fade(p.Tint.Darkened(.32f),alpha));
+                }
             }
             else
             {

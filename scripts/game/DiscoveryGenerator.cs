@@ -55,15 +55,36 @@ public sealed class DiscoveryGenerator
                 _rng.Seed = seed;
     }
 
-    public DiscoveryRecord GenerateDiscovery(ProbeTier probeTier, bool firstPlanet = false)
+    public DiscoveryRecord GenerateDiscovery(ProbeTier probeTier, DestinationType? destination = null, int pair = 0, int sector = 0)
     {
         var seed = NextSeed();
         var seededRng = new RandomNumberGenerator { Seed = (ulong)seed };
-        var destinationType = firstPlanet ? DestinationType.Planet : RollDestinationType(seededRng);
+        var destinationType = destination ?? RollDestinationType(seededRng);
         var theme = RollEnvironmentTheme(seededRng, probeTier, destinationType);
-        var profile = EnvironmentCatalog.GetProfile(theme);
-        var primaryMineral = profile.PrimaryMineral;
-        var secondaryMineral = RollSecondaryMineral(seededRng, primaryMineral);
+        var primaryMineral = EnvironmentCatalog.GetProfile(theme).PrimaryMineral;
+        // The first survey in each sector is a planet characteristic of that sector.
+        // Later, unforced probes can still find any of the ordinary worlds.
+        if (destination == DestinationType.Planet)
+        {
+            primaryMineral = Campaign.SectorMinerals[sector];
+            theme = primaryMineral switch
+            {
+                MineralType.Cinder => EnvironmentTheme.Industrial,
+                MineralType.Azure => EnvironmentTheme.Frozen,
+                MineralType.Umbra => EnvironmentTheme.Derelict,
+                _ => EnvironmentTheme.Rocky
+            };
+        }
+        var secondaryMineral = destinationType is DestinationType.Planet or DestinationType.BarrenPlanet
+            ? MineralWheel.Neighbor(primaryMineral,seededRng.RandiRange(0,1) == 1)
+            : RollSecondaryMineral(seededRng, primaryMineral);
+        if (destinationType == DestinationType.MineralWorld)
+            (theme,primaryMineral,secondaryMineral) = pair switch
+            {
+                0 => (EnvironmentTheme.Industrial,MineralType.Cinder,MineralType.Solar),
+                1 => (EnvironmentTheme.Rocky,MineralType.Lumen,MineralType.Verdant),
+                _ => (EnvironmentTheme.Frozen,MineralType.Azure,MineralType.Umbra)
+            };
         var difficultyTier = RollDifficultyTier(seededRng, probeTier);
 
         return new DiscoveryRecord
@@ -71,7 +92,7 @@ public sealed class DiscoveryGenerator
             Id = System.Guid.NewGuid().ToString("N"),
             Seed = seed,
             CreatedAtUnix = (long)Time.GetUnixTimeFromSystem(),
-            DisplayName = BuildDisplayName(seededRng, destinationType),
+            DisplayName = BuildDisplayName(seededRng, destinationType,primaryMineral),
             Description = BuildDescription(destinationType, theme, difficultyTier, primaryMineral),
             ProbeTier = probeTier,
             DestinationType = destinationType,
@@ -134,6 +155,9 @@ public sealed class DiscoveryGenerator
 
     private static EnvironmentTheme RollEnvironmentTheme(RandomNumberGenerator rng, ProbeTier probeTier, DestinationType destinationType)
     {
+        if (destinationType is DestinationType.Asteroid or DestinationType.BarrenPlanet)
+            return EnvironmentTheme.Rocky;
+        if (destinationType == DestinationType.RivalShip) return EnvironmentTheme.Industrial;
         if (destinationType == DestinationType.AbandonedShip)
         {
             return rng.Randf() < 0.65f ? EnvironmentTheme.Derelict : EnvironmentTheme.Industrial;
@@ -176,12 +200,19 @@ public sealed class DiscoveryGenerator
         return mineral;
     }
 
-    private static string BuildDisplayName(RandomNumberGenerator rng, DestinationType destinationType)
+    private static string BuildDisplayName(RandomNumberGenerator rng, DestinationType destinationType, MineralType mineral)
     {
         var prefix = Prefixes[rng.RandiRange(0, Prefixes.Length - 1)];
         var suffix = destinationType switch
         {
             DestinationType.Planet => PlanetSuffixes[rng.RandiRange(0, PlanetSuffixes.Length - 1)],
+            DestinationType.Asteroid => rng.Randf() < .5f ? "Cluster" : "Boulders",
+            DestinationType.BarrenPlanet => rng.Randf() < .5f ? "Badlands" : "Wastes",
+            DestinationType.RivalShip => rng.Randf() < .5f ? "Battleship" : "Carrier",
+            DestinationType.MineralWorld => mineral switch
+            {
+                MineralType.Cinder => "Caldera", MineralType.Lumen => "Solstice", _ => "Glacier"
+            },
             DestinationType.AbandonedShip => ShipSuffixes[rng.RandiRange(0, ShipSuffixes.Length - 1)],
             _ => StationSuffixes[rng.RandiRange(0, StationSuffixes.Length - 1)],
         };
@@ -194,6 +225,10 @@ public sealed class DiscoveryGenerator
         var typeLabel = destinationType switch
         {
             DestinationType.Planet => "world",
+            DestinationType.Asteroid => "asteroid field",
+            DestinationType.BarrenPlanet => "barren planet",
+            DestinationType.RivalShip => "rival warship",
+            DestinationType.MineralWorld => "mineral world",
             DestinationType.AbandonedShip => "derelict hull",
             _ => "abandoned station",
         };
@@ -231,6 +266,7 @@ public sealed class DiscoveryGenerator
             DestinationType.AbandonedShip => "derelict_01",
             DestinationType.AbandonedStation when discovery.EnvironmentTheme == EnvironmentTheme.Derelict => "derelict_01",
             DestinationType.Planet when discovery.EnvironmentTheme == EnvironmentTheme.Derelict => "derelict_01",
+            DestinationType.Asteroid or DestinationType.BarrenPlanet or DestinationType.MineralWorld => "surface_01",
             DestinationType.Planet when discovery.EnvironmentTheme is EnvironmentTheme.Rocky or EnvironmentTheme.Frozen => "surface_01",
             _ => profile.DefaultLevelTemplateId,
         };

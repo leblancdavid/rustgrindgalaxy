@@ -16,15 +16,18 @@ public partial class PlayerController
         internal readonly List<Vector2> Surface = new(9);
         internal float Lifetime => Held ? 1.5f : 2;
 
-        internal bool TouchesFloor(Vector2 aim)
+        internal bool TouchesFloor(Vector2 at, bool grounded)
         {
-            var offset = aim - Point;
+            var offset = at - Point;
             if (offset.X < Surface[0].X || offset.X > Surface[^1].X) return false;
             for (int i = 1; i < Surface.Count; i++)
             {
                 var a = Surface[i-1];
                 var b = Surface[i];
                 if (offset.X > b.X) continue;
+                if (grounded)
+                    return Geometry2D.GetClosestPointToSegment(offset,a,b).DistanceSquaredTo(offset) <= 5*5;
+                // Preserve the splash range for low flyers and jumping targets.
                 float y = Mathf.Lerp(a.Y, b.Y, (offset.X-a.X)/(b.X-a.X));
                 return y - offset.Y is >= -4 and <= 24;
             }
@@ -81,17 +84,22 @@ public partial class PlayerController
         // Follow the slope on either side. Stop at a gap, a ledge or the
         // edge of a moving platform instead of bridging to the deck below.
         float step = SubmoduleCatalog.WakeRadius * drop.Reach / 4;
+        // A 60-degree ramp rises more than one sample width per step.
+        // Search along its tangent without opening a wider search across ledges.
+        static float Grade(Vector2 normal) => normal.X / Mathf.Max(.42f,-normal.Y);
         for (int sign = -1; sign <= 1; sign += 2)
         {
             Vector2 edge = drop.Point;
+            float grade = Grade((Vector2)hit["normal"]);
             for (int i = 0; i < 4; i++)
             {
-                edge.X += sign * step;
+                edge += new Vector2(1,grade)*(sign*step);
                 ray.From = edge + Vector2.Up * (step * 1.25f);
                 ray.To = edge + Vector2.Down * (step * 1.25f);
                 using var sample = space.IntersectRay(ray);
                 if (sample.Count == 0 || sample["collider"].AsGodotObject() != drop.Floor) break;
                 edge = (Vector2)sample["position"];
+                grade = Grade((Vector2)sample["normal"]);
                 if (sign < 0) drop.Surface.Insert(0, edge - drop.Point);
                 else drop.Surface.Add(edge - drop.Point);
             }
@@ -116,12 +124,14 @@ public partial class PlayerController
             var next = _acidHits.GetValueOrDefault(id);
             if (next.Impact > now && next.Tick > now) continue;
             Vector2 aim = AimPoint(e);
+            bool grounded = !e.AirTarget;
+            var foot = grounded ? e.GroundContact().Foot : aim;
             float impact = 0, tick = 0;
             ModuleType impactFamily = default, tickFamily = default;
             foreach (var drop in _acidDrops)
             {
-                if (drop.Delay > 0 || Mathf.Abs(aim.X - drop.Point.X) > SubmoduleCatalog.WakeRadius * drop.Reach) continue;
-                bool coated = drop.Landed && drop.TouchesFloor(aim);
+                if (drop.Delay > 0) continue;
+                bool coated = drop.Landed && drop.TouchesFloor(foot,grounded);
                 if (next.Impact <= now && (!drop.Landed || drop.Age == 0) &&
                     (coated || Geometry2D.GetClosestPointToSegment(aim, drop.Previous, drop.Point)
                         .DistanceTo(aim) <= 18 * drop.Reach))

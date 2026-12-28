@@ -4,7 +4,7 @@ using System.Text.Json;
 
 public partial class GameState
 {
-    public int MiningUpgradeCost => 6 + 4 * Data.MiningShipLevel;
+    public int MiningUpgradeCost => Campaign.MiningUpgradeCost(Data.MiningShipLevel);
     public int MiningYield => 2 + Data.MiningShipLevel;
     public bool ExpeditionReady => Data.ExpeditionDestination.Length > 0 &&
         Data.CompletedMissionCount >= Data.ExpeditionReadyAt;
@@ -99,7 +99,7 @@ public partial class GameState
     {
         var site = GetDiscovery(Data.ExpeditionDestination);
         if (site == null || !ExpeditionReady) return "No cargo ready.";
-        string key = site.PrimaryMineral.ToString();
+        var key = site.PrimaryMineral;
         return SaveShipChange(() =>
         {
             Data.RecoveredMinerals[key] = Data.RecoveredMinerals.GetValueOrDefault(key) + Data.ExpeditionYield;
@@ -108,17 +108,18 @@ public partial class GameState
         }, $"Unloaded {Data.ExpeditionYield} {key}.");
     }
 
-    public string RefineMineral(MineralType mineral, bool all = false)
+    // Any-mineral purchases draw from the largest stacks first, keeping scarce
+    // colors available for matching socket recipes.
+    private void SpendMinerals(int cost)
     {
-        string key = mineral.ToString();
-        if (!Data.WorkshopUnlocked || Data.RecoveredMinerals.GetValueOrDefault(key) < 1)
-            return "Refining unavailable.";
-        int amount = all ? Data.RecoveredMinerals[key] : 1;
-        return SaveShipChange(() =>
+        var stock = Data.RecoveredMinerals;
+        foreach (var key in stock.Keys.OrderByDescending(k => stock[k]).ThenBy(k => k).ToArray())
         {
-            Data.RecoveredMinerals[key] -= amount;
-            Data.Plasma[mineral] = Data.Plasma.GetValueOrDefault(mineral) + amount;
-        }, $"Refined {amount} {key} plasma.", GameAudio.Cue.Vent);
+            if (cost == 0) break;
+            int amount = (int)System.Numerics.BigInteger.Min(cost,stock[key]);
+            stock[key] -= amount;
+            cost -= amount;
+        }
     }
 
     private string SaveShipChange(System.Action change, string message, GameAudio.Cue? sound = GameAudio.Cue.Equip)

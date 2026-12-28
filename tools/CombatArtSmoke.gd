@@ -283,6 +283,16 @@ func run():
 		for i in 6: assert(is_equal_approx(shells[i].position.x,victims[i].position.x))
 		if mode==0: await capture("elements-wear")
 	fixtures.SetVisualOptions(false)
+	# Stack a second element inside the reaction interval. Capture steam,
+	# electrical arcs, inward sweeps and paired mineral trails in one view.
+	for i in 6: assert(fixtures.HitFrom(player,victims[i],i,1))
+	await frames(10)
+	for i in 6: assert(fixtures.HitFrom(player,victims[i],[2,3,1,4,5,0][i],-1))
+	await frames(7)
+	assert(impacts.get_surface_count()==1 and smoke.get_surface_count()==1)
+	await capture("arcade-reactions")
+	await frames(64)
+	assert(impacts.get_surface_count()==0)
 	# A simultaneous chain kill should hit the shared limit and drain fully.
 	for i in 18:
 		var effect = blast.instantiate()

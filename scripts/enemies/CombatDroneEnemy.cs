@@ -26,6 +26,7 @@ public partial class CombatDroneEnemy : EnemyBase
     internal float BurstCharge => _isFiring ? 1 : Mathf.Clamp(1-_burstTimer/BurstLead,0,1);
     public int Sector { get; private set; }
     public bool IsCrown => IsWarden && Sector == Campaign.Last;
+    internal bool FinalPhase => IsCrown && CurrentHealth * 3 < MaxHealth;
     private int _volley;
     public bool Enraged => IsWarden && CurrentHealth * 2 <= MaxHealth;
     private const float ArenaRadius = 600;
@@ -40,7 +41,7 @@ public partial class CombatDroneEnemy : EnemyBase
     public float PressProgress => 1 - _pressTime / .95f;
     internal int StrikePattern { get; private set; }
     private float _pressTime;
-    private bool _introduced, _phaseTwo;
+    private bool _introduced, _phaseTwo, _phaseThree;
     public void ConfigureBoss(bool warden, int tier, int sector = 0)
     {
         IsGuardian = true;
@@ -67,15 +68,22 @@ public partial class CombatDroneEnemy : EnemyBase
         if (CurrentState == EnemyState.Stagger) SetState(EnemyState.Patrol);
         if (DistractionRemaining > 0) return;
         if (!Engaged || Player.IsDead) { _pressTime = 0; return; }
-        if (!_introduced || Enraged && !_phaseTwo)
+        bool alarm = !_introduced || Enraged && !_phaseTwo;
+        if (alarm)
         {
             _introduced = true;
             _phaseTwo = Enraged;
             _burstTimer = 1.6f;
             GetNode<GameState>("/root/GameState").Sounds.GuardianAlarm(this);
+        }
+        // Opening the Crown changes its silhouette and the next volley.
+        // Keep any burst or press already in progress on its original timer.
+        if (alarm || FinalPhase && !_phaseThree)
+        {
+            _phaseThree = FinalPhase;
             if (Player.GetParent() is World world)
                 world.HudLayer.Notify((IsWarden ? Campaign.Guardians[Sector] : "Sentinel") +
-                    (Enraged ? "   /   Phase 2" : "   /   Incoming"), 1.35f);
+                    (FinalPhase ? "   /   Phase 3" : Enraged ? "   /   Phase 2" : "   /   Incoming"), 1.35f);
         }
         if (_pressTime > 0)
         {
@@ -125,7 +133,7 @@ public partial class CombatDroneEnemy : EnemyBase
                 return;
             }
         }
-        if (IsWarden && (IsCrown && CurrentHealth * 3 < MaxHealth || Sector == 3 && _volley % 2 == 0))
+        if (IsWarden && (FinalPhase || Sector == 3 && _volley % 2 == 0))
         {
             float offset = (_volley % 2 == 0 ? .5f : 0) * Mathf.Tau / 12;
             for (int i = 0; i < 12; i++) FireBullet(i * Mathf.Tau / 12 + offset);

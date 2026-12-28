@@ -79,14 +79,24 @@ public partial class GameAudio
         }
         foreach (var voice in new[] { _score,_drums,_lead })
             if (!voice.Playing) voice.Play();
-        _phrase = 0;
+        _lift = _phrase = 0;
         _lead.VolumeDb = -60;
         _score.VolumeDb = ship ? -22 : -16;
         _drums.VolumeDb = ship ? -60 : -19;
         if (ship) Blend(_ship, -22, 1);
     }
 
-    internal void Landed(int tricks, bool perfect) => _phrase = Mathf.Max(_phrase,1+tricks+(perfect ? 2 : 0));
+    private float _lift;
+    internal void Chain(int tricks)
+    {
+        _lift = Mathf.Max(_lift,Mathf.Min(4,tricks));
+        _phrase = Mathf.Max(_phrase,1.2f);
+    }
+    internal void Landed(int tricks, bool perfect)
+    {
+        Chain(tricks+(perfect ? 1 : 0));
+        _phrase = Mathf.Max(_phrase,1+tricks+(perfect ? 2 : 0));
+    }
 
     internal void RideSound(PlayerController rider, bool boss, bool danger, float waveDistance, float dt)
     {
@@ -97,9 +107,10 @@ public partial class GameAudio
         float wave = 1 - Mathf.SmoothStep(0,1200,waveDistance);
         Blend(_wave, wave > 0 && !rider.IsDead ? -30+wave*20 : -70,k,.74f+wave*.53f);
         _phrase = rider.IsDead ? 0 : Mathf.Max(0,_phrase-dt);
+        if (_phrase<=0) _lift = 0;
         if (rider.IsGrinding && speed > .25f) _phrase = Mathf.Max(_phrase,1);
         _score.VolumeDb = Mathf.Lerp(_score.VolumeDb,-16-_duck,k);
-        _lead.VolumeDb = Mathf.Lerp(_lead.VolumeDb,(_phrase > 0 ? -18 : boss ? -26 : -60)-_duck,k);
+        _lead.VolumeDb = Mathf.Lerp(_lead.VolumeDb,(_phrase > 0 ? -21+_lift*2 : boss ? -26 : -60)-_duck,k);
         _drums.VolumeDb = Mathf.Lerp(_drums.VolumeDb,(boss ? -11 : danger ? -14 : -23+speed*4)-_duck,k);
         _lead.PitchScale = _score.PitchScale = _drums.PitchScale =
             Mathf.Lerp(_score.PitchScale,boss ? 1.125f : danger ? 1.06f : 1,k);

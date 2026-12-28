@@ -5,14 +5,15 @@ using System.Linq;
 public sealed partial class PlaceholderModels
 {
     private static bool RockBed(LevelTile tile) => tile.NaturalGround ||
-        tile.Zone is Biome.Jungle or Biome.Hills or Biome.Mountain or Biome.Desert or Biome.Caves or Biome.Underwater;
+        tile.Zone is Biome.Jungle or Biome.Hills or Biome.Mountain or Biome.Desert or Biome.Caves or Biome.Underwater
+            or Biome.Asteroid or Biome.Barrens || MissionRoute.Deposit(tile.Zone).HasValue;
 
     private void DressFoundations(Node3D view, LevelTile tile, Random rng)
     {
         var region = MissionRoute.Regions[(int)tile.Zone];
         var stone = new Color(region.Ground);
         var metal = stone.Lerp(Steel,.42f);
-        var light = new Color(region.Accent);
+        var light = DeckTrim(tile.Zone);
         var supports = new Scenery();
         var framing = new Scenery();
         using var relief = new DeckRelief(tile.Position);
@@ -76,7 +77,7 @@ public sealed partial class PlaceholderModels
         supports.Attach(view,Casting,"CatwalkColumns",castShadow:true);
         framing.Attach(view,Casting,"BayFrames",castShadow:true);
         var layer = rock ? RockFinish(tile.Zone) : GroundFinish(tile.Zone);
-        relief.Attach(view,rock ? "RockBed" : "FoundationRelief",Finish(layer));
+        relief.Attach(view,rock ? "RockBed" : "FoundationRelief",Finish(layer),bed:tile.Zone);
     }
 
     private void BuildRim(Node3D view,LevelTile tile,bool stairs,Biome previous)
@@ -95,6 +96,7 @@ public sealed partial class PlaceholderModels
         }
         foreach (var s in spans)
         {
+            if (tile is PassageTile { BigDrop:true } drop && s.StartX == drop.PoolX) continue;
             bool upper = split && s.StartY < tile.LeftGroundY;
             bool stepped = stairs && IsStairSlope(s);
             int count = stepped ? 16 : tile.Transition ? 16 : 1;
@@ -174,20 +176,58 @@ public sealed partial class PlaceholderModels
             if (bottom-top < 25) continue;
             float mid = (a+b)/2;
             float height = bottom-top;
-            bool fan = height >= 94 && width>=112 && i%2 == 0;
+            int bay = Mathf.PosMod(Mathf.FloorToInt((offset.X+left)/144)+i,6);
+            bool fan = height >= 94 && width>=112 && bay is 0 or 3;
             float equipmentY = top+41;
             Beam(At(a,l.Top+14,29),At(b,r.Top+14,29),9,dark);
             // Continuous lower service runs sit behind the projecting uprights.
             frame.Part(At(mid,bottom-5,26),new(width,10,12),dark);
             frame.Part(At(mid,bottom-9,32),new(width,3,5),steel);
-            for (float y=bottom-22;y>top+5;y-=64)
+            // Alternate coolant manifolds, repair doors and marked service
+            // cabinets. Keep every fitting inside its own column pair.
+            bool cabinet = height>158 && width>98 && bay is 1 or 3 or 5;
+            bool manifold = height>133 && width>100 && bay==2;
+            float spacing = bay is 0 or 4 ? 74 : 57;
+            for (float y=bottom-22;y>top+5;y-=spacing)
             {
                 if (fan && Mathf.Abs(y-equipmentY)<41) continue;
+                if (cabinet && y>top+73 && y<top+154 || manifold && y<top+133) continue;
                 relief.Pipe(a,b,y,30,6,body.Lightened(.09f));
                 relief.Pipe(a,a+15,y,30,8,dark);
                 relief.Pipe(b-15,b,y,30,8,dark);
                 relief.Pipe(a+15,a+19,y,30,7,trim.Lerp(body,.4f));
+                if (bay is 0 or 4)
+                    relief.Pipe(a+6,b-6,y+10,29,3,ArmorDetails.Brass.Lerp(body,.57f));
             }
+            if (cabinet)
+            {
+                float y = top+116;
+                var paint = bay==3 ? new Color("b24a2c") : body.Lightened(.14f);
+                frame.Part(At(mid,y,28),new(width-32,65,12),dark);
+                frame.Part(At(mid,y,35),new(width-38,60,6),paint,finish:FinishMap.Bulkhead);
+                frame.Part(At(mid-9,y,39),new(42,24,3),dark,finish:FinishMap.Carbon);
+                frame.Part(At(mid-21,y,41),new(12,19,2),ArmorDetails.Brass,striped:true);
+                // Stenciled bay number, with a break in the center of each stroke.
+                int number = 1+Mathf.PosMod(Mathf.RoundToInt((mid+offset.X)/width),9);
+                int mask = number switch { 1=>6, 2=>91, 3=>79, 4=>102, 5=>109, 6=>125, 7=>7, 8=>127, _=>111 };
+                for (int bar=0;bar<7;bar++)
+                {
+                    if ((mask & (1<<bar))==0) continue;
+                    bool horizontal = bar is 0 or 3 or 6;
+                    int dx = horizontal ? 0 : bar<3 ? 5 : -5;
+                    int dy = bar switch { 0=>-9, 1 or 5=>-4, 2 or 4=>4, 3=>9, _=>0 };
+                    frame.Part(At(mid-2+dx,y+dy,41),horizontal ? new(9,2,1) : new(2,7,1),
+                        new("dfc99c"),finish:FinishMap.Enamel);
+                }
+            }
+            if (manifold)
+                for (int n=-1;n<=1;n++)
+                {
+                    float x = mid+19*n;
+                    frame.Part(At(x,top+77,29),new(15,88,14),n==0 ? new("975232") : steel,finish:FinishMap.Copper);
+                    foreach (int dy in new[]{46,92,116})
+                        frame.Part(At(x,top+dy,30),new(18,6,19),dark,finish:FinishMap.Alloy);
+                }
             foreach (float x in new[]{a+5,b-5})
             {
                 float cap = section(x).Top+12;
@@ -212,7 +252,13 @@ public sealed partial class PlaceholderModels
                 relief.Extractor(mid,equipmentY,body,trim);
                 continue;
             }
-            if (height<69) continue;
+            if (height<69 || manifold) continue;
+            if (bay==4 && width>86)
+            {
+                frame.Part(At(mid,top+26,30),new(width*.51f,44,12),steel,finish:FinishMap.Bulkhead);
+                frame.Part(At(mid,top+48,36),new(width*.5f,7,3),ArmorDetails.Brass,striped:true);
+                continue;
+            }
             // A deep louvered air intake with an overhanging hood and a lit underside.
             float w = width*.42f;
             frame.Part(At(mid,top+19,26),new(w+8,42,9),dark,finish:FinishMap.Radiator);

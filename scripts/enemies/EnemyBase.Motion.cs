@@ -41,7 +41,7 @@ public abstract partial class EnemyBase
         float vx = Mathf.MoveToward(Velocity.X,desired,acceleration*dt);
         if (IsOnFloor() && Mathf.Abs(vx)>.5f &&
             !EnemySteering.HasFloorAhead(this,Vector2.Right*Mathf.Sign(vx),
-                _collisionHalfWidth+5+Mathf.Abs(vx)*.08f,52)) vx = 0;
+                _collisionHalfSize.X+5+Mathf.Abs(vx)*.08f,52)) vx = 0;
         _desiredHorizontalVelocity = Vector2.Right*vx;
         return vx;
     }

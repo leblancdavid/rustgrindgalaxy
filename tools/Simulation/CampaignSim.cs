@@ -1,4 +1,4 @@
-enum Strategy { Balanced, ReactorFirst, ArmorFirst, NoDrops, SpendFirst, RefineAll, CompareTricks, CompareGear }
+enum Strategy { Balanced, ReactorFirst, ArmorFirst, NoDrops, SpendFirst, AllMinerals, CompareTricks, CompareGear }
 
 record SectorResult(int Sector, double Hours, int EntryPower, int BossPower, int Failures, int Finds, int Revisits,
     bool RangedAirTrick);
@@ -29,7 +29,7 @@ static class CampaignSim
         var result = new Run(seed, strategy);
         var d = new GameData { CampaignVersion = 1 };
         var kit = PowerBench.Kit();
-        int plasma = 0, dry = 0, gearGap = 0;
+        int minerals = 0, dry = 0, gearGap = 0;
         var player = new Random(seed);
         double skill = .68 + .24 * player.NextDouble();
         double speed = 245 + 50 * player.NextDouble();
@@ -132,8 +132,7 @@ static class CampaignSim
                         var item = (first ? Campaign.FirstGrab(loot) : Campaign.Host(mission,type.Value,loot,ultimatesUnlocked:d.Sector >= 2)).Build();
                         var (key,rating) = compare ? Campaign.BestSwap(d,kit,item) :
                             (1,Campaign.Rating(d,kit.WithModule(item)));
-                        // Follow the opening hint even though Chain Lightning
-                        // adds a rotation option without increasing Power.
+                        // Equip the opening Nose grab, then keep only Power gains.
                         if (first || rating > power) (kit, power) = (kit.WithModule(item,key), rating);
                     }
                 }
@@ -141,9 +140,9 @@ static class CampaignSim
                 else result.LongestGearGap = Math.Max(result.LongestGearGap, ++gearGap);
                 d.Scrap += MissionRoute.Reward(goal, tier);
                 d.WorkshopUnlocked = true;
-                // Stress a player who converts a larger haul entirely into systems.
-                plasma += strategy == Strategy.RefineAll ? rng.Next(15,26) : rng.Next(3,8);
-                Spend(d, strategy, ref plasma, revisit);
+                // Stress a player who spends a larger haul entirely on systems.
+                minerals += strategy == Strategy.AllMinerals ? rng.Next(15,26) : rng.Next(3,8);
+                Spend(d, strategy, ref minerals, revisit);
                 int afterGear = power;
                 power = Campaign.Rating(d, kit);
                 if (power > afterGear) result.PurchaseGains++;
@@ -173,15 +172,17 @@ static class CampaignSim
         return result;
     }
 
-    static void Spend(GameData d, Strategy strategy, ref int plasma, bool revisit)
+    static void Spend(GameData d, Strategy strategy, ref int minerals, bool revisit)
     {
-        // SpendFirst buys hull and ollie without saving for a probe. Earmark a
-        // recovery ride's payout for the probe that sent us back to the chart.
+        // Budget the engine over the sector's clears. SpendFirst still risks
+        // running out of probe scrap; a recovery ride goes straight to the probe.
         int reserve = strategy == Strategy.SpendFirst ? 0 : Campaign.ProbeCost(d,ProbeTier.Basic);
+        if (d.Sector < Campaign.Last)
+            reserve += Campaign.EngineCost(d) * (d.Objective + 1) / Campaign.Objectives;
         while (!revisit && d.HullLevel < GameState.MaxLevel && d.Scrap >= Campaign.UpgradeCost(d.HullLevel)+reserve)
             d.Scrap -= Campaign.UpgradeCost(d.HullLevel++);
         while (!revisit && strategy == Strategy.SpendFirst && d.OllieLevel < GameState.MaxLevel &&
-            d.Scrap >= Campaign.UpgradeCost(d.OllieLevel))
+            d.Scrap >= Campaign.UpgradeCost(d.OllieLevel)+reserve)
             d.Scrap -= Campaign.UpgradeCost(d.OllieLevel++);
         while (true)
         {
@@ -196,8 +197,8 @@ static class CampaignSim
             bool core = level == limit;
             if (core && d.Core >= d.Sector + 1) break;
             int cost = Campaign.SystemCost(core ? d.Core : level);
-            if (plasma < cost) break;
-            plasma -= cost;
+            if (minerals < cost) break;
+            minerals -= cost;
             if (core) d.Core++;
             else if (reactor) d.Reactor++;
             else d.Armor++;

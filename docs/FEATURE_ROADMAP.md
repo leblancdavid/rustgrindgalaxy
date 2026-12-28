@@ -6,12 +6,14 @@ The [3D campaign](../README.md) is the sole development target. Use this checkli
 | --- | --- |
 | Title, pause, three slots, shared settings and scalable menus | Verify save replacement, restart, rebinding and readability at smaller window sizes. |
 | Rideable ship, five stations, industry, upgrades, guardians and prestige | Compare new campaigns with migrated saves. Check spending and unlock timing against [simulation results](SIMULATION.md). |
-| [Mission discovery](GAMEPLAY_REVIEW.md#mission-discovery), paid probes, persistent landing areas, free revisit shortcuts and 15 objectives | Watch new players discover a second mission, recover from spending their last scrap, retry a landing and follow the signal after 20 clears. |
-| Ten biomes, trails, descents, crossings, moving passages, events and collapsing lines | Ride both cache routes by hand. Check missed marks and locked-gate returns across one-way passages and under time pressure. |
+| [Mission discovery](GAMEPLAY_REVIEW.md#mission-discovery), orbital landing maps, six factions, paid probes, free revisit shortcuts and 15 objectives | Ask players to find a cleared landing and predict the patrol drops on a contested planet. Watch them recover from spending their last scrap and follow the signal after 20 clears. |
+| [22 biomes, mineral worlds, rival warships and booster flight](GAMEPLAY_REVIEW.md#mineral-worlds-and-rival-ships), descents, crossings, events and collapsing lines | Ride both cache routes by hand. Check braking and re-entry on a controller, visibility in Umbra depths and locked-gate returns across one-way passages under time pressure. |
 | Articulated rider, energy board, layered scenery, weather and seeded lighting | Check silhouettes, warnings and rail wear at speed in each [environment](ENVIRONMENT_INVENTORY.md). |
 | [Five listening presets, ship machinery, board feedback, weapon and armor sounds, spatial patrols, biome acoustics and radio voices](SFX_PLAN.md) | With the score on, can a new player follow a patrol behind terrain, distinguish an armor crack from a hull hit, recognize the sisters and jump on the Keeper’s last tick? Check long rides on headphones, a television and small speakers. |
 | Three air tricks, grind, Ultimate, socketed equipment, workshop, enemy variants and cargo recovery | Check full power after landing or switching tricks, concurrent Ultimate effects and cargo settlement with the [playtest guide](GAMEPLAY_REVIEW.md). |
 | [Visor, Hull and Board](RIDER_GEAR.md), mineral colors and shared passive rolls | Check whether the first three pieces help a starter kit. Compare time between useful swaps with the projected drop rates. |
+| [Style grades, mastery, paint, trails, daily sprints and solo ghosts](GAMEPLAY_REVIEW.md#style-and-arcade) | Try earning the first color pair without instructions. Race the saved best with a different loadout and compare boost, rail, landing and damage feedback on a physical controller. |
+| [Photo mode](art/Arcade.jpg) and rotating item previews | Try framing a grab with a controller at 540p. Check the saved composition on a steep slope and near a moving lift. |
 | [Combo synergies and the mineral wheel](COMBO_SYNERGIES.md) | Track clears between drops, time to Focus 10, shortages by mineral and the cost of later Chromatic levels. |
 | [Windows x64 export and packaged campaign check](GAMEPLAY_REVIEW.md#windows-release-check) | Verify distribution on a clean machine, including low-end GPU performance, startup, save paths and controller prompts. |
 
@@ -23,7 +25,7 @@ The automated [first flight](GAMEPLAY_REVIEW.md#first-hour-playtest) rides the o
 
 Paired [guardian input tests](SIMULATION.md#guardian-inputs) compare tapping and holding earned grabs, and starting the same flip closer to the target. [Practice](art/PracticeTricks.jpg) shows skipped sockets, casts, interruptions and Shatter outcomes. Check whether players can use the feedback to land a burst, detonate chill and release a grab safely.
 
-An unaided campaign still needs testing. Check whether players notice **Power gain**, **Hold attacks**, the range filters and the warning when replacing their last ranged flip or grab. Test controller navigation on hardware and sustained audio comfort. [Simulation results](SIMULATION.md#current-forecast) show that mineral spending and equipment choice can both put a build far above guardian Power. Compare manual guardian fights with the scripted inputs before changing health or route length.
+An unaided campaign still needs testing. Check whether players can find recent gear, loose parts and stored tools after extraction. Watch for missed **During** attacks and the warning when replacing the last ranged flip or grab. Test controller navigation on hardware and sustained audio comfort. [Simulation results](SIMULATION.md#current-forecast) show that mineral spending and equipment choice can both put a build far above guardian Power. Compare manual guardian fights with the scripted inputs before changing health or route length.
 
 ## Archived integration review
 

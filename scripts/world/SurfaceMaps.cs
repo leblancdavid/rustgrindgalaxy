@@ -28,7 +28,7 @@ internal static class SurfaceMaps
     internal static readonly ShaderMaterial Scenery = Bind(GD.Load<ShaderMaterial>("res://scripts/world/Scenery.tres"));
 
     // Split once before generating mipmaps. Each material wraps and filters independently.
-    private static Texture2DArray Layers(string name,int count)
+    internal static Texture2DArray Layers(string name,int count)
     {
         using var sheet = GD.Load<Texture2D>($"res://assets/materials/{name}.png").GetImage();
         if (sheet.IsCompressed()) sheet.Decompress();

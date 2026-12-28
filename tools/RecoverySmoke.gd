@@ -33,9 +33,23 @@ func run():
 		assert(loose.global_position.distance_to(origin) > 10)
 		assert(abs(body.rotation) > .2)
 		if angle == -45:
+			# A swap while the old board is dissolving only refits the new one.
+			var kit = load("res://tools/TrickFixtures.cs").new()
+			var original = deck.mesh
+			var debris = deck.get_parent().get_children().filter(func(m):
+				return m is MeshInstance3D and m != deck and m.mesh == original)
+			assert(debris.size() == 1)
+			kit.DressRider(player,5,5)
+			kit.free()
+			await frames(2)
+			assert(deck.mesh != original and debris[0].mesh == original)
+			if DisplayServer.get_name() != "headless":
+				assert(debris[0].material_override.get_shader_parameter("mineral").is_equal_approx(Color.WHITE))
+				assert(deck.material_override.get_shader_parameter("mineral").is_equal_approx(Color("cf9bff")))
 			player.ReviveAt(start)
 			await frames(4)
-			assert(not is_instance_valid(loose) and deck.visible and is_zero_approx(body.rotation))
+			assert(not is_instance_valid(loose) and not is_instance_valid(debris[0]))
+			assert(deck.visible and is_zero_approx(body.rotation))
 			break
 		await capture("fall" + str(angle))
 		var bounced = false

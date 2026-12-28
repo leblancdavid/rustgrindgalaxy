@@ -184,7 +184,7 @@ public partial class CharacterSheet : Control
         var top = Row(page,23,true);
         Cell(top,"Key",Muted,60);
         Cell(top,"   Equipped",Paper,0,true);
-        Cell(top,"Quality",Amber,60);
+        Cell(top,"Level",Amber,60).HorizontalAlignment = HorizontalAlignment.Center;
         Cell(top,"Sockets",Muted,67).HorizontalAlignment = HorizontalAlignment.Center;
         Cell(top,"Output",Muted,67);
         Cell(top,"Duration   ",Muted,108);
@@ -196,14 +196,16 @@ public partial class CharacterSheet : Control
             keys[i] = Cell(row,"",Amber,60);
             var symbol = new Control { CustomMinimumSize = new(22,0) };
             row.AddChild(symbol);
-            if (m != null) symbol.Draw += () => Glyph(symbol,symbol.Size/2,m,.75f);
+            if (m != null) symbol.Draw += () => Glyph(symbol,symbol.Size/2,m,21);
             Cell(row,m == null ? (i == UltimateSlot ? "Ultimate offline" : "Empty") : EquipmentArt.Name(m),m == null ? Muted : Accent(m));
-            var grade = new Control { CustomMinimumSize = new(60,0) };
-            row.AddChild(grade);
-            if (m != null)
+            if (m == null || m.IsPracticeSample)
+                Cell(row,m == null ? "" : LevelLabel(m),Amber,60).HorizontalAlignment = HorizontalAlignment.Center;
+            else
             {
-                grade.TooltipText = Grade(m.Rarity);
-                grade.Draw += () => QualityBolt(grade,m.Rarity,new(39,12));
+                var grade = new Control { CustomMinimumSize = new(60,0) };
+                row.AddChild(grade);
+                grade.AccessibilityName = grade.TooltipText = LevelLabel(m);
+                grade.Draw += () => new LevelBadge(m).Draw(grade,new(30,12));
             }
             var sockets = Cell(row,trick == null ? "—" : $"{trick.Slots.Count}/3",trick == null ? Muted : Paper,67);
             sockets.HorizontalAlignment = HorizontalAlignment.Center;
@@ -219,14 +221,14 @@ public partial class CharacterSheet : Control
                 (m.ModuleType == ModuleType.Grab ? " + hold" : "");
             Cell(row,duration+"   ",Paper,108);
         }
-        Note(page,"100 output = 1× strength before ranks. Grind time is the minimum.");
+        Note(page,"100 output = 1× strength before chip upgrades. Grind time is the minimum.");
         var worn = Row(page,43,true);
         foreach (var type in RiderGear.Slots)
         {
             var piece = gear.GetModule(type);
             var tile = new Control { CustomMinimumSize = new(36,0) };
             worn.AddChild(tile);
-            tile.Draw += () => Symbol(tile,SlotIcon(type),tile.Size/2,31,piece == null ? Muted : Accent(piece));
+            tile.Draw += () => GearGlyph(tile,tile.Size/2,type,31,piece == null ? null : Accent(piece));
             var label = Cell(worn,piece == null ? $"{type}\nEmpty" : $"{EquipmentArt.Name(piece)}\n{piece.Rarity} · Lv {piece.Level}",
                 piece == null ? Muted : Accent(piece));
             label.MouseFilter = MouseFilterEnum.Stop;
@@ -278,14 +280,22 @@ public partial class CharacterSheet : Control
                 page.AddChild(Heading("NOT EQUIPPED",14));
             }
             var row = Row(page,25);
-            Cell(row,"  "+stat.Stat,total == 0 ? Muted : Paper);
+            var name = Cell(row,"  "+stat.Stat,total == 0 ? Muted : Paper);
+            if (total != 0 && cap > 0)
+                name.Draw += () =>
+                {
+                    if (name.Size.X < name.GetMinimumSize().X+104) return;
+                    float fraction = Math.Abs(total)/cap;
+                    Meter(name,new(name.Size.X-98,10,96,6),10,10*fraction,fraction >= 1 ? Amber : Mint);
+                };
             Cell(row,Bonus(total,unit),total == 0 ? Muted : Mint,80,true);
             Cell(row,$"{(stat.Maximum < 0 ? -cap : cap)*100:0}{unit}   ",Muted,84);
             foreach (var source in s.Sources(stat.Id))
             {
                 var detail = Row(page,22);
                 var mineral = source.Mineral;
-                var text = EquipmentArt.Name(source.Host) + (source.Item == null ? $"   /   Lv {source.Host.Level}" :
+                var text = EquipmentArt.Name(source.Host) + (source.Host.OllieBonus != null ? "   /   Jump" :
+                    source.Item == null ? $"   /   Lv {source.Host.Level}" :
                     $"   /   {Trigger(source.Slot.Value)}   ·   {source.Item.Active.Name}");
                 Prefix(Cell(detail,text,Mineral(mineral)),mineral.ToString(),19);
                 Cell(detail,$"{source.Percent:+0.##;-0.##}{unit}",Mint,80);

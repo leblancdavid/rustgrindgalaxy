@@ -1,0 +1,116 @@
+using Godot;
+
+public partial class World
+{
+    private float _grindPulse, _edgeCheck;
+    private float _stop, _slow;
+    private double _speed = 1;
+    private bool _slowing, _hitPending;
+    private void WireStyle()
+    {
+        var settings = _gameState.Settings;
+        var style = _mission.Style;
+        Player.TravelReset += style.ResetTravel;
+        Player.Boosted += () => settings.BoardPulse(.68f,.16f,.18f);
+        Player.TouchedDown += weight =>
+        {
+            settings.BoardPulse(.09f,.11f+.4f*weight,.055f+.045f*weight);
+            if (weight>.58f) _view?.Kick(weight*2.5f);
+        };
+        Player.MissedLanding += text => { if (settings.Hints) HudLayer.Notify(text,1.55f); };
+        Player.AirCompleted += id =>
+        {
+            var text = style.Complete(id);
+            HudLayer.Style(text,style.Chain>1 ? GameUi.Amber : GameUi.Cyan);
+            Sounds.Chain(style.Chain);
+        };
+        Player.ComboCleared += style.Clear;
+        Player.RailStarted += () =>
+        {
+            style.StartRail();
+            _grindPulse = 0;
+        };
+        Player.RailTravelled += distance =>
+        {
+            if (!style.Grind(distance)) return;
+            HudLayer.Style($"LONG GRIND   /   {RideStyle.LongGrind} px",GameUi.Amber);
+            Sounds.Landed(2,true);
+            Sounds.Play(GameAudio.Cue.Combo,pitch:1.2f);
+        };
+        Player.RailCompleted += id =>
+        {
+            int distance = style.FinishRail(id);
+            if (distance>0) HudLayer.Style($"{(id<0 ? "Grind" : StyleRecords.Name(id))}   /   {distance} px",
+                distance>=RideStyle.LongGrind ? GameUi.Amber : GameUi.Cyan);
+        };
+        Player.DamageDealt += (enemy,_,amount,left,max,_,critical,periodic,_) =>
+        {
+            if (periodic || _mission.Practice || Player.IsDead || _missionComplete || TimedOut) return;
+            if (critical || amount>=25) _view?.Kick(1.6f);
+            if (left<=0 && (critical || amount>=25 && amount*2>=max) && enemy!=ActiveLevel.Boss)
+                FinishBlow(false);
+        };
+    }
+
+    private void RideFeedback(float dt)
+    {
+        if (_inventoryOpen || _missionComplete || TimedOut || !Player.CanProcess()) return;
+        _mission.Style.Tick(Player,dt);
+        if (Player.IsDead) return;
+        var settings = _gameState.Settings;
+        if (Player.IsGrinding && (_grindPulse-=dt)<=0)
+        {
+            _grindPulse = .14f;
+            settings.BoardPulse(.18f,.025f,.055f);
+        }
+        if (!settings.Hints) { HudLayer.Edge(""); return; }
+        if ((_edgeCheck-=dt)>0) return;
+        _edgeCheck = .075f;
+        string edge = "";
+        if (Player.IsGrinding)
+        {
+            if (Player.NearRailEnd()) edge = "RAIL END";
+        }
+        else if (Player.IsOnFloor() && Mathf.Abs(Player.Velocity.X)>45 &&
+            ActiveLevel.TileGenerator.ActiveTiles[SegmentIndex] is { } tile &&
+            (tile.CrossingHint.Length>0 || tile is PassageTile { NaturalGround:false }))
+        {
+            // Probe actual support at gaps and moving passages. The steepest
+            // runout changes 131 px over 100 px; the smallest drop is 200 px.
+            var p = Player.GlobalPosition + Vector2.Right*Mathf.Clamp(Player.Velocity.X*.32f,-100,100);
+            using var ray = PhysicsRayQueryParameters2D.Create(p+Vector2.Up*144,p+Vector2.Down*144,1,[Player.GetRid()]);
+            if (GetWorld2D().DirectSpaceState.IntersectRay(ray).Count==0) edge = "DROP AHEAD";
+        }
+        HudLayer.Edge(edge);
+    }
+
+    // Count unscaled seconds. An interruption or scene change always returns
+    // ownership of the engine clock before a menu or another scene starts.
+    private void FinishBlow(bool guardian)
+    {
+        if (_gameState.Settings.ReducedMotion || _missionComplete || _inventoryOpen || TimedOut ||
+            _slowing && !guardian) return;
+        if (!_slowing) _speed = Engine.TimeScale;
+        _slowing = true;
+        _stop = guardian ? .055f : .033f;
+        _slow = guardian ? .32f : 0;
+        _view?.Kick(guardian ? 3 : 1.9f);
+        _hitPending = true;
+    }
+    private void FinishImpact(float dt)
+    {
+        if (!_slowing) return;
+        // This frame's delta still uses the previous time scale.
+        if (_hitPending) { _hitPending = false; Engine.TimeScale = _speed*.08; return; }
+        float real = dt/(float)Mathf.Max(Engine.TimeScale,.001);
+        if (_gameState.Settings.ReducedMotion || Player.IsDead) { RestoreSpeed(); return; }
+        if ((_stop-=real)>0) return;
+        if ((_slow-=real)<=0) { RestoreSpeed(); return; }
+        Engine.TimeScale = _speed*Mathf.Lerp(.32f,1,1-Mathf.SmoothStep(0,.32f,_slow));
+    }
+    private void RestoreSpeed()
+    {
+        if (_slowing) Engine.TimeScale = _speed;
+        _slowing = false;
+    }
+}

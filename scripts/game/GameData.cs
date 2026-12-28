@@ -5,8 +5,10 @@ using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-public sealed class GameData
+public sealed class GameData : IJsonOnDeserialized
 {
+    public StyleRecords Style { get; set; } = new();
+    public TrialRecord Daily { get; set; }
     public sealed class Outfit
     {
         public Dictionary<ModuleType,string> Equipment { get; set; } = new();
@@ -30,12 +32,27 @@ public sealed class GameData
     public List<GearItem> Inventory { get; set; } = new();
     public List<GearItem> StarterTricks { get; set; } = TrickModule.Starters();
     public List<SubmoduleItem> Loose { get; set; } = new();
-    [JsonConverter(typeof(PlasmaConverter))]
-    public Dictionary<MineralType, BigInteger> Plasma { get; set; } = new();
-    [JsonIgnore] public BigInteger TotalPlasma => Plasma.Values.Aggregate(BigInteger.Zero, (sum, value) => sum + value);
+    [JsonConverter(typeof(MineralConverter))]
+    public Dictionary<MineralType, BigInteger> RecoveredMinerals { get; set; } = new();
+    [JsonIgnore] public BigInteger TotalMinerals => RecoveredMinerals.Values.Aggregate(BigInteger.Zero, (sum, value) => sum + value);
+
+    // Old saves may list these balances in either order. Merge once, after both
+    // have loaded, and omit the retired currency from saves and rollback snapshots.
+    [JsonPropertyName("Plasma"), JsonConverter(typeof(MineralConverter))]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<MineralType, BigInteger>? LegacyPlasma { get; set; }
+
+    void IJsonOnDeserialized.OnDeserialized()
+    {
+        if (RecoveredMinerals == null) throw new JsonException("Missing mineral stock.");
+        if (LegacyPlasma == null) return;
+        foreach (var (mineral, amount) in LegacyPlasma)
+            RecoveredMinerals[mineral] = RecoveredMinerals.GetValueOrDefault(mineral) + amount;
+        LegacyPlasma = null;
+    }
 
     // Keep the existing integer JSON format for old slots, replays and transaction snapshots.
-    private sealed class PlasmaConverter : JsonConverter<Dictionary<MineralType, BigInteger>>
+    private sealed class MineralConverter : JsonConverter<Dictionary<MineralType, BigInteger>>
     {
         public override Dictionary<MineralType, BigInteger> Read(ref Utf8JsonReader reader, System.Type type, JsonSerializerOptions options)
         {
@@ -44,7 +61,7 @@ public sealed class GameData
             foreach (var (mineral, value) in values)
             {
                 if (!System.Enum.IsDefined(mineral) || !BigInteger.TryParse(value.GetRawText(),
-                    NumberStyles.None, CultureInfo.InvariantCulture, out var amount)) throw new JsonException("Invalid plasma stock.");
+                    NumberStyles.None, CultureInfo.InvariantCulture, out var amount)) throw new JsonException("Invalid mineral stock.");
                 result.Add(mineral, amount);
             }
             return result;
@@ -69,8 +86,6 @@ public sealed class GameData
     public Dictionary<int, string> FlipKeys { get; set; } = new();
     public Dictionary<int, string> TrickKeys { get; set; } = new();
     public List<DiscoveryRecord> Discoveries { get; set; } = new();
-
-    public Dictionary<string, int> RecoveredMinerals { get; set; } = new();
 
     public int CompletedMissionCount { get; set; }
     public double RideSeconds { get; set; }

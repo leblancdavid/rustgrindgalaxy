@@ -79,8 +79,8 @@ public partial class LootPickup : Area2D
 		{
 			case State.Launch:
 				_velocity.Y += FallGravity * dt;
-				if (_timer >= LaunchDuration || _player.SalvagePower > 0 &&
-                    _player.GlobalPosition.DistanceTo(GlobalPosition) <= _player.AttractionRadius)
+				if (_timer >= LaunchDuration || (PickupType == LootPickupType.Mineral || _player.SalvagePower > 0) &&
+                    _player.RiderCenter.DistanceTo(GlobalPosition) <= _player.AttractionRadius)
 				{
 					_state = State.Magnetize;
 					Monitoring = true;

@@ -21,6 +21,54 @@ public sealed partial class PlaceholderModels
         (-.486f,.354f,0),(-.45f,.436f,0),(-.405f,.482f,0),(-.35f,.5f,0),
         (.35f,.5f,0),(.405f,.482f,0),(.45f,.436f,0),(.486f,.354f,0),(.5f,.24f,0),(.5f,0,0));
     private static ArrayMesh Cap => _cap ??= MushroomCap();
+    private static ArrayMesh _column, _cone;
+
+    // Broad lava slopes and steep-sided ice or basalt share a continuous
+    // crown. The unwrap goes around the rim and down to the base so a vein
+    // can cross several faces without changing direction at their edges.
+    private static ArrayMesh Escarpment(bool cone)
+    {
+        using var mesh = new SurfaceTool();
+        mesh.Begin(Mesh.PrimitiveType.Triangles);
+        mesh.SetUV2(new(1,0));
+        int sides = cone ? 48 : 8;
+        (float Y,float R)[] profile = cone
+            ? [(-.5f,.52f),(-.21f,.361f),(.04f,.231f),(.235f,.147f),(.39f,.09f),(.48f,.065f),(.5f,.055f)]
+            : [(-.5f,.58f),(-.2f,.52f),(.13f,.51f),(.346f,.468f),(.413f,.49f),(.469f,.466f),(.5f,.367f)];
+        void Vertex(int j,int k)
+        {
+            var (y,r) = profile[k];
+            float a = j%sides*Mathf.Tau/sides;
+            float flute = Mathf.Sin(a*3+1.7f*y)+.58f*Mathf.Cos(11*a-2*y);
+            float chip = Mathf.Cos(5*a+k*.67f);
+            r *= 1+(cone ? .111f : .056f)*flute+.041f*chip;
+            float v = .5f-y;
+            float light = .77f+.08f*flute+.05f*chip+.2f*(1-v)+(k==6 ? .15f : 0);
+            mesh.SetColor(new(light,light,light));
+            mesh.SetUV(new((float)j/sides,v));
+            float slope = cone ? .046f*Mathf.Sin(v*Mathf.Pi) : .024f;
+            mesh.AddVertex(new(r*Mathf.Cos(a),y+slope*chip+.009f*flute,r*Mathf.Sin(a)));
+        }
+        for (int j=0;j<sides;j++)
+        {
+            for (int k=0;k<profile.Length-1;k++)
+            {
+                mesh.SetSmoothGroup(cone ? 0 : (uint)j);
+                Vertex(j,k); Vertex(j+1,k); Vertex(j+1,k+1);
+                Vertex(j,k); Vertex(j+1,k+1); Vertex(j,k+1);
+            }
+            mesh.SetSmoothGroup(uint.MaxValue);
+            Vertex(j,6); Vertex(j+1,6);
+            mesh.SetUV(new((j+.5f)/sides,0));
+            mesh.AddVertex(Vector3.Up*.5f);
+            Vertex(j+1,0); Vertex(j,0);
+            mesh.SetUV(new((j+.5f)/sides,1));
+            mesh.AddVertex(Vector3.Down*.5f);
+        }
+        mesh.GenerateNormals();
+        mesh.Index();
+        return mesh.Commit();
+    }
 
     // Four quarter circles joined by flat lands. Analytic normals keep both
     // faces flat and turn the highlights smoothly over the rolled perimeter.

@@ -59,7 +59,7 @@ public static partial class SubmoduleCatalog
         Add(Verdant, Movement, "rebound", "Rebound", Continuous,
             "Hold jump at the next clean landing to bounce.", "Build bounce strength while traveling. Release jump before landing to decline.");
         Add(Verdant, Utility, "salvage_magnet", "Salvage Magnet", Continuous,
-            "Pull loose scrap and crystals within 150 px toward the rider.", "Attract loose pickups within 100 px.");
+            "Extend the tractor beam by 75 px and pull loose scrap.", "Extend the tractor beam by 25 px and pull loose scrap.");
         Add(Verdant, Utility, "prospector", "Prospector", Continuous,
             "Highlight the nearest mineral patch and its type for 5 s.", "Highlight visible patches and point to the nearest uncollected one.");
         Add(Verdant, Utility, "reclaimer", "Reclaimer", PerTarget,

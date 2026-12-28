@@ -11,6 +11,7 @@ internal partial class PickupModel : Node3D
     private Vector3 _offset;
     private float _age, _pullTime;
     private float _reveal;
+    internal ModuleRarity Quality;
     private ShaderMaterial _transport;
 
     internal void Follow(Vector3 last, float time, float dt, bool steady, bool pulling, CombatFeedback feedback)
@@ -49,7 +50,10 @@ internal partial class PickupModel : Node3D
             _reveal -= dt;
             float t = settings.ReducedMotion ? 1 : 1 - Mathf.SmoothStep(.42f,.85f,_reveal);
             Position = pack + _offset.Lerp(new(0,54,10),t);
-            Rotation = new(0,settings.ReducedMotion ? 0 : .44f*Mathf.Sin(7*_reveal),.12f);
+            float flourish = Quality>=ModuleRarity.Legendary ? Mathf.Tau*Mathf.SmoothStep(0,1,t) : 0;
+            Rotation = new(0,settings.ReducedMotion ? 0 : .44f*Mathf.Sin(7*_reveal)+flourish,.12f);
+            if (!settings.ReducedMotion)
+                Scale = Vector3.One*(1+.055f*(int)Quality*Mathf.Sin(t*Mathf.Pi));
             if (_reveal > 0) return true;
             Capture(pack);
         }
@@ -58,11 +62,10 @@ internal partial class PickupModel : Node3D
         float scan = Mathf.Max(0, (_age-_pullTime)/.22f);
         if (scan >= 1 || Position.DistanceSquaredTo(pack) > 150*150) return false;
 
-        // Follow the posed backpack through jumps, turns and flips. Lift the
-        // item just in front of the suit along the orthographic view axis.
+        // Follow the posed backpack through jumps, turns and flips.
         float pull = Mathf.SmoothStep(0,_pullTime+.085f,_age);
         var p = pack + _offset*(1-pull) + Vector3.Up*(8*Mathf.Sin(Mathf.Pi*pull));
-        Position = p + MissionView3D.RideBasis.Z*((15-p.Z)*Mathf.SmoothStep(0,.08f,_age));
+        Position = p.Lerp(MissionView3D.AtDepth(GetViewport().GetCamera3D(),p,15),Mathf.SmoothStep(0,.08f,_age));
         Glow.Transparency = Mathf.SmoothStep(0,.55f,scan);
         if (scan > 0)
         {
@@ -88,10 +91,45 @@ internal partial class PickupModel : Node3D
 
 public sealed partial class PlaceholderModels
 {
+    // A portable socket carrier. The three inlays use the actual trigger
+    // order; even empty practice copies have an identifiable module shape.
+    internal PickupModel ModuleCase(ModuleInstance module,SubmoduleItem loose)
+    {
+        var color = loose!=null ? EquipmentArt.Mineral(loose.Mineral) : EquipmentArt.Accent(module);
+        var root = new PickupModel { Name = "ModuleCase", Tint = color, Quality = loose?.Quality ?? module.Rarity };
+        root.Glow = SalvageGlow(root,color,52,44);
+        Cowl(root,default,new(30,25,9),ArmorDetails.Carbon,profile:Casting);
+        for (int side=-1;side<=1;side+=2)
+        {
+            Cowl(root,new(0,0,side*4.4f),new(26,21,4),ArmorDetails.Alloy,profile:Bracer);
+            Cowl(root,new(0,0,side*6),new(24,17,3),ArmorDetails.Iron,profile:LensShell);
+            if (loose!=null)
+                Hull(root,new(0,0,side*8),new(12,12,5),color,Mathf.Pi/4).MaterialOverride = CrystalTip(color);
+            else
+            {
+                int i = -1;
+                foreach (var trigger in System.Enum.GetValues<TrickTrigger>())
+                {
+                    SubmoduleItem socket = null;
+                    module.Trick?.Slots.TryGetValue(trigger,out socket);
+                    float x = i++*7.3f;
+                    Cowl(root,new(x,0,side*7.5f),new(6,11,2),ArmorDetails.Carbon);
+                    if (socket==null) continue;
+                    var tint = EquipmentArt.Mineral(socket.Mineral);
+                    Cowl(root,new(x,0,side*8.5f),new(4,9,2),tint).MaterialOverride = CrystalTip(tint);
+                }
+            }
+            Cowl(root,new(side*15,0,0),new(5,19,12),color,profile:Casting);
+            for (int n=0;n<=(int)root.Quality;n++)
+                Box(root,new(-9+n*3.5f,side*12.5f,0),new(2,2,7),color);
+        }
+        return root;
+    }
+
     internal PickupModel GearDrop(GearItem item)
     {
         var tint = EquipmentArt.Mineral(item.Gear.Mineral);
-        var root = new PickupModel { Name = item.Type+"Drop", Tint = tint };
+        var root = new PickupModel { Name = item.Type+"Drop", Tint = tint, Quality = item.Rarity };
         root.Glow = SalvageGlow(root,tint,65,55);
         var trim = ArmorDetails.Alloy;
         var dark = ArmorDetails.Carbon;
@@ -124,7 +162,7 @@ public sealed partial class PlaceholderModels
                 field.SetShaderParameter("mineral",tint);
                 field.SetShaderParameter("opacity",1f);
                 field.SetShaderParameter("power",.55f);
-                root.AddChild(new MeshInstance3D { Mesh = RiderModel.BoardMesh(), MaterialOverride = field,
+                root.AddChild(new MeshInstance3D { Mesh = RiderModel.DropBoard(item,field), MaterialOverride = field,
                     Rotation = new(.45f,0,.27f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
                 break;
         }

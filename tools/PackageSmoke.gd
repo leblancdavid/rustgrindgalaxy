@@ -33,19 +33,16 @@ func equip_grab(menu):
 	menu.get_node("Navigation/Gear").pressed.emit()
 	await tree.physics_frame
 	var kit = tree.current_scene.get_node("Loadout")
-	var filter = kit.find_child("ItemFilter",true,false)
 	var grid = kit.find_child("SpareItems",true,false)
-	filter.select(10)
-	filter.item_selected.emit(10)
-	if filter.text != "Ranged" or grid.get_child_count() == 0: return false
-	# A second drop can also be ranged and appear first under Newest.
+	if grid.get_child_count() == 0: return false
+	# A second drop can appear first under Newest.
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	var matches = grid.get_children().filter(func(b): return b.get_meta("id","") == saved.Inventory[0].Id)
-	if matches.size() != 1 or matches[0].accessibility_name != "Nose grab": return false
+	if matches.size() != 1 or matches[0].accessibility_name != "Nose grab" or not matches[0].has_meta("recent"): return false
 	matches[0].grab_focus()
 	var details = kit.find_child("ItemDetails",true,false)
 	if not details.is_visible_in_tree() or not details.get_parsed_text().contains("Ranged · 345 px"): return false
-	if not details.get_parsed_text().contains("Tap · Reach 0.10s · Release 0.12s"): return false
+	if not details.get_parsed_text().contains("Tap · Reach 0.09s · Release 0.11s"): return false
 	kit.find_child("Equip",true,false).pressed.emit()
 	await tree.physics_frame
 	saved = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
@@ -58,18 +55,18 @@ func equip_grab(menu):
 func paid_landing(state, scrap):
 	var tree = get_tree()
 	var menu = await open_bridge()
-	if not menu or menu.get_node("Areas/Area3").text != "Extraction": return false
+	if not menu or menu.get_node("Browse/Areas/Area3").text != "Extraction": return false
 	if not await equip_grab(menu): return false
 	menu.get_node("Navigation/Discovery").pressed.emit()
 	var basic = menu.get_node("ProbeButtons/BasicButton")
-	if basic.disabled or not basic.tooltip_text.begins_with("3 scrap"): return false
+	if basic.disabled or not basic.tooltip_text.begins_with("5 scrap"): return false
 	basic.pressed.emit()
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-	if saved.ProbeLaunchCount != 2 or saved.Scrap != scrap-3: return false
+	if saved.ProbeLaunchCount != 2 or saved.Scrap != scrap-5: return false
 	var site = menu.get_node("Browse/Sites/CatalogList").get_selected_items()[0]
 	for i in 4:
-		if menu.get_node("Areas").get_child(i).text != "Unknown": return false
-	menu.get_node("Areas/Area4").pressed.emit()
+		if menu.get_node("Browse/Areas").get_child(i).text != "Unknown": return false
+	menu.get_node("Browse/Areas/Area4").pressed.emit()
 	menu.get_node("Actions/LaunchButton").pressed.emit()
 	await tree.scene_changed
 	for i in 16: await tree.physics_frame
@@ -82,11 +79,11 @@ func paid_landing(state, scrap):
 	var catalog = menu.get_node("Browse/Sites/CatalogList")
 	catalog.select(site)
 	catalog.item_selected.emit(site)
-	var known = menu.get_node("Areas/Area4")
+	var known = menu.get_node("Browse/Areas/Area4")
 	var goal = known.text
 	if not known.button_pressed or goal == "Unknown" or not arrival.contains(goal): return false
 	for i in 3:
-		if menu.get_node("Areas").get_child(i).text != "Unknown": return false
+		if menu.get_node("Browse/Areas").get_child(i).text != "Unknown": return false
 	var retry = menu.get_node("Actions/LaunchButton")
 	if retry.disabled or not retry.text.begins_with("Retry"): return false
 	retry.pressed.emit()
@@ -98,7 +95,7 @@ func paid_landing(state, scrap):
 	saved = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	var area = saved.Discoveries[1].Areas[3]
 	return saved.TrickKeys.get("2") == saved.Inventory[0].Id and saved.ProbeLaunchCount == 2 \
-		and saved.Scrap == scrap-3 and saved.Objective == 1 and saved.FailedMissionCount == 1 \
+		and saved.Scrap == scrap-5 and saved.Objective == 1 and saved.FailedMissionCount == 1 \
 		and area.Visits == 2 and area.Clears == 0
 
 func run():
@@ -112,8 +109,8 @@ func run():
 	var menu = await open_bridge()
 	if not menu or not menu.get_node("ProbeButtons/BasicButton").tooltip_text.begins_with("Free"): return
 	menu.get_node("ProbeButtons/BasicButton").pressed.emit()
-	if menu.get_node("Areas/Area3").text != "Unknown": return
-	menu.get_node("Areas/Area3").pressed.emit()
+	if menu.get_node("Browse/Areas/Area3").text != "Unknown": return
+	menu.get_node("Browse/Areas/Area3").pressed.emit()
 	menu.get_node("Actions/LaunchButton").pressed.emit()
 	await tree.scene_changed
 	for i in 16: await tree.physics_frame

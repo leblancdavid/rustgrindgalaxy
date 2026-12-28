@@ -9,7 +9,7 @@ public partial class InventoryScreen
     private int _bagIndex, _returnPage, _priorAirSlot, _gearIndex = 2;
     private Button _returnSlot;
     private EquipmentCell _linkSlot;
-    private string ReturnHeading => IsSample(_selected) ? "TO LIBRARY" : "TO INVENTORY";
+    private string ReturnHeading => _selected.IsPracticeSample ? "TO LIBRARY" : "TO INVENTORY";
 
     private EquipmentCell DefaultSlot() => _slots.GetChild<EquipmentCell>(2);
 
@@ -27,7 +27,7 @@ public partial class InventoryScreen
             panel.MouseBehaviorRecursive = active ? MouseBehaviorRecursiveEnum.Enabled : MouseBehaviorRecursiveEnum.Inherited;
         }
         foreach (var control in _page.GetChildren().OfType<Control>())
-            if (control != _back && control != _scrap && control is BaseButton or LineEdit)
+            if (control != _back && control != _scrap && control is BaseButton)
                 control.Modulate = active ? new Color(.5f,.55f,.65f) : Colors.White;
         if (!active) { _returnSlot = null; _linkSlot = null; }
         _placement.Text = active ? Returning ? ReturnHeading : "CHOOSE SLOT" : "";
@@ -45,7 +45,7 @@ public partial class InventoryScreen
         if (Returning)
         {
             // Even an empty bag or a completely full page needs an open slot.
-            ShowPage(_library ? _pageIndex : _matches.Length/PageSize);
+            ShowPage(_library ? _pageIndex : _items.Length/PageSize);
         }
         else WireCells();
         var first = Returning ? _returnSlot : _slots.GetChild<Button>(TargetSlot(_selected));
@@ -81,7 +81,7 @@ public partial class InventoryScreen
 
     private void AddReturnSlots(int count)
     {
-        string destination = IsSample(_selected) ? "trick library" : "inventory";
+        string destination = _selected.IsPracticeSample ? "trick library" : "inventory";
         string action = $"Return {EquipmentArt.Name(_selected)} to {destination}";
         bool shared = Enumerable.Range(2,PlayerLoadout.TrickCount)
             .Any(i => i != _chosen.SlotIndex && Slot(_loadout,i)?.InstanceId == _selected.InstanceId);
@@ -151,6 +151,15 @@ public partial class InventoryScreen
         GameUi.FocusLine(false,false,gear[4],gear[1]);
         GameUi.FocusLine(false,false,gear[0],gear[5]);
         GameUi.FocusLine(false,false,gear[6],gear[7],gear[8]);
+        if (!_mission)
+        {
+            var arcade = _page.GetNode<Button>("Arcade");
+            gear[2].FocusNeighborTop = gear[2].GetPathTo(arcade);
+            arcade.FocusNeighborBottom = arcade.GetPathTo(gear[2]);
+            GameUi.FocusLine(false,false,arcade,_rotate);
+        }
+        gear[3].FocusNeighborTop = gear[3].GetPathTo(_rotate);
+        _rotate.FocusNeighborBottom = _rotate.GetPathTo(gear[3]);
         gear[7].FocusNeighborTop = gear[7].GetPathTo(gear[0]);
         int columns = _grid.Columns;
         _sort.FocusNeighborBottom = bag.Length > 0 ? _sort.GetPathTo(bag[0]) : _sort.GetPathTo(gear[2]);
@@ -198,8 +207,8 @@ public partial class InventoryScreen
 
     private void FocusBag()
     {
-        int count = Math.Min(PageSize,_matches.Length-_pageIndex*PageSize);
-        var dest = count > 0 ? _grid.GetChild<Control>(Math.Min(_bagIndex,count-1)) : _filter;
+        int count = Math.Min(PageSize,_items.Length-_pageIndex*PageSize);
+        var dest = count > 0 ? _grid.GetChild<Control>(Math.Min(_bagIndex,count-1)) : _sort;
         dest.GrabFocus();
     }
 
@@ -210,20 +219,20 @@ public partial class InventoryScreen
             if (tab.ButtonPressed && tab.Visible) { tab.GrabFocus(); return; }
     }
 
-    private void FocusResults(Control fallback)
+    private void FocusFirstSpare()
     {
-        if (_grid.GetChildCount() == 0) fallback.GrabFocus();
+        if (_grid.GetChildCount() == 0) _sort.GrabFocus();
         else _grid.GetChild<Button>(0).GrabFocus();
         SetHint(GearHint);
     }
 
     private void TurnPage(int step)
     {
-        int pages = (_matches.Length+PageSize-1)/PageSize;
+        int pages = (_items.Length+PageSize-1)/PageSize;
         if (pages < 2) return;
         int position = _chosen?.GetParent() == _grid ? _chosen.GetIndex() : 0;
         ShowPage((_pageIndex+step+pages)%pages);
-        int last = Math.Min(PageSize,_matches.Length-_pageIndex*PageSize)-1;
+        int last = Math.Min(PageSize,_items.Length-_pageIndex*PageSize)-1;
         _grid.GetChild<Button>(Math.Min(position,last)).GrabFocus();
         SetHint(GearHint);
     }
@@ -281,7 +290,15 @@ public partial class InventoryScreen
         }
         var focus = GetViewport().GuiGetFocusOwner();
         int step = GameSettings.PageStep(input);
-        if (_placing && input is InputEventKey { Pressed:true, Keycode:Key.Pageup or Key.Pagedown } key)
+        // Moving through the equipped grid changes the item. Let the rider
+        // go straight from a spare's inspector to the turntable instead.
+        if (!_placing && !_rotate.Disabled && InInspector(focus) && GameSettings.MenuPress(input,"ui_up") &&
+            (focus?.GetParent()==_views || !_views.Visible && focus==DetailsFocus && (focus!=_info || InspectorBar.Value==0)))
+        {
+            GetViewport().SetInputAsHandled();
+            _rotate.GrabFocus();
+        }
+        else if (_placing && input is InputEventKey { Pressed:true, Keycode:Key.Pageup or Key.Pagedown } key)
         {
             GetViewport().SetInputAsHandled();
             var bar = InspectorBar;
@@ -301,7 +318,7 @@ public partial class InventoryScreen
         else if (!_placing && GameSettings.InspectItem(input))
         {
             GetViewport().SetInputAsHandled();
-            if (InInspector(focus)) _chosen.GrabFocus();
+            if (InInspector(focus) || focus==_rotate) _chosen.GrabFocus();
             else FocusInspector();
         }
         else if (step != 0)
@@ -341,28 +358,27 @@ public partial class InventoryScreen
     {
         if (focus == null || focus is BaseButton { Disabled:true }) return "";
         if (_placing && focus is EquipmentCell c) return Returning ? "Link" : c.Item == null ? "Equip here" : "Replace";
-        if (_placing) return IsSample(_selected) ? "Return sample" : "Return to bag";
+        if (_placing) return _selected.IsPracticeSample ? "Return sample" : "Return to bag";
         if (focus == _chosen)
         {
             if (_loose != null && !_mission) return "Preview fit";
             if (_selected == null) return "Inspect";
-            return _chosen.SlotIndex < 0 ? "Choose slot" : IsSample(_selected) ? "Return sample" : "Move to bag";
+            return _chosen.SlotIndex < 0 ? "Choose slot" : _selected.IsPracticeSample ? "Return sample" : "Move to bag";
         }
         if (focus.GetParent() == _sockets) return _work.Visible ? _work.Text : "";
         if (focus.GetParent() == _views || focus == _info || focus == _comparison) return "";
         if (focus == _equip) return _equip.Text;
-        if (focus == _filter || focus == _sort) return _grid.GetChildCount() > 0 ? "First match" : "";
+        if (focus == _sort) return _grid.GetChildCount() > 0 ? "First item" : "";
         return focus == _scrap ? "Scrap" : "Select";
     }
 
     private (string,string)[] InventoryShortcuts(Control focus)
     {
         var settings = _state.Settings;
-        if (focus == _search) return [(settings.AcceptHint,"Finish search"),(settings.BackHint,"Back")];
         bool socket = focus?.GetParent() == _sockets;
         bool view = focus?.GetParent() == _views;
         string horizontal = _placing ? Returning || _selected.ModuleType is ModuleType.Flip or ModuleType.Grab ? "Choose slot" : "" :
-            focus == _filter ? "Filter" : focus == _sort ? "Sort" :
+            focus == _sort ? (_library ? "Family" : "Sort") :
             socket ? "Socket" : view ? "View" : "";
         var tabs = ShoulderTabs(focus);
         string shoulders = tabs == _views ? "Tabs" : tabs == _sockets ? "Sockets" : !_placing && _next.Visible ? "Page" : "";

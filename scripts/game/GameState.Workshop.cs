@@ -26,13 +26,17 @@ public partial class GameState
             if (string.IsNullOrEmpty(sub.InstanceId) || !ids.Add(sub.InstanceId) || sub.Rank is < 0 or int.MaxValue ||
                 sub.Passives.Length != SubmoduleCatalog.PassiveCount(sub.Quality) ||
                 sub.Passives.DistinctBy(p => p.Id).Count() != sub.Passives.Length ||
-                sub.Passives.Any(p => !PassiveCatalog.Get(p.Id).Accepts(sub.Mineral, p.Value)))
+                sub.Passives.Any(p => PassiveCatalog.FamilyStat(p.Id)
+                    ? !PassiveCatalog.Get(p.Id).InRange(p.Value) : !PassiveCatalog.Get(p.Id).Accepts(sub.Mineral, p.Value)))
                 throw new JsonException("Invalid submodule.");
+            _ = sub.Active;
         }
         foreach (var gear in data.Inventory.Concat(data.StarterTricks))
         {
             if (string.IsNullOrEmpty(gear.Id) || !ids.Add(gear.Id) || !Enum.IsDefined(gear.Type))
                 throw new JsonException("Invalid equipment ID or type.");
+            if (gear.OllieBonus is { } jump && (gear.Type != ModuleType.Ollie || !PassiveCatalog.ValidOllie(jump)))
+                throw new JsonException("Invalid Ollie bonus.");
             if (RiderGear.Supports(gear.Type) != (gear.Gear != null) ||
                 gear.Gear is { } piece && (gear.Trick != null || gear.Rolls.Length != 0 ||
                 !piece.ValidFor(gear.Type, gear.Rarity) || gear.Synergy != null && gear.Synergy.Source != piece.Mineral))
@@ -86,20 +90,46 @@ public partial class GameState
         return SaveError.Length > 0 ? SaveError : "Recovered: " + string.Join(" · ", rewards);
     }
 
-    public enum Work { Unlock, Refine, BuyExtractor, BuyInstaller, Extract, Install, Salvage, Inject, Power, Speed }
+    public enum Work { Unlock, BuyTuner, BuyExtractor, BuyInstaller, Extract, Install, Salvage, Inject, Power, Speed }
 
     public string CraftTool(Work tool)
     {
-        if (!Data.WorkshopUnlocked || tool is not (Work.BuyExtractor or Work.BuyInstaller))
-            return "Crafting unavailable.";
-        int cost = tool == Work.BuyExtractor ? 3 : 2;
-        if (Data.Scrap < cost) return "Insufficient scrap.";
+        if (!Data.WorkshopUnlocked) return "Unlock crafting at Augments.";
+        var cost = tool switch
+        {
+            Work.BuyExtractor => Campaign.ExtractorCost,
+            Work.BuyInstaller => Campaign.InstallerCost,
+            Work.BuyTuner => Campaign.TunerCost,
+            _ => default
+        };
+        if (cost.Scrap == 0 || Data.Scrap < cost.Scrap || Data.TotalMinerals < cost.Minerals)
+            return "Missing scrap or minerals.";
         return SaveShipChange(() =>
         {
-            Data.Scrap -= cost;
+            Data.Scrap -= cost.Scrap;
+            SpendMinerals(cost.Minerals);
             if (tool == Work.BuyExtractor) Data.Extractors++;
+            else if (tool == Work.BuyTuner) Data.Tuners++;
             else Data.Installers++;
-        }, tool == Work.BuyExtractor ? "Extractor crafted." : "Installer crafted.");
+        }, $"{tool.ToString()[3..]} crafted. See Inventory → Materials.");
+    }
+
+    internal string CraftPart(string activeId, ModuleType type)
+    {
+        var active = SubmoduleCatalog.Actives.FirstOrDefault(a => a.Id == activeId);
+        if (!Data.WorkshopUnlocked || active == null || !SubmoduleCatalog.Supports(type) ||
+            type == ModuleType.Ultimate && Data.Sector < 2) return "Crafting unavailable.";
+        var cost = Campaign.PartCost;
+        if (Data.Scrap < cost.Scrap || Data.RecoveredMinerals.GetValueOrDefault(active.Mineral) < cost.Minerals)
+            return $"Need {cost.Scrap} scrap and {cost.Minerals} {active.Mineral}.";
+        var bonus = PassiveCatalog.FamilyBonus(type,active.Role != SubmoduleRole.Offense);
+        return SaveShipChange(() =>
+        {
+            Data.Scrap -= cost.Scrap;
+            Data.RecoveredMinerals[active.Mineral] -= cost.Minerals;
+            Data.Loose.Add(new(Guid.NewGuid().ToString("N"),ModuleRarity.Common,active.Id,
+                [new(bonus.Id,bonus.Minimum)]) { Received = Data.CompletedMissionCount });
+        }, $"{active.Name} crafted. Fit it at Augments.");
     }
 
     public string Modify(Work action, string gearId, TrickTrigger slot, string looseId = "", bool confirmed = false)
@@ -115,7 +145,6 @@ public partial class GameState
         if (Data.CampaignVersion > 0 && action is Work.Extract or Work.Salvage &&
             sub?.InstanceId is "basic-Flip" or "basic-Grind")
             return "The starter attack and shield stay installed.";
-        if (action == Work.Refine && sub != null) return RefineMineral(sub.Mineral);
         var loose = Data.Loose.FirstOrDefault(s => s.InstanceId == looseId);
         var before = JsonSerializer.Serialize(Data);
         string failure = "Missing required item or resources.";
@@ -127,15 +156,15 @@ public partial class GameState
                 Data.Extractors++;
                 if (Data.CampaignVersion > 0)
                     Data.Loose.Add(new(Guid.NewGuid().ToString("N"),ModuleRarity.Common,
-                        "rocket_kick",[new PassiveRoll("forward_burst",5)]));
+                        "rocket_kick",[new PassiveRoll("forward_burst",5)]) { Received = Data.CompletedMissionCount });
                 break;
             case Work.Unlock: return "Complete one mission to unlock.";
-            case Work.BuyExtractor or Work.BuyInstaller: return CraftTool(action);
+            case Work.BuyExtractor or Work.BuyInstaller or Work.BuyTuner: return CraftTool(action);
             case Work.Extract when sub != null && Data.Extractors > 0:
             case Work.Salvage when sub != null && confirmed:
                 if (trick.Slots.Count == 1) return "Keep at least one submodule installed.";
                 trick.Slots.Remove(slot);
-                if (action == Work.Extract) { Data.Extractors--; Data.Loose.Add(sub); }
+                if (action == Work.Extract) { Data.Extractors--; sub.Received = Data.CompletedMissionCount; Data.Loose.Add(sub); }
                 else Data.Scrap++;
                 break;
             case Work.Install when sub == null && loose != null && Data.Installers > 0:
@@ -144,12 +173,12 @@ public partial class GameState
                 trick.Slots.Add(slot, loose);
                 break;
             case Work.Inject when sub != null:
-                var recipe = MineralWheel.NextRecipe(sub,Data.TotalPlasma);
-                if (recipe == null) return "Insufficient plasma for this Chromatic level.";
+                var recipe = MineralWheel.NextRecipe(sub,Data.TotalMinerals);
+                if (recipe == null) return "Insufficient minerals for this Chromatic level.";
                 foreach (var (mineral, amount) in recipe)
-                    if (Data.Plasma.GetValueOrDefault(mineral) < amount)
-                        return $"Need {amount} {mineral} plasma.";
-                foreach (var (mineral, amount) in recipe) Data.Plasma[mineral] -= amount;
+                    if (Data.RecoveredMinerals.GetValueOrDefault(mineral) < amount)
+                        return $"Need {amount} {mineral}.";
+                foreach (var (mineral, amount) in recipe) Data.RecoveredMinerals[mineral] -= amount;
                 sub.Rank++;
                 return CommitShipChange(before, $"{sub.Active.Name} upgraded to {sub.UpgradeLabel}.");
             case Work.Power or Work.Speed when Data.Tuners > 0:

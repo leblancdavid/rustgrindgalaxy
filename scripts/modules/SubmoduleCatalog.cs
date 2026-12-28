@@ -47,11 +47,18 @@ public sealed record SubmoduleItem(
     string InstanceId, ModuleRarity Quality, string ActiveId, PassiveRoll[] Passives)
 {
     public int Rank { get; set; }
+    public int Received { get; set; }
+    public IEnumerable<PassiveRoll> PassivesFor(ModuleType type) => PassiveCatalog.Fit(Passives,type);
+    public decimal FittedValue(PassiveRoll roll, ModuleType type) =>
+        Upgraded(roll) * (type == ModuleType.Ultimate ? TrickModule.UltimatePassive : 1);
     [JsonIgnore] public float Strength => 1 + .10f * (float)MineralWheel.EffectiveRanks(Rank);
     [JsonIgnore] public string UpgradeLabel => MineralWheel.Label(Rank);
+    [JsonIgnore] public string LevelLabel => MineralWheel.TotalLabel(Rank);
     public decimal Upgraded(PassiveRoll roll) => roll.Value * (1 + .08m * MineralWheel.EffectiveRanks(Rank));
-    public string Describe() => $"{Mineral} · {Quality} · {Active.Name} · {UpgradeLabel}\n" +
-        string.Join("\n", Passives.Select(p => PassiveCatalog.Get(p.Id).Describe(Upgraded(p))));
+    public string Describe(ModuleType? type = null) => $"{Mineral} · {Quality} · {Active.Name} · {LevelLabel}\n" +
+        string.Join("\n", (type.HasValue ? PassivesFor(type.Value) : Passives)
+            .Select(p => PassiveCatalog.Get(p.Id).Describe(type.HasValue ? FittedValue(p,type.Value) : Upgraded(p)))) +
+        (type.HasValue ? "" : "\nTrick bonuses adapt on installation.");
     [JsonIgnore] public SubmoduleActive Active => SubmoduleCatalog.Active(ActiveId);
     [JsonIgnore] public MineralType Mineral => Active.Mineral;
 }
@@ -68,6 +75,7 @@ public static partial class SubmoduleCatalog
     internal const float MortarFlight = .25f, MortarLifetime = .55f;
     private static readonly Dictionary<string, SubmoduleActive> ActiveById = new(StringComparer.Ordinal);
     private static readonly Dictionary<(MineralType, SubmoduleRole), IReadOnlyList<SubmoduleActive>> ActivePools = new();
+    internal static readonly ModuleType[] Families = [ModuleType.Flip, ModuleType.Grab, ModuleType.Grind, ModuleType.Ultimate];
 
     public static IReadOnlyCollection<SubmoduleActive> Actives => ActiveById.Values;
     public static IReadOnlyCollection<PassiveDefinition> Passives => PassiveCatalog.All;
@@ -99,19 +107,21 @@ public static partial class SubmoduleCatalog
         }
     }
 
-    public static SubmoduleItem Roll(ModuleRarity quality, Random random, bool ultimatesUnlocked = true)
+    public static SubmoduleItem Roll(ModuleRarity quality, Random random, bool ultimatesUnlocked = true, ModuleType? host = null)
     {
         var minerals = Enum.GetValues<MineralType>();
         var roles = Enum.GetValues<SubmoduleRole>();
-        return Roll(quality, minerals[random.Next(minerals.Length)], roles[random.Next(roles.Length)], random, ultimatesUnlocked);
+        return Roll(quality, minerals[random.Next(minerals.Length)], roles[random.Next(roles.Length)], random, ultimatesUnlocked,host);
     }
 
     public static SubmoduleItem Roll(ModuleRarity quality, MineralType mineral, SubmoduleRole role, Random random,
-        bool ultimatesUnlocked = true)
+        bool ultimatesUnlocked = true, ModuleType? host = null)
     {
         var pool = ActivePool(mineral, role);
         var active = pool[random.Next(pool.Count)];
-        var rolls = PassiveCatalog.Draw(PassiveCatalog.Pool(mineral, ultimatesUnlocked), PassiveCount(quality), random);
+        // Loose drops show an example fit and adapt on installation, just like extracted parts.
+        var family = host ?? Families[random.Next(ultimatesUnlocked ? Families.Length : Families.Length-1)];
+        var rolls = PassiveCatalog.RollPart(active,family,PassiveCount(quality),random);
         return new SubmoduleItem(Guid.NewGuid().ToString("N"), quality, active.Id, rolls);
     }
 

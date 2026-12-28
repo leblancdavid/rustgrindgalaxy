@@ -137,6 +137,7 @@ public partial class PlayerController : CharacterBody2D
 		Velocity = rail.Tangent * _railSpeed;
 		if (newGrind)
 		{
+			RailStarted?.Invoke();
 			_railSpeed *= 1 + Stats["grind_speed"];
 			_balanceValue *= 1 - Mathf.Min(.9f, Consume("center"));
 			StartRailEffects();
@@ -162,6 +163,8 @@ public partial class PlayerController : CharacterBody2D
 		_activeRail = null;
 		if (completed)
 		{
+			// The board can ride bare rails without a technique installed.
+			RailCompleted?.Invoke(Host(ModuleType.Grind)?.Trick==null ? -1 : StyleId(ModuleType.Grind));
 			RegisterCompletedTrickName(GetInstalledTrickName(ModuleType.Grind));
 			FireSlot(ModuleType.Grind, TrickTrigger.OnComplete);
 		}
@@ -182,7 +185,15 @@ public partial class PlayerController : CharacterBody2D
 		return completed;
 	}
 
-	private void FinishGrindStep(Vector2 velocity, float deltaSeconds, bool alreadyMoved = false)
+	internal bool NearRailEnd()
+	{
+		if (_activeRail is not { } rail || Mathf.Abs(_railSpeed)<30) return false;
+		bool forward = _railSpeed>0;
+		float distance = (forward ? 1-_railProgress : _railProgress)*rail.Length;
+		return distance<Mathf.Abs(_railSpeed)*.34f && !TryFindConnectingRail(rail,forward ? 1 : -1,out _,out _);
+	}
+
+	private void FinishRideStep(Vector2 velocity, float deltaSeconds, bool alreadyMoved = false)
 	{
 		Velocity = velocity;
 		if (!alreadyMoved) MoveAndSlide();

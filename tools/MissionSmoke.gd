@@ -56,53 +56,96 @@ func capture(label):
 		await physics_frame
 
 # Sample every other frame in a windowed 60 Hz run for CharacterGallery.playback.
-func motion_frame(prefix, take, tick):
+func motion_frame(prefix, take, tick, crop := Rect2i()):
 	await RenderingServer.frame_post_draw
 	var image = root.get_texture().get_image()
+	if crop.has_area(): image = image.get_region(crop)
 	image.resize(640,360,Image.INTERPOLATE_LANCZOS)
 	assert(image.save_png("user://smoke-%s-%d-%02d.png"%[prefix,take,tick/2])==OK)
 
 func check_beam(beacon,beam,camera):
-	var lens = Vector3(beacon.global_position.x,24-beacon.global_position.y,0)
+	var source = beacon.to_global(Vector2.UP*24)
+	var lens = Vector3(source.x,-source.y,0)
 	var bounds = beam.get_aabb()
 	var base = beam.to_global(Vector3.UP*bounds.position.y)
 	var top = beam.to_global(Vector3.UP*bounds.end.y)
-	assert(beam.is_visible_in_tree() and base.distance_to(lens)<.005)
-	assert(absf(camera.basis.x.dot(top-base))<.005)
-	assert(camera.basis.y.dot(top-camera.global_position)>camera.size*.5)
+	assert(beam.is_visible_in_tree() and base.distance_to(lens)<.005,str([beacon.name,base,lens,beam.is_visible_in_tree()]))
+	assert(absf(camera.unproject_position(top).x-camera.unproject_position(base).x)<.05)
+	assert(camera.unproject_position(top).y < 0)
 	assert(beam.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
-func check_layer_depth(view):
+func check_traffic_lanes(traffic):
+	if DisplayServer.get_name()=="headless": return
+	# Groups can pass at the same X. Include the moving wings, tail fins
+	# and the engines of any craft when checking their depth.
+	var back = INF
+	for lane in traffic.get_children():
+		var front = -INF
+		var far = INF
+		for part in lane.find_children("*","GeometryInstance3D",true,false):
+			var bounds = part.global_transform*part.get_aabb()
+			front = maxf(front,bounds.end.z)
+			far = minf(far,bounds.position.z)
+		assert(far<front and front<back,"Overlapping traffic: "+str([lane.get_child(0).name,front,back]))
+		back = far
+
+func check_layer_depth(view, boarding := false):
 	# Check the widest rotated crown or capstone against the flight lanes.
 	var back = -190.0
-	for name in ["NearRidge","LocalTraffic","MiddleDistance","HighCrossings","FarSkyline","Orbit"]:
+	for name in ["NearRidge","LocalTraffic","MiddleDistance","ReliefConvoy","HighCrossings","FarSkyline","Orbit"]:
 		var layer = view.get_node(name)
+		if name == "ReliefConvoy" and not layer.visible: continue
+		if boarding and name == "FarSkyline":
+			# Only orbit should be visible beyond the hangar windows.
+			assert(layer.get_child_count() == 0)
+			continue
+		# A mineral world can have no spans. Keep the previous depth limit
+		# so the skyline still has to clear the middle distance.
+		var parts = layer.find_children("*","GeometryInstance3D",true,false)
+		if name == "HighCrossings" and parts.is_empty(): continue
 		var near_z = -INF
 		var far_z = INF
-		for part in layer.find_children("*","GeometryInstance3D",true,false):
+		var nearest
+		for part in parts:
 			var bounds = part.global_transform*part.get_aabb()
 			far_z = minf(far_z,bounds.position.z)
-			near_z = maxf(near_z,bounds.end.z)
-		assert(far_z < near_z and near_z < back, "Overlapping scenery: %s %s vs %s" % [layer.name,near_z,back])
+			if bounds.end.z > near_z:
+				near_z = bounds.end.z
+				nearest = part
+		assert(nearest != null, "Empty scenery layer: %s" % name)
+		assert(far_z < near_z and near_z < back, "Overlapping scenery: %s %s vs %s" % [view.get_path_to(nearest),near_z,back])
 		back = far_z
 	assert(view.get_node("Horizon").position.z < back)
 
+# Screen coordinates in ride units, with Y up. Remove lens zoom so a
+# widening view on a fall doesn't register as movement of the skyline.
+func projected(camera, point: Vector3) -> Vector2:
+	var screen = camera.get_viewport().get_visible_rect()
+	return (camera.unproject_position(point)-screen.get_center())*Vector2(1,-1)*camera.size/screen.size.y
+
+# A turned photo lens and a wide waterfall view must both see the full sky.
+func check_panorama(camera):
+	var screen = camera.get_viewport().get_visible_rect().size
+	for name in ["Weather","ForegroundWeather","CloudBank","Horizon"]:
+		var layer = camera.get_parent().get_node(name)
+		var lens = layer.global_transform.affine_inverse()*camera.global_transform
+		var half_size = layer.mesh.size*.5
+		for corner in [Vector2.ZERO,Vector2(screen.x,0),Vector2(0,screen.y),screen]:
+			var direction = camera.project_local_ray_normal(corner)
+			var ray = lens.basis*direction
+			var t = -lens.origin.z/ray.z
+			var depth = -t*direction.z
+			assert(depth>camera.near and depth<camera.far,str([name,"clipped",corner,depth]))
+			var hit = (lens.origin+ray*t).abs()
+			assert(hit.x<half_size.x and hit.y<half_size.y,str([name,corner,hit,half_size]))
+
 func check_backdrop_height(camera, previous := Vector2.INF) -> Vector2:
-	# Project the layer origins onto camera up. Traffic and machinery can
-	# still animate within their layers.
-	var view = camera.get_parent()
-	var up = camera.basis.y
-	for layer in ["NearRidge","LocalTraffic","MiddleDistance","HighCrossings"]:
-		var y = up.dot(view.get_node(layer).position-camera.position)
-		assert(absf(y) < .01, "%s shifted vertically by %.3f px" % [layer,y])
-	# Pair camera height with skyline height on screen. Horizontal travel
-	# alone must never move the skyline, even on the approach to a lift.
-	var skyline = view.get_node("FarSkyline")
-	var sample = Vector2(camera.position.y,up.dot(skyline.position-camera.position))
-	assert(absf(sample.y) < 11)
+	assert(camera.projection == Camera3D.PROJECTION_PERSPECTIVE)
+	var skyline = camera.get_parent().get_node("FarSkyline")
+	var sample = Vector2(camera.position.y,projected(camera,skyline.global_position).y)
 	if previous.is_finite():
 		var motion = sample-previous
-		assert(absf(motion.y) <= .011*absf(motion.x)+.001, "Excessive skyline motion: " + str(motion))
+		assert(absf(motion.y) <= .30*absf(motion.x)+.002, "Excessive skyline motion: " + str(motion))
 		assert(signf(motion.x)*motion.y <= .001, "Skyline reversed: " + str(motion))
 	return sample
 
@@ -511,7 +554,7 @@ func run():
 			await frames()
 			await capture("ramp")
 			break
-	current_scene.CollectScrap(4)
+	current_scene.CollectScrap(50)
 	player.position = gate.position + Vector2(0, 12)
 	await frames()
 	assert(current_scene.IsMissionComplete())
@@ -556,7 +599,7 @@ func run():
 	assert(not actions.get_node("Equip").visible)
 	actions.get_node("Back").pressed.emit()
 	await frames()
-	assert(recovered.Scrap >= 4)
+	assert(recovered.Scrap >= 50)
 	current_scene.get_node(MENU + "Navigation/Upgrades").pressed.emit()
 	assert(upgrade.is_visible_in_tree())
 	assert(not current_scene.get_node(MENU + "Actions/LaunchButton").is_visible_in_tree())

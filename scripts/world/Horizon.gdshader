@@ -5,11 +5,14 @@ render_mode unshaded, fog_disabled, cull_disabled, shadows_disabled;
 uniform vec3 zenith : source_color;
 uniform vec3 dusk : source_color;
 uniform vec3 weather; // overcast, mist, sunlight
-uniform vec2 pan;
+varying vec2 panorama;
 uniform float seed_offset;
 uniform float open_sky;
 uniform float polar;
+uniform float lumen;
+uniform float sun_x;
 uniform bool orbital = false;
+uniform bool ship_deck = false;
 uniform sampler2D nebula_map : source_color, filter_linear, repeat_enable;
 
 float billows(vec2 p) {
@@ -34,10 +37,14 @@ vec3 star_field(vec2 p) {
     return tint*smoothstep(.69,.99,n)*(.95*core+.14*halo*halo);
 }
 
+void vertex() {
+    panorama = VERTEX.xy*vec2(1.,-1.)/400.;
+}
+
 void fragment() {
-    vec2 uv = SCREEN_UV;
-    vec2 p = vec2((uv.x-.5)*VIEWPORT_SIZE.x/VIEWPORT_SIZE.y,uv.y);
-    if (!orbital) p = VERTEX.xy*vec2(1.,-1.)/400.+vec2(seed_offset,.5)+pan*.011;
+    vec2 p = panorama+vec2(seed_offset,.5);
+    // Only the ship's fixed window has a screen-sized star field.
+    if (ship_deck) p = vec2((SCREEN_UV.x-.5)*VIEWPORT_SIZE.x/VIEWPORT_SIZE.y,SCREEN_UV.y);
     float light = smoothstep(.02,.65,p.y);
     vec3 stars = texture(nebula_map,vec2(p.x*.34+.35,p.y*.86+.19)).rgb;
     vec3 horizon = mix(zenith,dusk,.19+.09*weather.z);
@@ -61,11 +68,21 @@ void fragment() {
         color += ice*polar*(1.-.68*weather.x)*(.16+.27*strands)
             *smoothstep(-.22,0.,curtain)*(1.-smoothstep(.0,.034,curtain));
     }
+    if (lumen > .001) {
+        float r = length(panorama-vec2(sun_x/400.,-.30));
+        float disc = 1.-smoothstep(.077,.081,r);
+        vec3 daylight = mix(zenith*1.22,dusk,smoothstep(.015,.58,p.y));
+        daylight += vec3(1.,.79,.42)*(.78*exp(-8.*r)+1.42*disc);
+        color = mix(color,daylight,lumen);
+    }
     if (orbital) {
         float nebula = billows(vec2(p.x*2.7,(p.y+p.x*.29)*6.));
         float cloud_light = smoothstep(.24,.82,nebula+.19*stripe);
         color = zenith*(.39+2.*cloud_light)+dusk*cloud_light*cloud_light*(.19+.56*dust);
-        color = color*.59 + stars*.86 + star_field(p*23.)*.43;
+        // A dark lane breaks up the gas. The star field stays sharp in
+        // the negative space behind machinery and passing rocks.
+        float lane = smoothstep(.24,.72,nebula+.22*(lace-.5));
+        color = color*(.16+.39*lane) + stars*(.36+.46*lane) + star_field(p*23.)*.68;
         color += (vec3(.067,.085,.16)+.19*dusk)*filament*cloud_light*lace;
     }
     ALBEDO = mix(zenith*(.47+.78*light+.25*dust),color,open_sky);

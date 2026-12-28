@@ -17,6 +17,8 @@ public partial class PlayerController : CharacterBody2D
 	[Export] public float GroundAcceleration = 720.0f;
 	[Export] public float CoastDeceleration = 80.0f;
 	[Export] public float AirAcceleration = 320.0f;
+	[Export] public float BoosterAcceleration = 410f;
+	[Export] public float BoosterClimbSpeed = 170f;
 	[Export] public float MinimumJumpVelocity = -100.0f;
 	[Export] public float JumpVelocity = -500.0f;
 	[Export] public float MaxJumpHoldTime = 0.5f;
@@ -28,6 +30,9 @@ public partial class PlayerController : CharacterBody2D
 	[Export] public float PerfectChargeBonus = .05f;
 	[Export] public float GravityScale = 1.0f;
 	[Export] public float SlopeGravityStrength = 900.0f;
+	[Export] public float CurrentAcceleration = 330f;
+	[Export] public float CurrentSpeedMultiplier = 2.15f;
+	[Export] public float IceCoastMultiplier = .15f;
 	[Export] public float RotationLerpSpeed = 20.0f;
 	[Export] public float RotationSpeedDegrees = 480.0f;
 	[Export] public float LandingToleranceDegrees = 20.0f;
@@ -451,6 +456,7 @@ public partial class PlayerController : CharacterBody2D
 
 		if (IsDead)
 		{
+			ResetBoosters();
 			CancelActiveTrick();
 			ClearQueuedTrick();
 			CancelJumpCharge();
@@ -467,7 +473,6 @@ public partial class PlayerController : CharacterBody2D
 		var velocity = Velocity;
 		var inputDirection = RideAxis();
 		var wasOnFloor = IsOnFloor();
-		var previousBoardContactPoint = GetRailContactPoint();
 		var gravity = (float)ProjectSettings.GetSetting("physics/2d/default_gravity") * GravityScale;
 		_landingArmor = Mathf.Max(0, _landingArmor - deltaSeconds);
 		_railArmorTimeRemaining = Mathf.Max(0.0f, _railArmorTimeRemaining - deltaSeconds);
@@ -484,24 +489,43 @@ public partial class PlayerController : CharacterBody2D
 			StepRecovery(deltaSeconds, gravity);
 			return;
 		}
-		if (GetParent() is World ride && ride.ActiveLevel.TileGenerator.ActiveTiles[ride.SegmentIndex] is PassageTile passage &&
-			passage.Carry(this,ride,deltaSeconds))
+		PassageTile? passage = null;
+		if (GetParent() is World ride)
 		{
-			CancelJumpCharge();
-			_previousBoardContactPoint = GetRailContactPoint();
-			return;
+			passage = ride.ActiveLevel.TileGenerator.ActiveTiles[ride.SegmentIndex] as PassageTile;
+			if (passage?.InsideOutage(Position.X) == true)
+			{
+				Fly(passage,velocity,inputDirection,deltaSeconds);
+				return;
+			}
+			if (BoostersActive)
+			{
+				ResetBoosters();
+				// A held thrust key shouldn't spin Ren into the first landing.
+				_exitSteering = Mathf.Sign(inputDirection);
+				_sounds.Play(GameAudio.Cue.Seal,-4);
+			}
+			if (passage != null && passage.Carry(this,ride,deltaSeconds))
+			{
+				CancelJumpCharge();
+				_previousBoardContactPoint = GetRailContactPoint();
+				return;
+			}
 		}
+		// Start rail sweeps at the destination after an instant phase transfer.
+		var previousBoardContactPoint = GetRailContactPoint();
 		UpdateGrindIntent();
 		UpdateTravelIntent(inputDirection, velocity.X);
 		UpdateJumpCharge(deltaSeconds, wasOnFloor, _activeRail != null);
-		UpdateRotationInput(inputDirection, deltaSeconds, wasOnFloor);
+		if (wasOnFloor || _exitSteering != Mathf.Sign(inputDirection)) _exitSteering = 0;
+		UpdateRotationInput(_exitSteering == 0 ? inputDirection : 0, deltaSeconds, wasOnFloor);
 		UpdateTrickState(deltaSeconds, wasOnFloor);
 		UpdateStrikes();
 
 		if (_activeRail != null)
 		{
 			HandleGrinding(ref velocity, inputDirection, deltaSeconds, gravity);
-			FinishGrindStep(velocity, deltaSeconds);
+			FinishRideStep(velocity, deltaSeconds);
 			return;
 		}
 
@@ -516,7 +540,7 @@ public partial class PlayerController : CharacterBody2D
 
 		if (TryStartBufferedGrinding(previousBoardContactPoint, GetRailContactPoint(), ref velocity, inputDirection, deltaSeconds, gravity, wasOnFloor))
 		{
-			FinishGrindStep(velocity, deltaSeconds);
+			FinishRideStep(velocity, deltaSeconds);
 			return;
 		}
 
@@ -530,12 +554,27 @@ public partial class PlayerController : CharacterBody2D
 			return;
 		}
 
-		ApplyHorizontalMovement(ref velocity, inputDirection, deltaSeconds, wasOnFloor, gravity);
+		ApplyHorizontalMovement(ref velocity, inputDirection, deltaSeconds, wasOnFloor, gravity, passage);
 		_landingSpeed = velocity.Y;
 		var incoming = velocity;
 
+		float beforeX = Position.X;
 		Velocity = velocity;
 		MoveAndSlide();
+		// On a flush concave ridge, the leading corner can catch an endpoint
+		// while the solver still reports only floor and full forward speed.
+		// Retry just that stalled step above the seam, sweeping for obstacles.
+		if (wasOnFloor && IsOnFloor() && !IsOnWall() && Mathf.Abs(velocity.X)>1 &&
+			Mathf.IsEqualApprox(Position.X-beforeX,0) && GetParent() is World trail &&
+			trail.ActiveLevel.TileGenerator.ActiveTiles[trail.SegmentIndex].NaturalGround &&
+			GetLastSlideCollision()?.GetColliderShape() is CollisionShape2D { Shape:ConcavePolygonShape2D } &&
+			!TestMove(GlobalTransform,Vector2.Up*.5f))
+		{
+			Position += Vector2.Up*.5f;
+			Velocity = velocity;
+			MoveAndSlide();
+			ApplyFloorSnap();
+		}
 		// A box corner within SafeMargin of a curve vertex can report a wall
 		// instead of the slope. Probe half a pixel uphill, keeping the rider's X.
 		if (wasOnFloor && !IsOnFloor() && velocity.Y > -30 &&
@@ -550,7 +589,14 @@ public partial class PlayerController : CharacterBody2D
 		velocity = Velocity;
 		// Only walking off terrain grants grace. Jump and rail exits return earlier.
 		if (wasOnFloor && !IsOnFloor() && incoming.Y >= 0)
+		{
 			_edgeGrace = CoyoteSeconds * (1 + (_isChargingJump ? Stats["edge_grace"] : 0));
+			// Riding straight off a high waterfall stays level. A new direction
+			// still spins the board, and a deliberate ollie uses normal controls.
+			if (passage is { BigDrop:true } && Mathf.Abs(Position.Y-passage.Position.Y-passage.Lip.EndY)<2
+				&& Position.X-passage.Position.X >= passage.Lip.EndX)
+				_exitSteering = Mathf.Sign(inputDirection);
+		}
 
 		if (RejectInvalidLanding(wasOnFloor, incoming, ref velocity))
 		{
@@ -564,7 +610,7 @@ public partial class PlayerController : CharacterBody2D
 
 		if (_activeRail == null && TryStartBufferedGrinding(previousBoardContactPoint, GetRailContactPoint(), ref velocity, inputDirection, deltaSeconds, gravity, wasOnFloor))
 		{
-			FinishGrindStep(velocity, deltaSeconds, alreadyMoved: true);
+			FinishRideStep(velocity, deltaSeconds, alreadyMoved: true);
 			return;
 		}
 

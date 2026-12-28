@@ -65,7 +65,11 @@ public partial class TileLevelIndustrial : MissionLevel
             return mob;
         }
         var actors = GetNode<Node2D>("SpawnedActors");
-        if (mission.Race != null) return;
+        if (mission.Race != null)
+        {
+            PlaceOverlook(mission,null,pickup);
+            return;
+        }
         if (mission.Practice)
         {
             foreach (int x in new[] { 240, 660 })
@@ -90,9 +94,13 @@ public partial class TileLevelIndustrial : MissionLevel
         for (int index = 0; index < generator.ActiveTiles.Count; index++)
         {
             var tile = generator.ActiveTiles[index];
+            var deposit = mission.LocalMineral(tile.Zone);
             foreach (var child in tile.GetChildren())
                 if (child is LootProp loot)
-                    loot.SetMinerals(mission.PrimaryMineral, mission.SecondaryMineral);
+                {
+                    loot.SetMinerals(deposit ?? mission.PrimaryMineral,deposit ?? mission.SecondaryMineral);
+                    if (loot.Type == LootType.MineralPatch) loot.SetMineral(deposit ?? mission.PrimaryMineral);
+                }
                 else if (index > 0 && child is GrindRail { PrevRail: null, IsWorn: false } rail && tile.CrossingHint.Length == 0
                     && tile.Event == RideEvent.None && wear.Randf() < .18f)
                     rail.MarkWorn();
@@ -109,7 +117,7 @@ public partial class TileLevelIndustrial : MissionLevel
                 var prize = pickup.Instantiate<MineralPickup>();
                 prize.Position = tile.Position + line.Prize;
                 actors.AddChild(prize);
-                prize.SetMineral(mission.SecondaryMineral);
+                prize.SetMineral(deposit ?? mission.SecondaryMineral);
                 continue;
             }
             bool salvage = MissionRoute.NeedsCargo(mission.Goal);
@@ -117,18 +125,26 @@ public partial class TileLevelIndustrial : MissionLevel
             if (salvage && index >= 6 && count < mission.MaterialTarget)
                 drops = Mathf.Max(1, drops);
             if (mission.Modifiers.Contains(MissionModifierType.RichVeins) && index % 4 == 2) drops++;
+            // The local seam adds a reachable sample even on a dry loot roll.
+            // Keep the original quota and leave room at the opening spawn.
+            if (MissionRoute.Deposit(tile.Zone).HasValue && index>0 && !final) drops++;
+            // Every newly entered planetary biome exposes at least one ground
+            // crystal, even when the normal roll on the flat border was dry.
+            bool sample = tile.Transition && deposit.HasValue && drops == 0;
+            if (sample) drops = 1;
             // Leave enough on the final flat stretch for a ground-only run.
             if (salvage && final) drops = Mathf.Max(drops,mission.MaterialTarget-count);
             for (int j = 0; j < drops; j++)
             {
-                float x = index == 0 ? 240 + j * 240 : drops > 2 ? 180 + j*110 :
+                float x = index == 0 ? 240 + j * 240 : sample ? 220 : drops > 2 ? 180 + j*110 :
                     220 + j * 740 + rng.RandiRange(-80,80);
                 var y = tile.GetGroundYAt(x);
                 if (y == -1) continue;
                 var item = pickup.Instantiate<MineralPickup>();
                 item.Position = tile.Position + new Vector2(x, y - 14);
                 actors.AddChild(item);
-                item.SetMineral(count++ % 2 == 0 ? mission.PrimaryMineral : mission.SecondaryMineral);
+                item.SetMineral(deposit ?? (count%2 == 0 ? mission.PrimaryMineral : mission.SecondaryMineral));
+                count++;
             }
 
             if (salvage && index > 0 && index%3 == 1)
@@ -141,7 +157,7 @@ public partial class TileLevelIndustrial : MissionLevel
                     high.Amount = 2;
                     high.Position = tile.Position+new Vector2(630,height-98);
                     actors.AddChild(high);
-                    high.SetMineral(mission.SecondaryMineral);
+                    high.SetMineral(deposit ?? mission.SecondaryMineral);
                 }
             }
             if (tile.Transition || tile.Downhill) continue;
@@ -212,14 +228,18 @@ public partial class TileLevelIndustrial : MissionLevel
             }
 
             var trapY = tile.GetGroundYAt(340);
-            if (trapY != -1 && index > 1 && !final && rng.Randf() < mission.HazardDensity * .55f)
+            if (trapY != -1 && index > 1 && !final &&
+                (tile.Zone == Biome.Dynamo || rng.Randf() < mission.HazardDensity * .55f))
             {
                 var trap = hazard.Instantiate<ShockHazard>();
-                trap.Position = tile.Position + new Vector2(340, trapY - 8);
+                trap.Rotation = tile.GetGroundAngleAt(340);
+                trap.Position = tile.Position + new Vector2(340,trapY) + Vector2.Up.Rotated(trap.Rotation)*8;
                 actors.AddChild(trap);
                 trap.SetTheme(mission.PaletteKey);
             }
         }
+        // Add the optional line after the regular terrain, wear and quota rolls.
+        PlaceOverlook(mission,actors,pickup);
         PlaceObjectives(mission,actors,player.GetParent<World>());
         foreach (var child in actors.GetChildren())
             if (child is EnemyBase enemy) _encounters.Add(enemy);
@@ -228,6 +248,37 @@ public partial class TileLevelIndustrial : MissionLevel
 
     internal readonly HashSet<Node2D> Marks = new();
     internal string MarkName { get; private set; } = "";
+
+    private void PlaceOverlook(MissionRunData run,Node2D actors,PackedScene pickup)
+    {
+        if (run.Opening || run.Route.Segments.Count<=12) return;
+        var borders = TileGenerator.ActiveTiles.Where(t => t.Transition && t.HasNode("Rail")).ToArray();
+        if (borders.Length==0) return;
+        var tile = borders[(int)((uint)run.Route.LandscapeSeed%borders.Length)];
+        var rail = GrindRail.Create();
+        rail.Name = "Overlook";
+        rail.Position = new(814,tile.LeftGroundY-122);
+        rail.Width = 534;
+        rail.BaseSpeed = 228;
+        rail.Finish = MissionRoute.Habitat(tile.Zone) switch
+        {
+            Biome.Jungle or Biome.Hills => GrindRail.Surface.Vine,
+            Biome.Mountain => GrindRail.Surface.IceShelf,
+            Biome.Caves or Biome.Ruins or Biome.Underwater => GrindRail.Surface.Geode,
+            _ => GrindRail.Surface.Induction
+        };
+        tile.AddChild(rail);
+        if (actors==null) return;
+        var cache = pickup.Instantiate<MineralPickup>();
+        cache.Name = "HiddenCache";
+        cache.Concealed = true;
+        cache.Amount = 3;
+        cache.Mineral = run.SecondaryMineral;
+        cache.Position = tile.Position + rail.Position + new Vector2(176,-14);
+        cache.Collected = () => GetNode<World>("../..").HudLayer.Notify($"Overlook cache   /   +3 {cache.Mineral}");
+        actors.AddChild(cache);
+        cache.RemoveFromGroup("salvage");
+    }
 
     // Each full ride has a grind line over a continuous lower route. Commit to
     // the first cache reached. Neither cache is part of the guaranteed quota.
@@ -367,7 +418,8 @@ public partial class TileLevelIndustrial : MissionLevel
     {
         foreach (var tile in TileGenerator.ActiveTiles)
             if (position.X >= tile.GetTileLeftX() && position.X < tile.GetTileRightX())
-                return tile.Position.Y + Mathf.Max(tile.LeftGroundY, tile.RightGroundY) + distance;
+                return tile.Position.Y + (tile is PassageTile { BigDrop:true } drop
+                    ? drop.Basin.StartY : Mathf.Max(tile.LeftGroundY, tile.RightGroundY)) + distance;
 
         return position.X < 0 ? distance : GetExtractionZone().Position.Y + distance;
     }

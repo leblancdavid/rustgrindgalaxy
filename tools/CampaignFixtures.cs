@@ -136,7 +136,7 @@ public partial class CampaignFixtures : Node
         {
             Check(LaunchNext(state) && state.ConfirmLanding(),"guardian approach");
             var mineral = state.ActiveMission!.PrimaryMineral;
-            state.CompleteActiveMission(new Dictionary<MineralType,int> { [mineral] = 5 },0);
+            state.CompleteActiveMission(new Dictionary<MineralType,int> { [mineral] = 20 },18);
         }
         int level = upgraded ? new[] { 4,6,8,9,10,11 }[sector] : 0;
         if (sector == 0) state.Equip(state.Data.Inventory[0].Build(),2);
@@ -147,7 +147,6 @@ public partial class CampaignFixtures : Node
                 state.Modify(GameState.Work.Unlock,"starter-Flip",TrickTrigger.OnComplete);
                 for (int i=0;i<GameState.MaxLevel;i++) state.Purchase(GameState.Upgrade.Hull);
             }
-            foreach (var mineral in Enum.GetValues<MineralType>()) state.RefineMineral(mineral,all:true);
             if (state.SystemLimit < level) state.ImproveSystem("Core");
             for (int i=state.Data.Reactor;i<level;i++)
             {
@@ -160,6 +159,20 @@ public partial class CampaignFixtures : Node
         return state.SaveError == "" && d.Objective == Campaign.AreaClears && d.ProbeLaunchCount == 5*(sector+1) &&
             state.Loadout().TrickFor(2)?.DisplayName == "Nose grab" &&
             d.HullLevel == (upgraded ? GameState.MaxLevel : 0) && d.Reactor == level && d.Armor == level;
+    }
+
+    // The guardian comparison chooses from earned spares without depending on bag layout.
+    public string GuardianSpare(GameState state, string mode)
+    {
+        if (!GameState.Smoke || state.ActiveMission != null) return "";
+        var kit = state.Loadout();
+        var worn = kit.GetAllModules().Select(m => m.InstanceId).ToHashSet();
+        return state.Data.Inventory.AsEnumerable().Reverse()
+            .Where(item => !worn.Contains(item.Id) && (mode.EndsWith("-grabs")
+                ? item.Type == ModuleType.Grab && item.Trick.Slots.GetValueOrDefault(TrickTrigger.During)?.Active.Role == SubmoduleRole.Offense
+                : item.Type == ModuleType.Flip && (mode == "--compare-flips" || item.Trick.HasAttack(mode == "--ranged-flips"))))
+            .Select(item => (item.Id, Power:Campaign.Rating(state.Data,kit.WithModule(item.Build(),3))))
+            .OrderByDescending(item => item.Power).FirstOrDefault(item => item.Power > state.Power).Id ?? "";
     }
 
     // Skip ahead to the travel decision with too little scrap. SectorSmoke plays
@@ -209,18 +222,18 @@ public partial class CampaignFixtures : Node
         first = state.GetDiscovery(first.Id);
         Check(first.Areas[1].Goal == MissionGoal.Extraction && first.Areas[1].Visits == 1 &&
             first.Areas.Count(a => a.Visits > 0) == 1 && !state.PrepareMission(first.Id,0),"tutorial retry");
-        void Extract(int index)
+        void Extract(int index, int carried)
         {
             Check(state.PrepareMission(first.Id,index) && state.ConfirmLanding(),"free landing");
-            state.CompleteActiveMission(new Dictionary<MineralType,int>(),0);
+            state.CompleteActiveMission(new Dictionary<MineralType,int>(),carried);
         }
-        Extract(1);
-        Check(state.Data.Objective == 1 && state.Data.Scrap == 9,"opening reward");
+        Extract(1,16);
+        Check(state.Data.Objective == 1 && state.LastMissionResult.ScrapReward == 9 && state.Data.Scrap == 25,"opening reward");
         var paid = state.GenerateDiscovery(ProbeTier.DeepScan);
         Check(paid != null && state.Data.Scrap == 0,"paid deep probe");
-        Extract(1);
-        Check(state.Data.Objective == 1 && state.Data.Scrap == 9 && first.Areas[1].Clears == 2,"revisit funds next launch");
-        Check(state.GenerateDiscovery(ProbeTier.Survey) != null && state.Data.Scrap == 3,"paid survey");
+        Extract(1,11);
+        Check(state.Data.Objective == 1 && state.Data.Scrap == 20 && first.Areas[1].Clears == 2,"revisit funds next launch");
+        Check(state.GenerateDiscovery(ProbeTier.Survey) != null && state.Data.Scrap == 5,"paid survey");
         Check(state.GenerateDiscovery(ProbeTier.Basic) != null && state.Data.Scrap == 0,"paid basic");
         var goal = first.Areas[2].Goal;
         Check(goal != MissionGoal.Extraction && state.PrepareMission(first.Id,2) && state.ActiveMission.Goal == goal &&
@@ -230,12 +243,24 @@ public partial class CampaignFixtures : Node
         Check(state.PrepareMission(first.Id,2) && state.ActiveMission.Goal == goal &&
             state.Data.Scrap == 0 && state.Data.ProbeLaunchCount == 4,"stable after reload");
         state.CancelLaunch();
-        // Load a pre-chart slot twice. Progress and deterministic assignments survive.
+        // Updating an old planet's deposits must keep the known jobs in place.
+        state.Data.Discoveries[0].SecondaryMineral = MineralWheel.Opposite(state.Data.Discoveries[0].PrimaryMineral);
+        state.Data.Discoveries[1].PrimaryMineral = MineralType.Lumen;
+        state.Data.Discoveries[1].SecondaryMineral = MineralType.Umbra;
+        Check(state.SaveCampaign(),"old deposits");
+        state.Call("LoadData");
+        first = state.Data.Discoveries[0];
+        Check(first.Areas[1].Clears == 2 && first.Areas[2].Visits == 1 && first.Areas[2].Goal == goal,"landing history");
+        var minerals = state.Data.Discoveries.Take(2).Select(s => s.Deposits).ToArray();
+        // Load a pre-chart slot twice, including a planet with an invalid pair.
+        first.SecondaryMineral = MineralWheel.Opposite(first.PrimaryMineral);
         foreach (var site in state.Data.Discoveries) site.Areas = null;
         Check(state.SaveCampaign(),"migration seed");
         state.Call("LoadData");
         var chart = state.Data.Discoveries.SelectMany(s => s.Areas).Select(a => a.Goal).ToArray();
         state.Call("LoadData");
+        Check(state.Data.Discoveries.Take(2).All(s => MineralWheel.Distance(s.PrimaryMineral,s.SecondaryMineral)==1) &&
+            minerals.SequenceEqual(state.Data.Discoveries.Take(2).Select(s => s.Deposits)),"old chart deposits");
         Check(chart.SequenceEqual(state.Data.Discoveries.SelectMany(s => s.Areas).Select(a => a.Goal)) &&
             state.Data.Objective == 1 && state.Data.Discoveries[0].Clears == 2 && state.Data.Inventory.Count > 0,
             "migration preserves progress");
@@ -295,6 +320,7 @@ public partial class CampaignFixtures : Node
         if (!GameState.Smoke || state.Slot != 1 || state.Data.CompletedMissionCount != 0) return false;
         var site = state.GenerateDiscovery(ProbeTier.Basic);
         state.Data.Scrap = 10;
+        state.Data.RecoveredMinerals[MineralType.Azure] = 15;
         Check(state.SaveCampaign(), "seed save");
         string path = ProjectSettings.GlobalizePath("user://mission-smoke.json");
         string original = System.IO.File.ReadAllText(path);
@@ -306,8 +332,15 @@ public partial class CampaignFixtures : Node
         old.Presets[1] = new() { Keys = new(old.TrickKeys) };
         try
         {
-            System.IO.File.WriteAllText(path,System.Text.Json.JsonSerializer.Serialize(old));
+            var legacy = System.Text.Json.JsonSerializer.SerializeToNode(old)!.AsObject();
+            legacy.Remove("Style");
+            legacy.Remove("Daily");
+            foreach (var landing in legacy["Discoveries"]![0]!["Areas"]!.AsArray())
+                foreach (string key in new[] { "TrialSeed", "TrialOpening", "Trial" }) landing!.AsObject().Remove(key);
+            System.IO.File.WriteAllText(path,legacy.ToJsonString());
             Check(state.Preview(1).Time > 0 && state.OpenSlot(1,false,0), "load four-key save");
+            Check(state.Data.Style.Available==1 && state.Data.Daily==null && !state.StartTrial(site),
+                "older slot starts with original colors and no uncleared race");
             Check(state.Data.TrickKeys.Count == 1 && state.Data.TrickKeys[3] == "starter-Flip" &&
                 state.Data.Presets[1].Keys.Count == 1 && state.SalePrice(spare.Id) > 0, "retired binding frees the item");
             state.Preset(1,"Use");
@@ -357,6 +390,12 @@ public partial class CampaignFixtures : Node
         RejectInvalid(d => d.Inventory.Add(spare with { Id = "" }));
         RejectInvalid(d => d.TrickKeys[4] = "missing");
         RejectInvalid(d => d.TrickKeys[5] = "starter-Flip");
+        RejectInvalid(d => d.Style.Paint = 1);
+        RejectInvalid(d => d.Style.Mastered.Add(200));
+        RejectInvalid(d => { d.Style.Best[100] = 299; d.Style.Mastered.Add(100); });
+        RejectInvalid(d => d.Daily = new() { Day = GameState.Today, Ticks = TrialRecord.MaxTicks+1, Recording = Guid.NewGuid() });
+        RejectInvalid(d => d.Daily = new() { Ticks = 100, Recording = Guid.NewGuid() });
+        RejectInvalid(d => d.Discoveries[0].Areas[0].Trial = new() { Ticks = 10, Recording = Guid.NewGuid() });
         var visor = new GearItem("invalid",ModuleType.Visor,ModuleRarity.Common,"Azure Visor",[]) {
             Gear = new(MineralType.Azure,1,[new("azure_damage",6)]) };
         RejectInvalid(d => d.Inventory.Add(visor with { Type = ModuleType.Hull }));
@@ -364,22 +403,59 @@ public partial class CampaignFixtures : Node
         RejectInvalid(d => d.Inventory.Add(visor with { Gear = visor.Gear with { Passives = [new("azure_damage",7)] } }));
         RejectInvalid(d => d.Inventory.Add(visor with { Synergy = new(SynergyKind.Attunement,MineralType.Solar,Family:ModuleType.Visor) }));
         RejectInvalid(d => d.Inventory.Add(visor with { Trick = new TrickModule() }));
+        RejectInvalid(d => d.Inventory.Add(visor with { OllieBonus = new("ollie_charge",10) }));
+        var jump = GearItem.Roll(ModuleType.Ollie,new Random(55));
+        RejectInvalid(d => d.Inventory.Add(jump with { OllieBonus = new("grind_speed",8) }));
+        RejectInvalid(d => d.Inventory.Add(jump with { OllieBonus = new("ollie_charge",21) }));
         RejectInvalid(d => d.Discoveries[0].PrimaryMineral = (MineralType)999);
         RejectInvalid(d => d.Discoveries.Add(d.Discoveries[0]));
         RejectInvalid(d => d.Discoveries[0].Areas[0].Goal = MissionGoal.Boss);
         RejectInvalid(d => d.Discoveries[0].Areas[1].Clears = 1);
         RejectInvalid(d => d.Discoveries[0].Areas = []);
-        void BlockWrite(Action action)
+        void BlockWrite(Action action,string suffix = "")
         {
             // Occupy only the smoke save's staging path. Always release it, even on assertion failure.
-            System.IO.Directory.CreateDirectory(path + ".tmp");
+            string staging = path + suffix + ".tmp";
+            System.IO.Directory.CreateDirectory(staging);
             try { action(); }
-            finally { System.IO.Directory.Delete(path + ".tmp"); }
+            finally { System.IO.Directory.Delete(staging); }
         }
+        // Yesterday's faster daily should have no bearing on today's run.
+        state.Data.Daily = new() { Day = GameState.Today-1, Ticks = 1, Recording = Guid.NewGuid() };
+        Check(state.StartTrial(),"start next daily");
+        var race = state.ActiveMission!.Race!;
+        Check(race.FirstTicks<0 && race.Previous.Count==0,"reset daily target");
+        race.Trace.AddRange(new RiderModel.RacePose[3]);
+        BlockWrite(() =>
+        {
+            Check(state.FinishTrial(race,2)=="Record save failed" && state.Data.Daily.Ticks==1 &&
+                System.IO.File.ReadAllText(path)==original, "record rollback");
+        });
+        BlockWrite(() =>
+        {
+            Check(state.FinishTrial(race,2).Contains("Ghost unavailable") && state.Data.Daily.Ticks==2,
+                "a blocked ghost write must keep the time");
+        }, ".daily.ghost");
+        state.EndPractice();
+        Check(state.OpenSlot(1,false,0) && state.Data.Daily.Ticks==2 && state.StartTrial() &&
+            state.ActiveMission!.Race is { FirstTicks:2, Previous.Count:0 }, "reload time without ghost");
+        state.EndPractice();
+        System.IO.File.WriteAllText(path,original);
+        Check(state.OpenSlot(1,false,0), "restore slot after daily");
+        state.Data.WorkshopUnlocked = true;
+        BlockWrite(() =>
+        {
+            Check(state.CraftTool(GameState.Work.BuyExtractor).Contains("Change canceled") &&
+                state.Data.Scrap == 10 && state.Data.TotalMinerals == 15 && state.Data.Extractors == 0, "tool rollback");
+            Check(state.CraftPart("ice_lance",ModuleType.Flip).Contains("Change canceled") &&
+                state.Data.Scrap == 10 && state.Data.TotalMinerals == 15 && state.Data.Loose.Count == 0, "socket part rollback");
+        });
+        Check(state.OpenSlot(1,false,0), "restore slot after blocked crafting");
         BlockWrite(() =>
         {
             state.Purchase(GameState.Upgrade.Hull);
-            Check(state.Data.HullLevel == 0 && state.Data.Scrap == 10 && state.SaveError.Length > 0, "purchase rollback");
+            Check(state.Data.HullLevel == 0 && state.Data.Scrap == 10 && state.Data.RecoveredMinerals[MineralType.Azure] == 15 &&
+                state.SaveError.Length > 0, "mixed purchase rollback");
             state.Equip(state.Loadout().TrickFor(1), 2);
             Check(state.Loadout().TrickFor(2) == null, "equipment rollback");
             Check(state.GenerateDiscovery(ProbeTier.Basic) == null && state.Data.ProbeLaunchCount == 1 &&
@@ -400,13 +476,15 @@ public partial class CampaignFixtures : Node
         var d = state.Data;
         Check(d.Objective == 1 && d.Inventory[0].Type == ModuleType.Grab && state.Power == 100,"starter and opening");
         Check(state.Loadout().TrickFor(2) == null && state.Loadout().Ultimate == null,"empty slots");
+        var stats = new RiderStats();
+        stats.Resolve(state.Loadout());
+        Check(stats["landing_recovery"] == -.1f && stats["rotation_acceleration"] == 0,"starter flip recovery");
         var site = d.Discoveries.First();
         Check(site.MinPower == 90 && site.MaxPower == 110,"discovery range");
         Check(!state.PrepareMission(site.Id,Campaign.Signal),"guardian lock");
         state.Equip(state.Loadout().TrickFor(1),2);
         Check(state.Power == 100,"duplicate binding");
-        state.Purchase(GameState.Upgrade.Hull);
-        Check(state.Power > 100 && site.MinPower == 90,"discovery persistence");
+        Check(state.CanUpgrade(GameState.Upgrade.Hull),"opening haul can fund a first upgrade");
         int before = d.Inventory.Count;
         Check(LaunchNext(state) && state.ConfirmLanding(),"discover second mission");
         var failed = state.ActiveMission;
@@ -416,7 +494,6 @@ public partial class CampaignFixtures : Node
         Check(d.Objective == 1 && d.Inventory.Count == before && site.Areas[failed.AreaIndex].Visits == 1 &&
             site.Areas[failed.AreaIndex].Clears == 0,"failed cargo and permanent reveal");
         state.Modify(GameState.Work.Unlock,"starter-Flip",TrickTrigger.OnComplete);
-        var minerals = new Dictionary<MineralType,int> { [MineralType.Azure] = 8 };
         int total = Campaign.Objectives * Campaign.Sectors.Length;
         for (int i = 1; i < total; i++)
         {
@@ -424,6 +501,11 @@ public partial class CampaignFixtures : Node
             {
                 state.Travel();
                 Check(d.Sector == i/Campaign.Objectives && d.Objective == 0,"sector travel");
+                if (d.Sector == 2)
+                {
+                    stats.Resolve(state.Loadout());
+                    Check(stats["ultimate_charge"] == .1f,"Overclock doubles its charge bonus");
+                }
             }
             Check(LaunchNext(state),"prepare contract");
             if (i == 1) Check(state.ActiveMission.Goal == failed.Goal && state.ActiveMission.AreaIndex == failed.AreaIndex,"retry area");
@@ -431,22 +513,40 @@ public partial class CampaignFixtures : Node
             if (d.Objective+1 is 7 or 14) Check(state.ActiveMission.GearBudget >= 2,"milestone cargo");
             if (i == total - 1) return state.ActiveMission.Finale;
             Check(state.ConfirmLanding(),"chart saved");
-            state.CompleteActiveMission(minerals,0);
+            // Reproduce the three-clear playtest balance: 16/10 from the opener,
+            // then 32 scrap and 20 minerals per clear including mission rewards.
+            int minerals = i <= 2 ? 19 : 8;
+            int scrap = i <= 2 ? 32 - state.ActiveMission.Reward : 0;
+            state.CompleteActiveMission(new Dictionary<MineralType,int> { [MineralType.Azure] = minerals },scrap);
             Check(CheckStory(state,i%Campaign.Objectives+1),"transmission milestone");
             var result = state.LastMissionResult!;
             if (i <= 3) Check(result.Gear.Single(g => g.Gear != null).Type == RiderGear.Slots[i-1],"no-kill rider drop");
-            Check(result.TotalCollected == 8 + result.MineralBonus && result.Scrap == result.ScrapReward, "extraction rewards");
-            if (i is >= 2 and <= 6)
+            Check(result.TotalCollected == minerals + result.MineralBonus && result.Scrap == scrap + result.ScrapReward, "extraction rewards");
+            if (i is >= 5 and <= 9)
                 Check(result.DrillYield == 2 && result.DrillMineral == site.SecondaryMineral, "drill receipt");
-            if (i == 1)
+            if (i == 2)
             {
-                for (int n=0;n<3;n++) state.RefineMineral(MineralType.Azure);
-                state.ImproveSystem("Reactor");
-                Check(d.Reactor == 1,"plasma");
+                Check(d.Scrap == 80 && state.GetTotalRecoveredMinerals() == 50,"three-clear haul");
+                state.Purchase(GameState.Upgrade.Hull);
+                state.Purchase(GameState.Upgrade.Hull);
+                Check(d.HullLevel == 2 && d.Scrap == 5 && !state.CanUpgrade(GameState.Upgrade.Hull) &&
+                    state.CanUpgrade(GameState.Upgrade.Ollie),"two hull levels or split the budget");
+                Check(state.Power > 100 && site.MinPower == 90,"discovery persistence");
                 state.DeployDrill(site.Id);
-                Check(d.DrillTrips == 5,"drill");
+                Check(d.DrillTrips == 0 && d.Scrap == 5,"save the Basic probe budget on a rejected drill");
+                state.ImproveSystem("Reactor");
+                Check(d.Reactor == 1 && d.TotalMinerals == 30,"first reactor level");
+                state.ImproveSystem("Reactor");
+                state.ImproveSystem("Armor");
+                Check(d.Reactor == 1 && d.Armor == 1 && d.TotalMinerals == 10,"first system levels and rejected second purchase");
             }
-            if (i == 6) Check(d.DrillTrips == 0,"depletion");
+            if (i == 4)
+            {
+                int balance = d.Scrap;
+                state.DeployDrill(site.Id);
+                Check(d.DrillTrips == 5 && d.Scrap == balance - 15,"drill");
+            }
+            if (i == 9) Check(d.DrillTrips == 0,"depletion");
             Check(d.CompletedMissionCount == i+1,"settle once");
         }
         return false;

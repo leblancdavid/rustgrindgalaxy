@@ -234,7 +234,8 @@ public partial class GameState : Node
         if (_unreadable || ActiveMission != null || !Enum.IsDefined(probeTier)) return null;
         int price = Campaign.ProbeCost(Data,probeTier);
         if (Data.Scrap < price) return null;
-        var discovery = _generator.GenerateDiscovery(probeTier,Data.Discoveries.Count == 0 && Data.CampaignVersion > 0);
+        var (destination, pair) = Campaign.NextDestination(Data);
+        var discovery = _generator.GenerateDiscovery(probeTier,destination,pair,Data.Sector);
         if (Data.CampaignVersion > 0)
         {
             Campaign.Survey(Data, discovery, Power);
@@ -280,6 +281,7 @@ public partial class GameState : Node
         run.AreaIndex = areaIndex;
         if (Data.CampaignVersion > 0) BeginContract(discovery, run);
         run.Route = new MissionRoute(discovery,run.RunSeed,run.Opening,goal,Math.Max(0,areaIndex));
+        if (!FullKit) run.RobotColors = run.Route.Owner?.Paint;
         return run;
     }
 
@@ -288,7 +290,7 @@ public partial class GameState : Node
     public int Level(Upgrade upgrade) => upgrade == Upgrade.Hull ? Data.HullLevel : Data.OllieLevel;
     public int Cost(Upgrade upgrade) => Campaign.UpgradeCost(Level(upgrade));
     public bool CanUpgrade(Upgrade upgrade) => ActiveMission == null && Level(upgrade) < MaxLevel
-        && Data.Scrap + GetTotalRecoveredMinerals() >= Cost(upgrade);
+        && Data.Scrap + Data.TotalMinerals >= Cost(upgrade);
 
     public void Purchase(Upgrade upgrade)
     {
@@ -300,14 +302,7 @@ public partial class GameState : Node
     {
         var spent = Math.Min(Cost(upgrade), Data.Scrap);
         Data.Scrap -= spent;
-        var remaining = Cost(upgrade) - spent;
-        foreach (var key in Data.RecoveredMinerals.Keys.OrderByDescending(k => Data.RecoveredMinerals[k]).ToArray())
-        {
-            var amount = Math.Min(remaining, Data.RecoveredMinerals[key]);
-            Data.RecoveredMinerals[key] -= amount;
-            remaining -= amount;
-            if (remaining == 0) break;
-        }
+        SpendMinerals(Cost(upgrade) - spent);
         if (upgrade == Upgrade.Hull) Data.HullLevel++;
         else Data.OllieLevel++;
     }
@@ -337,7 +332,7 @@ public partial class GameState : Node
 
         foreach (var entry in collectedMinerals)
         {
-            var key = entry.Key.ToString();
+            var key = entry.Key;
             Data.RecoveredMinerals[key] = Data.RecoveredMinerals.GetValueOrDefault(key) + entry.Value;
         }
 
@@ -376,11 +371,9 @@ public partial class GameState : Node
         LastMissionResult = null;
     }
 
-    public int GetTotalRecoveredMinerals()
-    {
-        EnsureRecoveredMineralKeys();
-        return Data.RecoveredMinerals.Values.Sum();
-    }
+    // GDScript counters are limited to signed 64-bit integers. Purchases and
+    // receipts use the exact balance, including very high Chromatic ranks.
+    public long GetTotalRecoveredMinerals() => (long)System.Numerics.BigInteger.Min(long.MaxValue,Data.TotalMinerals);
 
     public string GetRecoveredMineralSummary()
     {
@@ -402,8 +395,9 @@ public partial class GameState : Node
 
     private static GameData ValidateSlot(GameData data)
     {
-        if (data.Inventory == null || data.Equipped == null || data.Discoveries == null || data.RecoveredMinerals == null ||
-            data.Plasma == null || data.ExpeditionDestination == null ||
+        if (data.Style?.IsValid()!=true || data.Daily is { Valid:false } or { Day:0 } ||
+            data.Inventory == null || data.Equipped == null || data.Discoveries == null || data.RecoveredMinerals == null ||
+            data.ExpeditionDestination == null ||
             data.CampaignVersion is < 0 or > 1 || data.Sector is < 0 or > Campaign.Last ||
             data.Objective is < 0 or > Campaign.Objectives || data.Prestige < 0 || data.Medals == null ||
             data.ProbeLaunchCount < 0 || data.Scrap < 0 || data.CompletedMissionCount < 0 ||
@@ -490,13 +484,7 @@ public partial class GameState : Node
     private void EnsureRecoveredMineralKeys()
     {
         foreach (var mineral in Enum.GetValues<MineralType>())
-        {
-            var key = mineral.ToString();
-            if (Data.RecoveredMinerals.ContainsKey(key) == false)
-            {
-                Data.RecoveredMinerals[key] = 0;
-            }
-        }
+            Data.RecoveredMinerals.TryAdd(mineral,0);
     }
 
     private MissionResultData CreateMissionResult(bool succeeded, IReadOnlyDictionary<MineralType, int> collectedMinerals)
@@ -507,6 +495,7 @@ public partial class GameState : Node
         return new MissionResultData
         {
             Succeeded = succeeded,
+            Style = mission.Style,
             MissionTitle = $"{mission.MissionTitle}  /  {MissionRoute.Goals[(int)mission.Goal]}",
             ThemeLabel = mission.ThemeLabel,
             DifficultyTier = mission.DifficultyTier,

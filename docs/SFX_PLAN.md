@@ -115,7 +115,7 @@ The first listening test is a single jump. Close your eyes and listen for when t
 | Low hull and destruction | Crossing 25% hull triggers a descending double pulse just after the impact. Upper harmonics help it carry on small speakers. On destruction the motor cuts out. Cargo rattles away on respawn only if something was lost. |
 | Ultimate | One brief ready cue. Overclock adds a motor surge, a low sustained layer and a spin-down when it ends. |
 
-The board strains uphill on the ground or a rail. Permanent Ollie, hull and reactor upgrades add a faint coil tone at speed and lower the motor pitch.
+The board strains uphill on the ground or a rail. Permanent Ollie, hull and reactor upgrades add a faint coil tone at speed and lower the motor pitch. Try swapping Boards in Practice at the same speed. A level 21 Board lowers the motor by one more semitone at full speed. Idle pitch and volume stay the same.
 
 Near the edge of balance, listen for an irregular electrical flutter. At 25% hull or less, a loose fitting rattles while moving. A perfect landing with at least two completed air tricks gets a quiet rising chord in place of the single latch. These details follow **Motor & grind**.
 
@@ -172,12 +172,16 @@ The [reflection mix](../scripts/game/GameAudio.Acoustics.cs) follows the same po
 | Jungle, Hills, Desert | Foliage softens the high end. Hills sound open. The desert has the faintest return. |
 | Mountain, Ruins | A distinct distant echo on the mountainside. Broken walls add a closer reflection in the ruins. |
 | Underwater, Caves | A muffled wash underwater. A clear second impact and the longest tail in the caves. |
+| Asteroid belt, Basalt wastes, Relay base | Almost no return in orbit. Distant echoes from the basalt and a shorter reflection off bunker walls. |
+| Launch bay, Gun deck, Drive core | A broad hangar echo, close metallic slap off the battery housing and a longer tail in the reactor. A booster cue marks loss of gravity and a seal sound marks re-entry. |
+
+The 22 biomes share ten sets of ambient loops and local recordings. Asteroids use Caves, basalt uses Desert, the base and gun deck use Industrial, and the launch bay and drive core use Station. The mineral regions also share the acoustics of their habitats: Caves for Cinder and Umbra, Industrial for Solar, Desert for Lumen, Mountain for Azure and Jungle for Verdant.
 
 Listen for the change in reflections below a trapdoor, down in a waterfall basin, or next to a lift, inverter or portal. On a two-level bridge the lower route gets a short, close reflection. The upper route, gaps and suspended rails sound more open. The environmental bus leaves radio voices, steel knocks, warning ticks, shield and hull feedback, pickup chimes, menus and music alone. Inventory and pause silence the return, including any buffered tail.
 
 ### Warnings players can learn
 
-The 86 enemy species share cues by attack type. Listen for a spring winding tight before a pounce, a descending rush before a dive, and a dragging tread on heavy machines. Larger bodies pitch the windup lower. A Bomb Bot's fuse accelerates as it approaches detonation.
+The 146 enemy species share cues by attack type. Listen for a spring winding tight before a pounce, a descending rush before a dive, and a dragging tread on heavy machines. Larger bodies pitch the windup lower. A Bomb Bot's fuse accelerates as it approaches detonation.
 
 Two [approach messages](../scripts/game/CampaignStory.cs) give audible instructions: “Jump on the last tick” and “Hear that whistle?” Each [marked strike](CAMPAIGN_LOOP.md#sectors-and-progression) keeps its sound when the Crown borrows it.
 
@@ -195,6 +199,8 @@ At arena entry each guardian has a distinct mechanical sound under the alarm: th
 
 ## Ship, routes and rewards
 
+Listen for progressively higher salvage notes from Common through Unique. Legendary and Unique equipment add a crystal accent, with the higher note for Unique. Results replay the accent for the highest qualifying reward. On a successful return the crew can exchange a short radio message during unloading; **Dialogue chirps** controls the voice and leaves the caption visible.
+
 Ride from left to right across the [ship deck](../scripts/world/ShipDeck.Audio.cs). The furnace pump, Augments motor, soft Bridge hum, Systems buzz and Hangar fans stay with their machines. Jump and land to compare the close workbench with the more reflective cargo bay. The Hangar quiets while the mining ship is away. Behind the bulkhead, a ratchet, welder, service robot or occasional hull creak sounds between stretches of quiet.
 
 Entering a station opens a hydraulic door. Returning to the deck releases the seal. Machinery and maintenance stop during station work and inventory. These sounds follow **Ambience**. The station's button feedback and transaction confirmations stay on **UI**.
@@ -202,8 +208,10 @@ Entering a station opens a hydraulic door. Returning to the deck releases the se
 | Where | What to hear |
 | --- | --- |
 | Ship and menus | Low ventilation connects the deck. A Bridge scan sweeps back with a reply, the Foundry vents heat and Augments seats a part with a spring click. Ship transactions sound their confirmation after a successful save. |
-| [Ten biomes](ENVIRONMENT_INVENTORY.md#biome-packs) | At borders the backgrounds crossfade: conveyors in Industrial, hull flex in Station, insects in Jungle, grass in Hills, blowing grit in Desert, gusts in Mountain, bubbles Underwater, drips in Caves, loose masonry in Ruins and passing traffic in City. Wind and rain follow the weather. |
+| [Ten ambient sets](ENVIRONMENT_INVENTORY.md#biome-packs) | At borders the backgrounds crossfade: conveyors in Industrial, hull flex in Station, insects in Jungle, grass in Hills, blowing grit in Desert, gusts in Mountain, bubbles Underwater, drips in Caves, loose masonry in Ruins and passing traffic in City. Wind and rain follow the weather. |
 | Route and mission | Gold pads fire upward; green pads surge forward. Checkpoints play a short rising sweep. Lockdown clamps shut and vents on release. The Escape shockwave grows as it closes in. Races have a three-count and a distinct start tone. The ghost stays silent. |
+| [Passages](ENVIRONMENT_INVENTORY.md#dynamic-passages) | Listen for a low hydraulic stroke as the lift starts and a seal as it docks. A quicker stroke opens the hatch. Both machines use **Ambience**. The inverter pairs a low gravity sweep with a boost at release. The gate pairs a higher sweep with a trailing energy tone. Both fields use **SFX**. |
+| Rapids and pools | **Ambience** carries a separate pitched-down rain loop beside the chute or waterfall. It fades across the pool, plays lower over lava and falls silent on ice and snow. Listen for the boost cue as the board picks up the current and the reef splash on water landings. Powder Falls keeps the mountain ambience and snow landing sound. |
 | Cargo and extraction | Scrap rattles into a bin; minerals ring briefly. A magnet haul groups pickups into a short flurry. A locked gate strains against its bolts. At extraction the bolts slide free and the cargo bay seals. |
 
 ## Sources and rebuilding

@@ -41,6 +41,7 @@ public partial class GameState
         var counts = new int[Campaign.Sectors.Length];
         foreach (var site in data.Discoveries)
         {
+            site.AlignDeposits();
             int ordinal = counts[site.Sector]++;
             // Older slots have aggregate visit counts but no record of individual landings.
             // Keep their campaign milestones and unlock the new chart without charging again.
@@ -51,7 +52,8 @@ public partial class GameState
             {
                 var area = site.Areas[i];
                 if (area == null || !Enum.IsDefined(area.Goal) || (area.Goal == MissionGoal.Boss) != (i == Campaign.Signal)
-                    || area.Clears < 0 || area.Visits < area.Clears || area.BestSeconds < 0)
+                    || area.Clears < 0 || area.Visits < area.Clears || area.BestSeconds < 0 ||
+                    area.Trial is { } trial && (!trial.Valid || trial.Day!=0 || area.Clears==0))
                     throw new System.Text.Json.JsonException("Invalid landing area.");
             }
         }
@@ -177,10 +179,14 @@ public partial class GameState
 
     private void SettleContract(MissionRunData run, MissionResultData result)
     {
+        run.Style.Bank(Data.Style);
         result.CarriedTuners = run.Tuners;
         while (run.GearRolled < run.GearBudget) RollCargo(run,true);
         // Each sector guardian funds one guaranteed tuning opportunity on first clear.
         if (run.CampaignObjective && run.Goal == MissionGoal.Boss && !Campaign.Finished(Data)) run.Tuners++;
+        // Keep bag order and the most recent haul across station changes and reloads.
+        foreach (var gear in run.Cargo) gear.Received = Data.CompletedMissionCount+1;
+        foreach (var part in run.Parts) part.Received = Data.CompletedMissionCount+1;
         Data.Inventory.AddRange(run.Cargo);
         Data.Loose.AddRange(run.Parts);
         Data.Tuners += run.Tuners;
@@ -194,6 +200,13 @@ public partial class GameState
         if (run.AreaIndex >= 0)
         {
             var area = site.Areas[run.AreaIndex];
+            // Freeze the first cleared route for races only. Normal revisits
+            // still generate fresh geometry and cargo.
+            if (area.Clears==0)
+            {
+                area.TrialSeed = run.RunSeed;
+                area.TrialOpening = run.Opening;
+            }
             area.Clears++;
             bool best = run.RideSeconds > 0 && (area.BestSeconds == 0 || run.RideSeconds < area.BestSeconds);
             if (best) area.BestSeconds = run.RideSeconds;
@@ -205,7 +218,7 @@ public partial class GameState
         Data.BestPowerCleared = Math.Max(Data.BestPowerCleared,run.Power);
         if (Data.DrillTrips > 0 && GetDiscovery(Data.DrillSite) is { } mine)
         {
-            Data.RecoveredMinerals[mine.SecondaryMineral.ToString()] += Data.Drills;
+            Data.RecoveredMinerals[mine.SecondaryMineral] += Data.Drills;
             Data.DrillTrips--;
             result.DrillMineral = mine.SecondaryMineral;
             result.DrillYield = Data.Drills;
@@ -249,7 +262,7 @@ public partial class GameState
             Data.Objective = 0;
             Data.Sector++;
             if (Data.Sector == 2 && !Data.StarterTricks.Any(g => g.Type == ModuleType.Ultimate))
-                Data.StarterTricks.Add(TrickModule.Starters().First(g => g.Type == ModuleType.Ultimate));
+                Data.StarterTricks.Add(TrickModule.StarterUltimate());
         }, Data.Scrap - Campaign.EngineCost(Data) < Campaign.ProbeCost(Data,ProbeTier.Basic)
             ? "Sector reached. Previous destinations are still open."
             : "Sector reached. Launch a probe to begin.", null);
@@ -263,15 +276,10 @@ public partial class GameState
         if (level < 0 || (system == "Core" ? level >= Data.Sector + 1 + Data.Prestige : level >= SystemLimit))
             return "System at capacity.";
         int cost = SystemCost(level);
-        if (Data.TotalPlasma < cost) return "Refine minerals at the Foundry first.";
+        if (Data.TotalMinerals < cost) return $"Need {cost} minerals.";
         return SaveShipChange(() =>
         {
-            foreach (var key in Data.Plasma.Keys.OrderByDescending(k => Data.Plasma[k]).ToArray())
-            {
-                int spent = (int)System.Numerics.BigInteger.Min(cost,Data.Plasma[key]);
-                Data.Plasma[key] -= spent;
-                cost -= spent;
-            }
+            SpendMinerals(cost);
             if (system == "Reactor") Data.Reactor++;
             else if (system == "Armor") Data.Armor++;
             else Data.Core++;
@@ -280,10 +288,10 @@ public partial class GameState
 
     public string DeployDrill(string id)
     {
-        if (GetDiscovery(id) is not { Clears: > 0 } || Data.DrillTrips > 0 || Data.Scrap < 4) return "Drill unavailable.";
+        if (GetDiscovery(id) is not { Clears: > 0 } || Data.DrillTrips > 0 || Data.Scrap < Campaign.DrillCost) return "Drill unavailable.";
         return SaveShipChange(() =>
         {
-            Data.Scrap -= 4;
+            Data.Scrap -= Campaign.DrillCost;
             Data.Drills = 2 + Data.Sector;
             Data.DrillSite = id;
             Data.DrillTrips = 5;

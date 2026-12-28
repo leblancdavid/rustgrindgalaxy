@@ -94,9 +94,13 @@ def bake():
     # Brushed alloy, painted armor, access panels and perforated deck.
     brush = .58*noise(7, 211)+.25*noise(28, 118)+.17*grain
     score = ramp(.38, .67, scratches)*ramp(-.1, .42, patina)
+    # Bundles of dragged gouges. Keep the coordinates periodic at both edges.
+    drag = Y+.018*wave(X)+.0018*fleck
+    rake = ramp(.16, .018, border(27*drag))*ramp(.06, .45, dirt+.15*brush)
+    score = np.maximum(score, rake)
     add(paint("36455c", "efeee3", .51+.33*brush+.10*dirt+.28*score),
         brush*.14-score*.25, .43+.16*brush-.25*score, .95)
-    chips = ramp(.79, 1.05, .55*patina+.48*grain+.66*fleck)
+    chips = ramp(.58, .91, .55*patina+.48*grain+.66*fleck+.32*rake)
     coat = paint("453641", "e3b9a1", .62+.085*grain+.12*dirt+.23*score)
     add(glaze(coat, "434754", chips), .035*grain-.34*chips-score*.14, .46+.12*dirt-.21*chips, 1.1)
     u, v = X*2, Y*3
@@ -111,7 +115,16 @@ def bake():
     value = .1+.48*plate+.18*lip+.08*patina+.05*brush-.36*vent-.42*screw
     panel = paint("121925", "becfda", value)
     panel = glaze(panel, "d79d55", ramp(.1, .085, dy)*ramp(.26, .29, dx)*plate*.7)
-    add(panel, plate-.52*vent-.46*screw+lip*.14, .73-.24*plate+.08*dirt, 1.4)
+    # Weld puddles overlap along alternating plate seams. Oxide collects at
+    # their edges; a narrow streak of oil runs down from the bolt recess.
+    bead = ramp(.038, .009, np.abs(dx-.026+.006*wave(48*Y)))*ramp(-.34, .13, patina)
+    weld = bead*(.74+.26*wave(48*Y))
+    oxide = ramp(.09, .48, dirt+.45*fleck+.19*grain)*ramp(.19, .035, seam)
+    leak = ramp(.034, .006, np.abs(dx-.086+.009*dirt))*ramp(.14, .2, v%1)*ramp(.72, .24, v%1)
+    panel = glaze(glaze(panel, "bcb5a3", weld), "a45329", oxide*.91)
+    panel = glaze(glaze(panel, "202132", leak*.82), "cad7e1", chips*.69)
+    add(panel, plate-.52*vent-.46*screw+lip*.14+.27*weld-.19*chips,
+        .73-.24*plate+.08*dirt-.33*leak+.23*oxide, 1.4)
     slot = np.hypot(np.maximum(border(6*X+.5*np.floor(12*Y))-.24, 0), (12*Y % 1-.5)*.5)
     cut = ramp(.12, .18, slot)
     rim = ramp(.12, .17, slot)*ramp(.22, .18, slot)
@@ -321,8 +334,11 @@ def bake():
     brass = ramp(.023, .014, np.abs(v-.22))*ramp(.14, .11, u)*ramp(.32, .18, border(20*X+6*Y))
     cut = seam+.68*track+socket-.78*screw+slot+.32*vent
     alloy = paint("0c1628", "dae3e7", .59+.07*dirt+.064*brush-.55*cut+.23*lip)
-    add(glaze(alloy, "ffc36a", brass+.42*screw), -.37*cut+.17*lip+.035*brush,
-        .49+.21*cut-.22*brass+.062*patina, 1.36)
+    drip = ramp(.028, .003, np.abs(u-.321+.009*dirt))*ramp(.23, .27, Y)*ramp(.68, .31, Y+.15*patina)
+    rust = ramp(.01, .58, patina+.28*fleck+.18*grain)*ramp(.075, .012, np.abs(door-.391))
+    alloy = glaze(glaze(alloy, "b25628", rust), "15162a", drip*.88)
+    add(glaze(alloy, "ffc36a", brass+.42*screw), -.37*cut+.17*lip+.035*brush-.11*rust,
+        .49+.21*cut-.22*brass+.062*patina-.28*drip+.32*rust, 1.36)
 
     # Slatted radiator with two punched mounting rails and a bright return.
     rail = ramp(.031, .013, np.abs(u-.369))
@@ -352,8 +368,11 @@ def bake():
     groove = ramp(.031, .009, np.minimum(sun, border_cut))+.86*spokes
     gold = ramp(.019, .006, np.minimum(sun, np.abs(border_cut-.049)))*ramp(-.66, .15, dirt+.48*fleck)
     tablet = paint("281b27", "e4cdaa", .57+.13*dirt-.18*pits+.094*grain-.46*groove)
-    add(glaze(tablet, "ffc467", gold), .044*grain-.37*groove+.21*gold-.19*pits,
-        .76+.11*dirt-.48*gold, 1.46)
+    erosion = ramp(.1, .57, patina+.49*fleck+.29*grain)*ramp(.13, .04, border_cut)
+    gold *= 1-erosion
+    tablet = glaze(tablet, "484138", np.maximum(erosion, cracks)*.84)
+    add(glaze(tablet, "ffc467", gold), .044*grain-.37*groove+.21*gold-.19*pits-.24*erosion-.36*cracks,
+        .76+.11*dirt-.48*gold+.18*erosion, 1.46)
 
     # Rock fissures eroded along the bedding plane. Thin pale veins collect
     # on one side of the split, broken up by inclusions and grit.

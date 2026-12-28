@@ -23,15 +23,14 @@ internal sealed class MissionLighting
         BackgroundMode = Godot.Environment.BGMode.Color,
         AmbientLightSource = Godot.Environment.AmbientSource.Color,
         FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Depth,
-        FogDepthBegin = 836, FogDepthEnd = 2130, FogDepthCurve = .83f,
+        FogDepthBegin = MissionView3D.RideDistance+136, FogDepthEnd = 5750, FogDepthCurve = .76f,
         FogLightEnergy = .66f, FogSkyAffect = 0,
         SsaoEnabled = true, SsaoRadius = 7, SsaoIntensity = 1.55f,
         SsaoPower = 1.45f, SsaoDetail = .77f
     };
-    private readonly DirectionalLight3D _sun = Sun("PlanetSun",950);
+    private readonly DirectionalLight3D _sun = Sun("PlanetSun",MissionView3D.RideDistance+250);
 
-    // The orthographic camera keeps the ride in a thin slice near its far
-    // shadow split. Use the whole atlas for that slice, including the ship.
+    // Concentrate the shadow atlas on the play surface and its actors.
     internal static DirectionalLight3D Sun(string name,float reach) => new()
     {
         Name = name, ShadowEnabled = true, DirectionalShadowMaxDistance = reach,
@@ -57,6 +56,10 @@ internal sealed class MissionLighting
 
     internal Vector3 SunDirection => _sun.Basis.Z;
     internal Color SkyReflection { get; private set; }
+    // The same destination always has the same hour, including retries. The
+    // sky, cloud bank, globe terminator, directional shadows and fill agree.
+    internal readonly record struct Daylight(Color Zenith,Color Horizon,float Tint,float Energy,float Elevation);
+    internal Daylight Hour { get; }
 
     public MissionLighting(Node3D view, MissionRunData mission)
     {
@@ -65,7 +68,14 @@ internal sealed class MissionLighting
         Glow(_environment);
         // A low, front-facing sun would project the entire head and torso
         // beyond the back of a 54 px catwalk. Cast along the route instead.
-        float pitch = rng.Next(43,55);
+        Hour = ((route.LandscapeSeed >> 9)&3) switch
+        {
+            0 => new(new("524178"),new("ffad87"),.42f,.83f,39), // dawn
+            1 => new(new("4286c6"),new("ffefc3"),.18f,1.09f,57),
+            2 => new(new("422952"),new("ff8353"),.51f,.79f,36), // sunset
+            _ => new(new("101831"),new("7cb3ff"),.64f,.54f,48)
+        };
+        float pitch = Hour.Elevation+rng.Next(-3,4);
         float yaw = rng.Next(54,69)*(rng.Next(2)==0 ? -1 : 1);
         _sun.RotationDegrees = new(-pitch,yaw,0);
         _rim.RotationDegrees = new(-17,180+yaw,0);
@@ -76,7 +86,7 @@ internal sealed class MissionLighting
             EnvironmentTheme.Industrial => new("ffdaab"),
             _ => new("fff1d7")
         };
-        float exposure = .91f + .18f*rng.NextSingle();
+        float exposure = (.91f + .18f*rng.NextSingle())*Hour.Energy;
         bool low = mission.Modifiers.Contains(MissionModifierType.LowVisibility);
         foreach (Biome zone in System.Enum.GetValues<Biome>())
         {
@@ -92,6 +102,18 @@ internal sealed class MissionLighting
                 Biome.Caves => ("b39fe8", .34f, "cab9ff", .61f),
                 Biome.Ruins => ("c2a7c5", .43f, "ffdb9d", 1.03f),
                 Biome.City => ("96b2f8", .42f, "d2deff", .87f),
+                Biome.Asteroid => ("8c9bde", .37f, "ecf3ff", 1.29f),
+                Biome.Barrens => ("cfacaf", .45f, "ffe0b3", 1.38f),
+                Biome.Outpost => ("a9bce7", .41f, "ffe4c2", 1.12f),
+                Biome.Hangar => ("88aff8", .45f, "c6eaff", .98f),
+                Biome.GunDeck => ("b4a4da", .38f, "ffd0b7", .94f),
+                Biome.Reactor => ("75ccd9", .38f, "b4edff", .85f),
+                Biome.Caldera => ("e0826b", .44f, "ffa060", 1.04f),
+                Biome.Dynamo => ("a9acff", .43f, "ffde87", .98f),
+                Biome.SunDunes => ("fff0c7", .59f, "fff1bd", 1.61f),
+                Biome.Abyss => ("a67fe4", .23f, "c3a3ff", .39f),
+                Biome.IceFjord => ("92d6fc", .55f, "dcffff", 1.22f),
+                Biome.Wildwood => ("a1dbc0", .47f, "f2ffae", 1.13f),
                 _ => throw new System.ArgumentOutOfRangeException(nameof(zone))
             };
             var sky = new Color(MissionRoute.Regions[(int)zone].Sky);
@@ -101,10 +123,14 @@ internal sealed class MissionLighting
                 Biome.Jungle => "5fffc1", Biome.Hills => "ffe699",
                 Biome.Desert => "ff9572", Biome.Mountain => "80cbff",
                 Biome.Underwater => "4fffd6", Biome.Caves => "e683ff",
-                Biome.Ruins => "ffae5a", _ => "ff66ac"
+                Biome.Ruins => "ffae5a", Biome.City => "ff66ac",
+                _ => MissionRoute.Regions[(int)zone].Accent
             };
-            _regions[(int)zone] = new(sky,new(fill),ambient*(low ? .65f : 1),
-                new Color(key).Lerp(sunlight,.38f),sun*exposure*(low ? .8f : 1),new(reflected));
+            bool fixedLight = zone is Biome.Abyss or Biome.SunDunes or Biome.Caldera;
+            float tint = route.InOrbit || fixedLight || zone is Biome.Caves or Biome.Underwater ? 0 : Hour.Tint;
+            _regions[(int)zone] = new(sky.Lerp(Hour.Zenith,tint),new Color(fill).Lerp(Hour.Zenith,.39f*tint),
+                ambient*(low ? .65f : 1),new Color(key).Lerp(sunlight,.38f).Lerp(Hour.Horizon,tint),
+                sun*(fixedLight ? 1 : exposure)*(low ? .8f : 1),new(reflected));
         }
         SetRegion(route.Segments[0].Zone,route.Segments[0].Zone,1);
         var rig = new Node3D { Name = "MissionLighting" };
@@ -130,15 +156,15 @@ internal sealed class MissionLighting
         _environment.BackgroundColor = sky.Lerp(haze,.21f*weather.Cloud+.18f*weather.Fog);
         _environment.AmbientLightColor = a.Fill.Lerp(b.Fill,t).Lerp(haze,.32f*weather.Cloud);
         _environment.AmbientLightEnergy = Mathf.Lerp(a.Ambient,b.Ambient,t)*(1+.11f*weather.Cloud);
-        // The track is 700 px from the camera. Start scattering behind it,
-        // so the rider and approaching rail keep their full local contrast.
+        // Start scattering behind the track so the rider and approaching
+        // rail keep their full local contrast.
         _environment.FogLightColor = sky.Lerp(_environment.AmbientLightColor,.42f).Lerp(haze,.51f*weather.Sand);
         _environment.FogDensity = .27f+.12f*weather.Cloud+.18f*weather.Fog;
         _sun.LightColor = a.Key.Lerp(b.Key,t).Lerp(new Color("b9d8ff"),weather.Cloud*.28f);
         _sun.LightEnergy = Mathf.Lerp(a.Sun,b.Sun,t)*(1+.12f*weather.Sun-.48f*weather.Cloud);
         // Low, opposing light picks out bevels even in the sun's shadow.
         _rim.LightColor = a.Rim.Lerp(b.Rim,t).Lerp(a.Fill.Lerp(b.Fill,t),.18f);
-        _rim.LightEnergy = (.52f+.33f*weather.Cloud+.24f*weather.Fog)*_environment.AmbientLightEnergy*2;
+        _rim.LightEnergy = (.61f+.33f*weather.Cloud+.24f*weather.Fog)*_environment.AmbientLightEnergy*2;
         SkyReflection = _rim.LightColor.Lerp(_environment.AmbientLightColor,.36f+.28f*weather.Cloud);
     }
 

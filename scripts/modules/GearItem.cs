@@ -6,6 +6,9 @@ using Godot;
 public sealed record GearItem(string Id, ModuleType Type, ModuleRarity Rarity, string Name, RolledModuleProperty[] Rolls)
 {
     public TrickModule Trick { get; set; }
+    public int Received { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public PassiveRoll? OllieBonus { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public RiderGear? Gear { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -13,7 +16,8 @@ public sealed record GearItem(string Id, ModuleType Type, ModuleRarity Rarity, s
 
     public ModuleInstance Build()
     {
-        var module = new ModuleInstance(Id, Type, Rarity, Rolls, Name) { Trick = Trick, Synergy = Synergy, Gear = Gear };
+        var module = new ModuleInstance(Id, Type, Rarity, Rolls, Name)
+            { Trick = Trick, Synergy = Synergy, Gear = Gear, OllieBonus = OllieBonus };
         ModuleCategoryResolver.UpdateCategory(module);
         return module;
     }
@@ -47,7 +51,8 @@ public sealed record GearItem(string Id, ModuleType Type, ModuleRarity Rarity, s
             rolls[i] = new RolledModuleProperty(chosen.Id, Mathf.Snapped(power, 0.01f));
         }
         var prefix = ModulePropertyCatalog.GetDefinition(rolls[0].PropertyId).Mineral;
-        return new GearItem(Guid.NewGuid().ToString("N"), type, rarity, $"{prefix} {type}", rolls);
+        return new GearItem(Guid.NewGuid().ToString("N"), type, rarity, $"{prefix} {type}", rolls)
+            { OllieBonus = type == ModuleType.Ollie ? PassiveCatalog.RollOllie(rng ?? Random.Shared) : null };
     }
 
     public static string Describe(ModuleInstance module)
@@ -60,14 +65,17 @@ public sealed record GearItem(string Id, ModuleType Type, ModuleRarity Rarity, s
         {
             var type = module.ModuleType;
             var form = trick.Technique(type);
-            var name = type == ModuleType.Flip ? $"{form.Name} ({form.X}/{form.Y}/{form.Z})" : form.Name;
+            var motion = trick.MotionLabel(type);
             string special = type == ModuleType.Ultimate ? (trick.Variant == 0 ? " · Immune" : " · 2× passives") : "";
-            return $"{name} · Lv {trick.Level}{special}{synergy}\n{trick.Rating(type):0} power   {trick.Duration(type):0.00}s" +
+            string grade = module.IsPracticeSample ? "Practice" : $"Lv {trick.Level} · {module.Rarity}";
+            return $"{form.Name} · {grade}{special}{synergy}\n" + (motion.Length == 0 ? "" : motion+"\n") +
+                $"{trick.Rating(type):0} power   {trick.Duration(type):0.00}s" +
                 string.Concat(Enum.GetValues<TrickTrigger>().Select(slot =>
-                    $"\n{slot}: {trick.Slots.GetValueOrDefault(slot)?.Active.Name ?? "Empty"}"));
+                    $"\n{slot}: " + (trick.Slots.TryGetValue(slot,out var part) ? $"{part.Active.Name} · {part.LevelLabel}" : "Empty")));
         }
         var effects = ModuleEffectResolver.ResolveModule(module);
         var lines = new List<string>();
+        if (module.OllieBonus is { } jump) lines.Add(PassiveCatalog.Get(jump.Id).Describe(jump.Value));
         if (effects.LandingDamage > 0) lines.Add($"Landing burst: {Mathf.RoundToInt(effects.LandingDamage)} damage");
         if (effects.LandingArmorSeconds > 0) lines.Add($"Landing armor: {effects.LandingArmorSeconds:0.00}s");
         if (effects.LaunchHeightBonus > 0) lines.Add($"Launch: +{effects.LaunchHeightBonus:0} px/s");

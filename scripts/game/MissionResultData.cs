@@ -3,6 +3,7 @@ using System.Linq;
 
 public sealed class MissionResultData
 {
+    internal RideStyle Style;
     public string Progress { get; set; } = "";
     public string Transmission { get; set; } = "";
     public string RideSummary { get; set; } = "";

@@ -6,6 +6,7 @@ public sealed class MissionRunData
     internal RobotPaint? RobotColors { get; set; }
     public bool Practice { get; set; }
     internal GhostRace? Race;
+    internal readonly RideStyle Style = new();
     internal double RideSeconds;
     public int PerfectCount, LongestCombo;
     public bool BossPerfect;
@@ -54,7 +55,16 @@ public sealed class MissionRunData
 
     public MineralType PrimaryMineral { get; set; } = MineralType.Cinder;
 
-    public MineralType SecondaryMineral { get; set; } = MineralType.Azure;
+    public MineralType SecondaryMineral { get; set; } = MineralType.Solar;
+
+    // A relay refines the barren world's second seam. Industrial salvage on a
+    // wreck or station still comes from the cargo manifest.
+    internal MineralType? LocalMineral(Biome zone) => !Route.Planet ? null : zone switch
+    {
+        Biome.Barrens => PrimaryMineral,
+        Biome.Outpost => SecondaryMineral,
+        _ => MissionRoute.Regions[(int)zone].Mineral
+    };
 
     public int DifficultyTier { get; set; } = 1;
 

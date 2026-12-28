@@ -1,4 +1,5 @@
 using Godot;
+using System.Collections.Generic;
 using System.Linq;
 using Surface = GrindRail.Surface;
 
@@ -55,6 +56,51 @@ public sealed record TraversalTile(string Name, FloorSegment[] Floor, Vector2 Pr
     public static readonly TraversalTile Ravine = new("Ravine",
         Deck((0,164),(190,164),(500,426),(730,426),(1090,164),(1280,164)),
         new(620,185), [], [(145,1135,116)], RopeSag: 88);
+
+    // Local approaches to extraction. Every transfer has a continuous low route.
+    public static readonly IReadOnlyDictionary<Biome,TraversalTile> RegionalLines =
+        new Dictionary<Biome,TraversalTile>
+    {
+        [Biome.Asteroid] = new("CraterSling",
+            Deck((0,164),(200,164),(426,332),(724,369),(884,309),(1110,164),(1280,164)),
+            new(628,171), [], [(144,1112,116)], RopeSag:76, Finishes:[Surface.Cable]),
+        [Biome.Barrens] = new("ShaleSteps",
+            Deck((0,164),(208,164),(354,111),(501,111),(672,208),(852,208),(1018,126),(1176,164),(1280,164)),
+            new(702,69), [(1,2),(5,6)], [(540,825,89)], BoostX:130, Finishes:[Surface.Stone]),
+        [Biome.Outpost] = new("DishArray",
+            Deck((0,164),(282,164),(489,260),(790,260),(1042,164),(1280,164)),
+            new(690,1), [], [(318,510,104),(585,786,21),(851,1100,98)], LaunchX:174,
+            Finishes:[Surface.Girder,Surface.Induction]),
+        [Biome.Hangar] = new("LaunchSled",
+            Deck((0,164),(275,164),(502,66),(687,186),(878,254),(1102,164),(1280,164)),
+            new(844,-7), [(1,1)], [(644,969,13),(1030,1200,104)], BoostX:155,
+            Finishes:[Surface.Induction,Surface.Truss]),
+        [Biome.GunDeck] = new("RecoilTrack",
+            Deck((0,164),(214,164),(365,223),(543,223),(717,125),(926,125),(1103,164),(1280,164)),
+            new(814,34), [(1,3)], [(674,963,55),(1040,1230,103)], GrindX:457,
+            Finishes:[Surface.Girder,Surface.Pipe], WornPlatforms:true),
+        [Biome.Reactor] = new("CoilBypass",
+            Deck((0,164),(195,164),(364,268),(557,186),(738,186),(953,307),(1120,164),(1280,164)),
+            new(656,18), [(1,2),(4,5)], [(408,908,39)], LaunchX:134, Finishes:[Surface.Neon]),
+        [Biome.Caldera] = new("LavaTubes",
+            Deck((0,164),(200,164),(355,58),(506,203),(778,203),(938,53),(1101,164),(1280,164)),
+            new(633,-2), [(1,1),(5,5)], [(421,869,19)], LaunchX:145, Finishes:[Surface.Spine]),
+        [Biome.Dynamo] = new("FluxSwitch",
+            Deck((0,164),(231,164),(412,298),(616,158),(800,158),(968,255),(1100,164),(1280,164)),
+            new(682,31), [], [(122,447,113),(508,816,53),(921,1194,104)], BoostX:181, Finishes:[Surface.Induction]),
+        [Biome.SunDunes] = new("SunCrest",
+            Deck((0,164),(256,164),(526,33),(787,33),(1072,164),(1280,164)),
+            new(685,-30), [(1,3)], [], BoostX:129, GrindX:682),
+        [Biome.Abyss] = new("ShadowDrop",
+            Deck((0,164),(229,164),(452,354),(701,419),(892,316),(1085,164),(1280,164)),
+            new(590,189), [], [(160,1110,112)], RopeSag:102, Finishes:[Surface.Cable]),
+        [Biome.IceFjord] = new("IceFloes",
+            Deck((0,164),(212,164),(354,232),(584,159),(854,232),(1064,164),(1280,164)),
+            new(594,47), [], [(162,328,112),(430,712,68),(814,1096,102)], Finishes:[Surface.IceShelf]),
+        [Biome.Wildwood] = new("RootVault",
+            Deck((0,164),(265,164),(431,238),(670,42),(798,42),(1093,164),(1280,164)),
+            new(753,-23), [(2,4)], [(159,405,96)], LaunchX:199, Finishes:[Surface.Vine])
+    };
 
     public static readonly TraversalTile[][] Lines =
     {

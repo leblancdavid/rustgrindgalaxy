@@ -42,10 +42,22 @@ void fragment() {
     ALBEDO *= .66+.34*smoothstep(9.,13.,dist);
     EMISSION = substrate*(.14+.27*polish);
     if (worn) {
-        float phase = abs(fract((x+edge.y*.94)/16.)-.5);
-        float stripe = (1.-smoothstep(.215,.263,phase))*smoothstep(.81,1.58,edge.y);
-        ALBEDO = mix(vec3(.026,.013,.022),vec3(.76,.064,.022),stripe);
-        EMISSION = vec3(.88,.037,.008)*stripe*(.46+.12*sin(clock*5.));
+        // Unfold the top and front face around the lip. A dark fissure
+        // forks part way down, with a thin exposed edge on one side.
+        float cell = floor(x/38.);
+        float seed = fract((cell+3.71)*.618034);
+        seed = fract(seed*(seed+13.7));
+        float u = mod(x,38.)-11.-16.*seed;
+        float v = -across;
+        float side = seed < .5 ? -1. : 1.;
+        float seam = side*u-.52*v+1.65*abs(1.-abs(v-1.3-seed)*.81)-.62*abs(v);
+        float branch = abs(seam+1.8*(v-1.2)) + max(0.,1.2-v)*3.;
+        float cut = min(abs(seam),branch+.16);
+        float extent = smoothstep(-6.,-1.,v)*(1.-smoothstep(4.+seed,6.,v));
+        float crack = (1.-smoothstep(.28,.98,cut))*extent;
+        float rim = (1.-smoothstep(.2,.86,abs(seam-.83)))*extent;
+        ALBEDO *= 1.-.88*crack;
+        EMISSION = EMISSION*(1.-crack)+vec3(.34,.11,.04)*rim;
     }
     vec3 honey = vec3(1.,.61,.11);
     float sparkle = (.8+.36*grain.g)*(.85+.31*glint);

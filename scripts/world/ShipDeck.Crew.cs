@@ -1,0 +1,110 @@
+using Godot;
+
+public partial class ShipDeck
+{
+    private readonly Node3D[] _bots = new Node3D[2], _trophies = new Node3D[Campaign.Last+1];
+    private readonly Node3D[] _crates = new Node3D[3], _coils = new Node3D[6];
+    private float _unloadedAt = -100;
+    private string _radio = "";
+
+    private void BuildServiceDeck()
+    {
+        for (int i=0;i<_bots.Length;i++)
+        {
+            var bot = _bots[i] = new Node3D { Name = $"Mechanic{i}" };
+            _scene.AddChild(bot);
+            var color = i==0 ? GameUi.Amber : GameUi.Cyan;
+            _models.Cowl(bot,default,new(18,12,10),ArmorDetails.Carbon);
+            _models.Cowl(bot,new(0,4,0),new(19,6,11),color);
+            _models.Hull(bot,new(2,0,6),new(8,2,2),GameUi.Cyan);
+            for (int s=-1;s<=1;s+=2)
+            {
+                _models.Hull(bot,new(9*s,-3,0),new(4,7,6),ArmorDetails.Alloy,s*.31f);
+                _models.Cowl(bot,new(10*s,-7,0),new(5,3,5),color);
+            }
+            var torch = new Node3D { Name = "Tool", Position = new(0,-5,0) };
+            bot.AddChild(torch);
+            _models.Hull(torch,new(0,-5,0),new(3,11,3),ArmorDetails.Iron);
+            _models.Hull(torch,new(0,-11,0),new(5,3,4),GameUi.Amber);
+        }
+        for (int i=0;i<_crates.Length;i++)
+        {
+            var box = _crates[i] = new Node3D { Name = $"Freight{i}", Visible = false };
+            _scene.AddChild(box);
+            _models.Cowl(box,default,new(24,20,18),new Color("cd6b33"),profile:PlaceholderModels.Casting);
+            for (int s=-1;s<=1;s+=2)
+                _models.Box(box,new(s*7,0,0),new(3,21,19),ArmorDetails.Iron);
+            _models.Box(box,new(0,0,9),new(6,6,2),GameUi.Cyan,.785f);
+        }
+        for (int i=0;i<_coils.Length;i++)
+        {
+            int s = i%2==0 ? -1 : 1;
+            _coils[i] = _models.Hull(_machines[3],new(s*25,8-i/2*8,4),new(8,5,12),
+                s<0 ? GameUi.Amber : GameUi.Cyan,s*.15f);
+        }
+    }
+
+    private void DisplayTrophies(GameData d)
+    {
+        for (int i=0;i<_badges.Length;i++)
+        {
+            bool earned = d.Medals.Contains(Campaign.Guardians[i]);
+            _badges[i].Visible = earned;
+            if (!earned || _trophies[i]!=null) continue;
+            var drone = new CombatDroneEnemy();
+            drone.ConfigureBoss(true,1,i);
+            var trophy = _trophies[i] = _models.For(drone);
+            drone.Free();
+            trophy.Name = $"Trophy{i}";
+            trophy.Position = new(260+24*i,-77,-21);
+            trophy.Scale = Vector3.One*.30f;
+            _scene.AddChild(trophy);
+            _models.Cowl(_scene,new(260+i*24,-89,-21),new(22,4,17),ArmorDetails.Alloy);
+        }
+        for (int i=0;i<_coils.Length;i++)
+            _coils[i].Visible = (i%2==0 ? d.Armor : d.Reactor)>i/2;
+    }
+
+    internal void Unload() => _unloadedAt = _time;
+
+    private void ServiceDeck()
+    {
+        bool still = _state.Settings.ReducedMotion;
+        for (int i=0;i<_bots.Length;i++)
+        {
+            var bot = _bots[i];
+            float t = _equipmentTime*.34f+i*2;
+            float trip = Mathf.PosMod(t,8);
+            float stop = Mathf.Floor(trip)+Mathf.SmoothStep(.27f,.97f,trip%1);
+            bot.Position = new(72+124*(4-Mathf.Abs(4-stop)),-112-19*i+3*Mathf.Sin(8*t),-24+i*14);
+            bot.Rotation = new(0,trip>=4 ? Mathf.Pi : 0,.08f*Mathf.Sin(t*9));
+            bot.GetNode<Node3D>("Tool").Rotation = Vector3.Back*(.45f*Mathf.Sin(t*16));
+        }
+        float elapsed = _time-_unloadedAt;
+        for (int i=0;i<_crates.Length;i++)
+        {
+            var box = _crates[i];
+            float t = elapsed-i*.75f;
+            box.Visible = elapsed<5 && (still || t is >=0 and <3.2f);
+            if (!box.Visible) continue;
+            float x = still ? 521+i*28 : Mathf.Lerp(657,472,Mathf.SmoothStep(0,2.6f,t));
+            box.Position = new(x,still ? -267 : -267-47*Mathf.SmoothStep(2.6f,3.2f,t),14);
+        }
+        var d = _state.Data;
+        bool contact = d.Sector>=3 || d.Sector==2 && d.Objective>=Campaign.Objectives;
+        string line = elapsed switch
+        {
+            >=.8f and <3.8f when contact => d.CompletedMissionCount%2==0 ?
+                "Iva / Your seal’s still warm. Did you race the shuttle?" : "Ren / That little mechanic keeps stealing my bolts.",
+            >=4 and <7 when contact => d.CompletedMissionCount%2==0 ?
+                "Ren / Beat it by half a board." : "Iva / Check your board. It fixed the clamp.",
+            >=.8f and <4.1f when d.CompletedMissionCount>1 => d.CompletedMissionCount%2==0 ?
+                "Dock crew / Cargo on the belt. Mind the forks." : "Ren / Leave the blue crate by my bunk.",
+            _ => ""
+        };
+        if (_radio==line) return;
+        _radio = line;
+        if (line.Length>0) _state.Sounds.Transmission(this,line,d.Sector,d.Objective);
+        QueueRedraw();
+    }
+}

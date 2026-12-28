@@ -141,7 +141,9 @@ public partial class PlayerController
     public bool Evading => _evade > 0;
     public float SalvagePower => Mathf.Max(Buff("magnet"), Mathf.Max(_salvage > 0 ? 1 : 0,
         Mathf.Max(IsGrinding ? Power(SalvageSweep) : 0, HoldingGrab ? Power(ScavengerHold) : 0)));
-    public float AttractionRadius => (75 + Mathf.Max(45 * SalvagePower, Buff("magnet_radius"))) * (1 + Stats["pickup_radius"]);
+    // Two rider lengths, measured from the suit rather than the board pivot.
+    [Export] public float MineralPickupRadius { get; set; } = 96;
+    public float AttractionRadius => (MineralPickupRadius + Mathf.Max(45 * SalvagePower, Buff("magnet_radius"))) * (1 + Stats["pickup_radius"]);
     private void Guard(float duration) => _guard = Mathf.Max(_guard, duration);
     private void ControlFor(float duration) => _control = Mathf.Max(_control, duration);
 
@@ -183,11 +185,14 @@ public partial class PlayerController
         _salvage = Mathf.Max(0, _salvage - dt);
         _touchdownRecovery = Mathf.Max(0, _touchdownRecovery - dt);
         if (HoldingGrab && Power(DarkSiphonHold) > 0 && MobNearby(65)) Guard(0.25f * Power(DarkSiphonHold));
-        if (SalvagePower > 0 || Stats["pickup_radius"] > 0)
+        if (!IsDead)
         {
+            var center = RiderCenter;
+            float radius = AttractionRadius;
+            float step = Mathf.Max(450,Velocity.Length()*1.6f) * dt * (1 + Stats["pickup_speed"]);
             foreach (var node in GetTree().GetNodesInGroup("salvage"))
-                if (node is MineralPickup item && item.GlobalPosition.DistanceTo(GlobalPosition) < AttractionRadius)
-                    item.PullToward(GlobalPosition, 450 * dt * (1 + Stats["pickup_speed"]));
+                if (node is MineralPickup item && (item.IsMagnetizing || item.GlobalPosition.DistanceSquaredTo(center) <= radius*radius))
+                    item.PullToward(this,center,step);
         }
         TickRailEffects(dt);
     }

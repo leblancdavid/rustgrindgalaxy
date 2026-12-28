@@ -5,6 +5,9 @@ public sealed class LandingArea
     public int Visits { get; set; }
     public int Clears { get; set; }
     public double BestSeconds { get; set; }
+    public long? TrialSeed { get; set; }
+    public bool TrialOpening { get; set; }
+    public TrialRecord Trial { get; set; }
 }
 
 public sealed class DiscoveryRecord
@@ -34,7 +37,28 @@ public sealed class DiscoveryRecord
 
     public MineralType PrimaryMineral { get; set; } = MineralType.Cinder;
 
-    public MineralType SecondaryMineral { get; set; } = MineralType.Azure;
+    public MineralType SecondaryMineral { get; set; } = MineralType.Solar;
+
+    internal bool IsPlanet => DestinationType is DestinationType.Planet or DestinationType.MineralWorld
+        or DestinationType.BarrenPlanet;
+    internal int ChartSeed => (int)(Seed ^ (Seed >> 32));
+
+    // Old charts rolled any two minerals. Keep the main deposit and any valid
+    // neighbor. Use the chart seed so loading a slot and replaying it agree.
+    internal void AlignDeposits()
+    {
+        if (!IsPlanet) return;
+        if (MineralWheel.Distance(PrimaryMineral,SecondaryMineral) != 1)
+            SecondaryMineral = MineralWheel.Neighbor(PrimaryMineral,(ChartSeed & 1) == 0);
+    }
+
+    internal MineralType? ThirdMineral =>
+        DestinationType is DestinationType.Planet or DestinationType.MineralWorld && (ChartSeed & 2) != 0
+            ? MineralWheel.Neighbor(PrimaryMineral,SecondaryMineral != MineralWheel.Neighbor(PrimaryMineral,true))
+            : null;
+
+    internal string Deposits => $"{PrimaryMineral} / {SecondaryMineral}" +
+        (ThirdMineral is { } third ? $" / {third}" : "");
 
     public int TimesVisited { get; set; }
 

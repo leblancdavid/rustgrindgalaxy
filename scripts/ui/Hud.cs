@@ -5,6 +5,24 @@ public partial class Hud : CanvasLayer
 {
     private ModuleBar _bar = null!;
     private Label _notice = null!;
+    private readonly Label _style = new() { Name = "Style", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly Label _edge = new() { Name = "Edge", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+    private float _styleAge;
+    internal void Style(string text,Color accent)
+    {
+        _style.Text = text;
+        _style.AddThemeStyleboxOverride("normal",Readout(accent));
+        _style.Modulate = Colors.White;
+        _style.ResetSize();
+        _styleAge = 0;
+        _style.Show();
+    }
+    internal void Edge(string text)
+    {
+        if (_edge.Text==text) return;
+        _edge.Text = text;
+        _edge.Visible = text.Length>0;
+    }
     private float _remaining;
     private bool _gateAnnounced, _inArena;
     private readonly HBoxContainer _cargo = new() { Name = "Cargo", MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -139,6 +157,15 @@ public partial class Hud : CanvasLayer
         _effects.AddThemeFontSizeOverride("font_size",15);
         _effects.AddThemeConstantOverride("outline_size",3);
         _effects.AddThemeColorOverride("font_outline_color",new Color("091224"));
+        foreach (var label in new[]{_style,_edge})
+        {
+            AddChild(label);
+            label.AddThemeFontOverride("font",GameUi.Italic);
+            label.AddThemeFontSizeOverride("font_size",15);
+            label.AddThemeColorOverride("font_color",label==_style ? GameUi.Cream : GameUi.Amber);
+        }
+        _edge.AddThemeStyleboxOverride("normal",Readout(GameUi.Amber));
+        _edge.Position = new(810,300);
     }
 
     public void StartTutorial()
@@ -229,6 +256,13 @@ public partial class Hud : CanvasLayer
 
     public override void _Process(double delta)
     {
+        if (_style.Visible)
+        {
+            _styleAge += (float)delta;
+            _style.Position = new(15,307+(_controls.ReducedMotion ? 0 : 11*(1-Mathf.SmoothStep(0,.16f,_styleAge))));
+            _style.Modulate = new Color(Colors.White,1-Mathf.SmoothStep(.9f,1.3f,_styleAge));
+            if (_styleAge>=1.3f) _style.Hide();
+        }
         if (_remaining <= 0) return;
         _remaining -= (float)delta;
         _notice.Visible = _remaining > 0;
@@ -245,7 +279,7 @@ public partial class Hud : CanvasLayer
     {
         // Give riders leaving a fast descent time to charge before the first jump.
         int next = _lastSegment + 1;
-        if (!_controls.Hints || next >= _segments || next == _previewed || _remaining > 0) return;
+        if (!_controls.Hints || world.SoloTrial || next >= _segments || next == _previewed || _remaining > 0) return;
         var tile = world.ActiveLevel.TileGenerator.ActiveTiles[next];
         if (tile.Position.X-world.Player.Position.X > 420 || !world.Events.Pending(next)) return;
         _previewed = next;
@@ -271,6 +305,7 @@ public partial class Hud : CanvasLayer
         var world = GetParentOrNull<World>();
         if (world != null)
         {
+            if (player.IsDead || world.IsMissionComplete() || world.TimedOut) { Edge(""); _style.Hide(); }
             bool eventActive = world.Events.Active != RideEvent.None;
             if (eventActive && !_event.Visible)
             {
@@ -327,7 +362,10 @@ public partial class Hud : CanvasLayer
                 _regionTint = new Color(MissionRoute.Regions[(int)tile.Zone].Accent);
                 _objective.QueueRedraw();
                 var hint = tile.CrossingHint;
-                if (tile.Event == RideEvent.Lockdown && world.Events.Pending(_lastSegment))
+                if (tile is PassageTile { Kind:Passage.ZeroG })
+                    hint = _controls.Hints ? $"Gravity offline   /   {_controls.ThrustHint} to thrust   ·   Release to drift" :
+                        "Gravity offline   /   Boosters online";
+                if (!world.SoloTrial && tile.Event == RideEvent.Lockdown && world.Events.Pending(_lastSegment))
                     hint = "Force field ahead   •   Prepare to fight";
                 if (tile.Transition) hint = world.EnterRegion(tile.Zone);
                 if (hint.Length > 0) Notify(hint, hint.Length > 60 ? 4f : 2.6f);

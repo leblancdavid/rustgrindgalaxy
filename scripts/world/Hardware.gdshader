@@ -57,5 +57,8 @@ void fragment() {
     float bevel = smoothstep(.09,.53,1.-plane.z)*key;
     float polish_edge = (layer == CARBON ? .08 : .26)*bevel;
     EMISSION = vec3(.12,.25,.36)*(.75*rim*key+polish_edge)+paint*(.079+.083*key);
+    if (layer == CARBON) ROUGHNESS = max(.68,ROUGHNESS);
+    else if (layer == ARMOR) ROUGHNESS = mix(ROUGHNESS,.27,.46);
+    EMISSION += coat_reflection(NORMAL,VIEW,1.-ROUGHNESS);
     battle_wear(p,ALBEDO,ROUGHNESS,METALLIC,EMISSION);
 }

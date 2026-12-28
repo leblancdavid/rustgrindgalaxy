@@ -6,6 +6,7 @@ using System.Collections.Generic;
 public partial class RouteFixtures : Node
 {
     public bool CheckScenery() => GameState.Smoke && new PlaceholderModels().CheckFootprints();
+    public Node3D RegionalSamples() => GameState.Smoke ? PlaceholderModels.RegionalSamples() : null;
 
     public bool CheckRoutes()
     {
@@ -14,13 +15,38 @@ public partial class RouteFixtures : Node
         var grindZones = new HashSet<Biome>();
         var passageZones = new HashSet<Biome>();
         var passages = new HashSet<Passage>();
+        var rapids = new HashSet<Biome>();
+        var powder = new HashSet<Biome>();
         var eventKinds = new HashSet<RideEvent>();
         var landings = new Random(731);
-        for (int i = 1; i <= 1000; i++)
+        var designs = new HashSet<TraversalTile>();
+        const int samples = 2500;
+        for (int i = 1; i <= samples; i++)
         {
             var d = new DiscoveryRecord { Seed = i, DifficultyTier = 1+i%5,
                 DestinationType = i%7 == 0 ? DestinationType.AbandonedStation : DestinationType.Planet,
                 EnvironmentTheme = (EnvironmentTheme)(i%4) };
+            if (i<=1000 && d.DestinationType==DestinationType.Planet)
+            {
+                // Terrain follows the deposits. Sample both directions around
+                // the wheel independently of the seed bits used by the chart.
+                d.PrimaryMineral = MineralWheel.Order[landings.Next(MineralWheel.Order.Count)];
+                d.SecondaryMineral = MineralWheel.Neighbor(d.PrimaryMineral,landings.Next(2)==0);
+            }
+            if (i>1000)
+            {
+                d.DestinationType = (i%6) switch
+                {
+                    0 => DestinationType.Asteroid, 1 => DestinationType.BarrenPlanet,
+                    2 => DestinationType.RivalShip, _ => DestinationType.MineralWorld
+                };
+                (d.PrimaryMineral,d.SecondaryMineral) = (i%6) switch
+                {
+                    3 => (MineralType.Cinder,MineralType.Solar),
+                    4 => (MineralType.Lumen,MineralType.Verdant),
+                    _ => (MineralType.Azure,MineralType.Umbra)
+                };
+            }
             var goal = (MissionGoal)((i/5) % MissionRoute.Goals.Length);
             int area = landings.Next(Campaign.AreasPerSite);
             var route = new MissionRoute(d,i+10,goal:goal,area:area);
@@ -35,7 +61,14 @@ public partial class RouteFixtures : Node
             if (grind.Traversal == TraversalTile.FrozenDescent && grind.Zone != Biome.Mountain ||
                 grind.Traversal == TraversalTile.CanopyRun && grind.Zone is not (Biome.Jungle or Biome.Hills or Biome.Underwater))
                 return false;
-            if (route.Segments[^3] != grind &&
+            if (route.Segments.Count(s => s.Traversal?.Passage == Passage.ZeroG) !=
+                (d.DestinationType == DestinationType.RivalShip ? 1 : 0)) return false;
+            if (TraversalTile.RegionalLines.TryGetValue(route.Zones[^1],out var regional))
+            {
+                if (route.Segments[^3].Traversal != regional) return false;
+                designs.Add(regional);
+            }
+            else if (route.Segments[^3] != grind &&
                 !TraversalTile.Lines.Any(line => line.All(t => route.Segments.Any(s => s.Traversal == t)))) return false;
             var events = route.Segments.Where(s => s.Traversal?.Event > RideEvent.None).ToList();
             foreach (var segment in events) eventKinds.Add(segment.Traversal.Event);
@@ -62,13 +95,20 @@ public partial class RouteFixtures : Node
                 {
                     passageZones.Add(s.Zone);
                     passages.Add(line.Passage);
+                    if (line.Passage == Passage.PowderFalls) powder.Add(s.Zone);
+                    if (line.Passage == Passage.Rapids)
+                    {
+                        rapids.Add(s.Zone);
+                        if (s.Floor.Any(f => f.EndY < f.StartY ||
+                            f.StartX >= PassageTile.LakeStart && f.EndY != f.StartY)) return false;
+                    }
                 }
                 else kinds.Add(s.Kind);
                 zones.Add(s.Zone);
                 if (s.Floor[0].StartX != 0 || s.Floor[^1].EndX != MissionRoute.Width) return false;
                 if (s.Downhill || s.Trail)
                 {
-                    if (d.DestinationType != DestinationType.Planet) return false;
+                    if (d.DestinationType is not (DestinationType.Planet or DestinationType.BarrenPlanet or DestinationType.MineralWorld)) return false;
                     if (!route.Segments[j+1].Downhill && s.Floor[^1].StartY != s.Floor[^1].EndY) return false;
                     var prior = route.Segments[j-1].Floor[^1];
                     foreach (var f in s.Floor)
@@ -93,12 +133,15 @@ public partial class RouteFixtures : Node
             }
             if (changes != route.Zones.Length-1) return false;
         }
-        GD.Print($"1000 routes: {zones.Count} biomes, {kinds.Count} segment designs, {passages.Count} passages across {passageZones.Count} biomes");
+        GD.Print($"{samples} routes: {zones.Count} biomes, {kinds.Count} segment designs, {passages.Count} passages across {passageZones.Count} biomes");
         GD.Print("Grind biomes: ",string.Join(", ",grindZones),"; missing: ",
             string.Join(", ",TraversalTile.GrindLines.Where(t => !kinds.Contains(t.Name)).Select(t => t.Name)));
-        return zones.Count == 10 && grindZones.Count == 10 && kinds.Count == 76 &&
+        return zones.Count == Enum.GetValues<Biome>().Length && grindZones.SetEquals(zones) && kinds.Count == 127 &&
+            designs.SetEquals(TraversalTile.RegionalLines.Values) &&
             eventKinds.Count == Enum.GetValues<RideEvent>().Length-1 &&
-            passageZones.Count == 10 && passages.Count == 5 &&
+            rapids.SetEquals([Biome.Jungle,Biome.Hills,Biome.Caves,Biome.Wildwood,Biome.Mountain,Biome.Caldera,Biome.IceFjord]) &&
+            powder.SetEquals([Biome.Mountain,Biome.IceFjord]) &&
+            passageZones.SetEquals(zones) && passages.Count == Enum.GetValues<Passage>().Length-1 &&
             TraversalTile.GrindLines.All(t => kinds.Contains(t.Name)) &&
             kinds.Contains("SteepRampDesc45") && kinds.Contains("SteepRampAsc45");
     }
@@ -109,16 +152,176 @@ public partial class RouteFixtures : Node
             .Where(p => p.First.EndX < p.Second.StartX)
             .Select(p => new Vector2(t.Position.X+p.First.EndX,t.Position.X+p.Second.StartX))).ToArray();
 
+    private static bool CheckPlanet(DiscoveryRecord site)
+    {
+        var deposits = new HashSet<MineralType> {site.PrimaryMineral,site.SecondaryMineral};
+        if (site.ThirdMineral is { } third && !deposits.Add(third)) return false;
+        if (MineralWheel.Distance(site.PrimaryMineral,site.SecondaryMineral)!=1 ||
+            deposits.Any(m => MineralWheel.Distance(site.PrimaryMineral,m)>1)) return false;
+        var sources = new HashSet<MineralType>();
+        var factions = new HashSet<Faction>();
+        for (int i=0;i<site.Areas.Length;i++)
+        {
+            var run = new MissionRunData { Route = new MissionRoute(site,731,area:i),
+                PrimaryMineral = site.PrimaryMineral, SecondaryMineral = site.SecondaryMineral };
+            if (run.Route.Owner is not { } owner || owner != Faction.Owner(site,i) ||
+                !deposits.Contains(owner.Mineral) || run.Route.Itinerary != MissionRoute.Preview(site,i)) return false;
+            var expected = i is 1 or 3 && Faction.Rival(site) != null ? site.SecondaryMineral : site.PrimaryMineral;
+            if (owner.Mineral != expected || site.ThirdMineral is { } extra &&
+                run.Route.Zones.Any(z => run.LocalMineral(z)==extra) != (i>=2)) return false;
+            factions.Add(owner);
+            foreach (var zone in run.Route.Zones)
+            {
+                if (run.LocalMineral(zone) is not { } mineral) return false;
+                sources.Add(mineral);
+            }
+        }
+        return sources.SetEquals(deposits) && factions.Count == (Faction.Rival(site)==null ? 1 : 2);
+    }
+
+    private static bool CheckSurveys()
+    {
+        var data = new GameData { CampaignVersion = 1 };
+        var generator = new DiscoveryGenerator();
+        for (int sector=0;sector<=Campaign.Last;sector++)
+        {
+            data.Sector = sector;
+            // Keep previous sectors on the chart. Survey order is local to each one.
+            DiscoveryRecord Survey()
+            {
+                var (kind,pair) = Campaign.NextDestination(data);
+                var site = generator.GenerateDiscovery(ProbeTier.Basic,kind,pair,sector);
+                Campaign.Survey(data,site,100);
+                data.Discoveries.Add(site);
+                return site;
+            }
+            var first = Enumerable.Range(0,5).Select(_ => Survey()).ToArray();
+            if (first[0].DestinationType != DestinationType.Planet || first[0].PrimaryMineral != Campaign.SectorMinerals[sector] ||
+                first.Where(s => s.IsPlanet).Any(s => !CheckPlanet(s)) ||
+                first.SelectMany(s => s.Areas).Select(a => a.Goal).Distinct().Count()!=MissionRoute.Goals.Length ||
+                !first.Skip(1).Select(s => s.DestinationType).ToHashSet().SetEquals(
+                    [DestinationType.MineralWorld,DestinationType.Asteroid,DestinationType.BarrenPlanet,DestinationType.RivalShip]))
+                return false;
+            // A pre-expansion slot can already have five ordinary destinations.
+            foreach (var site in first) site.DestinationType = DestinationType.Planet;
+            var cycle = Enumerable.Range(0,12).Select(_ => Survey()).ToArray();
+            if (cycle.Where(s => s.IsPlanet).Any(s => !CheckPlanet(s)) ||
+                !cycle.Any(s => s.DestinationType==DestinationType.Asteroid) ||
+                !cycle.Any(s => s.DestinationType==DestinationType.BarrenPlanet) ||
+                !cycle.Any(s => s.DestinationType==DestinationType.RivalShip && s.Areas.Any(a => a.Goal==MissionGoal.Siege)) ||
+                !cycle.Where(s => s.DestinationType==DestinationType.MineralWorld)
+                    .SelectMany(s => new[]{s.PrimaryMineral,s.SecondaryMineral}).ToHashSet().SetEquals(Enum.GetValues<MineralType>()))
+                return false;
+        }
+        return true;
+    }
+
+    // Fund probes on the isolated slot. Use the normal survey, save, reload
+    // and Bridge launch paths so a fixture cannot conceal a missing destination.
+    public bool SurveyFrontier(GameState state)
+    {
+        if (!GameState.Smoke || state.FullKit || state.Data.Discoveries.Count != 0 || !CheckSurveys()) return false;
+        var first = state.GenerateDiscovery(ProbeTier.Basic);
+        if (!state.PrepareMission(first.Id) || !state.ConfirmLanding()) return false;
+        state.CompleteActiveMission(new Dictionary<MineralType,int>(),50);
+        for (int i=1;i<=9;i++) if (state.GenerateDiscovery(ProbeTier.Basic)==null) return false;
+        static IEnumerable<(string,MissionGoal,string,Faction)> Chart(GameData data) =>
+            data.Discoveries.SelectMany(d => d.Areas.Select((a,i) => (d.Id,a.Goal,MissionRoute.Preview(d,i),Faction.Owner(d,i))));
+        var chart = Chart(state.Data).ToArray();
+        state.Call("LoadData");
+        var sites = state.Data.Discoveries;
+        return chart.SequenceEqual(Chart(state.Data)) &&
+            sites[2].DestinationType == DestinationType.Asteroid && sites[3].DestinationType == DestinationType.BarrenPlanet &&
+            sites.Count(d => d.DestinationType==DestinationType.RivalShip && d.Areas.Any(a=>a.Goal==MissionGoal.Siege)) == 2 &&
+            sites.Where(d => d.DestinationType==DestinationType.MineralWorld)
+                .SelectMany(d => new[]{d.PrimaryMineral,d.SecondaryMineral}).ToHashSet().SetEquals(Enum.GetValues<MineralType>());
+    }
+
+    public Vector2I Landing(GameState state,int ordinal,bool reverse)
+    {
+        var site = state.Data.Discoveries[ordinal];
+        int area = 0;
+        if (ordinal==4) area = Array.FindIndex(site.Areas,a=>a.Goal==MissionGoal.Siege);
+        if (ordinal==9) area = 1-Array.FindIndex(state.Data.Discoveries[4].Areas,a=>a.Goal==MissionGoal.Siege)%2;
+        if (reverse) area = site.DestinationType==DestinationType.RivalShip ? (area+2)%4 : 1;
+        return new(state.GetDiscoveries().ToList().IndexOf(site),area);
+    }
+
+    public bool CheckFrontier(GameState state,World world,int ordinal,bool reverse)
+    {
+        var site = state.Data.Discoveries[ordinal];
+        var run = state.ActiveMission;
+        var route = run.Route;
+        if (run.DiscoveryId != site.Id || run.AreaIndex!=Landing(state,ordinal,reverse).Y ||
+            route.Owner != Faction.Owner(site,run.AreaIndex) || run.RobotColors != route.Owner?.Paint ||
+            !CheckDeck(world) || route.Itinerary != MissionRoute.Preview(site,run.AreaIndex) ||
+            route.Segments[^3].Traversal!=TraversalTile.RegionalLines[route.Zones[^1]]) return false;
+        var actors = world.ActiveLevel.GetNode<Node2D>("SpawnedActors").GetChildren();
+        if (route.Owner is not { } faction || !CheckPatrolAndSeams(state,world)) return false;
+        if (ordinal==4 && !reverse && (run.Goal!=MissionGoal.Siege || world.ActiveLevel.Marks.Count!=2 || world.CanExtract())) return false;
+        foreach (var zone in route.Zones)
+        {
+            if (MissionRoute.Deposit(zone) is not { } mineral) continue;
+            int matching = actors.OfType<MineralPickup>().Count(item => item.Mineral==mineral &&
+                route.Segments[(int)(item.Position.X/MissionRoute.Width)].Zone==zone);
+            if (matching < 4) return false;
+            if (zone==Biome.Dynamo && !actors.OfType<ShockHazard>().Any()) return false;
+        }
+        GD.Print($"{site.DisplayName} / {faction.Name} / {route.Itinerary} / {run.Goal}");
+        return true;
+    }
+
+    public bool CheckPatrolAndSeams(GameState state, World world)
+    {
+        if (!GameState.Smoke || state.ActiveMission is not { } run || run.Route.Owner is not { } faction) return false;
+        var actors = world.ActiveLevel.GetNode("SpawnedActors").GetChildren();
+        if (!actors.OfType<EnemyBase>().Any() || actors.OfType<EnemyBase>().Any(m => m.RobotColors != faction.Paint)) return false;
+        if (!run.Route.Planet) return true;
+        var sampled = new HashSet<Biome>();
+        // Choice caches and mission keys have their own rewards. Check the loose ore.
+        foreach (var item in actors.OfType<MineralPickup>().Where(p => p.IsInGroup("salvage")))
+        {
+            var zone = run.Route.Segments[(int)(item.Position.X/MissionRoute.Width)].Zone;
+            if (run.LocalMineral(zone) != item.Mineral) return false;
+            sampled.Add(zone);
+        }
+        return sampled.SetEquals(run.Route.Zones);
+    }
+
+    public string PatrolSalvage(GameState state, World world)
+    {
+        if (!GameState.Smoke || state.ActiveMission?.Route.Owner is not { } faction) return "";
+        var level = world.ActiveLevel;
+        var guard = level.GetNode("SpawnedActors").GetChildren().OfType<RaiderEnemy>().First();
+        guard.GlobalPosition = world.Player.GlobalPosition + new Vector2(64,-20);
+        guard.TakeDamage(9999,world.Player);
+        var drops = level.GetChildren().OfType<LootPickup>().ToArray();
+        if (!drops.Any(p => p.PickupType==LootPickupType.Scrap) ||
+            drops.Where(p => p.PickupType==LootPickupType.Mineral).Single() is not { MineralAmount:1 } ore ||
+            ore.Mineral!=faction.Mineral) return "";
+        return faction.Mineral.ToString();
+    }
+
     public bool PrepareSlope(GameState state, string name)
     {
         if (!OS.GetCmdlineUserArgs().Contains("--mission-smoke")) return false;
         var zone = Enum.Parse<Biome>(name);
         var d = state.GenerateDiscovery(ProbeTier.Basic);
         d.DifficultyTier = 2;
-        d.DestinationType = DestinationType.Planet;
+        d.DestinationType = zone switch
+        {
+            Biome.Barrens => DestinationType.BarrenPlanet,
+            Biome.SunDunes or Biome.IceFjord => DestinationType.MineralWorld,
+            _ => DestinationType.Planet
+        };
+        if (MissionRoute.Regions[(int)zone].Mineral is { } mineral)
+        {
+            d.PrimaryMineral = mineral;
+            d.SecondaryMineral = MineralWheel.Neighbor(mineral,true);
+        }
         d.EnvironmentTheme = zone switch
         {
-            Biome.Mountain => EnvironmentTheme.Frozen,
+            Biome.Mountain or Biome.IceFjord => EnvironmentTheme.Frozen,
             Biome.City or Biome.Industrial => EnvironmentTheme.Industrial,
             Biome.Ruins or Biome.Underwater => EnvironmentTheme.Derelict,
             _ => EnvironmentTheme.Rocky
@@ -172,16 +375,29 @@ public partial class RouteFixtures : Node
         var route = state.ActiveMission.Route.Segments;
         route.Clear();
         route.Add(new(Biome.Hills,"FlatRun",LevelTile.GetDefaultFloorSegments("FlatRun"),false));
-        foreach (var (zone,kind) in new[] { (Biome.Jungle,Passage.Falls),(Biome.Industrial,Passage.Lift),
-            (Biome.Station,Passage.Gravity),(Biome.City,Passage.Portal),(Biome.Caves,Passage.Hatch) })
+        void Add(Biome zone,Passage kind)
         {
             var line = PassageTile.Design(kind,zone);
             route.Add(new(zone,line.Name,line.Floor,false,line));
         }
+        Add(Biome.Jungle,Passage.Falls);
+        Add(Biome.Industrial,Passage.Lift);
+        Add(Biome.Station,Passage.Gravity);
+        Add(Biome.City,Passage.Portal);
+        Add(Biome.Caves,Passage.Hatch);
         var gap = TraversalTile.Crossings[0];
         route.Add(new(Biome.Hills,gap.Name,gap.Floor,false,gap));
         route.Add(new(Biome.Jungle,"MultiLevel",LevelTile.GetDefaultFloorSegments("MultiLevel"),false));
         route.Add(new(Biome.Ruins,"FlatRun",LevelTile.GetDefaultFloorSegments("FlatRun"),true));
+        Add(Biome.Jungle,Passage.Rapids);
+        Add(Biome.Caldera,Passage.Rapids);
+        Add(Biome.IceFjord,Passage.Rapids);
+        Add(Biome.Wildwood,Passage.LiftFalls);
+        Add(Biome.Caves,Passage.GateFalls);
+        Add(Biome.Caldera,Passage.GateFalls);
+        Add(Biome.IceFjord,Passage.LiftFalls);
+        Add(Biome.Mountain,Passage.PowderFalls);
+        route.Add(new(Biome.Caves,"FlatRun",LevelTile.GetDefaultFloorSegments("FlatRun"),false));
         return true;
     }
 
@@ -191,18 +407,40 @@ public partial class RouteFixtures : Node
         if (GameState.Smoke) world.Sounds.Play(GameAudio.Cue.Snap);
     }
 
-    public bool PrepareGallery(GameState state)
+    public bool PrepareGallery(GameState state) => PrepareLandscape(state,57);
+
+    public bool PrepareWildlife(GameState state)
+    {
+        if (!PrepareGallery(state)) return false;
+        // Keep the tile loot, pads and rails, but remove the survey-dependent
+        // patrol and mineral rolls that can fill a gallery animal's entire run.
+        var mission = state.ActiveMission;
+        mission.Practice = true;
+        mission.Modifiers.Clear();
+        var route = mission.Route.Segments;
+        route.Clear();
+        var flat = new MissionRoute.Segment(Biome.Hills,"FlatRun",LevelTile.GetDefaultFloorSegments("FlatRun"),false);
+        foreach (var zone in Enum.GetValues<Biome>()) route.Add(flat with { Zone = zone });
+        route.AddRange(DownhillRun.Create(Biome.Hills,new System.Random(57)));
+        route.Add(new(Biome.Hills,"GapJump",LevelTile.GetDefaultFloorSegments("GapJump"),false));
+        route.Add(flat);
+        return true;
+    }
+
+    public bool PrepareLandscape(GameState state,int seed)
     {
         if (!OS.GetCmdlineUserArgs().Contains("--mission-smoke")) return false;
         var d = state.GenerateDiscovery(ProbeTier.Basic);
-        d.Seed = 57;
+        d.Seed = seed;
         d.EnvironmentTheme = EnvironmentTheme.Rocky;
         if (!state.PrepareMission(d.Id)) return false;
         var mission = state.ActiveMission;
         mission.RunSeed = 42;
         mission.Route = new MissionRoute(d,42);
         mission.Route.Segments.Clear();
-        foreach (var zone in Enum.GetValues<Biome>())
+        // Fixed reference shots, camera offsets and weather samples for the
+        // original ten. FrontierSmoke visits the other twelve on real routes.
+        foreach (var zone in Enum.GetValues<Biome>().Where(z => z<=Biome.City))
             foreach (var kind in new[] { "FlatRun", "RampSectionDesc", "SteepRampDesc45", "SteepRampAsc45" })
                 mission.Route.Segments.Add(new(zone,kind,LevelTile.GetDefaultFloorSegments(kind),false));
         return true;
@@ -299,6 +537,13 @@ public partial class RouteFixtures : Node
             }
         }
         var route = GetNode<GameState>("/root/GameState").ActiveMission.Route;
+        for (int i=1;i<tiles.Count;i++)
+        {
+            if (tiles[i].CrossingHint.Length==0) continue;
+            float lip = tiles[i].GetTileLeftX()+tiles[i].FloorSegments[0].EndX;
+            if (tiles[i-1].GetChildren().OfType<LaunchPad>().Any(p =>
+                lip-p.GlobalPosition.X-p.PadWidth/2 < MissionRoute.Width)) return false;
+        }
         int expected = route.Segments.Count(s => s.Traversal is { } t &&
             (t.Chains.Any(c => c.First == 0) || t.Platforms.Any(p => p.Left == 0)));
         return seams == expected && tiles.Zip(tiles.Skip(1)).All(pair => pair.First.GetTileRightX() == pair.Second.GetTileLeftX()

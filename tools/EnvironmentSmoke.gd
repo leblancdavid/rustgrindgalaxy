@@ -48,7 +48,7 @@ func check_landscape(tiles):
 		for tag in tags: assert(tag.is_equal_approx(expected))
 	var finishes = {}
 	for i in columns.multimesh.instance_count:
-		finishes[roundi(columns.multimesh.get_instance_color(i).a*255)] = true
+		finishes[roundi(columns.multimesh.get_instance_color(i).a*255) & 63] = true
 	for layer in [0,2,3,6,28]: # Alloy, painted panels, grates, copper lines and bulkheads.
 		assert(finishes.has(layer))
 	var sizes = {}
@@ -66,35 +66,29 @@ func check_landscape(tiles):
 		var missing = surfaces[name].duplicate()
 		for node in current_scene.find_children(name,"MultiMeshInstance3D",true,false):
 			for i in node.multimesh.instance_count:
-				missing.erase(roundi(node.multimesh.get_instance_color(i).a*255))
+				missing.erase(roundi(node.multimesh.get_instance_color(i).a*255) & 63)
 				if missing.is_empty(): break
 			if missing.is_empty(): break
 		assert(missing.is_empty(), "Missing finishes on %s: %s" % [name,missing])
-	check_parallax(root.get_camera_3d())
+	check_parallax(root.get_camera_3d(),tiles)
 
-func check_parallax(camera):
+func check_parallax(camera,tiles):
 	var view = camera.get_parent()
+	# The mixed gallery always includes terrain with overhead spans.
+	assert(view.get_node("HighCrossings").find_child("Span",true,false) != null)
 	check_layer_depth(view)
 	# The steepest yaw and largest ring rarely coincide in one random sky.
 	# Rotate the farthest corner of the 303 x 152 foothill through every yaw.
 	var skyline = view.get_node("FarSkyline")
 	var peak_bounds = skyline.get_node("DistantPeaks").multimesh.mesh.get_aabb()
 	var extent = peak_bounds.position.abs().max(peak_bounds.end.abs())
-	var far_peak = skyline.position.z - 380 - Vector2(303*extent.x,152*extent.z).length()
+	var far_peak = skyline.position.z - skyline.scale.z*(380 + Vector2(303*extent.x,152*extent.z).length())
 	var orbit = view.get_node("Orbit")
-	var ring_radius = 93*orbit.find_child("Rings",true,false).mesh.size.x*.5
+	var ring_radius = 93*orbit.scale.z*orbit.find_child("Rings",true,false).mesh.size.x*.5
 	assert(orbit.position.z + ring_radius < far_peak, "Ring can overlap a rotated foothill")
 	assert(orbit.position.z - ring_radius > view.get_node("Horizon").position.z, "Ring can clip the horizon")
-	# The widest arena view is 448 px tall. Both corners must still see sky.
-	var half_view = Vector3(224.0*root.size.x/root.size.y,224,0)
-	for name in ["CloudBank","Horizon"]:
-		var layer = view.get_node(name)
-		var sky_bounds = camera.global_transform.affine_inverse()*layer.global_transform*layer.get_aabb()
-		assert(-sky_bounds.position.z < camera.far)
-		assert(sky_bounds.position.x < -half_view.x and sky_bounds.end.x > half_view.x)
-		assert(sky_bounds.position.y < -half_view.y and sky_bounds.end.y > half_view.y)
-	# On a fast fall the foreground can be 20 px above rider center. Allow
-	# for the width of a spinning board and the pitch of the riding camera.
+	check_panorama(camera)
+	# Allow for the width of a spinning board and the camera pitch.
 	var fringe = view.get_node("ForegroundFringe")
 	var front = 0.0
 	for part in view.find_children("*","MultiMeshInstance3D",true,false):
@@ -110,12 +104,21 @@ func check_parallax(camera):
 		assert(world.position.z > front and world.end.z < weather, "Fringe crosses a fixed prop or weather layer: %s" % part.name)
 		var batch = part.multimesh
 		var bounds = batch.mesh.get_aabb()
-		var layer = fringe.global_transform.affine_inverse()*part.global_transform
+		# On a grade compare each corner to the local deck at its own X.
 		for i in batch.instance_count:
-			var pose = layer*batch.get_instance_transform(i)
+			var pose = part.global_transform*batch.get_instance_transform(i)
 			for k in 8:
-				highest = maxf(highest,camera.basis.y.dot(pose*bounds.get_endpoint(k)))
-	assert(is_finite(highest) and highest < -60, "Foreground intrudes into the riding lane: %s" % highest)
+				var point = pose*bounds.get_endpoint(k)
+				var index = floori(point.x/1280)
+				if index < 0 or index >= tiles.size(): continue
+				var tile = tiles[index]
+				var ground = tile.GetGroundYAt(point.x-tile.position.x)
+				if ground == -1: continue
+				var deck = Vector3(point.x,-tile.position.y-ground,0)
+				var height = camera.basis.y.dot(point-deck)
+				assert(height < -32,str(["Foreground intrudes into lane",part.get_path(),point,deck,height]))
+				highest = maxf(highest,height)
+	assert(is_finite(highest))
 
 func check_camera_travel(tile, rider, options):
 	# Stop the controller on a flat stretch. Keep the real camera, its
@@ -127,13 +130,15 @@ func check_camera_travel(tile, rider, options):
 	await process_frame
 	var camera = root.get_camera_3d()
 	var view = camera.get_parent()
-	var speeds = {"ForegroundFringe":1.16,"NearRidge":.79,"MiddleDistance":.56,
-		"HighCrossings":.38,"FarSkyline":.22,"Orbit":.047}
+	var layers = ["ForegroundFringe","NearRidge","MiddleDistance","HighCrossings",
+		"FarSkyline","CloudBank","Orbit","Horizon"]
+	var index = roundi(tile.position.x/1280)
 	# The controller origin is at the feet. Keep the helmet clear of the
 	# overhead rail while the disabled controller is on the lower deck.
 	var origin = tile.position+Vector2(480,tile.LeftGroundY)
 	var bank = view.get_node("CloudBank").material_override
-	var horizon = view.get_node("Horizon").material_override
+	assert(camera.projection == Camera3D.PROJECTION_PERSPECTIVE)
+	assert(absf(2400*tan(deg_to_rad(camera.fov)*.5)-camera.size)<.01)
 	rider.process_mode = Node.PROCESS_MODE_DISABLED
 	rider.velocity = Vector2.ZERO
 	for reduced in [false,true]:
@@ -143,39 +148,60 @@ func check_camera_travel(tile, rider, options):
 		var wind
 		var traffic = view.get_node("LocalTraffic").get_child(1)
 		var group_x
-		for step in 4:
-			rider.position = origin+[Vector2.ZERO,Vector2(155,0),Vector2(155,-100),Vector2.ZERO][step]
+		var moves = [Vector2.ZERO,Vector2(155,0),Vector2(155,-100),Vector2.ZERO,Vector2(0,40),Vector2.ZERO]
+		for step in moves.size():
+			rider.position = origin+moves[step]
 			await frames(43)
-			var inv = camera.global_transform.affine_inverse()
 			if step == 0:
 				start = camera.position
 				wind = bank.get_shader_parameter("wind")
 				group_x = traffic.position.x
-			var pan = bank.get_shader_parameter("pan")
-			assert(pan == horizon.get_shader_parameter("pan"))
-			assert(abs(pan.x*400-camera.position.x) < .01)
 			check_backdrop_height(camera)
 			assert(view.get_node("ForegroundFringe").visible != reduced)
 			var dx = camera.position.x-start.x
-			assert(abs(dx-(155 if step in [1,2] else 0)) < 1)
-			if step == 2: assert(camera.position.y-start.y > 30)
+			var dy = camera.position.y-start.y
+			assert(abs(dx-moves[step].x) < 1)
+			if moves[step].y != 0: assert(-signf(moves[step].y)*dy > 30)
 			if reduced:
-				assert(is_zero_approx(pan.y))
 				assert(wind == bank.get_shader_parameter("wind"))
-				assert(abs(wrapf(traffic.position.x-group_x+.67*dx,-685,685)) < .01)
-			for label in speeds:
-				var p = inv*view.get_node(label).global_position
-				if step == 0: baseline[label] = p
-				var change = baseline[label]-p
-				assert(abs(change.x-dx*speeds[label]) < .01, label)
-				var distant = label in ["FarSkyline","Orbit"]
-				if distant:
-					assert(absf(p.y-pan.y*400*speeds[label]) < .01, label)
-				if distant and step == 2 and not reduced:
-					assert(change.y > 0 and change.y < 1.1, label)
-				else:
-					assert(absf(change.y) < .01, label)
-			if not reduced: await capture("parallax-%d" % step)
+				assert(abs(wrapf(traffic.position.x-group_x,-685,685)) < .01)
+			var nearer = Vector2.INF
+			for label in layers:
+				var layer = view.get_node(label)
+				var section = layer.get_node_or_null("Section%d"%index)
+				var site = section if section else layer
+				# Compare the same physical point on each plane. A camera
+				# movement must never translate the scenery itself.
+				if step == 0:
+					var anchor = site.global_position
+					anchor.x = start.x
+					baseline[label] = [site.global_transform,anchor,projected(camera,anchor)]
+				assert(site.global_transform == baseline[label][0],label)
+				var change = baseline[label][2]-projected(camera,baseline[label][1])
+				if step == 1:
+					assert(change.x>0 and change.x<nearer.x and absf(change.y)<.1,str([label,change]))
+					assert(change.x>dx if label=="ForegroundFringe" else change.x<dx)
+				elif moves[step].y != 0:
+					assert(signf(dy)*change.y>0 and absf(change.y)<nearer.y,str([label,change,nearer]))
+					if label == "NearRidge": assert(absf(change.y) > .5*absf(dy))
+				elif step > 0: assert(change.length()<.5,str([label,change]))
+				nearer = change.abs()
+			if not reduced and step < 4: await capture("parallax-%d" % step)
+		# Simulate a one-tick boost from rest at 60 Hz. Look-ahead should
+		# build gradually and leave enough room to see the next obstacle.
+		var peak = 0.0
+		rider.velocity = Vector2(450,0)
+		for tick in 36:
+			var old_x = camera.position.x
+			rider.position.x += rider.velocity.x/60
+			await physics_frame
+			var speed = (camera.position.x-old_x)*60
+			if tick == 0: assert(speed > 0 and speed < 225)
+			peak = maxf(peak,speed)
+		var lead = camera.position.x-rider.position.x
+		assert(peak < 600 and peak > 430, str(peak))
+		assert(lead < 25 if reduced else lead > 90, str(lead))
+		rider.velocity = Vector2.ZERO
 	options.SetVisualOptions(false)
 
 func check_cave_roof(landmark, camera):
@@ -208,12 +234,13 @@ func capture_detail(tile, zone):
 	lens.projection = Camera3D.PROJECTION_ORTHOGONAL
 	lens.rotation = camera.rotation
 	var grove = zone >= 2 and zone <= 7
+	var ridge = camera.get_parent().get_node("NearRidge").get_child(roundi(tile.position.x/1280))
+	var scale = ridge.global_basis.x.length()
 	if grove:
-		var ridge = camera.get_parent().get_node("NearRidge")
 		var x = tile.position.x + [1067,1067,640,1068,1067,214][zone-2]
-		lens.size = 208
+		lens.size = 208*scale
 		lens.near = 560
-		lens.position = ridge.position+Vector3(x*.79,-29,0)+lens.basis.z*568
+		lens.position = ridge.global_position+Vector3(x,-29*scale,0)+lens.basis.z*568
 	else:
 		var x = 960.0 if zone == 9 else 1280.0*2.5/6
 		var center = tile.position+Vector2(x,tile.GetGroundYAt(x)+103)
@@ -229,20 +256,17 @@ func capture_detail(tile, zone):
 		# Look over the same pier at the working district behind it.
 		var views = {0:Vector2(254,-12),1:Vector2(634,-22),8:Vector2(1468,18),9:Vector2(1067,-29)}
 		var point = views[zone]
-		var ridge = camera.get_parent().get_node("NearRidge")
-		lens.size = 211
+		lens.size = 211*scale
 		lens.near = 560
-		lens.position = ridge.position+Vector3((tile.position.x+point.x)*.79,point.y,0)+lens.basis.z*568
+		lens.position = ridge.global_position+Vector3(tile.position.x+point.x,point.y*scale,0)+lens.basis.z*568
 		await capture("works-%02d" % zone)
 	if zone == 6:
-		# The taller kelp on the next shelf is hidden by the deck at ride height.
-		var ridge = camera.get_parent().get_node("NearRidge")
-		var leaves = ridge.get_children().filter(func(n): return n is MultiMeshInstance3D and n.multimesh.use_custom_data)
-		var foliage = leaves[0].material_override
+		# Look below the deck at the kelp on the last shelf.
+		var foliage = ridge.find_child("KelpBlades",true,false).material_override
 		var breeze = foliage.get_shader_parameter("breeze")
 		assert(breeze.y > 0)
-		lens.size = 96
-		lens.position = ridge.position+Vector3(tile.position.x*.79+268,-37,0)+lens.basis.z*568
+		lens.size = 82*scale
+		lens.position = ridge.global_position+Vector3(tile.position.x+1180,-77*scale,0)+lens.basis.z*568
 		foliage.set_shader_parameter("breeze",Vector2.ZERO)
 		await capture("kelp-still")
 		# Sample a fixed moment of the wave, away from its zero crossing.
@@ -257,20 +281,9 @@ func capture_detail(tile, zone):
 func check_traffic(traffic, zone, options):
 	var camera = root.get_camera_3d()
 	var groups = traffic.get_children()
-	if DisplayServer.get_name() != "headless":
-		# The three groups can cross at the same X. Check every part of a
-		# convoy, including its engines and the last fish's moving tail.
-		var back = INF
-		for lane in groups:
-			var far_z = INF
-			var near_z = -INF
-			for part in lane.find_children("*","GeometryInstance3D",true,false):
-				var bounds = part.global_transform*part.get_aabb()
-				far_z = minf(far_z,bounds.position.z)
-				near_z = maxf(near_z,bounds.end.z)
-			assert(far_z < near_z and near_z < back, "Intersecting traffic lanes in zone %d" % zone)
-			back = far_z
-	groups.sort_custom(func(a,b): return abs(a.position.x) < abs(b.position.x))
+	check_traffic_lanes(traffic)
+	# The near lane carries these six original traffic samples. The
+	# regional wildlife in the other lanes is covered by WildlifeSmoke.
 	var group = groups[0]
 	var count = group.get_child_count()
 	var actor = group.get_child(count >> 1)
@@ -279,6 +292,15 @@ func check_traffic(traffic, zone, options):
 		var joint = actor.get_child(0)
 		assert(joint.mesh is ArrayMesh and joint.mesh == group.get_child(0).get_child(0).mesh)
 		assert(joint.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		# The near birds, bats and fish share the regional wildlife materials.
+		var coats = groups[1].get_child(0).get_child(0).material_override.get_shader_parameter("coats")
+		# AnimalSurface order: wing halves then body, or tail then fish.
+		var expected = {2:[2,2,2],6:[6,3],7:[7,7,0]}[zone]
+		assert(coats is Texture2DArray and actor.get_child_count()==expected.size())
+		for i in expected.size():
+			var material = actor.get_child(i).material_override
+			assert(material.get_shader_parameter("coats")==coats)
+			assert(material.get_shader_parameter("coat_layer")==expected[i])
 		assert(not is_equal_approx(actor.basis.x.length(),group.get_child(0).basis.x.length()))
 		options.SetVisualOptions(true)
 		await frames(3)
@@ -296,9 +318,10 @@ func check_traffic(traffic, zone, options):
 	paused = true
 	var lens = Camera3D.new()
 	lens.projection = Camera3D.PROJECTION_ORTHOGONAL
-	lens.size = 49 if count == 1 else (82 if count == 9 else 66)
+	lens.size = traffic.scale.x*(49 if count == 1 else (82 if count == 9 else 66))
 	lens.rotation = camera.rotation
-	lens.near = 486
+	lens.near = 500-14*traffic.scale.x
+	lens.far = camera.far
 	current_scene.add_child(lens)
 	var center = actor.global_position
 	if count > 1: center.y = group.global_position.y
@@ -319,7 +342,7 @@ func check_machine(kind, options):
 	var ridge = current_scene.find_child("NearRidge",true,false)
 	var camera = root.get_camera_3d()
 	var target = camera.global_position.x
-	var machines = ridge.get_children().filter(func(n): return n.get_meta("mechanism","") == kind)
+	var machines = ridge.find_children("*","Node3D",true,false).filter(func(n): return n.get_meta("mechanism","") == kind)
 	assert(not machines.is_empty())
 	machines.sort_custom(func(a,b): return abs(a.global_position.x-target) < abs(b.global_position.x-target))
 	var machine = machines[0]
@@ -330,10 +353,10 @@ func check_machine(kind, options):
 	var lens = Camera3D.new()
 	lens.projection = Camera3D.PROJECTION_ORTHOGONAL
 	lens.rotation = camera.rotation
-	lens.size = scale.x*124
-	lens.near = 460
+	lens.size = machine.global_basis.x.length()*124
+	lens.near = 460*ridge.scale.x
 	var offset = Vector3(-26,-29,0) if kind == "Hoist" else Vector3(0,-14,0)
-	ridge.add_child(lens)
+	machine.get_parent().add_child(lens)
 	lens.position = pivot + offset*scale.x + lens.basis.z*500
 	lens.current = true
 	var layers = current_scene.find_children("*","CanvasLayer",true,false).filter(func(n): return n.visible)
@@ -345,7 +368,7 @@ func check_machine(kind, options):
 	for layer in layers: layer.visible = true
 	assert(not is_equal_approx(machine.rotation.z,angle))
 	assert(machine.position == pivot and machine.scale.is_equal_approx(scale))
-	var foliage = ridge.get_children().filter(func(n): return n is MultiMeshInstance3D and n.multimesh.use_custom_data)[0]
+	var foliage = ridge.find_children("*","MultiMeshInstance3D",true,false).filter(func(n): return n.multimesh.use_custom_data)[0]
 	assert(foliage.material_override.get_shader_parameter("breeze").y > 0)
 	var wake = foliage.material_override.get_shader_parameter("board_wake")
 	assert(abs(wake.x-current_scene.get_node("Player").global_position.x) < 10 and wake.w > 0)
@@ -357,6 +380,7 @@ func check_machine(kind, options):
 	assert(foliage.material_override.get_shader_parameter("breeze") == Vector2.ZERO)
 	assert(current_scene.find_child("EnergyBoard",true,false).material_override.get_shader_parameter("clock") == 0.0)
 	assert(current_scene.find_child("LampBeam",true,false).material_override.get_shader_parameter("clock") == 0.0)
+	assert(current_scene.find_child("AshPlume",true,false).material_override.get_shader_parameter("clock") == 0.0)
 	for name in ["Weather", "ForegroundWeather"]:
 		var layer = current_scene.find_child(name,true,false)
 		if layer.visible:
@@ -430,7 +454,7 @@ func run():
 		func(n): return n.multimesh.mesh == leaf and n.multimesh.use_custom_data))
 	assert(current_scene.find_child("Shards",true,false).multimesh.mesh == crystal)
 	var traffic = current_scene.find_child("LocalTraffic",true,false)
-	var skyline = current_scene.find_child("MiddleDistance",true,false).get_children().filter(func(n): return n.has_meta("biome"))
+	var skyline = current_scene.find_children("RegionalLandmark","MultiMeshInstance3D",true,false)
 	assert(skyline.size() == tiles.size())
 	for i in skyline.size():
 		assert(skyline[i].get_meta("biome") == tiles[i].Zone)
@@ -439,7 +463,7 @@ func run():
 			var layer = 30 if tiles[i].Zone == 1 else 31 # Solar cells or carved frieze.
 			var landmark = skyline[i].multimesh
 			assert(range(landmark.instance_count).any(func(j):
-				return roundi(landmark.get_instance_color(j).a*255) == layer))
+				return (roundi(landmark.get_instance_color(j).a*255) & 63) == layer))
 		if tiles[i].Zone == 7 and DisplayServer.get_name() != "headless":
 			assert(skyline[i].multimesh.mesh == crystal)
 			check_cave_roof(skyline[i],root.get_camera_3d())
@@ -497,7 +521,7 @@ func run():
 				assert(frame.instance_count >= 20)
 				if DisplayServer.get_name() != "headless":
 					assert(range(frame.instance_count).any(func(j):
-						return roundi(frame.get_instance_color(j).a*255) == 29)) # Engine radiator.
+						return (roundi(frame.get_instance_color(j).a*255) & 63) == 29)) # Engine radiator.
 				var shells = craft.get_node("Fuselage/Fairings")
 				assert(shells.multimesh.instance_count >= 3 and shells.multimesh.mesh is ArrayMesh)
 				assert(shells.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
@@ -552,11 +576,12 @@ func run():
 		rider.position = tile.position + Vector2(350,tile.GetGroundYAt(350)-20)
 		rider.velocity = Vector2.ZERO
 		await frames(18)
-		Input.action_press("ui_right")
 		var air = 0
 		var camera = root.get_camera_3d()
 		var heights = check_backdrop_height(camera)
 		for tick in 360:
+			# A focus change during the gallery can release held input.
+			if not Input.is_action_pressed("ui_right"): Input.action_press("ui_right")
 			await physics_frame
 			heights = check_backdrop_height(camera,heights)
 			if not rider.is_on_floor(): air += 1
@@ -576,5 +601,32 @@ func run():
 		assert(rider.is_on_floor())
 		await capture("rock-entry" if index == 8 else "rock-join")
 	await check_camera_travel(tiles[12],rider,options)
+	if DisplayServer.get_name() != "headless" and "--props" in OS.get_cmdline_user_args():
+		await capture_props(fixtures.RegionalSamples())
 	fixtures.queue_free()
 	await finish("ENVIRONMENT SMOKE PASSED")
+
+func capture_props(stage):
+	# Keep the riding camera's angle and the hillside light, out of range
+	# of the deck lamps. The two rows on each sheet share a baseline.
+	paused = true
+	for layer in current_scene.find_children("*","CanvasLayer",true,false): layer.hide()
+	current_scene.add_child(stage)
+	stage.position.y = 5000
+	var camera = root.get_camera_3d()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.global_position = stage.position+Vector3.UP*47+camera.basis.z*500
+	assert(stage.get_child_count() == 22)
+	for first in [0,10]:
+		var columns = 5 if first == 0 else 6
+		camera.size = 136.0*columns*9/16
+		for i in stage.get_child_count():
+			var sample = stage.get_child(i)
+			sample.visible = i >= first and i < first+2*columns
+			if not sample.visible: continue
+			var x = (i-first)%columns-(columns-1)*.5
+			var y = .5 if i < first+columns else -.5
+			sample.position = camera.basis*Vector3(x,y,0)*136
+			sample.rotation.y = -.18
+		await capture("regional-%d" % first)
+	paused = false

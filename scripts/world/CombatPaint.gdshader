@@ -107,8 +107,20 @@ void fragment() {
         // Keep the saturated outer filament visible beside a white-hot pin.
         glint = ink*(.81*aura+1.63*hot) + vec3(.65,.63,.55)*bead*bead;
         a *= (.26+.74*smoothstep(0.,.62,u))*min(1.,core+.68*aura);
+    } else if (brush == 10) {
+        // A transparent blue sheet breaking into white foam along the rim.
+        vec2 uv = vec2(UV.x*.75-clock*.68,UV.y*.24);
+        vec2 curl = texture(flow_map,uv).rg;
+        float grain = texture(flow_map,uv*2.7+curl*.16+vec2(0.,.23*clock)).r;
+        float d = edge+.64*(.48-curl.g)+.36*(.47-grain);
+        float tear = smoothstep(.45,1.,UV.x);
+        float foam = smoothstep(.55,.83,.51*grain+.49*curl.r+.27*d+.13*tear);
+        ink = mix(ink*(.52+.67*curl.g),vec3(.78,.99,1.),foam);
+        glint = vec3(.19,.32,.38)*foam;
+        a *= (1.-smoothstep(.83,1.,edge))*(1.-smoothstep(.54,.95,d+.43*tear))
+            *(.56+.57*foam)*(1.-smoothstep(.9,1.,UV.x));
     }
-    if (!dim && brush != 9) {
+    if (!dim && brush != 9 && brush != 10) {
         // Reserve HDR headroom for bright strokes and facets. Dust, ink,
         // outlines and transparent fill stay close to their authored values.
         float bright = smoothstep(.55,1.,max(ink.r,max(ink.g,ink.b)));

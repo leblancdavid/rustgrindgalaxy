@@ -33,20 +33,21 @@ Start at any mineral and count steps in both directions. The two paths meet at t
 
 ### Five submodule upgrade tiers
 
-Start at Focus 0. Buy levels 1–10 in each of the first four tiers, then continue through **Chromatic** with no level cap. The purchase after Focus 10 is Triad 1. There is no separate promotion fee. Each level spends the listed types of plasma; the Foundry refines one raw mineral into one matching plasma.
+Start at Focus 0. Buy levels 1–10 in each of the first four tiers, then continue through **Chromatic** with no level cap. The purchase after Focus 10 is Triad 1. There is no separate promotion fee. Each level spends the listed minerals directly from ship storage.
+
+The [inventory diamond](GAMEPLAY_REVIEW.md#reading-item-icons) counts all purchases on that chip, so Triad 1 shows **11** and Convergence 10 shows **40**. From **41** onward, a star marks Chromatic. Inspect the chip to see both the total and the level within Chromatic. The diamond keeps its original quality color through every upgrade. [Compare levels 40 and 41](art/ItemIcons.png).
 
 **Starting prices per level.** Both neighbor columns give the amount for **each** of the two minerals at that distance. The last column sums the first ten purchases in that tier.
 
 | Tier | Main | One step, each | Two steps, each | Opposite | Level 1 total | Level 10 total | Levels 1–10 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| I · **Focus** | 1 | — | — | — | 1 | 10 | 55 |
+| I · **Focus** | 6 | — | — | — | 6 | 10 | 80 |
 | II · **Triad** | 6 | 2 | — | — | 10 | 22 | 160 |
 | III · **Pentad** | 7 | 5 | 4 | — | 25 | 45 | 350 |
 | IV · **Convergence** | 10 | 8 | 7 | 6 | 46 | 70 | 580 |
 | V · **Chromatic** | 20 | 20 | 20 | 20 | 120 | 186 | 1,512 |
 
-- **Focus:** Level 1 costs 1 matching plasma, level 2 costs 2, up through 10. Existing ranks 0–10 keep their numbers, strength and original rolls.
-- **Triad, Pentad and Convergence:** Use the starting recipe for levels 1–2. Add one of every required mineral at levels 3, 5, 7 and 9. For example, Pentad costs 25, 25, 30, 30, 35, 35, 40, 40, 45 and 45 plasma.
+- **Focus through Convergence:** Use the starting recipe for levels 1–2. Add one of every required mineral at levels 3, 5, 7 and 9. Focus costs 6, 6, 7, 7, 8, 8, 9, 9, 10 and 10 matching minerals. Existing ranks keep their strength and original rolls.
 - **Chromatic:** For level `n` starting at 1, charge `round(20 × 1.05^(n − 1))` of **each** mineral. Calculate from the original 20 every time and round once to the nearest whole unit per mineral. This keeps rounding errors from compounding.
 
 | Chromatic level | Each mineral | Total for that level |
@@ -56,7 +57,7 @@ Start at Focus 0. Buy levels 1–10 in each of the first four tiers, then contin
 | 20 | 51 | 306 |
 | 50 | 218 | 1,308 |
 
-At 5% growth the price roughly doubles every 14 levels. Watch for progress stalling past level 20. At **Augments**, select an installed part to see the next tier and level. The wheel circles the main mineral and lights the required ones. Each pair beside a plasma type reads **stored / cost**. Red marks a shortfall. An upgrade spends the entire recipe together. Hover the wheel for the raw stocks available to refine.
+At 5% growth the price roughly doubles every 14 levels. Watch for progress stalling past level 20. At **Augments**, select an installed part to see the next tier and level. The wheel circles the main mineral and lights the required ones. Each pair beside a mineral reads **stored / cost**. Red marks a shortfall. An upgrade spends the entire recipe together. Hover the wheel for a summary.
 
 ### Strength per level
 
@@ -70,23 +71,23 @@ Each level adds a share of the **original** active strength and passive values. 
 | Convergence | 2% | 1.6% | 3× / 2.6× |
 | Chromatic | 1% | 0.8% | 3.1× / 2.68× |
 
-The save keeps the cumulative `Rank` on each part. Rank 41 means Chromatic 1. [MineralWheel.cs](../scripts/modules/MineralWheel.cs) holds the wheel order, levels per tier, starting recipes, step interval, Chromatic price and growth, and the weights for strength. [SubmoduleItem](../scripts/modules/SubmoduleCatalog.cs) applies those weights to the two base gains. Prices and plasma balances use arbitrary-precision integers and keep the existing numeric save format.
+The save keeps the cumulative `Rank` on each part. Rank 41 means Chromatic 1. [MineralWheel.cs](../scripts/modules/MineralWheel.cs) holds the wheel order, levels per tier, starting recipes, step interval, Chromatic price and growth, and the weights for strength. [SubmoduleItem](../scripts/modules/SubmoduleCatalog.cs) applies those weights to the two base gains. Prices and mineral balances use arbitrary-precision integers and keep the existing numeric save format.
 
 ### Why travel matters
 
 A **Cinder Pentad** starts at 7 Cinder, 5 each of Lumen and Solar, and 4 each of Verdant and Umbra. Across ten levels that becomes **90 Cinder, 70 Lumen, 70 Solar, 60 Verdant and 60 Umbra**. The two distant minerals account for 34% of the tier's cost, up from 12% in the original 9:3:3:1:1 recipe.
 
-Each [discovery](CAMPAIGN_LOOP.md#materials-and-spending) supplies two mineral types. Funding a Pentad from scratch requires at least three sites. For a Cinder build, look for Industrial with Cinder/Lumen, Rocky with Solar/Verdant and Derelict with Umbra/Azure. That last site covers the opposite mineral for Convergence too. Lumen and Verdant only appear as secondary minerals. Ride one site while a drill works the other, and send the mining ship for a missing primary mineral.
+Each [planet](CAMPAIGN_LOOP.md#planetary-control) supplies a main mineral and one or both neighbors. For a Cinder build, look for a Solar planet with both Cinder and Umbra seams, then a Lumen world with Verdant. An Azure world adds the opposite mineral for Convergence. On a contested planet, choose the area whose patrols drop the mineral you need. Ride one site while a drill works another, and send the mining ship for a missing primary mineral.
 
 ### Pacing checks for playtests
 
-- **Focus 10:** Aim for 5–8 targeted clears from empty storage. At Power 100, bringing home 6 primary units, earning 1 extraction bonus and unloading 2 matching units from the mining ship would give 9 per clear, or 7 clears. Even 20 matching units per clear takes 3 clears. A saved stockpile can accelerate a new part.
-- **Convergence 10:** All 40 levels of one part cost **1,145 plasma**: 345 main, 210 of each immediate neighbor, 150 of each distant neighbor and 80 opposite. At 20 usable plasma per clear after other spending, that takes at least 58 clears. At 10 it takes 115. This is a long-term investment in a favorite part across the 126-contract campaign.
+- **Focus 10:** Aim for 5–8 targeted clears from empty storage. At Power 100, bringing home 7 primary units, earning 1 extraction bonus and unloading 2 matching units from the mining ship gives 10 per clear, or 8 clears. At 20 matching units per clear it takes 4. A saved stockpile can accelerate a new part.
+- **Convergence 10:** All 40 levels of one part cost **1,170 minerals**: 370 main, 210 of each immediate neighbor, 150 of each distant neighbor and 80 opposite. At 20 usable minerals per clear after other spending, that takes at least 59 clears. At 10 it takes 117. This is a long-term investment in a favorite part across the 126-contract campaign.
 - These are budget examples. Record actual clears per tier, how often a single mineral blocks an upgrade, and how long a replacement part takes to catch up. Compare primary and secondary minerals with and without the ship and drills. Tune the tier recipes, levels per tier and price increases against those results.
 
 ### Four tiers of synergy reach
 
-The **submodule** keeps its upgrade tier when moved. The **trick module** carries the synergy and its rolled reach. Upgrading a Cinder part leaves it a Cinder part, even after spending all six plasma types. A Convergence synergy works on ordinary, unupgraded parts.
+The **submodule** keeps its upgrade tier when moved. The **trick module** carries the synergy and its rolled reach. Upgrading a Cinder part leaves it a Cinder part, even after spending all six mineral types. A Convergence synergy works on ordinary, unupgraded parts.
 
 For example, **Cinder Resonance** always requires completing this Cinder trick. Its tier changes which later sockets receive +15%:
 
@@ -227,6 +228,6 @@ The value depends on the socket's mode. **Grace** adds `min(0.30 s, 1 s × bonus
 - Each eligible pattern has equal weight within its host's pool. The game picks the pattern before its parameters. Source minerals come from installed sockets. Handoff picks a different family. Full Charge can target any mineral. Counterattack requires Defense; Closer needs a Complete socket. If a swap removes a requirement, the module shows “Inactive · needs …”. Installing a suitable part restores the line.
 - [Campaign cargo](../scripts/game/Campaign.cs) limits Ollies to 8% of host rolls from mission Power 180. With the workshop open, 25% of regular finds are loose parts. At Power 250 with Ultimates unlocked, the chance per regular find is `0.75 × (0.08 × 0.25 + 0.92 × 0.90 × 0.05) ≈ 4.6%`. At about 1.46 regular finds per clear, expect roughly **one trick or Ollie synergy per 15 clears**. Independently, the rider gear roll adds a 0.7% chance of Attunement per ordinary clear and 1.5% per guardian clear after the introductory drops.
 - A sample of 50,000 Power 250 clear rewards produced 3,376 synergies among 73,135 finds (4.62%), including 1,108 on Ollies. The median wait between clears with a synergy was 11 clears; the 90th percentile was 33. This samples only the loot rolls. Check how those waits feel in play. To repeat, draw run seeds with `new Random(731)` using `Next(2147400000)` and follow `Campaign.Budget` and [RollCargo](../scripts/game/GameState.Campaign.cs) with the workshop and Ultimates unlocked, after the guaranteed opening reward.
-- A gold diamond identifies a synergy in inventory and on the results screen. Search spares for `synergy` or the roll's name. In **Details**, a gold ring marks each socket that can gain a bonus. Select it to see the matching synergies.
+- Linked gold rings identify a synergy in inventory and on the results screen. In **Details**, a gold ring marks each socket that can gain a bonus. Select it to see the matching synergies.
 - On the ride bar, the gold percentage beside the trick icon shows its highest socket bonus. Hover over the trick for each socket's bonus and sources. An active trick shows its locked bonuses; idle tricks preview a start now. **Next 50%** refers to repeat power.
 - **Inventory → Practice** shows the most recent changes and their sources. For example, “Chain Lightning 15 → 19.5 damage · Catalyst +20%, Stockpile +10%.” Direct damage uses the first affected hit before whole-HP rounding, excluding any separate Judgment detonation. Deferred or conditional effects can show their output rating. Grace appears when granted.

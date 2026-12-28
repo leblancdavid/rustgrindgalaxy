@@ -136,6 +136,14 @@ public sealed partial class PlaceholderModels
             Mesh = mesh.Commit(), MaterialOverride = _ravineShade, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     }
 
+    private static int CliffEnd(FloorSegment[] floor,int first)
+    {
+        int last = first;
+        while (last+1<floor.Length && floor[last].EndX==floor[last+1].StartX &&
+            Mathf.IsEqualApprox(floor[last].EndY,floor[last+1].StartY)) last++;
+        return last;
+    }
+
     private void BuildRockBed(Node3D view, LevelTile tile, DeckRelief relief, Color stone)
     {
         // The upper bridge has its own slab and posts. The floor beneath it
@@ -143,14 +151,12 @@ public sealed partial class PlaceholderModels
         var floor = tile.FloorSegments;
         if (tile.HasNode("UpperPlatform"))
             floor = [new(0,MissionRoute.Width,tile.LeftGroundY,tile.RightGroundY)];
-
         var dressing = new Scenery(_foliage);
+        if (MissionRoute.Deposit(tile.Zone).HasValue) CrystalPockets(dressing,tile,floor);
         var rng = new System.Random(TileSeed(tile)^0x524f434b);
         for (int first=0;first<floor.Length;)
         {
-            int last = first;
-            while (last+1<floor.Length && floor[last].EndX==floor[last+1].StartX &&
-                Mathf.IsEqualApprox(floor[last].EndY,floor[last+1].StartY)) last++;
+            int last = CliffEnd(floor,first);
             // A missing span exposes the full edge. At a drop, only erode the
             // portion above the lower floor so the two sides still meet.
             float left = first==0 ? 0 : floor[first-1].EndX<floor[first].StartX
@@ -175,9 +181,9 @@ public sealed partial class PlaceholderModels
                 var axis = new Vector3(Mathf.Cos(angle),Mathf.Sin(angle),0);
                 float size = .56f+rng.NextSingle()*.71f;
                 float drop = rng.Next(30,161)+14*Mathf.Abs(grade);
-                bool green = tile.Zone is Biome.Jungle or Biome.Hills;
+                bool green = tile.Zone is Biome.Jungle or Biome.Hills or Biome.Wildwood;
                 var cap = green ? stone.Lerp(new Color("aec854"),.54f)
-                    : tile.Zone==Biome.Mountain ? Ice : stone.Lightened(.21f);
+                    : tile.Zone is Biome.Mountain or Biome.IceFjord ? Ice : stone.Lightened(.21f);
                 // The shelf shares the cliff's grain and tapers back into it.
                 // Only the loose scree and plants use separate instances.
                 float ledge = rng.Next(46,73)*size;
@@ -199,7 +205,7 @@ public sealed partial class PlaceholderModels
                     dressing.Rocks.Part(q,new(w,w*(.28f+.24f*rng.NextSingle()),w*.75f),
                         j%2==0 ? bedrock : bedrock.Darkened(.21f),angle+.4f*rng.NextSingle()-.2f,finish:grain,yaw:j*1.7f+x);
                 }
-                if ((green || tile.Zone==Biome.Mountain) && rng.Next(4)!=0)
+                if ((green || tile.Zone is Biome.Mountain or Biome.IceFjord) && rng.Next(4)!=0)
                     dressing.Rocks.Part(p+new Vector3(-axis.Y,axis.X,0)*(7*size)+Vector3.Back*(front-33),
                         new(ledge*(.66f+.18f*lean),10*size,24),cap,angle,
                         finish:green && lean<.37f ? FinishMap.Lichen : finish,yaw:.21f*Mathf.Sin(x*.2f));
@@ -233,9 +239,9 @@ public sealed partial class PlaceholderModels
                         }
                     }
                 }
-                else if (tile.Zone is Biome.Caves or Biome.Mountain && rng.Next(4)!=0)
+                else if (tile.Zone is Biome.Caves or Biome.Mountain or Biome.IceFjord or Biome.Abyss && rng.Next(4)!=0)
                 {
-                    bool ice = tile.Zone==Biome.Mountain;
+                    bool ice = tile.Zone is Biome.Mountain or Biome.IceFjord;
                     int count = rng.Next(1,6);
                     float fan = rng.NextSingle()*.28f;
                     for (int j=0;j<count;j++)

@@ -352,6 +352,7 @@ func run():
 				for layer in layers: layer.hide()
 				var offensive = i%12 < 3
 				var utility = i%12 >= 9
+				if aimed and offensive: assert(fixtures.CheckOrigin(view,mob),"ride camera palm "+active)
 				shell.visible = offensive or utility and active in ["target_lock","null_signal","smelter","entropy_tag"]
 				camera.current = true
 				camera.size = 158 if offensive or aimed or active=="sanctuary" else 126

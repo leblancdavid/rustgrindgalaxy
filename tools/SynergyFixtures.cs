@@ -48,8 +48,8 @@ public partial class SynergyFixtures : Node
                     totals[(int)tier - 1] += (int)price;
                 }
             }
-            Check(totals.SequenceEqual([55,160,350,580,1512]), "Tier costs");
-            Check(total.All(p => p.Value == new[] {345,210,150,80}[MineralWheel.Distance(main,p.Key)]), "Travel budget");
+            Check(totals.SequenceEqual([80,160,350,580,1512]), "Tier costs");
+            Check(total.All(p => p.Value == new[] {370,210,150,80}[MineralWheel.Distance(main,p.Key)]), "Travel budget");
             Check(MineralWheel.Opposite(MineralWheel.Opposite(main)) == main, "Opposite");
         }
         var pentad = MineralWheel.Recipe(Cinder,21);
@@ -57,8 +57,17 @@ public partial class SynergyFixtures : Node
             pentad[Umbra] == 4 && !pentad.ContainsKey(Azure), "Cinder Pentad");
         Check(MineralWheel.Recipe(Cinder,60)[Solar] == 51 && MineralWheel.Recipe(Cinder,90)[Solar] == 218 &&
             MineralWheel.Recipe(Cinder,540)[Solar] > int.MaxValue, "Unrounded Chromatic growth");
-        var legacy = JsonSerializer.Deserialize<GameData>("""{"Plasma":{"Cinder":55}}""");
-        Check(legacy.TotalPlasma == 55 && legacy.StarterTricks.All(x => x.Synergy == null), "Old slot");
+        foreach (var oldSave in new[] {
+            """{"Plasma":{"Cinder":55,"Solar":2},"RecoveredMinerals":{"Cinder":5}}""",
+            """{"RecoveredMinerals":{"Cinder":5},"Plasma":{"Cinder":55,"Solar":2}}""" })
+        {
+            var legacy = JsonSerializer.Deserialize<GameData>(oldSave);
+            Check(legacy.RecoveredMinerals[Cinder] == 60 && legacy.RecoveredMinerals[Solar] == 2 &&
+                legacy.StarterTricks.All(x => x.Synergy == null), "Old slot");
+            var merged = JsonSerializer.Serialize(legacy);
+            Check(!merged.Contains("Plasma") && JsonSerializer.Deserialize<GameData>(merged).TotalMinerals == 62,
+                "Merge legacy balances exactly once");
+        }
         var old = Part("kiln_plating","break_radius",10);
         Check(old.Strength == 2 && old.Upgraded(old.Passives[0]) == 1.8m * old.Passives[0].Value &&
             (old with { Rank = 40 }).Strength == 3 && (old with { Rank = 41 }).Strength > 3, "Rank strength");
@@ -225,32 +234,32 @@ public partial class SynergyFixtures : Node
         data.TrickKeys[2] = grab.Id;
         data.Equipped[Ollie] = jump.Id;
         var part = flip.Trick.Slots[OnStart];
-        data.Plasma[Cinder] = 6;
-        data.Plasma[Solar] = 2;
+        data.RecoveredMinerals[Cinder] = 6;
+        data.RecoveredMinerals[Solar] = 2;
         void Upgrade() => state.Modify(GameState.Work.Inject,flip.Id,OnStart);
         Upgrade();
-        Check(data.TotalPlasma == 8 && part.Rank == 10, "No partial multi-mineral payment");
-        data.Plasma[Lumen] = 2;
+        Check(data.TotalMinerals == 8 && part.Rank == 10, "No partial multi-mineral payment");
+        data.RecoveredMinerals[Lumen] = 2;
         Upgrade();
-        Check(data.TotalPlasma == 0 && part.Rank == 11, "Triad promotion");
+        Check(data.TotalMinerals == 0 && part.Rank == 11, "Triad promotion");
         part.Rank = 539;
-        data.Plasma = MineralWheel.Recipe(Cinder,540);
+        data.RecoveredMinerals = MineralWheel.Recipe(Cinder,540);
         Upgrade();
-        Check(data.TotalPlasma == 0 && part.Rank == 540, "Large Chromatic transaction");
+        Check(data.TotalMinerals == 0 && part.Rank == 540, "Large Chromatic transaction");
         part.Rank = 40;
-        data.Plasma = MineralWheel.Recipe(Cinder,41);
+        data.RecoveredMinerals = MineralWheel.Recipe(Cinder,41);
         state.Modify(GameState.Work.Extract,flip.Id,OnStart);
         Check(flip.Synergy.Missing(flip.Trick) != "" && data.Loose.Single().Rank == 40, "Dormant after extraction");
         state.Modify(GameState.Work.Install,flip.Id,OnStart,part.InstanceId);
         Check(flip.Synergy.Missing(flip.Trick) == "" && part.Rank == 40, "Restored after installation");
         var large = BigInteger.Pow(10,40);
-        var json = JsonSerializer.Serialize(new GameData { Plasma = { [Solar] = large } });
-        Check(JsonSerializer.Deserialize<GameData>(json).TotalPlasma == large, "Plasma precision");
+        var json = JsonSerializer.Serialize(new GameData { RecoveredMinerals = { [Solar] = large } });
+        Check(JsonSerializer.Deserialize<GameData>(json).TotalMinerals == large, "Mineral precision");
         return state.SaveCampaign();
     }
 
     public bool CheckPurchase(GameState state) => state.Loadout().TrickFor(1).Trick.Slots[OnStart].Rank == 41 &&
-        state.Data.TotalPlasma == 0 && state.Loadout().Ollie.Synergy?.Kind == HeadStart && state.SaveError == "";
+        state.Data.TotalMinerals == 0 && state.Loadout().Ollie.Synergy?.Kind == HeadStart && state.SaveError == "";
 
     public int Bonus(PlayerController player, int key, int trigger) =>
         player.SocketBonuses(player.Loadout.TrickFor(key), player.ActiveTrickKey == key)[(TrickTrigger)trigger].Percent;

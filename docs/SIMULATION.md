@@ -40,15 +40,17 @@ The **Rider gear** benchmark adds three Common pieces to that kit. A level 11 Az
 | Same close target at full and half rider hull | Void Rupture 20 and 36. |
 | Most wounded enemy at 60/200 and 50/200 HP | Executioner 18 and 45. The bonus requires less than 30% HP. |
 
-**Scrap Keeper with the revised attacks:** On survey seed 731 the starter pilot dealt 245 with Ice Lance, 135 with Chain Lightning and 10 with board contact. The full ride took 107.27 s. The [earned flip tests](GAMEPLAY_REVIEW.md#first-guardian-comparison) used the same route and a Power 167 rider. Each pilot followed the flip with Nose grab.
+**Scrap Keeper with trick-specific bonuses:** On survey seed 731, the [comparison pilot](GAMEPLAY_REVIEW.md#first-guardian-comparison) selected an earned spare for key 3, then followed it with the introductory Nose grab on key 2. The fixture compares the saved spares and equips the chosen item through the normal inventory grid.
 
-| Flip and approach | Fight time including retreats | Damage to the 390 HP guardian |
-|---|---:|---|
-| Varial kickflip, early | 16.58 s | 377 Chain Lightning across both tricks, 13 board |
-| Corkscrew, early | 28.67 s | 126 Gravity Well, 251 Chain Lightning, 13 board |
-| Corkscrew, steer closer and start later | 14.75 s | 212 Gravity Well, 98 Chain Lightning, 80 board |
+| Key 3 and approach | Rider Power | Fight time including retreats | Damage to the 390 HP guardian |
+|---|---:|---:|---|
+| 540 shove-it, early | 170 | 14.02 s | 257 Cinder Mortar, 120 Chain Lightning, 13 board |
+| Corkscrew, early | 173 | 26.98 s | 139 Gravity Well, 237 Chain Lightning, 14 board |
+| Corkscrew, steer closer and start later | 173 | 16.32 s | 224 Gravity Well, 99 Chain Lightning, 67 board |
+| Nose grab, tap | 171 | 35.87 s | 390 Chain Lightning |
+| Nose grab, hold | 171 | 15.35 s | 390 Chain Lightning |
 
-On the same survey, the Power 167 pilot also tried the same earned grab with Executioner on During. Tapping skipped Executioner and left Chain Lightning to deal all 390 HP in 41.32 s. Holding cut the fight to 18.73 s: Executioner dealt 250 and Chain Lightning dealt 140. The six upgraded starter-kit rides all extracted, including Crown of Rust at rider Power 278.
+The earned Nose grab carried Judgment Mark on During. Tapping skipped the mark. Holding fired it eight times. Both logs credited the damage to Chain Lightning. All five rides extracted. The longer multi-seed comparisons below used earlier drop tables.
 
 These are individual scripted rides. Steering closer also made board strikes easier. Use the [offense tables](TRICK_SUBMODULES.md#choosing-an-attack) to compare all 18 abilities. The campaign model uses Power and cannot predict enemy alignment, time spent on a strip or opportunities to trigger a mark. The multi-seed ride comparisons below predate this offensive tuning pass.
 
@@ -76,7 +78,7 @@ Preserve `user://offense-benchmark.csv`, `user://offense-positioning.csv` and `u
 
 ### What the tests measure
 
-- [OffenseBenchmark.gd](../tools/OffenseBenchmark.gd) reads the offense catalog and presses the actual Nose grab input on the opening deck of replay seed 731. Every trial starts with a fresh player, 100 output and one attack. The fixture removes passive rolls from all bindings, including the starter Kickflip's chill duration bonus. Targets shift together by −8, 0 or +8 px horizontally. Each encounter, trigger and shift also runs once with that socket empty.
+- [OffenseBenchmark.gd](../tools/OffenseBenchmark.gd) reads the offense catalog and presses the actual Nose grab input on the opening deck of replay seed 731. Every trial starts with a fresh player, 100 output and one attack. The fixture removes passive rolls from all bindings. Targets shift together by −8, 0 or +8 px horizontally. Each encounter, trigger and shift also runs once with that socket empty.
 - The window starts on **input**. Start and Complete use a three-frame tap. During holds for 38 frames, or until the window closes. Pursuit and Overtake hold for 105 frames to exercise repeated pulses, traveled distance and the grip ramp. A late hit outside the window earns nothing. Compare within a trigger; tap and hold occupy the rider for different lengths of time.
 - [OffenseTarget.cs](../tools/OffenseTarget.cs) uses the game's enemy damage, status and motion code with scripted paths and no loot. Shots normally face 200 HP targets with full knockback resistance. **Brake** allows stagger and knockback and measures mean horizontal distance held back against the empty grab. **Set** allows the well to pull enemies into a fixed blast. **Frost** supplies two seconds of chill up front, so compare it with **Ring** before crediting the payoff.
 - Most scores are HP removed, capped at the HP available. **Focus**, **Finish** and **Threshold** score only the wounded target. **Swarm**, **Pack** and **Inbound** count kills. **Combo**, **Far**, **Set**, **Tag** and **Escape** apply a 20 HP follow-up within 30 px of the first target's initial position at 1.1 s. Subtracting the empty grab's contribution leaves the attack's own damage, including extra enemies caught or a mark detonated. The empty grab misses in **Escape**.
@@ -200,7 +202,11 @@ Shatter pulses at grip and again 0.65 s later. The [charged-jump check](#offensi
 
 ## Opening rides
 
-Eight [FirstFlightSmoke](GAMEPLAY_REVIEW.md#first-hour-playtest) runs in Godot 4.6.3 .NET used survey seeds 731–738, fixed 60 Hz physics, normal hull damage and the campaign starter kit. Each run bought a second Basic probe immediately after equipping Nose grab. All 16 rides extracted. These are scripted inputs with advance knowledge of gap positions. The table uses one pass through the eight seeds before the arena checkpoint change; cargo varied on repeats.
+The multi-seed comparisons from **Earlier routes** through **Guardian inputs** predate adaptive submodule rolls and the +6% Grab speed on the first Nose grab. For current builds see the [live pilot instructions](GAMEPLAY_REVIEW.md#first-guardian-comparison) and [campaign forecast](#current-forecast).
+
+**Current second probe:** [FirstFlightSmoke](GAMEPLAY_REVIEW.md#first-hour-playtest) rides Cinder vents → Solar storm after the opening Extraction. With normal damage, the 96 px tractor beam and the Power 102 kit including Nose grab, seed 731 completed Recovery in 110.95 s with 28 minerals. Seed 732 completed Courier in 116.80 s with 24 minerals. These are individual runs with scripted inputs and advance knowledge of gap positions.
+
+**Earlier routes:** Eight runs in Godot 4.6.3 .NET used survey seeds 731–738, fixed 60 Hz physics, normal hull damage and the campaign starter kit. Each run bought a second Basic probe immediately after equipping Nose grab. All 16 rides extracted. The table uses one pass through the eight seeds before the arena checkpoint and survey changes; cargo varied on repeats.
 
 | Ride | Seeds | Time to gate (s) | Observations |
 |---|---|---:|---|
@@ -211,6 +217,8 @@ Eight [FirstFlightSmoke](GAMEPLAY_REVIEW.md#first-hour-playtest) runs in Godot 4
 | Time trial | 738 | 82.9 | 42.1 s left on a 125 s clock |
 
 Opening cargo ranged from 8–11 scrap and 10–19 minerals before mission rewards. Paid landings returned 5–35 minerals. The Sentinel attack inputs lasted 5.7 and 8.1 seconds, excluding time outside close range and checkpoint travel.
+
+**First planet spending check:** With the revised prices, three separate Basic starts (seeds 731, 736 and 738) used scripted riding inputs to clear Extraction, Salvage and Freestyle on the same planet. The pilot avoided most combat and saved all cargo. The three balances after rewards were **39 scrap / 55 minerals**, **43 / 78** and **39 / 60**. The first hull upgrade was affordable after one clear on two starts and after two clears on the third. All three could buy two hull levels after three clears, spending some raw minerals. These are single runs; pickup totals vary.
 
 With the arena checkpoint and [combat diagnostics](GAMEPLAY_REVIEW.md#ride-diagnostics), repeats of 736 and 737 took 91.9 and 147.0 seconds. The pilot spent 6.75 and 9.08 seconds engaged with the Sentinel. All three deaths on the second ride occurred outside the fight. The model's 90-second Miniboss allowance combines many possible delays; tracking combat separately helps identify where a ride slows down.
 
@@ -250,7 +258,7 @@ The forecast substantially overestimates time in these fights. The pilot knows e
 
 ## Earned flips
 
-Two more [KeeperSmoke sweeps](GAMEPLAY_REVIEW.md#first-guardian-comparison) used the same survey seeds, 731–738. All 96 additional rides extracted. Run seed, destination seed, mission Power and guardian HP matched the original 48 rides. The pilot opened inventory at each signal and sorted earned flips by **Power gain**. In the second sweep it searched for `ranged` first. Every selection raised Power and fit on key 3. The pilot used that flip in the arena, still followed with Nose grab, and restored the starter bindings before the next sector. It left the Ultimate unused.
+Two more [KeeperSmoke sweeps](GAMEPLAY_REVIEW.md#first-guardian-comparison) used the same survey seeds, 731–738. All 96 additional rides extracted. Run seed, destination seed, mission Power and guardian HP matched the original 48 rides. The pilot selected the earned flip with the largest Power increase. The second sweep considered only ranged attacks. Every selection raised Power and fit on key 3. The pilot used that flip in the arena, still followed with Nose grab, and restored the starter bindings before the next sector. It left the Ultimate unused.
 
 Fight times are medians in seconds across eight rides per guardian, including time away. Deaths are totals during those fights. The last column gives the number of routes where filtering changed the selected flip.
 
@@ -279,7 +287,7 @@ This pilot starts a charged jump within 265 horizontal pixels of the boss. It do
 
 All **144 additional rides** in three [guardian tests](GAMEPLAY_REVIEW.md#first-guardian-comparison) extracted. Seeds 731–738 matched the previous run seeds, destination seeds, sectors, mission Power and guardian HP. Each sweep accounted for all 48,880 HP in its damage log. Paired pilots matched rider Power and the selected item's name, level, execution time and socket IDs. They earned gear and upgrades through scripted settlements, restored the original bindings between sectors and left the Ultimate unused. Fight times include time away and recovery.
 
-**Tap versus hold.** Both pilots equip the highest positive **Power gain** under **Hold attacks** on key 3. Both start the grab on ascent and queue the original Nose grab on key 2. One releases key 3 immediately. The other holds into descent, releasing when vertical speed reaches 165 px/s. This also delays the queued attack. Only time between reach and release counts as grip time.
+**Tap versus hold.** Both pilots equip the highest Power upgrade among grabs with an offensive During socket on key 3. Both start the grab on ascent and queue the original Nose grab on key 2. One releases key 3 immediately. The other holds into descent, releasing when vertical speed reaches 165 px/s. This also delays the queued attack. Only time between reach and release counts as grip time.
 
 Scrap Keeper on seeds 733 and 738 had no eligible spare. Both pilots reverted to Kickflip on those two routes. The table excludes them and groups the other 46 fights by the targeting rule of the **During** socket. Some grabs also attacked on Start or Complete. Times are medians in seconds; deaths are combat totals.
 
@@ -311,22 +319,24 @@ The **HOLD** cue tells players how to use a socket. A short tap can still be use
 
 ## Campaign assumptions
 
-`CampaignSim.cs` buys five probes per sector, clears each destination’s four areas in order, then returns to the first destination for the guardian. That gives **30 probes and 126 required clears** across six sectors. Each survey uses the current build Power and a random probe tier, falling back to Basic if needed. The first probe is free. Later Basic, Survey and Deep probes cost 3, 6 and 9 scrap. The first landing gets Extraction. Failed attempts retry the same area for free. When a Basic probe is unaffordable, the pilot revisits the first known Extraction on a full route, saves the payout and resumes surveying. This earns gear without advancing the campaign.
+`CampaignSim.cs` buys five probes per sector, clears each destination’s four areas in order, then returns to the first destination for the guardian. That gives **30 probes and 126 required clears** across six sectors. Each survey uses the current build Power and a random probe tier, falling back to Basic if needed. The first probe is free. Later Basic, Survey and Deep probes cost 5, 15 and 25 scrap. The first landing gets Extraction. Failed attempts retry the same area for free. When a Basic probe is unaffordable, the pilot revisits the first known Extraction on a full route, saves the payout and resumes surveying. This earns gear without advancing the campaign.
 
-Game code supplies the charts, Power bands, route lengths, quotas, deadlines, base rewards, gear budgets, cargo types, equipment rolls, swap comparisons and upgrade prices. Clears 7 and 14 in each sector grant at least two finds. Counts include unused items, the guaranteed first Nose grab and the independent [rider gear](RIDER_GEAR.md#campaign-drops-and-levels) roll. The simulation changes equipment only after extraction. The budget roll uses a separate seed from the individual drops. The simulation and Godot use different random generators; a simulation seed does not reproduce a survey sequence.
+Game code supplies the charts, Power bands, route lengths, quotas, deadlines, base rewards, gear budgets, cargo types, equipment rolls, swap comparisons and upgrade prices. Clears 7 and 14 in each sector grant at least two regular finds. Counts include unused items, the guaranteed first Nose grab and [bonus rider gear](RIDER_GEAR.md#campaign-drops-and-levels). The regular budget, rider gear and individual regular finds use separate rolls. The simulation and Godot use different random generators; a simulation seed does not reproduce a survey sequence.
 
-All strategies unlock the workshop after the first clear, upgrade core when both systems cap, and equip the free Ultimate in sector three. Each variant changes one part of **Balanced**, which buys hull with scrap while reserving a Basic probe, sets aside 3–7 plasma per clear for systems, prioritizes the lower of reactor and armor, and equips only flips that raise Power on key 1.
+All strategies unlock the workshop after the first clear, upgrade core when both systems cap, and equip the free Ultimate in sector three. Before buying hull or ollie they budget for the engine in sectors 1–5, saving a share of the travel price proportional to progress out of 21 clears. This is a simulated spending choice. The game leaves all stored scrap available to spend.
+
+Each variant changes one part of **Balanced**, which buys hull with scrap while reserving a Basic probe, sets aside 3–7 minerals per clear for systems, prioritizes the lower of reactor and armor, and equips only flips that raise Power on key 1.
 
 | Variant | Change from Balanced |
 |---|---|
 | ReactorFirst / ArmorFirst | Prioritize one system until it caps. |
 | NoDrops | Ignore all found equipment to stress poor gear luck. |
 | SpendFirst | Buy hull and ollie with available scrap, keeping no probe reserve except after a funding revisit. |
-| RefineAll | Refine an assumed 15–25 minerals per clear and put the entire yield toward systems. This tests a larger mineral budget than the baseline. |
-| CompareTricks | Equip the first Nose grab, then check each new trick and Ollie in drop order using the ship's **Power gain** comparison. Equip a module only if it raises Power, preserving other bindings. Leave the three passive slots empty. Ignore loose parts and previously discarded options. |
+| AllMinerals | Put an assumed 15–25 minerals per clear toward systems. This tests a larger mineral budget than the baseline. |
+| CompareTricks | Equip the first Nose grab, then check each new trick and Ollie in drop order using the reward card’s best-swap estimate. Equip a module only if it raises Power, preserving other bindings. Leave the three passive slots empty. Ignore loose parts and previously discarded options. |
 | CompareGear | Follow CompareTricks and also try each new Visor, Hull and Board before regular finds. Equip the piece if it maintains or raises Power, allowing for useful handling bonuses that have no Power weight. |
 
-The forecast credits base mission scrap only. It omits carried scrap, event bonuses, caches, sales, Courier tips, optional farming, socket installations and combo execution. It assigns plasma directly and assumes no unrefined minerals available for hull or ollie. Use the [mineral wheel pacing checks](COMBO_SYNERGIES.md#pacing-checks-for-playtests) to compare targeted clears with and without mining ships and drills. Temporary synergy boosts are excluded from loadout Power.
+The forecast credits base mission scrap only. It omits carried scrap, event bonuses, caches, sales, Courier tips, optional farming, crafting, socket installations and combo execution. It reserves the modeled mineral income for systems and pays for hull and ollie entirely in scrap. Use the [mineral wheel pacing checks](COMBO_SYNERGIES.md#pacing-checks-for-playtests) to compare targeted clears with and without mining ships and drills. Temporary synergy boosts are excluded from loadout Power.
 
 The simulator estimates speed (245–295 px/s with per-attempt variation), baseline skill (68–92%), combat seconds by goal and ship time (1–4 minutes after a clear, 45 seconds after a failure, 15 seconds per probe). The opening adds seven seconds for lessons, jumps and Lockdown, calibrated to the observed median. Each doubling of build Power relative to mission Power adds 25 percentage points to clear chance; bosses subtract 15 points. Relative Power also scales combat time after the opener. A timeout counts as a failure. Failed attempts award nothing. Twelve failed attempts on one area, an unaffordable Basic probe after a funding ride or an unaffordable engine ends the simulated run. A live player can keep revisiting for scrap.
 
@@ -334,32 +344,34 @@ Finish percentiles include finishers only. Sector hours are cumulative through e
 
 ## Current forecast
 
-With [rider gear](RIDER_GEAR.md), **19,992 of 20,000** campaigns finished. The eight strategies each used seeds 731–3230 on .NET SDK 9.0.307.
+With [adaptive passives](RIDER_GEAR.md#submodule-rolls) and the [current prices](CAMPAIGN_LOOP.md#materials-and-spending), **19,932 of 20,000** campaigns finished. All 68 stalls hit the attempt limit. No run stopped for lack of probe or engine funds. .NET SDK 9.0.307, seeds 731–3230, 2,500 runs per strategy.
 
 | Strategy | Finished | Hours p10 / median / p90 | Median failures | Median longest dry spell (clears) | Mean build Power at final guardian |
 |---|---:|---:|---:|---:|---:|
-| Balanced | 2,500 | 10.0 / 10.6 / 11.3 | 19 | 10 | 616 |
-| ReactorFirst | 2,500 | 10.0 / 10.6 / 11.3 | 19 | 10 | 619 |
-| ArmorFirst | 2,500 | 10.1 / 10.6 / 11.4 | 20 | 10 | 606 |
-| NoDrops | 2,492 | 11.3 / 12.2 / 13.2 | 42 | 11 | 273 |
-| SpendFirst | 2,500 | 10.1 / 10.7 / 11.4 | 19 | 10 | 618 |
-| RefineAll | 2,500 | 9.5 / 9.9 / 10.3 | 7 | 20 | 911 |
-| CompareTricks | 2,500 | 9.5 / 9.9 / 10.3 | 7 | 8 | 953 |
-| CompareGear | 2,500 | 9.5 / 9.8 / 10.2 | 6 | 8 | 1,025 |
+| Balanced | 2,499 | 10.6 / 11.4 / 12.3 | 31 | 15 | 481 |
+| ReactorFirst | 2,499 | 10.7 / 11.4 / 12.3 | 32 | 15 | 481 |
+| ArmorFirst | 2,499 | 10.7 / 11.4 / 12.3 | 32 | 15 | 473 |
+| NoDrops | 2,436 | 12.3 / 13.4 / 14.9 | 60 | 18 | 209 |
+| SpendFirst | 2,499 | 10.7 / 11.4 / 12.3 | 32 | 15 | 475 |
+| AllMinerals | 2,500 | 9.9 / 10.5 / 11.2 | 17 | 9 | 696 |
+| CompareTricks | 2,500 | 9.8 / 10.3 / 10.9 | 14 | 10 | 818 |
+| CompareGear | 2,500 | 9.7 / 10.2 / 10.8 | 12 | 10 | 877 |
 
-Probe spending was **156 / 174 / 189 scrap** at p10 / median / p90 for finishers with a reserve and **153 / 171 / 189** for SpendFirst. Of the SpendFirst pilots, 423 needed no funding ride, 1,241 needed one and 836 needed two. All 2,077 recovered through free revisits. Carried scrap can reduce that need in live play. Eight NoDrops runs reached the attempt limit, four at each of the last two guardians. Seeds 2051 and 906 reproduce a stall in sectors five and six respectively.
+Probe spending was **375 / 435 / 485 scrap** at p10 / median / p90 for finishers with a probe reserve and **355 / 415 / 465** for SpendFirst. The 861 SpendFirst pilots who needed funding rides made 1,018 extra clears in total. Carried scrap can reduce that need in live play.
 
-**First hour:** Balanced reached the first clear in a median 1.3 minutes including the first probe, paid for the next probe at 18.6 minutes and cleared 13 areas in the first hour. SpendFirst took 22.2 minutes to buy its next probe and cleared 12 areas in that hour. Balanced reached the first guardian clear in a median **1.7 hours**, averaging 1.75 finds per clear in Rust Belt and 2.47 in Last Orbit.
+**Opening:** Balanced reached the first clear in a median 1.3 minutes including the first probe, paid for the next probe at 19.5 minutes and cleared 12 areas in the first hour. The first guardian clear took a median **1.8 hours**, with mean rider Power 144 against 130. AllMinerals reached that fight at mean Power 175. Separately, `CampaignSmoke.gd` stages 80 scrap and 50 minerals over three clears to verify the [example purchases](CAMPAIGN_LOOP.md#materials-and-spending) in Godot.
 
-**Equipment:** Balanced gained Power from gear on a median 10 clears, from purchases on 23 and from either on 31. CompareTricks produced counts of 27, 23 and 44. CompareGear produced 32, 23 and 47. The median longest gap between gear gains was 30, 15 and 13 clears respectively.
+**Equipment:** Balanced gained Power from gear on a median 11 clears, from purchases on 15 and from either on 25. CompareTricks produced counts of 29, 16 and 41. CompareGear produced 33, 16 and 44. The median longest gap between gear gains was 31, 15 and 13 clears respectively. NoDrops accounted for 64 stalls, including 34 at the Crown. Seed 2135 reached the attempt limit at The Hollow with Balanced, ReactorFirst, ArmorFirst and SpendFirst.
 
-**Rider gear:** CompareTricks and CompareGear follow the same trick selection rules. Pairing their runs by seed, allowing Visors, Hulls and Boards raised final guardian Power by a median of 72, saved one failed attempt and cut 3.3 minutes. These estimates exclude mid-ride swaps and temporary combo bonuses. Check actual guardian times and damage before tuning the drops.
+**Rider gear:** CompareTricks and CompareGear follow the same trick selection rules. Allowing Visors, Hulls and Boards raised mean Power from 177 to 182 at the first guardian and from 818 to 877 at the last. The effect includes changes to later surveys, retries and equipment choices as Power changes. Check late guardian difficulty in game: both strategies already exceed the Crown's Power 500, and the model omits handling, many conditional bonuses and Attunement.
 
-**Range:** Balanced entered 3,564 of 15,000 guardian fights without a ranged flip or grab. CompareTricks did so in 339 of 15,000 fights across 282 campaigns; CompareGear in 338 across 290 campaigns. Both use all three air tricks and equip Nose grab. See [earned flips](#earned-flips) for what happened with an input-driven rider.
+**Range:** Balanced cleared 3,753 of 14,998 guardian fights without a ranged flip or grab. CompareTricks did so in 353 of 15,000 fights; CompareGear in 372. Both comparison strategies use all three air tricks and equip Nose grab. See [earned flips](#earned-flips) for what happened with an input-driven rider.
 
-The **10.6-hour** Balanced median remains below the [28–34 hour target](CAMPAIGN_LOOP.md#campaign-pacing). Median components were 4.5 hours on successful rides, 0.5 on failed attempts and 5.6 aboard ship. The campaign log's riding clock excludes ship time. The model does not measure time spent learning the opening controls, searching for a preferred objective or mastering trick rotations. Compare total session time, attack completions, damage and retries with live play before changing route length.
+The **11.4-hour** Balanced median remains below the [28–34 hour target](CAMPAIGN_LOOP.md#campaign-pacing). Median components were 4.8 hours on successful rides, 0.8 on failed attempts and 5.8 aboard ship. The campaign log's riding clock excludes ship time. The model does not measure time spent learning the opening controls, searching for a preferred objective or mastering trick rotations. Compare total session time, attack completions, damage and retries with live play before changing route length.
 
 ## Historical baseline
+
+Before the price changes and engine budget, Balanced finished all 2,500 seeds at a median 10.6 hours and 615 mean Power at the Crown. Purchases raised Power on a median 23 clears. RefineAll finished at 909 mean Power, with purchases raising Power on a median 17 clears.
 
 Before landing charts, the [expanded trick catalog](TRICK_SUBMODULES.md#trick-identity-timing-and-power) forecast gave a **9.6-hour** median for Balanced, ReactorFirst and ArmorFirst (same SDK and seeds). Mean build Power at the final guardian was 1,102, 1,107 and 1,095 respectively. NoDrops finished 2,499 runs at a 10.8-hour median and 439 mean Power. Both the rating formula and the simulated spending policy have since changed.
 

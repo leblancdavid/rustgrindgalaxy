@@ -77,19 +77,21 @@ internal static class GameUi
             var size = panel.Size;
             float w = size.X, h = size.Y;
             if (w < 48 || h < 32) return;
-            var dark = new Color("10192d");
+            var dark = new Color("101a30");
             Vector2[] edges = [new(13,0),new(w,0),new(w,h-13),new(w-13,h),new(0,h),new(0,13),new(13,0)];
-            panel.DrawPolygon(edges[..6],[new("1d2a46"),dark,Ink,Ink,dark,new("1b2841")]);
-            panel.DrawPolyline(edges,new("415473"),1,true);
+            panel.DrawPolygon(edges[..6],[new("263656"),dark,Ink,Ink,dark,new("263656")]);
+            panel.DrawPolyline(edges,new("384e70"),1,true);
+            panel.DrawLine(new(14,1),new(w-1,1),new("597599"),1);
             panel.DrawLine(new(2,13),new(14,1),Rust,4,true);
-            panel.DrawLine(new(14,1),new(Mathf.Min(w*.32f,118),1),Rust,3);
-            Slab(panel,new(18,0,42,3),Amber,2);
-            for (int i=0;i<3;i++) Slab(panel,new(w-47+i*9,h-5,9,5),i == 2 ? Rust : new("486188"),4);
+            float length = Mathf.Min(w*.25f,110);
+            Slab(panel,new(12,0,length,3),Rust,3);
+            Slab(panel,new(12,0,length*.42f,3),Amber,3);
+            for (int i=0;i<3;i++) Slab(panel,new(w-47+i*9,h-5,9,5),new Color("6793bd",.4f+i*.23f),4);
         };
     }
 
     internal static Color Band(int index, bool heading = false) =>
-        heading ? new("2b3c5a") : index%2 == 0 ? new("192641") : new("121e34");
+        heading ? new("2b4162") : index%2 == 0 ? new("1a2a46") : new("111e35");
 
     internal static void StripeRows(GridContainer table)
     {
@@ -202,7 +204,7 @@ internal static class GameUi
                 if (field.IsItemDisabled(index) || field.IsItemSeparator(index)) continue;
                 field.Select(index);
                 field.EmitSignal(OptionButton.SignalName.ItemSelected,index);
-                // Filtering and sorting normally take focus to the first match.
+                // Rebuilding the bag can move focus into the grid.
                 if (field.IsVisibleInTree() && !field.Disabled) field.GrabFocus();
                 break;
             }
@@ -396,7 +398,9 @@ internal static class GameUi
             screen.DrawRect(new Rect2(Vector2.Zero,size), Ink);
             screen.DrawTextureRect(stars,new Rect2(Vector2.Zero,size),false,new Color(1,1,1,.42f));
             screen.DrawRect(new Rect2(0,0,size.X,52),new Color("0e162bea"));
-            Slab(screen,new(-20,0,325,52),new("29223e"),23);
+            screen.DrawPolygon([Vector2.Zero,new(305,0),new(282,52),new(0,52)],
+                [new("40253e"),new("172943"),new("172943"),new("291e37")]);
+            for (int i=0;i<3;i++) screen.DrawLine(new(305+7*i,0),new(282+7*i,52),new Color(Cyan,.24f-i*.07f),3,true);
             screen.DrawLine(new(0,52),new(size.X,52),new("37486c"));
             Slab(screen,new(-8,51,293,3),Rust);
             Slab(screen,new(283,51,47,3),Amber);
@@ -542,16 +546,19 @@ internal static class GameUi
         return viewport;
     }
 
-    internal static Texture2D PlanetTexture(Node parent, Color tint, int width, bool cratered = false)
+    internal static Texture2D PlanetTexture(Node parent, Color tint, int width) =>
+        PlanetView(parent,tint,width,false).GetTexture();
+
+    internal static SubViewport PlanetView(Node parent, Color tint, int width, bool cratered)
     {
         var viewport = PortraitView(parent,new(width,width*3/4));
-        var scene = new Node3D();
+        var scene = new Node3D { Name = "Orbit" };
         viewport.AddChild(scene);
         PlaceholderModels.Planet(scene,Vector3.Zero,100,tint,new("291f46"),
             new Vector3(-.75f,.48f,.28f).Normalized(),cratered ? null : .33f,tint.Lerp(new Color("ffd08a"),.64f));
         viewport.AddChild(new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal,
             Size = 270, Position = new(0,63,400), RotationDegrees = new(-9,0,0) });
-        return viewport.GetTexture();
+        return viewport;
     }
 
     internal static Texture2D Craft(Node parent, Node3D model, float size, int width = 512)

@@ -22,8 +22,8 @@ public sealed record PassiveDefinition(
         Movement => ModuleType.Board, _ => null
     };
 
-    public bool Accepts(MineralType mineral, decimal value) => Minerals.Contains(mineral) &&
-        value >= Minimum && value <= Maximum && (value - Minimum) % Step == 0;
+    public bool Accepts(MineralType mineral, decimal value) => Minerals.Contains(mineral) && InRange(value);
+    internal bool InRange(decimal value) => value >= Minimum && value <= Maximum && (value - Minimum) % Step == 0;
 
     public decimal RollValue(Random random) =>
         Minimum + random.Next((int)((Maximum - Minimum) / Step) + 1) * Step;
@@ -64,6 +64,89 @@ public static class PassiveCatalog
 
     public static IEnumerable<PassiveDefinition> GearPool(MineralType mineral, ModuleType slot, bool ultimatesUnlocked = true) =>
         Pool(mineral, ultimatesUnlocked).Where(p => p.Slot == null || p.Slot == slot);
+
+    // Ollies use built-in launch and landing effects instead of trigger sockets.
+    private static readonly string[] OllieStats = ["ollie_charge", "edge_grace", "launch_height"];
+    internal static PassiveRoll RollOllie(Random random)
+    {
+        var stat = Get(OllieStats[random.Next(OllieStats.Length)]);
+        return new(stat.Id,stat.RollValue(random));
+    }
+
+    internal static bool ValidOllie(PassiveRoll roll) => OllieStats.Contains(roll.Id) && Get(roll.Id).InRange(roll.Value);
+
+    // Rider gear keeps its mineral restrictions. Socket bonuses can follow the
+    // fitted trick, even on a mineral that normally lacks that family's stat.
+    internal static bool FamilyStat(string id) => id is "flip_damage" or "flip_trick_speed" or
+        "grab_damage" or "grab_trick_speed" or "grind_damage" or "grind_trick_speed" or
+        "ultimate_damage" or "ultimate_trick_speed" or "ultimate_charge";
+
+    internal static bool Fits(string id, ModuleType type) => id switch
+    {
+        "grab_damage" or "grab_trick_speed" or "grip_buildup" => type == ModuleType.Grab,
+        "flip_damage" or "flip_trick_speed" => type == ModuleType.Flip,
+        "grind_damage" or "grind_trick_speed" or "grinding_damage" or "grind_damage_taken" or
+        "grind_speed" or "rail_snap" or "rail_retention" or "rail_angle" or "rail_durability" or
+        "balance_drift" or "balance_correction" or "joint_shift" => type == ModuleType.Grind,
+        "ultimate_damage" or "ultimate_trick_speed" or "ultimate_charge" or "perfect_charge" => type == ModuleType.Ultimate,
+        "ollie_charge" or "edge_grace" or "launch_height" => type == ModuleType.Ollie,
+        "strike_radius" => type is ModuleType.Flip or ModuleType.Grind,
+        "airborne_damage" or "air_damage_taken" or "rotation_acceleration" or "air_acceleration" or
+        "landing_tolerance" or "landing_recovery" or "landing_retention" or "perfect_angle" or
+        "perfect_speed" or "fall_gravity" or "descent_speed" => type is ModuleType.Grab or ModuleType.Flip,
+        "trick_speed" => type != ModuleType.Ultimate,
+        _ => true
+    };
+
+    // Charge works on every Ultimate, including ones without a timed attack.
+    internal static PassiveDefinition FamilyBonus(ModuleType type, bool speed) => Get(type switch
+    {
+        ModuleType.Flip => speed ? "flip_trick_speed" : "flip_damage",
+        ModuleType.Grab => speed ? "grab_trick_speed" : "grab_damage",
+        ModuleType.Grind => speed ? "grind_trick_speed" : "grind_damage",
+        ModuleType.Ultimate => speed ? "ultimate_charge" : "ultimate_damage",
+        _ => throw new ArgumentOutOfRangeException(nameof(type))
+    });
+
+    internal static PassiveRoll[] RollPart(SubmoduleActive active, ModuleType type, int count, Random random)
+    {
+        var first = FamilyBonus(type,active.Role != Offense || random.Next(2) == 0);
+        var pool = Pool(active.Mineral).Where(p => !FamilyStat(p.Id) && Fits(p.Id,type));
+        return [new(first.Id,first.RollValue(random)), .. Draw(pool,count-1,random)];
+    }
+
+    // Resolve from the original rolls each time. Moving a part back restores
+    // its exact bonuses; incompatible old rolls keep their relative strength.
+    internal static IEnumerable<PassiveRoll> Fit(PassiveRoll[] rolls, ModuleType type)
+    {
+        if (rolls.All(p => Fits(p.Id,type))) return rolls;
+        var used = rolls.Where(p => Fits(p.Id,type)).Select(p => p.Id).ToHashSet();
+        return rolls.Select(roll =>
+        {
+            if (Fits(roll.Id,type)) return roll;
+            var source = Get(roll.Id);
+            bool speed = source.Role != Offense;
+            var target = FamilyBonus(type,speed);
+            if (!used.Add(target.Id))
+            {
+                target = FamilyBonus(type,!speed);
+                // At most three rolls. If both family stats are already taken,
+                // preserve a third incompatible roll as a handling bonus.
+                if (!used.Add(target.Id)) target = Get(type switch
+                {
+                    ModuleType.Flip => "rotation_acceleration",
+                    ModuleType.Grab => "grip_buildup",
+                    ModuleType.Grind => "balance_correction",
+                    ModuleType.Ultimate => "perfect_charge",
+                    _ => throw new ArgumentOutOfRangeException(nameof(type))
+                });
+            }
+            decimal fraction = (roll.Value-source.Minimum)/(source.Maximum-source.Minimum);
+            if ((source.Maximum < 0) != (target.Maximum < 0)) fraction = 1-fraction;
+            var steps = Math.Round(fraction*(target.Maximum-target.Minimum)/target.Step,MidpointRounding.AwayFromZero);
+            return new PassiveRoll(target.Id,target.Minimum+steps*target.Step);
+        }).ToArray();
+    }
 
     public static (int Specific, int Shared) GearCount(ModuleRarity quality) => quality switch
     {

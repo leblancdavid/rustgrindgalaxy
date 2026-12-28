@@ -21,7 +21,8 @@ public partial class PlayerController : CharacterBody2D
 	internal float GrindEntry => Mathf.SmoothStep(0,.17f,_normal.Time);
 	internal float RailSlope => _activeRail?.Angle ?? 0;
 	internal Vector2 RailPivot => _boardContact.GlobalPosition;
-	internal float RailShake(float time) => _activeRail?.Shake(time) ?? 0;
+	internal float RailShake(float time, GrindRail? span = null) =>
+		_activeRail == null || IsDead ? 0 : (span ?? _activeRail).Shake(time,_activeRail);
 	// Keep the 3D stance when travel intent expires at a standstill.
 	internal int RideFacing { get; private set; } = 1;
 
@@ -309,7 +310,14 @@ public partial class PlayerController : CharacterBody2D
 	private void RegisterCompletedTrick(TrickKind trick)
 	{
 		_sequence.Complete(GetCompletedTrickName(trick), Stats.ComboSeconds, true);
+		AirCompleted?.Invoke(StyleId(IsGrabbing ? ModuleType.Grab : ModuleType.Flip));
 	}
+
+	private int StyleId(ModuleType type) => StyleRecords.Id(type,Host(type)?.Trick?.Variant ?? 0);
+	internal event System.Action<int> AirCompleted, RailCompleted;
+	internal event System.Action ComboCleared, RailStarted, Boosted, TravelReset;
+	internal event System.Action<float> TouchedDown;
+	internal event System.Action<string> MissedLanding;
 
 	private void RegisterCompletedTrickName(string trickName)
 	{
@@ -343,9 +351,11 @@ public partial class PlayerController : CharacterBody2D
 
 	public event System.Action<int> LandedTricks;
 	public bool LastLandingPerfect { get; private set; }
+	internal float LandingBias { get; private set; }
 
 	private void ClearCurrentCombo()
 	{
+		ComboCleared?.Invoke();
 		_sequence.ClearCombo();
 		_chain.Clear();
 		_olliePending = false;
@@ -386,14 +396,19 @@ public partial class PlayerController : CharacterBody2D
 
 	public void ResetTransientState()
 	{
+		TravelReset?.Invoke();
+		ResetBoosters();
+		_ridingCurrent = false;
 		LastLandingPerfect = false;
-		_airRotation = _groundTilt = _visualContainer.Rotation = 0;
+		LandingBias = 0;
+		Rotation = _airRotation = _groundTilt = _visualContainer.Rotation = 0;
 		_bufferedKey = TrickKind.None;
 		ClearSockets();
 		_guard = _evade = _control = _threat = _salvage = _railCharge = _touchdownRecovery = 0;
 		_wake.Clear();
 		_pendingBoostImpulse = Vector2.Zero;
 		_activeRail = null;
+		_grindIntentTimeRemaining = 0;
 		_landingArmor = _railArmorTimeRemaining = 0;
 		_struck.Clear();
 		CancelActiveTrick();

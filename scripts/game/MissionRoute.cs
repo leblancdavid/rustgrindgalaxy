@@ -5,26 +5,40 @@ using System.Linq;
 
 public enum MissionGoal { Extraction, Timed, Hunt, Miniboss, Boss, Salvage, Recovery, Rush, Bounty, Vault, Siege,
     Courier, Freestyle, RailRush, Escape }
-public enum Biome { Industrial, Station, Jungle, Hills, Desert, Mountain, Underwater, Caves, Ruins, City }
+public enum Biome { Industrial, Station, Jungle, Hills, Desert, Mountain, Underwater, Caves, Ruins, City,
+    Asteroid, Barrens, Outpost, Hangar, GunDeck, Reactor, Caldera, Dynamo, SunDunes, Abyss, IceFjord, Wildwood }
 
 public sealed class MissionRoute
 {
     public const int Width = 1280;
-    public record Region(string Name, string Sky, string Ground, string Accent, string Feature, int[] Heights);
+    public record Region(string Name, string Sky, string Ground, string Accent, string Feature, int[] Heights,
+        MineralType? Mineral = null);
     // Three central elevations, in pixels above the joining deck. The variants mirror
     // the landform and invert it into a basin, keeping the first and last spans level.
     public static readonly Region[] Regions =
     {
-        new("Industrial", "202536", "526278", "ffa947", "Foundry", new[]{ 64, 64, 0 }),
+        new("Industrial", "202536", "526278", "ffa947", "Foundry", new[]{ 64, 64, 0 },MineralType.Cinder),
         new("Abandoned station", "221e35", "544b66", "ee8392", "Breach", new[]{ -36, -110, -110 }),
-        new("Jungle", "103436", "28685b", "a4ee63", "Canopy", new[]{ 100, 26, 84 }),
-        new("Rolling hills", "304e63", "538056", "d6f297", "Meadow", new[]{ 90, 168, 68 }),
-        new("Desert", "623a36", "b36743", "ffd585", "Dune", new[]{ 40, 118, 12 }),
-        new("Snow peaks", "324765", "748db1", "e4fbff", "Glacier", new[]{ 144, 288, 120 }),
-        new("Underwater", "082741", "24577c", "44e5d2", "Reef", new[]{ -72, 18, -35 }),
-        new("Caves", "17172b", "494267", "ba88ff", "Geode", new[]{ -95, -145, -62 }),
-        new("Ancient ruins", "3b303a", "866750", "ffd46e", "Temple", new[]{ 85, 112, 112 }),
-        new("Sky city", "202950", "475989", "83edff", "Skyway", new[]{ 0, 100, 68 })
+        new("Jungle", "103436", "28685b", "a4ee63", "Canopy", new[]{ 100, 26, 84 },MineralType.Verdant),
+        new("Rolling hills", "304e63", "538056", "d6f297", "Meadow", new[]{ 90, 168, 68 },MineralType.Verdant),
+        new("Desert", "623a36", "b36743", "ffd585", "Dune", new[]{ 40, 118, 12 },MineralType.Lumen),
+        new("Snow peaks", "324765", "748db1", "e4fbff", "Glacier", new[]{ 144, 288, 120 },MineralType.Azure),
+        new("Underwater", "082741", "24577c", "44e5d2", "Reef", new[]{ -72, 18, -35 },MineralType.Azure),
+        new("Caves", "17172b", "494267", "ba88ff", "Geode", new[]{ -95, -145, -62 },MineralType.Umbra),
+        new("Ancient ruins", "3b303a", "866750", "ffd46e", "Temple", new[]{ 85, 112, 112 },MineralType.Lumen),
+        new("Sky city", "202950", "475989", "83edff", "Skyway", new[]{ 0, 100, 68 },MineralType.Solar),
+        new("Asteroid belt", "090f27", "585773", "a4caff", "Impact", new[]{ 56, -94, 24 }),
+        new("Basalt wastes", "482f39", "885f59", "ffd3a0", "Fault", new[]{ -12, 74, -90 }),
+        new("Relay base", "192639", "566475", "ffc775", "Bunker", new[]{ 88, 0, -45 }),
+        new("Launch bay", "0e1a35", "46557b", "83deff", "Catapult", new[]{ -68, -68, 66 }),
+        new("Gun deck", "17142c", "634756", "ffac82", "Battery", new[]{ 95, -55, -55 }),
+        new("Drive core", "101d30", "35536a", "69ffe1", "Turbine", new[]{ -64, 99, -38 }),
+        new("Cinder vents", "511928", "624043", "ff7738", "Caldera", [94,-85,94],MineralType.Cinder),
+        new("Solar storm", "202243", "474d70", "ffda4c", "Polarity", [-72,86,-72],MineralType.Solar),
+        new("Lumen dunes", "437fac", "ce925c", "fff4ce", "Sunbank", [57,157,85],MineralType.Lumen),
+        new("Umbra depths", "0d071c", "43305b", "c286ff", "Chasm", [-77,-183,-32],MineralType.Umbra),
+        new("Azure fjord", "154367", "5585ad", "76eeff", "Floe", [118,31,-88],MineralType.Azure),
+        new("Verdant grove", "113637", "38634a", "b3ff67", "Taproot", [36,126,-44],MineralType.Verdant)
     };
     public record Segment(Biome Zone, string Kind, FloorSegment[] Floor, bool Transition,
         TraversalTile? Traversal = null, bool Downhill = false, bool Trail = false);
@@ -32,8 +46,28 @@ public sealed class MissionRoute
     public readonly Biome[] Zones;
     public readonly int LandscapeSeed;
     public readonly EnvironmentTheme Theme;
+    internal readonly Faction? Owner;
+    internal readonly bool Boarding;
+    internal readonly bool Planet;
+    internal static bool ShipDeck(Biome zone) => zone is Biome.Hangar or Biome.GunDeck or Biome.Reactor;
+    internal bool InOrbit => Boarding || Zones.Contains(Biome.Asteroid);
     public string Itinerary => Describe(Zones);
     public static string Preview(DiscoveryRecord destination, int area = 0) => Describe(Geography(destination,area));
+    // Only the six rich variants have exposed seams and guaranteed extra pickups.
+    internal static MineralType? Deposit(Biome zone) => zone >= Biome.Caldera ? Regions[(int)zone].Mineral : null;
+    private static readonly Dictionary<MineralType,Biome[]> Terrain = Enum.GetValues<Biome>()
+        .Where(z => z < Biome.Caldera && Regions[(int)z].Mineral.HasValue)
+        .GroupBy(z => Regions[(int)z].Mineral!.Value).ToDictionary(g => g.Key,g => g.ToArray());
+    // Shared wildlife, distant terrain and sound recordings for the mineral variants.
+    internal static Biome Habitat(Biome zone) => zone switch
+    {
+        Biome.Caldera => Biome.Caves, Biome.Dynamo => Biome.Industrial,
+        Biome.SunDunes => Biome.Desert, Biome.Abyss => Biome.Caves,
+        Biome.IceFjord => Biome.Mountain, Biome.Wildwood => Biome.Jungle,
+        _ => zone
+    };
+    private static Biome MineralZone(MineralType mineral) =>
+        (Biome)Array.FindIndex(Regions,(int)Biome.Caldera,r => r.Mineral == mineral);
     private static string Describe(Biome[] zones) => string.Join(" → ", zones.Select(z => Regions[(int)z].Name));
     public static readonly string[] Goals = { "Extraction", "Time trial", "Hunt", "Miniboss", "Boss", "Salvage",
         "Recovery", "Salvage rush", "Bounty", "Vault", "Siege", "Courier", "Freestyle", "Rail rush", "Escape" };
@@ -83,34 +117,54 @@ public sealed class MissionRoute
     // A destination keeps its geography on repeat visits. Only the ride through it changes.
     private static Biome[] Geography(DiscoveryRecord d, int area)
     {
-        var rng = new Random((int)(d.Seed ^ (d.Seed >> 32)));
-        Biome[][] paths = d.DestinationType != DestinationType.Planet
-            ? new[] { new[]{ Biome.Station, Biome.Industrial }, new[]{ Biome.Industrial, Biome.Station } }
-            : d.EnvironmentTheme switch
-            {
-                EnvironmentTheme.Frozen => new[] { new[]{ Biome.Mountain, Biome.Caves, Biome.Underwater }, new[]{ Biome.Mountain, Biome.Hills, Biome.Jungle } },
-                EnvironmentTheme.Industrial => new[] { new[]{ Biome.City, Biome.Industrial, Biome.Desert }, new[]{ Biome.Industrial, Biome.City, Biome.Hills } },
-                EnvironmentTheme.Derelict => new[] { new[]{ Biome.Ruins, Biome.Jungle, Biome.Caves }, new[]{ Biome.Underwater, Biome.Caves, Biome.Ruins } },
-                _ => new[] { new[]{ Biome.Hills, Biome.Jungle, Biome.Ruins }, new[]{ Biome.Desert, Biome.Ruins, Biome.Caves },
-                    new[]{ Biome.Jungle, Biome.Caves, Biome.Underwater }, new[]{ Biome.Caves, Biome.Mountain, Biome.Hills } }
-            };
-        var path = paths[rng.Next(paths.Length)];
-        // Keep the itinerary stable for return visits. Most planets have two changes of scenery.
-        int length = path.Length == 3 && rng.Next(4) == 0 ? 2 : path.Length;
-        return Enumerable.Range(0,length).Select(i => path[(i+area)%length]).ToArray();
+        if (d.DestinationType is DestinationType.Planet or DestinationType.MineralWorld)
+        {
+            bool rich = d.DestinationType == DestinationType.MineralWorld;
+            var random = new Random(d.ChartSeed ^ (area/2 * 7919));
+            Biome Surface(MineralType mineral) => Terrain[mineral][random.Next(Terrain[mineral].Length)];
+            Biome Zone(MineralType mineral) => rich ? MineralZone(mineral) : Surface(mineral);
+            var main = Zone(d.PrimaryMineral);
+            var other = Zone(d.SecondaryMineral);
+            bool reverse = area%2 == 1;
+            if (area < 2) return reverse ? [other,main] : [main,other];
+            // The far side exposes the second neighbor, or a different habitat
+            // of the main mineral. Reversing the approach keeps the same pass.
+            var pass = d.ThirdMineral is { } third ? Zone(third) :
+                rich ? Surface(d.PrimaryMineral) : MineralZone(d.PrimaryMineral);
+            return reverse ? [other,pass,main] : [main,pass,other];
+        }
+        // Four boarding points: a fighter bay or gun battery, approached
+        // from the outside or through the drive core.
+        if (d.DestinationType == DestinationType.RivalShip)
+        {
+            var deck = area % 2 == 0 ? Biome.Hangar : Biome.GunDeck;
+            return area < 2 ? [deck,Biome.Reactor] : [Biome.Reactor,deck];
+        }
+        if (d.DestinationType is DestinationType.Asteroid or DestinationType.BarrenPlanet)
+        {
+            var rock = d.DestinationType == DestinationType.Asteroid ? Biome.Asteroid : Biome.Barrens;
+            return area % 2 == 0 ? [rock,Biome.Outpost] : [Biome.Outpost,rock];
+        }
+        return new Random(d.ChartSeed).Next(2) == area%2
+            ? [Biome.Station,Biome.Industrial] : [Biome.Industrial,Biome.Station];
     }
 
     public MissionRoute(DiscoveryRecord destination, long seed, bool opening = false,
         MissionGoal goal = MissionGoal.Extraction, int area = 0)
     {
         Zones = Geography(destination,area);
-        LandscapeSeed = (int)(destination.Seed ^ (destination.Seed >> 32)) ^ (area * 7919);
+        Owner = Faction.Owner(destination,area);
+        Planet = destination.IsPlanet;
+        Boarding = destination.DestinationType == DestinationType.RivalShip;
+        LandscapeSeed = destination.ChartSeed ^ (area * 7919);
         Theme = destination.EnvironmentTheme;
         var rng = new Random((int)(seed ^ (seed >> 32)));
         int count = opening ? 12 : Length(destination.DifficultyTier);
         int elevation = 0;
         var recent = new Queue<string>();
         var line = TraversalTile.Lines[rng.Next(TraversalTile.Lines.Length)];
+        bool regional = TraversalTile.RegionalLines.TryGetValue(Zones[^1],out var local);
+        if (regional) line = [local!];
         var crossing = TraversalTile.Crossings[rng.Next(TraversalTile.Crossings.Length)];
         // Keep a normal approach after a biome change and a recovery tile after the gap.
         int gap = rng.Next(8,10);
@@ -136,7 +190,8 @@ public sealed class MissionRoute
             bool change = i > 0 && zone != Segments[^1].Zone;
             if (change) needsProfile = true;
             var region = Regions[(int)zone];
-            if (!opening && i == 2 && destination.DestinationType == DestinationType.Planet)
+            if (!opening && i == 2 && (destination.DestinationType == DestinationType.Planet ||
+                zone is Biome.Barrens or Biome.SunDunes or Biome.IceFjord))
             {
                 Segments.AddRange(DownhillRun.Create(zone,rng));
                 i += DownhillRun.Tiles-1;
@@ -162,7 +217,8 @@ public sealed class MissionRoute
             // Use a spare terrain slot after the region's profile, or the late
             // traversal slot on compact routes. Keep the approach to the gap clear.
             if (!opening && !placedGrindLine && (i == count-3 ||
-                (!needsProfile && i < count-5 && Math.Abs(i-gap) > 1 && rng.Next(2) == 0)))
+                (i < count-5 && Math.Abs(i-gap)>1 && !change &&
+                 (regional && i>=6 || !needsProfile && rng.Next(2)==0))))
             {
                 var grind = TraversalTile.PickGrindLine(zone,rng);
                 Segments.Add(new(zone,grind.Name,grind.Floor,false,grind));
@@ -213,10 +269,11 @@ public sealed class MissionRoute
             if (recent.Count > 4) recent.Dequeue();
             Segments.Add(new(zone,kind,floor,change,Trail:trail));
         }
-        if (!opening) AddPassages(rng);
+        if (!opening) AddPassages(rng,gap);
+
     }
 
-    private void AddPassages(Random rng)
+    private void AddPassages(Random rng,int gap)
     {
         // Preserve the tutorial approach, continuous descents, events and rail transfers.
         var slots = Enumerable.Range(2,Segments.Count-5).Where(i =>
@@ -225,10 +282,13 @@ public sealed class MissionRoute
         Passage last = Passage.None;
         while (chosen.Count < 2 && slots.Count > 0)
         {
-            int index = slots.OrderBy(i => chosen.Any(j => Segments[j].Zone == Segments[i].Zone))
+            bool outage = Boarding && chosen.Count == 0;
+            // Leave room to touch down before a crossing or timed challenge.
+            int index = slots.OrderBy(i => outage && (Math.Abs(i-gap)<=1 || i==4 || i==Segments.Count-6))
+                .ThenBy(i => chosen.Any(j => Segments[j].Zone == Segments[i].Zone))
                 .ThenBy(i => Segments[i].Trail).ThenBy(_ => rng.Next()).First();
             var zone = Segments[index].Zone;
-            var line = PassageTile.Pick(zone,last,rng);
+            var line = outage ? PassageTile.Design(Passage.ZeroG,zone) : PassageTile.Pick(zone,last,rng);
             Segments[index] = new(zone,line.Name,line.Floor,false,line);
             last = line.Passage;
             chosen.Add(index);

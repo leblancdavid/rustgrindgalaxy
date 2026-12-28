@@ -6,6 +6,13 @@ using static EquipmentArt;
 
 public partial class InventoryScreen
 {
+    private const int InspectorTop = 130;
+    private readonly Control _previewIcon = new() { Name = "ItemIcon" };
+    private readonly Label _kind = new() { Name = "ItemKind", HorizontalAlignment = HorizontalAlignment.Right };
+    private readonly Label _grade = new() { Name = "ItemGrade" };
+    private readonly Label _motion = new() { Name = "ItemMotion" };
+    private ModuleInstance _previewItem;
+    private SubmoduleItem _previewPart;
     private readonly Control _trickHeader = new();
     private readonly Label _timing = new();
     private readonly Label _bound = new() { HorizontalAlignment = HorizontalAlignment.Right,
@@ -17,6 +24,53 @@ public partial class InventoryScreen
     private TrickTrigger? _selectedSocket;
     private TrickTrigger _shownSocket;
     private Control DetailsFocus => _detailHost == null ? _info : _sockets.GetChild<Button>((int)_shownSocket);
+
+    private void AddInspectorHeading()
+    {
+        Place(_previewIcon,629,69,54,54);
+        _previewIcon.Draw += () =>
+        {
+            if (_previewItem != null) Glyph(_previewIcon,new(27,27),_previewItem,54);
+            else if (_previewPart != null) DrawPart(_previewIcon,new(27,27),_previewPart.Active,54);
+        };
+        Place(_inspect,691,67,162,22);
+        _inspect.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        Place(_kind,854,68,75,20);
+        Place(_grade,691,88,238,18);
+        Place(_motion,691,106,238,18);
+        _kind.AddThemeFontSizeOverride("font_size",13);
+        _kind.AddThemeColorOverride("font_color",Muted);
+        _grade.AddThemeFontSizeOverride("font_size",14);
+        _motion.AddThemeFontSizeOverride("font_size",14);
+    }
+
+    // The inspector follows pointer previews as well as the selected cell.
+    private void InspectHeading(ModuleInstance item,SubmoduleItem loose,string name)
+    {
+        _previewItem = item;
+        _previewPart = loose;
+        _previewIcon.Visible = item != null || loose != null;
+        _previewIcon.QueueRedraw();
+        _inspect.TooltipText = _inspect.Text = name;
+        _inspect.AddThemeColorOverride("font_color",item != null ? Accent(item) : loose != null ? Mineral(loose.Mineral) : GameUi.Paper);
+        _inspect.AddThemeFontSizeOverride("font_size",GameUi.Italic.GetStringSize(name,fontSize:15).X > 160 ? 13 : 15);
+        _kind.Text = _previewIcon.Visible ? ItemKind(item) : "";
+        _grade.Text = loose != null ? $"{loose.Quality} · {loose.LevelLabel}" :
+            item == null ? "" : LevelLabel(item);
+        _grade.AddThemeColorOverride("font_color",loose != null ? QualityColor(loose.Quality) :
+            item == null || item.IsPracticeSample ? Gold : QualityColor(item.Rarity));
+        _motion.Text = item?.Trick?.MotionLabel(item.ModuleType) ?? "";
+        // Very high Chromatic levels can use the chip's otherwise empty third line.
+        if (loose != null && GameUi.Body.GetStringSize(_grade.Text,fontSize:14).X > 238)
+        {
+            _grade.Text = $"{loose.Quality} · Level {loose.Rank}";
+            _motion.Text = loose.UpgradeLabel;
+        }
+        bool motion = _motion.Text.Length > 0;
+        _inspect.Position = _previewIcon.Visible ? new(691,motion ? 67 : 73) : new(629,72);
+        _kind.Position = new(854,motion ? 68 : 74);
+        _grade.Position = new(691,motion ? 88 : 96);
+    }
 
     private void AddSockets()
     {
@@ -84,21 +138,18 @@ public partial class InventoryScreen
         if (part == null) Symbol(button,"EmptySocket",center,36);
         else
         {
-            Symbol(button,"Socket",center,36,Mineral(part.Mineral).Darkened(.4f));
-            Crystal(button,center,part.Mineral);
-            if ((PotentialBonuses(_detailLoadout,_detailHost) & (1 << (int)slot)) != 0)
-                button.DrawCircle(center,17,Gold,false,1.5f,true);
+            bool boosted = (PotentialBonuses(_detailLoadout,_detailHost) & (1 << (int)slot)) != 0;
+            center.X = 43;
+            DrawPart(button,center,part.Active,boosted ? 30 : 33);
+            if (boosted) button.DrawCircle(center,18,Gold,false,1.5f,true);
+            new LevelBadge(part).Draw(button,new(77,37));
         }
     }
 
     // Only the description scrolls. All three sockets stay visible, including on the comparison's Details tab.
     private void LayoutDetails()
     {
-        int top = _views.Visible ? 137 : 105;
-        _grade.Visible = _views.Visible || _detailHost != null;
-        float space = _grade.Visible ? 292-_grade.GetMinimumSize().X : 300;
-        _inspect.Size = new(space,25);
-        _inspect.AddThemeFontSizeOverride("font_size",GameUi.Italic.GetStringSize(_inspect.Text,fontSize:15).X > space ? 13 : 15);
+        int top = _views.Visible ? InspectorTop+36 : _previewIcon.Visible ? InspectorTop : 105;
         _trickHeader.Visible = _detailHost != null && _info.Visible;
         if (_trickHeader.Visible)
         {
@@ -113,12 +164,10 @@ public partial class InventoryScreen
         _work.Text = _loose != null ? "Preview fit" : empty && _state.Data.WorkshopUnlocked ? "Choose part…" : "Augment";
     }
 
-    private bool IsSample(ModuleInstance item) => _practice && item.InstanceId.StartsWith("practice-",StringComparison.Ordinal);
-
     private void BoundLabel(ModuleInstance item)
     {
         var keys = Bindings(item);
-        _bound.Text = keys.Length == 0 ? IsSample(item) ? "Trick library" : "In inventory" : $"Equipped   {keys}";
+        _bound.Text = keys.Length == 0 ? item.IsPracticeSample ? "Trick library" : "In inventory" : $"Equipped   {keys}";
         _bound.TooltipText = _bound.Text;
     }
 
@@ -139,7 +188,9 @@ public partial class InventoryScreen
             var part = trick.Slots.GetValueOrDefault(slot);
             var label = button.GetNode<Label>("PartName");
             label.Text = part?.Active.Name ?? "Empty";
-            button.AccessibilityName = $"{Trigger(slot)}: {label.Text}";
+            button.AccessibilityName = $"{Trigger(slot)}: {label.Text}" +
+                (part == null ? "" : $". {part.Quality}, {part.LevelLabel}");
+            button.TooltipText = part?.Describe(type) ?? "";
             label.AddThemeColorOverride("font_color",part == null ? Muted : Mineral(part.Mineral));
             button.QueueRedraw();
         }
@@ -158,8 +209,8 @@ public partial class InventoryScreen
         if (trick.Slots.TryGetValue(slot,out var part))
         {
             text = Section(part.Active.Name,Mineral(part.Mineral)) + $"   ·   {part.Mineral}   /   {part.Active.Role}\n" +
-                Paint(Grade(part.Quality),Gold) + $"   ·   {part.UpgradeLabel}";
-            if (part.Rank > 0) text += $"   ·   Output {trick.Rating(type)*part.Strength:0.#}";
+                Paint(part.Quality.ToString(),QualityColor(part.Quality)) + $" · {part.LevelLabel}";
+            if (part.Rank > 0) text += $" · Output\u00a0{trick.Rating(type)*part.Strength:0.#}";
             string range = AttackRange(part.Active,slot,type,_detailStats);
             if (range != "") text += "\n" + Paint(range,GameUi.Cyan);
             if (range != "" && slot == TrickTrigger.During)
@@ -180,7 +231,7 @@ public partial class InventoryScreen
                 TrickTrigger.OnComplete when type == ModuleType.Grab => "Triggers after release, before landing.",
                 TrickTrigger.During => "Runs while the trick is active.", _ => "Triggers when the trick finishes." };
             text = Section($"{Trigger(slot)}   /   Empty",GameUi.Cyan) + $"\n{when}\n";
-            text += Paint(IsSample(_detailHost) ? "Practice copies have empty sockets. Extract the trick as cargo to customize it." :
+            text += Paint(_detailHost.IsPracticeSample ? "Practice copies have empty sockets. Extract the trick as cargo to customize it." :
                 _mission ? "Install parts at Augments aboard ship." :
                 !_state.Data.WorkshopUnlocked ? "Unlock Augments after your first clear." :
                 $"Loose parts: {_state.Data.Loose.Count}    Installers: {_state.Data.Installers}    Cost: 1 installer",Muted);
@@ -200,9 +251,9 @@ public partial class InventoryScreen
             bool ultimate = type == ModuleType.Ultimate;
             text += "\n" + Section(ultimate ? "MODULE BONUSES   /   2× INCLUDED" : "MODULE BONUSES",GameUi.Mint);
             foreach (var (trigger,sub) in trick.Slots.OrderBy(pair => pair.Key))
-                foreach (var roll in sub.Passives)
+                foreach (var roll in sub.PassivesFor(type))
                     text += $"\n{Inline(sub.Mineral.ToString())} " + Paint(Trigger(trigger),Muted) + "   " +
-                        Passive(sub,roll,ultimate ? TrickModule.UltimatePassive : 1);
+                        Passive(sub,roll,type);
         }
         _info.Text = text + Properties(_detailHost);
         _info.ScrollToLine(0);

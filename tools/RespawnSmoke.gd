@@ -41,7 +41,8 @@ func run():
 		if prop.has_method("CollectAndShatter") and absf(prop.global_position.x-start.x)<128:
 			prop.queue_free()
 	await frames(15)
-	player.position.x += 60
+	# Stay outside the first crystal's attraction radius at x=240.
+	player.position.x += 30
 	# Die with an existing scorch while its texture would still be visible.
 	var suit = root.get_camera_3d().get_parent().get_node("Rider")
 	var armor = suit.find_children("*","MeshInstance3D",true,false)
@@ -76,8 +77,7 @@ func run():
 	var camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 106
-	# This lens can be several segments away from the riding camera. Clip
-	# the foreground ledges that follow the rider's elevation.
+	# Clip the foreground ledges out of this inspection lens.
 	camera.near = 450
 	camera.rotation_degrees.x = -13
 	world.add_child(camera)
@@ -156,8 +156,7 @@ func run():
 	await frames(2)
 	await capture("pads")
 	camera.position = post.position+Vector3.UP*32+camera.basis.z*500
-	# Bring the parallax layers to the checkpoint before taking either
-	# close-up. At spawn height a detached lens can see below the ridge.
+	# Move into the checkpoint's lighting and weather before the close-up.
 	player.global_position = beacon.global_position + Vector2(-10,-140)
 	await frames(3)
 	assert(not beacon.Activated and post.get_node("Off").visible)
@@ -166,8 +165,8 @@ func run():
 	var folded = fin.rotation.z
 	await capture("checkpoint-idle")
 	# The first Crystal Run pickup is 130 px beyond the beacon. Coast only
-	# a short distance so it stays outside the kit's 86 px attraction radius.
-	player.global_position = beacon.global_position + Vector2(10,-30)
+	# a short distance so it stays outside the kit's attraction radius.
+	player.global_position = beacon.global_position + Vector2(4,-30)
 	player.velocity = Vector2(48,0)
 	await frames(4)
 	assert(beacon.Activated)

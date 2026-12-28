@@ -1,5 +1,49 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
 public sealed partial class TrickModule
 {
+    // Icons, item descriptions and the inspector read the same signed turns.
+    internal static IEnumerable<(string Axis,string Motion,int Turns)> Axes(Form form)
+    {
+        if (form.X != 0) yield return ("X","roll",form.X);
+        if (form.Y != 0) yield return ("Y","spin",form.Y);
+        if (form.Z != 0) yield return ("Z","pitch",form.Z);
+    }
+
+    internal string MotionLabel(ModuleType type)
+    {
+        var form = Technique(type);
+        if (type == ModuleType.Flip)
+            return string.Join("  ·  ",Axes(form).Select(a =>
+                $"{a.Axis} {a.Motion} {a.Turns*180:0;−0}°"));
+        if (type == ModuleType.Grind)
+        {
+            var rail = form.Grind;
+            string contact = rail.Pivot switch { > 0 => "Nose", < 0 => "Tail", _ => "Center" };
+            string entry = rail.QuarterTurns switch
+            {
+                4 => "Full flip",
+                2 => "Inverted",
+                1 => "On edge",
+                _ when rail.Yaw != 0 => $"Turn {rail.Yaw*180/MathF.PI:0;−0}°",
+                _ => rail.Pitch switch { > 0 => "Nose up", < 0 => "Nose down", _ => "Level" }
+            };
+            return $"{contact} on rail · {entry}";
+        }
+        if (type != ModuleType.Grab) return "";
+        var grip = form.Grip;
+        string hand = grip.OtherX.HasValue ? "Both hands" : grip.Hand == 0 ? "Rear hand" : "Lead hand";
+        string edge = grip.X switch { >= 14 => "nose", <= -14 => "tail", _ => grip.Z > 0 ? "near edge" : "far edge" };
+        if (grip.OtherX is float x)
+        {
+            if (Math.Abs(grip.X-x) > 30) edge = "both ends";
+            else if (Math.Abs(grip.X) < 14 && grip.Z*grip.OtherZ < 0) edge = "opposite edges";
+        }
+        return $"{hand} · {edge}";
+    }
+
     // Array positions are save IDs. Append new forms after the original 6/4/4.
     // Turns are signed half turns; the upper body counters the board's swing.
     internal readonly record struct FlipPose(float Reach, float Twist, float Tuck, float Sweep, int Beats = 1);
@@ -70,7 +114,10 @@ public sealed partial class TrickModule
     };
 
     // X contact on the deck, pitch and yaw in the rail frame, then counterbalance.
-    internal readonly record struct GrindPose(float Pivot,float Pitch,float Yaw,float Reach,float Lean,float Roll=0);
+    internal readonly record struct GrindPose(float Pivot,float Pitch,float Yaw,float Reach,float Lean,float Roll=0)
+    {
+        internal int QuarterTurns => (int)MathF.Round(Roll*2/MathF.PI);
+    }
     private static Form Rail(string name,float seconds,float difficulty,float tilt,GrindPose pose)
         => new Form(name,seconds,difficulty,Tilt:tilt) { Grind = pose };
 

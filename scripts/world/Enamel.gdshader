@@ -121,6 +121,8 @@ void fragment() {
 	float layer = scenery ? round(COLOR.a*255.) : finish_layer;
 	bool striped = layer >= 128.;
 	if (striped) layer -= 128.;
+	bool lit = layer >= 64.;
+	if (lit) layer -= 64.;
 	float pitch = layer == PANEL ? 108. : layer >= BASALT ? 55. : 33.;
 	// Keep the stamped return outside the center of small armor plates.
 	if (layer == ARMOR) {
@@ -261,6 +263,33 @@ void fragment() {
 			METALLIC = gold*.66;
 			EMISSION += vec3(.19,.085,.027)*gold*(1.-.74*depth);
 		}
+		// Small windows, furnace slots and translucent petals in the opaque
+		// scenery batches. Let the material relief show through the glow.
+		if (lit) EMISSION += base*(.56+.43*tint.g+.23*rim)*(1.-.64*depth);
+		// The fluted cliffs carry a continuous unwrap from the lip down.
+		if (UV2.x == 1.) {
+			float down = UV.y;
+			if (layer == ICE) {
+				float snow = 1.-smoothstep(.029,.08,down+.047*(tint.g-.5));
+				ALBEDO = mix(ALBEDO*vec3(.74,1.,1.12),vec3(.56,.73,.88)*(.66+.65*tint.g),snow);
+				EMISSION += vec3(.03,.12,.19)*snow;
+			} else if (layer == FAULT) {
+				// A hot fissure fans out as it descends the cone. Let the
+				// fine cracks interrupt its banks and the thin offshoots.
+				float across = UV.x*7.;
+				float run = across+.13*sin(down*18.+across*6.2832)+.062*sin(53.*down+across*12.5664);
+				float width = .106/(1.+5.*down);
+				float d = abs(fract(run+.12*(tint.g-.5))-.5);
+				float glow = exp(-13.*d)*(1.-smoothstep(.06,.79,down));
+				float pool = 1.-smoothstep(.004,.035,down+.019*(tint.g-.5));
+				float lava = max(pool,(1.-smoothstep(.33*width,width+.021,d))*(1.-smoothstep(.2,.77,down)));
+				ALBEDO *= .65+.55*tint.g;
+				float heat = mix(.48,1.,smoothstep(82.,186.,extent.y));
+				EMISSION += heat*(vec3(1.,.073,.006)*(.58*glow+.26*pool)+vec3(1.9,.42,.026)*lava);
+			} else {
+				ALBEDO *= .75+.36*smoothstep(.11,.15,fract(down*6.+.39*tint.g));
+			}
+		}
 	} else {
 		vec2 border = (.5-abs(uv))*span;
 		float edge = 1.-smoothstep(.15,1.12,min(border.x,border.y));
@@ -355,12 +384,15 @@ void fragment() {
 			// Exposed metal on the stamped return catches a narrow sky reflection.
 			float bare = smoothstep(.025,.084,tint.b-tint.r);
 			METALLIC += .42*bare;
+			ROUGHNESS = mix(ROUGHNESS,.26+.34*bare,.54);
 			ALBEDO = mix(ALBEDO,vec3(.32,.38,.45),bare*.4);
 			EMISSION += vec3(.14,.23,.35)*sky_edge*(.28+.55*wear)+base*.09;
 		} else if (layer == CANVAS) {
 			ROUGHNESS = max(.74,ROUGHNESS);
 			EMISSION *= .36;
 		}
+		if (layer == CARBON) ROUGHNESS = max(.71,ROUGHNESS);
+		if (lamp == 0. && unit_part) EMISSION += coat_reflection(NORMAL,VIEW,1.-ROUGHNESS);
 		battle_wear(p+span*.73,ALBEDO,ROUGHNESS,METALLIC,EMISSION);
 	}
 }

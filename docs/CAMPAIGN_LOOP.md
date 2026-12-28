@@ -26,29 +26,54 @@ Ren delivered the orders that let raiders board the mining fleet. The captains t
 
 Select a [save slot](GAMEPLAY_REVIEW.md#menus-and-saves) at the title screen. Aboard the 3D ship, ride to a station and press **E**. The Bridge opens Discovery when you have no local destination. Otherwise it highlights an unfinished landing when available. The Campaign log shows progress, sector conditions and medals.
 
+On return from extraction, watch the Hangar unload while maintenance robots work overhead. The crew comments on deliveries; later exchanges include Iva. Reactor and armor upgrades add lit coils at Systems. Guardian medals put miniature trophies above the deck. The signal landing shows tactical advice for that guardian and suggests a ranged trick from the kit or inventory when available. Inspect the proposed swap before launching.
+
+Successful extractions bank [style records and trick mastery](GAMEPLAY_REVIEW.md#style-and-arcade) and unlock solo courses under **Inventory → Arcade**. A daily sprint is available even before the first clear. Solo attempts leave cargo, visits, objectives, expeditions and riding time unchanged.
+
 | Station | Current functions |
 | --- | --- |
-| Foundry | Refine one or all raw minerals into matching plasma. Craft extractors and installers from scrap. |
+| Foundry | Craft a Common socket part, extractor, installer or tuner with scrap and minerals. |
 | Augments | Select a trick, [modify its sockets](TRICK_SUBMODULES.md) or tune power and speed. After one clear, unlock both Augments and the Foundry here. |
 | Bridge | **Discovery** compares probe prices and tiers. **Missions** shows destinations, landing areas and objectives discovered so far. **Log** opens the campaign archive. After a guardian, fund engine travel here. |
-| Systems | Spend scrap and minerals on hull and ollie, plasma on reactor, armor and core, and scrap on the mining ship. |
+| Systems | Spend scrap and minerals on hull and ollie, minerals on reactor, armor and core, and scrap on the mining ship. |
 | Hangar | Deploy drills or dispatch a mining ship. After one successful mission, collect its primary mineral. Yield is two plus the mining ship level at dispatch. |
 
 Use **LB/RB** or **Q/E** to switch Bridge tabs, move between Socket and Tuning at Augments, or switch sides at the Foundry and Hangar. For sectors, modules, loose parts and expedition sites, move **Left/Right** to preview a choice. Press **A** or **Enter** to move on. Installing a part, sending a ship or deploying a drill takes a separate press on the named action.
 
-A drill costs four scrap and requires a cleared site. It pays that site's secondary mineral for five clears, at two plus the zero-based sector index per clear. Only one drill site can be active at once.
+A drill costs 15 scrap and requires a cleared site. It pays that site's secondary mineral for five clears, at two plus the zero-based sector index per clear. Only one drill site can be active at once.
 
 ### Discoveries and cargo
 
-The first probe **of any tier** is free once per campaign and finds a planet. Subsequent probes cost **3 scrap for Basic, 6 for Survey and 9 for Deep**, including after sector travel. Each finds one planet, abandoned ship or station in the current sector. Payment and the new destination save together. Retries and revisits cost nothing, so a player who spent all their scrap can earn more at a known area.
+The first probe **of any tier** is free once per campaign and finds a planet. Subsequent probes cost **5 scrap for Basic, 15 for Survey and 25 for Deep**, including after sector travel. Payment and the new destination save together. Retries and revisits cost nothing. One successful Extraction pays for a Basic probe even if you bring back no scrap.
+
+On fresh charts, discoveries 2–5 in each sector cover a [mineral world, asteroid field, barren planet and rival ship](GAMEPLAY_REVIEW.md#mineral-worlds-and-rival-ships). This is the Rust Belt order. It rotates by sector along with the mission pools. The first mineral pair rotates from Cinder/Solar to Lumen/Verdant to Azure/Umbra. Probes 6 and 8 complete the set, and 10 finds another warship. Further probes repeat all four destination types among ordinary planets, abandoned ships and stations. Older slots keep their discoveries and jobs; the next probe uses the current count in that sector.
+
+Iron Vow and Tidebreak control the asteroid bases and warships. The saved site seed determines ownership on every visit. Each warship has a Siege landing: board the raider, silence its two marked turrets and defeat the Sentinel to defend your ship. This is an optional Bridge mission with the usual cargo rules. There is no timed attack on the crew deck or penalty for leaving the destination alone.
 
 If a Basic probe costs more than you have, **Discovery** shows the shortfall and focuses a shortcut to a free landing. It takes you to the chart so you can review the route before launching. Cleared areas come first, with preference for a known Extraction at low Power. During the first lesson it leads back to your unfinished landing. If every area is unknown, the shortcut uses public survey information and keeps all the objectives hidden.
 
-Each destination has **four unknown landing areas**. The first five discoveries per sector cover every ordinary [mission type](GAMEPLAY_REVIEW.md#mission-discovery); further sites draw four distinct objectives from the pool. The chart saves the shuffled assignments. Any first coordinate gets the introductory Extraction by swapping two unseen assignments. The mission is revealed and saved when the ride opens. Leaving early retains that knowledge. The first extraction unlocks the rest of the chart. Each card records visits, clears and the best successful ride time.
+Each destination has **four unknown landing areas**. The first five discoveries per sector cover every ordinary [mission type](GAMEPLAY_REVIEW.md#mission-discovery); further sites draw four distinct objectives from the pool. The chart saves the shuffled assignments. Any first coordinate gets the introductory Extraction by swapping two unseen assignments. The mission is revealed and saved when the ride opens. Leaving early retains that knowledge. The first extraction unlocks the rest of the chart. Hover over a marker to see visits, clears and the best successful ride time.
 
 `Campaign.Survey` fixes a discovery's Power range at approximately ±10% of rider Power, bounded by sector limits. Probe tier and sector set difficulty from 1 to 5. Extraction uses the low end; Hunt, Miniboss, Vault, Siege and Bounty use the high end. Other ordinary missions use the midpoint. The Bridge shows exact Power and payout after landing. Boss and prestige ratings follow the progression below. `MissionRoute` keeps the biome order and landscape seed for each coordinate while each launch rolls a route.
 
-Older campaigns keep destinations, site totals, gear and campaign milestones. Their saves lack individual landing histories, so each existing destination gets a deterministic chart of unknown areas at no charge. Progress already earned counts toward the signal. The earlier full-kit mission selector is available only to the isolated debug fixture.
+Older campaigns keep destinations, site totals, gear and campaign milestones. Saves predating landing histories get a deterministic chart of unknown areas at no charge. Progress already earned counts toward the signal. The earlier full-kit mission selector is available only to the isolated debug fixture.
+
+#### Planetary control
+
+The first probe in each sector finds a planet with the main mineral below. The same six factions can be encountered elsewhere. On the [orbital map](art/OrbitalMap.jpg), check the strip below the globe for control and the selected marker's briefing for local patrols. Each defeated faction robot drops **one raw mineral** of its faction alongside the usual scrap. Collect the drops to count toward quotas and extract to bank them. Gear rolls follow the usual mission budget.
+
+| Sector | First planet's main mineral | Faction | Robot paint |
+|---|---|---|---|
+| Rust Belt | Cinder | Iron Vow | Red and ivory |
+| Glass Reach | Azure | Tidebreak | Blue and cyan |
+| Verdant Rift | Verdant | Briar Pact | Green and lime |
+| Solar Foundry | Solar | Sun Guild | Gold and yellow |
+| Hollow Crown | Umbra | Nightfall | Violet and lilac |
+| Last Orbit | Lumen | Halo Guard | Ivory and gold |
+
+The main faction holds the whole planet unless the chart reads **Contested**. The secondary mineral's faction holds areas 02 and 04 on every mineral world and about a third of ordinary and barren planets. The main faction keeps areas 01 and 03 and any guardian signal. Clearing a mission leaves control in place. Abandoned ships and stations have independent patrols.
+
+Planets have one or both neighbors of their main mineral on the [mineral wheel](COMBO_SYNERGIES.md). Expeditions still return the main mineral, and drills return the first listed secondary. Areas 03 and 04 reach the third deposit when present. Loading an older planet preserves its main mineral and replaces an incompatible secondary with a stable neighbor. Existing visits, clears and assignments stay at their saved coordinates.
 
 Mission Power sets a seeded gear budget. Story clears 7 and 14 in each sector guarantee at least two finds. The first eligible defeat rolls cargo; subsequent defeats have an 8% chance while budget remains. Extraction fills any remaining rolls. Each roll can also add a tuner (12%). Hosts, loose parts and tuners enter storage on a successful extraction. The test fixture's immediate drops use different rules.
 
@@ -56,31 +81,49 @@ Mission Power sets a seeded gear budget. Story clears 7 and 14 in each sector gu
 
 **[Changing equipment on a ride](RIDER_GEAR.md#changing-equipment-on-a-ride):** The paused inventory includes new cargo immediately. Extraction commits the final bindings and banks each item once. Timeout or abandonment restores the previous bindings and forfeits unbanked items.
 
-A mint **+Power** on a reward card shows the gain from equipping that module in its best slot. Each comparison starts with the current kit. Gains on different cards can compete for the same slot. Use the [Power gain sort and range filters](GAMEPLAY_REVIEW.md#trick-combat-and-loot) in ship inventory to compare again after a swap. An equal-Power choice favors a free key, then keeping at least one ranged flip or grab for airborne targets.
+A mint **+Power** on a reward card shows the gain from equipping that module in its best slot. Each comparison starts with the current kit. Gains on different cards can compete for the same slot. Use [Changes](GAMEPLAY_REVIEW.md#trick-combat-and-loot) to compare again as you move between compatible slots. Check the location on each card: spares and loose parts go into the bag, while equipment worn at extraction stays on Ren. **Newest** and the mint underlines carry over when you reload the ship.
 
 ### Materials and spending
 
-Open **Inventory → Materials** on the ship or during a ride. **Carried** is at risk until extraction. On the results screen, **Gained** adds surviving cargo, extraction rewards and automatic drill production. **Stored** already includes those gains. The mineral total counts raw units only. Plasma has its own column. Hangar cargo enters storage when you unload it.
+Open **Inventory → Materials** on the ship or during a ride. **Carried** is at risk until extraction. On the results screen, **Gained** adds surviving cargo, extraction rewards and automatic drill production. **Stored** already includes those gains. Hangar cargo enters storage when you unload it. Older saves convert each unit of plasma into one matching mineral on load.
 
 | Resource | How to get it | What spends it |
 | --- | --- | --- |
-| Scrap | Defeated machines, upper caches, events, mission rewards, scrapping spares and salvaging installed parts (1 each) | Probes (3/6/9), hull and ollie upgrades, engine travel, mining ship upgrades, drills (4), extractors (3) and installers (2) |
-| Raw minerals | Route pickups, patches, crates, mining ship and drills. Extract with at least one raw unit to earn `floor(sqrt(mission Power / 100))` extra primary units. | Hull and ollie spend scrap first, then the largest raw stacks. Foundry: 1 raw → 1 matching plasma. |
-| Plasma | Refining only | At Augments, upgrade a part using its [mineral recipe](COMBO_SYNERGIES.md#five-submodule-upgrade-tiers). Reactor, armor and core spend any plasma, largest stacks first. |
-| Tuners | Campaign cargo rolls, including rolls at extraction | Each tuning adjustment at Augments costs one tuner. Move a trick toward power or speed, up to two steps from neutral. |
+| Scrap | Defeated machines, upper caches, events, mission rewards, scrapping spares and salvaging installed parts (1 each) | Probes (5/15/25), hull and ollie upgrades, engine travel, mining ship upgrades, drills (15) and Foundry recipes |
+| Minerals | Faction robots, route pickups, patches, crates, mining ship and drills. Extract with at least one unit to earn `floor(sqrt(mission Power / 100))` extra primary units. | Systems, Foundry recipes and [socket upgrades](COMBO_SYNERGIES.md#five-submodule-upgrade-tiers) at Augments. Purchases accepting any mineral draw from the largest stacks first. |
+| Tuners | Campaign cargo rolls, first guardian clears and Foundry crafting | Each tuning adjustment at Augments costs one tuner. Move a trick toward power or speed, up to two steps from neutral. |
 | Extractors and installers | Unlock Augments after one clear for 1 extractor and 2 installers; craft replacements at the Foundry. | Spend an extractor to keep a removed part and its ranks. Spend an installer to fit a loose part in an empty socket. |
 
-The wheel runs **Cinder** (fire) → **Solar** (shock) → **Umbra** (void) → **Azure** (cold) → **Verdant** (acid) → **Lumen** (radiant) → **Cinder**. Focus uses only the part's own plasma. Triad adds its two neighbors, Pentad adds the next two, and Convergence adds the opposite. After ten levels of each, Chromatic levels continue with growing costs in all six minerals. Check the next recipe before buying a system upgrade. Refining also reduces what you can spend on hull and ollie.
+**Foundry** opens for crafting when you unlock Augments. Pick a mineral, one of its 12 effects and a trick to preview. The resulting Common part goes into the bag. Previewing another trick shows how its bonus will adapt on installation. The three tools go to **Materials**.
 
-Random trick drops can carry [combo synergies](COMBO_SYNERGIES.md#roll-catalog). Power 180 opens Ollie drops and Pentad reach. At Power 350, some mineral rolls can cover the whole wheel. Guaranteed starter gear and the first Nose Grab have no synergy.
+| Recipe | Scrap | Minerals |
+| --- | ---: | --- |
+| Common socket part | 8 | 8 of the selected mineral |
+| Extractor | 9 | 3 of any kind |
+| Installer | 6 | 2 of any kind |
+| Tuner | 12 | 6 of any kind |
 
-**Finding specific minerals:** Industrial sites produce Cinder as their primary mineral, Rocky sites Solar, Frozen sites Azure and Derelict sites Umbra. Any other mineral can roll as the secondary. **Verdant and Lumen are secondary only**, so use route pickups or a drill at a matching discovery. Mining ships and the Power bonus yield only primary minerals.
+**Systems** prices rise separately for each upgrade:
+
+| Upgrade | Currency | Cost per level, starting at level 1 |
+| --- | --- | --- |
+| Hull or ollie | Scrap, then minerals | 25, 50, 85, 130, 185 |
+| Mining ship | Scrap | 30, 45, 60, 75, 90 |
+| Reactor, armor or core | Any minerals | 20, 35, 50, 65, then 15 more per level |
+
+For example, with **80 scrap and 50 minerals**, you can buy hull 2 or split the scrap between hull 1 and ollie 1. The first option leaves 5 scrap for a Basic probe. Either way, buying reactor 1 and armor 1 leaves 10 minerals.
+
+The wheel runs **Cinder** (fire) → **Solar** (shock) → **Umbra** (void) → **Azure** (cold) → **Verdant** (acid) → **Lumen** (radiant) → **Cinder**. Focus uses only the part's own mineral. Triad adds its two neighbors, Pentad adds the next two, and Convergence adds the opposite. After ten levels of each, Chromatic levels continue with growing costs in all six minerals. Check the next recipe before buying a system upgrade.
+
+Random trick drops can carry [combo synergies](COMBO_SYNERGIES.md#roll-catalog). Power 180 opens Ollie drops and Pentad reach. New Ollies improve charge rate, launch height or the time to release a jump past a ledge. This bonus stays with the jump module. At Power 350, some mineral rolls can cover the whole wheel. Guaranteed starter gear and the first Nose Grab have no synergy.
+
+**Finding specific minerals:** Check **Main** and **Other** on the orbital map. The first planet in Verdant Rift has Verdant as its main mineral, and the first in Last Orbit has Lumen. Earlier, the Rust Belt's sixth probe finds a Lumen world with Verdant seams. Its Briar Pact patrols also drop Verdant. Mining ships and the Power bonus yield only primary minerals.
 
 ### Sectors and progression
 
-There are **126 required clears** across six sectors. Extract from 20 different areas in the current sector to locate a signal at its first discovery. Land at the signal, defeat the guardian and extract for clear 21. You can explore extra destinations to find different jobs. Repeating a cleared area yields loot and advances industry. After defeating a sector guardian, pay 20 / 35 / 50 / 65 / 80 scrap to travel, then launch a probe in the next sector. Prior discoveries remain accessible.
+There are **126 required clears** across six sectors. Extract from 20 different areas in the current sector to locate a signal at its first discovery. Land at the signal, defeat the guardian and extract for clear 21. You can explore extra destinations to find different jobs. Repeating a cleared area yields loot and advances industry. After defeating a sector guardian, pay 60 / 90 / 120 / 150 / 180 scrap to travel, then launch a probe in the next sector. Prior discoveries remain accessible.
 
-The Bridge shows how much scrap the engine still needs. If travel would leave you with less than three scrap, it shows the remaining balance before departure. You can travel with zero left, revisit a previous sector for free and use the payout to scan the new one. A clear in the old sector leaves the new sector's progress unchanged.
+The Bridge shows how much scrap the engine still needs. If travel would leave you with less than five scrap, it shows the remaining balance before departure. You can travel with zero left, revisit a previous sector for free and use the payout to scan the new one. A clear in the old sector leaves the new sector's progress unchanged.
 
 | Sector | Special condition | Guardian | Power | Marked strike |
 | --- | --- | --- | ---: | --- |
@@ -93,7 +136,7 @@ The Bridge shows how much scrap the engine still needs. If travel would leave yo
 
 Guardians share a Warden chassis with sector-specific crests, attack patterns and movement. The Scrap Keeper alternates volleys with a marked ground press. The Crown has a third phase. A [checkpoint](GAMEPLAY_REVIEW.md#ride-recover-extract) at the arena entrance lets you resume the fight after a death. Each guardian's first objective clear adds one guaranteed tuner and lights a trophy on the ship. After victory, challenge the Crown again at Power 525, increasing by 25 per prestige clear. Medals reward 1, 10 and 25 prestige victories, clearing without hull damage and winning below 80% of the challenge rating.
 
-The opening is a short 12-segment extraction with a basic jump, a Kickflip that fires Ice Lance, and a grind that grants a two-second Hardlight Shield worth 20% of hull. First extraction guarantees a Nose Grab with Chain Lightning. At base power Ice Lance deals 25 to the lead enemy and Chain Lightning opens for 15. See [choosing an attack](TRICK_SUBMODULES.md#choosing-an-attack) for piercing, jumps and other options. Unlock Augments after one clear for Rocket Kick, two installers and one extractor. Spend refined plasma on the reactor (attack), armor (hull), core (system capacity) or submodules. Reactor, armor and core each cost 3 plasma at level zero, then 5 more per previous level of that system. Entering Verdant Rift unlocks Overclock.
+The opening is a short 12-segment extraction with a basic jump, a Kickflip that fires Ice Lance and a grind that grants a two-second Hardlight Shield worth 20% of hull. In new campaigns, Kickflip shortens recovery from failed landings by 10% and Grind adds 6% balance correction. First extraction guarantees a Nose grab with Chain Lightning and +6% Grab speed. At base power Ice Lance deals 25 to the lead enemy and Chain Lightning opens for 15. See [choosing an attack](TRICK_SUBMODULES.md#choosing-an-attack) for piercing, jumps and other options. Unlock Augments after one clear for Rocket Kick, two installers and one extractor. Spend minerals on the reactor (attack), armor (hull), core (system capacity) or submodules. Entering Verdant Rift unlocks Overclock with +10% Ultimate charge earned.
 
 Death restores full hull at the last activated beacon or the mission start. The rider loses half of carried scrap and, by default, half of total carried minerals, rounding each loss down. Verdant retention can lower mineral loss to 30%. Collection quotas count all minerals found during the run. Extraction pays out the surviving cargo. Falls return the rider without a cargo penalty or heal. Aborting forfeits unbanked loot and resources. Retry from the bridge for free.
 
@@ -139,9 +182,9 @@ Keep both starters recoverable and protected from sale, salvage and extraction o
 
 The robot starts at the bridge and returns there after mission results. Use the arrow keys to ride, Space to jump and Shift to grind. Approach a station on the deck and press E, then Esc to return. Inventory (I) and Stats (C) also work anywhere on deck.
 
-The [stations](#current-build) are listed left to right. Open Inventory to compare, equip or scrap gear. Select an item, then its destination on the rider or a **+** in the bag. **Scrap** (Y / Delete) shows the payout and asks for confirmation. Loose parts pay one scrap; gear pays one plus its installed part count. Starter items, equipped gear, favorites, locks, saved bindings and hosts containing protected parts cannot be scrapped. **Manage** (L3 / M) can scrap eligible spares across the full filtered list in one save transaction.
+The [stations](#current-build) are listed left to right. Open Inventory to compare, equip or scrap gear. Select an item, then its destination on the rider or a **+** in the bag. **Scrap** (Y / Delete) shows the payout and asks for confirmation. Loose parts pay one scrap; gear pays one plus its installed part count. Starter items, equipped gear, favorites, locks, saved bindings and hosts containing protected parts cannot be scrapped. **Manage** (L3 / M) protects items and saves presets.
 
-The first pass uses a flat deck with an optional overhead rail. Station lights show workshop unlock and robot upgrades. The hangar shows whether the ship is docked. Dispatch is free and locks in 2 primary minerals plus 1 per mining ship upgrade. One successful mission anywhere brings the ship back. Failed attempts leave it away. Collect before dispatching again. Mining ship levels cost 6, 10, 14, 18 and 22 scrap. Mission-count timing is a prototype for the longer industry loop below.
+The first pass uses a flat deck with an optional overhead rail. Station lights show workshop unlock and robot upgrades. The hangar shows whether the ship is docked. Dispatch is free and locks in 2 primary minerals plus 1 per [mining ship upgrade](#materials-and-spending). One successful mission anywhere brings the ship back. Failed attempts leave it away. Collect before dispatching again. Mission-count timing is a prototype for the longer industry loop below.
 
 Test the deck and expedition loop using `godot --headless --fixed-fps 60 --script res://tools/ShipSmoke.gd -- --mission-smoke` with the .NET build. Run smoke tests sequentially because they share an isolated save.
 
@@ -158,7 +201,7 @@ Keep Power, scrap, current system and the tracked upgrade visible. Selecting a m
 | Navigation → System → Planet | Compare Power ranges, minerals, richness and hazards; pin or revisit a destination. Scanner reveals mining/expedition sites | First discovery |
 | Destination → Landings | Explore unknown areas. For visited areas, compare Power, objective, estimated duration, threats, rewards and failure rules | First landing teaches Extraction |
 | Cargo & Loadout | Review new gear, compare trigger effects, occupied sockets, damage, defense and projected Power. Equip, store, lock, sell or salvage | Start |
-| Workshop | Spend plasma on offense, defense or core. Preview costs, caps and changes. Later extract, install, refine, inject and tune individual components | Basic upgrades first; ship workshop upgrades unlock tools in stages |
+| Workshop | Spend minerals on offense, defense or core. Preview costs, caps and changes. Extract, install, upgrade and tune individual components. | Basic upgrades first; ship workshop upgrades unlock tools in stages |
 | Industry | Allocate minerals to conversion, review drill reserves, collection rate, transport status and time to depletion. Locate available seams | Conversion after first return; drills and orbital collection later |
 | Expeditions | Pick a scanned source and eligible AMES mining ship; show duration, expected yield and loss risk. Dispatch, track and collect | First mining ship |
 | Shipyard | Compare class upgrades, cost, production change and unlocks for engine, scanner, converter, workshop, mining, transport and defenses | First return |

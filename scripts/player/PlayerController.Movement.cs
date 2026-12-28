@@ -2,7 +2,67 @@ using Godot;
 
 public partial class PlayerController : CharacterBody2D
 {
-	private void ApplyHorizontalMovement(ref Vector2 velocity, float inputDirection, float deltaSeconds, bool onFloor, float gravity)
+	public bool BoostersActive { get; private set; }
+	public Vector2 BoosterThrust { get; private set; }
+	private int _exitSteering;
+	private bool _ridingCurrent;
+
+	private void ResetBoosters()
+	{
+		BoostersActive = false;
+		BoosterThrust = Vector2.Zero;
+		_exitSteering = 0;
+	}
+
+	private void Fly(PassageTile passage, Vector2 velocity, float horizontal, float dt)
+	{
+		float height = passage.Position.Y + passage.LeftGroundY - Position.Y;
+		if (!BoostersActive)
+		{
+			BoostersActive = true;
+			if (_activeRail != null) ExitRail();
+			CancelJumpCharge();
+			_grindIntentTimeRemaining = _airRotationRamp = _airRotationRampDirection = 0;
+			_sounds.Play(GameAudio.Cue.Boost,-3,1.25f);
+		}
+		// Steering controls the jets, while the trick clock, sockets and board
+		// pivot keep running. The field levels the stance beneath a flip or grab.
+		_airRotation = Mathf.RotateToward(_airRotation,0,8*dt);
+		UpdateTravelIntent(horizontal,velocity.X);
+		UpdateTrickState(dt,IsOnFloor());
+		UpdateStrikes();
+		velocity += _pendingBoostImpulse;
+		_pendingBoostImpulse = Vector2.Zero;
+
+		float drive = BoosterAcceleration * (1 + Stats["air_acceleration"] + Buff("jets"));
+		if (Input.IsActionPressed(GrindAction))
+		{
+			BoosterThrust = -velocity.Normalized();
+			velocity = velocity.MoveToward(Vector2.Zero,drive*1.7f*dt);
+		}
+		else
+		{
+			BoosterThrust = new Vector2(horizontal,Input.GetAxis("thrust_up","thrust_down")).LimitLength();
+			// Only limit acceleration in the direction of thrust. A fast entry
+			// retains its speed, and releasing either axis gives frictionless drift.
+			float speed = GroundSpeed*1.45f*(1-Buff("shock_slow"));
+			float limit = Mathf.Max(speed,Mathf.Abs(velocity.X));
+			velocity.X = Mathf.Clamp(velocity.X + drive*BoosterThrust.X*dt,-limit,limit);
+			velocity.Y = Mathf.Clamp(velocity.Y + drive*BoosterThrust.Y*dt,-BoosterClimbSpeed,BoosterClimbSpeed);
+		}
+
+		// Lift off automatically. Brake at the field edges without teleporting
+		// a rider who entered from a high jump or changing mission gravity.
+		const float clearance = 16;
+		if (height < clearance) velocity.Y = Mathf.Min(velocity.Y,-52);
+		else velocity.Y = Mathf.Min(velocity.Y,(height-clearance)/dt);
+		float above = height-PassageTile.FlightHeight;
+		velocity.Y = Mathf.Max(velocity.Y,above > 0 ? Mathf.Min(BoosterClimbSpeed,above*5) : above/dt);
+		FinishRideStep(velocity,dt);
+	}
+
+	private void ApplyHorizontalMovement(ref Vector2 velocity, float inputDirection, float deltaSeconds, bool onFloor,
+		float gravity, PassageTile? passage)
 	{
 		if (_pendingBoostImpulse != Vector2.Zero)
 		{
@@ -11,6 +71,23 @@ public partial class PlayerController : CharacterBody2D
 		}
 
 		float slopeAcceleration = 0.0f;
+		float coast = CoastDeceleration * FrictionScale;
+		bool current = false;
+		if (onFloor && passage is { HasPool:true })
+		{
+			float x = Position.X-passage.Position.X;
+			current = passage.Kind == Passage.Rapids && x is >= PassageTile.CurrentStart and < PassageTile.LakeStart
+				&& velocity.X > 0 && inputDirection >= 0;
+			if (passage.Surface == FlowSurface.Ice && x >= passage.PoolX && x < passage.PoolEnd
+				&& Mathf.Abs(Position.Y-passage.Position.Y-passage.Basin.StartY) < 2)
+				coast *= IceCoastMultiplier;
+		}
+		if (current && !_ridingCurrent)
+		{
+			_sounds.Play(GameAudio.Cue.Boost,-3,1.12f);
+			Boosted?.Invoke();
+		}
+		_ridingCurrent = current;
 
 		if (onFloor)
 		{
@@ -18,8 +95,14 @@ public partial class PlayerController : CharacterBody2D
 			var floorTangent = GetSlopeTangent(floorNormal);
 			slopeAcceleration = floorTangent.Dot(Vector2.Down) * gravity * (SlopeGravityStrength / gravity);
 
+			// The current pushes only downhill, and leaves pad and trick impulses intact.
+			if (current)
+			{
+				float drive = CurrentAcceleration + Mathf.Max(0,slopeAcceleration)*(1+Stats["downhill_acceleration"]);
+				velocity.X += Mathf.Min(drive*deltaSeconds,Mathf.Max(0,GroundSpeed*CurrentSpeedMultiplier-velocity.X));
+			}
 			// Cancel slope gravity when inputting uphill so steep ramps are climbable
-			if (Mathf.IsZeroApprox(inputDirection) || slopeAcceleration * inputDirection >= 0.0f)
+			else if (Mathf.IsZeroApprox(inputDirection) || slopeAcceleration * inputDirection >= 0.0f)
 			{
 				// Long runs of rolling terrain otherwise add speed indefinitely.
 				// Preserve faster trick and rail exits, but stop adding gravity to them.
@@ -41,7 +124,7 @@ public partial class PlayerController : CharacterBody2D
 		{
 			if (onFloor)
 			{
-				velocity.X = Mathf.MoveToward(velocity.X, 0.0f, CoastDeceleration * deltaSeconds * FrictionScale);
+				velocity.X = Mathf.MoveToward(velocity.X, 0.0f, coast * deltaSeconds);
 			}
 
 			return;
@@ -63,7 +146,7 @@ public partial class PlayerController : CharacterBody2D
 				return;
 			}
 
-			acceleration = CoastDeceleration * 0.5f * FrictionScale * (slopeAcceleration * inputDirection < 0 ? 1 - Stats["uphill_retention"] : 1);
+			acceleration = coast * 0.5f * (slopeAcceleration * inputDirection < 0 ? 1 - Stats["uphill_retention"] : 1);
 		}
 
 		velocity.X = Mathf.MoveToward(velocity.X, targetSpeed, acceleration * deltaSeconds);
@@ -213,7 +296,11 @@ public partial class PlayerController : CharacterBody2D
 		// MoveAndSlide has already switched GetBoardAngle to the previous ground tilt.
 		var floorAngle = GetSlopeTangent(GetFloorNormal()).Angle();
 		var error = GetAngleDifference(floorAngle, _airRotation);
-		bool clean = !HasActiveTrick() && Mathf.Abs(error) <= GetLandingToleranceRadians();
+		float tolerance = GetLandingToleranceRadians();
+		bool clean = !HasActiveTrick() && Mathf.Abs(error) <= tolerance;
+		// Preserve the signed approach angle for the rider's follow-through.
+		// The controller levels the board in UpdateGroundRotationState.
+		LandingBias = clean ? error / Mathf.Max(.001f, tolerance) : 0;
 		LastLandingPerfect = clean && _sequence.AirTricks > 0 &&
 			Mathf.Abs(error) <= Mathf.DegToRad(PerfectLandingDegrees * (1 + Stats["perfect_angle"]));
 		Diagnostics?.Landing(error, clean);
@@ -223,6 +310,7 @@ public partial class PlayerController : CharacterBody2D
 			{
 				float impact = Mathf.Clamp((incoming.Y - 100) / 480, 0, 1);
 				_sounds.Touchdown(this, impact);
+				TouchedDown?.Invoke(impact);
 			}
 			bool linked = _sequence.AirTricks >= 2;
 			FinalizeSuccessfulLandingCombo();
@@ -248,6 +336,9 @@ public partial class PlayerController : CharacterBody2D
 			return false;
 		}
 
+		MissedLanding?.Invoke(IsGrabbing ? "Late grab   /   Release earlier" :
+			IsFlipping ? "Unfinished flip   /   Start earlier" :
+			$"Board {Mathf.RoundToInt(Mathf.Abs(Mathf.RadToDeg(error)))}° off   /   Tilt {(error>0 ? "left" : "right")}");
 		BeginRecovery(incoming, floorAngle, error);
 		return true;
 	}

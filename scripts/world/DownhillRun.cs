@@ -4,7 +4,7 @@ using System.Collections.Generic;
 public static class DownhillRun
 {
     public const int Tiles = 3;
-    private const int Step = 8;
+    internal const int Step = 8;
     private const int Width = MissionRoute.Width;
 
     public static IEnumerable<MissionRoute.Segment> Create(Biome zone, System.Random rng)
@@ -14,6 +14,9 @@ public static class DownhillRun
             Biome.Hills => ("MeadowRollers", 440, 64, 4),
             Biome.Desert => ("DuneRun", 720, 92, 3),
             Biome.Mountain => ("AlpineDescent", 1220, 68, 3),
+            Biome.Barrens => ("FaultRun", 850, 48, 5),
+            Biome.SunDunes => ("SunSlide", 660, 67, 4),
+            Biome.IceFjord => ("IceChute", 1110, 95, 3),
             _ => ("RollingRidge", 360, 92, 3)
         };
         float phase = rng.NextSingle() * Mathf.Tau;
@@ -69,6 +72,13 @@ public static class DownhillRun
         var floor = segment.Floor;
         var tile = new LevelTile { Name = segment.Kind, Downhill = segment.Downhill, NaturalGround = true, FloorSegments = floor,
             LeftGroundY = floor[0].StartY, RightGroundY = floor[^1].EndY };
+        AddSurface(tile);
+        return tile;
+    }
+
+    internal static void AddSurface(LevelTile tile)
+    {
+        var floor = tile.FloorSegments;
         var fill = new Vector2[floor.Length+3];
         for (int i = 0; i < floor.Length; i++)
         {
@@ -89,7 +99,20 @@ public static class DownhillRun
             edges[2*i+1] = fill[i+1];
         }
         body.AddChild(new CollisionShape2D { Shape = new ConcavePolygonShape2D { Segments = edges } });
-        return tile;
+    }
+
+    private static (float Bank,float Grit) Relief(float x)
+    {
+        float grit = Mathf.Sin(x*.313f+.8f)*Mathf.Cos(x*.143f);
+        return (2.1f*Mathf.Sin(x*.059f)+1.3f*Mathf.Cos(x*.107f)+grit,grit);
+    }
+
+    // Ground animals stand on the raised rear edge. Interpolate between
+    // the same eight-pixel samples as row zero of the rendered trail.
+    internal static float RearShoulder(float x)
+    {
+        float start = Mathf.Floor(x/Step)*Step;
+        return 4+Mathf.Lerp(Relief(start).Bank,Relief(start+Step).Bank,(x-start)/Step);
     }
 
     public static MeshInstance3D Mesh(LevelTile tile, Color surface, Material finish)
@@ -111,8 +134,7 @@ public static class DownhillRun
         for (int i=0; i<=floor.Length; i++)
         {
             float x = tile.Position.X+i*Step;
-            float grit = Mathf.Sin(x*.313f+.8f)*Mathf.Cos(x*.143f);
-            float bank = 2.1f*Mathf.Sin(x*.059f)+1.3f*Mathf.Cos(x*.107f)+grit;
+            var (bank,grit) = Relief(x);
             float lip = 1.6f*Mathf.Cos(x*.079f)+grit;
             float edge = 8+bank+lip;
             var path = track.Darkened(.065f*(1+grit));

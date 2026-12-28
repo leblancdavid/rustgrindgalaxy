@@ -62,11 +62,22 @@ public partial class CombatFeedback
             (shift*Mathf.SmoothStep(-6,0,closing));
     }
 
-    private void Shield(Vector2 center, float radius, Color color)
+    private void Shield(Vector2 center, float radius, Color color,bool resting = false)
     {
-        Stamp(Brush.Shield,center,Vector2.One*radius,Fade(color,color.A*(_settings.ReducedFlash ? .38f : .73f)));
+        Stamp(Brush.Shield,center,Vector2.One*radius,Fade(color,color.A*(_settings.ReducedFlash ? .38f : .73f)*(resting ? .42f : 1)));
         for (int i=0;i<ShieldPanels;i++)
-            ShieldPanel(center,radius,i*Mathf.Tau/ShieldPanels,color,0);
+        {
+            float angle = i*Mathf.Tau/ShieldPanels;
+            if (!resting) ShieldPanel(center,radius,angle,color,0);
+            else
+            {
+                // Thin, separated arcs keep the visor and underside of the board clear.
+                var axis = Vector2.FromAngle(angle);
+                var ink = Fade(color,color.A*(1-.68f*Mathf.Max(0,axis.Y)));
+                Beam(center+Vector2.FromAngle(angle-.25f)*radius,center+Vector2.FromAngle(angle+.25f)*radius,ink,1.18f);
+                Beam(center+axis*(radius-1.9f),center+axis*radius,ink,1);
+            }
+        }
     }
 
     // The same seams stay visible as light travels out from a struck panel.
@@ -114,7 +125,10 @@ public partial class CombatFeedback
         var source = cast.Mouth;
         var forward = cue.From.DirectionTo(cue.To);
         if (forward == Vector2.Zero) forward = Vector2.Right;
-        if (cue.Follow) Puff(source,9*size,Fade(color,color.A*.85f));
+        // Both can fire together on rail entry. Keep their charge on the
+        // perimeter and leave the brighter, directional pulse for a block.
+        bool barrier = cue.Id is "hardlight_shield" or "static_discharge";
+        if (cue.Follow) Puff(source,(barrier ? 5 : 9)*size,Fade(color,color.A*(barrier ? .54f : .85f)));
         if (IsInstanceValid(cue.Target))
         {
             if (cue.Id == "mirror_coil") Lightning(source,cast.End,size,color,Fade(Hot,color.A));
@@ -127,7 +141,12 @@ public partial class CombatFeedback
             case SubmoduleRole.Utility: Utility(cast,center,forward,t,size,color); break;
             case SubmoduleRole.Offense:
                 if (cue.Id == "static_discharge")
-                    Lightning(source,Plane(BoardPose.Origin),size,color,Fade(Hot,color.A));
+                {
+                    var terminal = Plane(BoardPose.Origin);
+                    var via = center+new Vector2(source.X<center.X ? -26 : 26,10);
+                    Lightning(source,via,size*.51f,Fade(color,color.A*.73f),Fade(Hot,color.A*.61f));
+                    Lightning(via,terminal,size*.41f,Fade(color,color.A*.63f),Fade(Hot,color.A*.5f));
+                }
                 else for (int s=-1;s<=1;s+=2)
                     Crescent(center,forward*s,32,23,6,color);
                 break;
@@ -141,14 +160,14 @@ public partial class CombatFeedback
         float radius = (27+6*Mathf.Sin(t*Mathf.Pi))*size;
         var core = Fade(Hot,color.A);
         var board = Plane(BoardPose.Origin);
-        var palm = cast.Mouth;
         var pack = Plane(_rider.Pack);
         switch (id)
         {
             case "hardlight_shield":
-                Shield(center,radius,color);
+                Shield(center,radius,Fade(color,color.A*.52f));
                 for (int s=-1;s<=1;s+=2)
-                    Sweep(palm,center+Vector2.Right*radius*s,center+Vector2.Up*radius,4,core);
+                    Sweep(center+Vector2.Right*radius*s,center+new Vector2(s,-1)*radius,
+                        center+Vector2.Up*radius,2.3f,Fade(core,core.A*.76f));
                 break;
             case "repair_nanites":
                 for (int i=0;i<6;i++)

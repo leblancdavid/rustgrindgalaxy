@@ -1,4 +1,5 @@
 using Godot;
+using System.Collections.Generic;
 using Beam = GrindRail.Surface;
 
 public sealed partial class PlaceholderModels
@@ -254,7 +255,7 @@ public sealed partial class PlaceholderModels
                 Box(root,new(0,-6,0),new(w,1.55f,10),Cyan);
                 for (float x=left+15; x<right-8; x+=37)
                 {
-                    parts.Part(new(x,-7,0),new(12,8,13),bright,.1f,finish:FinishMap.Enamel,striped:true);
+                    parts.Part(new(x,-7,0),new(12,8,13),bright,.1f,finish:FinishMap.Enamel,striped:!rail.IsWorn);
                     for (int s=-1;s<=1;s+=2)
                         parts.Part(new(x+s*6,-8,0),new(2,7,12),Steel,.1f);
                 }
@@ -356,6 +357,23 @@ public sealed partial class PlaceholderModels
             Pin(x,-8,9.6f,3);
         }
         round.Attach(root,Collar,"Conduit",castShadow:true);
+    }
+
+    // Use the same foot positions when laying out wildlife behind the posts.
+    // The full 13 px upright sits below the descending edge of a pitched rail.
+    private static IEnumerable<(float FootX,Vector2 Center,float Length)> RailPosts(LevelTile tile,GrindRail rail)
+    {
+        if (rail.Suspended && rail.PrevRail!=null && rail.NextRail!=null) yield break;
+        float angle = rail.Angle;
+        float inset = 1+6.5f*Mathf.Abs(Mathf.Tan(angle));
+        for (float x=24;x<rail.Width;x+=120)
+        {
+            var p = tile.ToLocal(rail.StartPoint.Lerp(rail.EndPoint,x/rail.Width));
+            float length = tile.GetGroundYAt(p.X)-p.Y-inset;
+            if (length<=0) continue;
+            var center = new Vector2(x-rail.Width/2,0)+new Vector2(0,-length/2-inset).Rotated(angle);
+            yield return (p.X,center,length);
+        }
     }
 
     private static bool NaturalRailMount(Scenery posts,Vector2 center,Beam style,float length,float angle)

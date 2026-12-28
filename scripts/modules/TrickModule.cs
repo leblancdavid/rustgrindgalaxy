@@ -33,13 +33,15 @@ public sealed partial class TrickModule
     {
         new("Overclock", 4, 1), new("Supernova", 3, 1.25f), new("Event Horizon", 5, 1)
     };
-    public static GearItem StarterUltimate()
+    public static GearItem StarterUltimate(bool fullKit = false)
     {
         var trick = new TrickModule();
         void Put(TrickTrigger trigger, string active, string stat, decimal roll) =>
             trick.Slots[trigger] = new($"starter-Ultimate-{trigger}", ModuleRarity.Common, active, new[] { new PassiveRoll(stat, roll) });
         Put(TrickTrigger.OnStart, "blast_furnace", "explosion_radius", 10);
-        Put(TrickTrigger.During, "halo_blades", "target_range", 10);
+        // Orbiting blades have a fixed radius. Keep the ranged setup for the full-kit tests.
+        if (fullKit) Put(TrickTrigger.During, "halo_blades", "target_range", 10);
+        else Put(TrickTrigger.During, "halo_blades", "ultimate_charge", 5);
         Put(TrickTrigger.OnComplete, "frost_nova", "chill_duration", 10);
         return new("starter-Ultimate", ModuleType.Ultimate, ModuleRarity.Legendary, "Overclock",
             Array.Empty<RolledModuleProperty>()) { Trick = trick };
@@ -76,7 +78,7 @@ public sealed partial class TrickModule
         rng.Shuffle(triggers);
         int count = rng.Next(1, 4);
         foreach (var slot in triggers.Take(count))
-            trick.Slots.Add(slot, SubmoduleCatalog.Roll(Quality(rng), rng));
+            trick.Slots.Add(slot, SubmoduleCatalog.Roll(Quality(rng), rng,host:type));
         return new GearItem(Guid.NewGuid().ToString("N"), type, (ModuleRarity)count,
             trick.Technique(type).Name, Array.Empty<RolledModuleProperty>()) { Trick = trick };
     }
@@ -98,7 +100,7 @@ public sealed partial class TrickModule
         }
         return new()
         {
-            Make(ModuleType.Flip, TrickTrigger.OnComplete, "ice_lance", "chill_duration", 10),
+            Make(ModuleType.Flip, TrickTrigger.OnComplete, "ice_lance", "landing_recovery", -10),
             Make(ModuleType.Grind, TrickTrigger.OnStart, "hardlight_shield", "balance_correction", 6)
         };
     }
@@ -113,6 +115,7 @@ public sealed partial class TrickModule
                     id, new[] { new PassiveRoll(stat, value) }));
             Put(TrickTrigger.OnStart, start, type == ModuleType.Grind ? "balance_correction" : "break_radius", 9);
             if (type == ModuleType.Flip) Put(TrickTrigger.During, during, "explosion_radius", 10);
+            else if (type == ModuleType.Grab) Put(TrickTrigger.During, during, "grab_trick_speed", 6);
             else Put(TrickTrigger.During, during, "grind_speed", 6);
             Put(TrickTrigger.OnComplete, end, type switch
             {
@@ -138,7 +141,7 @@ public sealed partial class TrickModule
             Make(ModuleType.Flip, "kiln_plating", "flamethrower", "rocket_kick"),
             Make(ModuleType.Grab, "heat_screen", "mirror_coil", "frost_nova"),
             Make(ModuleType.Grind, "hardlight_shield", "static_discharge", "rail_accelerator"),
-            StarterUltimate(),
+            StarterUltimate(fullKit:true),
             Extra("starter-Varial", ModuleType.Flip, 2,
                 ("ice_lance", "azure_damage", 6), ("salvage_magnet", "pickup_radius", 15),
                 ("chain_lightning", "solar_damage", 6)),

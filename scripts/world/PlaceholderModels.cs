@@ -193,7 +193,13 @@ public sealed partial class PlaceholderModels
             case CombatDroneEnemy:
                 if (source is CombatDroneEnemy { IsWarden:true } warden) colors ??= Wardens[warden.Sector];
                 bool boss = source is CombatDroneEnemy { IsGuardian: true };
-                Plating(root,default,new(25,15,16),colors?.Primary ?? new Color("b47b35"),shape:MobShape.Chest)
+                Vector3 shellSize = source is CombatDroneEnemy { IsWarden:true } unit ? unit.Sector switch
+                {
+                    0 => new(39,21,18), 1 => new(27,12,16), 2 => new(30,25,18),
+                    3 => new(28,28,17), 4 => new(18,15,14), _ => new(29,23,17)
+                } : new(25,15,16);
+                Plating(root,default,shellSize,colors?.Primary ?? new Color("b47b35"),
+                    shape:source is CombatDroneEnemy { IsWarden:true, Sector:2 or 3 } ? MobShape.Orb : MobShape.Chest)
                     .PrintPanel(top:PanelPrint.Engine);
                 Plating(root,new(0,-7,0),new(12,5,12),ArmorDetails.Iron,Mathf.Pi,FinishMap.Alloy,MobShape.Muzzle);
                 Plating(root,new(0,-8,0),new(7.5f,1,7.5f),Ink,shape:MobShape.Cylinder);
@@ -220,7 +226,7 @@ public sealed partial class PlaceholderModels
                                     .SetInstanceShaderParameter("hazard_stripes",true);
                             }
                     }
-                    for (int side = -1; side <= 1; side += 2)
+                    else for (int side = -1; side <= 1; side += 2)
                     {
                         Plating(root,new(side*19,9,0),new(6,20,12),colors?.Primary ?? Cyan,side*-.55f,shape:MobShape.Bracer)
                             .PrintPanel(PanelPrint.Pod);
@@ -229,8 +235,9 @@ public sealed partial class PlaceholderModels
                 }
                 foreach (var side in new[] { -1, 1 })
                 {
-                    Plating(root,new(side*15,1,0),new(9,20,12),colors?.Secondary ?? Steel,side*.5f,shape:MobShape.Shoulder)
-                        .PrintPanel(end:PanelPrint.Pod);
+                    if (root is not WardenRig)
+                        Plating(root,new(side*15,1,0),new(9,20,12),colors?.Secondary ?? Steel,side*.5f,shape:MobShape.Shoulder)
+                            .PrintPanel(end:PanelPrint.Pod);
                     Hull(root,new(side*15,2,0),new(5,9,15),Ink,side*.5f);
                     var pod = new Node3D { Name = side<0 ? "Port" : "Starboard" };
                     root.AddChild(pod);
@@ -264,18 +271,9 @@ public sealed partial class PlaceholderModels
                 if (rail.GetParent() is LevelTile tile)
                 {
                     var mounts = new Scenery();
-                    // The posts stand upright even when the beam is pitched.
-                    // Seat the full 13 px post below the descending edge,
-                    // keeping its foot on the original floor sample.
                     float angle = rail.Angle;
-                    float inset = 1+6.5f*Mathf.Abs(Mathf.Tan(angle));
-                    for (float x = 24; x < rail.Width; x += 120)
+                    foreach (var (_,center,length) in RailPosts(tile,rail))
                     {
-                        var p = tile.ToLocal(rail.StartPoint.Lerp(rail.EndPoint, x / rail.Width));
-                        var floor = tile.GetGroundYAt(p.X);
-                        var length = floor - p.Y - inset;
-                        if (length <= 0) continue;
-                        var center = new Vector2(x - rail.Width / 2, 0) + new Vector2(0, -length / 2-inset).Rotated(angle);
                         void Part(float y,float width,float height,float depth,Color color,FinishMap map)
                         {
                             var at = center+new Vector2(0,y).Rotated(angle);
@@ -443,6 +441,34 @@ public sealed partial class PlaceholderModels
         if (tile.Transition)
         {
             var from = MissionRoute.Regions[(int)previous];
+            // Frame the border with the two local silhouettes. The chevrons
+            // point from the ordinary grind line toward the optional shelf.
+            var border = new Scenery();
+            for (int s=-1;s<=1;s+=2)
+            {
+                var zone = s<0 ? previous : tile.Zone;
+                var local = MissionRoute.Regions[(int)zone];
+                var tint = new Color(local.Accent);
+                var foot = new Vector3(tile.Position.X+640+s*320,-tile.Position.Y-tile.LeftGroundY,-125);
+                border.Draw(Signature(zone),foot+Vector3.Down*25,1.19f,new Color(local.Ground).Darkened(.32f),tint);
+                for (int i=0;i<3;i++)
+                {
+                    var post = foot+new Vector3(-s*(90+i*36),0,65);
+                    border.Part(post+Vector3.Up*24,new(9,56,9),Ink);
+                    border.Part(post+Vector3.Up*51,new(12,10,12),tint);
+                }
+            }
+            if (tile.GetNodeOrNull<GrindRail>("Overlook") is { } rail)
+            {
+                var approach = MissionView3D.Point(rail.StartPoint,-21);
+                for (int i=0;i<3;i++)
+                {
+                    var p = approach+new Vector3(-73+i*23,-44+i*14,0);
+                    border.Part(p,new(14,3,4),Gold,.22f);
+                    border.Part(p+new Vector3(5,-5,0),new(3,12,4),Gold,.22f);
+                }
+            }
+            border.Attach(view,Casting,"Border",castShadow:true);
             const int slices = 16;
             const float width = MissionRoute.Width / slices;
             for (int i = 0; i < slices; i++)
@@ -493,26 +519,27 @@ public sealed partial class PlaceholderModels
         }
     }
 
-    public void BuildSky(Node3D view, MissionRunData mission)
+    public void BuildSky(Node3D view, MissionRunData mission, IReadOnlyList<LevelTile> tiles)
     {
-        BuildLandscape(view, mission.Route);
+        BuildLandscape(view, mission.Route, tiles);
         _palette = LevelColorPalette.FromMinerals(mission.PrimaryMineral, mission.SecondaryMineral);
         _lighting = new MissionLighting(view,mission);
-        _weather = new MissionWeather(view,mission.Route.LandscapeSeed,_lighting.SunDirection);
+        _weather = new MissionWeather(view,mission.Route,_lighting.SunDirection,tiles);
         BuildAmbientProps(view);
         using var rng = new RandomNumberGenerator { Seed = (ulong)mission.RunSeed };
         BuildOrbit(mission.Route);
         var skyline = _skyline;
-        float span = mission.Route.Segments.Count * MissionRoute.Width * SkylineSpeed;
+        float span = mission.Route.Segments.Count * MissionRoute.Width / SkylineScale;
         var distant = new Scenery();
         // Larger landmarks move with the distant layer, visible for several seconds at a time.
         for (float x = 220; x < span; x += rng.RandfRange(910,1660))
         {
-            var zone = mission.Route.Segments[(int)(x / (SkylineSpeed*MissionRoute.Width))].Zone;
+            var zone = mission.Route.Segments[(int)(x*SkylineScale/MissionRoute.Width)].Zone;
             var region = MissionRoute.Regions[(int)zone];
             var tint = new Color(region.Accent);
             var dusk = new Color(region.Sky);
-            var center = new Vector3(x,rng.RandfRange(-58,0),-490);
+            float elevation = LandscapeY(x*SkylineScale)/SkylineScale;
+            var center = new Vector3(x,elevation+rng.RandfRange(-58,0),-490);
             if (zone is Biome.Station or Biome.Industrial or Biome.City && rng.Randf() < .65f)
             {
                 var hull = dusk.Lerp(new Color(region.Ground),.52f);
@@ -527,7 +554,7 @@ public sealed partial class PlaceholderModels
                 {
                     float top = center.Y+rng.RandfRange(-65,30)+rng.RandfRange(60,210)*.5f;
                     var color = dusk.Lerp(tint,rng.RandfRange(.15f,.45f));
-                    var foot = new Vector3(x+(i-4)*10,-361,center.Z);
+                    var foot = new Vector3(x+(i-4)*10,elevation-361,center.Z);
                     var tip = new Vector3(x+(i-4)*29,top,center.Z);
                     var axis = tip-foot;
                     float angle = -Mathf.Atan2(axis.X,axis.Y);
@@ -542,14 +569,15 @@ public sealed partial class PlaceholderModels
         var buildings = new SceneryRow();
         for (float x = -550; x < span+550; x += rng.RandfRange(92,114))
         {
-            int index = Mathf.Clamp((int)(x / (SkylineSpeed*MissionRoute.Width)),0,mission.Route.Segments.Count-1);
+            int index = Mathf.Clamp((int)(x*SkylineScale/MissionRoute.Width),0,mission.Route.Segments.Count-1);
             var zone = mission.Route.Segments[index].Zone;
             var region = MissionRoute.Regions[(int)zone];
             var h = rng.RandfRange(145, 320);
             var z = rng.RandfRange(-380, -220);
             var wall = new Color(region.Ground).Darkened(rng.RandfRange(.37f,.63f));
             var light = wall.Lerp(new Color(region.Accent),.48f);
-            float y = h-320;
+            float elevation = LandscapeY(x*SkylineScale)/SkylineScale;
+            float y = elevation+h-320;
             float lean = Mathf.Sin(x*.573f);
             // Station roofs project beyond the body of the tower. Carry
             // their footprints across skyline changes as well.
@@ -561,12 +589,23 @@ public sealed partial class PlaceholderModels
             }
             switch (zone)
             {
-                case Biome.Mountain:
+                case Biome.Asteroid:
+                    var center = new Vector3(x,elevation+rng.RandfRange(-164,214),z);
+                    FloatRock(distant,center,rng.RandfRange(17,80),wall,lean);
+                    break;
+                case Biome.Barrens: case Biome.Outpost: case Biome.Caldera: case Biome.Abyss:
+                    distant.Rocks.Part(new(x,y-117,z),new(261,304,108),wall,lean*.24f,finish:FinishMap.Fault,yaw:x);
+                    distant.Rocks.Part(new(x,y+6,z),new(193,45,115),wall.Lightened(.06f),lean*.22f,finish:FinishMap.Basalt,yaw:x);
+                    break;
+                case Biome.Hangar: case Biome.GunDeck: case Biome.Reactor:
+                    // Leave space beyond the observation ports.
+                    break;
+                case Biome.Mountain: case Biome.IceFjord:
                     ridges.Part(new(x,y+55-(h+55)*.5f,z),new(303,h+55,152),
                         wall.Lerp(Ice,.47f),lean*.13f,finish:FinishMap.Ice,yaw:x);
                     break;
-                case Biome.Hills: case Biome.Desert:
-                    hills.Part(new(x,y*.6f-197,z),new(zone == Biome.Hills ? 594 : 356,302,140),wall,
+                case Biome.Hills: case Biome.Desert: case Biome.SunDunes: case Biome.Wildwood:
+                    hills.Part(new(x,elevation+(h-320)*.6f-197,z),new(zone == Biome.Hills ? 594 : 356,302,140),wall,
                         lean*.19f,finish:GroundFinish(zone),yaw:lean*.7f);
                     if (zone == Biome.Desert)
                         distant.Rocks.Part(new(x,y-117,z+70),new(84,176,66),wall,lean*.23f,finish:FinishMap.Sandstone,yaw:x);
@@ -593,8 +632,8 @@ public sealed partial class PlaceholderModels
                     break;
                 case Biome.Caves:
                     distant.Shards.Part(new(x,y-35-h*.5f,z),new(151,h,117),wall,lean*.16f,finish:FinishMap.Basalt,yaw:x);
-                    float inside = CaveDepth(mission.Route,index,x,SkylineSpeed);
-                    var roof = new Vector3(x,278-(111-y*.36f)*inside,z);
+                    float inside = CaveDepth(mission.Route,index,x,SkylineScale);
+                    var roof = new Vector3(x,elevation+278-(111-(h-320)*.36f)*inside,z);
                     distant.Rocks.Part(roof,new(158,128+75*inside,115),wall,.36f*lean,yaw:x);
                     for (int j=-1;j<=1;j++)
                     {
@@ -671,6 +710,8 @@ public sealed partial class PlaceholderModels
                             distant.Vessels.Part(new(x+12-j*27,(top+y)/2,z),new(16,top-y+4,28),wall);
                             distant.Vessels.Part(new(x+12-j*27,top,z),new(21,5,32),sill);
                             distant.Vessels.Part(new(x+12-j*27,top-7,z),new(17,3,29),light,finish:FinishMap.Copper);
+                            if (zone==Biome.Industrial && j==0 && lean>-.42f)
+                                VentPlume(skyline,new(x+12,top,z),.63f+lean*.17f,true);
                         }
                     }
                     for (int j=0;j<4;j++) facade.Part(new(x-20,y-16-j*13,z+37),new(24,3,2),light);

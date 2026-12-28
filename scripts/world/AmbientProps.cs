@@ -26,6 +26,7 @@ public sealed partial class PlaceholderModels
     {
         var root = new Node3D { Name = "AmbientProps" };
         view.AddChild(root);
+        root.AddChild(_groundWildlife = new Node3D { Name = "GroundWildlife" });
         var vapor = new ShaderMaterial { Shader = GD.Load<Shader>("res://scripts/world/Vapor.gdshader") };
         for (int i=0;i<_steam.Length;i++)
         {
@@ -90,47 +91,54 @@ public sealed partial class PlaceholderModels
         for (int i=0;i<_debris.Length;i++)
         {
             var part = _debris[i].GetChild<MeshInstance3D>(0);
-            if (i%3==0 && zone is Biome.Industrial or Biome.Station or Biome.City)
+            if (i%3==0 && zone is Biome.Industrial or Biome.Station or Biome.City or Biome.Outpost or Biome.Dynamo)
             {
                 part.Mesh = _windScrap;
                 part.MaterialOverride = _hardware;
                 part.Scale = Vector3.One;
                 continue;
             }
-            bool snow = zone==Biome.Mountain;
+            bool snow = zone is Biome.Mountain or Biome.IceFjord;
+            bool grit = zone is Biome.Caldera or Biome.Dynamo or Biome.Barrens or Biome.Outpost;
             Color tint = zone switch
             {
-                Biome.Mountain => i%2==0 ? Ice : new("cee5eb"),
-                Biome.Desert => i%2==0 ? new("cc864b") : new("e2b672"),
+                Biome.Mountain or Biome.IceFjord => i%2==0 ? Ice : new("cee5eb"),
+                Biome.Desert or Biome.SunDunes or Biome.Outpost or Biome.Barrens => i%2==0 ? new("cc864b") : new("e2b672"),
+                Biome.Dynamo => i%2==0 ? new("ffe75e") : new("9896c5"),
+                Biome.Caldera => i%2==0 ? new("ff7532") : new("a85336"),
+                Biome.Wildwood => i%3==0 ? new("ec9881") : new("81b968"),
                 _ => i%2==0 ? new("b99565") : new("788658")
             };
-            part.Mesh = snow ? Quartz : Leaf;
-            part.Scale = snow ? new(1.5f,2+i%3,1.5f) : new(3,6+i%4,2);
-            part.MaterialOverride = Paint(tint,true,snow ? FinishMap.Ice : FinishMap.Leaf);
+            part.Mesh = snow || grit ? Quartz : Leaf;
+            part.Scale = snow || grit ? new(1.5f,2+i%3,1.5f) : new(3,6+i%4,2);
+            part.MaterialOverride = Paint(tint,true,snow ? FinishMap.Ice : grit ? FinishMap.Basalt : FinishMap.Leaf);
         }
     }
 
     private void PlaceAmbientProps(LevelTile tile,Scenery batch)
     {
         _land.Add(tile);
-        if (tile.NaturalGround || tile.Zone is not (Biome.Industrial or Biome.City or Biome.Station)) return;
+        if (tile.NaturalGround || tile.Zone is not (Biome.Industrial or Biome.City or Biome.Station or Biome.Reactor)) return;
         for (int i=0;i<2;i++)
         {
             float x = 320+640*i;
             float y = tile.GetGroundYAt(x);
             if (y == -1 || tile.GetGroundYAt(x-16) == -1 || tile.GetGroundYAt(x+16) == -1) continue;
             var basePoint = new Vector3(tile.Position.X+x,-tile.Position.Y-y,-40);
-            if (!_deckProps.Reserve(basePoint.X,17,17)) continue;
-            batch.Part(basePoint,new(22,30,16),Ink);
-            batch.Part(basePoint+Vector3.Up*14,new(32,6,22),Steel);
-            batch.Part(basePoint+Vector3.Up*17,new(24,3,16),Steel,finish:FinishMap.Grate);
+            float slope = ScatterSlope(tile,x);
+            var mount = new Basis(Vector3.Back,slope);
+            float reach = 17+18*Mathf.Abs(mount.Y.X);
+            if (!_deckProps.Reserve(basePoint.X,reach,reach)) continue;
+            batch.Part(basePoint,new(22,30,16),Ink,slope);
+            batch.Part(basePoint+mount.Y*14,new(32,6,22),Steel,slope);
+            batch.Part(basePoint+mount.Y*17,new(24,3,16),Steel,slope,finish:FinishMap.Grate);
             for (int side=-1;side<=1;side+=2)
             {
-                batch.Part(basePoint+new Vector3(side*12,9,0),new(4,11,18),Steel,side*-.28f);
-                batch.Part(basePoint+new Vector3(side*12,14,0),new(3,3,24),ArmorDetails.Brass,.785f);
+                batch.Part(basePoint+mount*new Vector3(side*12,9,0),new(4,11,18),Steel,slope-side*.28f);
+                batch.Part(basePoint+mount*new Vector3(side*12,14,0),new(3,3,24),ArmorDetails.Brass,slope+.785f);
             }
-            batch.Part(basePoint+Vector3.Up*6,new(15,8,18),ArmorDetails.Brass,finish:FinishMap.Grate);
-            _vents.Add(basePoint+Vector3.Up*18);
+            batch.Part(basePoint+mount.Y*6,new(15,8,18),ArmorDetails.Brass,slope,finish:FinishMap.Grate);
+            _vents.Add(basePoint+mount.Y*18);
             SoundSites.Add((_vents[^1],tile.Zone));
         }
     }
@@ -143,20 +151,24 @@ public sealed partial class PlaceholderModels
         foreach (float x in actorXs)
             if (x >= tile.GlobalPosition.X && x <= tile.GlobalPosition.X + MissionRoute.Width)
                 clear.Add(x - tile.GlobalPosition.X);
+        var posts = new List<float>();
         foreach (var child in tile.GetChildren())
         {
             if (child is LootProp loot) clear.Add(loot.Position.X);
+            if (child is BoostPad or LaunchPad or GrindBoost) clear.Add(((Node2D)child).Position.X);
             if (child is GrindRail rail)
             {
+                foreach (var post in RailPosts(tile,rail)) posts.Add(post.FootX);
                 if (rail.PrevRail == null) clear.Add(rail.StartPoint.X - tile.GlobalPosition.X);
                 if (rail.NextRail == null) clear.Add(rail.EndPoint.X - tile.GlobalPosition.X);
             }
         }
 
+        PlaceGroundAnimal(tile,clear,posts);
         var rng = new System.Random(TileSeed(tile) ^ 0x52494D);
         var region = MissionRoute.Regions[(int)tile.Zone];
         var body = new Color(region.Ground).Lerp(Ink,.38f);
-        var trim = body.Lerp(new Color(region.Accent),.43f);
+        var trim = body.Lerp(DeckTrim(tile.Zone),.48f);
         var batch = new Scenery(_foliage,GroundFinish(tile.Zone));
         // Keep tall silhouettes narrow. Wider clusters only brush the board.
         var (tall, low) = tile.Zone switch
@@ -171,7 +183,19 @@ public sealed partial class PlaceholderModels
             Biome.Underwater => (Form.Kelp, Form.Coral),
             Biome.Caves => (Form.Spire, Form.Shards),
             Biome.Ruins => (Form.Pillar, Form.Rubble),
-            _ => (Form.Cairn, Form.Rubble)
+            Biome.Asteroid => (Form.Geode, Form.Shards),
+            Biome.Barrens => (Form.BasaltColumns, Form.Rubble),
+            Biome.Outpost => (Form.Antenna, Form.Drum),
+            Biome.Hangar => (Form.Stanchion, Form.Scrap),
+            Biome.GunDeck => (Form.Magazine, Form.Drum),
+            Biome.Reactor => (Form.CoolantPump, Form.Pipes),
+            Biome.Caldera => (Form.Fumarole, Form.Rubble),
+            Biome.Dynamo => (Form.TeslaCoil, Form.Pipes),
+            Biome.SunDunes => (Form.SunAloe, Form.Shards),
+            Biome.Abyss => (Form.LanternCaps, Form.Shards),
+            Biome.IceFjord => (Form.Serac, Form.Snowbank),
+            Biome.Wildwood => (Form.Pitcher, Form.Fern),
+            _ => throw new System.ArgumentOutOfRangeException(nameof(tile.Zone))
         };
         var placed = new List<float>();
         int tallCluster = rng.Next(3) != 0 ? 0 : 1;
@@ -200,7 +224,7 @@ public sealed partial class PlaceholderModels
             // A rear scrap pile can reach 23 + .36 * 74 px before the lean.
             // Check both rows before committing a cluster that straddles them.
             float lean = Mathf.Abs(Mathf.Sin(slope));
-            bool tufts = tile.Zone is Biome.Hills or Biome.Jungle or Biome.Underwater or Biome.Ruins;
+            bool tufts = tile.Zone is Biome.Hills or Biome.Jungle or Biome.Underwater or Biome.Ruins or Biome.Wildwood;
             var tuft = tile.Zone==Biome.Underwater ? Form.Kelp : Form.Grass;
             // Include the outermost grass and the low companion on the
             // opposite side of the stem, even when the cluster is mirrored.
@@ -208,7 +232,7 @@ public sealed partial class PlaceholderModels
             if (tufts) spread = Mathf.Max(spread,37+(front ? .22f : .3f)*(Footprint(tuft).Right+156*lean));
             float lip = hardware ? 42+20*lean : spread;
             float reach = front ? 32 : hardware ? 50+40*lean : spread;
-            if (hasTall) reach = Mathf.Max(reach,.86f*Footprint(tall).Right);
+            if (hasTall) reach = Mathf.Max(reach,.86f*(Footprint(tall).Right+110*lean));
             if (front && !_frontLip.Fits(site,lip,lip,!hardware)) continue;
             if ((hasTall || !front) && !_deckProps.Reserve(site,reach,reach,wild)) continue;
             if (front) _frontLip.Reserve(site,lip,lip,!hardware);
@@ -222,9 +246,9 @@ public sealed partial class PlaceholderModels
                 float scale = rng.Next(62,87)*.01f;
                 var ground = new Vector3(tile.Position.X+x,-tile.Position.Y-y,0);
                 // Leave room for a drum and its fittings in front of the mast.
-                var stem = ground+new Vector3(0,-7-Mathf.Abs(left-right)*.1f,hardware ? -42 : -32);
-                batch.Draw(tall,stem,scale,paint,trim);
-                SoundSites.Add((stem+Vector3.Up*42*scale,tile.Zone));
+                var stem = ground+new Vector3(0,-7,hardware ? -42 : -32);
+                batch.Draw(tall,stem,scale,paint,trim,slope);
+                SoundSites.Add((stem+Vector3.Up.Rotated(Vector3.Back,slope)*42*scale,tile.Zone));
                 if (tile.NaturalGround && tall is (Form.Broadleaf or Form.Palm))
                     ExposedRoots(batch,ground,slope,scale);
             }
@@ -243,8 +267,9 @@ public sealed partial class PlaceholderModels
                         paint.Lerp(trim,.3f),trim,slope);
                 }
             }
-            if (!front && tile.NaturalGround && tile.Zone is Biome.Hills or Biome.Jungle or Biome.Desert)
-                TrailPlants(batch,Foot(x+offset),tile.Zone,slope);
+            if (!front && (tile.NaturalGround || tile.Zone==Biome.Wildwood) &&
+                MissionRoute.Habitat(tile.Zone) is Biome.Hills or Biome.Jungle or Biome.Desert)
+                TrailPlants(batch,Foot(x+offset),MissionRoute.Habitat(tile.Zone),slope);
             placed.Add(x);
             break;
         }
@@ -324,7 +349,7 @@ public sealed partial class PlaceholderModels
             weed.Visible = false;
             if (index<0 || index>=_land.Count) continue;
             var tile = _land[index];
-            if (tile.Zone != Biome.Desert || tile.CrossingHint.Length>0) continue;
+            if (MissionRoute.Habitat(tile.Zone)!=Biome.Desert || tile.CrossingHint.Length>0) continue;
             float x = Mathf.PosMod(time*65+_weather.WindTravel*.55f+index*373+420,MissionRoute.Width);
             float y = tile.GetGroundYAt(x);
             if (y == -1) continue;
@@ -343,7 +368,7 @@ public sealed partial class PlaceholderModels
             insect.Visible = false;
             if (index<0 || index>=_land.Count) continue;
             var tile = _land[index];
-            if (tile.Zone is not (Biome.Jungle or Biome.Hills or Biome.Ruins)) continue;
+            if (tile.Zone is not (Biome.Jungle or Biome.Hills or Biome.Ruins or Biome.Wildwood)) continue;
             float y = tile.GetGroundYAt(x-tile.Position.X);
             if (y == -1) continue;
             insect.Visible = true;

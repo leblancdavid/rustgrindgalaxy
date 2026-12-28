@@ -11,7 +11,7 @@ public partial class GameAudio
             Mathf.Lerp(Wet, b.Wet, t), Mathf.Lerp(CutoffHz, b.CutoffHz, t));
     }
 
-    private static Room Acoustics(Biome zone) => zone switch
+    private static Room Acoustics(Biome zone) => MissionRoute.Habitat(zone) switch
     {
         //                         Near   Far    Size  Wet   Low-pass
         Biome.Industrial => new(.23f, .055f, .24f, .33f, 7200),
@@ -24,6 +24,12 @@ public partial class GameAudio
         Biome.Caves      => new(.32f, .225f, .72f, .63f, 4100),
         Biome.Ruins      => new(.19f, .14f,  .48f, .48f, 5200),
         Biome.City       => new(.16f, .07f,  .23f, .28f, 5900),
+        Biome.Asteroid   => new(.01f, .002f, .04f, .06f, 1900),
+        Biome.Barrens    => new(.05f, .125f, .48f, .15f, 3600),
+        Biome.Outpost    => new(.17f, .045f, .29f, .25f, 5200),
+        Biome.Hangar     => new(.23f, .18f,  .75f, .52f, 5700),
+        Biome.GunDeck    => new(.34f, .08f,  .28f, .46f, 6700),
+        Biome.Reactor    => new(.38f, .21f,  .52f, .62f, 4200),
         _ => default
     };
 
@@ -85,6 +91,7 @@ public partial class GameAudio
         if (spans == null || spans.Length == 0) return open;
         if (tile is PassageTile passage)
         {
+            if (passage.Kind is Passage.ZeroG or Passage.Rapids or Passage.PowderFalls) return open;
             var lip = spans[0];
             if (passage.Kind == Passage.Hatch)
             {
@@ -92,10 +99,11 @@ public partial class GameAudio
                 float depth = Mathf.SmoothStep(lip.EndY+12, spans[1].StartY-25, p.Y);
                 return open.Blend(new(.39f,.16f,.48f,.78f,3100), depth);
             }
-            if (passage.Kind == Passage.Falls)
+            if (passage.Kind == Passage.Falls || (passage.BigDrop && p.X > passage.Lip.EndX))
             {
-                float basin = Mathf.SmoothStep(lip.EndY, spans[1].StartY, p.Y)
-                    * (1-Mathf.SmoothStep(spans[1].EndX,spans[2].EndX,p.X));
+                var pool = passage.Basin;
+                float basin = Mathf.SmoothStep(passage.Lip.EndY, pool.StartY, p.Y)
+                    * (1-Mathf.SmoothStep(pool.EndX, pool.EndX+160,p.X));
                 return open.Blend(new(.18f,.26f,.69f,.52f,3900), basin);
             }
             float shaft = 1-Mathf.SmoothStep(70,245,Mathf.Abs(p.X-lip.EndX));

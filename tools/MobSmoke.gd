@@ -16,7 +16,7 @@ func run():
 	var fixtures = load("res://tools/MobFixtures.cs").new()
 	current_scene.add_child(fixtures)
 	var count = fixtures.Prepare()
-	assert(count == 86)
+	assert(count == 146)
 	assert(fixtures.CheckSignalColors())
 	var view = root.get_camera_3d().get_parent()
 	var helmet = view.get_node("Rider").find_child("Visor",true,false).get_parent()

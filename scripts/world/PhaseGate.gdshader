@@ -3,6 +3,7 @@ render_mode unshaded, depth_draw_never, cull_disabled, shadows_disabled;
 #include "res://scripts/world/ValueNoise.gdshaderinc"
 
 uniform float clock;
+uniform float pulse;
 
 void fragment() {
     // The same current runs under the metal rim of both gates.
@@ -15,6 +16,8 @@ void fragment() {
     float ring = 1.-smoothstep(.012,.055,abs(r-.563));
     float inner = 1.-smoothstep(.53,.63,r);
     vec3 gas = mix(vec3(.016,.024,.11),vec3(.11,.18,.54),curl);
-    ALBEDO = gas+vec3(.05,.85,1.2)*(ring+.37*arc*curl);
+    // Both coils discharge on the transfer tick, then the throat fades.
+    float discharge = pulse * (.55 + .8*arc + .65*ring);
+    ALBEDO = gas+vec3(.05,.85,1.2)*(ring+.37*arc*curl)+vec3(.28,.77,1.3)*discharge;
     ALPHA = inner*(.65+.25*arc)+.09*(1.-smoothstep(.59,1.,r));
 }

@@ -4,6 +4,28 @@ const GEM = preload("res://scenes/world/MineralPickup.tscn")
 const PROP = preload("res://scripts/world/LootProp.cs")
 const TRANSPORT = preload("res://scripts/world/Transport.gdshader")
 
+func check_tractor(player):
+	var world = current_scene
+	var origin = player.position
+	var before = world.GetTotalCollectedMinerals()
+	assert(player.SalvagePower == 0 and player.MineralPickupRadius == 96)
+	# The campaign starter has no magnet. The full kit has Varial's +15% reach.
+	var radius = player.AttractionRadius
+	assert(is_equal_approx(radius,96.0 if "--campaign" in OS.get_cmdline_user_args() else 96.0 * 1.15))
+	var gem = GEM.instantiate()
+	gem.position = origin + Vector2(radius+5,-19)
+	world.add_child(gem)
+	await frames(4)
+	assert(is_equal_approx(gem.position.x,origin.x+radius+5))
+	gem.position = origin + Vector2(radius-4,-19)
+	await frames(3)
+	assert(gem.position.x < origin.x+radius-4 and world.GetTotalCollectedMinerals() == before)
+	player.position.x -= 90
+	await frames(34)
+	assert(not is_instance_valid(gem) and world.GetTotalCollectedMinerals() == before + 1)
+	player.position = origin
+	await frames(30)
+
 func check_grade(view):
 	var generator = current_scene.get_node("LevelRoot/TileLevelIndustrial/TileGenerator")
 	var ramp = generator.get_children().filter(func(t): return t.has_method("GetGroundYAt"))[1]
@@ -103,8 +125,7 @@ func check_flip(player,view):
 		var face = model.get_child(1).material_override
 		if face is ShaderMaterial and face.shader==TRANSPORT and face.get_shader_parameter("sweep").w>.45:
 			var socket = pack.to_global(Vector3(-17.1,1.6,7.3))
-			var offset = camera.basis.inverse()*(model.position-socket)
-			assert(Vector2(offset.x,offset.y).length()<.01)
+			assert(camera.unproject_position(model.position).distance_to(camera.unproject_position(socket))<.05)
 			aligned = true
 	assert(aligned and not is_instance_valid(model))
 
@@ -132,6 +153,7 @@ func run():
 	player.position.x = 450
 	await frames(60)
 	assert(player.is_on_floor())
+	await check_tractor(player)
 	var origin = player.position
 	var props = []
 	for i in 3:

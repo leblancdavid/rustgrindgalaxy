@@ -74,7 +74,7 @@ public partial class World
         {
             MissionGoal.Hunt => $"Hunt  ·  Marked {tally}",
             MissionGoal.Bounty => "Catch the elite",
-            MissionGoal.Siege => $"Turrets {tally}",
+            MissionGoal.Siege => _mission.Route.Boarding ? $"Raid defense  ·  Turrets {tally}" : $"Turrets {tally}",
             MissionGoal.Vault => $"Vault keys {tally}",
             _ => ""
         };

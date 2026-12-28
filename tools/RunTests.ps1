@@ -30,13 +30,30 @@ try {
         'FirstFlight --survey-seed=736','FirstFlight --survey-seed=738','Keeper --starter','Keeper --all-guardians',
         'Keeper --compare-flips','Keeper --ranged-flips','Keeper --close-flips','Keeper --tap-grabs','Keeper --hold-grabs',
         'Practice --campaign','Offense --campaign',
-        'Campaign --campaign','Gear --campaign','Event --campaign',
-        'Replay --campaign','Sector --campaign','Ghost --campaign','Mission','Ui','Trick','Technique','Socket --all-effects','Synergy --campaign','Ship','Mob','CombatArt','Recovery','Respawn','Salvage','Passage',
-        'Riding','Lighting','Motion','Defense','Crossing','Downhill','Route','Route --ride','Environment','Weather') {
+        'Campaign --campaign','Frontier --campaign','Gear --campaign','Event --campaign','Arcade --campaign',
+        'Replay --campaign','Sector --campaign','Ghost --campaign','Mission','Ui','Trick','Technique','Socket --all-effects','Synergy --campaign','Ship','Mob','CombatArt','Recovery','Respawn','Salvage','Salvage --campaign','Passage',
+        'Riding','Lighting','Motion','Defense','Crossing','Downhill','Route','Route --ride','Environment','Wildlife','Weather') {
         $test,$flag = $case.Split(' ')
-        $frames = switch ($case) { 'Weather' { 8000 } 'Mob' { 10000 } 'Socket --all-effects' { 9000 } 'Route --ride' { 39000 } 'Crossing' { 10000 } default { 5000 } }
+        $frames = switch ($case) {
+            'Weather' { 8000 }
+            'Wildlife' { 11000 }
+            'Passage' { 8000 }
+            'Mob' { 12500 }
+            'Socket --all-effects' { 9000 }
+            'Route --ride' { 39000 }
+            'Crossing' { 10000 }
+            default { 5000 }
+        }
         $options = @('--mission-smoke')
         if ($flag) { $options += $flag }
+        if ($test -eq 'Frontier') {
+            $frames = 15000
+            $options += '--survey-seed=731','--ride'
+        }
+        if ($test -eq 'Arcade') {
+            $frames = 15000
+            $options += '--survey-seed=731','--ride'
+        }
         if ($test -eq 'Replay') { $options += '--ride-debug','--ride-log' }
         if ($test -eq 'FirstFlight') {
             $frames = 20000

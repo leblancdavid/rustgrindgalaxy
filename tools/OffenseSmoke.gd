@@ -313,6 +313,54 @@ func wake():
 	await frames(95)
 	assert(distant.CurrentHealth == 200)
 
+func wake_on_grades():
+	# Real upright colliders touch a grade at the uphill corner. Both of
+	# these aim points sit more than 24 px above the acid at the same X.
+	var mobs = load("res://tools/MobFixtures.cs").new()
+	current_scene.add_child(mobs)
+	mobs.Prepare()
+	var view = root.get_camera_3d().get_parent()
+	var actors = current_scene.get_node("LevelRoot/TileLevelIndustrial/SpawnedActors")
+	for heavy in [false,true]:
+		await equip("caustic_wake")
+		var ramp = StaticBody2D.new()
+		ramp.rotation = deg_to_rad(-37 if heavy else 60)
+		ramp.position = start+Vector2(0,80)
+		var shape = CollisionShape2D.new()
+		shape.shape = RectangleShape2D.new()
+		shape.shape.size = Vector2(180,8)
+		shape.position.y = 4
+		ramp.add_child(shape)
+		current_scene.add_child(ramp)
+		var index = view.get_child_count()
+		var enemy
+		if heavy:
+			enemy = mobs.SpawnAt(mobs.SpeciesIndex("Foundry Plow"),actors,ramp.position+Vector2.UP*38,-1,220)
+		else:
+			enemy = dummy(rider,Vector2(0,58),200)
+			enemy.MoveSpeed = 0
+			enemy.ChaseSpeed = 0
+			enemy.process_mode = Node.PROCESS_MODE_INHERIT
+		enemy.KnockbackResistance = 1
+		var model = view.get_child(index)
+		await frames(18)
+		assert(enemy.is_on_floor(),str([heavy,enemy.position,enemy.velocity]))
+		enemy.Distract(2)
+		var normal = Vector2.UP.rotated(ramp.rotation)
+		assert(model.basis.y.dot(Vector3(normal.x,-normal.y,0))>.999)
+		var body = enemy.get_node("CollisionShape2D")
+		var foot = model.position-model.basis.y*(body.position.y+body.shape.size.y*.5)
+		assert(absf(normal.dot(Vector2(foot.x,-foot.y)-ramp.position))<1)
+		await cast()
+		await frames(32)
+		var hp = enemy.CurrentHealth
+		assert(hp <= enemy.MaxHealth-19,str([heavy,hp]))
+		await frames(18)
+		assert(enemy.CurrentHealth<hp,"Acid stopped ticking on a slope")
+		ramp.queue_free()
+	mobs.queue_free()
+	print("Caustic Wake: uphill heavy and downhill raider grounded, tilted and taking repeat hits")
+
 func charge_grab_jump(id, during := ""):
 	await equip(id,during)
 	rider.GravityScale = 1
@@ -404,6 +452,7 @@ func run():
 	await close_range()
 	await corrosion()
 	await wake()
+	await wake_on_grades()
 	await positioning_passes()
 	await charged_jump()
 	await finish("OFFENSE SMOKE PASSED")

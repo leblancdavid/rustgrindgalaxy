@@ -13,7 +13,7 @@ public static class MineralWheel
     });
     public const int Levels = 10;
     private const int CostStepLevels = 2, ChromaticBase = 20, GrowthPercent = 5;
-    private static readonly int[][] StartingCosts = [[1], [6,2], [7,5,4], [10,8,7,6]];
+    private static readonly int[][] StartingCosts = [[6], [6,2], [7,5,4], [10,8,7,6]];
 
     public static int Distance(MineralType from, MineralType to)
     {
@@ -28,6 +28,8 @@ public static class MineralWheel
         throw new ArgumentOutOfRangeException(nameof(mineral));
     }
 
+    public static MineralType Neighbor(MineralType mineral, bool clockwise) =>
+        Order[(Position(mineral) + (clockwise ? 1 : Order.Count - 1)) % Order.Count];
     public static MineralType Opposite(MineralType mineral) => Order[(Position(mineral) + 3) % 6];
     public static bool Includes(MineralType center, MineralTier tier, MineralType mineral) =>
         Distance(center, mineral) < (int)tier;
@@ -37,8 +39,12 @@ public static class MineralWheel
     public static int Level(int rank) => rank - ((int)Tier(rank) - 1) * Levels;
     public static string Label(int rank) =>
         $"{Tier(rank)} {Level(rank)}" + (Tier(rank) == MineralTier.Chromatic ? "" : $"/{Levels}");
-    public static string ShortLabel(int rank) =>
-        (Tier(rank) == MineralTier.Chromatic ? "Ch" : Tier(rank).ToString()[0].ToString()) + Level(rank);
+
+    public static string TotalLabel(int rank)
+    {
+        var tier = Tier(rank);
+        return $"Level {rank} · {tier}" + (tier == MineralTier.Chromatic ? $" {Level(rank)}" : "");
+    }
 
     // Preserve the original ten ranks exactly. Later levels add smaller, linear
     // gains to the original roll; the price curve never multiplies combat power.
@@ -79,8 +85,7 @@ public static class MineralWheel
             {
                 int distance = Distance(main, mineral);
                 if (distance < costs.Length)
-                    recipe.Add(mineral, tier == MineralTier.Focus ? costs[0] * level :
-                        costs[distance] + (level - 1) / CostStepLevels);
+                    recipe.Add(mineral, costs[distance] + (level - 1) / CostStepLevels);
             }
         }
         return recipe;

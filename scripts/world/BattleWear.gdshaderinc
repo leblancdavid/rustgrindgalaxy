@@ -11,6 +11,15 @@ varying vec2 impact_uv;
 
 // Set only on the courier. Preserve steel, ivory stripes, brass and status lamps.
 instance uniform vec3 hull_tint = vec3(0.);
+// Only the rider carries a local sky sample. The reflection rolls across
+// upward-facing bevels as individual plates turn through the view.
+instance uniform vec3 sky_return = vec3(0.);
+vec3 coat_reflection(vec3 normal, vec3 eye, float gloss) {
+    vec3 ray = reflect(-eye,normal);
+    float line = 1.-smoothstep(.03,.22,abs(ray.y-.14+.15*ray.x));
+    float edge = pow(1.-clamp(dot(normal,eye),0.,1.),3.);
+    return sky_return*(.48*edge+.17*line*gloss+.098*smoothstep(.1,.9,ray.y));
+}
 vec3 rider_paint(vec3 paint) {
     if (hull_tint != vec3(0.) && paint.r > paint.g*2.1 && paint.r > paint.b*2.) {
         return hull_tint*paint.r*1.18;

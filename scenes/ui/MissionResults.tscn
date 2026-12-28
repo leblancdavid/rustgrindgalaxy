@@ -57,20 +57,35 @@ theme_override_font_sizes/font_size = 16
 autowrap_mode = 3
 text = "Mission Summary"
 
-[node name="Breakdown" type="VBoxContainer" parent="Panel/Margin/VBox"]
+[node name="Ride" type="Label" parent="Panel/Margin/VBox"]
+visible = false
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="Gains" type="HBoxContainer" parent="Panel/Margin/VBox"]
+visible = false
+custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
 
-[node name="Details" type="ScrollContainer" parent="Panel/Margin/VBox"]
-layout_mode = 2
-size_flags_vertical = 3
-horizontal_scroll_mode = 0
-
-[node name="DetailsLabel" type="Label" parent="Panel/Margin/VBox/Details"]
-theme_override_font_sizes/font_size = 15
-size_flags_horizontal = 3
+[node name="DetailsLabel" type="Label" parent="Panel/Margin/VBox"]
 layout_mode = 2
 autowrap_mode = 3
 text = "Details"
+
+[node name="Breakdown" type="HBoxContainer" parent="Panel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 18
+
+[node name="Rewards" type="VBoxContainer" parent="Panel/Margin/VBox/Breakdown"]
+visible = false
+custom_minimum_size = Vector2(282, 0)
+layout_mode = 2
+
+[node name="Details" type="ScrollContainer" parent="Panel/Margin/VBox/Breakdown/Rewards"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
 
 [node name="TotalsLabel" type="Label" parent="Panel/Margin/VBox"]
 theme_override_font_sizes/font_size = 16

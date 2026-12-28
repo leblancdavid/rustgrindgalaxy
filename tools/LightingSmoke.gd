@@ -161,7 +161,8 @@ func run():
 	await frames(8)
 	options.SetVisualOptions(false)
 	var player = current_scene.get_node("Player")
-	var view = root.get_camera_3d().get_parent()
+	var ride_camera = root.get_camera_3d()
+	var view = ride_camera.get_parent()
 	var body = view.get_node("Rider")
 	var rig = view.get_node("CombatLighting")
 	var sun = view.get_node("MissionLighting/PlanetSun")
@@ -278,7 +279,8 @@ func run():
 	# the last piece must release it immediately.
 	var drops = []
 	var lamps = view.get_node("MissionLighting").find_children("*","OmniLight3D",false,false)
-	var x = player.position.x+95
+	# Keep the cluster outside the full kit's automatic tractor reach.
+	var x = player.position.x+player.AttractionRadius+12
 	var nearby = func(light): return light.visible and light.omni_range==36 and absf(light.position.x-x)<8
 	for i in 3:
 		var drop = load("res://scenes/world/MineralPickup.tscn").instantiate()
@@ -345,6 +347,11 @@ func run():
 		await capture("rail-glow-on")
 		compare("rail-glow",region,125)
 		paused = false
+	# Switch back to the moving perspective camera and verify contact again.
+	ride_camera.current = true
+	await frames(3)
+	assert(player.IsGrinding and lit[0].visible and kit.GrindLightAligned(view,lit[0]))
+	lens.current = true
 	options.SetFeedback(false,true)
 	await frames(3)
 	assert(player.IsGrinding and rig.get_children().all(func(light):return not light.visible))

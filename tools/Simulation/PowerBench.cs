@@ -73,10 +73,10 @@ static class PowerBench
         Check(baseline.Power == 100 && baseline.Dps == 12.5 && Math.Abs(baseline.EffectiveHp - 100/.9) < .001, "starter");
         var grab = Campaign.FirstGrab(new Random(731)).Build();
         var swap = Campaign.BestSwap(data,kit,grab);
-        Check(swap == (2,baseline.Power) && kit.TrickFor(2) == null, "preview prefers a free key and leaves bindings intact");
+        Check(swap == (2,102) && kit.TrickFor(2) == null, "grab speed preview prefers a free key and leaves bindings intact");
         var rotation = kit.WithModule(grab,swap.Key).WithModule(TrickModule.StarterUltimate().Build());
         Check(rotation.TrickFor(2) == grab && rotation.TrickFor(3) == null && kit.Ultimate == null, "travel preserves keys");
-        Check(Campaign.BestSwap(data,kit,rotation.Ultimate) == (0,Campaign.Rating(data,rotation)), "dedicated slot");
+        Check(Campaign.BestSwap(data,kit.WithModule(grab,swap.Key),rotation.Ultimate) == (0,Campaign.Rating(data,rotation)), "dedicated slot");
         kit.BindTrick(2, kit.TrickFor(1));
         Check(Measure(data, kit, 1) == baseline, "duplicate binding");
         Console.WriteLine("Build             Power   DPS   EHP   ideal flip DPS   short jumps (0.6s)");

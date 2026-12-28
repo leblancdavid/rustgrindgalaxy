@@ -2,7 +2,7 @@
 
 > **Earlier design.** The [3D campaign](CAMPAIGN_LOOP.md#discoveries-and-cargo) banks equipment at extraction. Its six equipment positions are Ollie, three numbered aerial bindings, Grind and Ultimate. Available techniques depend on progression.
 
-> **Current design:** [Trick modules and submodules](TRICK_SUBMODULES.md) covers Flip, Grab, Grind and dedicated Ultimate equipment, power ratings, channeled grabs, plasma upgrades and terminal modification. The rest of this document describes the earlier property-based model.
+> **Current design:** [Trick modules and submodules](TRICK_SUBMODULES.md) covers Flip, Grab, Grind and dedicated Ultimate equipment, power ratings, channeled grabs, mineral upgrades and terminal modification. The rest of this document describes the earlier property-based model.
 
 ## Purpose
 

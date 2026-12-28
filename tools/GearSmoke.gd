@@ -6,6 +6,8 @@ func run():
 	assert("--campaign" in OS.get_cmdline_user_args())
 	var state = root.get_node("GameState")
 	var test = load("res://tools/CampaignFixtures.cs").new()
+	var options = load("res://tools/MobFixtures.cs").new()
+	root.add_child(options)
 	assert(test.StageRiderGear(state))
 	change_scene_to_file("res://scenes/ui/GameMenu.tscn")
 	await scene_changed
@@ -23,6 +25,10 @@ func run():
 	await frames(25)
 	check_colors(current_scene,0)
 	await capture("gear-default-ride")
+	options.SetFeedback(true,false)
+	await frames()
+	assert(not current_scene.find_child("CourierShuttle",true,false).visible)
+	options.SetVisualOptions(false)
 	var bank = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	await swap_during_flip(test,state)
 	state.FailActiveMission()
@@ -35,17 +41,22 @@ func run():
 	await tap(KEY_I)
 	var bag = current_scene.get_node("Loadout")
 	var grid = bag.find_child("SpareItems",true,false)
-	var filter = bag.find_child("ItemFilter",true,false)
 	bag.find_child("Slot2",true,false).grab_focus()
 	await frames()
 	check_colors(bag,0)
 	await capture("gear-default")
-	filter.select(13)
-	filter.item_selected.emit(13)
-	await frames()
-	assert(grid.get_children().filter(func(b): return b is Button).size() == 4)
+	assert(grid.get_children().filter(func(b): return b.get_meta("category",0) >= 14).size() == 4)
 	var equip = bag.find_child("Equip",true,false)
 	var preview = bag.find_child("RiderPreview",true,false)
+	var display = preview.find_child("Rider",true,false)
+	var facing = display.basis
+	await frames(10)
+	assert(not facing.is_equal_approx(display.basis))
+	options.SetFeedback(true,false)
+	facing = display.basis
+	await frames(10)
+	assert(facing.is_equal_approx(display.basis))
+	options.SetVisualOptions(false)
 	var save = FileAccess.get_file_as_string(SAVE)
 	for i in 3:
 		var source = grid.get_children().filter(func(b): return b.get_meta("category",-1) == 14+i).back()
@@ -54,6 +65,9 @@ func run():
 		source.grab_focus()
 		await frames()
 		check_colors(bag,i+1)
+		assert(bag.find_child("ItemKind",true,false).text == "Rider gear")
+		assert(bag.find_child("ItemGrade",true,false).text == ["Legendary   ·   Level 10","Epic   ·   Level 8","Rare   ·   Level 5"][i])
+		assert(source.accessibility_description.contains("Rider gear"))
 		assert(target._can_drop_data(Vector2.ZERO,source))
 		assert(not bag.find_child("Slot2",true,false)._can_drop_data(Vector2.ZERO,source))
 		assert(not bag.find_child("Slot%d"%(6+(i+1)%3),true,false)._can_drop_data(Vector2.ZERO,source))
@@ -80,8 +94,9 @@ func run():
 		save = FileAccess.get_file_as_string(SAVE)
 		assert(bag.find_child("Slot%d"%(6+i),true,false).get_meta("id") == id)
 		assert(JSON.parse_string(save).Equipped.size() == i+1)
-	assert(grid.get_children().filter(func(b): return b is Button).size() == 1)
-	grid.get_child(0).grab_focus()
+	var boards = grid.get_children().filter(func(b): return b.get_meta("category",0) == 16)
+	assert(boards.size() == 1)
+	boards.front().grab_focus()
 	await frames()
 	var comparison = bag.find_child("Comparison",true,false)
 	assert(comparison.is_visible_in_tree())
@@ -96,13 +111,13 @@ func run():
 	assert(not equip.visible)
 	click(bag.find_child("Slot8",true,false))
 	await frames()
-	assert(grid.get_child(1).has_focus())
+	var board_id = bag.find_child("Slot8",true,false).get_meta("id")
+	assert(root.gui_get_focus_owner().name.begins_with("Return"))
 	click(grid.get_child(5))
 	await frames()
-	assert(grid.get_child(1).has_focus() and bag.find_child("Slot8",true,false).get_meta("id") == "")
+	assert(root.gui_get_focus_owner().get_meta("id") == board_id and bag.find_child("Slot8",true,false).get_meta("id") == "")
 	check_colors(bag,2)
 	assert(JSON.parse_string(FileAccess.get_file_as_string(SAVE)).Equipped.size() == 2)
-	grid.get_child(1).grab_focus()
 	await frames()
 	equip.pressed.emit()
 	await frames()
@@ -124,6 +139,11 @@ func run():
 		await scene_changed
 		await frames(25)
 		check_colors(current_scene)
+		assert(current_scene.find_child("CourierShuttle",true,false).visible)
+		if i == 0: await capture("transfer-in")
+		# Photograph the loot after the shuttle clears the drop labels.
+		await frames(86)
+		assert(not current_scene.find_child("CourierShuttle",true,false).visible)
 		var player = current_scene.get_node("Player")
 		assert(test.StageRideDrop(state,i == 1))
 		var source = dummy(player,Vector2(94,-26))
@@ -135,7 +155,7 @@ func run():
 		var labels = current_scene.get_node("Hud/CombatFeedback").find_children("DropLabel*","Control",false,false)
 		assert(labels.size() == 2)
 		assert(labels[0].accessibility_name.begins_with(drop.trim_suffix("Drop")+" · "))
-		# One mineral icon, the slot name and the quality bolt; the mineral's
+		# Painted gear, the slot name and the level diamond; the mineral's
 		# full name stays available to screen readers without widening the tag.
 		assert(labels[0].size.x <= 120)
 		assert(not labels[0].accessibility_name.split(" · ")[1].is_empty())
@@ -154,6 +174,9 @@ func run():
 				var part = finds.filter(func(b): return b.get_meta("category") == 7).front()
 				part.grab_focus()
 				await frames()
+				assert(bag.find_child("ItemKind",true,false).text == "Submodule")
+				assert(bag.find_child("ItemGrade",true,false).text == "Common · Level 0 · Focus")
+				assert(part.accessibility_description.contains("Submodule"))
 				assert(not bag.find_child("Equip",true,false).visible)
 				assert(not bag.find_child("Workshop",true,false).visible)
 				assert(not bag.find_child("Slot2",true,false)._can_drop_data(Vector2.ZERO,part))
@@ -163,6 +186,11 @@ func run():
 				equipped = board.get_meta("id")
 				board.grab_focus()
 				await frames()
+				var field = model.get_children().filter(func(n):return n.name!="Halo").front()
+				var proposed = bag.find_child("EnergyBoard",true,false)
+				assert(field.mesh == proposed.mesh)
+				if DisplayServer.get_name()!="headless":
+					assert(field.material_override.get_shader_parameter("profile") == proposed.material_override.get_shader_parameter("profile"))
 				await capture("gear-ride-preview")
 				await tap(KEY_F)
 				assert(bag.find_child("Slot8",true,false).get_meta("id") == equipped)
@@ -193,8 +221,33 @@ func run():
 		await scene_changed
 		await frames(18)
 		assert(current_scene.find_child("Loot",true,false).get_child(0).tooltip_text.contains(drop.trim_suffix("Drop")))
-		if i == 2: await capture("gear-results")
+		if i == 2:
+			await frames(36) # Let all three counters reach the settled totals.
+			await capture("gear-results")
+		if i > 0:
+			var cards = current_scene.find_child("Loot",true,false)
+			assert(cards.get_child(0).get_child(-1).text.begins_with("Equipped" if equipped else "Bag"))
+			if i == 1: assert(cards.get_child(-1).get_child(-1).text.begins_with("Loose part"))
+			await tap(KEY_I)
+			bag = current_scene.get_node("Loadout")
+			grid = bag.find_child("SpareItems",true,false)
+			if equipped:
+				assert(bag.find_child("Slot8",true,false).has_meta("recent"))
+				assert(bag.find_child("Slot3",true,false).has_meta("recent"))
+				assert(not grid.get_children().any(func(b): return b.get_meta("id","") == equipped))
+			else:
+				assert(grid.get_child(0).get_meta("category") == 7 and grid.get_child(0).has_meta("recent"))
+				assert(grid.get_child(1).has_meta("recent"))
+				# Extraction can award extra rolls. Only starters and the three staged pieces are worn.
+				var stock = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+				var modules = stock.Inventory.filter(func(g): return not g.has("Gear")).size()
+				var counts: String = bag.find_child("BagCounts",true,false).text
+				assert(modules >= 2 and stock.Loose.size() >= 1)
+				assert(counts == "Modules %d · Chips %d · Gear 3" % [modules,stock.Loose.size()],counts)
+				await capture("gear-banked-part")
+			await tap(KEY_ESCAPE)
 	test.free()
+	options.queue_free()
 	await finish("GEAR SMOKE PASSED")
 
 func swap_during_flip(test,state):
@@ -253,6 +306,12 @@ func check_colors(scene, pieces := 3):
 	var beam = Color("cf9bff") if pieces >= 3 else Color.WHITE
 	assert(board.get_node("BoardLight").light_color.is_equal_approx(beam))
 	var rider = scene.find_child("Rider",true,false)
+	for part in ["Brow","Chest","Shoulder","Jet"]:
+		var expected = {"Brow":1,"Chest":2,"Shoulder":2,"Jet":3}[part]
+		var fitted = rider.find_children(part,"MeshInstance3D",true,false).filter(func(p):return p.visible)
+		var amount = 2 if part in ["Shoulder","Jet"] else 1
+		assert(fitted.size() == (amount if pieces>=expected else 0),part)
+	assert((board.mesh.get_aabb().size.y>7) == (pieces>=3))
 	var ring = rider.get_children().filter(func(n): return n is MeshInstance3D and n.mesh is TorusMesh).front()
 	assert(ring.material_override.albedo_color.is_equal_approx(beam))
 	if DisplayServer.get_name() == "headless": return

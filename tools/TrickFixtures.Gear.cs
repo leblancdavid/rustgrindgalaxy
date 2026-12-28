@@ -8,6 +8,35 @@ using static ModuleRarity;
 
 public partial class TrickFixtures
 {
+    // Use actual rolled parts, including the high kicktails and the larger
+    // shoulder fittings, without adding them to the campaign inventory.
+    public void DressRider(PlayerController player,int mineral,int rarity)
+    {
+        if (!GameState.Smoke) return;
+        var kit = player.Loadout;
+        var random = new Random(816);
+        foreach (var slot in RiderGear.Slots)
+            kit = kit.WithModule(RiderGear.Roll(slot,(MineralType)mineral,(ModuleRarity)rarity,3,random).Build());
+        player.SetLoadout(kit);
+    }
+
+    public GrindRail ContactRail(World world,string profile)
+    {
+        var tile = new LevelTile { Zone = profile switch {
+            "Timber" or "Vine" => Biome.Jungle, "Stone" => Biome.Ruins,
+            "IceShelf" => Biome.Mountain, "Geode" => Biome.Caves, "Neon" => Biome.City,
+            _ => Biome.Industrial } };
+        var line = GrindRail.Create();
+        line.Width = 400;
+        line.Position = new(450,-610);
+        line.Rotation = -.09f;
+        line.Finish = Enum.Parse<GrindRail.Surface>(profile);
+        tile.AddChild(line);
+        world.AddChild(tile);
+        if (line.RenderedFinish!=line.Finish) throw new InvalidOperationException(profile);
+        return line;
+    }
+
     private static void CheckRiderGear()
     {
         static void Check(bool ok, string label)
@@ -42,11 +71,47 @@ public partial class TrickFixtures
             for (int i=0;i<80;i++)
             {
                 var part = SubmoduleCatalog.Roll(Legendary,mineral,SubmoduleRole.Utility,rng,unlocked);
-                Check(part.Passives.All(p => pool.Contains(PassiveCatalog.Get(p.Id))), "submodule unlock");
+                Check(PassiveCatalog.FamilyStat(part.Passives[0].Id) &&
+                    (unlocked || !part.Passives[0].Id.StartsWith("ultimate_")) &&
+                    part.Passives.Skip(1).All(p => pool.Contains(PassiveCatalog.Get(p.Id))), "submodule unlock");
             }
         }
 
         Check(Campaign.RiderDrop(0,100,41,false,false) == null, "opener");
+        var jumps = new System.Collections.Generic.HashSet<string>();
+        var jumpStats = new RiderStats();
+        for (int i = 0; i < 50; i++)
+        {
+            var drop = Campaign.Host(180,Ollie,new Random(i));
+            var jump = JsonSerializer.Deserialize<GearItem>(JsonSerializer.Serialize(drop)).Build();
+            Check(jump.OllieBonus != null && jump.OllieBonus == drop.OllieBonus &&
+                PassiveCatalog.ValidOllie(jump.OllieBonus) && jump.Properties.Count == drop.Rolls.Length, "saved Ollie bonus");
+            var bonus = jump.OllieBonus;
+            jumps.Add(bonus.Id);
+            var loadout = new PlayerLoadout(jump,null,null,null);
+            jumpStats.Resolve(loadout);
+            Check(Mathf.IsEqualApprox(jumpStats[bonus.Id],(float)bonus.Value/100) &&
+                jumpStats.Sources(bonus.Id).Single().Mineral == jump.CategoryMinerals[0], "equipped jump");
+            jumpStats.Resolve(loadout.WithoutModule(Ollie,0));
+            Check(jumpStats[bonus.Id] == 0, "unequipped jump");
+        }
+        Check(jumps.SetEquals(["ollie_charge","edge_grace","launch_height"]), "jump-specific passive pool");
+        var railPart = new SubmoduleItem("old-rail",Legendary,"rail_accelerator",
+            [new("grinding_damage",15), new("grind_damage_taken",-12), new("grind_speed",5)]);
+        Check(railPart.PassivesFor(Grab).SequenceEqual([new PassiveRoll("grab_damage",12),
+                new("grab_trick_speed",12),new("grip_buildup",10)]) &&
+            railPart.PassivesFor(Grind).SequenceEqual(railPart.Passives), "three rail bonuses adapt and restore");
+        var airPart = new SubmoduleItem("old-air",Legendary,"ice_lance",
+            [new("airborne_damage",12), new("air_damage_taken",-12), new("air_acceleration",8)]);
+        foreach (var family in SubmoduleCatalog.Families)
+        {
+            var part = family == Grind ? airPart : railPart;
+            var fitted = part.PassivesFor(family).ToArray();
+            Check(fitted.DistinctBy(p => p.Id).Count() == 3 &&
+                fitted.All(p => PassiveCatalog.Fits(p.Id,family) && PassiveCatalog.Get(p.Id).InRange(p.Value)) &&
+                part.PassivesFor(part == airPart ? Flip : Grind).SequenceEqual(part.Passives),
+                $"restore three incompatible rolls after fitting to {family}");
+        }
         for (int i=0;i<3;i++)
             Check(Campaign.RiderDrop(i+1,100,41,false,false)?.Type == RiderGear.Slots[i], "introductory piece");
         int normal = 0, guardian = 0, attuned = 0;
@@ -118,10 +183,11 @@ public partial class TrickFixtures
         stats.Resolve(kit);
         Check(stats.TimedUltimate && Mathf.IsEqualApprox(blades.TickInterval(Ultimate,stats),.15f/1.1f) &&
             blades.TickInterval(Flip,stats) == .15f && ultimate.Trick.Duration(Ultimate,stats.TrickSpeed(Ultimate)) == 4 &&
-            Mathf.IsEqualApprox(stats.TrickSpeed(Flip),.44f), "Ultimate cadence, duration and doubled part");
+            Mathf.IsEqualApprox(stats["ultimate_charge"],.2f) && Mathf.IsEqualApprox(stats.TrickSpeed(Flip),.2f),
+            "Ultimate cadence, duration and doubled adapted part");
         ultimate.Trick.Slots[during] = new("contact",Common,"static_discharge",[new("trick_speed",8)]);
         stats.Resolve(kit);
-        Check(!stats.TimedUltimate && stats["ultimate_trick_speed"] == .1f, "non-timed Ultimate");
+        Check(!stats.TimedUltimate && stats["ultimate_trick_speed"] == .1f && stats["ultimate_charge"] == .2f, "non-timed Ultimate");
         flip.Trick.Slots[TrickTrigger.OnStart].Rank = 40;
         stats.Resolve(kit);
         Check(stats.TrickSpeed(Flip) == .5f && stats.TrickSpeed(Grind) < .5f, "combined family speed limit");

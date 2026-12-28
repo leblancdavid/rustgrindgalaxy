@@ -143,9 +143,9 @@ public partial class LevelTile : Node2D
                     loot.SetMineral(primaryMineral);
             }
 
-            AddChild(loot);
             loot.Position = new Vector2(localX, floorY - height / 2f + groundOffset);
             loot.Rotation = segmentAngle;
+            AddChild(loot);
             AddExcludedPosition(new Vector2(localX, floorY));
         }
     }
@@ -478,22 +478,23 @@ public partial class LevelTile : Node2D
         AddChild(support);
     }
 
+    private FloorSegment? SegmentAt(float localX)
+    {
+        if (FloorSegments == null) return null;
+        foreach (var seg in FloorSegments)
+            if (localX >= seg.StartX && localX <= seg.EndX)
+                return seg;
+        return null;
+    }
+
     public float GetGroundYAt(float localX)
     {
-        if (FloorSegments == null || FloorSegments.Length == 0)
-            return -1f;
-
-        foreach (var seg in FloorSegments)
-        {
-            if (localX >= seg.StartX && localX <= seg.EndX)
-            {
-                var t = Mathf.InverseLerp(seg.StartX, seg.EndX, localX);
-                return Mathf.Lerp(seg.StartY, seg.EndY, t);
-            }
-        }
-
-        return -1f;
+        if (SegmentAt(localX) is not { } seg) return -1f;
+        return Mathf.Lerp(seg.StartY,seg.EndY,Mathf.InverseLerp(seg.StartX,seg.EndX,localX));
     }
+
+    public float GetGroundAngleAt(float localX) => SegmentAt(localX) is { } seg
+        ? Mathf.Atan2(seg.EndY-seg.StartY,seg.EndX-seg.StartX) : 0;
 
     private static PropTemplate PickPropTemplate(List<PropTemplate> palette, RandomNumberGenerator rng)
     {

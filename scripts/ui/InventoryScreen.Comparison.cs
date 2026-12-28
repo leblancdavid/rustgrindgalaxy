@@ -7,7 +7,6 @@ using static EquipmentArt;
 public partial class InventoryScreen
 {
     private readonly HBoxContainer _views = new() { Name = "InspectorViews" };
-    private readonly Label _grade = new() { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
     private readonly ScrollContainer _comparison = new() { Name = "Comparison", FocusMode = FocusModeEnum.All,
         HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
     private readonly VBoxContainer _changes = new() { Name = "Totals", SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -21,10 +20,7 @@ public partial class InventoryScreen
 
     private void AddComparison()
     {
-        Place(_grade,748,72,181,25);
-        _grade.AddThemeColorOverride("font_color",Gold);
-        _grade.AddThemeFontSizeOverride("font_size",14);
-        Place(_views,629,101,300,30);
+        Place(_views,629,InspectorTop,300,30);
         // A mouse can still read the comparison while the pad stays on destinations.
         _views.MouseBehaviorRecursive = _comparison.MouseBehaviorRecursive = _info.MouseBehaviorRecursive = MouseBehaviorRecursiveEnum.Enabled;
         _views.AddThemeConstantOverride("separation",4);
@@ -36,7 +32,7 @@ public partial class InventoryScreen
             button.FocusEntered += () => PinView(button.GetIndex());
             button.Pressed += () => PinView(button.GetIndex());
         }
-        Place(_comparison,629,137,300,317);
+        Place(_comparison,629,InspectorTop+36,300,454-InspectorTop-36);
         foreach (var page in new[] { _changes, _parts })
         {
             page.AddThemeConstantOverride("separation",2);
@@ -62,8 +58,15 @@ public partial class InventoryScreen
 
     private void PinView(int index)
     {
+        bool changed = _pinnedView!=index;
         _pinnedView = index;
         ShowView(index);
+        if (changed && !_state.Settings.ReducedMotion)
+        {
+            var page = _comparison.Visible ? (Control)_comparison : _info;
+            page.Modulate = new(1,1,1,.58f);
+            page.CreateTween().TweenProperty(page,"modulate",Colors.White,.13);
+        }
     }
 
     private void ShowView(int index)
@@ -150,9 +153,15 @@ public partial class InventoryScreen
         else
         {
             Column(row,$"{before:0.##}{unit}",Muted,49);
-            Column(row,$"{after:0.##}{unit}",GameUi.Paper,49);
+            Column(row,$"{after:0.##}{unit}",delta==0 ? GameUi.Paper : tint,49);
         }
-        Column(row,delta == 0 ? "— " : $"{delta:+0.##;-0.##}{unit} ",tint,59);
+        var change = Column(row,delta == 0 ? "— " : $"{delta:+0.##;-0.##}{unit} ",tint,59);
+        if (delta != 0)
+        {
+            var badge = new StyleBoxFlat { BgColor = new(tint,.11f), BorderColor = new(tint,.55f), BorderWidthLeft = 2 };
+            badge.SetContentMarginAll(0);
+            change.AddThemeStyleboxOverride("normal",badge);
+        }
     }
 
     // Speed on a Board or a socket can change a different equipped trick.
@@ -205,6 +214,8 @@ public partial class InventoryScreen
         Change("Rider power",Campaign.Rating(_state.Data,before),Campaign.Rating(_state.Data,after));
         if (before.HasRangedAirTrick && !after.HasRangedAirTrick)
             Column(_changes,"No ranged attack left on flips or grabs.",Gold);
+        if (!before.HasRangedAirTrick && after.HasRangedAirTrick)
+            Column(_changes,"Adds a ranged air attack.",GameUi.Mint);
         if (old?.Trick is { } current && item.Trick is { } next)
         {
             Change("Output",MathF.Round(current.Rating(old.ModuleType),1),MathF.Round(next.Rating(item.ModuleType),1));
@@ -230,7 +241,7 @@ public partial class InventoryScreen
                     Change(property.DisplayName,a[property.Effect],b[property.Effect],"×");
         }
 
-        if (item.Trick != null || old?.Trick != null || item.Gear != null)
+        if (item.Trick != null || old?.Trick != null || item.Gear != null || item.OllieBonus != null || old?.OllieBonus != null)
         {
             if (item.Gear != null)
             {
@@ -301,7 +312,7 @@ public partial class InventoryScreen
         // Moving the pointer across another slot should not close the selected item's Details or Parts tab.
         bool pinned = _dragSlot < 0 && item == _selected && slot == TargetSlot(item);
         _comparingSelection = pinned && !applied;
-        int view = pinned && _pinnedView.HasValue ? _pinnedView.Value : old == null && !PowerSort ? 2 : 0;
+        int view = pinned && _pinnedView.HasValue ? _pinnedView.Value : old == null ? 2 : 0;
         ShowView(view == 1 && !_views.GetChild<Button>(1).Visible ? 0 : view);
     }
 

@@ -4,7 +4,7 @@ public partial class CombatFeedback
 {
     // Keep one surface per batch. The shared UVs follow the curve through every
     // bend, so filaments and fractures don't restart at segment boundaries.
-    private enum Brush { Plain, Ribbon, Fire, Crystal, Wave, Shield, Bubble, Flash, Halo, Spark }
+    private enum Brush { Plain, Ribbon, Fire, Crystal, Wave, Shield, Bubble, Flash, Halo, Spark, Foam }
 
     private void Filament(Vector2 tail,Vector2 head,float width,Color tint)
     {
@@ -169,9 +169,9 @@ public partial class CombatFeedback
             if (drop.Delay > 0) continue;
             float alpha = _settings.ReducedFlash ? .54f : .9f;
             float scale = Mathf.Sqrt(drop.Reach);
-            var center = Plane(new(drop.Point.X, -drop.Point.Y, 0));
             if (!drop.Landed)
             {
+                var center = Plane(MissionView3D.Point(drop.Point));
                 if (!_settings.ReducedMotion)
                 {
                     var tail = center + Vector2.Up * Mathf.Min(34, drop.Speed * drop.Age);
@@ -183,13 +183,14 @@ public partial class CombatFeedback
             }
 
             alpha *= 1 - Mathf.SmoothStep(drop.Lifetime-.35f,drop.Lifetime,drop.Age);
+            var a = Plane(MissionView3D.Point(drop.Point+drop.Surface[0]));
             for (int i = 1; i < drop.Surface.Count; i++)
             {
-                var a = center + drop.Surface[i-1];
-                var b = center + drop.Surface[i];
+                var b = Plane(MissionView3D.Point(drop.Point+drop.Surface[i]));
+                var normal = a.DirectionTo(b).Orthogonal();
                 float phase = time*5 + a.X*.37f;
-                var froth = a.Lerp(b,.5f) + Vector2.Up * (1.7f + Mathf.Sin(phase));
-                var half = Vector2.Up * (4*scale);
+                var froth = a.Lerp(b,.5f) + normal * (1.7f + Mathf.Sin(phase));
+                var half = normal * (4*scale);
                 Paint(a,b,half,half,Fade(green,alpha*.76f),Fade(green,alpha*.76f),Brush.Ribbon);
                 Stamp(Brush.Bubble,froth,new Vector2(6,3)*scale,Fade(green,.8f*alpha));
                 if (i % 2 == 0)
@@ -197,6 +198,7 @@ public partial class CombatFeedback
                     float rise = Mathf.PosMod(phase*.25f,1);
                     Stamp(Brush.Bubble,froth+Vector2.Up*(2+rise*9),Vector2.One*2.3f*scale,Fade(Hot,alpha*(1-rise)));
                 }
+                a = b;
             }
         }
     }

@@ -3,23 +3,44 @@ using Godot;
 public sealed partial class PlaceholderModels
 {
     private static FinishMap LandscapeFinish(Biome zone) =>
-        zone is Biome.Jungle or Biome.Hills ? FinishMap.Bark : GroundFinish(zone);
+        zone is Biome.Jungle or Biome.Hills or Biome.Wildwood ? FinishMap.Bark : GroundFinish(zone);
 
-    // A single landmark per stretch, in front of the distant peaks and behind
-    // the ridge. Keep these on the same parallax transform as the skyline.
+    private ShaderMaterial _plume;
+
+    // The plume and its vent scroll together. All vents on the route share
+    // one material; the shader uses each mount's local coordinates.
+    private void VentPlume(Node3D layer,Vector3 mouth,float scale,bool furnace=false)
+    {
+        _plume ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://scripts/world/AshPlume.gdshader") };
+        var smoke = new MeshInstance3D {
+            Name = "AshPlume", Mesh = _halo, MaterialOverride = _plume,
+            Position = mouth+Vector3.Up*(88*scale), Scale = new(210*scale,180*scale,1),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        };
+        smoke.SetInstanceShaderParameter("furnace",furnace);
+        layer.AddChild(smoke);
+    }
+
+    // One landmark per stretch, between the near ridge and the distant peaks.
     private float[] BuildRegionalSkylines(MissionRoute route)
     {
         var centers = new float[route.Segments.Count];
         for (int i=0;i<route.Segments.Count;i++)
         {
+            var middle = _sections[i].Middle;
             var zone = route.Segments[i].Zone;
             var region = MissionRoute.Regions[(int)zone];
             var rng = new System.Random(unchecked(_landscapeSeed ^ (i+1)*153791));
-            var origin = new Vector3((i*MissionRoute.Width+rng.Next(390,890))*MiddleSpeed,
+            var origin = new Vector3((i*MissionRoute.Width+rng.Next(390,890))/MiddleScale,
                 rng.Next(-7,23),-143);
-            // The broad arch and observatory bases would otherwise poke
-            // through the trees on the faster ridge. Preserve screen height.
-            if (zone is Biome.Desert or Biome.Mountain) origin += new Vector3(0,-13.4f,-58);
+            if (MissionRoute.ShipDeck(zone))
+                origin.X = Mathf.Lerp(origin.X,(i+.5f)*MissionRoute.Width/MiddleScale,.72f);
+            if (zone==Biome.Reactor) origin += new Vector3(41,28,0);
+            // Recess broad foundations along the view axis. The largest
+            // rotated reef boulder can reach the far flight lane.
+            if (zone is Biome.Desert or Biome.Mountain or Biome.SunDunes or Biome.IceFjord)
+                origin += new Vector3(0,-13.4f,-58);
+            if (zone==Biome.Underwater) origin -= MissionView3D.RideBasis.Z*20;
             // Keep the dial, arrays and house lamps in front of nearby
             // lintels, dishes and windblown tree crowns.
             if (zone is Biome.Ruins or Biome.Industrial or Biome.Station or Biome.City or Biome.Jungle or Biome.Hills)
@@ -44,6 +65,11 @@ public sealed partial class PlaceholderModels
             }
             void Lamp(float x,float y,float width,float height,float angle=0)
                 => lights.Lamp(P(x,y,13),width*scale,height*scale,glow.Darkened(.22f),angle*direction);
+            void Trace(Vector2 a,Vector2 b,float width,Color tint,float z)
+            {
+                var c = (a+b)*.5f;
+                lights.Lamp(P(c.X,c.Y,z),(a.DistanceTo(b)+.6f)*scale,width*scale,tint,(b-a).Angle()*direction);
+            }
             void Pennant(float x,float y,float length)
             {
                 // The cloth wraps the mast and tapers to a turned-up tip.
@@ -70,8 +96,385 @@ public sealed partial class PlaceholderModels
                     if (j%3==0) Lamp(u,v,radius*sweep/steps*.63f,2,-a);
                 }
             }
+            var livery = _faction ?? Faction.IronVow;
+            var paint = livery.Paint.Primary.Lerp(shade,.44f);
+            if (MissionRoute.ShipDeck(zone) || zone == Biome.Outpost)
+            {
+                glow = livery.Paint.Accent;
+                edge = livery.Paint.Trim.Lerp(shade,.43f);
+            }
             switch (zone)
             {
+                case Biome.Caldera:
+                    float rim = 58+variation*19;
+                    // One fluted cone carries the molten channels. Lower,
+                    // cooled vents break up the two edges of the silhouette.
+                    art.Cones.Part(P(0,rim-178,0),new Vector3(586,356,161)*scale,stone);
+                    for (int j=-4;j<=4;j++)
+                    {
+                        if (j==0) continue;
+                        float top = rim-30-37*Mathf.Abs(j)+rng.Next(-26,16);
+                        art.Columns.Part(P(j*45,top-136,-46),new Vector3(85,272,71)*scale,
+                            shade.Lerp(stone,.54f),-.032f*j*direction,yaw:j);
+                    }
+                    lights.Lamp(P(0,rim,8),52*scale,4*scale,new("ff9d4a"));
+                    VentPlume(middle,P(0,rim-4,17),scale);
+                    break;
+                case Biome.Dynamo:
+                    // Opposed magnetic poles with curved field lines and a forked arc.
+                    for (int s=-1;s<=1;s+=2)
+                    {
+                        float x = s*88;
+                        Block(x,-119,34,310,shade,finish:FinishMap.Radiator);
+                        Line(new(x,-21),new(x+s*65,-132),13,stone);
+                        Line(new(x,-69),new(x+s*65,-132),6,edge);
+                        Block(x+31*s,-19,7,139,shade);
+                        for (int k=0;k<4;k++) Block(x+31*s,24+k*6,19,3,edge);
+                        for (int k=0;k<9;k++)
+                        {
+                            float y = 2-k*14;
+                            Block(x,y,48,8,stone.Lerp(new Color("bd7541"),.42f),z:4,finish:FinishMap.Copper);
+                            if (k%3==0) Lamp(x,y,32,1.5f);
+                        }
+                        Block(x,33,46,49,stone,z:7);
+                        Block(x,33,29,36,shade,z:11,finish:FinishMap.Radiator);
+                        Block(x-s*26,33,12,60,edge,z:10);
+                        Trace(new(x-s*31,9),new(x-s*31,57),3,glow,16);
+                        for (int k=0;k<15;k++)
+                        {
+                            float a = Mathf.Pi*(k+.5f)/15;
+                            Lamp(58*Mathf.Cos(a),33+s*56*Mathf.Sin(a),10,1.5f,s*(a+Mathf.Pi/2));
+                        }
+                    }
+                    var pole = new Vector2(-57,33);
+                    for (int k=1;k<=18;k++)
+                    {
+                        var tip = new Vector2(-57+k*(114f/18),k==18 ? 33 : 33+10*Mathf.Sin(variation*4+k*.48f)+rng.Next(-7,8));
+                        Trace(pole,tip,4,new("967ad6"),19);
+                        Trace(pole,tip,1.4f,new("fff3af"),20);
+                        if (k%5==3)
+                        {
+                            float dy = k%2==0 ? 1 : -1;
+                            var fork = tip+new Vector2(10,dy*11);
+                            Trace(tip,fork,1,new("b7a2f4"),20);
+                            Trace(fork,fork+new Vector2(-2,dy*8),.7f,new("9788cc"),20);
+                        }
+                        pole = tip;
+                    }
+                    break;
+                case Biome.SunDunes:
+                    // Wind-carved buttresses. The amber quartz breaks out at
+                    // the foot and along the lee side of each weathered fin.
+                    for (int j=-2;j<=2;j++)
+                    {
+                        float x = j*49+rng.Next(-13,13), top = 69-j*j*22+rng.Next(-32,19);
+                        var sand = shade.Lerp(stone,.39f+.16f*variation);
+                        art.Rocks.Part(P(x-16,top-171,-20),new Vector3(89,389,79)*scale,
+                            sand,-.12f*direction,finish:FinishMap.Sandstone,yaw:j);
+                        for (int k=0;k<6;k++)
+                            art.Rocks.Part(P(x-k*3,top-k*34,3),new Vector3(82-k*3,51,52)*scale,
+                                k%3==0 ? sand : sand.Darkened(.22f),-.14f*direction,finish:FinishMap.Sandstone,yaw:j*.6f+k);
+                        int shards = rng.Next(2,5);
+                        for (int k=0;k<shards;k++)
+                        {
+                            float h = rng.Next(21,56), tilt = .58f*k-.34f;
+                            var core = new Color("b67842").Lerp(new("ffda85"),rng.NextSingle()*.67f);
+                            var socket = P(x+7*k-10,top-34-j*j*6,31);
+                            var axis = new Vector3(direction*Mathf.Sin(tilt),Mathf.Cos(tilt),0);
+                            art.Shards.Part(socket+axis*(h*.28f*scale),new Vector3(9+k*2,h,11)*scale,
+                                core,-tilt*direction,finish:FinishMap.Prism,yaw:j+k);
+                            art.Rocks.Part(socket,new Vector3(28,21,19)*scale,sand,finish:FinishMap.Sandstone,yaw:k);
+                        }
+                    }
+                    break;
+                case Biome.Abyss:
+                    for (int j=-5;j<=5;j++)
+                    {
+                        float x = j*36, y = 135-3*j*j+rng.Next(-29,29);
+                        var socket = P(x,y+22,0);
+                        art.Rocks.Part(socket+Vector3.Up*105,new Vector3(108*scale,304,86*scale),
+                            shade,.07f*j,finish:FinishMap.Fault,yaw:j);
+                        for (int k=-1;k<=1;k++)
+                        {
+                            float length = rng.Next(43,134), lean = .19f*k+.05f*j;
+                            var tip = new Vector2(x+11*k+lean*length,y+18-length);
+                            art.Shards.Part(P(tip.X-lean*length*.5f,tip.Y+length*.5f,16),
+                                new Vector3(k==0 ? 40 : 18,length*1.16f,32)*scale,
+                                k==0 ? shade : stone.Lerp(edge,.24f),Mathf.Pi+lean*direction,yaw:j+k);
+                            if (k==1) Trace(tip,tip+new Vector2(-lean*21,21),1.4f,glow,35);
+                        }
+                        float h = rng.Next(118,265);
+                        art.Shards.Part(P(j*33,-261+h*.5f,2),new Vector3(55,h,43)*scale,
+                            stone.Darkened(.32f),.063f*j*direction,yaw:j);
+                    }
+                    for (int s=-1;s<=1;s+=2)
+                    {
+                        Line(new(s*67,-242),new(s*32,-34),19,shade);
+                        Line(new(0,-9),new(s*35,-40),5,stone);
+                    }
+                    Arc(0,-9,45,26,Mathf.Tau,9);
+                    Arc(0,-9,34,20,Mathf.Pi*1.48f,3);
+                    Block(0,-9,27,27,stone,.785f,6,finish:FinishMap.Inlay);
+                    Lamp(0,-9,6,19);
+                    break;
+                case Biome.IceFjord:
+                    for (int j=-4;j<=4;j++)
+                    {
+                        float x = j*39, top = 23+Mathf.Sin(j*.91f+variation)*55+rng.Next(-14,15);
+                        var blue = shade.Lerp(stone,.63f+.22f*Mathf.Cos(j));
+                        // Keep the cliff, snow shelf and pendant icicles in
+                        // the same coordinate system, including mirrored faces.
+                        art.Columns.Part(P(x,top-176,-8),new Vector3(93,352,85)*scale,blue,
+                            finish:FinishMap.Ice,yaw:j);
+                        for (int k=-1;k<=1;k++)
+                        {
+                            float u = x+15*k, y = top-rng.Next(4,51);
+                            art.Columns.Part(P(u,y-145,26),new Vector3(25,290,42)*scale,
+                                blue.Lerp(edge,rng.NextSingle()*.76f),finish:FinishMap.Ice,yaw:k);
+                            for (int n=-1;n<=1;n++)
+                            {
+                                float h = rng.Next(12,47);
+                                art.Shards.Part(P(u+5*n,y-6-h*.44f,44),new Vector3(6,h,11)*scale,
+                                    blue.Lerp(Ice,.46f),Mathf.Pi+.038f*n,finish:FinishMap.Ice,yaw:n);
+                            }
+                        }
+                    }
+                    break;
+                case Biome.Wildwood:
+                    // Stagger the shade, sunlit crown and long flowering
+                    // tendrils. Each bunch hangs from a fork in the canopy.
+                    for (int s=-1;s<=1;s+=2)
+                    {
+                        var wood = shade.Lerp(new Color("583031"),.43f);
+                        Line(new(s*122,-253),new(s*56,55),36,wood);
+                        Line(new(s*59,47),new(0,89),24,wood);
+                        Line(new(s*67,7),new(s*142,87),16,wood);
+                        for (int k=0;k<7;k++)
+                        {
+                            float x = s*(9+k*25), y = 83+25*Mathf.Sin(variation+k*1.24f+s);
+                            var green = stone.Lerp(new Color("7eaf43"),rng.NextSingle()*.46f);
+                            art.Crowns.Part(P(x,y,-18),new Vector3(99,62,64)*scale,green,
+                                .22f*s,finish:FinishMap.Canopy,yaw:k);
+                            art.Crowns.Part(P(x+12,y+19,0),new Vector3(64,43,49)*scale,green.Lightened(.09f),
+                                -.31f*s,finish:FinishMap.Canopy,yaw:k);
+                            var root = new Vector2(x,y);
+                            int leaves = rng.Next(4,11);
+                            for (int j=0;j<leaves;j++)
+                            {
+                                int t = (j+k)%2==0 ? 1 : -1;
+                                var bud = root+new Vector2(5*Mathf.Sin(k+j),-14);
+                                Line(root,bud,3,shade,17);
+                                art.Leaves.Part(P(bud.X+t*6,bud.Y-4,19),new Vector3(13,31-j,11)*scale,
+                                    j%3==0 ? green : edge.Darkened(.32f),Mathf.Pi+.9f*t*direction,yaw:k);
+                                root = bud;
+                            }
+                            if (k%2!=0) continue;
+                            for (int j=-1;j<=1;j++)
+                            {
+                                float u = root.X+j*6, v = root.Y-9+Mathf.Abs(j)*6;
+                                art.Leaves.Part(P(u,v,20),new Vector3(11,29,12)*scale,
+                                    j==0 ? new("ef9563") : new("b95165"),Mathf.Pi+j*.41f*direction,lit:true);
+                                lights.Lamp(P(u,v-7,27),3,5,new("ffbf75"));
+                            }
+                        }
+                    }
+                    break;
+                case Biome.Asteroid:
+                    // Recess the rock along the view axis so even its widest
+                    // rotation clears the flight lanes. Keep the windows on
+                    // the near face, above a platform keyed into the rock.
+                    var recess = MissionView3D.RideBasis.Z*76;
+                    FloatRock(art,P(0,0,0)-recess,rng.Next(155,196)*scale,stone,variation);
+                    if (i%3!=0)
+                    {
+                        Block(-5,26,45,31,shade,z:-36,depth:86,finish:FinishMap.Radiator);
+                        Block(-5,46,62,33,shade,z:6,depth:34,finish:FinishMap.Bulkhead);
+                        Block(-5,32,66,5,edge,z:9,depth:38);
+                        Block(-5,45,23,18,stone,z:24,depth:3,finish:FinishMap.Radiator);
+                        for (int s=-1;s<=1;s+=2) Block(-5+s*23,45,6,27,paint,z:24);
+                        Block(-7,60,69,7,paint,z:11,depth:44);
+                        Block(-13,72,31,18,stone,z:12,depth:23);
+                        Block(-13,81,39,4,edge,z:12,depth:27);
+                        for (int j=-2;j<=2;j++)
+                            lights.Lamp(P(-13+j*5,73,25),3*scale,5*scale,livery.Paint.Accent);
+                        Block(16,78,3,35,edge);
+                        Lamp(16,97,3,4);
+                        for (int j=0;j<3;j++) Block(16,80+j*5,17-j*4,2,stone);
+                        Line(new(-31,68),new(-72,86),4,shade);
+                        for (int j=0;j<4;j++)
+                            Block(-45-j*9,75+j*4,8,27,stone,-.41f,5,4,FinishMap.Solar);
+                    }
+                    else for (int j=-2;j<=2;j++)
+                    {
+                        float h = 44+rng.Next(24)-j*j*6;
+                        art.Shards.Part(P(j*12,44,12)-recess,new Vector3(17,h,19)*scale,
+                            stone.Lerp(glow,.54f),-j*.34f*direction,yaw:j);
+                    }
+                    for (int j=0;j<15;j++)
+                    {
+                        float x = (j-7)*34;
+                        FloatRock(art,P(x,x*.27f+(j%2==0 ? 1 : -1)*rng.Next(83,135),rng.Next(-56,50)),
+                            rng.Next(5,39)*scale,j%2==0 ? shade : stone,variation+j);
+                    }
+                    break;
+                case Biome.Barrens:
+                    // Deep flutes in a long ridge of columnar basalt. Leave a
+                    // saddle between the two peaks, with scree below the cleft.
+                    for (int j=-8;j<=8;j++)
+                    {
+                        float x = j*23, y = 46-2*j*j+34*Mathf.Sin(j*.72f+variation*2)+rng.Next(-14,16);
+                        var basalt = stone.Lerp(shade,.16f+.65f*rng.NextSingle());
+                        art.Columns.Part(P(x-12,y-181,-24),new Vector3(90,351,76)*scale,
+                            shade,-.06f*direction,yaw:j);
+                        for (int k=0;k<3;k++)
+                        {
+                            float h = y-k*rng.Next(22,64);
+                            float u = x+6*k;
+                            art.Columns.Part(P(u,h-156,k*20),new Vector3(39,312,46)*scale,
+                                basalt.Lerp(edge,k==0 ? .22f : .05f),-.045f*direction,yaw:j);
+                        }
+                    }
+                    break;
+                case Biome.Outpost:
+                    // Bunkers beneath a microwave dish. The dish faces away from the mast.
+                    for (int j=-1;j<=1;j++)
+                    {
+                        float x = j*103, y = j==0 ? -9 : -50;
+                        Block(x,y-135,97,270,shade,depth:46,finish:FinishMap.Bulkhead);
+                        Block(x,y,104,16,paint,depth:51);
+                        Block(x,y-11,100,5,edge,depth:53);
+                        Block(x,y-34,87,28,stone,z:24,finish:FinishMap.Radiator);
+                        Block(x,y+10,79,17,shade,z:3,depth:32);
+                        Block(x,y+19,85,4,stone,z:3,depth:36);
+                        for (int s=-2;s<=2;s++) lights.Lamp(P(x+s*16,y+11,20),11*scale,4*scale,glow);
+                        for (int s=-1;s<=1;s+=2)
+                            Block(x+s*42,y-71,9,114,shade,z:27);
+                    }
+                    Block(-76,18,6,140,stone);
+                    for (int j=0;j<4;j++) Block(-76,41+j*12,34-j*7,3,edge);
+                    Lamp(-76,91,4,5);
+                    Line(new(-32,5),new(6,38),10,stone,22);
+                    Line(new(28,5),new(6,38),10,stone,22);
+                    for (int j=-6;j<=6;j++)
+                        Block(7+j*7,38+j*j*.46f-j*3.6f,10,7,edge,j*.11f-.45f,24);
+                    Line(new(-21,61),new(23,80),3,shade,23);
+                    Line(new(38,32),new(23,80),3,shade,23);
+                    Block(23,80,12,8,paint,-.37f,24);
+                    lights.Lamp(P(23,80,28),5*scale,5*scale,glow);
+                    break;
+                case Biome.Hangar:
+                    // An interceptor on its launch cradle, viewed across the bay.
+                    Block(0,-96,283,23,shade,depth:52);
+                    Block(0,-81,255,7,paint,depth:55);
+                    for (int s=-1;s<=1;s+=2)
+                    {
+                        Line(new(s*87,-90),new(s*48,-34),12,edge);
+                        Block(s*86,-216,27,234,shade);
+                        Block(s*102,-109,8,51,stone);
+                        Lamp(s*102,-79,6,4);
+                    }
+                    Block(-7,-20,180,39,stone,depth:24,finish:FinishMap.Bulkhead);
+                    Block(65,-23,108,22,paint,-.14f,0,28);
+                    Block(96,-27,70,6,edge,-.21f,13,6);
+                    Block(18,1,71,26,shade,-.22f,0,17);
+                    for (int j=0;j<4;j++)
+                    {
+                        Block(4+j*12,10-j*2.7f,10,11-j*1.5f,edge,-.22f,10);
+                        Lamp(4+j*12,10-j*2.7f,8,2,-.22f);
+                    }
+                    Block(-63,8,19,75,paint,.57f,0,17);
+                    Block(-76,33,24,6,edge,0,10);
+                    Block(-28,-3,90,11,edge,-.6f,17);
+                    Block(-45,-7,66,16,paint,0,21);
+                    Block(-46,-9,43,7,shade,0,27,4,FinishMap.Radiator);
+                    Block(25,-20,11,11,edge,.785f,16);
+                    for (int j=0;j<livery.Stripes;j++) Block(-28-j*9,0,5,15,edge,.57f,25);
+                    for (int s=-1;s<=1;s+=2)
+                    {
+                        float x = 4+s*51;
+                        Line(new(x,-33),new(x-s*12,-75),5,stone);
+                        Line(new(x-s*12,-75),new(x+s*11,-49),3,shade);
+                        Block(x-s*12,-73,26,10,shade);
+                        Lamp(x-s*12,-71,17,2);
+                        for (int k=0;k<4;k++) Lamp(s*(28+k*24),-92,11,2);
+                    }
+                    for (int j=0;j<3;j++)
+                    {
+                        Block(-91,-35+j*15,37,12,shade);
+                        Block(-109,-35+j*15,8,14,edge);
+                        Lamp(-114,-35+j*15,4,8);
+                    }
+                    break;
+                case Biome.GunDeck:
+                    // A pair of elevated broadside cannons sharing a traverse ring.
+                    Block(-32,-177,112,279,shade,depth:45,finish:FinishMap.Radiator);
+                    Block(-32,-58,153,25,paint,depth:52);
+                    Block(-32,-70,161,6,edge,z:28);
+                    for (int j=-3;j<=3;j++)
+                        lights.Lamp(P(-32+j*19,-57,28),10*scale,3*scale,glow);
+                    for (int j=0;j<2;j++)
+                    {
+                        var rear = new Vector2(-41,-21+j*29);
+                        var axis = Vector2.FromAngle(.31f+variation*.12f);
+                        Line(rear,rear+axis*185,14,stone);
+                        Line(rear+axis*49,rear+axis*97,21,paint);
+                        Line(rear+axis*149,rear+axis*179,19,edge);
+                        Line(rear+axis*99,rear+axis*138,5,edge,10);
+                        Line(rear+axis*179,rear+axis*189,24,shade);
+                        Trace(rear+axis*51,rear+axis*91,2,glow,18);
+                        for (int k=0;k<4;k++)
+                        {
+                            var band = rear+axis*(154+k*6);
+                            Block(band.X,band.Y,3,13,shade,axis.Angle(),16);
+                        }
+                    }
+                    Arc(-32,-7,39,20,Mathf.Tau,15);
+                    Block(-32,-7,42,42,paint,.785f,22);
+                    Block(-32,-7,27,27,shade,.785f,26);
+                    Trace(new(-41,-7),new(-23,-7),4,glow,31);
+                    Block(-80,5,31,48,stone,.14f,3,27,FinishMap.Radiator);
+                    for (int k=0;k<5;k++) Block(-80-k,24-k*8,27,4,edge,.14f,20);
+                    break;
+                case Biome.Reactor:
+                    // The coil continues through the ceiling and the lower deck.
+                    Block(0,0,116,690,shade,depth:37,finish:FinishMap.Radiator);
+                    var coolant = new Color("56e7cf");
+                    for (int j=-3;j<=3;j++)
+                    {
+                        Block(j*13,0,8,650,stone,z:21);
+                        lights.Lamp(P(j*13,0,27),4*scale,485*scale,coolant.Darkened(.24f));
+                    }
+                    for (int j=-3;j<=3;j++)
+                    {
+                        int y = j*72;
+                        Block(0,y,171,24,shade,z:30,depth:18,finish:FinishMap.Copper);
+                        Block(0,y+9,158,8,paint,z:42);
+                        for (int s=-1;s<=1;s+=2)
+                        {
+                            Block(s*63,y,15,38,stone,z:45);
+                            lights.Lamp(P(s*49,y,48),8,3,glow);
+                        }
+                    }
+                    // A lit inspection port sits in front of the winding.
+                    art.Crowns.Part(P(0,8,48),new Vector3(61,61,26)*scale,coolant,
+                        finish:FinishMap.Nacre,lit:true);
+                    for (int j=0;j<24;j++)
+                    {
+                        float a = j*Mathf.Tau/24;
+                        float x = 36*Mathf.Sin(a), y = 36*Mathf.Cos(a);
+                        Block(x,8+y,11,15,j%3==0 ? edge : shade,-a,56,15);
+                        if (j%3!=0) lights.Lamp(P(x,y+8,65),8*scale,2*scale,coolant,-a*direction);
+                    }
+                    for (int s=-1;s<=1;s+=2)
+                    {
+                        Block(s*104,0,15,601,stone,finish:FinishMap.Copper);
+                        for (int k=-2;k<=2;k++)
+                        {
+                            Block(s*104,k*72,27,18,shade,z:5);
+                            Block(s*87,k*72,29,12,edge,z:3);
+                        }
+                    }
+                    break;
                 case Biome.Industrial: // Bucket conveyor and winding tower.
                     for (int s=-1;s<=1;s+=2)
                     {
@@ -101,6 +504,13 @@ public sealed partial class PlaceholderModels
                         Block(-12-24*k,54-11.4f*k,15,9,stone,.44f,10);
                         Lamp(-12-24*k,54-11.4f*k,7,1,.44f);
                     }
+                    // A wrapped steam return leads back into the boiler.
+                    art.Vessels.Part(P(81,-91,-16),new Vector3(43,250,43)*scale,stone,finish:FinishMap.Copper);
+                    for (int k=0;k<5;k++) Block(81,14-k*24,48,6,edge,z:4);
+                    Line(new(43,31),new(81,31),7,edge);
+                    Block(81,48,16,39,shade,depth:18);
+                    Block(81,66,22,6,stone,depth:21);
+                    VentPlume(middle,P(81,67,8),scale*.53f,true);
                     break;
                 case Biome.Station: // Solar arrays flanking a docking spindle.
                     Block(0,-102,18,406,shade);
@@ -113,8 +523,9 @@ public sealed partial class PlaceholderModels
                             float x = s*(37+24*k), y = 12+Mathf.Abs(x)*.235f;
                             Block(x,y,22,61,shade,s*.23f);
                             for (int j=-2;j<=2;j++)
-                                Block(x-s*j*2.5f,y+j*11,18,8,stone,s*.23f,4,1,FinishMap.Solar);
+                                Block(x-s*j*2.5f,y+j*11,18,8,stone.Lerp(new("6380cb"),.47f),s*.23f,4,1,FinishMap.Solar);
                             Lamp(x-s*7,y+29,17,1,s*.23f);
+                            Lamp(x+s*7,y-29,17,1,s*.23f);
                         }
                     }
                     Arc(0,13,26,16,Mathf.Tau,9);
@@ -126,6 +537,11 @@ public sealed partial class PlaceholderModels
                         Lamp(s*14,105+s*variation*6.5f,2,4);
                         Block(s*17,-21,5,39,stone,0,6);
                     }
+                    for (int k=0;k<8;k++)
+                    {
+                        var pin = new Vector2(0,13)+Vector2.FromAngle(k*Mathf.Pi/4)*25;
+                        Line(new(0,13),pin,3,edge,3);
+                    }
                     Block(0,13,21,21,stone,.785f,8);
                     Lamp(0,13,7,7,.785f);
                     break;
@@ -135,6 +551,8 @@ public sealed partial class PlaceholderModels
                     for (int s=-1;s<=1;s+=2)
                     {
                         float x = s*98, y = 28+s*15;
+                        var roof = jungle ? new Color("4f8557") : new Color("b07051");
+                        var eave = stone.Lerp(roof,.44f+.26f*s*variation);
                         if (jungle)
                         {
                             Block(x,y-191,14,380,shade);
@@ -168,7 +586,9 @@ public sealed partial class PlaceholderModels
                         }
                         for (int t=-1;t<=1;t+=2)
                         {
-                            Line(new(x,y+49),new(x+t*36,y+25),9,jungle ? shade : edge,6);
+                            Line(new(x,y+49),new(x+t*36,y+25),9,eave,6);
+                            Line(new(x,y+53),new(x+t*38,y+28),2,eave.Lightened(.19f),11);
+                            lights.Lamp(P(x+t*28,y+3,14),4*scale,7*scale,new("ffbd70"));
                             Line(new(x,y-35),new(x+t*31,y-3),5,shade);
                             if (jungle)
                             {
@@ -179,7 +599,6 @@ public sealed partial class PlaceholderModels
                             }
                             else
                             {
-                                Line(new(x,y+53),new(x+t*39,y+27),2,stone,10);
                                 Block(x+t*28,y+20,4,16,shade);
                             }
                         }
@@ -197,7 +616,17 @@ public sealed partial class PlaceholderModels
                         {
                             float h = 11+16*(1+Mathf.Sin(j*2+variation));
                             Block(a.X,a.Y-h*.5f,2,h,shade);
-                            art.Leaves.Part(P(a.X+3,a.Y-h,6),new Vector3(6,16,4)*scale,stone,direction*3.65f);
+                            for (int k=0;k<h/9;k++)
+                            {
+                                int s = k%2==0 ? -1 : 1;
+                                art.Leaves.Part(P(a.X+s*3,a.Y-h+k*9,6),new Vector3(7,16,4)*scale,
+                                    k==0 && j%3==0 ? new("e07755") : stone,direction*s*3.83f);
+                            }
+                        }
+                        else if (j%2==0)
+                        {
+                            Block(a.X,a.Y+5,8,8,shade,.785f,7,3,FinishMap.Canvas);
+                            Lamp(a.X,a.Y+5,3,3,.785f);
                         }
                         if (j%4==2) Lamp(a.X,a.Y+12,2,2);
                     }
@@ -278,6 +707,8 @@ public sealed partial class PlaceholderModels
                     Block(0,5,104,5,stone);
                     for (int j=-2;j<=2;j++) Block(j*15,12,2,11,stone);
                     Block(0,16,72,2,stone);
+                    for (int j=0;j<3;j++) Block(18+j*4,66+j*4,16,3,edge,-.73f,14);
+                    lights.Lamp(P(41,91,14),12*scale,3*scale,new("74dfff"),-.73f*direction);
                     break;
                 case Biome.Caves: // Crystals growing down from the cavern ceiling.
                     for (int j=-5;j<=5;j++)
@@ -285,7 +716,7 @@ public sealed partial class PlaceholderModels
                         // Lift both the rock and its crystals near open sky.
                         // The stone above every socket continues past the camera.
                         float x = j*28+rng.Next(-8,9), wave = Mathf.Sin(variation+j*2.4f);
-                        float shift = 265*(1-CaveDepth(route,i,P(x,0,0).X,MiddleSpeed))/scale;
+                        float shift = 265*(1-CaveDepth(route,i,P(x,0,0).X,MiddleScale))/scale;
                         float y = rng.Next(10,96)+shift;
                         var socket = P(x,162+19*wave+shift,0);
                         art.Rocks.Part(socket+Vector3.Up*83,new Vector3(83*scale,228,62*scale),
@@ -300,6 +731,11 @@ public sealed partial class PlaceholderModels
                             edge,angle+.21f*wave,yaw:j);
                         art.Shards.Part(fork+Vector3.Left*(10*wave),new(11*scale,axis.Length()*.41f,12*scale),
                             stone,angle-.45f*wave);
+                        // A mineral inclusion behind the tip lights the
+                        // narrow face of the longest pendant crystals.
+                        if (j%2==0)
+                            art.Shards.Part(tip.Lerp(socket,.23f)+Vector3.Back*9,
+                                new(7*scale,axis.Length()*.31f,6*scale),edge,angle,lit:true);
                         Lamp(x+j*6+9*wave,y+1,3,10);
                     }
                     break;
@@ -319,8 +755,10 @@ public sealed partial class PlaceholderModels
                             float side = (k+j)%2==0 ? 1 : -1;
                             var a = basePoint.Lerp(tip,.34f+(k+rng.NextSingle())*.63f/forks);
                             var b = a+new Vector2(side*rng.Next(10,30),rng.Next(12,32));
-                            Line(a,b,6,stone,6);
-                            Block(b.X,b.Y,7,8,edge,-side*.37f,9,finish:FinishMap.Polyp);
+                            var coral = stone.Lerp(new("d3717f"),.44f+.31f*spread);
+                            Line(a,b,6,coral,6);
+                            art.Crowns.Part(P(b.X,b.Y,9),new Vector3(12,15,10)*scale,coral,
+                                -side*.37f*direction,finish:FinishMap.Polyp);
                             Lamp(b.X,b.Y+3,3,3,-side*.37f);
                             var fork = a.Lerp(b,.5f);
                             var bud = fork+new Vector2(-side*5,10+4*variation);
@@ -367,6 +805,18 @@ public sealed partial class PlaceholderModels
                                 Block(s*62+k*7,y-12,3,18,k==0 ? edge : stone,0,5,3);
                         }
                         for (int j=0;j<3;j++) Block(s*62,25+j*7,44-j*8,6,edge);
+                        // Creepers wind down one of the gateposts.
+                        if (s==1)
+                        {
+                            for (int j=0;j<3;j++)
+                            {
+                                float x = 47+j*14, length = rng.Next(2,9);
+                                Block(x,38-length*4,2,length*8,shade,z:11);
+                                for (int k=0;k<length;k++)
+                                    art.Leaves.Part(P(x+(k%2==0 ? 3 : -3),36-k*8,13),new Vector3(9,16,6)*scale,
+                                        new("759150"),direction*(k%2==0 ? 3.8f : 2.48f));
+                            }
+                        }
                     }
                     break;
                 case Biome.City: // Sky restaurant and antenna array.
@@ -374,11 +824,17 @@ public sealed partial class PlaceholderModels
                     for (int j=-2;j<=2;j++) Block(j*7,-37,3,160,stone,0,5);
                     for (int j=0;j<6;j++) Block(0,18+j*6,43+j*19,7,stone);
                     Block(0,58,153,18,shade,finish:FinishMap.Bulkhead);
-                    for (int j=-9;j<=9;j++) Lamp(j*7,58,5,9);
+                    for (int j=-9;j<=9;j++)
+                    {
+                        var neon = j%4==0 ? new Color("f789c1") : glow.Darkened(.19f);
+                        lights.Lamp(P(j*7,58,13),5*scale,9*scale,neon);
+                    }
                     Block(0,69,166,5,stone);
                     Block(0,75,69,8,shade);
                     Block(0,80,58,2,edge);
                     Lamp(0,70,149,2);
+                    Trace(new(-76,47),new(76,47),2,new("ed72af"),13);
+                    for (int j=0;j<5;j++) Lamp(0,6-j*21,2,14);
                     for (int s=-1;s<=1;s+=2)
                     {
                         Block(s*66,41,27,3,shade);
@@ -395,9 +851,9 @@ public sealed partial class PlaceholderModels
                     }
                     break;
             }
-            var landmark = art.Attach(_middle,Casting,"RegionalLandmark");
+            var landmark = art.Attach(middle,Casting,"RegionalLandmark");
             landmark.SetMeta("biome",(int)zone);
-            AttachLights(lights,_middle);
+            AttachLights(lights,middle);
         }
         return centers;
     }

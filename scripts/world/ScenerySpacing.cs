@@ -14,6 +14,10 @@ public sealed partial class PlaceholderModels
         Form.Tank => (42,42,false), Form.Stack => (18,18,false), Form.Vent => (76,76,false),
         Form.Antenna => (29,29,false), Form.Dish => (39,39,false), Form.Stanchion => (20,20,false),
         Form.Scrap => (74,64,false), Form.Pipes => (51,51,false), Form.Drum => (34,34,false),
+        Form.Kiln or Form.TeslaCoil or Form.CoolantPump or Form.SunShrine or Form.Radome => (39,39,false),
+        Form.Collector or Form.Loader or Form.Windsock or Form.Marquee or Form.CoreDrill or Form.Magazine => (56,56,false),
+        Form.Heliconia or Form.Sunflower or Form.Yucca or Form.SeaFan or Form.ShelfFungus or Form.BasaltColumns
+            or Form.Fumarole or Form.SunAloe or Form.LanternCaps or Form.Serac or Form.Pitcher => (68,68,true),
         // Include the longest side shoots, root lean and growth in the
         // clearance against structures. Wild neighbors only test the roots.
         Form.Fern => (155,155,true),

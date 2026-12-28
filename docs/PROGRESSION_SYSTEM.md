@@ -1,6 +1,6 @@
 # Rust Grind Galaxy Progression System
 
-> **Design history.** The [3D campaign](CAMPAIGN_LOOP.md#sectors-and-progression) implements contracts, guardian gates, engine travel, reactor, armor, core, medals and prestige. Use [balance simulations](SIMULATION.md) for the current Power model and its limitations.
+> **Design history.** The [3D campaign](CAMPAIGN_LOOP.md#sectors-and-progression) implements contracts, guardian gates, engine travel, reactor, armor, core, medals and prestige. The live game spends [stored minerals](CAMPAIGN_LOOP.md#materials-and-spending) directly. The converter below is historical. Use [balance simulations](SIMULATION.md) for the current Power model and its limitations.
 
 ## Status
 
@@ -154,7 +154,7 @@ No upgrading mid-mission. The ship is the calm, planning half of the loop.
 
 ## Relationship To The Module System
 
-The [trick submodule design](TRICK_SUBMODULES.md#plasma-upgrades-and-stat-limits) uses matching mineral plasma to improve an individual submodule's active and passive effects. The investment stays with the item when transferred between tricks. This replaces the earlier per-property refinement proposal for Flip, Grab and Grind.
+The [trick submodule design](TRICK_SUBMODULES.md#mineral-upgrades-and-stat-limits) uses matching minerals to improve an individual submodule's active and passive effects. The investment stays with the item when transferred between tricks. This replaces the earlier per-property refinement proposal for Flip, Grab and Grind.
 
 The three player systems are the build-agnostic layer:
 

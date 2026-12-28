@@ -21,32 +21,10 @@ public sealed partial class PlaceholderModels
         root.Mount();
         Color accent = paint.Accent;
         var enamel = accent.Lerp(Iron,.27f);
-        // Tie the guardian's crest to its chassis. Keep the lower edge above the optic.
-        int fins = 3+sector;
+        // The crown, furnace shields and floating fragments have their own
+        // bearings, separate from both the muzzle carriages and the eye.
+        FitMantle(root,sector,paint);
         using var crest = new ArmorDetails(paired:true);
-        var previous = new Vector2(17,0);
-        for (int i=0;i<=fins;i++)
-        {
-            float a = Mathf.Pi*(i+1)/(fins+1);
-            var axis = Vector2.FromAngle(a);
-            var bearing = axis*17;
-            crest.Bar(Carbon,3.5f,previous,bearing,3,4);
-            previous = bearing;
-            if (i==fins) break;
-            var center = new Vector3(20*axis.X,19*axis.Y,0);
-            var shape = sector switch
-            {
-                1 or 3 or 5 => MobShape.Shard, 2 => MobShape.Dome, 4 => MobShape.Horn,
-                _ => MobShape.Block
-            };
-            bool high = i%2==0;
-            float length = sector switch { 1 => high ? 20 : 12, 2 => 13, 3 => high ? 16 : 11,
-                4 => high ? 8 : 17, 5 => high ? 18 : 11, _ => 12 };
-            float width = sector switch { 1 => 6.8f, 2 => 10, 3 => 5.5f, 5 => 5.8f, _ => 4 };
-            Plating(root,center,new(width,length,sector==2 ? 10 : 6),high ? accent : paint.Trim,
-                a-Mathf.Pi/2,sector==2 ? FinishMap.Spore : sector==1 ? FinishMap.Crystal : FinishMap.Armor,shape);
-            crest.Hinge(bearing,sector==2 ? 5 : 3.8f,2.3f);
-        }
         crest.Plate(Carbon,11,6,new(-4,6),new(0,10),new(4,6),new(0,3));
         crest.Plate(enamel,11.4f,1,new(-3,6),new(0,9),new(3,6),new(0,4));
         // The brow follows the fixed eye socket. Keep all moving weapons on
@@ -78,9 +56,17 @@ public sealed partial class PlaceholderModels
         {
             using var m = new ArmorDetails(paired:true);
             Vector2 P(float x,float y) => new(s*x,y);
+            FitActuator(root,s,sector,paint);
             switch (sector)
             {
                 case 0: // Hydraulic rams inside the striped press heads.
+                    m.Bar(Carbon,11,P(15,7),P(35,7),14,12);
+                    m.Bar(paint.Primary,12,P(18,9),P(36,9),8,7);
+                    m.Bar(Alloy,12,P(35,6),P(35,-14),4,8);
+                    m.Bar(Iron,14,P(28,-16),P(39,-16),10,15);
+                    m.Bar(Brass,14.5f,P(30,-16),P(39,-16),5,1);
+                    for (int j=0;j<4;j++)
+                        m.Bar(Seal,12,P(19+j*6,-19),P(19+j*6,-24),4,13);
                     m.Bar(Carbon,12,P(25,4),P(25,-13),7,5);
                     m.Bar(Alloy,13,P(25,3),P(25,-13),3,2);
                     m.Bar(enamel,14,P(21,-9),P(29,-9),3,3);
@@ -90,6 +76,10 @@ public sealed partial class PlaceholderModels
                     m.Bar(Carbon,15,P(17,-20),P(33,-20),1.4f,4);
                     break;
                 case 1: // Hinged shears, with an exposed cutting edge.
+                    m.Plate(paint.Primary,5,6,P(18,4),P(42,22),P(34,2),P(24,-5));
+                    m.Plate(accent,7,4,P(26,5),P(42,22),P(33,5));
+                    m.Plate(paint.Trim,10,10,P(23,-4),P(31,1),P(29,-14),P(16,-31));
+                    m.Plate(paint.Primary,10.5f,2,P(26,-5),P(31,1),P(29,-13),P(19,-26));
                     m.Bar(Iron,6,P(17,4),P(27,9),6,6);
                     m.Bar(enamel,7,P(27,9),P(25,-7),6,7);
                     m.Bar(Alloy,8,P(25,-7),P(17,-17),3,8);
@@ -99,6 +89,14 @@ public sealed partial class PlaceholderModels
                     m.Hinge(P(25,-6),9,2.4f,9);
                     break;
                 case 2: // Stacked spore reservoirs and supply lines.
+                    for (int j=0;j<2;j++)
+                    {
+                        var elbow = P(19+j*12,-20+j*5);
+                        var tip = P(24+j*3,-34+j*8);
+                        m.Bar(Iron,3,P(22,-6),elbow,4,4);
+                        m.Bar(paint.Primary,3,elbow,tip,2.6f,4);
+                        m.Disc(paint.Trim,3.4f,tip,1.9f,4);
+                    }
                     for (int j=0;j<3;j++)
                     {
                         var p = P(22+j%2*5,10-j*9);
@@ -120,13 +118,12 @@ public sealed partial class PlaceholderModels
                     }
                     break;
                 case 4:
-                    m.Bar(Carbon,3,P(16,1),P(28,0),5,3);
-                    for (int j=-3;j<=3;j++)
+                    for (int j=-2;j<=2;j++)
                     {
                         var a = Vector2.FromAngle(j*.32f);
                         var p = P(a.X*28,a.Y*28);
                         var t = P(-a.Y*4.9f,a.X*4.9f);
-                        m.Bar(Iron,3.5f,p-t,p+t,5,4);
+                        m.Bar(j%2==0 ? paint.Primary : Iron,3.5f,p-t*.71f,p+t*.71f,5,4);
                         var axis = P(a.X,a.Y);
                         if (j%2==0)
                         {
@@ -137,6 +134,13 @@ public sealed partial class PlaceholderModels
                     }
                     break;
                 case 5:
+                    m.Plate(paint.Primary,4,5,P(18,8),P(39,24),P(33,2),P(21,-5));
+                    for (int j=0;j<3;j++)
+                    {
+                        float x = 23+j*6;
+                        m.Plate(j==1 ? paint.Trim : Brass,5,5,P(x-4,4+j*4),P(x+3,11+j*4),P(x+7,-15+j*5),P(x,-10+j*5));
+                        m.Bar(Carbon,5.4f,P(x,2+j*4),P(x+5,-11+j*5),1.4f);
+                    }
                     m.Bar(Carbon,6,P(14,2),P(31,8),8,6);
                     for (int j=0;j<3;j++)
                     {

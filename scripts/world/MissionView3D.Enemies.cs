@@ -65,7 +65,7 @@ public partial class MissionView3D
         turn.Advance(direction,dt,duration,instant);
     }
 
-    private void PoseEnemy(EnemyBase enemy, Node3D model, FacingTurn facing, Vector2 push, float fall)
+    private void PoseEnemy(EnemyBase enemy, Node3D model, Decal contact, FacingTurn facing, Vector2 push, float fall)
     {
         float down = Mathf.Abs(fall);
         bool walker = enemy is RaiderEnemy;
@@ -86,10 +86,12 @@ public partial class MissionView3D
                 angle -= .13f*Mathf.Clamp(bot.Velocity.X/65,-1,1);
         }
 
-        // A raider is rooted at its boots. Keep its center over the hitbox
-        // as it rolls onto a shoulder. Low, wide shells tip over a flank.
-        float slope = down>0 && enemy.IsOnFloor() ? -Mathf.Asin(Mathf.Clamp(enemy.GetFloorNormal().X,-1,1)) : 0;
-        var turn = new Basis(Vector3.Back,angle+slope*down-(walker ? 1.49f : .48f)*fall);
+        // Tilt the whole stance before yaw, including during a reversal.
+        // Raiders pivot at their boots; shells and wheels pivot at the hub.
+        var (foot,floorNormal,height) = enemy.GroundContact();
+        var normal = Point(floorNormal);
+        var slope = new Basis(new Vector3(normal.Y,-normal.X,0),normal,Vector3.Back);
+        var turn = slope*new Basis(Vector3.Back,angle-(walker ? 1.49f : .48f)*fall);
         var roll = new Basis(Vector3.Right,walker ? .1f*down : 1.19f*down);
         // Scouts and gunners aim out of the broad face between the two pods.
         // Keep both charge lamps in view as they swivel across the route.
@@ -104,19 +106,16 @@ public partial class MissionView3D
         var offset = new Vector3(push.X*3.5f,-push.Y*3.1f,0)*(1-down);
         if (walker)
         {
-            offset.X -= 13*basis.Y.X*down;
-            if (enemy.IsOnFloor()) offset.Y = 0;
+            if (enemy.IsOnFloor()) offset = slope.X*offset.X;
+            offset -= slope.X*(13*basis.Y.Dot(slope.X)*down);
         }
         if (down>0)
         {
-            var normal = new Basis(Vector3.Back,slope).Y;
-            // Rectangular collision shapes touch slopes at the uphill corner.
-            float ground = walker ? -10*Mathf.Abs(normal.X)
-                : -(11*normal.Y+12*Mathf.Abs(normal.X))*((BiomeMob)enemy).Species.Size;
             float bottom = LowestPoint(model,new Transform3D(basis,offset),normal);
-            if (float.IsFinite(bottom)) offset += normal*((ground-bottom)*Mathf.SmoothStep(0,.22f,down));
+            if (float.IsFinite(bottom)) offset += normal*((-height-bottom)*Mathf.SmoothStep(0,.22f,down));
         }
-        model.Transform = new(basis,model.Position+offset);
+        model.Transform = new(basis,Point(foot,model.Position.Z)+normal*height+offset);
+        contact.Position = Point(foot)+PlaceholderModels.ContactOffset;
     }
 
     // Only sample a falling enemy. Use the current boots, arm and shell

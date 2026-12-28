@@ -31,8 +31,96 @@ def console_gallery():
     sheet.save(output / "RiderConsole.jpg", quality=94, subsampling=0)
     strip = Image.new("RGB", (1264, 192), "#0a1121")
     for i, name in enumerate(["ui-hull", "ui-damaged", "ui-correction"]):
-        strip.paste(shot(name).crop((168, 888, 584, 1080)), (424*i, 0))
+        strip.paste(shot(name).crop((250, 888, 666, 1080)), (424*i, 0))
     strip.save(output / "HullIntegrity.png", optimize=True)
+
+
+ITEM_ICONS = ("library-heelflip", "library-corkscrew", "ui-nose", "library-cannonball",
+              "library-darkslide", "gear-ride-part", "gear-inventory")
+LEVEL_ICONS = ("campaign-inventory", "inventory-prestige", "synergy-bag", "synergy-chromatic")
+
+
+def item_icon_gallery():
+    """Inventory, inspector, quality key and one chip before and after reaching Chromatic."""
+    sheet = Image.new("RGB", (1192, 1104), "#0a1121")
+    sheet.paste(shot("inventory-prestige").crop((30, 114, 590, 942)))
+    for i, name in enumerate(ITEM_ICONS):
+        sheet.paste(shot(name).crop((1246, 136, 1866, 250)), (572, 119*i))
+    sheet.paste(shot("campaign-inventory").crop((30, 678, 590, 942)), (0, 840))
+    for i, name in enumerate(("synergy-bag", "synergy-chromatic")):
+        frame = shot(name)
+        socket = frame.crop((1258, 354, 1450, 538))
+        details = frame.crop((1246, 636, 1820, 724))
+        sheet.paste(socket.resize((134, 128), Image.Resampling.LANCZOS), (572, 840+136*i))
+        sheet.paste(details.resize((480, 74), Image.Resampling.LANCZOS), (712, 867+136*i))
+    sheet.save(output / "ItemIcons.png", optimize=True)
+
+
+def icon_catalog():
+    """Practice inspector and Foundry previews from Sector and Ship --540p --icon-guide."""
+    project = Path(__file__).resolve().parents[1]
+    fonts = project / "assets/ui/fonts"
+    body = fonts / "barlowsemicondensed/BarlowSemiCondensed-Medium.ttf"
+    title = ImageFont.truetype(fonts / "chakrapetch/ChakraPetch-Bold.ttf", 22)
+    key = ImageFont.truetype(body, 18)
+    sheet = Image.new("RGB", (1848, 1128), "#091022")
+    pen = ImageDraw.Draw(sheet)
+
+    def panel(i, name, legend=""):
+        x, y = 16 + 916*(i % 2), 12 + 556*(i // 2)
+        pen.rectangle((x, y+4, x+4, y+26), fill="#ff5827")
+        pen.text((x+16, y+15), name.upper(), fill="#ffcc44", font=title, anchor="lm")
+        pen.text((x+880, y+15), legend, fill="#b4c6dc", font=key, anchor="rm")
+        with Image.open(source / f"smoke-icons-{name}.png") as image:
+            return x, y, image.convert("RGB")
+
+    for i, (family, legend) in enumerate([
+        ("Flips", "X roll    /    Y spin    /    Z pitch              I = 180°     II = 360°     IV = 720°"),
+        ("Grabs", "Nose to the right    /    Far edge above    /    Near edge below"),
+        ("Grinds", "Rail contact    /    Board position    /    Entry turn"),
+    ]):
+        x, y, screen = panel(i, family, legend)
+        seen = set()
+        for col in range(0, 900, 300):
+            for row in range(0, 480, 60):
+                tile = screen.crop((col, row, col+296, row+59))
+                seen.add(tile.crop((0, 3, 54, 57)).tobytes())
+                # Keep the name and motion line, omitting the repeated Practice tag.
+                name, motion = tile.crop((55, 0, 227, 22)), tile.crop((55, 41, 296, 59))
+                tile.paste(tile.crop((55, 22, 296, 23)).resize((241, 59)), (55, 0))
+                tile.paste(name, (55, 7))
+                tile.paste(motion, (55, 32))
+                sheet.paste(tile, (x+col, y+42+row))
+        assert len(seen) == 24, f"Repeated {family} icon"
+
+    x, y, screen = panel(3, "Chips")
+    modules = project / "scripts/modules"
+    catalog = (modules / "SubmoduleCatalog.Actives.cs").read_text(encoding="utf-8")
+    names = re.findall(r'Add\((\w+), (\w+), "\w+", "([^"]+)"', catalog)
+    wheel = (modules / "MineralWheel.cs").read_text(encoding="utf-8").split("});", 1)[0]
+    roles = ["Offense", "Defense", "Movement", "Utility"]
+    for i, role in enumerate(roles):
+        pen.text((x+225*i+(147 if i == 0 else 112), y+15), role.upper(),
+                 fill="#6cf9ee", anchor="mm", font=title.font_variant(size=15))
+        if i:
+            pen.line((x+225*i-1, y+40, x+225*i-1, y+520), fill="#263654")
+    seen = set()
+    for i, mineral in enumerate(re.findall(r"MineralType\.(\w+)", wheel)):
+        effects = [(role, name) for m, role, name in names if m == mineral]
+        assert [role for role, _ in effects] == [r for r in roles for _ in range(3)]
+        for j, (_, name) in enumerate(effects):
+            icon = screen.crop((j*58, i*58, (j+1)*58, (i+1)*58))
+            seen.add(icon.tobytes())
+            cx, top = x+37+j*75, y+40+82*i
+            sheet.paste(icon.resize((47, 47), Image.Resampling.LANCZOS), (cx-23, top))
+            face = key.font_variant(size=13)
+            while max(map(face.getlength, name.split())) > 72:
+                face = face.font_variant(size=face.size-1)
+            lines = name.split() if face.getlength(name) > 70 else [name]
+            for line, text in enumerate(lines):
+                pen.text((cx, top+53+line*14), text, font=face, fill="#f5f6ed", anchor="mm")
+    assert len(seen) == 72, "Missing or repeated chip icon"
+    sheet.save(output / "TrickAndChipIcons.png", optimize=True)
 
 
 def gear_gallery():
@@ -76,7 +164,7 @@ def menu_gallery():
         sheet.save(output / f"{name}.jpg", quality=94, subsampling=0)
 
 
-OVERDRIVE_FRAMES = ("menu-controls", "bridge-empty", "ui-sockets", "preview-install",
+OVERDRIVE_FRAMES = ("menu-display", "bridge-empty", "ui-sockets", "preview-install",
                     "ui-correction", "campaign-results")
 
 
@@ -98,6 +186,7 @@ def discovery_gallery():
     """DiscoverySmoke --campaign --1080p: two scans, a landing and the chart after reload."""
     panel_gallery(("first-probe", "first-coordinate", "probe-prices", "second-coordinate",
                    "second-discovery", "known-mission"), "MissionDiscovery.jpg")
+    panel_gallery(("charted-landing", "second-coordinate", "second-discovery", "known-mission"), "OrbitalMap.jpg")
 
 
 def power_gallery():
@@ -244,7 +333,7 @@ def riding_gallery():
     samples = [
         ("jump-no-contact", 810, 486, "Sun shadow only"),
         ("jump-contact", 810, 486, "Contact shadow enabled"),
-        ("passage-2", 810, 458, "Moving lift"),
+        ("passage-2", 658, 458, "Moving lift"),
         ("wet-air", 810, 492, "Above wet metal"),
         ("wet-no-board", 810, 540, "Board reflection off"),
         ("wet-board", 810, 540, "Board reflection on"),
@@ -617,24 +706,163 @@ def mob_gallery():
 
 
 def guardian_gallery():
+    """SectorSmoke: keep Ren and the entire opened mechanism in frame."""
     bosses = ["Scrap Keeper", "Glass Fang", "Spore Engine", "Sun Eater", "The Hollow", "Crown of Rust"]
-    sheet = Image.new("RGB", (1432, 1272), "#111b2b")
+    sheet = Image.new("RGB", (1360, 6*524), "#111b2b")
     for i, name in enumerate(bosses):
-        x, y = i % 2 * 716, i // 2 * 424
-        boss = shot("keeper" if i == 0 else f"guardian-{i}")
-        # Keep the Keeper's press warning and clear the objective panel in the other arenas.
-        bounds = (472, 252, 1176, 620) if i == 0 else (622, 106, 1278, 449)
-        sheet.paste(boss.crop(bounds).resize((704, 368), Image.Resampling.LANCZOS), (x+6, y))
-        label(sheet, x+358, y+394, name)
-    sheet.save(output / "GuardianGallery.jpg", quality=94)
+        y = i*524
+        for col, (frame, phase, left, top) in enumerate([
+            (f"guardian-intro-{i}", "I", 648, 176),
+            ("keeper" if i == 0 else f"guardian-{i}", "III" if i == 5 else "II", 596 if i == 0 else 644, 156),
+        ]):
+            x = col*688
+            label(sheet, x+336, y+26, f"{name}   /   {phase}")
+            crop = shot(frame).crop((left, top, left+840, top+590))
+            sheet.paste(crop.resize((672, 472), Image.Resampling.LANCZOS), (x, y+52))
+    sheet.save(output / "GuardianGallery.jpg", quality=94, subsampling=0)
+
+
+def visual_rows(sheet, rows, folder, x, y, span):
+    """Crop in 1080p coordinates or use the whole capture when no bounds are given."""
+    for height, samples in rows:
+        width = (span+12)//len(samples)-12
+        for i, (name, caption, bounds) in enumerate(samples):
+            left = x+i*(width+12)
+            if bounds:
+                frame = shot(name, folder).crop(bounds)
+            else:
+                with Image.open(folder / f"smoke-{name}.png") as image:
+                    frame = image.convert("RGB")
+            sheet.paste(frame.resize((width, height), Image.Resampling.LANCZOS), (left, y))
+            label(sheet, left+width//2, y+height+24, caption)
+        y += height+52
+    return y
+
+
+def visual_comparison(before):
+    """Compare matching actions, gear, materials and guardian phases across two builds."""
+    rows = [
+        (300, [("gear-inventory", "Rider gear", (611, 118, 1201, 708)),
+               ("pose-Flip-03", "Corkscrew", None),
+               ("grind-line-5", "Shield on rail entry", (572, 347, 902, 677))]),
+        (388, [("lift-wall", "Freight lift   /   Service bays", (545, 299, 1831, 839))]),
+        (336, [("grind-line-2", "Station   /   Suspension bridge", (335, 200, 1919, 776))]),
+        (300, [("keeper", "Scrap Keeper", (539, 170, 1139, 770)),
+               ("guardian-1", "Glass Fang", (652, 130, 1292, 770)),
+               ("guardian-2", "Spore Engine", (608, 130, 1248, 770))]),
+        (300, [("guardian-3", "Sun Eater", (644, 130, 1284, 770)),
+               ("guardian-4", "The Hollow", (644, 130, 1284, 770)),
+               ("guardian-5", "Crown of Rust", (632, 130, 1272, 770))]),
+    ]
+    pigments = [Path(before) / "Surfaces.png", Path(__file__).resolve().parents[1] / "assets/materials/Surfaces.png"]
+    material_height = 222+52 if pigments[0].exists() else 0
+    sheet = Image.new("RGB", (1872, 60+material_height+sum(h+52 for h, _ in rows)), "#0a1121")
+    for col, (folder, title, color) in enumerate([(Path(before), "BEFORE", "#ffc572"), (source, "AFTER", "#74eff4")]):
+        x = col*948
+        ImageDraw.Draw(sheet).text((x+462, 29), title, font=font, anchor="mm", fill=color)
+        y = visual_rows(sheet, rows[:2], folder, x, 60, 924)
+        if material_height:
+            # FinishMap indices in the 4-column pigment sheet, before scene lighting.
+            with Image.open(pigments[col]) as atlas:
+                for i, (layer, caption) in enumerate([(1, "Enamel"), (2, "Panel"), (28, "Bulkhead"), (31, "Frieze")]):
+                    u, v = layer%4*256, layer//4*256
+                    tile = atlas.crop((u, v, u+256, v+256))
+                    sheet.paste(tile.resize((222, 222), Image.Resampling.LANCZOS), (x+i*234, y))
+                    label(sheet, x+i*234+111, y+246, caption)
+        visual_rows(sheet, rows[2:], folder, x, y+material_height, 924)
+    sheet.save(output / "VisualComparison.jpg", quality=94, subsampling=0)
+
+
+def visual_details():
+    """Technique, Riding, Gear and Sector captures from the current build."""
+    minerals = ["Cinder", "Verdant", "Azure", "Solar", "Lumen", "Umbra"]
+    surfaces = ["Girder", "Vine", "IceShelf", "Timber", "Stone", "Geode", "Neon"]
+    contacts = [("contact-"+s, "Ice shelf" if s == "IceShelf" else s, None) for s in surfaces]
+    rows = [
+        (248, [(f"drive-{i}", mineral, None) for i, mineral in enumerate(minerals)]),
+        (378, contacts[:4]),
+        (378, contacts[4:]+[("perfect-sweep", "Perfect landing", (613, 345, 1009, 741))]),
+        (432, [("transfer-in", "Shuttle arrival", (205, 128, 1357, 776)),
+               ("transfer-out", "Cargo extraction", (318, 128, 1470, 776))]),
+        (406, [("guardian-intro-5", "Crown of Rust   /   I", (719, 249, 1354, 757)),
+               ("guardian-shed", "Armor release   /   II", (682, 244, 1317, 752)),
+               ("guardian-5", "Raised diadem   /   III", (583, 147, 1333, 747))]),
+        (432, [("guardian-intro-1", "Glass Fang   /   Approach", None),
+               ("strike-5", "Crown of Rust   /   Strike warning", None)]),
+    ]
+    sheet = Image.new("RGB", (1548, sum(h+52 for h, _ in rows)), "#0a1121")
+    visual_rows(sheet, rows, source, 0, 0, sheet.width)
+    sheet.save(output / "VisualDetails.jpg", quality=95, subsampling=0)
+
+
+def daylight_gallery():
+    """WeatherSmoke: clear Hills weather on four seeded planets."""
+    frames = [(f"daylight-{i}", title, None) for i, title in enumerate(("Dawn", "Day", "Sunset", "Night"))]
+    sheet = Image.new("RGB", (1676, 1040), "#0a1121")
+    visual_rows(sheet, [(468, frames[:2]), (468, frames[2:])], source, 0, 0, sheet.width)
+    sheet.save(output / "PlanetLight.jpg", quality=94, subsampling=0)
+
+
+def arcade_gallery(folder=source, before=output.parents[1] / "_staging/visual-before"):
+    """Windowed Arcade, Gear, Sector, Riding, Route, CombatArt, Weather and Downhill captures."""
+    folder, before = Path(folder), Path(before)
+
+    def gallery(name, rows):
+        sheet = Image.new("RGB", (1860, sum(h+52 for h, _ in rows)), "#0a1121")
+        visual_rows(sheet, rows, folder, 0, 0, sheet.width)
+        sheet.save(output / name, quality=94, subsampling=0)
+
+    camera_rows = [
+        (520, [("arcade", "Daily sprint   /   Mastery and colors", None),
+               ("arcade-results", "First perfect landing   /   Glacier + Mint", None)]),
+        (520, [("arcade-daily", "The daily course", None),
+               ("arcade-ghost-Trial", "Racing a personal best", None)]),
+        (344, [("arcade-model", "Kickflip   /   Ice Lance", None),
+               ("arcade-visor", "Legendary visor", None),
+               ("arcade-part", "Unique submodule", None)]),
+        (520, [("arcade-camera", "Photo mode   /   Salute in ice light", None),
+               ("photo", "PNG saved from the camera", None)]),
+        (405, [(f"arcade-pose-{pose}", f"{pose}   /   {light}", (426, 165, 1494, 877))
+               for pose, light in (("Reach", "Amber"), ("Guard", "Lilac"), ("Live", "Natural"))]),
+    ]
+    if all((folder / f"smoke-arcade-freeze-{i}.png").exists() for i in (10, 19)):
+        camera_rows.append((520, [(f"arcade-freeze-{i}", caption, (368, 207, 1552, 873))
+                                 for i, caption in [(10, "Crail   /   Amber"), (19, "Rocket air   /   Lilac")]]))
+    gallery("Arcade.jpg", camera_rows)
+    gallery("ArcadeRide.jpg", [
+        (520, [("arcade-chain", "Kickflip into a grab   /   Perfect landing", None),
+               ("arcade-recovery", "Early touchdown   /   Recovery tip", None)]),
+        (520, [("arcade-overlook", "Overlook rail", None),
+               ("arcade-cache", "Hidden cache   /   Three minerals", None)]),
+        (520, [("arcade-convoy", "Relief convoy", (96, 24, 1248, 672)),
+               ("arcade-flock", "The flock scatters", (440, 110, 1448, 677))]),
+        (520, [("arcade-legendary", "Legendary find", None),
+               ("arcade-unique", "Unique find   /   Reduced motion and flashes", None)]),
+        (520, [("arcade-reactions", "Mixed mineral impacts", None),
+               ("arcade-rail-end", "Rail end warning", None)]),
+        (520, [("arcade-finale-hit", "Crown of Rust   /   Final hit", None),
+               ("arcade-finale", "Secondary detonations", (502, 140, 1446, 671))]),
+        (520, [("arcade-deck", "Unloading after extraction", (1216, 484, 1920, 880)),
+               ("arcade-trophy", "Scrap Keeper trophy and maintenance bot", (474, 120, 1178, 516))]),
+    ])
+    comparisons = [("gear-inventory", "Rider gear"), ("gear-ride-preview", "Comparing a spare"),
+                   ("guardian-signal", "Guardian briefing"), ("gear-results", "Extraction rewards")]
+    if not all((before / f"smoke-{name}.png").exists() for name, _ in comparisons):
+        return
+    sheet = Image.new("RGB", (1872, 60+572*len(comparisons)), "#0a1121")
+    rows = [(520, [(name, caption, None)]) for name, caption in comparisons]
+    for x, directory, title, color in [(0, before, "BEFORE", "#ffc572"), (948, folder, "AFTER", "#74eff4")]:
+        ImageDraw.Draw(sheet).text((x+462, 29), title, font=font, anchor="mm", fill=color)
+        visual_rows(sheet, rows, directory, x, 60, 924)
+    sheet.save(output / "ArcadeComparison.jpg", quality=95, subsampling=0)
 
 
 def ride_preview():
     """The README's equipped rider, live ride and crew deck."""
     sheet = Image.new("RGB", (1472, 1340), "#111b2b")
     for name, bounds, size, origin in [
-        ("inventory", (604, 116, 1208, 942), (510, 694), (0, 0)),
-        ("packs", (630, 178, 1765, 657), (950, 401), (522, 0)),
+        ("gear-inventory", (604, 116, 1208, 942), (510, 694), (0, 0)),
+        ("guardian-intro-1", (420, 158, 1761, 724), (950, 401), (522, 0)),
         ("environment-00-1", (0, 245, 1920, 813), (950, 281), (522, 413)),
         ("deck", (0, 86, 1920, 913), (1472, 634), (0, 706)),
     ]:
@@ -649,6 +877,10 @@ if __name__ == "__main__":
         ability_gallery()
     if all((source / f"smoke-ui-{name}.png").exists() for name in ("sockets", "swap-parts", "correction")):
         console_gallery()
+    if all((source / f"smoke-{name}.png").exists() for name in (*ITEM_ICONS, *LEVEL_ICONS)):
+        item_icon_gallery()
+    if all((source / f"smoke-icons-{name}.png").exists() for name in ("Flips", "Grabs", "Grinds", "Chips")):
+        icon_catalog()
     if (source / "smoke-prologue-signal.png").exists():
         opening_gallery()
     if (source / "smoke-look-ride-overdrive.png").exists():
@@ -669,6 +901,13 @@ if __name__ == "__main__":
         salvage_gallery()
     if (source / "smoke-rail-contact.png").exists():
         riding_gallery()
+    if (source / "smoke-gear-BoardDrop.png").exists():
+        gear_gallery()
+    if all((source / f"smoke-{name}.png").exists() for name in (
+            "contact-Neon", "perfect-sweep", "transfer-in", "transfer-out", "guardian-shed", "strike-5")):
+        visual_details()
+    if (source / "smoke-daylight-3.png").exists():
+        daylight_gallery()
     if all((source / f"smoke-{name}-on.png").exists() for name in ("rail-glow", "flame-light")):
         lighting_gallery()
     if (source / "smoke-debris.png").exists():

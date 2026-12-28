@@ -22,12 +22,36 @@ internal sealed partial class RiderModel
     private static ArrayMesh _fingerPads;
     private readonly MeshInstance3D[] _rings = new MeshInstance3D[3];
     private readonly MeshInstance3D[] _glow = new MeshInstance3D[3];
-    private readonly List<MeshInstance3D> _debris = new();
+    private readonly List<(PlayerController.LooseBoard Board,MeshInstance3D Model)> _debris = new();
     private readonly List<MeshInstance3D> _painted = new();
     private SubViewport _portrait;
     private PlayerLoadout _shown;
-    private (Color Visor, Color Hull, Color Board)? _palette;
+    private (Fitting Visor, Fitting Hull, Fitting Board)? _outfit;
     internal Color BoardTint => _light.LightColor;
+    private int _paint, _trail;
+    internal Color TrailTint => _trail switch
+    {
+        1 => new("45ffc9"), 2 => new("ff6827"), 3 => new("ca72ff"), _ => BoardTint
+    };
+    internal void ColorsFor(StyleRecords style)
+    {
+        _trail = style.Trail;
+        if (_paint==style.Paint) return;
+        _paint = style.Paint;
+        Repaint();
+    }
+    private void Repaint()
+    {
+        var tint = _paint switch
+        {
+            1 => new Color("51cfff"), 2 => new Color("ffae24"), 3 => new Color("cc69ed"),
+            _ => EquipmentArt.RiderColor(_shown,ModuleType.Hull)
+        };
+        var paint = tint.SrgbToLinear();
+        foreach (var part in _painted)
+            part.SetInstanceShaderParameter("hull_tint",new Vector3(paint.R,paint.G,paint.B));
+        if (_portrait!=null) _portrait.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+    }
     private readonly ShaderMaterial _field = new() { Shader = GD.Load<Shader>("res://scripts/world/EnergyBoard.gdshader") };
     private readonly ShaderMaterial _visor = new() { Shader = GD.Load<Shader>("res://scripts/world/Visor.gdshader") };
     private readonly MeshInstance3D _board = new()
@@ -41,6 +65,8 @@ internal sealed partial class RiderModel
     };
     private float _lean, _crouch, _reach, _lift, _balance, _tuck, _compression, _fallSpeed;
     private float _landing, _landAge, _pace, _drive, _brace, _helmetLag, _aerialLag;
+    private float _charge, _spring, _rush, _idle, _landingBias;
+    private bool _perfect;
     private Vector2 _drift, _driftRate, _rock, _rockRate;
     private Transform3D _lastFloat = Transform3D.Identity;
     private float _freePitch, _freeTime = -1, _packSwing;
@@ -63,6 +89,35 @@ internal sealed partial class RiderModel
     }
     public Vector3 Position => _rider.Position;
     internal Node3D Frame => _rider;
+    internal System.Action<int> PhotoPose()
+    {
+        var torso = _torso.Transform;
+        var head = _head.Transform;
+        var left = _arms[0].Transform;
+        var right = _arms[1].Transform;
+        var elbow = _elbows[0].Transform;
+        var offElbow = _elbows[1].Transform;
+        float length = -_hands[0].Position.Y, otherLength = -_hands[1].Position.Y;
+        return pose =>
+        {
+            _torso.Transform = torso;
+            _head.Transform = head;
+            _arms[0].Transform = left;
+            _arms[1].Transform = right;
+            _elbows[0].Transform = elbow;
+            _elbows[1].Transform = offElbow;
+            // A grab can be frozen with the pistons extended to the board.
+            Extend(0,pose==0 ? length : pose==2 ? 11 : 6.5f);
+            Extend(1,pose==0 ? otherLength : 6.5f);
+            if (pose==0) return;
+            _torso.Rotation = new(0,pose==2 ? -.1f : StanceYaw,pose switch { 1=>.15f, 2=>-.08f, _=>-.31f });
+            _head.Rotation = new(pose==3 ? -.25f : .1f,.19f,pose==1 ? .17f : 0);
+            _arms[1].Rotation = new(.19f,0,pose switch { 1=>-.65f, 2=>-1.52f, _=>1.54f });
+            _elbows[1].Rotation = new(0,0,pose==3 ? 1.4f : .34f);
+            _arms[0].Rotation = new(-.15f,0,pose switch { 1=>1.88f, 2=>1.92f, _=>.98f });
+            _elbows[0].Rotation = new(0,0,pose switch { 1=>1.31f, 2=>.09f, _=>2.04f });
+        };
+    }
     internal Transform3D BoardPose => _board.GlobalTransform;
     internal Vector4 BoardReflection { get; private set; }
     internal Vector3 Palm(int hand) => _hands[hand].ToGlobal(new(0,-3.6f,2));
@@ -143,15 +198,24 @@ internal sealed partial class RiderModel
         }
     }
 
+    private Vector3 _skyReturn;
+    private static readonly StringName SkyReturn = "sky_return";
     internal void ReflectSky(Color tint)
     {
         _visor.SetShaderParameter("sky_tint",tint);
         _visor.SetShaderParameter("travel",_settings.ReducedMotion ? 0 : Position.X*.0016f);
+        var linear = tint.SrgbToLinear();
+        var sky = new Vector3(linear.R,linear.G,linear.B);
+        if (sky.DistanceSquaredTo(_skyReturn) < .0004f) return;
+        _skyReturn = sky;
+        foreach (var part in _painted) part.SetInstanceShaderParameter(SkyReturn,sky);
+        foreach (var part in _worn.Values) part.SetInstanceShaderParameter(SkyReturn,sky);
     }
 
     public RiderModel(Node3D view, PlayerController player, PlaceholderModels model) : this(view, model)
     {
         _settings = view.GetNode<GameState>("/root/GameState").Settings;
+        ColorsFor(view.GetNode<GameState>("/root/GameState").Data.Style);
         _body = player.GetNode<Node2D>("VisualContainer/PlayerSprite");
         _deck = player.GetNode<Node2D>("VisualContainer/BoardSprite");
         // This probe follows the upright collision body, independent of airborne spins.
@@ -176,17 +240,14 @@ internal sealed partial class RiderModel
     {
         _shown = kit;
         var visor = EquipmentArt.RiderColor(kit,ModuleType.Visor);
-        var hull = EquipmentArt.RiderColor(kit,ModuleType.Hull);
         var board = EquipmentArt.RiderColor(kit,ModuleType.Board);
-        if (_palette == (visor,hull,board)) return;
-        _palette = (visor,hull,board);
+        var gear = (Fitting.For(kit,ModuleType.Visor),Fitting.For(kit,ModuleType.Hull),Fitting.For(kit,ModuleType.Board));
+        if (_outfit == gear) return;
+        _outfit = gear;
+        Dress(gear.Item1,gear.Item2,gear.Item3);
         _visor.SetShaderParameter("mineral",visor);
-        var paint = hull.SrgbToLinear();
-        foreach (var part in _painted)
-            part.SetInstanceShaderParameter("hull_tint",new Vector3(paint.R,paint.G,paint.B));
+        Repaint();
         _field.SetShaderParameter("mineral",board);
-        foreach (var part in _debris)
-            ((ShaderMaterial)part.MaterialOverride).SetShaderParameter("mineral",board);
         _light.LightColor = board;
         ((StandardMaterial3D)_rings[0].MaterialOverride).AlbedoColor = board;
         if (_glow[0] != null)
@@ -338,9 +399,10 @@ internal sealed partial class RiderModel
             _antenna.Rotation.Z,_packSwing,Side(0),Side(1),player.BoardCharge>0);
     }
 
-    internal static RiderModel Hologram(Node3D root, PlaceholderModels parts)
+    internal static RiderModel Hologram(Node3D root, PlaceholderModels parts, PlayerLoadout kit)
     {
         var model = new RiderModel(root,parts);
+        model.ApplyGear(kit);
         var projection = new ShaderMaterial { Shader = GD.Load<Shader>("res://scripts/world/Hologram.gdshader") };
         foreach (MeshInstance3D mesh in root.FindChildren("*","MeshInstance3D",true,false))
         {
@@ -377,7 +439,7 @@ internal sealed partial class RiderModel
         ((ShaderMaterial)_board.MaterialOverride).SetShaderParameter("strength",.09f+.91f*separation);
     }
 
-    // Render the same suit and board for the inventory and title, once per view.
+    // Title art is static. Inventory also advances this portrait at preview rate.
     internal static Texture2D Portrait(Node parent, bool title = false) => Portrait(parent, out _, title);
 
     internal static Texture2D Portrait(Node parent, out RiderModel model, bool title = false)
@@ -429,6 +491,7 @@ internal sealed partial class RiderModel
 
     private RiderModel(Node3D view, PlaceholderModels model)
     {
+        _parts = model;
         view.AddChild(_rider);
         view.AddChild(_board);
         _board.MaterialOverride = _field;
@@ -451,6 +514,7 @@ internal sealed partial class RiderModel
         model.Cowl(_head,new(3,.15f,0),new(17.9f,6.7f,18.6f),ink,-.045f,profile:PlaceholderModels.LensShell);
         model.Cowl(_head,new(2.25f,3.18f,0),new(19.45f,1.84f,19.2f),shadow,-.065f,profile:PlaceholderModels.LensShell);
         var glass = model.Cowl(_head,new(4,.25f,0),new(16.8f,4.65f,19.7f),ice,-.045f,profile:PlaceholderModels.LensShell);
+        _glass = glass;
         glass.Name = "Visor";
         glass.MaterialOverride = _visor;
         model.Cowl(_head,new(2.25f,-4.34f,0),new(17.65f,5.45f,17.8f),steel,profile:PlaceholderModels.Breastplate)
@@ -604,9 +668,12 @@ internal sealed partial class RiderModel
     // Keep the original grind contact samples along the deck. Subdivide the
     // final interval at each end so the curved rails roll into the kicktails.
     private const int TipSteps = 4, HalfBoard = 15+TipSteps, BoardSides = 20;
-    private static readonly Vector3[] BoardSurface = SampleBoard();
-    private static ArrayMesh _boardMesh;
-    private static Vector3[] SampleBoard()
+    private readonly record struct DeckForm(float Rise, float Power, float Thickness);
+    private static readonly DeckForm Standard = new(3.3f,6,2.65f);
+    private static readonly Dictionary<DeckForm,(Vector3[] Points,ArrayMesh Mesh)> Decks = new();
+    private DeckForm _form = Standard;
+    private Vector3[] _boardSurface;
+    private static Vector3[] SampleBoard(DeckForm form)
     {
         var points = new Vector3[(2*HalfBoard+1)*BoardSides];
         for (int row=0;row<=2*HalfBoard;row++)
@@ -616,23 +683,25 @@ internal sealed partial class RiderModel
             int end = HalfBoard-Mathf.Abs(offset);
             if (end<TipSteps)
                 u = Mathf.Sign(offset)*(1-Mathf.Pow((float)end/TipSteps,2)/16);
-            float tip = Mathf.Pow(Mathf.Abs(u),6);
+            float tip = Mathf.Pow(Mathf.Abs(u),form.Power);
             float radius = Mathf.Sqrt(1-tip);
             for (int side=0;side<BoardSides;side++)
             {
                 float angle = side*Mathf.Tau/BoardSides;
-                points[row*BoardSides+side] = new(22*u,3.3f*tip+2.65f*radius*Mathf.Cos(angle),8*radius*Mathf.Sin(angle));
+                points[row*BoardSides+side] = new(22*u,form.Rise*tip+form.Thickness*radius*Mathf.Cos(angle),8*radius*Mathf.Sin(angle));
             }
         }
         return points;
     }
 
-    internal static ArrayMesh BoardMesh()
+    private static ArrayMesh BoardMesh() => BuildDeck(Standard).Mesh;
+    private static (Vector3[] Points,ArrayMesh Mesh) BuildDeck(DeckForm form)
     {
-        if (_boardMesh != null) return _boardMesh;
+        if (Decks.TryGetValue(form,out var deck)) return deck;
+        var points = SampleBoard(form);
         using var mesh = new SurfaceTool();
         mesh.Begin(Mesh.PrimitiveType.Triangles);
-        static Vector3 Point(int row,int side) => BoardSurface[row*BoardSides+side%BoardSides];
+        Vector3 Point(int row,int side) => points[row*BoardSides+side%BoardSides];
         for (int i=0;i<2*HalfBoard;i++)
         for (int j=0;j<BoardSides;j++)
         {
@@ -643,7 +712,7 @@ internal sealed partial class RiderModel
         }
         mesh.Index();
         mesh.GenerateNormals();
-        return _boardMesh = mesh.Commit();
+        return Decks[form] = (points,mesh.Commit());
     }
 
     private void SwingPack(float angle)
@@ -685,22 +754,25 @@ internal sealed partial class RiderModel
 
     private void UpdateDebris(PlayerController player,float time)
     {
-        while (_debris.Count > player.LooseBoards.Count)
+        // An earlier board can dissolve after a second one is ejected in
+        // different gear. Keep the original mesh and material with each body.
+        for (int i=_debris.Count-1;i>=0;i--)
         {
-            _debris[^1].QueueFree();
-            _debris.RemoveAt(_debris.Count-1);
+            if (player.LooseBoards.Contains(_debris[i].Board)) continue;
+            _debris[i].Model.QueueFree();
+            _debris.RemoveAt(i);
         }
         for (int i=0; i<player.LooseBoards.Count; i++)
         {
+            var loose = player.LooseBoards[i];
             if (i == _debris.Count)
             {
                 var mesh = new MeshInstance3D { Mesh = _board.Mesh, MaterialOverride = (ShaderMaterial)_field.Duplicate(),
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
                 _board.GetParent().AddChild(mesh);
-                _debris.Add(mesh);
+                _debris.Add((loose,mesh));
             }
-            var loose = player.LooseBoards[i];
-            var part = _debris[i];
+            var part = _debris[i].Model;
             var pos = loose.Body.GlobalPosition;
             part.Position = new(pos.X,-pos.Y,5);
             part.Basis = new Basis(Vector3.Back,-loose.Body.GlobalRotation)
@@ -712,9 +784,11 @@ internal sealed partial class RiderModel
         }
     }
 
-    public void Update(PlayerController player,float time, CombatFeedback feedback = null)
+    public void Update(PlayerController player,float time, CombatFeedback feedback = null,bool inTransit = false)
     {
         if (_shown != player.Loadout) ApplyGear(player.Loadout);
+        // Keep posing the active trick while the gate pulse represents the rider.
+        _rider.Visible = !inTransit;
         _clock = time;
         _release = player.IsGrinding || player.IsOnFloor() || player.IsDead || player.IsRecovering
             || player.IsFlipping || player.IsGrabbing || _lastRailTime<0
@@ -725,14 +799,19 @@ internal sealed partial class RiderModel
         {
             _landing = Mathf.Clamp((_fallSpeed-58)/325,0,1);
             _landAge = 0;
+            _perfect = !player.IsGrinding && player.LastLandingPerfect;
+            _landingBias = player.IsGrinding || _perfect ? 0 : player.LandingBias;
         }
+        if (!supported && _supported && player.Velocity.Y < -70) _spring = _charge;
+        _charge = player.JumpCharge;
+        _spring = supported ? 0 : Mathf.MoveToward(_spring,0,dt*4.8f);
         if (player.IsRecovering || player.IsDead || !supported) _landing = 0;
         var (center,deck) = MountedPose(player,dt);
         _rider.Position = new Vector3(center.X,-center.Y,5);
         // The shadow follows the board's centerline, independent of trick rotation.
         _contact.Position = (player.IsGrinding ? GrindContact : new Vector3(player.GlobalPosition.X,-player.GlobalPosition.Y,0))
             + PlaceholderModels.ContactOffset;
-        _contact.Visible = !player.IsDead;
+        _contact.Visible = !player.IsDead && !inTransit;
         _facing.Advance(player.RideFacing,dt,.2f,_settings.ReducedMotion || player.IsRecovering || player.IsDead);
         _rider.Basis = BodyBasis();
         float ease = 1-Mathf.Exp(-16*dt);
@@ -776,8 +855,9 @@ internal sealed partial class RiderModel
                 ? 0 : side*(.21f+.24f*_lean+.13f*sink+.11f*_lift-.17f*_tuck));
             _vanes[i].Rotation = new(0,0,side*(.24f+.32f*_crouch+.36f*sink)-.2f*_lean-.23f*drive);
         }
-        _board.Visible = player.BoardCharge > 0;
+        _board.Visible = player.BoardCharge > 0 && !inTransit;
         _board.Transform = deck;
+        PoseRide(player,dt);
         PoseTechnique(player,motionTime);
         if (feedback != null)
         {
@@ -810,16 +890,19 @@ internal sealed partial class RiderModel
             _rings[i].Transparency = 1-(1-t*t)*player.BeamCharge;
         }
         float lightTime = _settings.ReducedFlash ? 0 : motionTime;
-        float power = (player.IsGrinding ? 1.32f : 1) + .06f*Mathf.Sin(lightTime*16);
+        float power = (player.IsGrinding ? .91f : 1) + .06f*Mathf.Sin(lightTime*16);
         _field.SetShaderParameter("clock",lightTime);
         _field.SetShaderParameter("charge",player.BoardCharge);
         _field.SetShaderParameter("power",power*player.BoardGlowStrength);
         _field.SetShaderParameter("opacity",player.BoardOpacity);
         float glow = power * player.BoardGlowStrength * player.BoardOpacity * player.BoardCharge * (1 + .45f*speed);
         float halfSpan = 22*Mathf.Abs(_board.Basis.X.X)+8*Mathf.Abs(_board.Basis.Z.X);
-        BoardReflection = new(_board.Position.X,_board.Position.Y,halfSpan,player.IsDead ? 0 : glow);
+        BoardReflection = new(_board.Position.X,_board.Position.Y,halfSpan,player.IsDead || inTransit ? 0 : glow);
         _light.OmniRange = 66 + 22*speed;
-        _light.LightEnergy = (player.IsGrinding ? 6.5f : 10)*glow;
+        // A white shelf catches both the deck and the contact light at
+        // point-blank range. Keep its individual facets visible underfoot.
+        float spill = player.GrindFinish == GrindRail.Surface.IceShelf ? 1.35f : player.IsGrinding ? 6.5f : 10;
+        _light.LightEnergy = spill*glow;
         foreach (var halo in _glow)
             halo.Transparency = 1 - Mathf.Clamp(glow*1.22f, 0, .8f);
         UpdateDebris(player,lightTime);

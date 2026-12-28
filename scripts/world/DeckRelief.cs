@@ -4,7 +4,7 @@ using System;
 // One mesh per tile and material. Coordinates use the same downward Y as FloorSegment.
 internal sealed partial class DeckRelief : IDisposable
 {
-    // Greater than the 570 px passage drop, 500 px respawn distance and half a view combined.
+    // Covers the 688 px passage drop, 500 px respawn distance and half a riding view.
     internal const float FoundationDepth = 1440;
     private readonly SurfaceTool _mesh = new();
     private readonly Vector2 _origin;
@@ -36,18 +36,26 @@ internal sealed partial class DeckRelief : IDisposable
         Triangle(c,d,a,farColor ?? color,color);
     }
 
-    public void Attach(Node3D view, string name, Material finish, uint layers = 1, float z = 0)
+    public void Attach(Node3D view, string name, Material finish, uint layers = 1, float z = 0, Biome? bed = null)
     {
         if (!_hasFaces) return;
         _mesh.GenerateNormals();
         _mesh.Index();
         var surface = _mesh.Commit();
         surface.ResourceName = name;
-        view.AddChild(new MeshInstance3D
+        var instance = new MeshInstance3D
         {
             Name = name, Mesh = surface, Position = new(_origin.X,-_origin.Y,z),
             MaterialOverride = finish, Layers = layers
-        });
+        };
+        // Several regions share a rock material. Keep the ore local to
+        // this cliff, including when two mineral regions share a seam.
+        if (bed is { } zone && MissionRoute.Deposit(zone).HasValue)
+        {
+            var tint = new Color(MissionRoute.Regions[(int)zone].Accent).SrgbToLinear();
+            instance.SetInstanceShaderParameter("lode",new Vector4(tint.R,tint.G,tint.B,zone==Biome.Caldera ? 1 : .38f));
+        }
+        view.AddChild(instance);
     }
 
     public void Lip(Vector2 a,Vector2 b,Color body,Color trim,bool step,bool upper=false)

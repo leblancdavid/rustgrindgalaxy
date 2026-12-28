@@ -6,6 +6,7 @@ public partial class MissionTerminal
 {
     private readonly Button[] _areas = new Button[Campaign.AreasPerSite+1];
     private int _areaIndex;
+    private Faction? _patrolOwner;
     private (DiscoveryRecord Site, int Index)? _fundingLanding;
     private bool HasLocalSite => _gameState.Data.Discoveries.Any(s => s.Sector == _gameState.Data.Sector);
     private int ProbeShortfall => Campaign.ProbeCost(_gameState.Data,ProbeTier.Basic) - _gameState.Data.Scrap;
@@ -69,20 +70,13 @@ public partial class MissionTerminal
             fixture.ItemSelected += i => _areaIndex = (int)i;
             return;
         }
-        var row = GetNode<HBoxContainer>($"{ContentRoot}/Areas");
         for (int i=0;i<_areas.Length;i++)
         {
             int index = i;
             var button = new Button { Name = $"Area{i+1}", ToggleMode = true,
-                SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new(0,58),
-                SelfModulate = Colors.Transparent };
+                ClipText = true, SelfModulate = Colors.Transparent };
             _areas[i] = button;
-            row.AddChild(button);
-            var face = new Control { MouseFilter = MouseFilterEnum.Ignore };
-            button.AddChild(face);
-            face.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-            button.Draw += face.QueueRedraw;
-            face.Draw += () => DrawArea(face,button,index);
+            _preview.AddMarker(button,index);
             void Preview()
             {
                 if (button.Disabled || _catalogList.GetSelectedItems() is not [var selected]) return;
@@ -95,7 +89,7 @@ public partial class MissionTerminal
                 if (button.HasFocus()) Preview();
                 else if (!button.Disabled) button.GrabFocus();
             };
-            // Pointer clicks still preview the card. Confirm from the keyboard or pad launches it directly.
+            // A pointer click previews a landing. Confirm from the keyboard or pad launches it directly.
             button.GuiInput += input =>
             {
                 if (!input.IsActionPressed("ui_accept") || button.Disabled || index != _areaIndex) return;
@@ -103,43 +97,6 @@ public partial class MissionTerminal
                 OnLaunchPressed();
             };
         }
-    }
-
-    private static void DrawArea(Control face, Button button, int index)
-    {
-        bool selected = button.ButtonPressed;
-        bool cleared = button.GetMeta("cleared",false).AsBool();
-        bool focus = button.HasFocus();
-        var text = focus ? GameUi.Ink : button.Disabled ? GameUi.Muted : GameUi.Cream;
-        var accent = focus ? GameUi.Ink : button.Disabled ? GameUi.Muted : cleared ? GameUi.Mint : GameUi.Cyan;
-        var fill = focus ? GameUi.Amber : button.Disabled ? new Color("151f34") :
-            selected ? new Color("164659") : button.IsHovered() ? new Color("324c68") : new Color("1b2c49");
-        GameUi.Faceplate(face,new(3,3,face.Size.X-6,52),7,fill,focus ? GameUi.Rust : selected ? GameUi.Cyan : null);
-        Vector2 center = new(28,29);
-        if (button.Disabled)
-        {
-            face.DrawArc(center+Vector2.Up*4,6,Mathf.Pi,Mathf.Tau,16,accent,2,true);
-            face.DrawRect(new(center+new Vector2(-9,-4),18,14),accent);
-            face.DrawCircle(center+Vector2.Down*3,2,GameUi.Ink);
-        }
-        else if (cleared)
-        {
-            face.DrawCircle(center,13,accent,false,2,true);
-            face.DrawPolyline([center+new Vector2(-7,0),center+new Vector2(-2,5),center+new Vector2(7,-6)],accent,2,true);
-        }
-        else
-        {
-            face.DrawCircle(center,13,accent,false,2,true);
-            face.DrawCircle(center,3,accent);
-            for (int j=0;j<4;j++)
-            {
-                Vector2 ray = Vector2.FromAngle(j*Mathf.Pi/2);
-                face.DrawLine(center+ray*9,center+ray*17,accent,1.5f,true);
-            }
-        }
-        face.DrawString(GameUi.Italic,new(51,23),index == Campaign.Signal ? "SIGNAL" : $"AREA  {index+1:00}",
-            fontSize:13,modulate:accent);
-        face.DrawString(GameUi.Body,new(51,43),button.Disabled ? "Locked" : button.Text,fontSize:16,modulate:text);
     }
 
     private void FocusArea()
@@ -161,7 +118,7 @@ public partial class MissionTerminal
         var data = _gameState.Data;
         int count = Campaign.VisibleAreas(data,site);
         _areaIndex = index = Math.Clamp(index,0,count-1);
-        _preview.ShowLanding(index,count);
+        _preview.ShowLandings(count);
         for (int i=0;i<_areas.Length;i++)
         {
             var button = _areas[i];
@@ -169,13 +126,15 @@ public partial class MissionTerminal
             if (!button.Visible) continue;
             var entry = site.Areas[i];
             button.Text = entry.Visits == 0 ? "Unknown" : MissionRoute.Goals[(int)entry.Goal];
-            button.SetMeta("cleared",entry.Clears > 0);
             GameUi.SetEnabled(button,_gameState.CanLand(site,i));
             button.SetPressedNoSignal(i == index);
             button.FocusNeighborBottom = button.GetPathTo(_launchButton);
             button.FocusNeighborTop = button.GetPathTo(_catalogList);
-            button.AccessibilityDescription = button.TooltipText = button.Disabled ? "Finish your first landing to unlock." :
-                $"Area {i+1:00} · {button.Text} · {entry.Visits} visits · {entry.Clears} clears" +
+            string title = i == Campaign.Signal ? "Signal" : $"Area {i+1:00}";
+            button.AccessibilityName = $"{title} · {button.Text}" + (entry.Clears > 0 ? " · Cleared" : "");
+            button.AccessibilityDescription = button.TooltipText = $"{button.AccessibilityName}\n" +
+                (Faction.Owner(site,i) is { } owner ? $"{owner.Name} patrols · {owner.Mineral} drops\n" : "") +
+                (button.Disabled ? "Finish your first landing to unlock." : $"{entry.Visits} visits · {entry.Clears} clears") +
                 (entry.BestSeconds > 0 ? $"\nBest ride: {entry.BestSeconds:0.0}s" : "");
             button.QueueRedraw();
         }
@@ -198,25 +157,63 @@ public partial class MissionTerminal
         }
         GameUi.SetEnabled(_launchButton,!_areas[index].Disabled);
         string location = index == Campaign.Signal ? "Signal" : $"Area {index+1:00}";
+        bool board = site.DestinationType == DestinationType.RivalShip;
         _launchButton.Text = _launchButton.Disabled ? "Finish your first landing" :
+            board && index != Campaign.Signal && !known ? $"Board ship  ·  {index+1:00}" :
             !known ? index == Campaign.Signal ? "Follow the signal" : $"Land in area {index+1:00}" :
             $"{(area.Clears == 0 ? "Retry" : "Revisit")}  ·  {MissionRoute.Goals[(int)area.Goal]}";
         int tier = site.DifficultyTier;
         // The new signal can exceed the original survey's Power range.
         string power = known ? _gameState.ContractPower(site,area.Goal).ToString() :
             index == Campaign.Signal ? "unknown" : $"{site.MinPower}–{site.MaxPower}";
-        _rating.Text = $"{site.DisplayName}   /   Power {power}   ·   Tier {tier}";
-        _objective.Text = !known ? $"{location}   /   Mission unknown until landing" :
+        _patrolOwner = Faction.Owner(site,index);
+        _location.Text = $"{location}   /   {_areas[index].Text}".ToUpperInvariant();
+        _location.Modulate = area.Clears > 0 ? GameUi.Mint : GameUi.Amber;
+        _rating.Text = $"Power {power}   ·   Tier {tier}";
+        _patrol.Text = _patrolOwner is { } faction ? $"{faction.Name} patrols   ·   {faction.Mineral} drops" : "Independent patrols";
+        _patrol.AddThemeStyleboxOverride("normal",new StyleBoxFlat {
+            BgColor = _patrolOwner?.Paint.Secondary ?? GameUi.Band(0),
+            ContentMarginLeft = _patrolOwner == null ? 8 : 36, ContentMarginTop = 7, ContentMarginBottom = 7 });
+        _patrol.AddThemeColorOverride("font_color",_patrolOwner?.Paint.Trim ?? GameUi.Paper);
+        _objective.Text = !known ? "Mission revealed on landing." :
             area.Goal == MissionGoal.Boss ? $"Defeat {Campaign.Guardians[site.Sector]} and extract" : MissionRoute.Brief(area.Goal,tier);
-        string reward = known ? $"+{MissionRoute.Reward(area.Goal,tier)} scrap" : "Unsurveyed";
-        _detailLabel.Text = $"{reward}   ·   {site.PrimaryMineral} / {site.SecondaryMineral}\n" +
-            $"Route   {MissionRoute.Preview(site,index)}\n{Campaign.Sectors[site.Sector]}   ·   {Campaign.Conditions[site.Sector]}";
+        string reward = known ? $"+{MissionRoute.Reward(area.Goal,tier)} scrap   ·   {area.Clears} clears\n" : "";
+        _detailLabel.Text = $"{reward}Route   /   {MissionRoute.Preview(site,index)}";
         _statusLabel.Text = _gameState.SaveError.Length > 0 ? _gameState.SaveError :
             data.CompletedMissionCount == 0 ? FlightHint :
+            index==Campaign.Signal ? GuardianTip(site.Sector) :
+            board && known && area.Goal == MissionGoal.Siege && area.Clears==0 ?
+                $"Defend your ship   /   Board the {Faction.Owner(site).Name} raider and silence its guns." :
+            board && !gate ? "Artificial gravity is failing. Your boosters engage automatically." :
             Campaign.Finished(data) ? "Return to the signal in Last Orbit to raise your prestige." :
             data.Objective == Campaign.AreaClears ? "The signal appeared at this sector's first destination." :
             gate ? "" : !canExplore && ProbeShortfall > 0 ? $"Need {ProbeShortfall} more scrap for a Basic probe. Revisit for free to earn scrap." :
             !canExplore ? "Launch a probe to discover more areas. Revisit for free to earn scrap." :
             objective ? "Campaign   /   Extract here to advance." : "Side mission   /   Loot only.";
+    }
+
+    private void DrawPatrol()
+    {
+        if (_patrolOwner is not { } faction) return;
+        GameUi.Stripes(_patrol,new(16-4*faction.Stripes,_patrol.Size.Y*.5f+6),faction.Stripes,faction.Paint.Primary);
+    }
+
+    private string GuardianTip(int sector)
+    {
+        var data = _gameState.Data;
+        var kit = _gameState.Loadout();
+        var options = data.StarterTricks.Concat(data.Inventory).Where(g => g.Type is ModuleType.Flip or ModuleType.Grab
+            && g.Trick?.HasAttack(true)==true).Select(g => g.Build());
+        var pick = options.OrderByDescending(m => Campaign.BestSwap(data,kit,m).Power).FirstOrDefault();
+        string advice = sector switch
+        {
+            0 => "Jump the press, then fire.",
+            1 => "Hit high sweeps from range. Stay low on warning.",
+            2 => "Cover the wide sweep from the center.",
+            3 => "Fire between volleys. Leave the beam.",
+            4 => "Keep moving between safe lanes.",
+            _ => "Switch attacks between dodges. Watch the strike zones."
+        };
+        return advice+"   /   "+(pick==null ? "Look for ranged flips." : $"Ranged: {EquipmentArt.Name(pick)}");
     }
 }

@@ -145,13 +145,24 @@ public sealed class GameSettings
     {
         for (int i = 0; i < EquipmentArt.Keys.Length; i++) EquipmentArt.Keys[i] = NameOf(i+2);
     }
+    private ulong _impactUntil;
     public void Rumble(float strength = 1)
     {
-        if (Vibration && Pad >= 0) Input.StartJoyVibration(Pad,.28f*strength,.42f*strength,.12f);
+        if (!Vibration || Pad<0) return;
+        _impactUntil = Time.GetTicksMsec()+155;
+        Input.StartJoyVibration(Pad,.28f*strength,.62f*strength,.15f);
+    }
+    internal void BoardPulse(float weak,float strong,float seconds)
+    {
+        if (Vibration && Pad>=0 && Time.GetTicksMsec()>=_impactUntil)
+            Input.StartJoyVibration(Pad,weak,strong,seconds);
     }
     public static string LeftAction { get; private set; } = "ui_left";
     public static bool UsingPad { get; private set; }
     public static string RightAction { get; private set; } = "ui_right";
+    private Key _thrustUp, _thrustDown;
+    internal string ThrustHint => Pad >= 0 ? "Left stick" :
+        $"{NameOf(0)}/{NameOf(1)} + {KeyName(_thrustUp)}/{KeyName(_thrustDown)}";
     public static readonly int[] Scales = { 50, 67, 75, 85, 100 };
     public int Mode, Resolution = 1, Limit, Samples = 2, Volume = 100, RenderScale = 4;
     public bool Vsync = true, Chirps = true;
@@ -278,6 +289,23 @@ public sealed class GameSettings
             _file.SetValue("pad",action,(int)Buttons[i]);
             _file.SetValue("keys",action,(long)Keys[i]);
         }
+        // Vertical thrust is confined to the outage. Respect existing custom
+        // bindings (e.g. Up for jump) without changing anyone's saved controls.
+        Key BindJet(string action,Key preferred,Key alternate,JoyButton button,float axis,Key reserved=Key.None)
+        {
+            var key = !Keys.Contains(preferred) ? preferred : !Keys.Contains(alternate) ? alternate :
+                Enumerable.Range((int)Key.A,26).Select(k => (Key)k)
+                    .First(k => !Keys.Contains(k) && k!=Key.W && k!=Key.S && k!=reserved);
+            if (!InputMap.HasAction(action)) InputMap.AddAction(action);
+            InputMap.ActionEraseEvents(action);
+            InputMap.ActionAddEvent(action,new InputEventKey { Keycode = key });
+            if (!Buttons.Contains(button) || Buttons[8] == button)
+                InputMap.ActionAddEvent(action,new InputEventJoypadButton { ButtonIndex = button });
+            InputMap.ActionAddEvent(action,new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = axis });
+            return key;
+        }
+        _thrustUp = BindJet("thrust_up",Key.Up,Key.W,JoyButton.DpadUp,-1);
+        _thrustDown = BindJet("thrust_down",Key.Down,Key.S,JoyButton.DpadDown,1,_thrustUp);
         UpdateEquipmentKeys();
         if (keys == null && pad == null) return true;
         PromptsChanged?.Invoke();

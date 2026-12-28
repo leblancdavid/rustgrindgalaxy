@@ -33,6 +33,8 @@ public partial class TrickFixtures : Node
         var rng = new Random(413);
         state.Data.WorkshopUnlocked = true;
         state.Data.Installers = 1;
+        state.Data.Inventory.Add(GearItem.Roll(ModuleType.Ollie,new Random(57)) with
+            { Id = "ui-ollie", OllieBonus = new("ollie_charge",12) });
         for (int i=0;i<9;i++) state.Data.Inventory.Add(TrickModule.Drop((ModuleType)(1+i%4),2,rng));
         state.Data.Loose.Add(SubmoduleCatalog.Roll(ModuleRarity.Rare,rng));
         var ultimate = new TrickModule { Variant = 1 };
@@ -58,7 +60,7 @@ public partial class TrickFixtures : Node
     {
         if (!OS.GetCmdlineUserArgs().Contains("--mission-smoke")) return;
         state.AwardGear(TrickModule.Drop(ModuleType.Flip, 1, new Random(9)));
-        state.CompleteActiveMission(new Dictionary<MineralType, int>(), 6);
+        state.CompleteActiveMission(new Dictionary<MineralType, int>(), 36);
     }
 
     // Finalize wrappers for the unloaded scene while Godot's .NET bindings are still alive.
@@ -84,6 +86,18 @@ public partial class TrickFixtures : Node
             {
                 var t = TrickModule.Drop(type, 3, rng).Trick;
                 Check(t.Level is >= 2 and <= 4 && t.Slots.Count is >= 1 and <= 3, "Drop level/slots");
+                foreach (var part in t.Slots.Values)
+                {
+                    Check(PassiveCatalog.FamilyStat(part.Passives[0].Id) &&
+                        part.Passives.All(p => PassiveCatalog.Fits(p.Id,type)), "Trick-specific rolls");
+                    foreach (var other in Enum.GetValues<ModuleType>().Where(SubmoduleCatalog.Supports))
+                    {
+                        var fitted = part.PassivesFor(other).ToArray();
+                        Check(fitted.DistinctBy(p => p.Id).Count() == part.Passives.Length &&
+                            fitted.All(p => PassiveCatalog.Fits(p.Id,other) && PassiveCatalog.Get(p.Id).InRange(p.Value)),
+                            "Adapted passives stay distinct and in range");
+                    }
+                }
                 if (t.Slots.Count == 1) singles.Add(t.Slots.Keys.Single());
                 seen.Add(t.Slots.Count);
                 Check(t.Rating(type, 1) > t.Rating(type) && t.Duration(type, 0, 1) > t.Duration(type) &&
@@ -142,17 +156,27 @@ public partial class TrickFixtures : Node
         var sub = state.FindGear(rail).Trick.Slots[slot];
         Run(GameState.Work.Unlock);
         Run(GameState.Work.Salvage, confirm: true);
+        data.Scrap = 20;
+        data.RecoveredMinerals[MineralType.Cinder] = 10;
+        state.CraftPart("flamethrower",ModuleType.Grab);
+        state.CraftTool(GameState.Work.BuyExtractor);
+        Check(data.Loose.Count == 0 && data.Scrap == 20 && data.Extractors == 0, "Foundry locked");
         Check(!data.WorkshopUnlocked && state.FindGear(rail).Trick.Slots.Count == 3, "Tech lock");
         data.CompletedMissionCount = 1;
         Run(GameState.Work.Unlock);
-        data.RecoveredMinerals["Solar"] = 1;
-        data.Plasma[MineralType.Cinder] = 10;
+        state.CraftPart("ice_lance",ModuleType.Grab);
+        state.CraftPart("flamethrower",ModuleType.Ollie);
+        state.CraftPart("flamethrower",ModuleType.Ultimate);
+        Check(data.Loose.Count == 0 && data.Scrap == 20 && data.TotalMinerals == 10, "Wrong mineral, unsupported and locked trick");
         Run(GameState.Work.Inject);
-        Check(sub.Rank == 0, "Wrong plasma");
-        Run(GameState.Work.Refine);
+        Check(sub.Rank == 0, "Wrong mineral");
+        data.RecoveredMinerals[MineralType.Solar] = 1;
+        Run(GameState.Work.Inject);
+        Check(sub.Rank == 0 && data.RecoveredMinerals[MineralType.Solar] == 1, "Insufficient matching minerals");
+        data.RecoveredMinerals[MineralType.Solar] += 5;
         Run(GameState.Work.Inject);
         Check(sub.Rank == 1 && sub.Upgraded(sub.Passives[0]) == 6.48m && sub.Strength > 1 &&
-            data.Plasma[MineralType.Solar] == 0 && data.RecoveredMinerals["Solar"] == 0, "Injection");
+            data.RecoveredMinerals[MineralType.Cinder] == 10 && data.RecoveredMinerals[MineralType.Solar] == 0, "Upgrade");
         Run(GameState.Work.Extract);
         Run(GameState.Work.Install, grab, sub.InstanceId);
         Run(GameState.Work.Salvage, grab);
@@ -160,10 +184,17 @@ public partial class TrickFixtures : Node
         Run(GameState.Work.Salvage, grab, confirm: true);
         Run(GameState.Work.Install, grab, sub.InstanceId);
         Check(data.Loose.Count == 0 && data.Installers == 1 && data.Extractors == 0, "Transfer costs");
+        Check(sub.PassivesFor(ModuleType.Grab).Single().Id == "grab_trick_speed" &&
+            sub.PassivesFor(ModuleType.Grind).Single() == new PassiveRoll("grind_speed",6), "Transfer keeps original roll");
         data.Tuners = 1;
         Run(GameState.Work.Power);
         Run(GameState.Work.Speed);
         Check(state.FindGear(rail).Trick.Tune == 1 && data.Tuners == 0, "Tuner");
+        data.RecoveredMinerals[MineralType.Azure] = 4;
+        state.CraftPart("flamethrower",ModuleType.Grab);
+        state.CraftTool(GameState.Work.BuyTuner);
+        Check(data.Scrap == 1 && data.TotalMinerals == 0 && data.Tuners == 1 && data.Loose.Single().Received == 1,
+            "Craft matching part and mixed-mineral tuner");
         var flip = TrickModule.Drop(ModuleType.Flip, 2, rng);
         flip.Trick.Variant = 2;
         data.Inventory.Add(flip);
@@ -174,6 +205,10 @@ public partial class TrickFixtures : Node
             loadout.GetAllModules().Count() == 5, "Flip assignment counts each physical item once");
         var old = GearItem.Roll(ModuleType.Grind);
         data.Inventory.Add(old);
+        var jump = GearItem.Roll(ModuleType.Ollie,new Random(731)) with { Id = "new-jump" };
+        data.Inventory.Add(jump with { Id = "legacy-jump", OllieBonus = null });
+        data.Inventory.Add(jump);
+        state.Equip(jump.Build());
         state.Equip(old.Build());
         return state.SaveError == "";
     }
@@ -182,11 +217,19 @@ public partial class TrickFixtures : Node
     {
         var transferred = state.FindGear("starter-Grab").Trick.Slots[TrickTrigger.During];
         var legacy = state.Loadout().Grind;
+        var jump = state.Loadout().Ollie;
+        var previous = state.FindGear("legacy-jump").Build();
         return state.SaveError == "" && legacy.Properties.Count > 0 && legacy.Trick != null &&
+            jump.InstanceId == "new-jump" && jump.OllieBonus == GearItem.Roll(ModuleType.Ollie,new Random(731)).OllieBonus &&
+            previous.OllieBonus == null && previous.Properties.Select(p => (p.PropertyId,p.BaseRollValue,p.RefinementLevel))
+                .SequenceEqual(jump.Properties.Select(p => (p.PropertyId,p.BaseRollValue,p.RefinementLevel))) &&
             new[] { ModuleType.Flip,ModuleType.Grab,ModuleType.Grind }.All(type =>
                 state.Data.Inventory.Any(g => g.Type==type && g.Trick?.Variant==TrickModule.Count(type)-1
                     && g.Name==g.Trick.Technique(type).Name)) &&
             transferred.Rank == 1 && transferred.InstanceId == "starter-Grind-During" &&
+            transferred.PassivesFor(ModuleType.Grab).Single().Id == "grab_trick_speed" &&
+            transferred.PassivesFor(ModuleType.Grind).Single() == new PassiveRoll("grind_speed",6) &&
+            state.Data.Loose.Single().PassivesFor(ModuleType.Flip).Single() == new PassiveRoll("flip_damage",6) &&
             state.Loadout().TrickFor(2).Trick.Variant == 2 && state.FindGear("starter-Grind").Trick.Tune == 1;
     }
 
@@ -249,6 +292,14 @@ public partial class TrickFixtures : Node
             new GameData { CampaignVersion = 1, HullLevel = 5, OllieLevel = 5 });
     }
 
+    public void FitBoard(PlayerController rider, int level)
+    {
+        if (!GameState.Smoke) return;
+        var kit = rider.Loadout!;
+        rider.SetLoadout(level == 0 ? kit.WithoutGear(ModuleType.Board) :
+            kit.WithModule(RiderGear.Roll(ModuleType.Board, MineralType.Solar, ModuleRarity.Common, level, new Random(731)).Build()));
+    }
+
     public void EquipGuard(PlayerController player, string id, string held, bool armored) =>
         EquipGrab(player,id,held,"",armored);
 
@@ -256,8 +307,7 @@ public partial class TrickFixtures : Node
     public void EquipGrab(PlayerController player, string id, string held, string complete, bool armored)
     {
         var kit = TrickModule.CampaignKit();
-        // Even an unused Kickflip grants +10% chill duration. Keep the other
-        // bindings for replay and defense checks, but neutralize their passives.
+        // Keep the other bindings for replay and defense checks, but neutralize their passives.
         foreach (var host in kit)
             host.Trick.Slots = host.Trick.Slots.ToDictionary(p => p.Key, p => p.Value with { Passives = [] });
         var grab = TrickModule.Starters().First(g => g.Type==ModuleType.Grab);
@@ -308,13 +358,26 @@ public partial class TrickFixtures : Node
 
     public bool CheckJet(MissionView3D view, int turn)
     {
-        var (start,_,end,strength) = view.Rider.SteeringJet();
-        // In a free turn the raised end is opposite the input. The plume
-        // should start above it and extend below the field, clear of its glow.
+        var (start,bend,end,strength) = view.Rider.SteeringJet();
+        // Check the stroke itself as well as its endpoints. A straight line
+        // can reach below the deck by going right through the raised tip.
         var local = view.Rider.BoardPose.AffineInverse();
         var root = local*start;
+        var control = local*bend;
         var tip = local*end;
-        return strength>0 && root.Y>0 && root.X*turn<0 && tip.Y < -5 && tip.X*turn < -12;
+        var edge = local*view.Rider.GripPoint(-22*turn,0);
+        float clearance = float.PositiveInfinity;
+        for (int i=1;i<=10;i++)
+        {
+            float t = i*.1f;
+            var p = root.Lerp(control,t).Lerp(control.Lerp(tip,t),t);
+            clearance = Mathf.Min(clearance,new Vector2(p.X-edge.X,p.Y-edge.Y).Length());
+        }
+        float length = start.DistanceTo(end);
+        if (strength>0 && root.Y>0 && root.X*turn<0 && tip.Y < -5 && tip.X*turn < -22 && length<=36 && clearance>=4)
+            return true;
+        GD.Print($"Steering jet {turn}: root {root}, tip {tip}, length {length}, clearance {clearance}, thrust {strength}");
+        return false;
     }
 
     public bool CheckOrigin(MissionView3D view, EnemyBase target)
@@ -426,6 +489,38 @@ public partial class TrickFixtures : Node
             !Reach("velocity_cannon",TrickTrigger.OnStart).Contains("Every"), "Cannon charge");
         Check(EquipmentArt.AttackTiming(SubmoduleCatalog.Active("static_discharge"),ModuleType.Grab,.22f) ==
             "Once per enemy on contact", "Repeated contact does not count as a timed pulse");
+        foreach (var active in SubmoduleCatalog.Actives)
+            Check(EquipmentArt.PartIcon(active).GetWidth() > 0,active.Name);
+        var names = new HashSet<string>();
+        foreach (var type in SubmoduleCatalog.Families)
+        for (int i=0;i<TrickModule.Count(type);i++)
+        {
+            var form = TrickModule.Technique(type,i);
+            var icon = EquipmentArt.TechniqueIcon(type,i);
+            Check(icon.GetWidth() > 0 && icon == EquipmentArt.TechniqueIcon(type,i),form.Name);
+            var item = new ModuleInstance(form.Name,type,ModuleRarity.Common,[],form.Name) { Trick = new() { Variant = i } };
+            string caption = EquipmentArt.BagName(item);
+            Check(names.Add(caption) && GameUi.Body.GetStringSize(caption,fontSize:11).X <= 53,
+                $"Bag caption: {form.Name} ({caption})");
+            string motion = item.Trick.MotionLabel(type);
+            Check((motion.Length > 0) == (type != ModuleType.Ultimate) && GearItem.Describe(item).Contains(motion) &&
+                GameUi.Body.GetStringSize(motion,fontSize:14).X <= 238,$"Inspector: {form.Name}");
+        }
+        var chip = new SubmoduleItem("chip",ModuleRarity.Epic,"purge",[]);
+        for (int level = 0; level <= 40; level++)
+        {
+            var badge = new EquipmentArt.LevelBadge(chip with { Rank = level });
+            Check(badge.Text == level.ToString() && badge.Quality == chip.Quality, $"Cumulative chip level {level}");
+        }
+        Check(new EquipmentArt.LevelBadge(chip with { Rank = 41 }) is { Quality: ModuleRarity.Epic, Text: "★" } &&
+            new EquipmentArt.LevelBadge(chip with { Rank = 540 }) is { Level: 540, Text: "★" } &&
+            (chip with { Rank = 540 }).LevelLabel == "Level 540 · Chromatic 500","Chromatic star and exact levels");
+        Check(new EquipmentArt.LevelBadge(new ModuleInstance("jump",ModuleType.Ollie,ModuleRarity.Rare,[],"Ollie")).Text == "",
+            "Jump has no item level");
+        Check(new EquipmentArt.LevelBadge(ModuleRarity.Common,41).Text == "41" &&
+            new EquipmentArt.LevelBadge(ModuleRarity.Common,100).Text == "99+","Only chips reach Chromatic");
+        Check(new EquipmentArt.LevelBadge(TrickModule.StarterUltimate().Build()) ==
+            new EquipmentArt.LevelBadge(ModuleRarity.Legendary,1),"Level independent of quality");
         foreach (var passive in SubmoduleCatalog.Passives)
         {
             Check(passive.Step > 0 && passive.Maximum >= passive.Minimum &&
@@ -444,14 +539,21 @@ public partial class TrickFixtures : Node
                 Check(item.Mineral == mineral && item.Active.Role == role, item.ActiveId);
                 Check(item.Passives.Length == 1 + (int)quality / 2 &&
                     item.Passives.DistinctBy(p => p.Id).Count() == item.Passives.Length, item.ActiveId);
-                foreach (var roll in item.Passives)
+                Check(PassiveCatalog.FamilyStat(item.Passives[0].Id), "Loose drop must adapt to the trick");
+                foreach (var roll in item.Passives.Skip(1))
                 {
                     var stat = SubmoduleCatalog.Passive(roll.Id);
                     Check(stat.Accepts(mineral,roll.Value), stat.Id);
-                    observed.Add(stat.Id);
+                }
+                foreach (var type in SubmoduleCatalog.Families)
+                {
+                    var fitted = item.PassivesFor(type).ToArray();
+                    Check(fitted.All(p => PassiveCatalog.Fits(p.Id,type)) &&
+                        fitted.DistinctBy(p => p.Id).Count() == item.Passives.Length, "Loose part fits every family");
+                    observed.Add(fitted[0].Id);
                 }
             }
-            Check(observed.Count == 21, $"Incomplete passive pool for {mineral} {role}");
+            Check(observed.Count == (role == SubmoduleRole.Offense ? 8 : 4), $"Family coverage for {mineral} {role}");
         }
         var flame = new SubmoduleItem("example1", ModuleRarity.Rare, "flamethrower",
             new PassiveRoll[] { new("all_damage", 5), new("max_life", 8) });
@@ -481,8 +583,10 @@ public partial class TrickFixtures : Node
             var roll = new PassiveRoll(stat.Id, stat.Minimum);
             hostTrick.Slots[TrickTrigger.OnStart] = new("probe", ModuleRarity.Common, active.Id, new[] { roll }) { Rank = 5 };
             stats.Resolve(test);
-            Check(Mathf.IsEqualApprox(stats[stat.Id], Mathf.Clamp((float)(stat.Minimum * .014m), -stat.Limit, stat.Limit)) &&
-                stats.Sources(stat.Id).Single().Host == test.TrickFor(1), $"Passive / rank / duplicate: {stat.Id}");
+            var fitted = hostTrick.Slots[TrickTrigger.OnStart].PassivesFor(ModuleType.Flip).Single();
+            var cap = RiderStats.Limit(fitted.Id);
+            Check(Mathf.IsEqualApprox(stats[fitted.Id], Mathf.Clamp((float)(fitted.Value * .014m), -cap, cap)) &&
+                stats.Sources(fitted.Id).Single().Host == test.TrickFor(1), $"Passive / rank / duplicate: {stat.Id}");
         }
         return true;
     }
@@ -511,7 +615,7 @@ public partial class TrickFixtures : Node
             rider.ConfigureRider(gear, data);
             Near(rider.Capacity, 6.6f, "hull before passive");
             Near(rider.LaunchSpeed, 516, "ollie upgrade");
-            Near(rider.AttractionRadius, 90, "pickup radius");
+            Near(rider.AttractionRadius, 115.2f, "pickup radius");
             rider.ReceiveHit(2, null, bullet: true);
             Near(rider.Life, 4.8f, "projectile mitigation");
             rider.ConfigureRider(gear, data);

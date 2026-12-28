@@ -49,7 +49,7 @@ public partial class GameAudio : Node
             AddBus(bus);
         AudioServer.SetBusSend(AudioServer.GetBusIndex(GameSettings.BoardBus), "SFX");
         PrepareReflections();
-        // The orthographic camera follows a 2D simulation. Keep the board in the
+        // The ride camera follows a 2D simulation. Keep the board in the
         // center and pan distant attacks gently, with both sides under the SFX fader.
         foreach (var (name, panner) in new[] { ("Left", _left), ("Right", _right) })
         {

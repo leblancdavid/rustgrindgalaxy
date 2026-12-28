@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 
 // Shared visual language for the action bar and inventory.
-internal static class EquipmentArt
+internal static partial class EquipmentArt
 {
     public const int UltimateSlot = 2 + PlayerLoadout.TrickCount;
     public const int FirstGearSlot = UltimateSlot + 1;
@@ -40,11 +40,36 @@ internal static class EquipmentArt
         return icon;
     }
 
+    private static Texture2D RenderIcon(string name,string artwork)
+    {
+        using var image = new Image();
+        string svg = $"""
+            <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
+              {artwork}
+            </svg>
+            """;
+        if (image.LoadSvgFromString(svg) != Error.Ok) throw new InvalidOperationException(name);
+        image.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(image);
+    }
+
     public static void Symbol(CanvasItem canvas, string name, Vector2 center, int size = 20, Color? tint = null) =>
         canvas.DrawTextureRect(Icon(name),new Rect2(center-Vector2.One*(size*.5f),size,size),false,tint);
 
     public static string Inline(string name, int size = 18) =>
         $"[img={size}x{size}]res://assets/ui/icons/{name}.svg[/img]";
+
+    public static void AddChoice(OptionButton field, Texture2D icon, string text)
+    {
+        const int size = 23;
+        if (field.ItemCount == 0)
+        {
+            field.ExpandIcon = true;
+            field.AddThemeConstantOverride("icon_max_width",size);
+        }
+        field.AddIconItem(icon,text);
+        field.GetPopup().SetItemIconMaxWidth(field.ItemCount-1,size);
+    }
 
     public static void Prefix(Label label, string name, int size = 20)
     {
@@ -84,15 +109,43 @@ internal static class EquipmentArt
         return IconColors(item,colors) == 1 ? colors[0] : GameUi.Paper;
     }
 
-    public static string Grade(ModuleRarity quality) => $"{quality}  ({(int)quality+1}/6)";
-
-    // One stamped bolt per item. Its color stays the same across all mineral types and grades.
-    public static void QualityBolt(Control canvas, ModuleRarity grade, Vector2 center)
+    public static Color QualityColor(ModuleRarity quality) => quality switch
     {
-        Symbol(canvas,"Quality",center,18);
-        canvas.DrawString(GameUi.Display,center+new Vector2(-9,4),((int)grade+1).ToString(),
-            HorizontalAlignment.Center,18,12,new Color("ffd48a"));
+        ModuleRarity.Common => Colors.White,
+        ModuleRarity.Uncommon => new("60ec85"),
+        ModuleRarity.Rare => new("60adff"),
+        ModuleRarity.Epic => new("cc8aff"),
+        ModuleRarity.Legendary => new("ff8a3c"),
+        ModuleRarity.Unique => new("ffda38"),
+        _ => throw new ArgumentOutOfRangeException(nameof(quality))
+    };
+
+    // A chip's rank counts all upgrades, even when a new mineral tier starts.
+    // Jump modules have no individual level; their diamond carries only color.
+    public readonly record struct LevelBadge(ModuleRarity Quality, int? Level = null, bool Chromatic = false)
+    {
+        public LevelBadge(ModuleInstance item) : this(item.Rarity,item.Level > 0 ? item.Level : null) { }
+        public LevelBadge(SubmoduleItem part) : this(part.Quality,part.Rank,MineralWheel.Tier(part.Rank) == MineralTier.Chromatic) { }
+
+        public int Width => Chromatic ? 24 : Level switch { null => 16, < 10 => 22, < 100 => 26, _ => 32 };
+        public string Text => Chromatic ? "★" : Level > 99 ? "99+" : Level.ToString();
+
+        public void Draw(Control canvas, Vector2 center)
+        {
+            int height = Level.HasValue ? 22 : 16;
+            center = center.Round();
+            var rect = new Rect2(center.X-Width/2,center.Y-height/2,Width,height);
+            canvas.DrawTextureRect(Icon("Quality"),rect,false,QualityColor(Quality));
+            if (Level is not int value) return;
+            int size = Chromatic ? 15 : value < 10 ? 13 : value < 100 ? 11 : 10;
+            canvas.DrawString(GameUi.Display,new(rect.Position.X,center.Y+(Chromatic ? 5 : 4)),Text,
+                HorizontalAlignment.Center,Width,size,GameUi.Ink);
+        }
     }
+
+    public static string LevelLabel(ModuleInstance item) =>
+        item.IsPracticeSample ? "Practice" :
+        item.Level > 0 ? $"{item.Rarity}   ·   Level {item.Level}" : item.Rarity.ToString();
 
     public static string Trigger(TrickTrigger slot) => slot switch
     {
@@ -152,15 +205,19 @@ internal static class EquipmentArt
         });
     }
 
-    public static string SocketSummary(ModuleInstance item) =>
-        (item.Synergy == null ? "" : $"Synergy · {item.Synergy.Describe(item.Trick)}\n") + string.Join("\n",
-        System.Enum.GetValues<TrickTrigger>().Select(slot => $"{Trigger(slot)}   " +
-            (item.Trick.Slots.TryGetValue(slot,out var part) ? $"{part.Mineral} · {part.Active.Name} · {part.UpgradeLabel}" : "Empty")));
+    public static string SocketSummary(ModuleInstance item)
+    {
+        string motion = item.Trick.MotionLabel(item.ModuleType);
+        return (motion.Length == 0 ? "" : motion+"\n") +
+            (item.Synergy == null ? "" : $"Synergy · {item.Synergy.Describe(item.Trick)}\n") +
+            string.Join("\n",Enum.GetValues<TrickTrigger>().Select(slot => $"{Trigger(slot)}   " +
+                (item.Trick.Slots.TryGetValue(slot,out var part) ? $"{part.Mineral} · {part.Active.Name} · {part.LevelLabel}" : "Empty")));
+    }
 
     public static void SynergyMark(Control canvas, Vector2 center)
     {
-        canvas.DrawColoredPolygon([center+Vector2.Up*6,center+Vector2.Right*5,center+Vector2.Down*6,center+Vector2.Left*5],GameUi.Amber);
-        canvas.DrawCircle(center,2,GameUi.Ink);
+        canvas.DrawCircle(center+Vector2.Left*2.5f,3.2f,GameUi.Amber,false,1.8f,true);
+        canvas.DrawCircle(center+Vector2.Right*2.5f,3.2f,GameUi.Amber,false,1.8f,true);
     }
 
     // Inventory shows possible matches; the ride bar uses the actual combo snapshot.
@@ -194,12 +251,19 @@ internal static class EquipmentArt
     public static string Name(ModuleInstance module) =>
         module.Trick?.Technique(module.ModuleType).Name ?? module.DisplayName;
 
-    // The small equipped cells and ride bar share short labels. The inspector,
-    // search, tooltips and combo readout keep the catalog names.
+    // Use the full technique name when it fits the bag. Longer names share
+    // the equipped slot and ride bar abbreviations. The inspector always has room.
+    internal static string BagName(ModuleInstance module)
+    {
+        if (module.Trick == null) return module.ModuleType.ToString();
+        string name = Name(module);
+        return GameUi.Body.GetStringSize(name,fontSize:11).X <= 53 ? name : SlotName(module);
+    }
+
     internal static string SlotName(ModuleInstance module) => Name(module) switch
     {
         "Double heelflip" => "2× heel", "Triple heelflip" => "3× heel", "Triple kickflip" => "3× kick",
-        "Frontside shove-it" => "FS shove", "Frontside 360 shove" => "FS 360 shove",
+        "Frontside shove-it" => "FS shove", "Frontside 360 shove" => "FS 360",
         "360 shove-it" => "360 shove", "540 shove-it" => "540 shove",
         "Varial kickflip" => "Varial kick", "Varial heelflip" => "Varial heel",
         "Inward heelflip" => "Inward heel", "360 inward heel" => "360 inward",
@@ -211,75 +275,42 @@ internal static class EquipmentArt
         var name => name
     };
 
-    public static void Glyph(Control canvas, Vector2 center, ModuleInstance module, float scale, bool lit = false)
+    public static string ItemKind(ModuleInstance item) => item switch
+    {
+        null => "Submodule",
+        { Gear: not null } => "Rider gear",
+        { ModuleType: ModuleType.Ollie } => "Jump module",
+        _ => "Trick module"
+    };
+
+    // The empty gear slots retain the outline of the wearable without its paint.
+    public static void GearGlyph(Control canvas, Vector2 center, ModuleType type, int size, Color? paint)
+    {
+        string name = SlotIcon(type);
+        Symbol(canvas,name,center,size,paint.HasValue ? Colors.White : new Color(GameUi.Muted,.56f));
+        if (paint.HasValue) Symbol(canvas,name+"Paint",center,size,paint);
+    }
+
+    public static void Glyph(Control canvas, Vector2 center, ModuleInstance module, int pixels, bool lit = false)
     {
         var type = module.ModuleType;
-        var icon = Icon(SlotIcon(type));
+        if (module.Gear is { } gear)
+        {
+            GearGlyph(canvas,center,type,pixels,Mineral(gear.Mineral));
+            return;
+        }
+        var icon = module.Trick != null ? TechniqueIcon(type,module.Trick.Variant) : Icon(SlotIcon(type));
         var size = icon.GetSize();
         Span<Color> colors = stackalloc Color[Minerals.Length];
         int count = IconColors(module,colors);
-        canvas.DrawSetTransform(center, 0, Vector2.One * scale);
+        var corner = center - Vector2.One*(pixels*.5f);
+        float width = (float)pixels/count;
         for (int i=0;i<count;i++)
         {
             // Sample adjoining slices of the original artwork, including its shading and alpha.
-            float left = 28f*i/count-14, right = 28f*(i+1)/count-14;
             var source = new Rect2(size.X*i/count,0,size.X/count,size.Y);
             var tint = lit ? colors[i].Lightened(.18f) : colors[i];
-            canvas.DrawTextureRectRegion(icon,new(left,-14,right-left,28),source,tint,clipUV:false);
-            TechniqueLines(canvas,type,module.Trick?.Variant ?? 0,tint,left,right);
-        }
-        canvas.DrawSetTransform(Vector2.Zero, 0, Vector2.One);
-    }
-
-    private static void TechniqueLines(Control canvas, ModuleType type, int variant, Color tint, float left, float right)
-    {
-        // Clip the board and motion marks to the same band as the underlying symbol.
-        void Line(float x, float y, float x2, float y2, float width = 2)
-        {
-            if (Mathf.IsZeroApprox(x2-x))
-            {
-                float a = Mathf.Max(left,x-width/2), b = Mathf.Min(right,x+width/2);
-                if (b > a) canvas.DrawLine(new((a+b)/2,y),new((a+b)/2,y2),tint,b-a,true);
-                return;
-            }
-            float start = Mathf.Max(x,left), end = Mathf.Min(x2,right);
-            if (end <= start) return;
-            float slope = (y2-y)/(x2-x);
-            canvas.DrawLine(new(start,y+(start-x)*slope),new(end,y+(end-x)*slope),tint,width,true);
-        }
-        switch (type)
-        {
-            case ModuleType.Grind:
-                var rail = TrickModule.Technique(type,variant).Grind;
-                float slope = Mathf.Clamp(rail.Pitch*20,-5,5);
-                float span = 7+5*Mathf.Abs(Mathf.Cos(rail.Yaw));
-                Line(-span,7+slope,span,7-slope,3);
-                if (rail.Roll>0) Line(-span,11+slope,span,11-slope);
-                break;
-            case ModuleType.Flip:
-                var flip = TrickModule.Technique(type,variant);
-                float angle = flip.Z!=0 ? Mathf.Pi*.5f : flip.X==0 ? 0 : -.58f*Mathf.Sign(flip.X);
-                var axis = Vector2.FromAngle(angle)*6;
-                for (int i=1;i<Mathf.Abs(flip.X)/2;i++)
-                    Line(-axis.X,-axis.Y-3*i,axis.X,axis.Y-3*i);
-                Line(-axis.X,-axis.Y,axis.X,axis.Y,3);
-                if (flip.Y!=0) Line(-6,flip.Y*2,6,-flip.Y*2);
-                break;
-            case ModuleType.Grab:
-                var grab = TrickModule.Technique(type,variant);
-                float tilt = Mathf.Clamp(grab.Tilt*.13f,-4,4);
-                Line(-10,10+tilt,10,10-tilt);
-                void Mark(float x)
-                {
-                    float y = 10-tilt*x/18;
-                    Line(x*.55f,y-3,x*.55f,y+2,3);
-                }
-                Mark(grab.Grip.X);
-                if (grab.Grip.OtherX is float x) Mark(x);
-                break;
+            canvas.DrawTextureRectRegion(icon,new(corner.X+i*width,corner.Y,width,pixels),source,tint,clipUV:false);
         }
     }
-
-    public static void Crystal(Control canvas, Vector2 center, MineralType mineral) =>
-        Symbol(canvas,mineral.ToString(),center,27);
 }

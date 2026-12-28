@@ -1,31 +1,31 @@
 # Trick modules, submodules and effect catalog
 
-**3D campaign:** Flip, Grab, Grind and Ultimate share three trigger slots. Ollie and older gear retain [original properties](MODULE_PROPERTY_POOLS.md). A new rider starts with Kickflip (Ice Lance on completion) and Grind (Hardlight Shield on entry). The first extraction awards Nose Grab with Chain Lightning. Entering Verdant Rift adds Overclock. The full-kit test fixture starts with all six action bindings populated.
+**3D campaign:** Flip, Grab, Grind and Ultimate share three trigger slots. Ollie and older gear retain [original properties](MODULE_PROPERTY_POOLS.md). A new rider starts with Kickflip (Ice Lance on completion, 10% shorter recovery from failed landings) and Grind (Hardlight Shield on entry, +6% balance correction). The first extraction awards Nose Grab with Chain Lightning. Entering Verdant Rift adds Overclock. The full-kit test fixture starts with all six action bindings populated.
 
 The offense rows give live base damage for the 3D campaign. Other rows include design targets; see [playtest priorities](#playtest-priorities) for current approximations.
 
 ## Playing and balancing the first build
 
 - **Inventory (I):** Bind a flip or grab to each of 1–3 (A, B, X). Hold the assigned key to channel a grab. A physical module bound to several keys contributes passives once. Space (A) jumps, Shift (Y) grinds and 4 (LB) activates the Ultimate. Release A to take off, then press it again for trick 1. Controls are remappable.
-- **Reading equipment:** The [equipment key](GAMEPLAY_REVIEW.md#trick-combat-and-loot) explains trick silhouettes, mineral stripes and the numbered quality bolt. For a replacement, **Changes** shows effective totals and **Parts** lists each outgoing and incoming source under the stat it affects. The result includes ranks, Ultimate scaling, shared bindings and caps. A negative value such as −10% contact damage taken reduces incoming damage.
+- **Reading equipment:** The [icon key](GAMEPLAY_REVIEW.md#reading-item-icons) explains grip positions, half turns, socket chips, mineral stripes and level diamonds. The diamond color shows quality. A star inside it marks a Chromatic chip. For a replacement, **Changes** shows effective totals and **Parts** lists each outgoing and incoming source under the stat it affects. The result includes ranks, Ultimate scaling, shared bindings and caps. A negative value such as −10% contact damage taken reduces incoming damage.
 - **Trick details:** Start, During and Complete always appear in that order. Each socket shows the installed submodule or **+ Empty**. Select one to inspect its effect or open Augments at that trigger. Passive bonuses from all installed parts apply while the host is equipped.
-- **Attack range:** The [inventory filters](GAMEPLAY_REVIEW.md#trick-combat-and-loot) use the targeting rule for the installed trigger. Halo Blades aims on Start or Complete and orbits during a hold. Gravity Well aims on Start or Complete and opens 45 px ahead during the trick. Void Rupture changes from a burst to a contact attack during the trick. A grab needs a hold to run its During socket.
+- **Attack range:** The [inventory inspector](GAMEPLAY_REVIEW.md#trick-combat-and-loot) uses the targeting rule for the installed trigger. Halo Blades aims on Start or Complete and orbits during a hold. Gravity Well aims on Start or Complete and opens 45 px ahead during the trick. Void Rupture changes from a burst to a contact attack during the trick. A grab needs a hold to run its During socket.
 - **Repeat scaling:** Consecutive starts of the same equipped module scale active output to 100%, 50%, then 25% for all further repeats. Landing on the ground or starting a different module immediately restores full power. A grind counts as a trick. Linked rail sections continue the same grind. Keys that share an item share its penalty; a separate copy counts as a different item. **Next** previews repeat power on every affected key. Empty Start sockets and canceled tricks count. Waiting in the air leaves the penalty in place even if the scoring combo expires. A weaker repeat cannot prolong a stronger timed buff. Ultimate output is independent.
 - **Character (C):** The terminal preview uses the player scene and the same equipment and upgrade calculations as the mission. A mission snapshot includes fractional hull and shield HP, speed, charge and temporary effects. The four passive pages show upgraded contributions, including the Ultimate multiplier, then apply caps to the sum. Intrinsic flip and grab properties apply to their own techniques. A mixed strike applies each mineral bonus to its own damage component.
 - **Timing:** A separate trick key can queue an attack up to 200 ms before starting a jump or during the charge. A shared jump button needs a fresh press in the air. Trick buffer extends the pre-jump interval and the grind input window. Repair, Heat Screen, Hardlight Shield and individual reactive defenses have separate cooldowns. Relay advances these timers; shield recharge affects Hardlight and Adaptive Shell.
 - **Power:** Start at 100 and add 10 per level above one. Multiply by the technique's difficulty and its authored time relative to the family baseline (Flip 0.50 s, Grab 0.22 s, Grind 0.30 s, Ultimate 4 s). Divide power by 100 to get the active multiplier. The workshop displays this as an output rating, not HP. Repeated flip attacks split a fixed budget across their ticks.
 - **Grab:** During power grows from 1× to 2× over one second of established grip. Reach and recovery are outside the channel. **Grind:** Start on rail entry, sustain while moving, and complete on a controlled exit after the technique's minimum time. Short exits and lost balance skip completion. Linked rails preserve progress.
-- **[Tap and hold](art/PracticeTricks.jpg):** A tap can trigger Start and Complete while skipping During entirely. Reach takes 10/22 of a grab’s execution time and release takes 12/22, rounded up to physics steps in play. **Hold attacks** filters for offensive During sockets on grabs. Timed attacks first fire at grip. Contact attacks require a new enemy and distance attacks require travel. In Practice, compare the last two air tricks with the damage meter.
+- **[Tap and hold](art/PracticeTricks.jpg):** A tap can trigger Start and Complete while skipping During entirely. Reach takes 10/22 of a grab’s execution time and release takes 12/22, rounded up to physics steps in play. The first Nose grab has +6% Grab speed. Timed attacks first fire at grip. Contact attacks require a new enemy and distance attacks require travel. In Practice, compare the last two air tricks with the damage meter.
 - **Shatter:** The first pulse chills a fresh target without damaging it. A hit on a chilled enemy consumes the chill for a heavy burst. Watch the **CHILL** timer. For a quick detonation, open with Frost Nova. For a solo attack, hold through 0.65 s of grip or use a long flip. A 0.68 s Double flip pulses twice. At +8% trick speed it takes about 0.63 s, so only the first pulse fires.
 - **Ground storage:** Airborne Afterburner and Lubricant Burst keep the strongest pending value through rail transitions until grounded. Their 1.5 s timers start then. Respawning or dying clears stored effects.
 - **Drops:** [Campaign cargo](CAMPAIGN_LOOP.md#discoveries-and-cargo) scales with mission Power and requires extraction. The full-kit test fixture uses the earlier independent module, loose part and tuner rolls.
-- **[Combo synergies](COMBO_SYNERGIES.md):** Random Flip, Grab and Grind drops have a 5% chance of a bonus line, Ollies 25% and rider gear 2%. A gold diamond marks the host. Complete the listed condition in a combo to boost matching active sockets, up to +50% per socket. A trick locks in its bonus on start. Passives, Ultimate, base contact attacks and loadout Power are independent of these temporary bonuses.
-- **Augments:** Complete a mission, then unlock the station for Rocket Kick, one extractor and two installers. Craft replacement tools at the Foundry for three and two scrap respectively. Keep at least one submodule installed. The starter Ice Lance and Hardlight Shield stay installed. Salvage destroys a submodule for one scrap. Extracted items retain rank, identity and original rolls.
-- **Plasma:** Refine one raw mineral into one matching plasma. The first ten ranks are Focus 1–10, with the original prices and bonuses. Triad, Pentad and Convergence each add ten more levels. Chromatic continues indefinitely. See [recipes](COMBO_SYNERGIES.md#five-submodule-upgrade-tiers) and [gains per level](COMBO_SYNERGIES.md#strength-per-level). Aggregate limits include 35% dodge, 60% critical chance, 15% life leech, 50% trick speed and 50% passive damage reduction. The default limit is 85%; some [shared bonuses](RIDER_GEAR.md#new-shared-passives) have lower caps. The ship's core governs reactor and armor capacity.
+- **[Combo synergies](COMBO_SYNERGIES.md):** Random Flip, Grab and Grind drops have a 5% chance of a bonus line, Ollies 25% and rider gear 2%. Linked gold rings mark the host. Complete the listed condition in a combo to boost matching active sockets, up to +50% per socket. A trick locks in its bonus on start. Passives, Ultimate, base contact attacks and loadout Power are independent of these temporary bonuses.
+- **Augments:** Complete a mission, then unlock the station for Rocket Kick, one extractor and two installers. [Craft tools and Common socket parts](CAMPAIGN_LOOP.md#materials-and-spending) at the Foundry. Keep at least one submodule installed. The starter Ice Lance and Hardlight Shield stay installed. Salvage destroys a submodule for one scrap. Extracted items retain rank, identity and original rolls.
+- **Minerals:** Focus 1–10 costs 80 matching minerals in total. Triad, Pentad and Convergence each add ten more levels. Chromatic continues indefinitely. See [recipes](COMBO_SYNERGIES.md#five-submodule-upgrade-tiers) and [gains per level](COMBO_SYNERGIES.md#strength-per-level). Aggregate limits include 35% dodge, 60% critical chance, 15% life leech, 50% trick speed and 50% passive damage reduction. The default limit is 85%; some [shared bonuses](RIDER_GEAR.md#new-shared-passives) have lower caps. The ship's core governs reactor and armor capacity.
 
 ## Ultimate tricks
 
-Only a module of type **Ultimate** fits the last action slot. The submodules inside it use the ordinary inventory, extraction, installation and plasma rules. **The host grants the multiplier.** Moving a submodule out removes the Ultimate scaling and keeps its rank.
+Only a module of type **Ultimate** fits the last action slot. The submodules inside it use the ordinary inventory, extraction, installation and mineral rules. **The host grants the multiplier.** Moving a submodule out removes the Ultimate scaling and keeps its rank.
 
 | Parameter | First playtest value |
 | --- | --- |
@@ -36,7 +36,7 @@ Only a module of type **Ultimate** fits the last action slot. The submodules ins
 | Forms | Overclock: 4 s, immune. Supernova: 3 s, 1.25 difficulty. Event Horizon: 5 s, 1.0 difficulty. All support contact attacks. Only Overclock grants inherent immunity. |
 | Presentation | Mineral-colored bursts on trigger, with larger attack areas for cones, novas and orbiting blades. The Ultimate can light the ship or mission while Ren continues a normal trick. |
 
-Starter Overclock opens with **Blast Furnace**, sustains **Halo Blades**, and finishes with **Frost Nova**. It stays active when you release a grab, finish a flip or leave a rail. The meter cannot refill during its active window. Check for weak combinations such as charge gain during Overclock, defense during immunity and movement effects that hit safety limits.
+Starter Overclock opens with **Blast Furnace**, sustains **Halo Blades**, and finishes with **Frost Nova**. It stays active when you release a grab, finish a flip or leave a rail. When you unlock Overclock, Halo Blades adds 5% charge gain. The Ultimate slot doubles it to 10%. The full-kit fixture retains its targeting range bonus. The meter cannot refill during Overclock. Check for weak combinations such as charge gain during Overclock, defense during immunity and movement effects that hit safety limits.
 
 ### Catalog in code
 
@@ -57,7 +57,9 @@ Expect `SUBMODULE CATALOG PASSED`. The check uses the isolated mission smoke sav
 
 **[Visor, Hull and Board](RIDER_GEAR.md)** each occupy a dedicated passive slot. They roll 1–5 bonuses from the same catalog as submodules. Only rider gear restricts the eligible categories by slot. Compare the [submodule pools](RIDER_GEAR.md#submodule-rolls) and [damage and speed by trick family](RIDER_GEAR.md#trick-family-damage-and-speed).
 
-The rider equips a **trick module** to perform a specific trick. Each trick drops with one to three **submodules**, one per occupied trigger slot. The slot sets **when** the active fires. The submodule sets **what** happens. Moving a submodule requires the [terminal technology and appropriate items](#loot-and-terminal-modification). Its rolls and upgrades travel with it.
+**Ollie** drops from Power 180 onward. In addition to its takeoff and landing properties, each new jump module rolls one built-in bonus: +10–20% charge rate, +4–8% launch height or +20–40% time to release a charged jump past a ledge. This bonus stays with the Ollie. Starter and previously saved jumps keep their existing properties.
+
+**Flip, Grab, Grind and Ultimate** drop with one to three **submodules**, one per occupied trigger slot. The slot sets **when** the active fires. The submodule sets **what** happens. Moving a submodule requires the [terminal technology and appropriate items](#loot-and-terminal-modification). Its rolls and upgrades travel with it.
 
 | On Start | During | On Complete |
 | --- | --- | --- |
@@ -65,14 +67,14 @@ The rider equips a **trick module** to perform a specific trick. Each trick drop
 
 Each submodule has **one mineral, one active and one to three distinct passives**. Its active belongs to Offense, Defense, Movement or Utility. The three slots accept all four roles. A rider can install three attacks, three movement effects, or any mix. Each physical item occupies only one slot.
 
-**Passives apply to the whole rider** for as long as the submodule is installed in an equipped trick. They work while skating normally and while performing other tricks. Stowed equipment contributes nothing. The same active can have different results on another trick because timing, power rating and channel duration can change.
+**Passives count while the host is equipped.** Flip damage benefits all equipped flips. General bonuses such as maximum hull apply across the loadout. Stowed equipment contributes nothing. The same active can have different results on another trick because timing, power rating and channel duration can change.
 
 ### Two example items
 
 | Equipped trick | Slot | Submodule | Always-on bonuses | What happens |
 | --- | --- | --- | --- | --- |
-| Kickflip | On Start | Red Cinder · Offense · **Flamethrower** | +5% damage dealt, +8% maximum life | Starting the flip sends a short cone of fire toward the nearest enemy. The rider keeps both bonuses while grinding, grabbing and skating. |
-| Indy Grab | During | Yellow Solar · Defense · **Mirror Coil** | +7.5% Solar damage, +3 percentage points dodge, +7% grind speed | A reflective shield appears while the coil is ready during the hold. The Solar damage bonus also boosts Solar attacks installed on other tricks. |
+| Kickflip | On Start | Red Cinder · Offense · **Flamethrower** | +8% Flip damage, +8% maximum hull | Starting the flip sends a short cone of fire toward the nearest enemy. The rider keeps the extra hull while grinding, grabbing and skating. |
+| Indy Grab | During | Yellow Solar · Defense · **Mirror Coil** | +7% Grab speed, +7.5% Solar damage, +3 percentage points dodge | A reflective shield appears while the coil is ready during the hold. The Solar damage bonus also boosts Solar attacks installed on other tricks. |
 
 ### Trigger boundaries
 
@@ -102,7 +104,7 @@ The [riding catalog](../scripts/modules/TrickModule.Forms.cs) has **24 flips, 24
 | [Grab](art/GrabLibrary.jpg) | Hand, grip point, lean, lift, tilt, roll and yaw. Compare a rear-hand Indy with a lead-hand Weddle, or try both hands on the nose in Rocket air. | 0.17–0.31 s for reach and release together. Add the time spent holding the board. |
 | [Grind or slide](art/GrindLibrary.jpg) | Contact point, pitch, yaw, roll and counterbalance. Compare the level 50-50, a crooked nose, a sideways slide and the inverted Darkslide. | 0.30–0.48 s minimum for Complete. Keep balancing as long as the line lasts. |
 
-These are base times before tuning and speed bonuses. To compare poses without socket effects, open **Inventory → Practice** on the ship, then **I → Trick library**. Choose a family, search by name or sort by base time. Bind a sample to a numbered key or the Grind slot. **My gear** returns to owned spares. The library is confined to Practice; its temporary copies cannot be sold, upgraded, saved into presets or brought into a race.
+These are base times before tuning and speed bonuses. To compare poses without socket effects, open **Inventory → Practice** on the ship, then **I → Trick library**. Choose a family and page through its techniques. Bind a sample to a numbered key or the Grind slot. **My gear** returns to owned spares. The library is confined to Practice; its temporary copies cannot be sold, upgraded, saved into presets or brought into a race.
 
 **Movement references.** [Skatephone](https://skatephone.com/skateboard-trick-list), [SkateboardHere](https://skateboardhere.com/skateboard-trick-list.html) and [Fillow](https://fillow.net/en/tricks) informed the choices of spin direction, flip combinations, grind contact and slide entries. The [FIS snowboard trick list](https://www.fis-ski.com/DB/v2/tricks?discipline=SB&event=HP) and [Whitelines grab guide](https://whitelines.com/snowboarding-advice/basics/indys-tindys-essential-guide-grabs) informed hand and edge placement. Ren rides a hovering deck: the nozzle and arms provide body counterweight, telescoping forearms cover the long reaches, and rail contact moves along the underside where a skateboard would use its trucks.
 
@@ -147,15 +149,17 @@ Example: a flip completes in the air and earns a ground acceleration buff. The r
 
 Proposed safeguards: keep the strongest pending instance of the same effect, consume it once, and clear pending gains on death, respawn or mission exit. Decide whether a failed landing forfeits a stored gain, how long it can wait and how different bonuses combine. Rail-compatible impulses and vertical assists retain their own rules below.
 
-## Plasma upgrades and stat limits
+## Mineral upgrades and stat limits
 
-Inject a submodule with plasma from its [mineral wheel](COMBO_SYNERGIES.md#wheel-of-elements). A Cinder part uses Cinder alone in Focus and adds Lumen and Solar in Triad. Its host's other sockets have no effect on the recipe. Extraction and reinstallation preserve the investment.
+Upgrade a submodule with minerals from its [mineral wheel](COMBO_SYNERGIES.md#wheel-of-elements). A Cinder part uses Cinder alone in Focus and adds Lumen and Solar in Triad. Its host's other sockets have no effect on the recipe. Extraction and reinstallation preserve the investment.
 
-- Injection improves the item's existing passive values and increases its active's strength. Identity and quality stay fixed. The price curve and strength gains need campaign playtesting.
+- Upgrading improves the item's passive values and increases its active's strength. Identity and quality stay fixed. The price curve and strength gains need campaign playtesting.
 - Apply character stat limits **after** aggregating all equipped bonuses. Several items must not bypass the dodge cap. Distinguish a passive's initial roll range, its upgraded value and the final character cap. The candidate caps below remain provisional.
-- Preview the old and new passive values, active output on the current trick, plasma cost and any bonus lost to a cap. For example, with a proposed 35% dodge cap, adding 3 percentage points at 34% yields only 1 effective point.
+- Preview the old and new passive values, active output on the current trick, mineral cost and any bonus lost to a cap. For example, with a 35% dodge cap, adding 3 percentage points at 34% yields only 1 effective point.
 
 ## Loot and terminal modification
+
+**3D view** rotates a trick case with three inlays in trigger order, or shows a loose part’s mineral. In the comparison, mint marks improvements, coral marks losses and cyan marks timing changes that depend on your play style. Legendary and Unique pickups get a longer visual reveal and a separate chime. The cargo is available immediately. Extract to keep it.
 
 Trick modules normally come from loot. Each drop has its own level, trick variant, timing and resulting rating. Roll **one to three occupied slots**, choose distinct slots at random from On Start, During and On Complete, then generate one submodule per occupied slot. A single-submodule drop can occupy any slot. Mineral types roll independently, so a trick can mix minerals or specialize in one. Submodules also drop as standalone items for later installation.
 
@@ -163,8 +167,8 @@ Players can equip a found trick with its existing contents. Unlocking modificati
 
 | Operation | Requires | Result |
 | --- | --- | --- |
-| Salvage | An occupied slot and explicit destruction confirmation | Destroy the installed submodule and free the slot. Recover one scrap and no plasma. |
-| Extract | An occupied slot and the required removal item | Free the slot and return the intact submodule to inventory with its rolls and plasma investment. |
+| Salvage | An occupied slot and explicit destruction confirmation | Destroy the installed submodule and free the slot. Recover one scrap. |
+| Extract | An occupied slot and an extractor | Free the slot and return the intact submodule to inventory with its rolls and upgrades. |
 | Install | An empty slot, an inventory submodule and the required installation item | Move the item into the selected slot. Its active now uses that trigger and its passives contribute while the trick is equipped. |
 
 An occupied slot must be cleared before installation. A failed operation preserves the original equipment and materials.
@@ -172,8 +176,9 @@ An occupied slot must be cleared before installation. A failed operation preserv
 ## Rolling and reading the catalog
 
 - **72 actives:** six minerals × four roles × three choices. Choose the mineral, then the role, then one of that role's three actives. Start with equal weights within each pool.
-- **110 passives:** Draw without replacement from the item's mineral, regardless of active role. Each mineral has 21 choices; Cinder, Solar and Umbra have 19 until sector three. The tables below list the original 12 per mineral. The [full passive tables](RIDER_GEAR.md#passive-pools) include the other nine choices per mineral, including four family bonuses.
-- **Submodule quality:** Common and Uncommon roll one passive; Rare and Epic roll two; Legendary and Unique roll three. Each value uses its catalog range and step. A defensive active can roll three offensive bonuses.
+- **Trick bonuses:** A random part’s first passive follows the trick. Offense can roll matching damage or speed. The other roles get speed. On Ultimate, speed becomes charge gain. Extra rolls draw from the mineral’s compatible bonuses without repeating a stat. The [shared catalog](RIDER_GEAR.md#submodule-rolls) contains 110 properties. Starter and older parts keep their authored or saved rolls.
+- **Moving parts:** A Flip damage bonus becomes Grab damage on a grab. Moving a part to a family with a different range maps its roll to the nearest step in that range. A rail-only bonus adapts when installed in an air trick. Returning the part restores its original roll. General bonuses stay in place. The loose-part inspector previews the fit for each unlocked family.
+- **Submodule quality:** Common and Uncommon roll one passive; Rare and Epic roll two; Legendary and Unique roll three. The Foundry makes Common parts with the minimum damage roll for Offense or the minimum speed or charge roll for the other roles.
 - **Stacking:** Add matching bonuses across equipped pieces and installed parts. Keep fractional life and damage internally; round the final displayed total. `pp` means percentage points. Caps include 35% dodge, 60% critical chance, 50% total passive damage reduction and 50% cooldown reduction. Changing maximum life during a ride preserves the current hull percentage.
 - **One-shot** means On Start or On Complete. Unless specified, temporary one-shot buffs last 1.5 seconds. **During** effects run while the trick is active. Pulses fire on entry and repeat at the listed interval (default 0.75 s). Refresh a matching temporary effect instead of stacking copies. Limit repair, extra loot and free charge from repeated activations to once per target or reward event as described below.
 - **Targeting:** In the tables, nearest means the closest living enemy within a base range of 345 px with a clear line of sight. Nearby means within 80 px. No valid target means no shot and no cost. Forward follows travel direction, falling back to facing when stationary. A marked enemy is visibly tagged for the specified effect.
@@ -200,7 +205,7 @@ Apply the bonus to each matching damage component across all equipped tricks. Wi
 - **Enemy formations:** Aim Prism Beam along a line, Halo Blades into a fan of flyers or Chain Lightning through a pack that curves behind you. Gravity Well pulls lighter enemies together. Cinder Mortar hits the whole cluster if it stays together through the flight.
 - **Up close:** Track a group in front of you with Flamethrower inside 120 px. For a quick hit on both sides, use Blast Furnace within 40 px. If you can stay beside the pack, held Halo Blades can overtake the first blast. At half hull, a Void Rupture burst beats even the inner blast, but leaves you fighting close to enemies while injured.
 - **A fast pass:** Velocity Cannon hits harder at speed. A held cannon needs 100 px of travel before the first shot. Arm Static Discharge before you enter a pack if you can get within 32 px in the next 1.5 s.
-- **Enemies below the board:** Drop Caustic Wake as you pass overhead. A falling drop can hit a flyer and continue to the track. Each splash coats up to 80 px of ground, follows slopes and rides moving platforms. Drops disappear over open gaps after 0.9 s. Overlapping strips extend coverage. Each enemy can take one impact per 0.5 s and one ground tick per 0.25 s across all drops, using the strongest eligible hit of each kind. Leaving the strip stops the ground damage.
+- **Enemies below the board:** Drop Caustic Wake as you pass overhead. A falling drop can hit a flyer and continue to the track. Each splash coats up to 80 px of ground, follows slopes and rides moving platforms. Ground ticks check where the enemy stands on the surface, including on steep ramps. Drops disappear over open gaps after 0.9 s. Overlapping strips extend coverage. Each enemy can take one impact per 0.5 s and one ground tick per 0.25 s across all drops, using the strongest eligible hit of each kind. Leaving the strip stops the ground damage.
 - **Setup and payoff:** Slow a pack with Frost Nova, then move closer to detonate Shatter. At Power 100 a Spore Bloom opener kills an 18 HP runner and spreads immediately. A 20 HP flyer needs a follow-up within three seconds. Acid Spit and secondary spores share one corrosion timer. A weaker dose cannot replace or extend a stronger dose.
 
 Watch the enemy health bar: **MARK** means the next hit detonates Judgment, **LOCK** means Target Lock is tracking the enemy and **SPORE** means a kill spreads acid.
@@ -248,7 +253,7 @@ Verdant rewards sustained contact, recovery and collecting resources along a rou
 | Movement | Spring Tendon | Increase the next launch impulse by 25%. | Build up to +35% launch impulse over 1 s, consumed by the next launch. |
 | Movement | Lubricant Burst | Cut coasting friction by 60% for 1.5 s. | Reduce ground and rail friction by 45%. |
 | Movement | Rebound | Store one assisted bounce for the next clean landing; hold jump to use it. | Build bounce strength while traveling. Release jump before landing to decline it. |
-| Utility | Salvage Magnet | Pull loose scrap and crystals within 150 px toward the rider. | Attract loose pickups within 100 px continuously. |
+| Utility | Salvage Magnet | Extend the 96 px tractor beam by 75 px and pull loose scrap. | Extend the beam by 25 px and pull loose scrap while active. |
 | Utility | Prospector | Highlight the nearest mineral patch and its mineral type for 5 s. | Highlight all visible patches and point toward the nearest uncollected one. |
 | Utility | Reclaimer | Mark the next crate opened within 4 s to yield one bonus material. | Each opened crate has a 30% chance of one bonus material. Roll once per crate. |
 

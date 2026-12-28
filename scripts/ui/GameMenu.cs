@@ -217,6 +217,8 @@ public partial class GameMenu : CanvasLayer
             Page("Paused", $"Slot {_state.Slot}   /   {info}", Resume);
             Add("Resume", Resume, true);
             Add("Settings", () => Options());
+            if (GetParent() is World world)
+                Add("Photo mode",() => OpenPhoto(world)).Name = "Photo";
             var warning = riding ? MenuWarning.FailMission : MenuWarning.None;
             if (riding) Add("Return to ship", () => Leave("Return to ship",ShipScene),warning:warning);
             else Add("Save game", () => _message.Text = _state.SaveCampaign() ? $"Saved to slot {_state.Slot}." : _state.SaveError);
@@ -572,6 +574,15 @@ public partial class GameMenu : CanvasLayer
 
     public override void _Input(InputEvent e)
     {
+        if (_photo!=null)
+        {
+            if (_capturing || e.IsActionPressed("ui_cancel"))
+            {
+                GetViewport().SetInputAsHandled();
+                if (!_capturing) ClosePhoto();
+            }
+            return;
+        }
         if (_capture < 0)
         {
             int step = GameSettings.TabStep(e);

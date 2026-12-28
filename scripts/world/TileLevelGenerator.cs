@@ -229,6 +229,16 @@ public partial class TileLevelGenerator : Node2D
         MinLevelTiles = route.Segments.Count - 1;
         foreach (var segment in route.Segments)
         {
+            if (segment.Traversal?.IsCrossing == true && _activeTiles.Count > 0)
+            {
+                // Leave one tile of runway for touchdown and a fresh charge.
+                // Remove late springs after rolling so later props keep their seeds.
+                var approach = _activeTiles[^1];
+                float lip = x + segment.Floor[0].EndX;
+                foreach (var child in approach.GetChildren())
+                    if (child is LaunchPad pad && lip - (approach.Position.X + pad.Position.X + pad.PadWidth/2) < TileW)
+                        pad.QueueFree();
+            }
             var entry = _tilePool.Find(e => e.Name == segment.Kind);
             AppendAndPlaceTile(entry, ref x, segment);
         }
@@ -267,6 +277,12 @@ public partial class TileLevelGenerator : Node2D
             tile.MinProps = 0;
             tile.MaxProps = 2;
         }
+        // Animatable bodies cache their first world transform on tree entry.
+        // Register the lift at its lower dock, including the preceding descent.
+        var tileY = _activeTiles.Count > 0
+            ? _activeTiles[^1].Position.Y + _activeTiles[^1].RightGroundY - tile.LeftGroundY
+            : 0f;
+        tile.Position = new Vector2(offsetX, tileY);
         AddChild(tile);
 
         SetTerrainCollisionMask(tile, 6u);
@@ -276,11 +292,6 @@ public partial class TileLevelGenerator : Node2D
             tile.RightGroundY != tile.FloorSegments[^1].EndY))
             throw new System.InvalidOperationException($"Invalid deck connectors: {segment.Kind}");
 
-        var tileY = _activeTiles.Count > 0
-            ? _activeTiles[^1].Position.Y + _activeTiles[^1].RightGroundY - tile.LeftGroundY
-            : 0f;
-
-        tile.Position = new Vector2(offsetX, tileY);
         if (segment?.Traversal is { } traversal)
             traversal.Build(tile, _activeTiles[^1]);
         else if (!tile.NaturalGround)
@@ -344,11 +355,10 @@ public partial class TileLevelGenerator : Node2D
     internal void PlaceBeacon(LevelTile tile)
     {
         var beacon = _beaconScene.Instantiate<RespawnBeacon>();
+        beacon.Rotation = tile.GetGroundAngleAt(40);
+        beacon.Position = tile.Position + new Vector2(40,tile.GetGroundYAt(40));
         AddChild(beacon);
         beacon.SetPlayer(_player);
-        var leftX = tile.GetTileLeftX();
-        var surfaceY = tile.Position.Y + (tile.Downhill ? tile.GetGroundYAt(40) : tile.LeftGroundY);
-        beacon.Position = new Vector2(leftX + 40f, surfaceY);
 
         var beaconGlobal = beacon.ToGlobal(Vector2.Zero);
         var beaconTileLocal = tile.ToLocal(beaconGlobal);

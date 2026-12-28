@@ -113,7 +113,8 @@ public abstract partial class EnemyBase : CharacterBody2D
     protected float HurtFlashTimer;
     internal float Recoil => HurtFlashTimer / .15f;
     protected bool IsHurtFlashing => HurtFlashTimer > 0.0f;
-    private float _collisionHalfWidth;
+    private Vector2 _collisionCenter, _collisionHalfSize;
+    private float _collisionRadius;
 
     private Area2D? _hurtArea;
     private float _stateTimer;
@@ -136,7 +137,12 @@ public abstract partial class EnemyBase : CharacterBody2D
         _hurtArea = GetNodeOrNull<Area2D>("HurtArea");
         FloorSnapLength = 20.0f;
         FloorMaxAngle = Mathf.DegToRad(65f);
-        _collisionHalfWidth = GetCollisionHalfWidth();
+        if (GetNodeOrNull<CollisionShape2D>("CollisionShape2D") is { } body)
+        {
+            _collisionCenter = body.Position;
+            if (body.Shape is RectangleShape2D box) _collisionHalfSize = box.Size*.5f;
+            if (body.Shape is CircleShape2D circle) _collisionRadius = circle.Radius;
+        }
         InitializeMovement();
         if (_hurtArea != null)
         {
@@ -263,7 +269,7 @@ public abstract partial class EnemyBase : CharacterBody2D
 
             // Match mid prop formula: baseSink + slope * halfWidth
             var slope = Mathf.Abs(floorNormal.X) / Mathf.Max(Mathf.Abs(floorNormal.Y), 0.01f);
-            var targetOffset = 5f + slope * _collisionHalfWidth;
+            var targetOffset = 5f + slope * _collisionHalfSize.X;
             VisualContainer.Position = new Vector2(0f, Mathf.Lerp(VisualContainer.Position.Y, targetOffset, lerpFactor));
             VisualContainer.Rotation = Mathf.LerpAngle(VisualContainer.Rotation, targetAngle, lerpFactor);
         }
@@ -274,12 +280,14 @@ public abstract partial class EnemyBase : CharacterBody2D
         }
     }
 
-    private float GetCollisionHalfWidth()
+    // The upright box rests on its uphill corner. Project its center onto
+    // that plane so the tilted model and ground attacks use the same foot.
+    internal (Vector2 Foot, Vector2 Normal, float Height) GroundContact()
     {
-        var collisionShape = GetNodeOrNull<CollisionShape2D>("CollisionShape2D");
-        if (collisionShape?.Shape is RectangleShape2D rect)
-            return rect.Size.X * 0.5f;
-        return 0f;
+        var normal = AirTarget ? Vector2.Up : GetFloorNormal();
+        float distance = normal.Abs().Dot(_collisionHalfSize) + _collisionRadius;
+        return (GlobalPosition + _collisionCenter - normal*distance, normal,
+            _collisionCenter.Y + _collisionHalfSize.Y + _collisionRadius);
     }
 
     protected void ApplyRampAdhesion(ref Vector2 velocity, float delta)

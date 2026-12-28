@@ -4,6 +4,8 @@ using System.Linq;
 public static class Campaign
 {
     public static readonly string[] Sectors = { "Rust Belt", "Glass Reach", "Verdant Rift", "Solar Foundry", "Hollow Crown", "Last Orbit" };
+    internal static readonly MineralType[] SectorMinerals = [MineralType.Cinder, MineralType.Azure,
+        MineralType.Verdant, MineralType.Solar, MineralType.Umbra, MineralType.Lumen];
     public static readonly string[] Guardians = { "Scrap Keeper", "Glass Fang", "Spore Engine", "Sun Eater", "The Hollow", "Crown of Rust" };
     public static readonly int[] BossPower = { 130, 180, 245, 315, 400, 500 };
     public static readonly string[] OrbitColors = { "ff9661", "7ee0ff", "83e8ab", "ffca52", "b79bff", "ff6878" };
@@ -17,12 +19,25 @@ public static class Campaign
     public const int Last = 5;
     public static bool Finished(GameData d) => d.Sector == Last && d.Objective == Objectives;
     public static bool Gate(GameData d) => d.Objective == Objectives && !Finished(d);
-    public static int EngineCost(GameData d) => 20 + 15 * d.Sector;
     public static int Challenge(GameData d) => 525 + 25 * d.Prestige;
     public const int AreasPerSite = 4;
     public const int Signal = AreasPerSite;
+
+    // One Basic Extraction must fund another Basic probe even with no carried scrap.
+    public static int PaidProbeCost(ProbeTier tier) => 5 + 10 * (int)tier;
     public static int ProbeCost(GameData data, ProbeTier tier) =>
-        data.CampaignVersion == 0 || data.ProbeLaunchCount == 0 && data.Discoveries.Count == 0 ? 0 : 3 * (1 + (int)tier);
+        data.CampaignVersion == 0 || data.ProbeLaunchCount == 0 && data.Discoveries.Count == 0 ? 0 : PaidProbeCost(tier);
+    public static int EngineCost(GameData d) => 60 + 30 * d.Sector;
+
+    // Prices use the current level. Hull and ollie accept both scrap and raw minerals.
+    public static int UpgradeCost(int level) => 25 + 20 * level + 5 * level * level;
+    public static int SystemCost(int level) => 20 + 15 * level;
+    public static int MiningUpgradeCost(int level) => 30 + 15 * level;
+    public const int DrillCost = 15;
+    public static readonly (int Scrap, int Minerals) ExtractorCost = (9,3);
+    public static readonly (int Scrap, int Minerals) InstallerCost = (6,2);
+    public static readonly (int Scrap, int Minerals) TunerCost = (12,6);
+    public static readonly (int Scrap, int Minerals) PartCost = (8,8);
 
     // The first five surveys cover the whole pool, even with only Basic probes.
     // Store the shuffled assignments: future balance changes mustn't move a known job.
@@ -35,13 +50,48 @@ public static class Campaign
         [MissionGoal.Miniboss, MissionGoal.Siege, MissionGoal.Timed, MissionGoal.RailRush]
     ];
 
+    private static int SurveyGroup(int ordinal, int sector) =>
+        ordinal == 0 ? 0 : 1 + (ordinal - 1 + sector) % (Surveys.Length - 1);
+
+    // Rotate the discoveries with their mission pools. The raid always has
+    // a Siege landing. Never reassign a site when loading an older chart.
+    internal static (DestinationType? Destination, int Pair) NextDestination(GameData data)
+    {
+        if (data.CampaignVersion == 0) return (null,0);
+        int ordinal = data.Discoveries.Count(s => s.Sector == data.Sector);
+        if (ordinal == 0) return (DestinationType.Planet,0);
+        // Repeat every new destination even on an older, fully charted sector.
+        // Alternate with the original planet, wreck and station pool.
+        if (ordinal >= Surveys.Length)
+            return ((ordinal-Surveys.Length)%12) switch
+            {
+                0 => (DestinationType.MineralWorld,(data.Sector+1)%3),
+                2 => (DestinationType.MineralWorld,(data.Sector+2)%3),
+                4 => (DestinationType.RivalShip,0),
+                6 => (DestinationType.Asteroid,0),
+                8 => (DestinationType.MineralWorld,data.Sector%3),
+                10 => (DestinationType.BarrenPlanet,0),
+                _ => (null,0)
+            };
+        return SurveyGroup(ordinal,data.Sector) switch
+        {
+            1 => (DestinationType.MineralWorld,data.Sector%3),
+            2 => (DestinationType.Asteroid,0),
+            3 => (DestinationType.BarrenPlanet,0),
+            4 => (DestinationType.RivalShip,0),
+            _ => (null,0)
+        };
+    }
+
     public static LandingArea[] Chart(DiscoveryRecord site, int ordinal)
     {
         var rng = new Random((int)(site.Seed ^ (site.Seed >> 32)) ^ 0x41524541);
-        int group = ordinal == 0 ? 0 : 1 + (ordinal - 1 + site.Sector) % (Surveys.Length - 1);
+        int group = SurveyGroup(ordinal,site.Sector);
         var pool = ordinal < Surveys.Length ? Surveys[group].ToArray() :
             Enum.GetValues<MissionGoal>().Where(g => g != MissionGoal.Boss).ToArray();
         rng.Shuffle(pool);
+        if (site.DestinationType == DestinationType.RivalShip && !pool.Take(AreasPerSite).Contains(MissionGoal.Siege))
+            pool[0] = MissionGoal.Siege;
         var areas = pool.Take(AreasPerSite).Select(goal => new LandingArea { Goal = goal }).ToArray();
         // The sector's first destination also hosts the signal that appears after 20 clears.
         return ordinal == 0 ? [.. areas, new() { Goal = MissionGoal.Boss }] : areas;
@@ -130,14 +180,13 @@ public static class Campaign
     public static int Hull(GameData d) => 100 + 10 * d.HullLevel + 15 * d.Armor;
     public static float AttackScale(GameData d) => 10 * (1 + d.Reactor * .08f);
     public static int SystemLimit(GameData d) => 3 + 3 * d.Core;
-    public static int SystemCost(int level) => 3 + level * 5;
-    public static int UpgradeCost(int level) => 4 + level * 3;
 
     internal static int SurveyTier(GameData d, ProbeTier probe) => Math.Clamp(1 + d.Sector / 2 + (int)probe, 1, 5);
 
     public static void Survey(GameData d, DiscoveryRecord site, int power)
     {
         site.Sector = d.Sector;
+        site.AlignDeposits();
         int low = d.Sector == 0 ? 90 : BossPower[d.Sector - 1] - 15;
         int high = Finished(d) ? Challenge(d) : BossPower[d.Sector];
         int center = Math.Clamp(power, low, high);
@@ -180,7 +229,7 @@ public static class Campaign
         item.Trick.Variant = 0;
         item.Trick.Slots.Clear();
         item.Trick.Slots[TrickTrigger.OnStart] = new(Guid.NewGuid().ToString("N"),ModuleRarity.Common,
-            "chain_lightning",new[] { new PassiveRoll("grind_speed",5) });
+            "chain_lightning",new[] { new PassiveRoll("grab_trick_speed",6) });
         return item with { Name = "Nose grab" };
     }
 
@@ -231,8 +280,8 @@ public static class Campaign
         {
             var quality = Quality(power, rng);
             var part = trick.Slots.Count == 0 && type is ModuleType.Flip or ModuleType.Grab
-                ? SubmoduleCatalog.Roll(quality,(MineralType)rng.Next(6),SubmoduleRole.Offense,rng,ultimatesUnlocked)
-                : SubmoduleCatalog.Roll(quality, rng,ultimatesUnlocked);
+                ? SubmoduleCatalog.Roll(quality,(MineralType)rng.Next(6),SubmoduleRole.Offense,rng,ultimatesUnlocked,type)
+                : SubmoduleCatalog.Roll(quality, rng,ultimatesUnlocked,type);
             trick.Slots.Add(slot, part);
         }
         return new GearItem(Guid.NewGuid().ToString("N"),type,(ModuleRarity)(count - 1),

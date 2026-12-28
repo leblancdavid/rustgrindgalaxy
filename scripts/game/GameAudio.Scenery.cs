@@ -34,7 +34,8 @@ public partial class GameAudio
         AudioStreamWav[] Pair(string name) => [GD.Load<AudioStreamWav>($"{Folder}{name}.wav"),
             GD.Load<AudioStreamWav>($"{Folder}{name}2.wav")];
         _passTakes ??= Pair("Pass");
-        _localTakes ??= Array.ConvertAll(Enum.GetNames<Biome>(), zone => Pair("Local"+zone));
+        _localTakes ??= Array.ConvertAll(Array.FindAll(Enum.GetValues<Biome>(), z => Soundscape(z)==z),
+            zone => Pair("Local"+zone));
     }
 
     private void StopScenery()
@@ -101,7 +102,7 @@ public partial class GameAudio
                 {
                     var (point, zone) = _sites[index];
                     _local.Position = point;
-                    var pair = _localTakes[(int)zone];
+                    var pair = _localTakes[(int)Soundscape(zone)];
                     int take = _local.Stream == pair[0] ? 1 : _local.Stream == pair[1] ? 0 : _scenery.Next(2);
                     _local.Stream = pair[take];
                     _local.PitchScale = .91f + .18f*_scenery.NextSingle();

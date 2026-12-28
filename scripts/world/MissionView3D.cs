@@ -6,8 +6,12 @@ public partial class MissionView3D : Node3D
 {
     private World _world = null!;
     private const float RideViewSize = 400;
+    internal const float RideDistance = 1200;
+    internal const float RideHeight = 20;
     internal static readonly Basis RideBasis = new(Vector3.Right,Mathf.DegToRad(-13));
-    private readonly Camera3D _camera = new() { Projection = Camera3D.ProjectionType.Orthogonal, Size = RideViewSize, Near = 1, Far = 3000 };
+    // At full photo yaw the wide lens sees the horizon at a grazing angle.
+    private readonly Camera3D _camera = new() { Projection = Camera3D.ProjectionType.Perspective,
+        Size = RideViewSize, Near = 50, Far = 150000 };
     private Node3D? _ghost;
     private RiderModel? _replay;
     private Label3D? _ghostMarker;
@@ -27,10 +31,18 @@ public partial class MissionView3D : Node3D
     private readonly CombatFeedback _feedback = new() { Name = "CombatFeedback" };
     private CombatLighting _combatLights;
     private RouteSignal _gate = null!;
-    private Vector3 _focus;
+    private Vector3 _focus, _speedLead;
     private GameSettings _preferences;
-    private float _takeoffY;
+    private float _takeoffY, _phasePulse;
+    private Vector3? _phaseStart;
     private float _time;
+    private float _kick, _kickAge;
+    internal void Kick(float weight)
+    {
+        if (_preferences.ReducedMotion || _kickAge<.12f && weight<=_kick) return;
+        _kick = weight;
+        _kickAge = 0;
+    }
     private readonly List<(MeshInstance3D Ring, float Radius, float Age)> _pulses = new();
     private readonly List<(Node3D Burst, float Age, float Radius, MineralType Mineral, Color Tint)> _flares = new();
 
@@ -126,13 +138,27 @@ public partial class MissionView3D : Node3D
         _pulses.Add((ring, radius, 0));
     }
 
-    private static Vector3 Point(Vector2 p, float z = 0) => new(p.X, -p.Y, z);
+    internal static Vector3 Point(Vector2 p, float z = 0) => new(p.X, -p.Y, z);
 
-    // Different scroll speeds need separate depth ranges, even at the widest
-    // rotated crown or peak. Moving along the orthographic view axis leaves
-    // the authored silhouette and its elevation on screen unchanged.
-    internal static Vector3 BackgroundPosition(Vector3 focus,float speed,float distance,float verticalTravel = 0)
-        => new Vector3(focus.X*(1-speed),focus.Y-verticalTravel*speed,0) - RideBasis.Z*distance;
+    // Move scaled scenery along the view axis once, at construction.
+    internal static Vector3 DepthOffset(float scale) => RideBasis.Z*(RideDistance*(1-scale));
+
+    // Keep Size as the visible height in mission units for framing, culling
+    // and light budgets. Zoom with the lens so world depth stays consistent.
+    internal static void FrameHeight(Camera3D camera,float height)
+    {
+        camera.Size = height;
+        camera.Fov = Mathf.RadToDeg(2*Mathf.Atan(height/(2*RideDistance)));
+    }
+
+    // Intersect the ray through a model point with a shared effects plane.
+    // The close-up lenses used for art inspections are still orthographic.
+    internal static Vector3 AtDepth(Camera3D camera,Vector3 point,float z)
+    {
+        var ray = camera.Projection == Camera3D.ProjectionType.Orthogonal
+            ? camera.GlobalBasis.Z : camera.GlobalPosition-point;
+        return point + ray*((z-point.Z)/ray.Z);
+    }
 
     public void Initialize(World world, MissionRunData mission)
     {
@@ -148,18 +174,22 @@ public partial class MissionView3D : Node3D
         ProcessPriority = 100;
         _camera.Current = true;
         _camera.Basis = RideBasis;
+        _camera.Position = Point(world.Player.Position) + RideBasis.Z*RideDistance;
         _riderHull = world.Player.GetNode<CollisionShape2D>("CollisionShape2D");
         world.Sounds.Listen(this, _models.SoundSites, mission.RunSeed);
-        _models.BuildSky(this,mission);
+        var tiles = world.ActiveLevel.TileGenerator.ActiveTiles;
+        _models.BuildSky(this,mission,tiles);
+        if (!mission.Practice && mission.Race == null)
+            _shuttle = _models.BuildTransfer(this,Point(world.Player.GlobalPosition));
         if (mission.Power > 0 && !mission.Practice) BuildSectorRig(mission);
         _rider = new RiderModel(this,world.Player,_models);
         _feedback.Initialize(_camera,world.Player,_rider);
         _feedback.ArmorStruck += MarkImpact;
-        if (mission.Race is { Turn:2 })
+        if (mission.Race is { Turn:2 } or { Previous.Count:>0 })
         {
             _ghost = new Node3D { Name = "Ghost", Visible = false };
             AddChild(_ghost);
-            _replay = RiderModel.Hologram(_ghost,_models);
+            _replay = RiderModel.Hologram(_ghost,_models,world.Player.Loadout);
             _ghostMarker = new Label3D { Name = "Marker", Text = "P1", PixelSize = .31f, Position = new(0,35,0),
                 OutlineSize = 9, OutlineModulate = new Color("07172c"), Modulate = new Color("86faff"),
                 Billboard = BaseMaterial3D.BillboardModeEnum.Enabled };
@@ -171,7 +201,6 @@ public partial class MissionView3D : Node3D
         _models.ReserveSignal(_gate.Position.X,29);
         _focus = Point(world.Player.Position);
 
-        var tiles = world.ActiveLevel.TileGenerator.ActiveTiles;
         var actorXs = new List<float>();
         foreach (var child in world.ActiveLevel.GetNode("SpawnedActors").GetChildren())
             if (child is Node2D actor) actorXs.Add(actor.GlobalPosition.X);
@@ -235,19 +264,21 @@ public partial class MissionView3D : Node3D
             attacker.AreaReleased += OnAreaReleased;
             float size = source is BiomeMob mob ? mob.Species.Size : 1;
             if (attacker is CombatDroneEnemy { IsGuardian: true }) size = attacker.Scale.Y;
-            _enemyPoses[attacker] = (_models.Contact(model,52*size,"EnemyContact"),new FacingTurn());
+            var contact = _models.Contact(model,52*size,"EnemyContact");
+            contact.Position = Point(source.GlobalPosition)+PlaceholderModels.ContactOffset;
+            _enemyPoses[attacker] = (contact,new FacingTurn());
         }
         if (model is BreakupModel burst && source is ExplosionEffect fx)
         {
             // NodeAdded runs before the effect's _Ready. Only the 3D blast needs artwork.
             fx.Hide();
             var hull = fx.SourceHull is {} enemy ? _moving.GetValueOrDefault(enemy) : null;
-            burst.Assemble(_models,hull,_preferences);
-        }
-        if (source is CombatDroneEnemy { IsCrown: true })
-        {
-            for (int i = -2; i <= 2; i++)
-                _models.Box(model,new(i * 5,16 - Mathf.Abs(i),0),new(3,10 - Mathf.Abs(i),6),new Color("ffb43c"),i * -.2f);
+            burst.Assemble(_models,hull,_preferences,fx.SourceHull);
+            if (fx.SourceHull is CombatDroneEnemy { IsWarden:true } guardian)
+            {
+                _defeatCenter = Point(guardian.GlobalPosition);
+                _defeatTime = 0;
+            }
         }
         if (source is BiomeMob { FiresBurst:true } shooter)
         {
@@ -312,34 +343,37 @@ public partial class MissionView3D : Node3D
     internal void RevealGear(GearItem item, Vector2 at)
     {
         var module = item.Build();
-        var name = module.Trick == null ? item.Type.ToString() : EquipmentArt.Name(module);
-        _feedback.ShowDrop(name,item.Rarity,module.CategoryMinerals);
-        if (item.Gear == null) return;
-        var piece = _models.GearDrop(item);
+        _feedback.ShowDrop(module);
+        if (item.Gear == null && item.Rarity<ModuleRarity.Legendary) return;
+        RevealModel(item.Gear!=null ? _models.GearDrop(item) : _models.ModuleCase(module,null),at);
+    }
+    private void RevealModel(PickupModel piece,Vector2 at)
+    {
         AddChild(piece);
         piece.Reveal(Point(at,18),_rider.Pack);
         _absorbing.Add(piece);
     }
 
-    internal void RevealPart(SubmoduleItem part) =>
-        _feedback.ShowDrop(part.Active.Name,part.Quality,[part.Mineral]);
+    internal void RevealPart(SubmoduleItem part)
+    {
+        _feedback.ShowDrop(part);
+        if (part.Quality>=ModuleRarity.Legendary) RevealModel(_models.ModuleCase(null,part),_world.Player.Position);
+    }
 
     public override void _Process(double delta)
     {
         _time += (float)delta;
         var player = _world.Player;
         bool playing = player.CanProcess();
+        var tiles = _world.ActiveLevel.TileGenerator.ActiveTiles;
+        int segment = _world.SegmentIndex;
+        var tile = tiles[segment];
+        var gate = tile is PassageTile { Kind:Passage.Portal or Passage.GateFalls } portal ? portal : null;
+        bool inTransit = gate is { PhaseFlight:<1 } && !_preferences.ReducedMotion && !player.IsDead;
         if (playing) _wearTime += (float)delta;
         _models.CoolArmor(_wearTime,_preferences.ReducedFlash,player.IsDead ? _rider.Frame : null);
-        _rider.Update(player,_time,_feedback);
+        _rider.Update(player,_time,_feedback,inTransit);
         _models.SetSalvageLight(_wearTime,_preferences);
-        for (int i = _absorbing.Count-1; playing && i >= 0; i--)
-        {
-            var pickup = _absorbing[i];
-            if (!player.IsDead && pickup.Absorb(_rider.Pack,(float)delta,_models.Transport,_feedback,_preferences)) continue;
-            pickup.QueueFree();
-            _absorbing.RemoveAt(i);
-        }
         var visibleCenter = new Vector2(_rider.Position.X,-_rider.Position.Y);
         _combatLights.Rider = Point(visibleCenter);
         UpdateSectorRig(player.CanProcess());
@@ -380,27 +414,67 @@ public partial class MissionView3D : Node3D
             ring.Transparency = Mathf.Lerp(_preferences.ReducedFlash ? .48f : 0,1,Mathf.SmoothStep(.1f,.2f,age));
             _pulses[i] = (ring, radius, age);
         }
+        float pulse = gate?.Travel ?? 0;
+        bool transferred = pulse > _phasePulse;
+        _phasePulse = pulse;
+        if (transferred)
+        {
+            _takeoffY = tile.Position.Y+tile.RightGroundY;
+            _phaseStart = _focus;
+        }
         // Leave the floor in frame on jumps. The lower 76 pixels belong to the HUD.
         if (delta == 0 || player.IsOnFloor() || player.IsGrinding) _takeoffY = player.Position.Y;
         float rise = Mathf.Clamp(_takeoffY - player.Position.Y, 0, 120);
-        // Offset follow lag at speed and reveal the runout on downhill terrain.
-        float lead = 55 + Mathf.Clamp(player.Velocity.X * .32f, -160, 94);
+        // A pad changes velocity in one tick. Ease the extra look-ahead
+        // separately so that the camera doesn't race ahead of the board.
+        float lead = Mathf.Clamp(player.Velocity.X * .32f, -160, 94);
         float downhill = player.IsOnFloor() || player.IsGrinding
             ? Mathf.Clamp(player.GetRealVelocity().Y * .18f, 0, 32) : 0;
-        if (_preferences.ReducedMotion) { lead = 55; downhill = 0; }
-        var target = Point(player.Position) + new Vector3(lead, 20 - .58f * rise - downhill, 0);
+        var follow = Point(player.Position) + new Vector3(55, RideHeight - .58f * rise, 0);
+        var aim = new Vector3(lead,-downhill,0);
+        bool cut = transferred || delta == 0 || _focus.DistanceTo(follow+_speedLead) > 320;
+        _speedLead = _preferences.ReducedMotion ? Vector3.Zero : cut ? aim
+            : _speedLead.Lerp(aim,1-Mathf.Exp(-4*(float)delta));
+        var target = follow + _speedLead;
+        // Look down the waterfall as the rider clears its lip. Keep the landing
+        // above the trick bar even at the highest fall speed.
+        bool plunge = tile is PassageTile { BigDrop:true } drop && !player.IsOnFloor() && player.Velocity.Y > 0
+            && drop.OnChannel(player.Position.X-drop.Position.X) && player.Position.Y > drop.Position.Y+drop.Lip.EndY;
+        if (plunge && !_preferences.ReducedMotion) target.Y = follow.Y - Mathf.Min(132,player.Velocity.Y*.14f);
         var boss = _world.ActiveLevel.Boss;
         bool arena = IsInstanceValid(boss) && boss.ShowArena;
         if (arena && !_preferences.ReducedMotion)
             target.X = player.Position.X + Mathf.Clamp((boss.Position.X-player.Position.X)*.4f,-115,115);
         if (_world.Events.Locked) target = Point(_world.Events.DomeCenter) + Vector3.Up*80;
         float zoom = arena && !_preferences.ReducedMotion ? 48 : _world.Events.Locked ? 50 : 0;
-        _camera.Size = Mathf.Lerp(_camera.Size,RideViewSize + zoom,1-Mathf.Exp(-7*(float)delta));
-        _focus = _focus.DistanceTo(target) > 320 || delta == 0 ? target
+        if (plunge && !_preferences.ReducedMotion) zoom = 90*Mathf.SmoothStep(0,480,player.Velocity.Y);
+        FrameMission((float)delta,arena ? boss : null,playing,ref target,ref zoom);
+        FrameHeight(_camera,Mathf.Lerp(_camera.Size,RideViewSize + zoom,1-Mathf.Exp(-7*(float)delta)));
+        // Pan from the last frame downstairs to the moving target upstairs.
+        // Bypass the ordinary long-distance cut throughout the climb.
+        if (gate == null || _preferences.ReducedMotion || player.IsDead || delta == 0) _phaseStart = null;
+        if (_phaseStart is { } start)
+        {
+            float progress = gate.PhaseProgress;
+            _focus = start.Lerp(target,progress);
+            if (progress >= 1) _phaseStart = null;
+        }
+        else _focus = transferred || _focus.DistanceTo(target) > 320 || delta == 0 ? target
             : _focus.Lerp(target, 1 - Mathf.Exp(-10 * (float)delta));
-        _camera.Position = _focus + _camera.Basis.Z * 700;
-        var tiles = _world.ActiveLevel.TileGenerator.ActiveTiles;
-        int segment = _world.SegmentIndex;
+        if (plunge) _focus.Y = Mathf.Min(_focus.Y, -player.Position.Y+88);
+        var cameraCenter = _focus;
+        _kickAge += (float)delta;
+        if (!_preferences.ReducedMotion && _kickAge<.18f)
+            cameraCenter += Vector3.Down*(_kick*Mathf.Sin(43*_kickAge)*Mathf.Exp(-15*_kickAge));
+        _camera.Position = cameraCenter + _camera.Basis.Z * RideDistance;
+        // Use this frame's sightline when bringing the pickup in front of the pack.
+        for (int i = _absorbing.Count-1; playing && i >= 0; i--)
+        {
+            var pickup = _absorbing[i];
+            if (!player.IsDead && pickup.Absorb(_rider.Pack,(float)delta,_models.Transport,_feedback,_preferences)) continue;
+            pickup.QueueFree();
+            _absorbing.RemoveAt(i);
+        }
         if (_ghost != null)
         {
             var pose = _world.GhostPose;
@@ -408,15 +482,15 @@ public partial class MissionView3D : Node3D
             if (pose is {} sample)
             {
                 _ghost.Position = new(sample.Center.X,-sample.Center.Y,-9);
-                _ghostMarker!.Text = sample.Center.DistanceSquaredTo(visibleCenter)<16*16 ? "P1 + P2" : "P1";
+                _ghostMarker!.Text = _world.SoloTrial ? "PB" :
+                    sample.Center.DistanceSquaredTo(visibleCenter)<16*16 ? "P1 + P2" : "P1";
                 _replay!.Playback(sample,visibleCenter);
             }
         }
-        _models.UpdatePassages(_time);
-        var tile = tiles[segment];
+        _models.UpdatePassages(_wearTime);
         var previous = tiles[Mathf.Max(0,segment-1)].Zone;
         float blend = tile.Transition ? Mathf.SmoothStep(0, MissionRoute.Width, player.Position.X - tile.Position.X) : 1;
-        _feedback.RideWeather = _models.UpdateLandscape(_focus, _rider, _time, previous, tile.Zone, blend);
+        _feedback.RideWeather = _models.UpdateLandscape(cameraCenter, _rider, player.Velocity.X, _time, previous, tile.Zone, blend);
 
         _gate.ShowState(_world.CanExtract(),(float)delta,_preferences.ReducedMotion);
         Vector2? threat = null;
@@ -450,7 +524,7 @@ public partial class MissionView3D : Node3D
                     break;
                 case GrindRail rail:
                     model.Visible = !rail.IsCollapsed;
-                    if (!_preferences.ReducedMotion) model.Position += Vector3.Down*rail.Shake(_time);
+                    if (!_preferences.ReducedMotion) model.Position += Vector3.Down*player.RailShake(_time,rail);
                     model.Rotation = new(0,0,-rail.GlobalRotation);
                     break;
                 case BulletProjectile shot:
@@ -480,6 +554,14 @@ public partial class MissionView3D : Node3D
                     if (round.Visible) _feedback.Trace(round,shot,_combatLights);
                     break;
                 case MineralPickup or LootPickup:
+                    if (source is MineralPickup { Concealed:true } hidden)
+                    {
+                        var distance = player.GlobalPosition-hidden.GlobalPosition;
+                        if (Mathf.Abs(distance.X)>465 || distance.Y>69) { model.Hide(); break; }
+                        hidden.Concealed = false;
+                        model.Name = "OverlookReward";
+                        model.Show();
+                    }
                     bool pulling = source is MineralPickup { IsMagnetizing:true } or LootPickup { IsMagnetizing:true };
                     if (!playing) model.Position = last;
                     else ((PickupModel)model).Follow(last,_wearTime,(float)delta,_preferences.ReducedMotion,
@@ -493,14 +575,18 @@ public partial class MissionView3D : Node3D
                     else _models.LightSalvage(source,salvage.Intact.GlobalPosition,_focus);
                     break;
                 case RespawnBeacon beacon:
-                    ((RouteSignal)model).ShowBeacon(beacon.Activated,(float)delta,_preferences);
+                    var post = (RouteSignal)model;
+                    post.Rotation = new(0,0,-beacon.GlobalRotation);
+                    // Rotate in place. Repeated global transform conversions
+                    // can slowly walk the beam off its socket on a slope.
+                    post.Beam.Basis = post.Basis.Transposed()*RideBasis;
+                    post.ShowBeacon(beacon.Activated,(float)delta,_preferences);
                     break;
                 case ShockHazard hazard:
                     ((RouteSignal)model).ShowState(hazard.Suppressed <= 0,(float)delta,_preferences.ReducedMotion);
                     break;
                 case EnemyBase enemy:
                     var (contact,turn) = _enemyPoses[enemy];
-                    contact.Position = model.Position+PlaceholderModels.ContactOffset;
                     if (enemy.ProcessMode==ProcessModeEnum.Disabled && Mathf.Abs(model.Position.X-_focus.X)>poseRange)
                         break;
                     if (enemy.CurrentHealth > 0 && !_preferences.ReducedMotion)
@@ -581,7 +667,7 @@ public partial class MissionView3D : Node3D
                         UpdateMobWarning(mob);
                     }
                     _world.Sounds.Consider(enemy, enemy.GlobalPosition - player.RiderCenter, footfall);
-                    PoseEnemy(enemy,model,turn,push,fall);
+                    PoseEnemy(enemy,model,contact,turn,push,fall);
                     _feedback.TrackAttack(enemy,model,_combatLights);
                     break;
                 case ExplosionEffect:
@@ -599,7 +685,7 @@ public partial class MissionView3D : Node3D
         // Use this frame's rider and board transforms for the shield, wake and cast lights.
         if (!_world.IsMissionComplete())
             _world.Sounds.Landscape(player, _feedback.RideWeather, previous, tile, blend, (float)delta);
-        _feedback.UpdateEffects(_combatLights);
+        _feedback.UpdateEffects(_combatLights,tile as PassageTile);
         _combatLights.Present(_preferences.ReducedFlash);
         _models.ReflectLights(_combatLights);
     }

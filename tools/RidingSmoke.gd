@@ -29,9 +29,13 @@ func run():
 	assert(fixtures.PrepareCrossings(root.get_node("GameState")))
 	change_scene_to_file("res://scenes/world/World.tscn")
 	await scene_changed
-	await frames(30)
+	# Let the delivery beam clear the deck before comparing contact shadows.
+	await frames(120)
 	var rider = current_scene.get_node("Player")
 	rider.GodMode = true
+	# Jump timings and the camera travel below assume standard gravity.
+	# PrepareCrossings also rolls destinations with low gravity.
+	rider.GravityScale = 1.0
 	assert(rider.is_on_floor())
 	var floor_y = rider.position.y
 	var shoulders = root.get_camera_3d().get_parent().get_node("Rider/Torso")
@@ -93,7 +97,10 @@ func run():
 	Input.action_press("ride_jump")
 	await frames(32)
 	var camera = root.get_camera_3d()
-	var initial_y = camera.position.y
+	var initial = check_backdrop_height(camera)
+	var heights = initial
+	var ridge = camera.get_parent().get_node("NearRidge").get_child(current_scene.SegmentIndex)
+	var treeline = projected(camera,ridge.global_position).y
 	var rise = 0.0
 	Input.action_release("ride_jump")
 	await frames(3)
@@ -104,16 +111,43 @@ func run():
 	var incoming = 0.0
 	for i in 100:
 		if rider.is_on_floor(): break
-		check_backdrop_height(camera)
-		rise = maxf(rise,camera.position.y-initial_y)
+		heights = check_backdrop_height(camera,heights)
+		rise = maxf(rise,heights.x-initial.x)
+		if heights.x-initial.x > 8:
+			var near_drop = treeline-projected(camera,ridge.global_position).y
+			var far_drop = initial.y-heights.y
+			assert(near_drop > (heights.x-initial.x)*.5 and near_drop > far_drop and far_drop > 0)
 		incoming = rider.velocity.x
 		await physics_frame
 	assert(rider.is_on_floor() and rider.LastLandingPerfect)
 	assert(rider.RepeatSlot == -1 and rider.NextRepeatPower == 1)
-	assert(rise > 8 and rise < 85)
+	assert(rise > 8 and rise < 85,str("Camera rise: ",rise))
 	assert(is_equal_approx(rider.velocity.x, incoming + rider.PerfectSpeedBonus))
 	assert(current_scene.get_node("Hud/Notice").text.contains("Perfect landing"))
 	await capture("perfect")
+
+	# Complete two different moves under the normal gravity clock.
+	rider.velocity = Vector2.ZERO
+	await frames(10)
+	Input.action_press("ride_jump")
+	await frames(32)
+	Input.action_release("ride_jump")
+	await frames(3)
+	Input.action_press("trick_flip")
+	await frames(3)
+	Input.action_release("trick_flip")
+	await frames(28)
+	Input.action_press("trick_grab")
+	await frames(3)
+	Input.action_release("trick_grab")
+	for i in 60:
+		if rider.is_on_floor(): break
+		await physics_frame
+	var chain = current_scene.get_node("Hud/Style")
+	assert(rider.LastLandingPerfect and chain.visible and chain.text.contains("Kickflip") and
+		chain.text.contains("grab") and chain.text.ends_with("×2"),chain.text)
+	await frames(5)
+	await capture("arcade-chain")
 
 	# Only a charge started before the edge can use the shared button's grace window.
 	var tiles = current_scene.get_node("LevelRoot/TileLevelIndustrial/TileGenerator").get_children()
@@ -126,11 +160,14 @@ func run():
 		assert(rider.is_on_floor())
 		if edge != "air trick": ride_button(JOY_BUTTON_A,true)
 		ride_button(JOY_BUTTON_DPAD_RIGHT,true)
+		var warned = false
 		for i in 240:
 			await physics_frame
+			var signpost = current_scene.get_node("Hud/Edge")
+			if signpost.visible and signpost.text=="DROP AHEAD" and rider.is_on_floor(): warned = true
 			if not rider.is_on_floor(): break
 		ride_button(JOY_BUTTON_DPAD_RIGHT,false)
-		assert(not rider.is_on_floor())
+		assert(not rider.is_on_floor() and warned)
 		if edge == "air trick":
 			ride_button(JOY_BUTTON_A,true)
 			await frames(2)
@@ -169,6 +206,11 @@ func run():
 	await frames(24)
 	assert(rider.IsGrinding)
 	await capture("rail-contact")
+	for i in 65:
+		if current_scene.get_node("Hud/Edge").visible: break
+		await physics_frame
+	assert(rider.IsGrinding and current_scene.get_node("Hud/Edge").text=="RAIL END")
+	await capture("arcade-rail-end")
 	Input.action_release("grind")
 	# A descending rail ends directly on the deck. Check the first frame off it.
 	rider.ResetTransientState()
@@ -176,7 +218,10 @@ func run():
 	ramp.Width = 120
 	ramp.rotation = deg_to_rad(12)
 	ramp.position = Vector2(240,floor_y + rider.get_node("BoardContact").position.y) - Vector2(60,0).rotated(ramp.rotation)
+	var view = camera.get_parent()
+	var index = view.get_child_count()
 	current_scene.add_child(ramp)
+	var ramp_model = view.get_child(index)
 	rider.position = ramp.StartPoint + Vector2(10,-9)
 	rider.velocity = Vector2(230,20)
 	Input.action_press("grind")
@@ -200,5 +245,45 @@ func run():
 	Input.action_release("grind")
 	assert(rider.TrickStartSequence == before + 1 and not rider.IsGrinding)
 	assert(rider.is_on_floor() and rider.NextRepeatPower == 1)
+	if DisplayServer.get_name() != "headless":
+		# Clear the static test span before the flat-deck landing.
+		ramp_model.queue_free()
+		ramp.queue_free()
+		await check_sweep(rider,floor_y)
 	fixtures.queue_free()
 	await finish("RIDING SMOKE PASSED")
+
+func check_sweep(rider,floor_y):
+	# Drop into an unsocketed flip to isolate the two strokes from the
+	# full-kit Ollie burst and Rocket Kick. Keep the original speed test above.
+	var kit = load("res://tools/TrickFixtures.cs").new()
+	root.add_child(kit)
+	await frames(65)
+	rider.ResetTransientState()
+	kit.EquipForm(rider,"Flip",0,false)
+	rider.position = Vector2(105,floor_y-235)
+	rider.velocity = Vector2.ZERO
+	await frames(3)
+	Input.action_press("trick_flip")
+	await frames(3)
+	Input.action_release("trick_flip")
+	assert(rider.IsFlipping)
+	for i in 90:
+		if rider.is_on_floor(): break
+		await physics_frame
+	assert(rider.is_on_floor() and rider.LastLandingPerfect)
+	var at = rider.position
+	await frames(8)
+	var mesh = root.get_camera_3d().get_parent().get_node("AttackGeometry").mesh
+	var arrays = mesh.surface_get_arrays(0)
+	var points = arrays[Mesh.ARRAY_VERTEX]
+	var brushes = arrays[Mesh.ARRAY_TEX_UV2]
+	var tips = {}
+	for i in points.size():
+		if brushes[i].x != 1 or points[i].z != 16: continue
+		var dx = points[i].x-at.x
+		if absf(dx)>45 and is_equal_approx(points[i].y+at.y,13):
+			tips[signf(dx)] = true
+	assert(tips.size()==2)
+	await capture("perfect-sweep")
+	kit.queue_free()

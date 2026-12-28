@@ -1,12 +1,32 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 
 public sealed partial class PlaceholderModels
 {
+    // One unobstructed example of each assembly, under the same light.
+    internal static Node3D RegionalSamples()
+    {
+        var stage = new Node3D();
+        foreach (var zone in Enum.GetValues<Biome>())
+        {
+            var region = MissionRoute.Regions[(int)zone];
+            var body = new Color(region.Ground).Darkened(.14f);
+            var sample = new Scenery(SurfaceMaps.Scenery,GroundFinish(zone));
+            var kind = RegionalProp(zone);
+            sample.Draw(kind,Vector3.Zero,1,body,new Color(region.Accent).Lerp(body,.27f));
+            sample.Attach(stage,Casting,kind.ToString());
+        }
+        return stage;
+    }
+
     // Compare reservations to individual rendered pieces. A single bounding
     // box around the whole rotor would include empty space between blades.
     internal bool CheckFootprints()
     {
+        var regional = new HashSet<Form>();
+        foreach (var zone in Enum.GetValues<Biome>())
+            if (!regional.Add(RegionalProp(zone))) return false;
         var row = new SceneryRow();
         float seam = MissionRoute.Width;
         if (!row.Place(Form.Derrick,seam-38,1)) return false;

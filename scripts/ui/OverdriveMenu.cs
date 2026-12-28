@@ -167,7 +167,7 @@ internal partial class OverdriveMenu : Control
         var tint = focus ? Night : row.Caution ? warning : GameUi.Paper;
         var fill = focus ? (row.Caution ? warning : Gold) : new Color(hover ? "244663" : "161f35");
         if (button.Disabled) tint = new("91a3ba");
-        GameUi.Slab(c,new(0,0,w,h),fill,10);
+        GameUi.Faceplate(c,new(0,0,w,h),10,fill);
         c.DrawLine(new(6,1),new(-4,h-1),focus ? Orange : new("617392"),focus ? 6 : 2,true);
         if (focus) c.DrawLine(new(-2,1),new(-12,h-1),Gold,3,true);
         Icon(c,new(26,mid),row.Caption,row.Caution,button.Disabled || focus || row.Caution ? tint : Ice);
@@ -205,6 +205,12 @@ internal partial class OverdriveMenu : Control
         else if (label is "Continue" or "Resume" or "Save and continue")
             c.DrawColoredPolygon([p+new Vector2(-6,-9),p+new Vector2(9,0),p+new Vector2(-6,9)],ink);
         else if (label == "New game") { Line(0,-9,0,9); Line(-9,0,9,0); }
+        else if (label == "Photo mode")
+        {
+            c.DrawRect(new(p.X-10,p.Y-6,20,13),ink,false,2);
+            c.DrawCircle(p,4,ink,false,2,true);
+            Line(-5,-9,2,-9);
+        }
         else if (label is "Back" or "Cancel" or "Save and return to title")
         { Line(-8,0,9,0); Line(-8,0,-1,-7); Line(-8,0,-1,7); }
         else if (label is "Exit game" or "Save and exit")

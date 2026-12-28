@@ -15,7 +15,7 @@ public partial class GameAudio
     internal void Listen(MissionView3D view, List<(Vector3 Point, Biome Zone)> sites, long seed)
     {
         if (!_playback) return;
-        // The camera looks ahead and sits 700 px off the play plane. Listen
+        // The camera looks ahead and sits far off the play plane. Listen
         // just behind Ren instead, with a stable left/right axis during flips.
         _listener = new AudioListener3D { Name = "RiderListener" };
         view.AddChild(_listener);

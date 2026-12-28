@@ -7,11 +7,20 @@ public partial class GameAudio
 {
     private readonly List<AudioStreamPlayer> _layers = new();
     private AudioStreamPlayer[] _rails, _regions, _warnings;
-    private AudioStreamPlayer _ship, _rain, _wave, _charger, _flame, _prism, _overdrive, _turbulence;
+    private AudioStreamPlayer _ship, _rain, _current, _wave, _charger, _flame, _prism, _overdrive, _turbulence;
     private AudioStreamPlayer _strain, _coils, _unsteady, _rattle;
     private readonly AudioEffectPanner _gust = new();
     private float _beam, _torch, _duck, _speed, _chatter, _chargeHold, _railHold;
     private bool _charged;
+
+    // Share the existing recordings. Each biome still has its own reflections.
+    private static Biome Soundscape(Biome zone) => zone switch
+    {
+        Biome.Asteroid => Biome.Caves, Biome.Barrens => Biome.Desert,
+        Biome.Outpost or Biome.GunDeck => Biome.Industrial,
+        Biome.Hangar or Biome.Reactor => Biome.Station,
+        _ => MissionRoute.Habitat(zone)
+    };
 
     private void PrepareLayers()
     {
@@ -31,7 +40,11 @@ public partial class GameAudio
         _turbulence = Layer("Turbulence", "Ambience");
         _ship = Layer("Ship", "Ambience");
         _rain = Layer("Rain", "Ambience");
-        _regions = Array.ConvertAll(Enum.GetNames<Biome>(), name => Layer(name, "Ambience"));
+        _current = Stem("Current","Ambience");
+        _current.Stream = _rain.Stream;
+        _layers.Add(_current);
+        _regions = Array.ConvertAll(Array.FindAll(Enum.GetValues<Biome>(), z => Soundscape(z)==z),
+            z => Layer(z.ToString(), "Ambience"));
         _motor = Layer("Board", GameSettings.BoardBus);
         _strain = Layer("Strain", GameSettings.BoardBus);
         _coils = Layer("Coils", GameSettings.BoardBus);
@@ -50,21 +63,25 @@ public partial class GameAudio
     internal void Touchdown(PlayerController rider, float impact)
     {
         Biome zone = Biome.Station;
+        bool splash = false;
         if (rider.GetParent() is World world)
         {
             var tiles = world.ActiveLevel.TileGenerator.ActiveTiles;
             int index = world.SegmentIndex;
             var tile = tiles[index];
+            splash = tile is PassageTile { Surface:FlowSurface.Water } pool && pool.OnSurface(rider.Position);
             zone = tile.Transition && index > 0 && rider.Position.X - tile.Position.X < MissionRoute.Width/2
                 ? tiles[index-1].Zone : tile.Zone;
         }
-        var cue = zone switch
+        var cue = splash ? Cue.LandReef : zone switch
         {
             Biome.Jungle or Biome.Hills => Cue.LandLeaf,
-            Biome.Mountain => Cue.LandSnow,
+            Biome.Mountain or Biome.IceFjord => Cue.LandSnow,
             Biome.Underwater => Cue.LandReef,
-            Biome.Desert => Cue.LandSand,
-            Biome.Ruins or Biome.Caves => Cue.LandRock,
+            Biome.Desert or Biome.SunDunes => Cue.LandSand,
+            Biome.Caldera or Biome.Abyss => Cue.LandRock,
+            Biome.Wildwood => Cue.LandLeaf,
+            Biome.Ruins or Biome.Caves or Biome.Asteroid or Biome.Barrens => Cue.LandRock,
             _ => Cue.Land
         };
         Play(cue, -9 + 9*impact, 1.15f - .22f*impact);
@@ -123,8 +140,11 @@ public partial class GameAudio
         float drive = rider.OverclockActive ? 1 : _speed;
         float motorDb = -29 + drive*13 - (rail || !rider.IsOnFloor() ? 6 : 0) - _duck;
         float tuning = rider.DriveTuning;
+        // Practice can swap boards mid-ride. Ease down by up to one semitone
+        // at full speed, keeping idle pitch and motor level unchanged.
+        float board = (rider.Loadout?.GetModule(ModuleType.Board)?.Level ?? 0) / (float)RiderGear.MaxLevel;
         float pitch = .78f + drive*(.94f - .1f*tuning) + charge*.24f;
-        Blend(_motor, riding ? motorDb - tuning : -70, k, pitch);
+        Blend(_motor, riding ? motorDb - tuning : -70, k, pitch*(1 - .056f*board*drive));
         float motion = Mathf.SmoothStep(.07f, .55f, speed);
         float rise = rail ? -rider.Velocity.Y : rider.IsOnFloor() ? -rider.GetRealVelocity().Y : 0;
         float climb = motion * Mathf.SmoothStep(12, 155, rise);
@@ -258,6 +278,8 @@ public partial class GameAudio
         UpdateReflections(LocalRoom(room, tile, rider), dt);
         UpdateMobs(rider, dt);
         // Equal power across the same transition as the sky, in either direction.
+        previous = Soundscape(previous);
+        zone = Soundscape(zone);
         float k = 1 - Mathf.Exp(-7*dt);
         for (int i = 0; i < _regions.Length; i++)
         {
@@ -266,6 +288,17 @@ public partial class GameAudio
         }
         k = 1 - Mathf.Exp(-2.2f*dt);
         Blend(_rain, weather.Rain > .01f ? -35 + weather.Rain*15 - _duck : -70, k);
+        // Pitch down the spray loop as a separate voice. Keep the sound
+        // near the waterfall or chute even if the rider stops or jumps.
+        float current = 0, pitch = .61f;
+        if (tile is PassageTile { HasPool:true, Surface:FlowSurface.Water or FlowSurface.Lava } passage)
+        {
+            float x = rider.Position.X-tile.Position.X;
+            float lip = passage.BigDrop ? passage.PoolX : PassageTile.CurrentStart;
+            current = Mathf.SmoothStep(lip-118,lip+25,x)*(1-Mathf.SmoothStep(passage.PoolX+55,passage.PoolEnd,x));
+            if (passage.Surface == FlowSurface.Lava) pitch = .36f;
+        }
+        Blend(_current, current > .01f ? -21+Mathf.LinearToDb(current)-_duck : -70,1-Mathf.Exp(-7*dt),pitch);
         // Weather drifts toward +X. Crossing into a headwind brings the air
         // up on the approaching side; a tailwind softens it.
         float airflow = rider.Velocity.X - weather.Wind;

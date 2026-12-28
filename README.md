@@ -4,11 +4,17 @@
 
 ![Rider and ship in the 3D build](docs/art/RidePreview.jpg)
 
+[Before and after: inventory, rewards and guardian briefing](docs/art/ArcadeComparison.jpg) · [Tricks, combat and scenic routes](docs/art/ArcadeRide.jpg) · [Time trials, mastery and photo mode](docs/art/Arcade.jpg)
+
+[Before and after: gear, tricks, lighting and guardians](docs/art/VisualComparison.jpg) · [Mineral exhaust, rail debris, shuttle transfers and the Crown’s three phases](docs/art/VisualDetails.jpg) · [Dawn to night on four planets](docs/art/PlanetLight.jpg)
+
 [Armor and board before and after](docs/art/ArmorComparison.jpg) · [Scenery and ship before and after](docs/art/WorldComparison.jpg) · [Models from six angles](docs/art/ModelTurntable.jpg) · [Watch Ren and enemies turn at quarter speed](docs/art/Turning.webp) · [Compare turn poses](docs/art/Turning.jpg)
 
-[Opening](docs/art/Opening.jpg) · [Overdrive menus and HUD](docs/art/Overdrive.jpg) · [Destinations](docs/art/Destinations.jpg) · [Ten biomes](docs/art/EnvironmentGallery.jpg) · [Plants and rocks](docs/art/Groves.jpg) · [Terrain and bridges](docs/art/Terrain.jpg) · [Piers](docs/art/Piers.jpg) · [Passages](docs/art/Passages.jpg) · [Trick effects](docs/art/TrickEffects.jpg) · [Guardians](docs/art/GuardianGallery.jpg)
+[Opening](docs/art/Opening.jpg) · [Overdrive menus and HUD](docs/art/Overdrive.jpg) · [Destinations](docs/art/Destinations.jpg) · [Mineral worlds, rival ships and zero gravity](docs/art/Frontier.jpg) · [Original ten biomes](docs/art/EnvironmentGallery.jpg) · [Props from all 22 biomes](docs/art/RegionalProps.jpg) · [Plants and rocks](docs/art/Groves.jpg) · [Terrain and bridges](docs/art/Terrain.jpg) · [Piers](docs/art/Piers.jpg) · [Passages](docs/art/Passages.jpg) · [Trick effects](docs/art/TrickEffects.jpg) · [Guardians](docs/art/GuardianGallery.jpg)
 
 [Parallax](docs/art/Parallax.jpg) · [Buildings and machinery](docs/art/Structures.jpg) · [Moving landmarks](docs/art/LandmarkMotion.jpg) · [Grind surfaces](docs/art/GrindSurfaces.jpg) · [Grind routes](docs/art/GrindLines.jpg) · [Enemy silhouettes](docs/art/MobGallery.jpg) · [Robot paint tests](docs/art/RobotPaint.jpg)
+
+[Wildlife of all 22 biomes](docs/art/Wildlife.jpg) · [Fur, feathers and shells before and after](docs/art/WildlifeDetails.jpg) · [Wildlife at riding distance](docs/art/WildlifeRide.jpg) · [Watch four critters wander at normal speed](docs/art/WildlifeWalk.webp) · [Watch six animals at half speed](docs/art/Wildlife.webp) · [Watch a cottontail and red panda escape](docs/art/WildlifeEscape.webp)
 
 [Rider poses](docs/art/RidingEffects.jpg) · [Watch four tricks at half speed](docs/art/TrickPlayback.webp) · [Pose sequences](docs/art/TrickMotion.jpg) · [Practice library](docs/art/PracticeLibrary.jpg) · [Enemy movement](docs/art/MobMotion.jpg) · [Salvage and pads](docs/art/Salvage.jpg) · [Wildlife and vehicles](docs/art/Traffic.jpg)
 
@@ -32,23 +38,41 @@ Run the import step on a fresh checkout or when assets change. Alternatively, op
 
 **Menu controls:** Move the amber highlight with the D-pad, left stick or arrow keys. **A / Enter** selects and **B / Esc** goes back. Switch tabs with **LB/RB** or **Q/E** and switch sides with **LT / Tab**. On fields with arrows, press **Left/Right** to change the value in place. The shortcut strip shows when the shoulder buttons turn inventory pages or switch comparison tabs.
 
-Move left or right to preview one of the four **Unknown** areas. Press **Enter** or **A** on the amber card to [land and discover its mission](docs/art/MissionDiscovery.jpg). With a mouse, click a card and then the launch button. Your first landing teaches Extraction. Other landings can uncover a chase, a trick challenge, a vault or another [objective](docs/GAMEPLAY_REVIEW.md#mission-discovery). The Bridge remembers each one, even after a failed ride. Revisits are free. Further probes cost **3 / 6 / 9 scrap** for Basic, Survey and Deep. Clear 20 different areas in a sector to locate its guardian signal.
+On the [orbital map](docs/art/OrbitalMap.jpg), click a landing marker and then the launch button, or use **Left / Right** and **Enter / A**. A question mark hides an unvisited mission, a filled dot means you can retry, and a mint check marks a clear. Check the [factions and minerals](docs/CAMPAIGN_LOOP.md#planetary-control) before landing. On contested worlds, different patrols guard different areas. Defeat their robots to collect the mineral shown beside the patrol name.
 
-Short on scrap? **Bridge → Discovery** points you to a free landing, even in an earlier sector. After extraction, sort your inventory by [Power gain](docs/art/PowerGain.jpg) to compare spares. Try the **Ranged** filter for flying enemies. Check when the attack fires and how far it reaches before choosing a trick.
+Your first landing teaches Extraction. Other landings can uncover a chase, a trick challenge, a vault or another [objective](docs/GAMEPLAY_REVIEW.md#mission-discovery). The Bridge remembers each one, even after a failed ride. Revisits are free. Further probes cost **5 / 15 / 25 scrap** for Basic, Survey and Deep. Clear 20 different areas in a sector to locate its guardian signal.
 
-From the first extraction results, press **I** or **View** to open Inventory. Select **Nose grab**, then select an open trick slot with **A**, **Enter** or a click. Only compatible slots stay active. Tap the assigned button in the air to fire Chain Lightning. The **Hold attacks** filter finds grabs that attack while you hold the board. [Try both inputs in Practice](docs/art/PracticeTricks.jpg) to see which attacks fired and how much damage they dealt.
+In a new Rust Belt campaign, probes **2–5** find Cinder vents and Solar storms, an asteroid field, a barren planet and a rival warship. Probes **6 and 8** reveal the other [mineral worlds](docs/GAMEPLAY_REVIEW.md#mineral-worlds-and-rival-ships). Basic probes work for all of them.
+
+**[Rapids and high falls](docs/art/Passages.jpg):** Stay on the rushing water, lava or ice to gain speed downhill. On High Falls Lift, Plunge Gate and Powder Falls, hold right as you roll off the ledge for a level landing. Release and press a direction again to rotate. [Watch the board splash through water, skim lava and ice, and kick up snow.](docs/art/PassagePlayback.webp)
+
+**Gravity outage:** Between the cyan markers aboard a rival ship, Ren's boosters engage automatically. Steer with the arrow keys or left stick. Release to drift, thrust against your motion to turn, or hold **Shift / Y** to brake. Gravity returns at the far marker.
+
+Short on scrap? **Bridge → Discovery** points you to a free landing, even in an earlier sector. Ride within about two rider lengths of a mineral and the tractor beam pulls it in. Extract to keep it.
+
+From extraction results, press **I** or **View** to open Inventory. **Newest** puts the latest gear and loose parts together at the front of the bag. Switch to **By type** to group them. Mint underlines mark recent finds, including anything you already equipped on the ride. Scrap, minerals and tools are in **Materials**.
+
+[Read the item icons](docs/GAMEPLAY_REVIEW.md#reading-item-icons): the bag names each trick below its disc. The diamond shows **level by number** and **quality by color**. A star inside a chip’s diamond means it reached Chromatic. Inspect it for the exact level. Equip round modules, install chips at Augments and match rider gear to the three slots below Ren.
+
+[Inventory examples](docs/art/ItemIcons.png) · [All 72 techniques and 72 chips](docs/art/TrickAndChipIcons.png)
+
+Select your first **Nose grab**, then select an open trick slot with **A**, **Enter** or a click. Tap its button in the air to fire Chain Lightning. Check **Changes** for Power and **Details** for attack range and timing. A grab with an attack in **During** needs a hold. [Try both inputs in Practice](docs/art/PracticeTricks.jpg) to see which attacks fired and how much damage they dealt.
 
 **LT / Tab** jumps between the bag and the rider. To unequip, select a worn item and place it on a **+** in the bag. To scrap a spare aboard ship, press **Y / Delete** or right-click it. Review the payout and any parts that will be destroyed. **X / F** confirms and **B / Esc** cancels.
 
-The next three extractions award a **Visor**, **Hull** and **Board** in order. [Preview the mineral colors](docs/art/RiderGear.jpg) in **Inventory → Rider gear**. Each piece adds passive bonuses. Removing it restores the black visor, gray armor or white board and hover beam for that slot.
+The next three extractions award a **Visor**, **Hull** and **Board** in order. Highlight a piece in the bag to [preview the shapes and colors](docs/art/RiderGear.jpg). Each mineral has a distinct profile, and rarer pieces add trim. Each piece adds passive bonuses. Removing it restores the black visor, gray armor or white board and hover beam for that slot.
 
-You can also open **Inventory** mid-ride. Look for the colored mineral icon and numbered quality bolt beside each drop’s name. New cargo has a mint underline in the bag. Equip a trick or piece of rider gear immediately with **F**, **X** or drag-and-drop. Extract to keep your finds and changes. Install loose submodules at Augments aboard ship.
+You can also open **Inventory** mid-ride. Look for the icon and colored diamond beside each drop’s name. Equip a trick or piece of rider gear immediately with **F**, **X** or drag-and-drop. Extract to keep your finds and changes.
+
+After one clear, unlock **Augments** for a free part and tools. The **Foundry** crafts [socket parts and tools](docs/CAMPAIGN_LOOP.md#materials-and-spending) from scrap and minerals. Install a part at Augments to see its trick-specific bonus adapt to the host. Upgrades at Augments and Systems spend stored minerals directly.
 
 Play as Ren, a rail courier whose seal let raiders board the mining fleet. Follow a signal from Ren’s missing sister Iva through six sectors. **Bridge → Log** keeps the transmissions you’ve uncovered.
 
 To try all 72 riding techniques, choose **Inventory → Practice** aboard ship. Press **I → Trick library**, pick a flip, grab or grind and equip it. These copies have empty sockets and disappear when you leave Practice. Switch to **My gear** to test your own abilities against stationary and moving targets.
 
 Open **Inventory → Race** aboard ship to take turns racing a friend’s ghost. **Manage** stores five loadouts and protects favorite items. See the [playtest guide](docs/GAMEPLAY_REVIEW.md) for controls and accessibility options.
+
+For a solo run, open **Inventory → [Arcade](docs/GAMEPLAY_REVIEW.md#style-and-arcade)**. Chase your best time on a cleared course or ride the daily sprint. Perfect landings and long grinds in campaign missions unlock paint and trails when you extract. For a close look at your setup, choose **3D view** in Inventory, or pause a mission and open **Photo mode**.
 
 [Weapons and ship machinery, before and after](docs/audio/DeckCheck.mp3) · [Compare the five presets](docs/audio/PresetCheck.mp3) · [Patrols, five biomes and cover](docs/audio/SpaceCheck.mp3) · [Mountain encounter, surfaces and guardians](docs/audio/FieldCheck.mp3) · [Opening and first ride](docs/audio/SoundCheck.mp3) · [Starter ride comparison](docs/audio/MixComparison.mp3).
 
@@ -78,8 +102,8 @@ Use `-Templates 'C:\path\to\4.6.3.stable.mono'` for a custom template directory 
 | [Gameplay and verification](docs/GAMEPLAY_REVIEW.md) | Controls, saves, objectives, encounters, recovery and smoke tests |
 | [Campaign and ship](docs/CAMPAIGN_LOOP.md#current-build) | Stations, discoveries, cargo, six sectors, guardians and prestige |
 | [Tricks and equipment](docs/TRICK_SUBMODULES.md) | Loadout, sockets, combat, workshop and effect catalogs |
-| [Rider gear](docs/RIDER_GEAR.md) | Visor, Hull and Board colors, drop rates, levels and the shared passive catalog |
-| [Combo synergies and the mineral wheel](docs/COMBO_SYNERGIES.md) | Trick synergies, rider Attunement, matching sockets, plasma recipes and Chromatic progression |
+| [Rider gear](docs/RIDER_GEAR.md) | Visor, Hull and Board profiles, rarity details, drop rates, levels and the shared passive catalog |
+| [Combo synergies and the mineral wheel](docs/COMBO_SYNERGIES.md) | Trick synergies, rider Attunement, matching sockets, mineral recipes and Chromatic progression |
 | [3D environment](docs/ENVIRONMENT_INVENTORY.md) | Rider, terrain, biome art, weather, lighting, grind lines and passages |
 | [Balance simulations](docs/SIMULATION.md) | Offensive abilities by [encounter](docs/OFFENSE_BALANCE.md), [positioning](docs/OFFENSE_POSITIONING.md) and [jump timing](docs/OFFENSE_EXECUTION.md), Power benchmarks and campaign forecasts |
 | [Soundtrack](docs/MUSIC_PLAN.md) · [Sound effects and dialogue](docs/SFX_PLAN.md) | Adaptive score, effects, radio voices, recording sources and listening tests |

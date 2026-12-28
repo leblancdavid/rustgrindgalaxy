@@ -4,12 +4,16 @@ using System.Collections.Generic;
 
 public sealed partial class PlaceholderModels
 {
-    private Node3D _ridge, _overhead, _foreground, _traffic, _skyline, _orbit;
+    private Node3D _ridge, _middle, _overhead, _foreground, _traffic, _skyline, _orbit;
+    private readonly record struct ScenerySection(float Left, float Right, Node3D Ridge, Node3D Middle, Node3D High, Node3D Fringe);
+    private readonly List<ScenerySection> _sections = new();
     private readonly Node3D[] _groups = new Node3D[3];
     private readonly Biome?[] _trafficZones = new Biome?[3];
     private readonly float[] _trafficTravel = new float[3];
-    private readonly Dictionary<Biome,ArrayMesh[]> _wildlife = new();
-    private float _lastTrafficX;
+    private readonly float[] _scatter = new float[3];
+    private Node3D _convoy;
+    private readonly Dictionary<(Biome,bool),ArrayMesh[]> _wildlife = new();
+    private float _lastTrafficX, _convoyStartX;
 
     private static Form Signature(Biome zone) => zone switch
     {
@@ -18,19 +22,42 @@ public sealed partial class PlaceholderModels
         Biome.Desert => Form.Hoodoo, Biome.Mountain => Form.Fir,
         Biome.Underwater => Form.Tubes, Biome.Caves => Form.Geode,
         Biome.Ruins => Form.Obelisk, Biome.City => Form.Hotel,
+        Biome.Asteroid => Form.Geode, Biome.Barrens => Form.Hoodoo, Biome.Outpost => Form.Antenna,
+        Biome.Hangar => Form.Dock, Biome.GunDeck => Form.Dish, Biome.Reactor => Form.Stanchion,
+        Biome.Caldera => Form.Spire, Biome.Dynamo => Form.Antenna, Biome.SunDunes => Form.Obelisk,
+        Biome.Abyss => Form.Geode, Biome.IceFjord => Form.Spire, Biome.Wildwood => Form.Palm,
         _ => throw new ArgumentOutOfRangeException(nameof(zone))
     };
 
-    private const float FringeSpeed = 1.16f, RidgeSpeed = .79f, MiddleSpeed = .56f;
-    private const float OverheadSpeed = .38f, SkylineSpeed = .22f, OrbitSpeed = .047f;
+    // The artwork is sized for the riding plane. At twice the distance
+    // from the lens, a twice-sized model keeps the same apparent height.
+    // Divide its authored X by that scale to keep it on its route tile.
+    private const float FringeScale = .91f, RidgeScale = 1.47f, TrafficScale = 1.8f, MiddleScale = 2.22f;
+    private const float ConvoyScale = 3.3f, OverheadScale = 3.5f, SkylineScale = 4.6f, OrbitScale = 20;
 
-    // Space moons in their own coordinates. Reusing the mountain spacing
-    // would stack several planets on top of one another at this speed.
+    private static Node3D Layer(Node3D view,string name,float scale)
+    {
+        var layer = new Node3D { Name = name, Scale = Vector3.One*scale,
+            Position = MissionView3D.DepthOffset(scale) };
+        view.AddChild(layer);
+        return layer;
+    }
+
+    // A continuous elevation profile across the route, including gaps and
+    // lifts. Sample at each object's world X, independently of the rider.
+    private float LandscapeY(float x)
+    {
+        float tile = Mathf.Clamp(x/MissionRoute.Width,0,_sections.Count);
+        int i = Math.Min((int)tile,_sections.Count-1);
+        return Mathf.Lerp(_sections[i].Left,_sections[i].Right,tile-i);
+    }
+
+    // Space moons in orbit's local coordinates to avoid overlapping rings.
     private void BuildOrbit(MissionRoute route)
     {
         var rng = new Random(_landscapeSeed ^ 0x19f2);
         bool ringed = rng.Next(3)!=0;
-        float width = MissionRoute.Width*OrbitSpeed;
+        float width = MissionRoute.Width/OrbitScale;
         for (float x=rng.Next(125,230);x<width*route.Segments.Count+190;x+=rng.Next(635,835))
         {
             var zone = route.Segments[Math.Min(route.Segments.Count-1,(int)(x/width))].Zone;
@@ -39,7 +66,7 @@ public sealed partial class PlaceholderModels
             var day = new Color(region.Accent).Lerp(_wash,.19f);
             float radius = ringed ? rng.Next(65,94) : rng.Next(42,69);
             float? tilt = ringed ? rng.NextSingle()*.98f-.49f : null;
-            Planet(_orbit,new(x,rng.Next(75,132),0),radius,day,night,_lighting.SunDirection,
+            Planet(_orbit,new(x,rng.Next(75,132)+LandscapeY(x*OrbitScale)/OrbitScale,0),radius,day,night,_lighting.SunDirection,
                 tilt,night.Lerp(day,.81f),_landscapeSeed);
             ringed = !ringed;
         }
@@ -96,44 +123,73 @@ public sealed partial class PlaceholderModels
         AttachLights(lamps,_skyline);
     }
 
-    private void BuildDepthLayers(Node3D view, MissionRoute route)
+    private void BuildDepthLayers(Node3D view, MissionRoute route, IReadOnlyList<LevelTile> tiles)
     {
-        view.AddChild(_ridge = new Node3D { Name = "NearRidge" });
-        view.AddChild(_overhead = new Node3D { Name = "HighCrossings" });
-        view.AddChild(_skyline = new Node3D { Name = "FarSkyline" });
-        view.AddChild(_orbit = new Node3D { Name = "Orbit" });
-        view.AddChild(_foreground = new Node3D { Name = "ForegroundFringe" });
-        view.AddChild(_traffic = new Node3D { Name = "LocalTraffic" });
+        _middle = Layer(view,"MiddleDistance",MiddleScale);
+        _ridge = Layer(view,"NearRidge",RidgeScale);
+        _overhead = Layer(view,"HighCrossings",OverheadScale);
+        _skyline = Layer(view,"FarSkyline",SkylineScale);
+        _orbit = Layer(view,"Orbit",OrbitScale);
+        _foreground = Layer(view,"ForegroundFringe",FringeScale);
+        _traffic = Layer(view,"LocalTraffic",TrafficScale);
+        _convoy = Layer(view,"ReliefConvoy",ConvoyScale);
+        _convoy.Visible = false;
         for (int i=0;i<_groups.Length;i++)
         {
             _groups[i] = new Node3D();
             _traffic.AddChild(_groups[i]);
         }
 
+        Node3D Section(Node3D layer,float height)
+        {
+            var section = new Node3D { Name = $"Section{_sections.Count}", Position = Vector3.Up*(height/layer.Scale.Y) };
+            layer.AddChild(section);
+            return section;
+        }
+        foreach (var tile in tiles)
+        {
+            float origin = MissionView3D.RideHeight-tile.Position.Y;
+            float level = origin-(tile.LeftGroundY+tile.RightGroundY)*.5f;
+            _sections.Add(new(origin-tile.LeftGroundY,origin-tile.RightGroundY,
+                Section(_ridge,level),Section(_middle,level),Section(_overhead,level),Section(_foreground,level)));
+        }
         var terraces = new SceneryRow();
         var fringe = new SceneryRow();
         var plants = new List<(Form Kind,Vector3 Foot,float Size,Color Body,Color Accent)>();
         for (int index=-1; index<=route.Segments.Count; index++)
         {
-            var zone = route.Segments[Math.Clamp(index,0,route.Segments.Count-1)].Zone;
+            int tileIndex = Math.Clamp(index,0,route.Segments.Count-1);
+            var section = _sections[tileIndex];
+            var zone = route.Segments[tileIndex].Zone;
             var pack = Packs[zone];
             var region = MissionRoute.Regions[(int)zone];
             var sky = new Color(region.Sky);
             var stone = new Color(region.Ground).Lerp(_wash,.13f);
             var baseColor = sky.Lerp(stone,.46f).Darkened(.27f);
-            var accent = baseColor.Lerp(new Color(region.Accent),.36f);
+            var accent = baseColor.Lerp(DeckTrim(zone),.48f);
             var rng = new Random(unchecked(_landscapeSeed ^ index*104729));
             float start = index*MissionRoute.Width;
             var ridge = new Scenery(_foliage,LandscapeFinish(zone));
-            terraces.Advance(start*RidgeSpeed);
+            if (zone == Biome.Asteroid)
+            {
+                for (int i=0;i<14;i++)
+                    FloatRock(ridge,new(start/RidgeScale+rng.Next((int)(MissionRoute.Width/RidgeScale)),rng.Next(-234,201),-120),
+                        rng.Next(7,39),baseColor,rng.NextSingle()*Mathf.Tau);
+                ridge.Attach(section.Ridge,Casting,"OrbitingRocks");
+                continue;
+            }
+            bool ship = MissionRoute.ShipDeck(zone);
+            if (ship) Bulkheads(ridge,start/RidgeScale,zone,baseColor,stone);
+            terraces.Advance(start/RidgeScale);
             plants.Clear();
             // Keep the bases of the groves behind a continuous ridge during jumps.
-            const float width = MissionRoute.Width*RidgeSpeed/9;
+            const float width = MissionRoute.Width/RidgeScale/9;
             for (int i=0;i<9;i++)
             {
-                float x = start*RidgeSpeed + (i+.5f)*width;
-                float y = -145 + rng.Next(-25,32);
+                float x = start/RidgeScale + (i+.5f)*width;
+                float y = -145 + rng.Next(-25,32) + LandscapeY(x*RidgeScale)/RidgeScale-section.Ridge.Position.Y;
                 var p = new Vector3(x,y,-112);
+                if (ship) p.Y -= 25;
                 bool outcrop = GroundFinish(zone)!=FinishMap.Panel && zone!=Biome.Ruins;
                 var scatter = SiteRandom(p,(int)zone);
                 if (GroundFinish(zone)==FinishMap.Panel)
@@ -158,9 +214,7 @@ public sealed partial class PlaceholderModels
                 else
                 {
                     var map = GroundFinish(zone);
-                    // A deep, freely rotating backing rock can pass behind
-                    // faster or slower layers, exposing an isolated face of
-                    // a distant spire through the middle of this ridge.
+                    // Keep the backing rocks shallow enough to clear the flight lanes.
                     ridge.Rocks.Part(p+new Vector3(0,-137,-23),new(width*2.1f,343,62),
                         baseColor,Mathf.Sin(x)*.23f,finish:map,yaw:.14f*Mathf.Cos(x));
                     if (zone==Biome.Ruins)
@@ -195,23 +249,34 @@ public sealed partial class PlaceholderModels
                 for (int j=0;j<count;j++)
                 {
                     bool feature = j == 0 && (i%3 == 1 || rng.Next(5) == 0);
-                    var form = feature ? Signature(zone) : rng.Next(3) switch
+                    bool local = feature && i==4;
+                    var form = feature ? (local ? RegionalProp(zone) : Signature(zone)) : rng.Next(3) switch
                     {
                         0 => pack.Near, 1 => pack.Scatter, _ => pack.Edge
                     };
                     float height = feature ? rng.Next(88,159) : rng.Next(36,95);
+                    // Keep the windows clear across the width of the launch
+                    // cradle and engine room. Short fittings sit below the sill.
+                    if (ship && i is >=2 and <=6 && !local) continue;
+                    if (ship) height *= .67f;
                     var origin = p+new Vector3(drift+(j-(count-1)*.5f)*spacing+rng.Next(-8,9),-3,-j*11);
                     if (!outcrop && feature) origin.X = p.X+(origin.X-p.X)*.26f;
                     Color paint = baseColor.Lerp(sky,.14f*j), trim = accent.Lerp(sky,.33f);
+                    if (local)
+                    {
+                        height = ship ? 98 : 128+height*.22f;
+                        paint = baseColor.Lerp(stone,.47f);
+                        trim = accent.Lerp(DeckTrim(zone),.33f);
+                    }
                     // Tall ribbons break up the tube colonies. The smaller
                     // shoots still share the shelf with low coral and scree.
                     if (form==Form.Kelp) height *= 1.54f;
                     if (form==Form.Tubes && scatter.Next(4)==0) form = Form.Coral;
-                    if (zone is Biome.Jungle or Biome.Hills && form is Form.Broadleaf or Form.Palm)
+                    if (zone is Biome.Jungle or Biome.Hills or Biome.Wildwood && form is Form.Broadleaf or Form.Palm)
                     {
                         float growth = Mathf.Sin(x*.21f+j*4);
                         height *= 1.26f+.19f*growth;
-                        var leaf = stone.Lerp(new Color(zone==Biome.Jungle ? "267542" : "709944"),.48f);
+                        var leaf = stone.Lerp(new Color(zone==Biome.Hills ? "709944" : "267542"),.48f);
                         paint = leaf.Darkened(.17f);
                         trim = leaf.Lerp(new Color("b1c65e"),.32f+.15f*growth);
                     }
@@ -219,7 +284,7 @@ public sealed partial class PlaceholderModels
                     // consume the same scatter rolls, even if a site is full.
                     if (!feature) plants.Add((form,origin,height*.01f,paint,trim));
                     else if (terraces.Place(form,origin.X,height*.01f))
-                        Landmark(_ridge,ridge,form,origin,height*.01f,paint,trim);
+                        Landmark(section.Ridge,ridge,form,origin,height*.01f,paint,trim);
                 }
                 if (!outcrop) plants.Add((pack.Edge,p+new Vector3(28,-6,10),.35f,baseColor,stone));
                 else if (scatter.Next(4)!=0)
@@ -228,27 +293,35 @@ public sealed partial class PlaceholderModels
             foreach (var (kind,foot,size,paint,trim) in plants)
                 if (terraces.Place(kind,foot.X,size))
                     ridge.Draw(kind,foot,size,paint,trim);
-            ridge.Attach(_ridge,Casting,"Grove");
+            ridge.Attach(section.Ridge,Casting,"Grove");
 
             var high = new Scenery(finish:LandscapeFinish(zone));
-            if (rng.Next(5) != 0)
-                HighSpan(high,zone,new(start*OverheadSpeed+rng.Next(33,77),rng.Next(69,119),-198),
+            if (zone is not (Biome.Barrens or Biome.Caldera or Biome.Dynamo or Biome.SunDunes or Biome.IceFjord) &&
+                !MissionRoute.ShipDeck(zone) && rng.Next(5) != 0)
+                HighSpan(high,MissionRoute.Habitat(zone),new(start/OverheadScale+rng.Next(33,77),rng.Next(69,119),-198),
                     rng,sky.Lerp(stone,.41f),sky.Lerp(accent,.65f));
-            high.Attach(_overhead,Casting,"Span");
+            high.Attach(section.High,Casting,"Span");
 
-            // The nearest silhouettes skim the lower screen edge, below the playable lane.
+            // Plant silhouettes below the lower edge of the actual track.
+            // Leave the fall channels clear all the way to the landing.
+            var tile = tiles[tileIndex];
+            if (tile is PassageTile) continue;
             var front = new Scenery(_foliage,LandscapeFinish(zone));
             var dark = sky.Darkened(.62f);
-            fringe.Advance(start*FringeSpeed);
-            for (float x=86;x<MissionRoute.Width*FringeSpeed-86;x+=rng.Next(168,367))
+            fringe.Advance(start/FringeScale);
+            for (float x=86;x<MissionRoute.Width/FringeScale-86;x+=rng.Next(168,367))
             {
-                var p = new Vector3(start*FringeSpeed+x,-191,119);
+                float site = x*FringeScale;
+                float left = tile.GetGroundYAt(site-76), right = tile.GetGroundYAt(site+76);
+                if (left==-1 || right==-1 || tile.GetGroundYAt(site)==-1) continue;
+                float ground = MissionView3D.RideHeight-tile.Position.Y-Mathf.Max(left,right);
+                var p = new Vector3(start/FringeScale+x,ground/FringeScale-section.Fringe.Position.Y-191,119);
                 ForegroundBase(front,p,zone,dark,baseColor);
                 // The highest coral forks reach past the nominal 100 px plant height.
                 float height = rng.Next(72,pack.Edge==Form.Coral ? 100 : 128)*.01f;
                 var landmark = Signature(zone);
                 if (rng.Next(3)==0 && fringe.Place(landmark,p.X,.95f))
-                    Landmark(_foreground,front,landmark,p,.95f,dark,baseColor);
+                    Landmark(section.Fringe,front,landmark,p,.95f,dark,baseColor);
                 if (!Footprint(pack.Edge).Wild) height = Mathf.Min(height,.52f);
                 if (fringe.Place(pack.Edge,p.X+37,height))
                     front.Draw(pack.Edge,p+Vector3.Right*37,height,dark,baseColor);
@@ -256,13 +329,13 @@ public sealed partial class PlaceholderModels
                 if (fringe.Place(pack.Scatter,p.X-43,size))
                     front.Draw(pack.Scatter,p+Vector3.Left*43,size,dark,baseColor);
             }
-            front.Attach(_foreground,Casting,"Fringe");
+            front.Attach(section.Fringe,Casting,"Fringe");
         }
     }
 
     private static void ForegroundBase(Scenery batch,Vector3 p,Biome zone,Color dark,Color trim)
     {
-        if (zone is Biome.Industrial or Biome.Station or Biome.City)
+        if (GroundFinish(zone)==FinishMap.Panel)
         {
             batch.Part(p+Vector3.Down*8,new(154,18,32),dark);
             batch.Part(p+new Vector3(0,-4,17),new(156,3,4),trim);
@@ -437,48 +510,71 @@ public sealed partial class PlaceholderModels
         }
     }
 
-    private void MoveDepthLayers(Vector3 focus,float skyTravel,float riderY,float dt,Biome zone)
+    private void UpdateTraffic(Vector3 focus,Vector3 rider,float dt,Biome zone)
     {
-        // Keep nearby silhouettes at their authored screen heights. The deck
-        // and its rooted props still pass the camera at their world heights.
-        _ridge.Position = MissionView3D.BackgroundPosition(focus,RidgeSpeed,180);
-        _middle.Position = MissionView3D.BackgroundPosition(focus,MiddleSpeed,425);
-        _overhead.Position = MissionView3D.BackgroundPosition(focus,OverheadSpeed,785);
-        _skyline.Position = MissionView3D.BackgroundPosition(focus,SkylineSpeed,1090,skyTravel);
-        // At 13° the widest rotated foothill reaches Z -1718. Leave room
-        // for both sides of the largest ring before the horizon at Z -2066.
-        _orbit.Position = MissionView3D.BackgroundPosition(focus,OrbitSpeed,1940,skyTravel);
         _foreground.Visible = !_weather.ReducedMotion;
-        // Lower the fringe only when the camera trails a fast fall.
-        var fringe = MissionView3D.BackgroundPosition(focus,FringeSpeed,0);
-        fringe.Y = Mathf.Min(fringe.Y,riderY+20);
-        // The moving boulders reach back to Z 60 and the fixed ledges reach
-        // forward to Z 109. Separate them without shifting the projected edge.
-        _foreground.Position = fringe + MissionView3D.RideBasis.Z*104;
-
-        // The flocks fly between the trees and the landmarks. Integrate
-        // their own travel and change vehicles out of view at a biome seam.
-        const float travel = .67f;
-        _traffic.Position = focus-MissionView3D.RideBasis.Z*318;
+        // Start each flight beside the current stretch, then let it fly on
+        // its own. A boost may keep the escorts in view beyond eight seconds.
+        float pass = Mathf.PosMod(_motionTime+(_landscapeSeed&63),91);
+        if (!_convoy.Visible) _convoyStartX = focus.X;
+        float tugX = _convoyStartX+(-790+pass*174)*ConvoyScale;
+        bool passing = pass<8 || _convoy.Visible && Mathf.Abs(tugX-focus.X)<760*ConvoyScale;
+        _convoy.Visible = !_weather.ReducedMotion && passing && !MissionRoute.ShipDeck(zone) &&
+            zone is not (Biome.Underwater or Biome.Caves or Biome.Abyss or Biome.Station);
+        if (_convoy.Visible)
+        {
+            if (_convoy.GetChildCount()==0)
+                for (int k=-1;k<=1;k++)
+                {
+                    var craft = new Node3D { Position = new(-Mathf.Abs(k)*108,k*22,0), Scale = Vector3.One*(k==0 ? 1.55f : .78f) };
+                    _convoy.AddChild(craft);
+                    BuildShuttle(craft,k==0 ? Biome.Industrial : Biome.City,1,new("213856"),new("fda34c"));
+                }
+            _convoy.Position = MissionView3D.DepthOffset(ConvoyScale)
+                +new Vector3(tugX,LandscapeY(tugX)+(131+pass*3)*ConvoyScale,0);
+        }
         bool cut = Mathf.Abs(focus.X-_lastTrafficX)>320;
         _lastTrafficX = focus.X;
+        var lens = _traffic.ToLocal(focus+MissionView3D.RideBasis.Z*MissionView3D.RideDistance);
+        var board = _traffic.ToLocal(rider);
         for (int i=0;i<_groups.Length;i++)
         {
+            // Keep the original local traffic in the near lane. Two smaller
+            // groups of the region's native species pass in opposite directions.
+            bool regional = i!=0;
             int dir = i == 1 ? -1 : 1;
             var kind = _trafficZones[i] ?? zone;
-            float speed = kind == Biome.Underwater ? 14 : kind == Biome.City ? 64 : 31;
-            _trafficTravel[i] += dt*dir*speed*(.84f+i*.16f);
-            float x = Mathf.PosMod(451*i+_trafficTravel[i]-focus.X*travel,1370)-685;
-            if (_trafficZones[i] != zone && (!_trafficZones[i].HasValue || cut || Mathf.Abs(x)>545))
+            float speed = regional ? FlightSpeed(Fauna[kind].Flight) :
+                kind == Biome.Underwater ? 14 : kind == Biome.City ? 64 : 31;
+            _trafficTravel[i] += dt*dir*speed*(.84f+i*.16f+1.8f*_scatter[i]);
+            // Recycle a flight only when it leaves the visible part of the
+            // route. Camera motion between wraps never changes its position.
+            float x = 451*i+_trafficTravel[i]-685;
+            x += 1370*Mathf.Round((lens.X-x)/1370);
+            if (_trafficZones[i] != zone && (!_trafficZones[i].HasValue || cut || Mathf.Abs(x-lens.X)>545))
             {
                 PopulateTraffic(i,zone);
                 kind = zone;
             }
-            // Two passing tugs can be just 15 px apart at the extremes of
-            // their bob. Give each lane its own depth without moving it on screen.
-            var lane = new Vector3(x,38+31*i+8*Mathf.Sin(_motionTime*.94f+3*i),-94);
-            _groups[i].Position = lane + MissionView3D.RideBasis.Z*((1-i)*23);
-            if (kind != Biome.Underwater && !IsFlock(kind)) continue;
+            // Give passing groups separate depths even at the extremes of their bob.
+            var lane = new Vector3(x,38+31*i+8*Mathf.Sin(_motionTime*.94f+3*i),-94)
+                +MissionView3D.RideBasis.Z*((1-i)*23);
+            lane.Y += LandscapeY(x*TrafficScale)/TrafficScale;
+            // Compare the flock with the sightline through the rider before
+            // adding its escape motion. A jump can bring them into alignment.
+            var behindRider = lens.Lerp(board,(lane.Z-lens.Z)/(board.Z-lens.Z));
+            bool wildlife = regional || kind==Biome.Underwater || IsFlock(kind);
+            bool close = wildlife && Mathf.Abs(x-behindRider.X)<105 && Mathf.Abs(lane.Y-behindRider.Y)<39;
+            _scatter[i] = cut || _weather.ReducedMotion ? 0 :
+                Mathf.MoveToward(_scatter[i],close ? 1 : 0,dt*(close ? 4 : .76f));
+            lane.Y += _scatter[i]*31;
+            _groups[i].Position = lane;
+            if (!wildlife) continue;
+            if (regional)
+            {
+                FlyGroup(_groups[i],Fauna[kind].Flight,dir,_scatter[i]);
+                continue;
+            }
             for (int j=0;j<_groups[i].GetChildCount();j++)
             {
                 var actor = _groups[i].GetChild<Node3D>(j);
@@ -486,7 +582,7 @@ public sealed partial class PlaceholderModels
                 float shift = Mathf.Sin(phase*.37f);
                 float size = .77f+.045f*((3*i+7*j)%6);
                 actor.Position = new(-dir*j*(kind==Biome.Underwater ? 15 : 21)+.68f*shift,
-                    Mathf.Sin(8*j+i)*8+Mathf.Sin(phase*.26f)*2.7f,j*.5f);
+                    Mathf.Sin(8*j+i)*(8+_scatter[i]*17)+Mathf.Sin(phase*.26f)*2.7f,j*.5f);
                 if (kind == Biome.Underwater)
                 {
                     actor.Basis = new Basis(Vector3.Back,.12f*shift)*new Basis(Vector3.Up,.34f*Mathf.Sin(phase))
@@ -497,7 +593,7 @@ public sealed partial class PlaceholderModels
                 }
                 else
                 {
-                    bool bat = kind is Biome.Caves or Biome.Ruins;
+                    bool bat = MissionRoute.Habitat(kind) is Biome.Caves or Biome.Ruins;
                     actor.Basis = new Basis(Vector3.Back,.16f*shift)*new Basis(Vector3.Up,dir*(.52f+.13f*shift))
                         *Basis.FromScale(Vector3.One*size);
                     // A flap travels down the flock; bats keep beating between glides.
@@ -513,7 +609,7 @@ public sealed partial class PlaceholderModels
         }
     }
 
-    private static bool IsFlock(Biome zone) => zone is Biome.Jungle or Biome.Hills or Biome.Mountain
+    private static bool IsFlock(Biome zone) => MissionRoute.Habitat(zone) is Biome.Jungle or Biome.Hills or Biome.Mountain
         or Biome.Desert or Biome.Caves or Biome.Ruins;
 
     // Bake once per biome. The first meshes pivot at the wing roots or tail joint.
@@ -530,6 +626,7 @@ public sealed partial class PlaceholderModels
                 tail.Plate(edge,.48f,.9f,new(.65f,0),new(-4,s*3.4f),new(-3,s*.61f),new(-1.15f,0));
             frame.Solid(orb,default,new(10.3f,4.9f,3.3f),body,edge);
             // A lateral line and two gill bars on each flank.
+            frame.SetSurfaceData(Bare);
             frame.Bar(edge,1.66f,new(-3.7f,.34f),new(1.7f,.86f),.29f,.67f);
             for (int j=0;j<2;j++)
                 frame.Bar(pale,1.69f,new(.7f+j*.69f,.54f),new(.31f+j*.69f,-.61f),.21f,.44f);
@@ -556,6 +653,7 @@ public sealed partial class PlaceholderModels
         }
         frame.Solid(orb,new(0,-.5f,0),new(3,3.3f,4.3f),body,bat ? edge : pale);
         frame.Solid(orb,new(0,.6f,1.16f),new(2.24f,2.26f,2.4f),body,shade);
+        frame.SetSurfaceData(Bare);
         frame.Plate(bat ? shade : ArmorDetails.Brass,2.8f,1.1f,new(-.54f,.5f),new(.54f,.5f),new(0,-.31f));
         wings[2] = frame.Bake();
         return wings;
@@ -563,27 +661,30 @@ public sealed partial class PlaceholderModels
 
     // Each station gives the span and the leading and trailing edges. The
     // scallops and feather tips share the wing's skin, including the underside.
-    private static ArrayMesh FlightWing(int side,bool bat,bool swift,Color body,Color edge)
+    private static ArrayMesh FlightWing(int side,bool bat,bool swift,Color body,Color edge,bool banded=false)
     {
         float tip = swift ? 1.5f : .53f;
         Vector3[] span = bat
             ? [new(0,0,0),new(1,.56f,-1.4f),new(2.4f,1.73f,-1.62f),new(3.8f,2.9f,-3.1f),
                new(4.6f,3.2f,-1.34f),new(5.4f,3,-1.35f),new(6.9f,2.2f,-2.34f),
                new(7.6f,1.6f,-1),new(8.6f,.5f,-.86f),new(10,-1.55f,-1.55f)]
-            : [new(0,0,0),new(1,.76f,-1),new(3.1f,2.1f,-1.24f),new(5.2f,2.4f,tip-3.14f),
-               new(5.6f,2.42f,tip-2.25f),new(6.8f,2.3f,tip-2.45f),new(7.1f,2.22f,tip-1.63f),
-               new(8.3f,2,tip-1.68f),new(8.55f,1.95f,tip-.97f),new(10,tip,tip)];
+            : [new(0,0,0),new(1,.76f,-1),new(3.1f,2.1f,-1.42f),new(4.3f,2.34f,tip-3.18f),
+               new(4.54f,2.38f,tip-2.49f),new(5.72f,2.43f,tip-3.07f),new(5.89f,2.39f,tip-1.96f),
+               new(7.14f,2.22f,tip-2.62f),new(7.28f,2.2f,tip-1.43f),new(8.48f,1.97f,tip-1.85f),
+               new(8.61f,1.91f,tip-.72f),new(9.36f,1.74f,tip-.93f),new(9.46f,1.68f,tip-.39f),new(10,tip,tip)];
         using var wing = new SurfaceTool();
         wing.Begin(Mesh.PrimitiveType.Triangles);
         var finish = bat ? FinishMap.Membrane : FinishMap.Enamel;
         var top = SurfaceMaps.WithFinish(body.Lerp(edge,.21f),finish);
         var underside = SurfaceMaps.WithFinish(body.Darkened(.35f),finish);
+        var stripe = SurfaceMaps.WithFinish(edge,finish);
+        var tipColor = SurfaceMaps.WithFinish(body.Darkened(.57f),finish);
         void Point(int i,int corner)
         {
             var p = span[i];
             float chord = p.Y-p.Z;
             float depth = Mathf.Min(.54f,chord*.16f);
-            wing.SetColor(corner==2 ? underside : top);
+            wing.SetColor(banded && p.X>=7 ? tipColor : banded && i is 4 or 5 ? stripe : corner==2 ? underside : top);
             wing.AddVertex(new(side*p.X,corner==0 ? p.Y : corner==2 ? p.Z : p.Y-chord*.43f,
                 corner==1 ? depth : corner==3 ? -depth : 0));
         }
@@ -605,8 +706,12 @@ public sealed partial class PlaceholderModels
         var region = MissionRoute.Regions[(int)zone];
         var hull = new Color(region.Sky).Darkened(.39f);
         var light = hull.Lerp(new Color(region.Accent),.61f);
-        bool school = zone==Biome.Underwater;
-        if ((school || IsFlock(zone)) && !_wildlife.ContainsKey(zone)) _wildlife[zone] = Wildlife(zone,hull,light);
+        bool regional = i!=0, school = zone==Biome.Underwater;
+        if (!regional && !school && !IsFlock(zone) && _faction!=null)
+            light = hull.Lerp(_faction.Paint.Primary,.72f);
+        var animals = Fauna[zone];
+        if ((regional || school || IsFlock(zone)) && !_wildlife.ContainsKey((zone,regional)))
+            _wildlife[(zone,regional)] = regional ? RegionalFlight(zone,animals) : Wildlife(MissionRoute.Habitat(zone),hull,light);
         var group = _groups[i];
         foreach (var old in group.GetChildren())
         {
@@ -614,15 +719,26 @@ public sealed partial class PlaceholderModels
             old.QueueFree();
         }
         int dir = i == 1 ? -1 : 1;
-        int count = school ? 9 : IsFlock(zone) ? 5 : 1;
+        int count = regional ? FlightCount(animals.Flight,i) : school ? 9 : IsFlock(zone) ? 5 : 1;
+        _wildlife.TryGetValue((zone,regional),out var wildlife);
         for (int j=0;j<count;j++)
         {
             var actor = new Node3D();
             group.AddChild(actor);
-            if (_wildlife.TryGetValue(zone,out var wildlife))
+            if (wildlife!=null)
             {
-                actor.Name = school ? $"Fish{j}" : $"Flier{j}";
-                foreach (var mesh in wildlife) Fit(actor,mesh,castShadow:false);
+                actor.Name = regional ? $"{animals.Flier}{j}" : school ? $"Fish{j}" : $"Flier{j}";
+                if (!regional && school)
+                {
+                    AnimalPart(actor,wildlife[0],AnimalSurface.Skin,airborne:true);
+                    AnimalPart(actor,wildlife[1],AnimalSurface.Scales,airborne:true);
+                }
+                else
+                {
+                    var flight = regional ? animals.Flight :
+                        MissionRoute.Habitat(zone) is Biome.Caves or Biome.Ruins ? Flight.Bat : Flight.Bird;
+                    FlightParts(actor,wildlife,flight);
+                }
             }
             else BuildShuttle(actor,zone,dir,hull,light);
         }

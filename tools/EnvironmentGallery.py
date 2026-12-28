@@ -1,4 +1,5 @@
 """Assemble windowed environment, passage, ship and weather captures with Pillow (Windows)."""
+import json
 import os
 import sys
 from pathlib import Path
@@ -9,6 +10,9 @@ from PIL import Image, ImageDraw, ImageFont
 source = Path(os.environ["APPDATA"]) / "Godot/app_userdata/Rust Grind Galaxy"
 output = Path(__file__).resolve().parents[1] / "docs/art/EnvironmentGallery.jpg"
 zones = "Industrial Station Jungle Hills Desert Mountain Underwater Caves Ruins City".split()
+# Index by Biome, including the campaign regions outside the ten-zone fixture.
+regions = zones + ["Asteroid belt", "Basalt wastes", "Relay base", "Launch bay", "Gun deck", "Drive core",
+                   "Cinder vents", "Solar storm", "Lumen dunes", "Umbra depths", "Azure fjord", "Verdant grove"]
 font = ImageFont.truetype("C:/Windows/Fonts/segoeuib.ttf", 21)
 
 
@@ -62,6 +66,238 @@ def world_comparison(before):
     grid.save(output.with_name("WorldComparison.jpg"), quality=95, subsampling=0)
 
 
+def passage_gallery():
+    samples = [
+        ("lift-wall", "FREIGHT LIFT  /  ASCENT"), ("lift-ollie", "FREIGHT LIFT  /  OLLIE"),
+        ("phase-entry", "PHASE GATE  /  ENTRY"), ("passage-4", "PHASE GATE  /  EXIT"),
+        ("passage-1", "CASCADE"), ("passage-3", "GRAVITY INVERTER"),
+        ("passage-5", "CRYSTAL HOLLOW  /  TRAPDOOR"), ("hollow-exit", "CRYSTAL HOLLOW  /  EXIT"),
+        ("river-chute", "RIVER RAPIDS  /  CURRENT"), ("river-pool", "RIVER RAPIDS  /  POOL"),
+        ("lava-chute", "LAVA RUN  /  CINDER VENTS"), ("lava-pool", "LAVA RUN  /  BASIN"),
+        ("ice-chute", "FROZEN LAKE  /  CHUTE"), ("ice-pool", "FROZEN LAKE  /  GLIDE"),
+        ("high-lift", "HIGH FALLS LIFT  /  ASCENT"), ("high-drop", "HIGH FALLS LIFT  /  688 PX DROP"),
+        ("gate-pool", "PLUNGE GATE  /  LANDING"), ("plunge-inlet", "PLUNGE GATE  /  LOWER RING"),
+        ("lava-fall", "PLUNGE GATE  /  LAVA FALLS"), ("ice-fall", "HIGH FALLS LIFT  /  FROZEN BASIN"),
+        ("powder-fall", "POWDER FALLS  /  SNOW PEAKS"), ("powder-landing", "POWDER FALLS  /  LANDING"),
+    ]
+    passages = Image.new("RGB", (1448, 324*(len(samples)//2)-8), "#111b2b")
+    draw = ImageDraw.Draw(passages)
+    for i, (sample, name) in enumerate(samples):
+        x, y = 728*(i % 2), 324*(i // 2)
+        draw.text((x+10, y+6), name, font=font, fill="#ffc572")
+        with Image.open(source / f"smoke-{sample}.png") as image:
+            frame = image.resize((1920, 1080), Image.Resampling.LANCZOS)
+            crop = frame.crop((0, 158, 1920, 894))
+            passages.paste(crop.resize((720, 276), Image.Resampling.LANCZOS), (x, y+40))
+    passages.save(output.with_name("Passages.jpg"), quality=95)
+
+
+def frontier_gallery():
+    """Compare the regional terrain, faction markings and outage on campaign rides."""
+    samples = [(i, regions[i]) for i in (16, 17, 18, 19, 20, 21, 10, 11, 12, 13, 14, 15)]
+    samples += [(None, "Warships on the Bridge"), ("booster-turn", "Gravity outage")]
+    grid = Image.new("RGB", (1448, 6*294+445), "#111b2b")
+    pen = ImageDraw.Draw(grid)
+    for i, (sample, name) in enumerate(samples):
+        x, y = 728*(i % 2), 294*(i // 2)
+        pen.text((x+10, y+4), name.upper(), font=font, fill="#ffc572")
+        if sample is None:
+            for row, site in enumerate([4, 9]):
+                with Image.open(source / f"smoke-survey-{site}.png") as chart:
+                    frame = chart.resize((1920, 1080), Image.Resampling.LANCZOS)
+                    preview = frame.crop((575, 274, 1834, 624))
+                    grid.paste(preview.resize((720, 200), Image.Resampling.LANCZOS), (x, y+36+row*205))
+            continue
+        label = f"frontier-{sample}" if isinstance(sample, int) else sample
+        with Image.open(source / f"smoke-{label}.png") as shot:
+            frame = shot.resize((1920, 1080), Image.Resampling.LANCZOS)
+            if sample in (13, 15):
+                # The longer boarding briefing occupies two lines at spawn.
+                frame = frame.crop((128, 134, 1792, 716))
+            elif isinstance(sample, int):
+                frame = frame.crop((0, 134, 1920, 806))
+            grid.paste(frame.resize((720, round(frame.height*720/frame.width)), Image.Resampling.LANCZOS), (x, y+36))
+    grid.save(output.with_name("Frontier.jpg"), quality=92, subsampling=0)
+
+
+def prop_gallery():
+    """Two rows of original props, then the asteroid, ship and mineral regions."""
+    sheet = Image.new("RGB", (1680, 4*312), "#111b2b")
+    pen = ImageDraw.Draw(sheet)
+    for first, columns in [(0, 5), (10, 6)]:
+        with Image.open(source / f"smoke-regional-{first}.png") as frame:
+            size = frame.width/columns
+            for i in range(2*columns):
+                col, row = i%columns, i//columns
+                left, top = col*size, frame.height/2+(row-1)*size
+                crop = frame.crop((left, top, left+size, top+size))
+                x = (2*col+1)*sheet.width//(2*columns)
+                y = (row+(2 if first else 0))*312
+                sheet.paste(crop.resize((268, 268), Image.Resampling.LANCZOS), (x-134, y))
+                pen.text((x, y+286), regions[first+i].upper(), font=font, anchor="mm", fill="#ffc572")
+    sheet.save(output.with_name("RegionalProps.jpg"), quality=95, subsampling=0)
+
+
+def wildlife_comparison(before):
+    """Match the two full-size portrait cameras, keeping the original model scale."""
+    pairs = json.loads((source / "wildlife.json").read_text(encoding="utf8"))
+    samples = [(3, 1), (21, 1), (0, 1), (4, 1), (2, 1), (7, 1), (8, 1), (6, 1), (5, 0), (2, 0)]
+    sheet = Image.new("RGB", (2064, 440*(len(samples)//2)), "#101a2a")
+    draw = ImageDraw.Draw(sheet)
+    for i, (zone, subject) in enumerate(samples):
+        x, y = 6+i%2*1032, i//2*440
+        draw.text((x+510, y+23), pairs[zone][subject].upper(), font=font, anchor="mm", fill="#ffc572")
+        for col, (folder, title) in enumerate(((Path(before), "BEFORE"), (source, "AFTER"))):
+            draw.text((x+12+996*col, y+23), title, font=font, anchor="rm" if col else "lm", fill="#d5eaf8")
+            with Image.open(folder / f"smoke-wildlife-{zone:02}.png") as shot:
+                assert shot.size == (1920, 1080)
+                center = 489+942*subject
+                crop = shot.crop((center-444, 204, center+444, 876))
+                sheet.paste(crop.resize((508, 384), Image.Resampling.LANCZOS), (x+col*512, y+46))
+    sheet.save(output.with_name("WildlifeDetails.jpg"), quality=96, subsampling=0)
+
+
+def wildlife_gallery():
+    """Use the actual actor names and the two poses captured in each region."""
+    pairs = json.loads((source / "wildlife.json").read_text(encoding="utf8"))
+    assert len(pairs) == len(regions)
+    w, h = 480, 234
+    row = h + 78
+    grid = Image.new("RGB", (4*(w+12), 6*row), "#101a2a")
+    draw = ImageDraw.Draw(grid)
+    label = ImageFont.truetype("C:/Windows/Fonts/segoeui.ttf", 20)
+    for i, names in enumerate(pairs):
+        # Leave the last two rows together for the six rich mineral biomes.
+        r, col = divmod(i, 4) if i < 16 else divmod(i-16, 3)
+        x = 6+col*(w+12)+(0 if i < 16 else (w+12)//2)
+        y = (r if i < 16 else r+4)*row
+        draw.text((x+w//2, y+18), regions[i].upper(), anchor="mm", font=font, fill="#ffc572")
+        with Image.open(source / f"smoke-wildlife-{i:02}.png") as shot:
+            image = shot.resize((w, w*9//16), Image.Resampling.LANCZOS)
+            top = (image.height-h)//2
+            grid.paste(image.crop((0, top, w, top+h)), (x, y+36))
+        for j, name in enumerate(names):
+            draw.text((x+(2*j+1)*w//4, y+h+53), name, anchor="mm", font=label, fill="#d5eaf8")
+    grid.save(output.with_name("Wildlife.jpg"), quality=95, subsampling=0)
+    # Keep the entire width of the ride camera, including the rider for scale.
+    samples = (2, 3, 5, 10, 16, 18, 19, 21)
+    rides = Image.new("RGB", (1928, len(samples)//2*348), "#101a2a")
+    draw = ImageDraw.Draw(rides)
+    for i, zone in enumerate(samples):
+        x, y = i%2*968, i//2*348
+        draw.text((x+10, y+19), regions[zone].upper(), font=font, anchor="lm", fill="#ffc572")
+        draw.text((x+950, y+19), "  /  ".join(pairs[zone]), font=label, anchor="rm", fill="#d5eaf8")
+        with Image.open(source / f"smoke-wildlife-ride-{zone:02}.png") as shot:
+            frame = shot.resize((960, 540), Image.Resampling.LANCZOS)
+            rides.paste(frame.crop((0, 48, 960, 352)), (x, y+38))
+    rides.save(output.with_name("WildlifeRide.jpg"), quality=94, subsampling=0)
+    if "--motion" not in sys.argv:
+        return
+    frames = []
+    for frame in range(45):
+        grid = Image.new("RGB", (1216, 528), "#101a2a")
+        draw = ImageDraw.Draw(grid)
+        for take, zone in enumerate((2, 6, 19, 3, 20, 21)):
+            x, y = take%3*408, take//3*264
+            draw.text((x+200, y+19), pairs[zone][take//3].upper(), anchor="mm", font=font, fill="#ffc572")
+            with Image.open(source / f"smoke-wildlife-{take}-{frame:02}.png") as shot:
+                grid.paste(shot.resize((400, 225), Image.Resampling.LANCZOS), (x, y+36))
+        frames.append(grid)
+    frames[0].save(output.with_name("Wildlife.webp"), save_all=True, append_images=frames[1:],
+                   duration=67, loop=0, quality=88, method=5)
+    # Six seconds at the original walking speed, sampled every third tick.
+    frames = []
+    for frame in range(120):
+        grid = Image.new("RGB", (904, 580), "#101a2a")
+        draw = ImageDraw.Draw(grid)
+        for take, zone in enumerate((0, 3, 6, 21)):
+            x, y = take%2*456, take//2*292
+            draw.text((x+10, y+18), regions[zone].upper(), anchor="lm", font=font, fill="#ffc572")
+            draw.text((x+438, y+18), pairs[zone][1], anchor="rm", font=label, fill="#d5eaf8")
+            with Image.open(source / f"smoke-wander-{take}-{frame:02}.png") as shot:
+                grid.paste(shot.resize((448, 252), Image.Resampling.LANCZOS), (x, y+36))
+        frames.append(grid)
+    frames[0].save(output.with_name("WildlifeWalk.webp"), save_all=True, append_images=frames[1:],
+                   duration=50, loop=0, quality=87, method=5)
+    frames = []
+    for frame in range(45):
+        grid = Image.new("RGB", (1128, 351), "#101a2a")
+        draw = ImageDraw.Draw(grid)
+        for take, zone in enumerate((3, 21)):
+            x = take*568
+            draw.text((x+10, 18), regions[zone].upper(), anchor="lm", font=font, fill="#ffc572")
+            draw.text((x+550, 18), pairs[zone][1], anchor="rm", font=label, fill="#d5eaf8")
+            with Image.open(source / f"smoke-escape-{take}-{frame:02}.png") as shot:
+                grid.paste(shot.resize((560, 315), Image.Resampling.LANCZOS), (x, 36))
+        frames.append(grid)
+    frames[0].save(output.with_name("WildlifeEscape.webp"), save_all=True, append_images=frames[1:],
+                   duration=67, loop=0, quality=88, method=5)
+
+
+def trail_gallery():
+    # The same point on the second rolling tile of each downhill profile.
+    trails = ["Hills", "Jungle", "Desert", "Mountain", "Caves", "Underwater", "Ruins", "Industrial", "City",
+              "Barrens", "SunDunes", "IceFjord"]
+    titles = {"Barrens": regions[11], "SunDunes": regions[18], "IceFjord": regions[20]}
+    if "--trails-only" not in sys.argv and not all((source / f"smoke-{name}.png").exists() for name in trails):
+        return
+    descents = Image.new("RGB", (1936, 4*308-8), "#111b2b")
+    draw = ImageDraw.Draw(descents)
+    for i, name in enumerate(trails):
+        x, y = i%3*648, i//3*308
+        draw.text((x+10, y+4), titles.get(name, name).upper(), font=font, fill="#ffc572")
+        with Image.open(source / f"smoke-{name}.png") as image:
+            frame = image.resize((1920, 1080), Image.Resampling.LANCZOS)
+            descents.paste(frame.crop((0, 98, 1920, 878)).resize((640, 260), Image.Resampling.LANCZOS), (x, y+40))
+    descents.save(output.with_name("Trails.jpg"), quality=95)
+
+
+def ridge_gallery(filename, prefix, views):
+    if not all((source / f"smoke-{prefix}-{zone:02}.png").exists() for zone, _ in views):
+        return
+    detail = Image.new("RGB", (1612, 500*(len(views)//2)-10), "#111b2b")
+    draw = ImageDraw.Draw(detail)
+    for i, (zone, title) in enumerate(views):
+        x, y = i%2*812, i//2*500
+        draw.text((x+10, y+4), title, font=font, fill="#ffc572")
+        with Image.open(source / f"smoke-{prefix}-{zone:02}.png") as image:
+            detail.paste(image.resize((800, 450), Image.Resampling.LANCZOS), (x, y+40))
+    detail.save(output.with_name(filename), quality=96)
+
+
+if "--frontier-only" in sys.argv:
+    frontier_gallery()
+    sys.exit(0)
+
+
+if "--wildlife-before" in sys.argv:
+    wildlife_comparison(sys.argv[sys.argv.index("--wildlife-before")+1])
+    sys.exit(0)
+
+
+if "--wildlife-only" in sys.argv:
+    wildlife_gallery()
+    sys.exit(0)
+
+
+if "--props-only" in sys.argv:
+    prop_gallery()
+    sys.exit(0)
+
+
+if "--trails-only" in sys.argv:
+    trail_gallery()
+    sys.exit(0)
+
+
+if "--passages-only" in sys.argv:
+    passage_gallery()
+    if "--motion" in sys.argv:
+        from CharacterGallery import playback
+        playback("spray", "PassagePlayback", ["Plunge Gate  /  splashdown", "Lava Run  /  molten spray",
+                                              "Frozen Lake  /  ice shards", "Powder Falls  /  snow plume"])
+    sys.exit(0)
+
 if "--world-before" in sys.argv:
     world_comparison(sys.argv[sys.argv.index("--world-before")+1])
     sys.exit(0)
@@ -81,6 +317,16 @@ for i, name in enumerate(zones):
 sheet.save(output, quality=91)
 
 if "--biomes-only" in sys.argv:
+    sys.exit(0)
+
+ridge_gallery("Groves.jpg", "grove", [
+    (2, "JUNGLE  /  PALMS"), (3, "HILLS  /  BROADLEAVES"), (4, "DESERT  /  SANDSTONE AND CACTI"),
+    (5, "MOUNTAIN  /  FIR AND PINE"), (6, "REEF  /  TUBE SPONGES"), (7, "CAVES  /  CRYSTALS")])
+ridge_gallery("Structures.jpg", "works", [
+    (0, "FOUNDRY  /  CARGO HOIST"), (1, "STATION  /  DOCKING RINGS"),
+    (8, "RUINS  /  SOLAR GATE"), (9, "CITY  /  ROOFTOPS")])
+
+if "--biomes-and-ridges" in sys.argv:
     sys.exit(0)
 
 if (source / "smoke-parallax-3.png").exists():
@@ -141,18 +387,7 @@ if all((source / f"smoke-grind-line-{i}.png").exists() for i in range(len(lines)
             riding.paste(frame.crop((320, 170, 1920, 790)).resize((800, 310), Image.Resampling.LANCZOS), (x, y+40))
     riding.save(output.with_name("GrindLines.jpg"), quality=96)
 
-# The same point on the second rolling tile in each planetary starting region.
-trails = ["Hills", "Jungle", "Desert", "Mountain", "Caves", "Underwater", "Ruins", "Industrial", "City"]
-if all((source / f"smoke-{name}.png").exists() for name in trails):
-    descents = Image.new("RGB", (1936, 916), "#111b2b")
-    draw = ImageDraw.Draw(descents)
-    for i, name in enumerate(trails):
-        x, y = i%3*648, i//3*308
-        draw.text((x+10, y+4), name.upper(), font=font, fill="#ffc572")
-        with Image.open(source / f"smoke-{name}.png") as image:
-            frame = image.resize((1920, 1080), Image.Resampling.LANCZOS)
-            descents.paste(frame.crop((0, 133, 1920, 889)).resize((640, 252), Image.Resampling.LANCZOS), (x, y+40))
-    descents.save(output.with_name("Trails.jpg"), quality=95)
+trail_gallery()
 
 terrain_samples = [
     ("Hills", "HILLS  /  ROOTS AND MOSS"),
@@ -194,26 +429,6 @@ if all((source / f"smoke-pier-{zone:02}.png").exists() for zone, _ in piers):
             detail.paste(crop.resize((360, 600), Image.Resampling.LANCZOS), (x, 40))
     detail.save(output.with_name("Piers.jpg"), quality=96)
 
-def ridge_gallery(filename, prefix, views):
-    if not all((source / f"smoke-{prefix}-{zone:02}.png").exists() for zone, _ in views):
-        return
-    detail = Image.new("RGB", (1612, 500*(len(views)//2)-10), "#111b2b")
-    draw = ImageDraw.Draw(detail)
-    for i, (zone, title) in enumerate(views):
-        x, y = i%2*812, i//2*500
-        draw.text((x+10, y+4), title, font=font, fill="#ffc572")
-        with Image.open(source / f"smoke-{prefix}-{zone:02}.png") as image:
-            detail.paste(image.resize((800, 450), Image.Resampling.LANCZOS), (x, y+40))
-    detail.save(output.with_name(filename), quality=96)
-
-
-ridge_gallery("Groves.jpg", "grove", [
-    (2, "JUNGLE  /  PALMS"), (3, "HILLS  /  BROADLEAVES"), (4, "DESERT  /  SANDSTONE AND CACTI"),
-    (5, "MOUNTAIN  /  FIR AND PINE"), (6, "REEF  /  TUBE SPONGES"), (7, "CAVES  /  CRYSTALS")])
-ridge_gallery("Structures.jpg", "works", [
-    (0, "FOUNDRY  /  CARGO HOIST"), (1, "STATION  /  DOCKING RINGS"),
-    (8, "RUINS  /  SOLAR GATE"), (9, "CITY  /  ROOFTOPS")])
-
 if (source / "smoke-traffic-09.png").exists():
     traffic = Image.new("RGB", (1356, 1152), "#111b2b")
     draw = ImageDraw.Draw(traffic)
@@ -229,19 +444,8 @@ if (source / "smoke-traffic-09.png").exists():
             traffic.paste(frame.crop((0, 20, 672, 360)), (x, y+40))
     traffic.save(output.with_name("Traffic.jpg"), quality=96)
 
-if (source / "smoke-hollow-exit.png").exists():
-    passages = Image.new("RGB", (1448, 964), "#111b2b")
-    draw = ImageDraw.Draw(passages)
-    for i, name in enumerate(["CASCADE", "FREIGHT LIFT", "GRAVITY INVERTER", "PHASE GATE",
-                              "CRYSTAL HOLLOW  /  TRAPDOOR", "CRYSTAL HOLLOW  /  EXIT"]):
-        x, y = 728*(i % 2), 324*(i // 2)
-        draw.text((x+10, y+6), name, font=font, fill="#ffc572")
-        sample = f"passage-{i+1}" if i < 5 else "hollow-exit"
-        with Image.open(source / f"smoke-{sample}.png") as image:
-            frame = image.resize((1920, 1080), Image.Resampling.LANCZOS)
-            crop = frame.crop((0, 158, 1920, 894))
-            passages.paste(crop.resize((720, 276), Image.Resampling.LANCZOS), (x, y+40))
-    passages.save(output.with_name("Passages.jpg"), quality=95)
+if (source / "smoke-lift-ollie.png").exists():
+    passage_gallery()
 
 if (source / "smoke-kelp-current.png").exists():
     motion = Image.new("RGB", (1368, 1980), "#111b2b")

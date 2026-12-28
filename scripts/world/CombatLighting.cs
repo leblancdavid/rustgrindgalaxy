@@ -41,9 +41,8 @@ internal sealed class CombatLighting
         energy *= 1-Mathf.SmoothStep(0,radius,outside.Length()*units);
         energy *= 1-.56f*Mathf.SmoothStep(140,430,offset.Length()*units);
         if (energy < .04f) return;
-        // Bring the source just in front of the surface it lights. Travel
-        // along the camera axis to stay centered on the visible hot spot.
-        center += camera.GlobalBasis.Z*(Mathf.Clamp(radius*.25f,12,26)-center.Z);
+        // Bring the source forward along its sightline to the visible hot spot.
+        center = MissionView3D.AtDepth(camera,center,Mathf.Clamp(radius*.25f,12,26));
         float priority = energy*(2-Mathf.SmoothStep(60,180,center.DistanceTo(Rider)));
         var candidate = new Source(center,tint,radius,energy,priority);
         int weakest = 0;

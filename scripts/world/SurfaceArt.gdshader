@@ -10,12 +10,15 @@ uniform bool frozen;
 uniform bool organic;
 uniform bool sandstone;
 uniform float rain = 0.;
+uniform vec3 deposits;
 uniform float clock;
 uniform int source_count;
 uniform vec4 sources[14];
 uniform vec4 radiance[14];
 uniform vec4 board; // center XY, projected half-width, emitted power
+uniform vec3 flyover;
 uniform vec3 board_tint : source_color = vec3(1.);
+instance uniform vec4 lode = vec4(0.); // Linear deposit color and heat, on cliff meshes only.
 varying vec3 pos;
 varying vec3 plane;
 varying float exposure;
@@ -58,6 +61,10 @@ void fragment() {
         float amount = (.39+.61*exposure)*sunlight.z;
         ALBEDO *= mix(vec3(1.),mix(vec3(.68,.74,.87),vec3(1.54,1.36,1.14),gap),amount);
         ROUGHNESS = max(.16,ROUGHNESS-gap*.13*amount);
+        vec3 across = abs(flyover-vec3(pos.x+.42*pos.z)-sunlight.x*vec3(39.,68.,97.));
+        float lane = min(across.x,min(across.y,across.z));
+        float shade = 1.-smoothstep(11.,53.,lane);
+        ALBEDO *= 1.-shade*amount*.39;
     }
     if (sunlight.w > .001) {
         // Uneven, intersecting arcs of refracted light on shallow shelves.
@@ -75,10 +82,13 @@ void fragment() {
         vec3 fault = texture(pigments,vec3(rock_uv,FAULT)).rgb;
         float veins = smoothstep(.55,.84,fault.r);
         ALBEDO *= .69+.69*fault.g+.25*veins;
-        float seam = pos.y + 6.*sin(pos.x*.035) + value*9. + pos.z*.16;
+        float fold = noise_at(rock_uv*.46);
+        float seam = pos.y + 6.*sin(pos.x*.035) + value*9. + pos.z*.16+34.*fold;
         float strata = cos(seam*(sandstone ? .38 : .19)+sin(seam*.083));
         float bed = smoothstep(.75,.99,strata)*(1.-plane.y);
         ALBEDO *= 1. - .18*bed;
+        float ore = smoothstep(.58,.9,fold+.27*strata)*veins;
+        ALBEDO += vec3(.21,.135,.064)*ore;
         if (organic) {
             float tufts = texture(pigments,vec3(pos.xy*vec2(.003,.002),finish_layer)).g;
             // Patchy moss follows the rock across the ledge and over its lip.
@@ -90,6 +100,9 @@ void fragment() {
             vec3 rock = vec3(.134,.149,.136)*stone*(.56+.75*value)*(.37+.63*COLOR.a)*(.62+.93*fault.g);
             ALBEDO = mix(rock,ALBEDO*(.90+pigment.g*.55),moss);
             ALBEDO += vec3(.054,.068,.012)*moss*exposure;
+            float damp = moss*smoothstep(.32,.79,fold+.19*strata+.32*(1.-exposure));
+            ALBEDO *= mix(vec3(1.),vec3(.41,.68,.72),damp);
+            ROUGHNESS = mix(ROUGHNESS,.28,damp);
         } else if (sandstone) {
             ALBEDO *= mix(vec3(.75,.54,.58),vec3(1.22,1.05,.89),.5+.5*strata);
         } else if (frozen) {
@@ -98,15 +111,35 @@ void fragment() {
             // Frost spreads the reflection on exposed facets. A mirror-like
             // cut can otherwise turn a whole triangle white in direct sun.
             ROUGHNESS = mix(ROUGHNESS,.46+.16*value,.58);
+            float snow = smoothstep(.55,.92,exposure+.4*(fold-.5)+.41*(pigment.r-.45));
+            ALBEDO = mix(ALBEDO,vec3(.72,.84,.94)*(.76+.34*value),.81*snow);
+            EMISSION *= 1.-.79*snow;
+            ROUGHNESS = mix(ROUGHNESS,.89,snow);
             SPECULAR = .33;
         } else if (finish_layer == REEF) {
             float coral = smoothstep(.23,.64,pigment.r-pigment.b*.2);
             ALBEDO += vec3(.22,.064,.027)*coral;
             EMISSION = vec3(.003,.14,.16)*smoothstep(.59,.84,pigment.g)*value;
-        } else if (finish_layer == BASALT) {
-            float lode = smoothstep(.53,.85,value+.18*strata);
+        } else if (finish_layer == BASALT && lode.w == 0.) {
+            float violet = smoothstep(.53,.85,value+.18*strata);
             float cracks = 1.-smoothstep(.16,.33,pigment.g);
-            EMISSION = vec3(.19,.066,.56)*lode*cracks;
+            EMISSION = vec3(.19,.066,.56)*violet*cracks;
+        }
+        if (lode.w > 0.) {
+            // Expose the same inclusions on adjacent facets. Thin seams
+            // branch along existing faults, opening up into molten pools
+            // in the caldera. Rock shelves occlude them naturally.
+            vec2 q = pos.xy/vec2(108.,87.);
+            float channel = noise_at(q+vec2(.31*fold,.18*value))
+                + .23*(noise_at(q*3.7)-.5)+.11*(fault.g-.5);
+            float width = .013+.031*lode.w*lode.w;
+            float d = abs(channel-.49);
+            float pool = smoothstep(.31,.68,fold+.16*value);
+            float edge = 1.-smoothstep(width*.45,width+.015,d);
+            float seam_light = edge*(.48+.7*value)+veins*(1.-smoothstep(.01,.16,d))*.8;
+            float heat = lode.w*pool*max(seam_light,.24*veins);
+            EMISSION += lode.rgb*(heat*(.86+1.7*lode.w)+.23*lode.w*pool*exp(-13.*d));
+            ALBEDO *= 1.-.26*pool*(1.-edge);
         }
     } else if (!deck) {
         vec3 steel = texture(pigments,vec3(uv*vec2(.86,.72),BULKHEAD)).rgb;
@@ -150,5 +183,16 @@ void fragment() {
             float mark = 1.-smoothstep(1.,2.,min(abs(x-6.),abs(x-12.)));
             ALBEDO = mix(ALBEDO,vec3(.74,.79,.78),mark*.52);
         }
+    }
+    if (exposure > .15) {
+        float cover = smoothstep(.41,.93,exposure+value*.41-.25);
+        float damp = cover*deposits.x*(1.-rain);
+        ALBEDO *= 1.-.27*damp;
+        ROUGHNESS = mix(ROUGHNESS,.25,damp);
+        float dust = deposits.z*cover*smoothstep(.12,.65,value);
+        ALBEDO = mix(ALBEDO,vec3(.55,.28,.12),dust*.49);
+        float drift = deposits.y*cover*smoothstep(.24,.66,value+.2*pigment.g);
+        ALBEDO = mix(ALBEDO,vec3(.68,.81,.91),drift*.74);
+        ROUGHNESS = mix(ROUGHNESS,.91,drift);
     }
 }

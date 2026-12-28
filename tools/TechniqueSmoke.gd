@@ -231,20 +231,32 @@ func run():
 		assert(body.basis.x.x<-.95)
 		Input.action_release("trick_grab")
 		await frames(15)
-	# Below the wake speed, the sole effect during a free turn is the steering jet.
+	# Approach below wake speed. Steer against travel so the shoulders also
+	# reverse in depth while the jet curls around the raised end of the board.
 	var geometry = view.get_node("AttackGeometry").mesh
 	for action in ["ui_left","ui_right"]:
+		var turn = 1 if action=="ui_right" else -1
 		rider.ResetTransientState()
 		rider.position = Vector2(450,-455)
 		rider.rotation = 0
-		rider.velocity = Vector2.ZERO
+		rider.velocity = Vector2(-95*turn,0)
 		await frames(35)
-		assert(geometry.get_surface_count()==0)
+		assert(geometry.get_surface_count()==0 and rider.velocity.x*turn<0)
 		Input.action_press(action)
 		await frames(14)
 		assert(geometry.get_surface_count()==1 and abs(board.basis.x.y)>.1)
-		assert(kit.CheckJet(view,1 if action=="ui_right" else -1),action)
+		assert(kit.CheckJet(view,turn),action)
 		await picture(camera,body,"jet-"+action)
+		# Check the nozzle and tip in board space all the way round, including
+		# the rotation wrap when the rider is upside down.
+		var inverted = false
+		for tick in 50:
+			await physics_frame
+			assert(kit.CheckJet(view,turn),str([action,tick]))
+			if not inverted and body.basis.y.y<-.95:
+				inverted = true
+				await picture(camera,body,"jet-inverted-"+action)
+		assert(inverted and rider.velocity.x*turn>0)
 		options.SetFeedback(true,false)
 		await frames(2)
 		assert(geometry.get_surface_count()==0)
@@ -252,5 +264,50 @@ func run():
 		options.SetVisualOptions(false)
 	if rendered and "--motion" in OS.get_cmdline_user_args():
 		await record_motion(camera,body,rider,kit,rails[0],mark)
+	await check_finishes(camera,view,body,board,rider,kit)
 	for node in [route,kit,options]: node.queue_free()
 	await finish("TECHNIQUE SMOKE PASSED")
+
+func check_finishes(camera,view,body,board,rider,kit):
+	var surfaces = ["Girder","Vine","IceShelf","Timber","Stone","Geode","Neon"]
+	var shapes = {}
+	camera.size = 108
+	for i in surfaces.size():
+		rider.ResetTransientState()
+		rider.rotation = 0
+		rider.position = Vector2(450,-455)
+		rider.velocity = Vector2.ZERO
+		kit.EquipForm(rider,"Grab",19,false)
+		kit.DressRider(rider,i%6,5 if i%2==1 else 2)
+		await frames(18)
+		shapes[board.mesh] = true
+		Input.action_press("ui_right")
+		await frames(13)
+		assert(kit.CheckJet(view,1))
+		await picture(camera,body,"drive-"+str(i))
+		Input.action_release("ui_right")
+		Input.action_press("trick_grab")
+		await frames(14)
+		assert(kit.CheckGrip(view,rider),str("custom grip ",i))
+		Input.action_release("trick_grab")
+		await frames(14)
+		rider.ResetTransientState()
+		kit.EquipForm(rider,"Grind",0,false)
+		kit.DressRider(rider,i%6,5 if i%2==1 else 2)
+		var index = view.get_child_count()
+		var rail = kit.ContactRail(current_scene,surfaces[i])
+		var span = view.get_child(index)
+		var cap = span.find_child("GrindEdge",true,false)
+		rider.position = rail.global_position-Vector2(66,10)
+		rider.velocity = Vector2(220,85)
+		Input.action_press("grind")
+		await frames(19)
+		assert(rider.IsGrinding and kit.CheckGrind(view,cap),surfaces[i])
+		assert(view.get_node("AttackGeometry").mesh.get_surface_count()==1)
+		await picture(camera,body,"contact-"+surfaces[i])
+		Input.action_release("grind")
+		rider.ResetTransientState()
+		# Static spans normally live for the whole route.
+		span.queue_free()
+		rail.get_parent().queue_free()
+	assert(shapes.size()==6)

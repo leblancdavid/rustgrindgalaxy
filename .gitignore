@@ -1,24 +1,86 @@
-# Godot 4.x
+# Godot 4.x caches and imports
 .godot/
 *.import
+# These texture UIDs are referenced directly by Player and ProcGenTest.
+!/assets/characters/player/beam_ring.png.import
+!/assets/hoverboards/player/hoverboard_snowboard.png.import
+!/assets/background/ground_far.png.import
+!/assets/background/sky_far.png.import
+
+# Local overrides and exports
 export_presets.cfg
+export_credentials.cfg
+/override.cfg
+/android/
+/build/
+/builds/
+/export/
+/exports/
+/RustGrindGalaxy-Windows/
+/RustGrindGalaxy*.exe
+/data_RustGrindGalaxy_*/
+*.pck
 
 # Mono/.NET
 .mono/
 bin/
 obj/
+TestResults/
+*.csproj.old
+*.csproj.old.*
 *.user
+*.userprefs
+*.suo
 *.dll
 *.pdb
 *.mdb
 *.binlog
 
-# OS/editor
-/android/
+# Local tools and Python asset scripts
+/.reqwizit/
+/.opencode/.gitignore
+/.opencode/node_modules/
+/.opencode/package*.json
+/.opencode/bun.lock*
+.venv/
+__pycache__/
+*.py[co]
+.pytest_cache/
+.env
+.env.*
+!.env.example
+
+# OS, editors and temporary files
+.vs/
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
+Desktop.ini
+*.log
+*.tmp
+*.bak
+*.orig
+*.swp
+*~
 
-# Art dev scratch (candidates, contact sheets, previews) — also .gdignore'd so Godot never imports it
+# Local saves, replays and diagnostics copied from user://
+/savegame*.json*
+/mission-smoke*.json*
+/settings.cfg
+/smoke-settings.cfg
+/last-launch.json
+/smoke-launch.json
+/rides.jsonl
+/smoke-rides.jsonl
+/smoke-*.png
+
+# Art and audio scratch (candidates, sessions, previews) — also .gdignore'd for Godot
 **/_staging/
+
+# Pressure Lock prototypes. Keep the local audition links usable until the score is approved.
+/docs/music/PressureLock*
+/docs/music/pressure-lock/
+/docs/PressureLock.local.md
+/tools/music/Amp.py
+/tools/music/FLStudio.py

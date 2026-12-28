@@ -6,8 +6,8 @@ public partial class MineralPickup : Area2D
     [Export] public int Amount = 1;
     internal System.Action Collected { get; set; }
     internal bool IsCollected { get; private set; }
-    private ulong _pullFrame = ulong.MaxValue;
-    internal bool IsMagnetizing => _pullFrame == Engine.GetPhysicsFrames();
+    internal bool Concealed { get; set; }
+    internal bool IsMagnetizing { get; private set; }
 
     private Sprite2D _visual = null!;
 
@@ -29,15 +29,19 @@ public partial class MineralPickup : Area2D
         UpdateVisual();
     }
 
-    internal void PullToward(Vector2 target, float distance)
+    internal void PullToward(PlayerController rider, Vector2 target, float distance)
     {
-        _pullFrame = Engine.GetPhysicsFrames();
+        if (IsQueuedForDeletion()) return;
+        // Stay locked on a fast pass. A flip can put the posed pack outside
+        // the upright physics body, so also credit arrival at the suit.
+        IsMagnetizing = true;
         GlobalPosition = GlobalPosition.MoveToward(target, distance);
+        if (GlobalPosition.DistanceSquaredTo(target) <= 8*8) OnBodyEntered(rider);
     }
 
     private void OnBodyEntered(Node2D body)
     {
-        if (IsQueuedForDeletion() || body is not PlayerController player || player.IsDead)
+        if (IsCollected || IsQueuedForDeletion() || body is not PlayerController player || player.IsDead)
         {
             return;
         }

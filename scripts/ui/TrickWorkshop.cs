@@ -102,7 +102,8 @@ public partial class TrickWorkshop : ScrollContainer
         GameUi.SetEnabled(picker,hosts.Length > 1);
         var equipped = state.Loadout().GetAllModules().Select(m => m.InstanceId).ToHashSet();
         foreach (var host in hosts)
-            picker.AddItem($"{(equipped.Contains(host.Id) ? "✓  " : "")}{(host.Synergy != null ? "◆ " : "")}{host.Trick.Technique(host.Type).Name}   ·   Lv {host.Trick.Level}   ·   {host.Rarity}");
+            EquipmentArt.AddChoice(picker,EquipmentArt.TechniqueIcon(host.Type,host.Trick.Variant),
+                $"{(equipped.Contains(host.Id) ? "✓  " : "")}{(host.Synergy != null ? "∞ " : "")}{host.Trick.Technique(host.Type).Name}  ·  Lv {host.Trick.Level}  ·  {host.Rarity}");
         picker.Select(Array.FindIndex(hosts,h => h.Id == id));
         picker.ItemSelected += i =>
         {
@@ -110,7 +111,7 @@ public partial class TrickWorkshop : ScrollContainer
             _slot = Gear.Trick.Slots.Keys.Order().FirstOrDefault();
             Page(_tools.Visible);
         };
-        sockets.AddChild(GameUi.Heading("MODULE",14));
+        sockets.AddChild(GameUi.Heading("TRICK MODULE",14));
         sockets.AddChild(picker);
         sockets.AddChild(GameUi.Heading("TRIGGERS",14));
         body.AddChild(_stock);
@@ -312,15 +313,15 @@ public partial class TrickWorkshop : ScrollContainer
             _stock.Text += $"\n[color=#ffcf82]Synergy   /   {synergy.Describe(trick)}[/color]";
         _status.Text = message;
         _tune.GetParent<Control>().Visible = !locked;
-        static string PartName(SubmoduleItem item) => item.Active.Name + (item.Rank > 0 ? $"  ·  {item.UpgradeLabel}" : "");
+        static string PartName(SubmoduleItem item) => item.Active.Name + (item.Rank > 0 ? $"  ·  Level {item.Rank}" : "");
         foreach (var (slot, button) in _tabs)
         {
             string trigger = EquipmentArt.Trigger(slot);
             var part = trick.Slots.GetValueOrDefault(slot);
             button.Text = part == null ? $"{trigger}   /   Empty" :
-                $"{trigger}   /   {MineralWheel.Tier(part.Rank)} {MineralWheel.Level(part.Rank)}\n{part.Active.Name}";
-            button.TooltipText = part?.Describe() ?? "";
-            button.Icon = EquipmentArt.Icon(part == null ? "EmptySocket" : part.Mineral.ToString());
+                $"{trigger}   /   Level {part.Rank}\n{part.Active.Name}";
+            button.TooltipText = part?.Describe(type) ?? "";
+            button.Icon = part == null ? EquipmentArt.Icon("EmptySocket") : EquipmentArt.PartIcon(part.Active);
             button.CustomMinimumSize = new(0,56);
             button.ButtonPressed = slot == _slot;
             button.ClipText = true;
@@ -328,7 +329,8 @@ public partial class TrickWorkshop : ScrollContainer
         var index = Math.Max(0, _loose.Selected);
         _loose.Clear();
         foreach (var item in Data.Loose)
-            _loose.AddItem($"Inventory: {item.Mineral} · {PartName(item)} · {item.Quality}");
+            EquipmentArt.AddChoice(_loose,EquipmentArt.PartIcon(item.Active),
+                $"Inventory: {item.Mineral} · {PartName(item)} · {item.Quality}");
         if (Data.Loose.Count > 0) _loose.Select(Math.Min(index, Data.Loose.Count - 1));
         _loose.Visible = sub == null && Data.Loose.Count > 0;
         GameUi.SetEnabled(_loose,Data.Loose.Count > 1);
@@ -337,15 +339,15 @@ public partial class TrickWorkshop : ScrollContainer
         _wheel.Visible = shown != null && _sockets.Visible;
         _wheel.QueueRedraw();
         bool affordable = false;
-        _details.Text = "Empty socket   /   Extract a part or recover one on a mission.";
+        _details.Text = "Empty socket   /   Craft a part at the Foundry or recover one on a mission.";
         if (shown != null)
         {
             bool preview = !locked && sub != null;
             var next = shown with { Rank = shown.Rank + 1 };
             string Output(SubmoduleItem s) => $"{s.Strength * trick.Rating(type):0.#}";
-            var scale = type == ModuleType.Ultimate ? TrickModule.UltimatePassive : 1;
             bool equipped = loadout.GetAllModules().Any(m => m.InstanceId == _id);
-            var text = $"[color=#ffbe68]{EquipmentArt.Grade(shown.Quality)}[/color]   ·   {shown.Mineral}   ·   {shown.Active.Role}   ·   {shown.UpgradeLabel}    Output {Output(shown)}";
+            var color = EquipmentArt.QualityColor(shown.Quality);
+            var text = $"[color=#{color.ToHtml(false)}]{shown.Quality}[/color]   ·   {shown.Mineral}   ·   {shown.Active.Role}   ·   {shown.UpgradeLabel}    Output {Output(shown)}";
             if (preview) text += $" → {Output(next)}";
             if (type == ModuleType.Ultimate) text += "\nUltimate slot only · 3× base power · 2× passives (included)";
             text += $"\n[b][color=#79eff4]{EquipmentArt.Trigger(_slot).ToUpperInvariant()}   /   {shown.Active.Name}[/color][/b]\n{shown.Active.Describe(_slot)}";
@@ -355,33 +357,33 @@ public partial class TrickWorkshop : ScrollContainer
                 text += "\n[color=#ffcf82]Hold through reach." + (timing == "" ? "" : " "+timing+".") + "[/color]";
             }
             if (shown.Passives.Length > 0) text += "\n[b][color=#8aefbb]PASSIVE BONUSES[/color][/b]";
-            foreach (var roll in shown.Passives)
+            foreach (var roll in shown.PassivesFor(type))
             {
                 var stat = SubmoduleCatalog.Passive(roll.Id);
                 var unit = EquipmentArt.Unit(stat);
-                text += $"\n{stat.Stat}   [color=#8aefbb]{shown.Upgraded(roll) * scale:+0.##;-0.##}{unit}";
-                if (preview) text += $" → {next.Upgraded(roll) * scale:+0.##;-0.##}{unit}";
+                text += $"\n{stat.Stat}   [color=#8aefbb]{shown.FittedValue(roll,type):+0.##;-0.##}{unit}";
+                if (preview) text += $" → {next.FittedValue(roll,type):+0.##;-0.##}{unit}";
                 text += "[/color]";
                 var cap = RiderStats.Limit(roll.Id);
-                float gain = (float)((next.Upgraded(roll) - shown.Upgraded(roll)) * scale / 100);
+                float gain = (float)((next.FittedValue(roll,type) - shown.FittedValue(roll,type)) / 100);
                 if (cap < .85f || Math.Abs(stats[roll.Id]) >= cap)
                     text += $"    Limit {(stat.Maximum < 0 ? -cap : cap)*100:0}{unit} · equipped {stats[roll.Id]*100:0.##}{unit}";
                 if (preview && equipped && Math.Abs(stats.Raw(roll.Id) + gain) > cap)
                     text += $" · effective change {Math.Max(0, cap - Math.Abs(stats[roll.Id])) * Math.Sign(gain) * 100:0.##}{unit}";
             }
-            var recipe = MineralWheel.NextRecipe(shown,Data.TotalPlasma);
-            affordable = recipe != null && recipe.All(pair => Data.Plasma.GetValueOrDefault(pair.Key) >= pair.Value);
-            text += $"\n[b][color=#ffcf82]NEXT   /   {next.UpgradeLabel}[/color][/b]     {EquipmentArt.Inline("Plasma")} Plasma   ·   stored / cost";
-            if (recipe == null) text += "\nInsufficient plasma for this Chromatic level.";
+            var recipe = MineralWheel.NextRecipe(shown,Data.TotalMinerals);
+            affordable = recipe != null && recipe.All(pair => Data.RecoveredMinerals.GetValueOrDefault(pair.Key) >= pair.Value);
+            text += $"\n[b][color=#ffcf82]NEXT   /   {next.UpgradeLabel}[/color][/b]     {EquipmentArt.Inline("Minerals")} Minerals   ·   stored / cost";
+            if (recipe == null) text += "\nInsufficient minerals for this Chromatic level.";
             int column = 0;
             foreach (var (mineral, cost) in recipe ?? [])
             {
-                var have = Data.Plasma.GetValueOrDefault(mineral);
+                var have = Data.RecoveredMinerals.GetValueOrDefault(mineral);
                 text += (column++ % 3 == 0 ? "\n" : "     ") + $"{EquipmentArt.Inline(mineral.ToString())} {mineral} " +
                     $"[color=#{(have >= cost ? "8aefbb" : "ff9680")}]{have} / {cost}[/color]";
             }
-            _wheel.TooltipText = recipe == null ? "" : $"Plasma for {next.UpgradeLabel} · Refine raw minerals 1:1 at the Foundry.\n" +
-                string.Join("\n",recipe.Select(pair => $"{pair.Key}: {Data.RecoveredMinerals.GetValueOrDefault(pair.Key.ToString())} raw · {Data.Plasma.GetValueOrDefault(pair.Key)} / {pair.Value} plasma"));
+            _wheel.TooltipText = recipe == null ? "" : $"Minerals for {next.UpgradeLabel} · Stored / cost\n" +
+                string.Join("\n",recipe.Select(pair => $"{pair.Key}: {Data.RecoveredMinerals.GetValueOrDefault(pair.Key)} / {pair.Value}"));
             _details.Text = text;
         }
         void Set(Work op, string label, bool enabled, bool visible = true)
@@ -400,9 +402,9 @@ public partial class TrickWorkshop : ScrollContainer
         Set(Work.Salvage, "Salvage · +1 scrap", removable && sub != null &&
             !_state.Protected(sub.InstanceId) && !Data.Locked.Contains(_id), sub != null);
         _buttons[Work.Salvage].TooltipText = "Destroy this part and its upgrades for one scrap. Requires confirmation.";
-        _buttons[Work.Extract].TooltipText = "Use one extractor to move the part to inventory with its rank intact.";
+        _buttons[Work.Extract].TooltipText = "Use one extractor to move the part to inventory. It keeps its level.";
         _guidance.Text = locked ? (Data.CampaignVersion > 0 ? "Includes Rocket Kick, two installers and an extractor." : "") :
-            sub == null ? "Craft installers at the Foundry."
+            sub == null ? "Trick bonuses adapt to this module. Craft parts and installers at the Foundry."
             : !removable ? "Starter effects and the last part stay installed."
             : "Extract keeps the part. Salvage destroys it. Craft tools at the Foundry.";
         if (!locked && removable && sub != null && Gear.Synergy is { } line && line.Missing(trick) == "" &&

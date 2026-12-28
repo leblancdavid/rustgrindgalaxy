@@ -4,8 +4,6 @@ using System.Linq;
 
 public partial class InventoryScreen
 {
-    private readonly LineEdit _search = new() { Name = "Search", PlaceholderText = "Search spares", ClearButtonEnabled = true };
-
     private void Manage()
     {
         string id = _selected?.InstanceId ?? _loose?.InstanceId;
@@ -46,15 +44,6 @@ public partial class InventoryScreen
                 Button(row, action == "Store" && saved ? "Replace" : action,
                     () => Refresh(_state.Preset(index,action)),saved || action == "Store");
         }
-        var ids = _matches.Select(c => c.Id).Where(i => _state.SalePrice(i) > 0).ToArray();
-        int price = ids.Sum(_state.SalePrice);
-        var sale = Button(list, $"Scrap filtered spares ({ids.Length})   ·   +{price}", () =>
-        {
-            GameUi.Confirm(dialog,"Scrap filtered spares",
-                $"Scrap {ids.Length} matching unprotected items for {price} scrap?\nIncludes installed parts and off-screen matches. This cannot be undone.",
-                "Scrap all",() => Refresh(_state.SellItems(ids)));
-        },ids.Length > 0);
-        GameUi.Danger(sale);
         dialog.PopupCentered();
         foreach (var row in list.GetChildren().OfType<HBoxContainer>())
             GameUi.FocusLine(false,true,row.GetChildren().OfType<Button>().ToArray());

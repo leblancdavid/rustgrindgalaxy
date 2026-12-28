@@ -1,5 +1,91 @@
 extends "res://tools/MissionSmoke.gd"
 
+func check_daylight(fixtures):
+	# Keep the Hills tile and weather front fixed across four different
+	# landscapes. Revisit dawn to check the light is independent of run RNG.
+	var state = root.get_node("GameState")
+	var samples = []
+	for hour in [0,1,2,3,0]:
+		state.FailActiveMission()
+		assert(fixtures.PrepareLandscape(state,57+(hour<<9)))
+		change_scene_to_file("res://scenes/world/World.tscn")
+		await scene_changed
+		current_scene.get_node("Hud").hide()
+		var rider = current_scene.get_node("Player")
+		rider.GodMode = true
+		var tiles = current_scene.get_node("LevelRoot/TileLevelIndustrial/TileGenerator").get_children()
+		var hills = tiles.filter(func(t): return t.has_method("GetGroundYAt"))[12]
+		rider.position = hills.position+Vector2(390,hills.GetGroundYAt(390)-20)
+		await frames(30)
+		var rig = current_scene.find_child("MissionLighting",true,false)
+		var sun = rig.get_node("PlanetSun")
+		var sky = current_scene.find_child("Horizon",true,false).material_override
+		var clouds = current_scene.find_child("CloudBank",true,false).material_override
+		assert(sky.get_shader_parameter("weather").z>.9)
+		var tint = sky.get_shader_parameter("zenith")
+		assert(clouds.get_shader_parameter("zenith")==tint)
+		var sample = [sun.light_energy,sun.light_color,sun.basis.z,tint]
+		if samples.size()==4:
+			assert(sample==samples[0])
+			break
+		for earlier in samples: assert(earlier[3]!=tint)
+		samples.append(sample)
+		await capture("daylight-"+str(hour))
+	assert(samples[1][0]>samples[0][0] and samples[1][0]>samples[2][0])
+	assert(samples[3][0]<samples[0][0] and samples[3][0]<samples[2][0])
+
+func check_traffic(fixtures):
+	var state = root.get_node("GameState")
+	state.FailActiveMission()
+	assert(fixtures.PrepareLandscape(state,2))
+	change_scene_to_file("res://scenes/world/World.tscn")
+	await scene_changed
+	var player = current_scene.get_node("Player")
+	player.GodMode = true
+	current_scene.get_node("Hud").hide()
+	await frames(106)
+	var ships = current_scene.find_child("ReliefConvoy",true,false)
+	assert(ships.visible and ships.get_child_count()==3)
+	if DisplayServer.get_name() != "headless": check_layer_depth(ships.get_parent())
+	var origin = ships.position
+	await frames(14)
+	assert(ships.position.x>origin.x+30)
+	await capture("arcade-convoy")
+	var options = load("res://tools/MobFixtures.cs").new()
+	current_scene.add_child(options)
+	options.SetVisualOptions(true)
+	await frames()
+	assert(not ships.visible)
+	var tiles = current_scene.get_node("LevelRoot/TileLevelIndustrial/TileGenerator").get_children().filter(
+		func(t): return t.has_method("GetGroundYAt"))
+	var traffic = current_scene.find_child("LocalTraffic",true,false)
+	# Stand below a flock, then jump toward it. Only the jump should
+	# send the flock above the ordinary 8 px bob.
+	var flock
+	for i in 16:
+		player.position = tiles[12].position+Vector2(60+i*64,142)
+		player.velocity = Vector2.ZERO
+		await frames(6)
+		var lane = traffic.get_child(0)
+		if absf(lane.global_position.x-player.position.x)<52:
+			flock = lane
+			break
+	assert(flock and flock.get_child_count()==5)
+	var resting = flock.position
+	options.SetVisualOptions(false)
+	await frames(20)
+	assert(player.is_on_floor() and absf(flock.global_position.x-player.position.x)<90)
+	assert(absf(flock.position.y-resting.y)<6)
+	resting = flock.position
+	player.velocity = Vector2(0,-430)
+	# Check both the climb in world space and the spread within the flock.
+	await frames(18)
+	assert(flock.position.y>resting.y+20,str([resting,flock.position]))
+	assert(flock.get_child(1).position.y-flock.get_child(3).position.y > 30)
+	await capture("arcade-flock")
+	await frames(310)
+	assert(not ships.visible)
+
 func run():
 	var fixtures = load("res://tools/RouteFixtures.cs").new()
 	root.add_child(fixtures)
@@ -7,7 +93,8 @@ func run():
 	change_scene_to_file("res://scenes/world/World.tscn")
 	await scene_changed
 	current_scene.get_node("Hud/ModuleBar").mouse_filter = Control.MOUSE_FILTER_IGNORE
-	await frames(8)
+	# The first weather comparison should start after the shuttle departs.
+	await frames(115)
 	var rider = current_scene.get_node("Player")
 	rider.GodMode = true
 	var props = current_scene.find_child("AmbientProps",true,false)
@@ -30,6 +117,15 @@ func run():
 		var sky = material.get_shader_parameter("sky")
 		var storm = material.get_shader_parameter("storm")
 		assert(is_equal_approx(deck.get_shader_parameter("rain"),storm.x))
+		var deposits = deck.get_shader_parameter("deposits")
+		if zone==2: assert(deposits.x>.03)
+		if zone==3: assert(storm.x==0 and deposits.x>0)
+		if zone==4: assert(deposits.z>.03)
+		if zone==5: assert(deposits.y>.03 and deposits.z>0)
+		var traffic = current_scene.find_child("LocalTraffic",true,false)
+		var flyover = deck.get_shader_parameter("flyover")
+		for lane in 3:
+			assert(is_equal_approx(flyover[lane],traffic.get_child(lane).global_position.x))
 		if zone == 2:
 			var count = deck.get_shader_parameter("source_count")
 			assert(count > 0 and count <= 14)
@@ -46,7 +142,7 @@ func run():
 		if near_layer.visible:
 			assert(near_layer.position.z > 0 and distant.position.z < 0)
 			assert(near_layer.material_override.get_shader_parameter("storm") == storm)
-			assert(near_layer.material_override.get_shader_parameter("travel") != material.get_shader_parameter("travel"))
+			assert(is_equal_approx(near_layer.material_override.get_shader_parameter("wind"),1.5*material.get_shader_parameter("wind")))
 		var actor
 		match zone:
 			0: actor = props.get_node("Steam0")
@@ -141,5 +237,7 @@ func run():
 			last = rain
 		assert(last > .99)
 		print("Full 104-second weather cycle passed")
+	await check_daylight(fixtures)
+	await check_traffic(fixtures)
 	fixtures.queue_free()
 	await finish("WEATHER SMOKE PASSED")

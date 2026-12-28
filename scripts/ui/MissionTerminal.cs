@@ -14,7 +14,8 @@ public partial class MissionTerminal : Control
     private GridContainer _systems = null!;
     private OptionButton _sector = null!;
     private Button _track = null!;
-    private Label _rating = null!, _objective = null!;
+    private Label _rating = null!, _objective = null!, _location = null!, _patrol = null!, _conditions = null!;
+    private RichTextLabel _survey = null!;
     private ItemList _catalogList = null!;
     private RichTextLabel _summaryLabel = null!;
     private Label _detailLabel = null!;
@@ -28,6 +29,7 @@ public partial class MissionTerminal : Control
     private bool _scanning;
     private readonly List<string> _discoveryIds = new();
     internal bool OpenInventoryOnArrival { get; set; }
+    internal bool UnloadCargo { get; set; }
 
     public override void _Ready()
     {
@@ -55,18 +57,34 @@ public partial class MissionTerminal : Control
         _track = GetNode<Button>($"{ContentRoot}/Actions/Track");
         _track.Pressed += TrackCampaign;
         _summaryLabel = GetNode<RichTextLabel>($"{ContentRoot}/Header/SummaryLabel");
-        _detailLabel = GetNode<Label>($"{ContentRoot}/Browse/Brief/DetailLabel");
-        _rating = GetNode<Label>($"{ContentRoot}/Browse/Brief/Rating");
-        _objective = GetNode<Label>($"{ContentRoot}/Browse/Brief/Objective");
+        var brief = GetNode<Control>($"{ContentRoot}/Browse/Brief");
+        _survey = GetNode<RichTextLabel>($"{ContentRoot}/Browse/Sites/Survey");
+        _survey.AddThemeStyleboxOverride("normal",new StyleBoxFlat {
+            BgColor = GameUi.Band(0), ContentMarginLeft = 10, ContentMarginTop = 6, ContentMarginBottom = 6 });
+        _location = brief.GetNode<Label>("Location");
+        _location.AddThemeFontOverride("font",GameUi.Italic);
+        _location.AddThemeFontSizeOverride("font_size",18);
+        _patrol = brief.GetNode<Label>("Patrol");
+        _patrol.Draw += DrawPatrol;
+        _conditions = brief.GetNode<Label>("Conditions");
+        _detailLabel = brief.GetNode<Label>("DetailLabel");
+        _rating = brief.GetNode<Label>("Rating");
+        _objective = brief.GetNode<Label>("Objective");
         _statusLabel = GetNode<Label>($"{ContentRoot}/StatusLabel");
         _launchButton = GetNode<Button>($"{ContentRoot}/Actions/LaunchButton");
         GameUi.Primary(_launchButton);
         _rating.AddThemeFontOverride("font",GameUi.Italic);
         _rating.AddThemeColorOverride("font_color",GameUi.Cyan);
         _rating.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _objective.AddThemeFontSizeOverride("font_size",17);
+        _objective.AddThemeFontSizeOverride("font_size",16);
         _objective.AddThemeColorOverride("font_color",GameUi.Cream);
+        _preview = OrbitPreview.Create(Colors.White,230);
+        _preview.Name = "Areas";
+        _preview.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         SetupAreas();
+        var browse = brief.GetParent();
+        browse.AddChild(_preview);
+        browse.MoveChild(_preview,1);
 
         AddProbe(ProbeTier.Basic,"Basic probe");
         AddProbe(ProbeTier.Survey,"Survey probe");
@@ -96,11 +114,6 @@ public partial class MissionTerminal : Control
         _map = OrbitPreview.Create(new("54d8fc"),190);
         content.AddChild(_map);
         content.MoveChild(_map,content.GetNode("ProbeButtons").GetIndex());
-        var brief = content.GetNode<Control>("Browse/Brief");
-        _preview = OrbitPreview.Create(Colors.White,78);
-        _preview.Name = "Destination";
-        brief.AddChild(_preview);
-        brief.MoveChild(_preview,0);
         GameUi.FollowInput(this,_gameState.Settings,RefreshHints);
         foreach (var button in nav.GetChildren().OfType<Button>())
         {
@@ -151,6 +164,7 @@ public partial class MissionTerminal : Control
         PopulateSectors();
         RefreshCatalog();
         ShowPage(false);
+        if (UnloadCargo) _deck.Unload();
         if (OpenInventoryOnArrival) OpenGear(false);
     }
 
@@ -398,14 +412,14 @@ public partial class MissionTerminal : Control
     private (string,string)[] BridgeShortcuts(Control focus)
     {
         var settings = _gameState.Settings;
-        bool card = focus != null && _areas.Contains(focus);
+        bool marker = focus != null && _areas.Contains(focus);
         if (focus == _sector)
             return [(settings.PageHint,"Tabs"),("← →","Sector"),(settings.AcceptHint,"Destinations"),(settings.BackHint,"Deck")];
-        string action = card || focus == _launchButton ? "Launch" : focus == _catalogList ? "Choose area" :
+        string action = marker || focus == _launchButton ? "Launch" : focus == _catalogList ? "Choose area" :
             focus?.GetParent()?.Name == "ProbeButtons" ? "Send probe" : "Select";
-        bool choices = card && _areas.Count(b => b.Visible && !b.Disabled) > 1;
+        bool choices = marker && _areas.Count(b => b.Visible && !b.Disabled) > 1;
         return [(settings.PageHint,"Tabs"),("← →",choices ? "Area" : ""),
-            (settings.SideHint,card ? "Destinations" : focus == _catalogList && !_gameState.FullKit ? "Areas" : ""),
+            (settings.SideHint,marker ? "Destinations" : focus == _catalogList && !_gameState.FullKit ? "Areas" : ""),
             (settings.AcceptHint,action),(settings.BackHint,"Deck")];
     }
 
@@ -443,7 +457,6 @@ public partial class MissionTerminal : Control
         _travel.Visible = !upgrades && !discovery && Campaign.Gate(d);
         // Leave room for travel or a free landing without scrolling the heading off screen.
         root.AddThemeConstantOverride("separation",_travel.Visible || discovery && ProbeShortfall > 0 ? 4 : 7);
-        _preview.CustomMinimumSize = new(0,_travel.Visible ? 58 : 78);
         _systems.Visible = upgrades;
         if (d.CampaignVersion > 0)
         {
@@ -465,12 +478,11 @@ public partial class MissionTerminal : Control
         }
         var help = root.GetNode<Label>("Help");
         help.Visible = upgrades;
-        help.Text = "Hull & ollie   /   Scrap first, then raw minerals.     Plasma   /   Refine at the Foundry.";
+        help.Text = "Hull & ollie use scrap first.   /   System upgrades spend minerals from your largest stacks first.";
         bool ready = !upgrades && !discovery;
         root.GetNode<Control>("Browse").Visible = _launchButton.Visible = ready;
         root.GetNode<Control>("Actions").Visible = ready || discovery && ProbeShortfall > 0 && _track.Visible;
         _track.SizeFlagsHorizontal = discovery ? SizeFlags.ExpandFill : SizeFlags.Fill;
-        root.GetNode<Control>("Areas").Visible = ready && !_gameState.FullKit;
         root.GetNode<Control>("Empty").Visible = discovery;
         _statusLabel.Text = _gameState.SaveError;
         if (ready) ShowDiscoveryDetails(_catalogList.GetSelectedItems().FirstOrDefault(),true);
@@ -574,7 +586,8 @@ public partial class MissionTerminal : Control
             int size = _gameState.FullKit ? 0 : Campaign.VisibleAreas(_gameState.Data,discovery);
             string range = size > 0 ? $"{discovery.Areas.Take(size).Count(a => a.Clears > 0)}/{size}" : $"Tier {discovery.DifficultyTier}";
             int row = _catalogList.AddItem($"{names[discovery]}   {range}",EquipmentArt.Icon(discovery.PrimaryMineral.ToString()));
-            _catalogList.SetItemTooltip(row,$"{Campaign.Sectors[discovery.Sector]} · {discovery.DisplayName}\n{discovery.PrimaryMineral} / {discovery.SecondaryMineral} · {discovery.Clears} clears");
+            _catalogList.SetItemTooltip(row,$"{Campaign.Sectors[discovery.Sector]} · {discovery.DisplayName}\n" +
+                $"{Faction.Control(discovery)}\n{discovery.Deposits} · {discovery.Clears} clears");
             _discoveryIds.Add(discovery.Id);
         }
 
@@ -627,10 +640,10 @@ public partial class MissionTerminal : Control
             if (data.CampaignVersion == 0) return;
             var b = _systems.GetNode<Button>(name);
             int cost = _gameState.SystemCost(level);
-            GameUi.SetEnabled(b,level < cap && data.TotalPlasma >= cost);
+            GameUi.SetEnabled(b,level < cap && data.TotalMinerals >= cost);
             _systems.GetNode<Label>(name+"Level").Text = $"{name}   {level}/{cap}";
             b.Text = level >= cap ? (name == "Core" ? "Advance campaign" : "Upgrade core first") :
-                b.Disabled ? $"Requires {cost} plasma" : $"Upgrade · {cost} plasma";
+                b.Disabled ? $"Requires {cost} minerals" : $"Upgrade · {cost} minerals";
         }
         SystemButton("Reactor",data.Reactor,_gameState.SystemLimit);
         SystemButton("Armor",data.Armor,_gameState.SystemLimit);
@@ -690,6 +703,13 @@ public partial class MissionTerminal : Control
         }
 
         _preview.ShowSite(discovery);
+        static string Ore(MineralType mineral) => $"{EquipmentArt.Inline(mineral.ToString(),17)} " +
+            $"[color=#{EquipmentArt.Mineral(mineral).ToHtml(false)}]{mineral}[/color]";
+        _survey.Text = $"[b]{_preview.SiteType.ToUpperInvariant()}[/b]\n" +
+            $"Main    {Ore(discovery.PrimaryMineral)}\nOther   {Ore(discovery.SecondaryMineral)}" +
+            (discovery.ThirdMineral is { } third ? $"    {Ore(third)}" : "");
+        _survey.TooltipText = $"{Faction.Control(discovery)}\n{discovery.Deposits}";
+        _conditions.Text = $"{Campaign.Sectors[discovery.Sector]}\n{Campaign.Conditions[discovery.Sector]}";
         SelectArea(discovery,retainArea ? _areaIndex : System.Math.Max(0,_gameState.NextArea(discovery)));
     }
 
@@ -711,8 +731,7 @@ public partial class MissionTerminal : Control
         }
 
         _gameState.Sounds.Play(GameAudio.Cue.Launch);
-        var worldScene = GD.Load<PackedScene>("res://scenes/world/World.tscn");
-        if (worldScene == null || GetTree().ChangeSceneToPacked(worldScene) != Error.Ok)
+        if (GetTree().ChangeSceneToFile("res://scenes/world/World.tscn") != Error.Ok)
         {
             _gameState.CancelLaunch();
             _statusLabel.Text = "Unable to land. Your chart is unchanged.";

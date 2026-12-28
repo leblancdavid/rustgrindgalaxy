@@ -3,32 +3,51 @@ using System.Collections.Generic;
 
 public partial class CombatFeedback
 {
-    private readonly List<(Control Label, float Until)> _drops = new();
+    private readonly List<(Control Label, float Until, ModuleRarity Quality)> _drops = new();
 
-    internal void ShowDrop(string name, ModuleRarity quality, IReadOnlyList<MineralType> minerals)
+    internal void ShowDrop(ModuleInstance item) =>
+        ShowDrop(item.Trick == null ? item.ModuleType.ToString() : EquipmentArt.Name(item),new(item),
+            item.CategoryMinerals,(c,center) => EquipmentArt.Glyph(c,center,item,22));
+
+    internal void ShowDrop(SubmoduleItem part) =>
+        ShowDrop(part.Active.Name,new(part),[part.Mineral],
+            (c,center) => EquipmentArt.DrawPart(c,center,part.Active,22));
+
+    private void ShowDrop(string name, EquipmentArt.LevelBadge badge, IReadOnlyList<MineralType> minerals,
+        System.Action<Control,Vector2> drawIcon)
     {
+        var quality = badge.Quality;
         var font = GameUi.Italic;
         var tint = minerals.Count == 1 ? EquipmentArt.Mineral(minerals[0]) : GameUi.Paper;
-        float width = 48 + 23*minerals.Count + font.GetStringSize(name,fontSize:16).X;
+        var sounds = GetNode<GameState>("/root/GameState").Sounds;
+        sounds.Play(GameAudio.Cue.Salvage,pitch:.82f+.09f*(int)quality);
+        if (quality>=ModuleRarity.Legendary)
+        {
+            name = $"{quality}   /   {name}";
+            tint = EquipmentArt.QualityColor(quality);
+            sounds.Play(GameAudio.Cue.Quartz,pitch:quality==ModuleRarity.Unique ? 1.36f : 1.13f);
+        }
+        float width = 73 + font.GetStringSize(name,fontSize:16).X;
         var label = new Control {
             Name = "DropLabel", Size = new(Mathf.Ceil(width),26), MouseFilter = Control.MouseFilterEnum.Ignore,
-            AccessibilityName = $"{name} · {string.Join(", ",minerals)} · {quality}"
+            AccessibilityName = $"{name} · {string.Join(", ",minerals)} · {quality}" +
+                (badge.Level.HasValue ? $", level {badge.Level}" : "")
         };
         label.Draw += () =>
         {
             GameUi.Slab(label,new(0,0,width,26),new Color("091122f5"),6);
             GameUi.Slab(label,new(0,0,8,26),tint,5);
-            float x = 12;
-            foreach (var mineral in minerals)
+            if (quality>=ModuleRarity.Legendary)
             {
-                EquipmentArt.Symbol(label,mineral.ToString(),new(x+9,13),20);
-                x += 23;
+                float fraction = _settings.ReducedMotion ? 1 : Mathf.SmoothStep(0,.38f,(float)label.GetMeta("age",0f));
+                label.DrawLine(new(6,25),new(6+(width-12)*fraction,25),new Color(tint,_settings.ReducedFlash ? .5f : 1),2);
             }
-            label.DrawString(font,new(x,19),name,HorizontalAlignment.Left,-1,16,GameUi.Cream);
-            EquipmentArt.QualityBolt(label,quality,new(width-17,13));
+            drawIcon(label,new(22,13));
+            label.DrawString(font,new(37,19),name,HorizontalAlignment.Left,-1,16,GameUi.Cream);
+            badge.Draw(label,new(width-17,13));
         };
         AddChild(label,true);
-        _drops.Add((label,_time+2.4f));
+        _drops.Add((label,_time+2.4f,quality));
     }
 
     private void PositionDrops()
@@ -39,12 +58,19 @@ public partial class CombatFeedback
         // Leave room for the 3D pickup above the pack. At the top of a jump,
         // move the stack beside the rider, clear of the objective and action bar.
         float top = rider.Y - 117 - 29*_drops.Count;
-        bool beside = top < 84;
+        // The shuttle collects the case directly over the pack at extraction.
+        bool beside = top < 84 || _player.GetParent() is World world && world.IsMissionComplete();
         if (beside) top = Mathf.Max(84,rider.Y-65);
         top = Mathf.Min(top,size.Y-101-29*_drops.Count);
         for (int i = _drops.Count-1; i >= 0; i--)
         {
-            var (label,until) = _drops[i];
+            var (label,until,quality) = _drops[i];
+            float age = 2.4f-(until-_time);
+            if (!_settings.ReducedMotion && age<.45f)
+            {
+                label.Scale = new Vector2(.86f+.14f*Mathf.SmoothStep(0,.09f+.04f*(int)quality,age),1);
+                if (quality>=ModuleRarity.Legendary) { label.SetMeta("age",age); label.QueueRedraw(); }
+            }
             if (_time >= until || _player.IsDead)
             {
                 label.QueueFree();

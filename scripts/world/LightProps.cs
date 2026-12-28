@@ -3,7 +3,7 @@ using Godot;
 public sealed partial class PlaceholderModels
 {
     private readonly Shader _beamShader = GD.Load<Shader>("res://scripts/world/LampBeam.gdshader");
-    private readonly CylinderMesh _cone = new() { TopRadius = 10, BottomRadius = 43, Height = 88, RadialSegments = 16 };
+    private readonly CylinderMesh _lampCone = new() { TopRadius = 10, BottomRadius = 43, Height = 88, RadialSegments = 16 };
     private readonly System.Collections.Generic.Dictionary<Color, ShaderMaterial> _beams = new();
     private readonly ShaderMaterial _luminousGlass = new() {
         Shader = GD.Load<Shader>("res://scripts/world/LuminousGlass.gdshader")
@@ -15,15 +15,16 @@ public sealed partial class PlaceholderModels
         foreach (var beam in _beams.Values) beam.SetShaderParameter("clock",time);
     }
 
-    internal MeshInstance3D LampBeam(Node3D view,Vector3 lamp,Color color,float height=88)
+    internal MeshInstance3D LampBeam(Node3D view,Vector3 lamp,Color color,float height=88,float slope=0)
     {
         if (!_beams.TryGetValue(color,out var beam))
         {
             _beams[color] = beam = new ShaderMaterial { Shader = _beamShader };
             beam.SetShaderParameter("tint",color);
         }
-        var cone = new MeshInstance3D { Name = "LampBeam", Mesh = _cone,
-            Position = lamp+Vector3.Down*(height*.5f), Scale = new(1,height/88,1), MaterialOverride = beam,
+        var cone = new MeshInstance3D { Name = "LampBeam", Mesh = _lampCone,
+            Position = lamp+Vector3.Down.Rotated(Vector3.Back,slope)*(height*.5f), Rotation = Vector3.Back*slope,
+            Scale = new(1,height/88,1), MaterialOverride = beam,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         view.AddChild(cone);
         return cone;
@@ -39,11 +40,11 @@ public sealed partial class PlaceholderModels
         var edges = metal.Lerp(ArmorDetails.Alloy,.4f);
         var facets = new Scenery(finish:FinishMap.Prism);
         var petals = new Scenery(finish:FinishMap.Frond);
-        var local = tile.Zone switch
+        var local = MissionRoute.Habitat(tile.Zone) switch
         {
-            Biome.Mountain or Biome.Caves => Fixture.Crystal,
+            Biome.Mountain or Biome.Caves or Biome.Asteroid => Fixture.Crystal,
             Biome.Underwater or Biome.Jungle => Fixture.Bloom,
-            Biome.Ruins or Biome.Desert => Fixture.Lantern,
+            Biome.Ruins or Biome.Desert or Biome.Barrens => Fixture.Lantern,
             _ => Fixture.Streetlamp
         };
         for (int slot=0;slot<4;slot++)
@@ -60,13 +61,18 @@ public sealed partial class PlaceholderModels
             if (tile.Downhill || tile.Transition || tile.CrossingHint.Length>0 || tile.Event != RideEvent.None)
                 kind = Fixture.DeckStrip;
             var foot = new Vector3(tile.Position.X+x,-tile.Position.Y-ground,-27);
-            if (kind!=Fixture.DeckStrip && !_deckProps.Reserve(foot.X,24,kind==Fixture.Streetlamp ? 41 : 24))
+            float slope = Mathf.Atan2(left-right,48);
+            var mount = new Basis(Vector3.Back,slope);
+            float lean = (kind==Fixture.Streetlamp ? 100 : 72)*mount.Y.X;
+            if (kind!=Fixture.DeckStrip && !_deckProps.Reserve(foot.X,24+Mathf.Max(0,-lean),
+                (kind==Fixture.Streetlamp ? 41 : 24)+Mathf.Max(0,lean)))
                 continue;
+            Vector3 At(float dx,float y,float z) => foot+mount*new Vector3(dx,y,z);
             void Part(float dx,float y,float z,float w,float h,float depth,Color c,float angle=0,FinishMap? finish=null)
-                => batch.Part(foot+new Vector3(dx,y,z),new(w,h,depth),c,angle,finish:finish);
+                => batch.Part(At(dx,y,z),new(w,h,depth),c,slope+angle,finish:finish);
             void Lens(Vector3 at,Vector3 size,Color tint,float angle=0,Mesh shape=null)
             {
-                var glass = Cowl(view,at,size,tint,angle,profile:Casting);
+                var glass = Cowl(view,at,size,tint,slope+angle,profile:Casting);
                 if (shape==null) glass.MaterialOverride = _lighting.Lens(tint);
                 else
                 {
@@ -81,7 +87,7 @@ public sealed partial class PlaceholderModels
             switch (kind)
             {
                 case Fixture.Streetlamp:
-                    var white = accent.Lerp(Ice,.36f);
+                    var white = tile.Zone==Biome.Industrial ? new Color("ffb46d") : accent.Lerp(Ice,.36f);
                     Part(0,5,0,14,18,12,Ink);
                     Part(0,47,0,5,96,6,metal);
                     Part(9,83,0,4,28,5,metal,-.72f);
@@ -100,10 +106,11 @@ public sealed partial class PlaceholderModels
                     for (int s=-1;s<=1;s+=2)
                         Part(25+s*13,89,4,3,10,20,edges,s*.16f);
                     Part(0,12,0,15,5,13,metal);
-                    Lens(foot+new Vector3(25,87,5),new(23,4,18),white);
-                    LampBeam(view,foot+new Vector3(25,87,12),white);
-                    Halo(view,white,82,48).Position = foot+new Vector3(25,87,10);
-                    _lighting.Register(foot+new Vector3(25,78,45),white,169,8.5f);
+                    Lens(At(25,87,5),new(23,4,18),white);
+                    LampBeam(view,At(25,87,12),white,slope:slope);
+                    Halo(view,white,82,48).Position = At(25,87,10);
+                    _lighting.Register(At(25,78,45),white,
+                        tile.Zone==Biome.Industrial ? 149 : 169,tile.Zone==Biome.Industrial ? 10.4f : 8.5f);
                     break;
                 case Fixture.Beacon:
                     Part(0,6,0,12,20,10,Ink);
@@ -118,9 +125,10 @@ public sealed partial class PlaceholderModels
                         Part(s*5,6,0,2,16,12,metal);
                         Part(s*7,22,0,2,6,9,Ink);
                     }
-                    Lens(foot+new Vector3(0,22,0),new(12,11,12),accent,0,Collar);
-                    Halo(view,accent,42,34).Position = foot+new Vector3(0,22,8);
-                    _lighting.Register(foot+new Vector3(0,23,33),accent,90,4.5f,.14f);
+                    Lens(At(0,22,0),new(12,11,12),accent,0,Collar);
+                    Halo(view,accent,42,34).Position = At(0,22,8);
+                    _lighting.Register(At(0,23,33),
+                        tile.Zone==Biome.Industrial ? new Color("65cfff") : accent,90,4.5f,.14f);
                     break;
                 case Fixture.DeckStrip:
                     // Give the striped takeoff and cyan landing markers a
@@ -129,7 +137,6 @@ public sealed partial class PlaceholderModels
                         (tile.GetGroundYAt(x-71)==-1 || tile.GetGroundYAt(x+90)==-1)) continue;
                     if (!_frontLip.Reserve(foot.X,19,19)) continue;
                     if (tile.HasNode("UpperPlatform")) foot.Y = -tile.Position.Y-tile.LeftGroundY;
-                    float slope = Mathf.Atan2(left-right,48);
                     var socket = new Vector3(foot.X,foot.Y-7,36);
                     batch.Part(socket,new(36,7,7),Ink,slope);
                     var axis = new Vector3(Mathf.Cos(slope),Mathf.Sin(slope),0);
@@ -138,7 +145,7 @@ public sealed partial class PlaceholderModels
                         batch.Part(socket+axis*(s*16),new(4,8,10),edges,slope);
                         batch.Part(socket+axis*(s*16),new(2.6f,2.6f,11),Ink,slope+.785f);
                     }
-                    Lens(socket,new(28,3,9),accent,slope);
+                    Lens(socket,new(28,3,9),accent);
                     _lighting.Register(socket+Vector3.Back*14,accent,98,4.6f);
                     break;
                 case Fixture.Crystal:
@@ -152,53 +159,53 @@ public sealed partial class PlaceholderModels
                     {
                         float h = j==0 ? growth.Next(34,45) : growth.Next(18,32);
                         float angle = j==0 ? tilt : -j*(.21f+.22f*growth.NextSingle());
-                        var up = new Vector3(-Mathf.Sin(angle),Mathf.Cos(angle),0);
-                        var start = foot+new Vector3(j*4.3f,6,j==0 ? 0 : 2);
+                        var up = mount*new Vector3(-Mathf.Sin(angle),Mathf.Cos(angle),0);
+                        var start = At(j*4.3f,6,j==0 ? 0 : 2);
                         var center = start+up*h*.5f;
                         float width = j==0 ? 11 : 7+growth.NextSingle()*3;
                         var tint = accent.Darkened(j==0 ? .05f : .17f+.13f*growth.NextSingle());
                         Lens(center,new(width,h,10),tint,angle,Quartz);
-                        facets.Part(start+up*(h*.24f)+new Vector3(3,0,-5),new(6,h*.47f,6),
-                            tint.Darkened(.38f),angle-.23f);
-                        facets.Part(start+new Vector3(j*4,4,8),new(4,growth.Next(7,15),4),tint,-j*.45f);
+                        facets.Part(start+up*(h*.24f)+mount*new Vector3(3,0,-5),new(6,h*.47f,6),
+                            tint.Darkened(.38f),slope+angle-.23f);
+                        facets.Part(start+mount*new Vector3(j*4,4,8),new(4,growth.Next(7,15),4),tint,slope-j*.45f);
                         Part(j*8,7,7,11,11-j*2,9,metal.Lightened(.1f),j*.46f);
                     }
-                    Halo(view,accent,58,70).Position = foot+new Vector3(0,27,3);
-                    _lighting.Register(foot+new Vector3(0,29,34),accent,127,5.8f,.1f);
+                    Halo(view,accent,58,70).Position = At(0,27,3);
+                    _lighting.Register(At(0,29,34),accent,127,5.8f,.1f);
                     break;
                 }
                 case Fixture.Bloom:
                 {
                     var growth = SiteRandom(foot,(int)kind);
                     var leaf = metal.Lerp(accent,.26f);
-                    float lean = growth.NextSingle()*6-3;
+                    float stemLean = growth.NextSingle()*6-3;
                     for (int j=-1;j<=1;j++)
                     {
                         float h = j==0 ? growth.Next(53,64) : growth.Next(26,44);
-                        float tip = j==0 ? lean : j*(10+growth.NextSingle()*1.6f);
-                        var bud = foot+new Vector3(tip,h,j==0 ? -2 : 1);
-                        var elbow = foot+new Vector3(tip*.75f-lean*.67f,h*.48f,0);
-                        batch.Branch(foot+new Vector3(j*2,-4,0),elbow,4,metal,FinishMap.Leaf);
+                        float tip = j==0 ? stemLean : j*(10+growth.NextSingle()*1.6f);
+                        var bud = At(tip,h,j==0 ? -2 : 1);
+                        var elbow = At(tip*.75f-stemLean*.67f,h*.48f,0);
+                        batch.Branch(At(j*2,-4,0),elbow,4,metal,FinishMap.Leaf);
                         batch.Branch(elbow,bud,2.8f,leaf,FinishMap.Leaf);
-                        petals.Part(bud,new(13,10,11),metal);
+                        petals.Part(bud,new(13,10,11),metal,slope);
                         var baseLeaf = elbow.Lerp(foot,.45f);
                         for (int s=-1;s<=1;s+=2)
                         {
                             float angle = -s*(.41f+.35f*growth.NextSingle());
                             var outer = leaf.Lerp(accent,.19f+.25f*growth.NextSingle());
-                            petals.Part(bud+new Vector3(s*4,2,1),new(6,growth.Next(14,19),6),outer,angle,finish:FinishMap.Membrane);
-                            petals.Part(bud+new Vector3(s*4,0,6),new(6,13,4),metal,angle*.72f);
-                            petals.Part(bud+new Vector3(s*5,-3,4),new(4,11,4),accent.Darkened(.32f),Mathf.Pi+s*1.26f);
-                            petals.Part(elbow+new Vector3(s*4,2,1),new(6,growth.Next(14,19),5),leaf,-s*.85f);
-                            petals.Part(baseLeaf+new Vector3(s*5,2,3),new(6,growth.Next(12,19),6),metal,-s*1.1f);
-                            var anther = bud+new Vector3(s*(2+growth.NextSingle()*2),growth.Next(12,16),2);
-                            batch.Branch(bud+new Vector3(s,7,2),anther,1,leaf,FinishMap.Leaf);
-                            batch.Part(anther,new(2,2,2),accent,.785f);
+                            petals.Part(bud+mount*new Vector3(s*4,2,1),new(6,growth.Next(14,19),6),outer,slope+angle,finish:FinishMap.Membrane);
+                            petals.Part(bud+mount*new Vector3(s*4,0,6),new(6,13,4),metal,slope+angle*.72f);
+                            petals.Part(bud+mount*new Vector3(s*5,-3,4),new(4,11,4),accent.Darkened(.32f),slope+Mathf.Pi+s*1.26f);
+                            petals.Part(elbow+mount*new Vector3(s*4,2,1),new(6,growth.Next(14,19),5),leaf,slope-s*.85f);
+                            petals.Part(baseLeaf+mount*new Vector3(s*5,2,3),new(6,growth.Next(12,19),6),metal,slope-s*1.1f);
+                            var anther = bud+mount*new Vector3(s*(2+growth.NextSingle()*2),growth.Next(12,16),2);
+                            batch.Branch(bud+mount*new Vector3(s,7,2),anther,1,leaf,FinishMap.Leaf);
+                            batch.Part(anther,new(2,2,2),accent,slope+.785f);
                         }
-                        Lens(bud+new Vector3(0,5,3),new(10,j==0 ? 13 : 10,9),accent,-.17f*j,_crown);
-                        Halo(view,accent,37,37).Position = bud+new Vector3(0,6,7);
+                        Lens(bud+mount*new Vector3(0,5,3),new(10,j==0 ? 13 : 10,9),accent,-.17f*j,_crown);
+                        Halo(view,accent,37,37).Position = bud+mount*new Vector3(0,6,7);
                     }
-                    _lighting.Register(foot+new Vector3(0,41,35),accent,132,6.2f,.18f);
+                    _lighting.Register(At(0,41,35),accent,132,6.2f,.18f);
                     break;
                 }
                 case Fixture.Lantern:
@@ -225,9 +232,9 @@ public sealed partial class PlaceholderModels
                         Part(j*11,42,0,4,4,14,Ink,.785f);
                         Part(j*11,42,0,2,2,15,accent,.785f);
                     }
-                    Lens(foot+new Vector3(0,42,0),new(13,20,12),accent,0,Vessel);
-                    Halo(view,accent,60,66).Position = foot+new Vector3(0,42,9);
-                    _lighting.Register(foot+new Vector3(0,42,36),accent,135,6.7f,.07f);
+                    Lens(At(0,42,0),new(13,20,12),accent,0,Vessel);
+                    Halo(view,accent,60,66).Position = At(0,42,9);
+                    _lighting.Register(At(0,42,36),accent,135,6.7f,.07f);
                     break;
             }
         }

@@ -10,7 +10,10 @@ public sealed partial class PlaceholderModels
         Rubble, Grass, Fern, Shards, Scrap, Pipes, Vent, Spire, Broadleaf, Pine, Cactus,
         Coral, Kelp, Mushroom, Cairn, Pillar, Arch, Stack, Tank, Antenna, Dish, Tower, Billboard,
         Derrick, Dock, Palm, Windmill, Hoodoo, Fir, Tubes, Geode, Obelisk, Hotel,
-        Drum, Snowbank, Stanchion
+        Drum, Snowbank, Stanchion,
+        Kiln, Collector, Heliconia, Sunflower, Yucca, Windsock, SeaFan, ShelfFungus, SunShrine, Marquee,
+        CoreDrill, BasaltColumns, Radome, Loader, Magazine, CoolantPump,
+        Fumarole, TeslaCoil, SunAloe, LanternCaps, Serac, Pitcher
     }
     private record Pack(Form Edge, Form Scatter, Form Near, Form Landmark, params Beam[] Rails);
     private static readonly Dictionary<Biome, Pack> Packs = new()
@@ -24,22 +27,37 @@ public sealed partial class PlaceholderModels
         [Biome.Underwater] = new(Form.Coral, Form.Shards, Form.Kelp, Form.Coral, Beam.Spine, Beam.Pipe, Beam.Neon, Beam.Vine),
         [Biome.Caves] = new(Form.Shards, Form.Rubble, Form.Mushroom, Form.Spire, Beam.Geode, Beam.Stone, Beam.Neon, Beam.Spine),
         [Biome.Ruins] = new(Form.Rubble, Form.Fern, Form.Pillar, Form.Arch, Beam.Wall, Beam.Stone, Beam.Vine, Beam.Geode),
-        [Biome.City] = new(Form.Vent, Form.Pipes, Form.Billboard, Form.Tower, Beam.Neon, Beam.Ledge, Beam.Induction, Beam.Wall)
+        [Biome.City] = new(Form.Vent, Form.Pipes, Form.Billboard, Form.Tower, Beam.Neon, Beam.Ledge, Beam.Induction, Beam.Wall),
+        [Biome.Asteroid] = new(Form.Rubble, Form.Shards, Form.Cairn, Form.Geode, Beam.Cable, Beam.Stone, Beam.Geode),
+        [Biome.Barrens] = new(Form.Rubble, Form.Cairn, Form.Spire, Form.Hoodoo, Beam.Stone, Beam.Spine, Beam.Wall),
+        [Biome.Outpost] = new(Form.Pipes, Form.Scrap, Form.Dish, Form.Tank, Beam.Pipe, Beam.Girder, Beam.Cable),
+        [Biome.Hangar] = new(Form.Stanchion, Form.Scrap, Form.Dock, Form.Derrick, Beam.Induction, Beam.Ledge, Beam.Truss),
+        [Biome.GunDeck] = new(Form.Pipes, Form.Drum, Form.Stanchion, Form.Antenna, Beam.Girder, Beam.Pipe, Beam.Wall),
+        [Biome.Reactor] = new(Form.Vent, Form.Pipes, Form.Tank, Form.Stack, Beam.Neon, Beam.Pipe, Beam.Induction),
+        [Biome.Caldera] = new(Form.Shards, Form.Rubble, Form.Spire, Form.Geode, Beam.Spine, Beam.Stone, Beam.Pipe),
+        [Biome.Dynamo] = new(Form.Pipes, Form.Scrap, Form.Antenna, Form.Dish, Beam.Induction, Beam.Neon, Beam.Cable),
+        [Biome.SunDunes] = new(Form.Rubble, Form.Shards, Form.Cactus, Form.Spire, Beam.Geode, Beam.Stone, Beam.Wall),
+        [Biome.Abyss] = new(Form.Shards, Form.Rubble, Form.Geode, Form.Spire, Beam.Geode, Beam.Neon, Beam.Cable),
+        [Biome.IceFjord] = new(Form.Shards, Form.Snowbank, Form.Spire, Form.Fir, Beam.IceShelf, Beam.Geode, Beam.Cable),
+        [Biome.Wildwood] = new(Form.Fern, Form.Grass, Form.Mushroom, Form.Broadleaf, Beam.Vine, Beam.Timber, Beam.Geode)
     };
 
-    private Node3D _middle;
     private readonly ShaderMaterial _foliage = (ShaderMaterial)SurfaceMaps.Scenery.Duplicate();
     private readonly MultiMesh _motes = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
     private int _landscapeSeed;
+    private Faction _faction;
+    private Color DeckTrim(Biome zone) => _faction != null && (MissionRoute.ShipDeck(zone) || zone == Biome.Outpost)
+        ? _faction.Paint.Primary : new Color(MissionRoute.Regions[(int)zone].Accent);
     private Color _wash;
     private float _lastLandscapeTime, _motionTime;
+    private Vector3 _deposits;
     private Vector2 _moteTravel;
 
     // The roof is visible up to half a screen beyond a change of biome.
     // Measure the taper in projected pixels on each parallax layer.
-    private static float CaveDepth(MissionRoute route,int index,float x,float speed)
+    private static float CaveDepth(MissionRoute route,int index,float x,float scale)
     {
-        float width = MissionRoute.Width*speed;
+        float width = MissionRoute.Width/scale;
         float distance = 430;
         for (int n=1;n<=Mathf.CeilToInt(430/width);n++)
         {
@@ -51,9 +69,10 @@ public sealed partial class PlaceholderModels
         return Mathf.SmoothStep(164,430,distance);
     }
 
-    private void BuildLandscape(Node3D view, MissionRoute route)
+    private void BuildLandscape(Node3D view, MissionRoute route, IReadOnlyList<LevelTile> tiles)
     {
         _landscapeSeed = route.LandscapeSeed;
+        _faction = route.Owner;
         var tint = route.Theme switch
         {
             EnvironmentTheme.Frozen => Ice, EnvironmentTheme.Derelict => new Color("bf7869"),
@@ -62,9 +81,8 @@ public sealed partial class PlaceholderModels
         var rng = new System.Random(_landscapeSeed);
         _wash = tint.Lerp(Color.FromHsv(rng.NextSingle(), .55f, .85f), .35f);
         // ShipDeck also uses PlaceholderModels and never builds a landscape.
-        view.AddChild(_middle = new Node3D { Name = "MiddleDistance" });
+        BuildDepthLayers(view,route,tiles);
         var centers = BuildRegionalSkylines(route);
-        BuildDepthLayers(view, route);
         _motes.Mesh = _box;
         _motes.InstanceCount = 42;
         view.AddChild(new MultiMeshInstance3D { Name = "Atmosphere", Multimesh = _motes,
@@ -73,26 +91,30 @@ public sealed partial class PlaceholderModels
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         var middleProps = new SceneryRow();
         float lastVista = float.NegativeInfinity;
-        for (float x = -200; x < route.Segments.Count * MissionRoute.Width * MiddleSpeed + 300; x += rng.Next(148, 324))
+        for (float x = -200; x < route.Segments.Count * MissionRoute.Width / MiddleScale + 300; x += rng.Next(148, 324))
         {
-            int index = Mathf.Clamp((int)(x / (MiddleSpeed * MissionRoute.Width)), 0, route.Segments.Count - 1);
+            int index = Mathf.Clamp((int)(x*MiddleScale / MissionRoute.Width), 0, route.Segments.Count - 1);
+            var middle = _sections[index].Middle;
             var zone = route.Segments[index].Zone;
+            // The belt and ship have open space behind the regional landmarks.
+            if (zone is Biome.Asteroid or Biome.Barrens or Biome.Outpost or Biome.Caldera or Biome.Dynamo or Biome.Abyss ||
+                MissionRoute.ShipDeck(zone)) continue;
             var pack = Packs[zone];
             var region = MissionRoute.Regions[(int)zone];
             var haze = new Color(region.Sky).Lerp(_wash, .08f);
             // Keep large rock masses behind the observatory, arch and trees.
             // Compensate for the camera pitch so their bases stay on the ridge.
-            var foot = zone is Biome.Mountain or Biome.Desert or Biome.Ruins
+            var foot = MissionRoute.Habitat(zone) is Biome.Mountain or Biome.Desert or Biome.Ruins
                 ? new Vector3(x,-175,-282) : new Vector3(x,-152,-182);
-            float ceiling = zone==Biome.Caves ? 167+181*(1-CaveDepth(route,index,x,MiddleSpeed)) : 0;
-            // Three rows on the same moving layer: rooflines, dishes and
-            // towers, then the regional landmark. Offset along the view ray
-            // so the extra clearance doesn't lift buildings off the ridge.
+            float ceiling = zone==Biome.Caves ? 167+181*(1-CaveDepth(route,index,x,MiddleScale)) : 0;
+            // Three rows at middle distance: rooflines, dishes and towers,
+            // then the regional landmark. Recess the roofs along the view axis.
             bool built = zone is Biome.Industrial or Biome.Station or Biome.City or Biome.Ruins;
             if (built && zone!=Biome.Ruins) foot -= MissionView3D.RideBasis.Z*106;
-            if (!built || x-lastVista>=296)
+            bool canopyGap = zone is Biome.Wildwood or Biome.SunDunes && Mathf.Abs(x-centers[index])<165;
+            if (!canopyGap && (!built || x-lastVista>=296))
             {
-                BuildVista(_middle,foot,centers[index],zone,haze,new Color(region.Ground),new Color(region.Accent),ceiling);
+                BuildVista(middle,foot,centers[index],MissionRoute.Habitat(zone),haze,new Color(region.Ground),new Color(region.Accent),ceiling);
                 if (built) lastVista = x;
             }
             var batch = new Scenery(_foliage,GroundFinish(zone));
@@ -116,7 +138,7 @@ public sealed partial class PlaceholderModels
             }
             batch.Draw(shape,anchor,scale,
                 haze.Lerp(new Color(region.Ground), .36f), haze.Lerp(new Color(region.Accent), .24f));
-            var prop = batch.Attach(_middle,Casting);
+            var prop = batch.Attach(middle,Casting);
             // The arch has broad feet. Keep the cactus, including its thorns
             // and flowers, in front of them without lifting it off the ground.
             if (shape==Form.Cactus) prop.Position = MissionView3D.RideBasis.Z*107;
@@ -125,25 +147,40 @@ public sealed partial class PlaceholderModels
 
     internal void ReflectLights(CombatLighting combat) => _lighting.ReflectLights(combat);
 
-    internal WeatherState UpdateLandscape(Vector3 focus, RiderModel rider, float time, Biome previous, Biome zone, float blend)
+    internal WeatherState UpdateLandscape(Vector3 focus, RiderModel rider, float velocityX, float time,
+        Biome previous, Biome zone, float blend)
     {
-        // Only the distant sky pans vertically. Use absolute camera height so
-        // looking ahead along a ramp can't move the horizon on level ground.
-        // Limit travel to 50 px each way before applying the layer speeds.
-        float skyTravel = _weather.ReducedMotion ? 0 : 50*Mathf.Tanh(focus.Y/1000);
-        var weather = _weather.Update(focus,skyTravel,rider.Position,time,previous,zone,blend);
+        var weather = _weather.Update(focus,rider.Position,time,previous,zone,blend,_lighting.Hour);
         float lightTime = _weather.SteadyLights ? 0 : time;
         UpdateHighlights(lightTime);
         _vistaLights.SetShaderParameter("clock",lightTime);
+        _plume?.SetShaderParameter("clock",lightTime);
         _vistaLights.SetShaderParameter("power",.64f+.23f*weather.Cloud+.22f*weather.Fog-.18f*weather.Sun);
         _lighting.SetRegion(previous,zone,blend,weather);
         rider.ReflectSky(_lighting.SkyReflection);
-        foreach (var finish in _finishes.Values) finish.SetShaderParameter("sunlight",_weather.Sunlight);
-        float dt = _weather.ReducedMotion ? 0 : time-_lastLandscapeTime;
+        float elapsed = Mathf.Max(0,time-_lastLandscapeTime);
+        float dt = _weather.ReducedMotion ? 0 : elapsed;
         _lastLandscapeTime = time;
         _motionTime += dt;
         UpdateAmbientProps(focus,_motionTime,weather,zone);
-        MoveDepthLayers(focus,skyTravel,rider.Position.Y,dt,zone);
+        MoveGroundAnimals(focus,rider.Position,velocityX,dt);
+        UpdateTraffic(focus,rider.Position,dt,zone);
+        // A front leaves damp metal, drifts or dust behind after the last
+        // particles have passed. Clear faster in sun or under a fresh shower.
+        float Deposit(float amount,float source,float fade) =>
+            Mathf.MoveToward(amount,source,elapsed*(source>amount ? .28f : fade));
+        _deposits = new(Deposit(_deposits.X,weather.Rain,.055f+.09f*weather.Sun),
+            Deposit(_deposits.Y,weather.Snow,.031f+.12f*weather.Sun),
+            Deposit(_deposits.Z,weather.Sand,.046f+.32f*weather.Rain));
+        // Project the three passing lanes onto the ride. Their distant meshes
+        // are outside the directional light's shadow split.
+        var traffic = new Vector3(_groups[0].GlobalPosition.X,_groups[1].GlobalPosition.X,_groups[2].GlobalPosition.X);
+        foreach (var finish in _finishes.Values)
+        {
+            finish.SetShaderParameter("sunlight",_weather.Sunlight);
+            finish.SetShaderParameter("deposits",_deposits);
+            finish.SetShaderParameter("flyover",traffic);
+        }
         MoveLandmarks(focus,dt,weather.Wind);
         _finishes.TryGetValue(FinishMap.Grate,out var deck);
         _lighting.UpdateFixtures(focus,lightTime,weather,deck);
@@ -155,17 +192,21 @@ public sealed partial class PlaceholderModels
         // Wrap a camera-sized band. Keep particles behind actors and smaller than pickups.
         static Vector2 Drift(Biome region) => region switch
         {
+            Biome.Caldera => new Vector2(16,48), Biome.Dynamo => new Vector2(66,12),
+            Biome.SunDunes => new Vector2(36,-4), Biome.IceFjord => new Vector2(18,-15),
+            Biome.Wildwood => new Vector2(13,-11), Biome.Abyss => new Vector2(3,5),
             Biome.Mountain => new Vector2(13,-8), Biome.Desert => new Vector2(64,-4),
             Biome.Underwater => new Vector2(3,24), Biome.Jungle or Biome.Hills => new Vector2(18,-10),
             _ => new Vector2(-9,8)
         };
         _moteTravel += Drift(previous).Lerp(Drift(zone),blend)*dt;
-        float sand = Mathf.Lerp(previous==Biome.Desert ? 1 : 0,zone==Biome.Desert ? 1 : 0,blend);
+        float sand = Mathf.Lerp(MissionRoute.Habitat(previous)==Biome.Desert ? 1 : 0,
+            MissionRoute.Habitat(zone)==Biome.Desert ? 1 : 0,blend);
         for (int i = 0; i < 42; i++)
         {
             var offset = _moteTravel * (.55f + i%7*.13f);
-            float x = Mathf.PosMod(i*307 + offset.X + _weather.WindTravel*.35f - focus.X*.8f, 960) - 480;
-            float y = Mathf.PosMod(i*139 + offset.Y - focus.Y*.8f, 510) - 268;
+            float x = Mathf.PosMod(i*307 + offset.X + _weather.WindTravel*.35f - focus.X, 1200) - 600;
+            float y = Mathf.PosMod(i*139 + offset.Y - focus.Y, 620) - 320;
             var size = Vector3.One * (.42f + i%4*.21f);
             size.X *= 1+3*sand;
             _motes.SetInstanceTransform(i,new(Basis.FromScale(size),focus+new Vector3(x+4*Mathf.Sin(i+_motionTime),y,-60)));
@@ -183,7 +224,7 @@ public sealed partial class PlaceholderModels
         var pack = Packs[tile.Zone];
         var region = MissionRoute.Regions[(int)tile.Zone];
         var body = new Color(region.Ground).Lerp(_wash, .24f);
-        var trim = new Color(region.Accent);
+        var trim = DeckTrim(tile.Zone);
         var shade = body.Darkened(.48f);
         var rng = new System.Random(TileSeed(tile));
         var batch = new Scenery(_foliage,GroundFinish(tile.Zone));
@@ -197,6 +238,8 @@ public sealed partial class PlaceholderModels
         Vector3 Base(float x,float z) => split ? new(tile.Position.X+x,-tile.Position.Y-tile.LeftGroundY,z) : Anchor(x,z);
 
         DressFoundations(view, tile, rng);
+        if (!tile.Transition && tile.Event==RideEvent.None && tile.CrossingHint.Length==0)
+            DressBackdrop(tile,batch,split,actorXs);
         foreach (var s in tile.FloorSegments)
         {
             if (IsStairSlope(s) && rng.Next(3) == 0)
@@ -219,8 +262,7 @@ public sealed partial class PlaceholderModels
         {
             if (!tile.FloorSegments.Any(s => x >= s.StartX && x <= s.EndX)) continue;
             var p = Anchor(x,-24);
-            // Sink the downhill end of each tuft or scree pile into its own
-            // shoulder. A gap or the end of a bridge has no common tangent.
+            // Sink the downhill end of each tuft or scree pile into its own shoulder.
             float slope = ScatterSlope(tile,x);
             var kind = rng.Next(2) == 0 ? pack.Scatter : pack.Edge;
             float size = rng.Next(14,31)*.01f;
@@ -232,20 +274,14 @@ public sealed partial class PlaceholderModels
                 var foot = Base(x,-94)+Vector3.Down*25;
                 var form = rng.Next(3) == 0 ? Signature(tile.Zone) : pack.Near;
                 float scale = rng.Next(72,151)*.01f;
-                // Upright outcrops have a wider base than a trunk. Bury the
-                // downhill side without pitching the whole formation over.
-                if (!split && form is Form.Hoodoo or Form.Geode or Form.Tubes or Form.Obelisk or Form.Pillar)
+                if (MissionRoute.ShipDeck(tile.Zone)) scale *= .64f;
+                float grade = split ? 0 : slope;
+                if (_backdrop.Place(form,foot.X,scale,grade))
                 {
-                    float radius = (form==Form.Geode ? 31 : 21)*scale;
-                    float low = Mathf.Max(tile.GetGroundYAt(x-radius),tile.GetGroundYAt(x+radius));
-                    foot.Y = Mathf.Min(foot.Y,-tile.Position.Y-low-25);
-                }
-                if (_backdrop.Place(form,foot.X,scale))
-                {
-                    Landmark(view,batch,form,foot,scale,shade,body);
-                    SoundSites.Add((foot+Vector3.Up*56*scale,tile.Zone));
+                    Landmark(view,batch,form,foot,scale,shade,body,grade);
+                    SoundSites.Add((foot+Vector3.Up.Rotated(Vector3.Back,grade)*56*scale,tile.Zone));
                     if (scale>=1 && form is (Form.Broadleaf or Form.Palm))
-                        ExposedRoots(batch,new(foot.X,foot.Y+25,0),slope,scale*.79f);
+                        ExposedRoots(batch,new(foot.X,foot.Y+25,0),grade,scale*.79f);
                 }
             }
             if (tile.NaturalGround) continue;
@@ -283,7 +319,9 @@ public sealed partial class PlaceholderModels
     private static float ScatterSlope(LevelTile tile,float x)
     {
         float left = tile.GetGroundYAt(x-10), right = tile.GetGroundYAt(x+10);
-        return left == -1 || right == -1 || Mathf.Abs(left-right)>28 ? 0 : Mathf.Atan2(left-right,20);
+        // At a gap or a step, use just the segment that supports the foot.
+        return left == -1 || right == -1 || Mathf.Abs(left-right)>28
+            ? -tile.GetGroundAngleAt(x) : Mathf.Atan2(left-right,20);
     }
 
     internal void BuildGrindSurface(Node3D root, GrindRail rail)
@@ -310,7 +348,8 @@ public sealed partial class PlaceholderModels
                 style = tile.Zone switch
                 {
                     Biome.Jungle or Biome.Hills or Biome.Underwater => Beam.Vine,
-                    Biome.Industrial or Biome.City or Biome.Station => Beam.Chain,
+                    Biome.Asteroid => Beam.Cable,
+                    _ when GroundFinish(tile.Zone)==FinishMap.Panel => Beam.Chain,
                     _ => Beam.Rope
                 };
             else if (style == Beam.Wall && tile.GetGroundYAt(first.Position.X)-first.Position.Y > 58)
@@ -325,9 +364,10 @@ public sealed partial class PlaceholderModels
     }
 
     // Keep all biome details below the contact strip, including on worn lines.
-    private static void AddBiomeTrim(Scenery trim, GrindRail rail, Biome zone, Beam style, Color tint,float offset)
+    private void AddBiomeTrim(Scenery trim, GrindRail rail, Biome zone, Beam style, Color tint,float offset)
     {
-        var accent = new Color(MissionRoute.Regions[(int)zone].Accent);
+        var accent = DeckTrim(zone);
+        zone = MissionRoute.Habitat(zone);
         bool hanging = style is Beam.Rope or Beam.Vine or Beam.Cable or Beam.Chain;
         float y = style switch { Beam.Wall => -21, Beam.Truss => -14, _ => -11 };
         float z = style switch { Beam.Wall => 0, Beam.Ledge or Beam.IceShelf => 9, _ => 7 };
@@ -362,9 +402,11 @@ public sealed partial class PlaceholderModels
             switch (zone)
             {
                 case Biome.Industrial: // hazard bands on the joint plates
-                    Collar(0,0,18,8,accent,finish:FinishMap.Enamel,striped:true);
+                case Biome.Outpost: case Biome.GunDeck:
+                    Collar(0,0,18,8,accent,finish:FinishMap.Enamel,striped:!rail.IsWorn);
                     break;
                 case Biome.Station: // paired docking latches
+                case Biome.Hangar: case Biome.Reactor:
                     Collar(0,0,24,7,Steel);
                     for (int s=-1;s<=1;s+=2)
                     {
@@ -433,6 +475,7 @@ public sealed partial class PlaceholderModels
                     break;
                 }
                 case Biome.Ruins:
+                case Biome.Asteroid: case Biome.Barrens:
                     Collar(0,-4,14,14,tint.Darkened(.5f),Mathf.Pi/4,finish:FinishMap.Masonry);
                     Collar(0,-4,9,9,accent,Mathf.Pi/4,1,FinishMap.Inlay);
                     break;
@@ -625,16 +668,20 @@ public sealed partial class PlaceholderModels
         Mathf.RoundToInt(p.Z*8)*83492791 ^ kind*104729));
 
     // Batch static, non-interactive pieces locally so offscreen tiles can be culled.
-    private sealed class Scenery
+    private sealed partial class Scenery
     {
         private readonly List<(Transform3D Pose, Color Color, Color Bend)> _pieces = new();
         private readonly ShaderMaterial _foliage;
         private readonly FinishMap _finish;
         private bool _flexible;
         private Scenery _leaves, _shards, _crowns, _rocks, _stems, _sprigs, _sponges, _limbs, _vessels, _caps, _blades;
+        private Scenery _asteroids, _columns, _cones;
+        public Scenery Columns => _columns ??= new(_foliage,FinishMap.Basalt);
+        public Scenery Cones => _cones ??= new(_foliage,FinishMap.Fault);
+        public Scenery Asteroids => _asteroids ??= new(_foliage,FinishMap.Basalt);
         public Scenery Leaves => _leaves ??= new(_foliage,FinishMap.Frond);
         public Scenery Shards => _shards ??= new(_foliage,FinishMap.Prism);
-        private Scenery Crowns => _crowns ??= new(_foliage,FinishMap.Leaf);
+        public Scenery Crowns => _crowns ??= new(_foliage,FinishMap.Leaf);
         private Scenery Stems => _stems ??= new(_foliage,FinishMap.Leaf);
         private Scenery Sprigs => _sprigs ??= new(_foliage,FinishMap.Moss);
         private Scenery Sponges => _sponges ??= new(_foliage,FinishMap.Polyp);
@@ -667,21 +714,21 @@ public sealed partial class PlaceholderModels
         }
 
         public void Part(Vector3 center, Vector3 size, Color color, float angle = 0, Color bend = default,
-            FinishMap? finish = null, float yaw = 0, bool striped = false)
+            FinishMap? finish = null, float yaw = 0, bool striped = false, bool lit = false)
         {
             var basis = new Basis(Vector3.Back, angle);
             if (yaw!=0) basis *= new Basis(Vector3.Up,yaw);
             basis *= Basis.FromScale(size);
             _flexible |= bend.A != 0;
             var paint = SurfaceMaps.WithFinish(color,finish ?? _finish);
-            // Enamel reads the high bit as a painted stripe mask. Keep the
-            // material index and plant motion data available to the same batch.
+            // Six bits for the finish, then glow and hazard stripes.
+            // Custom data remains available for plant motion.
             if (striped) paint.A += 128/255f;
+            if (lit) paint.A += 64/255f;
             _pieces.Add((new Transform3D(basis, center), paint, bend));
         }
 
-        // Only fixed world geometry can cast onto the ride. Parallax, traffic
-        // and foreground silhouettes move independently of the track.
+        // Limit shadow casting to the track and its immediate surroundings.
         public MultiMeshInstance3D Attach(Node3D parent, Mesh mesh, string name = "Landmark", bool castShadow = false)
         {
             // Keep specialized silhouettes in the same local space and culling group.
@@ -695,6 +742,9 @@ public sealed partial class PlaceholderModels
             if (_shards != null) Group(_shards,Quartz,"Shards");
             if (_crowns != null) Group(_crowns,Canopy,"Crowns");
             if (_rocks != null) Group(_rocks,Boulder,"Boulders");
+            if (_asteroids != null) Group(_asteroids,_asteroid ??= ImpactRock(),"ImpactBasins");
+            if (_columns != null) Group(_columns,_column ??= Escarpment(false),"Columns");
+            if (_cones != null) Group(_cones,_cone ??= Escarpment(true),"Volcanoes");
             if (_stems != null) Group(_stems,CactusStem,"CactusStems");
             if (_sprigs != null) Group(_sprigs,Sprig,"EvergreenSprigs");
             if (_sponges != null) Group(_sponges,Sponge,"SpongeTubes");
@@ -727,6 +777,11 @@ public sealed partial class PlaceholderModels
         // Base pivot; silhouettes use a nominal 100-unit height.
         public void Draw(Form form, Vector3 p, float scale, Color body, Color accent, float slope = 0)
         {
+            if (form >= Form.Kiln)
+            {
+                DrawRegional(form,p,scale,body,accent,slope);
+                return;
+            }
             float flex = form switch {
                 Form.Grass or Form.Fern => .14f, Form.Palm => .08f, Form.Kelp => -.16f,
                 Form.Pine or Form.Fir or Form.Broadleaf => .035f, _ => 0

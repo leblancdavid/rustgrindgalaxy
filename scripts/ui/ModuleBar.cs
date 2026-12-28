@@ -84,7 +84,7 @@ public partial class ModuleBar : Control
         foreach (var slot in System.Enum.GetValues<TrickTrigger>())
             if (_bonuses[i][slot] is { Percent: > 0 } bonus)
                 sockets += $"\n{EquipmentArt.Trigger(slot)} +{bonus.Percent}%   /   {bonus.Sources}";
-        return $"{EquipmentArt.Keys[i]}   /   {EquipmentArt.Name(item)}   ·   {item.ModuleType}\n{EquipmentArt.Grade(item.Rarity)}{repeat}{special}\n{sockets}\n[{settings.InventoryHint}] Inventory";
+        return $"{EquipmentArt.Keys[i]}   /   {EquipmentArt.Name(item)}   ·   {item.ModuleType}\n{EquipmentArt.LevelLabel(item)}{repeat}{special}\n{sockets}\n[{settings.InventoryHint}] Inventory";
     }
 
     private bool Repeating(ModuleInstance item) => _repeatSlot >= 0 && item?.Trick != null &&
@@ -135,17 +135,17 @@ public partial class ModuleBar : Control
             DrawStyleBox(item == null ? Empty : lit ? Live : Slot,new Rect2(x,10,Step-4,68));
             if (lit) GameUi.Slab(this,new(x+7,9,Step-11,3),GameUi.Cyan,2);
             string key = EquipmentArt.Keys[i];
-            int keyWidth = key.Length <= 2 ? 23 : 49;
+            int keyWidth = key.Length <= 2 ? 23 : 43;
             var ink = item == null ? GameUi.Muted : GameUi.Paper;
             GameUi.Slab(this,new(x+3,12,keyWidth+2,18),lit ? Gold : Ink,4);
             DrawString(GameUi.Italic,new(x+4,26),key,HorizontalAlignment.Center,keyWidth,key.Length > 5 ? 11 : 13,
                 lit ? Ink : item == null ? GameUi.Muted : GameUi.Cyan);
             if (item != null)
             {
-                EquipmentArt.QualityBolt(this,item.Rarity,new(x+64,21));
+                if (!item.IsPracticeSample) new EquipmentArt.LevelBadge(item).Draw(this,new(x+62,22));
                 int bonus = _bonuses[i].Peak;
                 bool hold = item.ModuleType == ModuleType.Grab;
-                EquipmentArt.Glyph(this,new(x+(hold || bonus > 0 ? 21 : 38),44),item,1.06f,lit);
+                EquipmentArt.Glyph(this,new(x+(hold || bonus > 0 ? 21 : 38),44),item,30,lit);
                 if (bonus > 0)
                     DrawString(GameUi.Display,new(x+35,48),$"+{bonus}%",HorizontalAlignment.Center,38,12,Gold);
                 else if (hold)
