@@ -1,6 +1,7 @@
 // Only damaged actors bind a worn variant of their original material.
 uniform float damage = 0.;
 uniform sampler2D impact_map : filter_linear_mipmap, repeat_disable;
+uniform sampler2DArray armor_prints : filter_linear_mipmap_anisotropic, repeat_disable;
 // Local projections captured at the instant of contact. The same mark can
 // span several plates and stay attached when their joints separate.
 instance uniform vec4 impact_u = vec4(0.);
@@ -15,6 +16,17 @@ vec3 rider_paint(vec3 paint) {
         return hull_tint*paint.r*1.18;
     }
     return paint;
+}
+
+// Red encodes the shadow and bright return of each recess. Apply the two
+// fixed inks over the chosen livery, before grain, soot and hit effects.
+vec3 panel_paint(vec3 paint, vec2 point, float design) {
+    vec3 ink = texture(armor_prints,vec3(.5+point*vec2(1.,-1.),design-1.)).rgb;
+    float shade = ink.r*(255./128.);
+    vec3 panel = mix(vec3(.007,.012,.021),paint,min(1.,shade));
+    panel += max(0.,shade-1.)*(paint+.14);
+    panel = mix(panel,vec3(.91,.81,.58),ink.g);
+    return mix(panel,vec3(.8,.37,.064),ink.b);
 }
 
 vec2 impact_coords(vec3 point) {

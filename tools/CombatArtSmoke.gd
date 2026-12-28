@@ -151,6 +151,11 @@ func run():
 		assert(burst.get_child_count()==(7 if i==0 else 3))
 		assert(burst.get_child(1).mesh == plates[i].mesh)
 		assert(burst.get_child(1).material_override.get_shader_parameter("pigment") == plates[i].material_override.get_shader_parameter("pigment"))
+		if DisplayServer.get_name() != "headless":
+			# The carrier's top grille is selected per mesh instance, even on debris.
+			var panel = plates[i].get_instance_shader_parameter("panel_print")
+			assert(panel is Vector3 and panel.z > 0)
+			assert(burst.get_child(1).get_instance_shader_parameter("panel_print") == panel)
 		units[i] = burst
 	fixtures.SetVisualOptions(false)
 	var rig = view.get_node("CombatLighting")

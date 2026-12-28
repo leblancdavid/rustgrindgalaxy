@@ -15,7 +15,8 @@ public partial class LootPickup : Area2D
 	private Vector2 _velocity;
 	private Sprite2D _visual;
 	private float _timer;
-	private bool _collected;
+	internal bool IsCollected { get; private set; }
+	internal bool IsMagnetizing => _state == State.Magnetize;
 
     private const float FallGravity = 600f;
     private const float LaunchDuration = 0.4f;
@@ -27,7 +28,7 @@ public partial class LootPickup : Area2D
 	public int ScrapAmount { get; set; } = 1;
 
 	public static void Spawn(Node parent, Vector2 position, PlayerController player,
-		LootPickupType type, MineralType mineral, int amount)
+		LootPickupType type, MineralType mineral, int amount, float launchX = 0)
 	{
 		var pickup = new LootPickup();
 		pickup._player = player;
@@ -35,6 +36,7 @@ public partial class LootPickup : Area2D
 		pickup.Mineral = mineral;
 		pickup.MineralAmount = amount;
 		pickup.ScrapAmount = amount;
+		pickup._velocity.X = launchX;
 
 		parent.AddChild(pickup);
 		pickup.GlobalPosition = position;
@@ -47,10 +49,7 @@ public partial class LootPickup : Area2D
 		var rng = new RandomNumberGenerator();
 		rng.Randomize();
 
-		_velocity = new Vector2(
-			0f,
-			rng.RandfRange(-300f, -200f)
-		);
+		_velocity.Y = rng.RandfRange(-300f, -200f);
 
 		if (PickupType == LootPickupType.Mineral)
 			BuildMineralVisual();
@@ -113,12 +112,12 @@ public partial class LootPickup : Area2D
 
 	private void OnBodyEntered(Node2D body)
 	{
-		if (_collected)
+		if (IsCollected || IsQueuedForDeletion())
 			return;
-		if (body is not PlayerController player)
+		if (body is not PlayerController player || player.IsDead)
 			return;
 
-		_collected = true;
+		IsCollected = true;
 
 		var world = player.GetParentOrNull<World>();
 		if (PickupType == LootPickupType.Mineral)

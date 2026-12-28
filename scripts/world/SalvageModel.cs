@@ -7,35 +7,36 @@ internal partial class SalvageModel : Node3D
 
     internal SalvageModel() => AddChild(Intact);
 
-    internal void Shatter(PlaceholderModels models, LootProp loot, bool reduced)
+    internal void Seat(LootProp loot, float kick = 0)
     {
-        Visible = !reduced;
-        if (reduced) return;
+        // Grow from the deck, including on a grade. The area origin varies
+        // with the generated height and can even be below the surface.
+        float foot = loot.Type switch { LootType.Crate => 12, LootType.Scrap => 8.5f, _ => 9 };
+        Intact.Scale = new(1.28f + .17f*kick, 1.28f - .28f*kick, 1.22f);
+        Intact.Position = Vector3.Up * (foot * Intact.Scale.Y - loot.FloorDepth - .7f);
+    }
+
+    internal void Shatter(PlaceholderModels models, LootProp loot, CombatFeedback feedback, bool reduced)
+    {
+        if (reduced) Hide();
+        if (!Visible) return;
+        float age = loot.ShatterElapsed;
         if (_pieces == null)
         {
-            Intact.Visible = false;
+            feedback.BreakSalvage(Intact.GlobalPosition, loot);
             _pieces = new MeshInstance3D[loot.FragmentCount];
             for (int i=0;i<_pieces.Length;i++)
-            {
-                var (size,tint) = loot.Type switch
-                {
-                    LootType.MineralPatch => (new Vector3(3,7,3),loot.OreColor(i)),
-                    LootType.Scrap => (new Vector3(5,3,4),i%3==0 ? ArmorDetails.Brass : ArmorDetails.Iron),
-                    _ => (new Vector3(8,3,3),i%2==0 ? ArmorDetails.Brass : ArmorDetails.Alloy)
-                };
-                bool shard = loot.Type == LootType.MineralPatch;
-                var part = models.Hull(this,default,size,tint,finish:shard ? FinishMap.Crystal : null);
-                if (shard) part.Mesh = PlaceholderModels.Quartz;
-                part.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-                _pieces[i] = part;
-            }
+                _pieces[i] = models.SalvageFragment(this,loot,i);
         }
+        Intact.Visible = age < .067f;
+        if (Intact.Visible) Seat(loot,Mathf.Sin(age*63));
         for (int i=0;i<_pieces.Length;i++)
         {
             var fragment = loot.Fragment(i);
             var part = _pieces[i];
-            part.Position = new(fragment.Position.X,-fragment.Position.Y,i%3*3-5);
-            part.Rotation = new(fragment.Rotation*.7f,i*1.3f,-fragment.Rotation);
+            float depth = (i%3-1) * (4 + 10*Mathf.Sin(Mathf.Min(age*5,Mathf.Pi)));
+            part.Position = new(fragment.Position.X,-fragment.Position.Y,depth);
+            part.Rotation = new(fragment.Rotation*.7f,i*1.3f+fragment.Rotation*.4f,-fragment.Rotation);
             part.Transparency = 1-fragment.Modulate.A;
         }
     }
@@ -43,6 +44,34 @@ internal partial class SalvageModel : Node3D
 
 public sealed partial class PlaceholderModels
 {
+    internal MeshInstance3D SalvageFragment(Node3D parent,LootProp loot,int i)
+    {
+        MeshInstance3D part;
+        if (loot.Type == LootType.MineralPatch)
+        {
+            part = Hull(parent,default,new(4,9+i,5),loot.OreColor(i),finish:FinishMap.Crystal);
+            part.Mesh = Quartz;
+        }
+        else if (loot.Type == LootType.Scrap && i==0)
+        {
+            part = new MeshInstance3D { Mesh = ScrapGear(), MaterialOverride = _hardware, Scale = Vector3.One*.78f };
+            parent.AddChild(part);
+        }
+        else if (loot.Type == LootType.Scrap)
+        {
+            part = Hull(parent,default,new(7,4+i%3,6),i%2==0 ? ArmorDetails.Brass : ArmorDetails.Iron);
+            if (i%2==0) part.Mesh = _drum;
+        }
+        else
+        {
+            bool strap = i%3==1;
+            part = Hull(parent,default,strap ? new(4,15,3) : new(13,6,5),
+                strap ? ArmorDetails.Brass : i%2==0 ? Steel : ArmorDetails.Alloy);
+        }
+        part.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        return part;
+    }
+
     private static Color SalvageTint(Node2D source) => source switch
     {
         LootProp { Type:LootType.MineralPatch } ore => ore.OreColor(0),
@@ -57,40 +86,39 @@ public sealed partial class PlaceholderModels
         if (distance >= 390*390) return;
         float fade = 1-Mathf.SmoothStep(285,390,Mathf.Sqrt(distance));
         bool container = source is LootProp;
-        _lighting.LightSalvage(position+new Vector3(0,4,container ? 19 : 9),SalvageTint(source),
-            container ? 51 : 36,fade*(container ? 2.35f : 1.85f));
+        _lighting.LightSalvage(position+new Vector3(0,4,container ? 23 : 12),SalvageTint(source),
+            container ? 56 : 36,fade*(container ? 2.65f : 2.1f));
     }
 
     private void FieldPack(Node3D root, Scenery parts, Color alloy)
     {
         var leather = new Color("703831");
         var fabric = alloy.Lerp(new Color("d78a4c"),.71f);
-        Hull(root,new(0,-1,0),new(26,22,19),leather,finish:FinishMap.Canvas);
-        Hull(root,new(0,0,1),new(24,20,19),fabric,finish:FinishMap.Canvas);
+        Cowl(root,new(0,-1,0),new(26,22,19),leather,finish:FinishMap.Canvas);
+        Cowl(root,default,new(24,20,21),fabric,finish:FinishMap.Canvas);
         Hull(root,new(0,10,0),new(9,29,10),fabric.Lightened(.16f),Mathf.Pi/2,FinishMap.Canvas).Mesh = _drum;
         parts.Part(new(0,5,10),new(23,9,5),leather,finish:FinishMap.Canvas);
         parts.Part(new(0,5.7f,11),new(22,8,4),fabric.Lightened(.09f),finish:FinishMap.Canvas);
         for (int s=-1;s<=1;s+=2)
         {
-            // Straps loop around the roll and buckle below the stitched flap.
+            // The webbing returns behind the roll and under the pack.
             Hull(root,new(s*7,10,0),new(10,3,11),Gold,Mathf.Pi/2,FinishMap.Braid).Mesh = _drum;
-            parts.Part(new(s*7,-6,10.6f),new(2.6f,11,2),ArmorDetails.Brass,finish:FinishMap.Braid);
-            parts.Part(new(s*7,-10,11.9f),new(2.9f,1.7f,1),leather);
-            parts.Part(new(s*7,3.2f,13),new(2.6f,14,1),ArmorDetails.Brass,finish:FinishMap.Braid);
+            parts.Part(new(s*7,-1.45f,0),new(2.6f,22.7f,22.5f),ArmorDetails.Brass,finish:FinishMap.Braid);
+            parts.Part(new(s*7,3.2f,11.5f),new(2.6f,14,5),ArmorDetails.Brass,finish:FinishMap.Braid);
             parts.Part(new(s*7,-2,13.6f),new(5,4.6f,1.4f),Ink);
             parts.Part(new(s*7,-2,14.3f),new(4,3.4f,1),ArmorDetails.Alloy);
             parts.Part(new(s*7,-2,15),new(2,1.6f,.6f),leather);
             parts.Part(new(s*13,-4,2),new(6.4f,13,14),leather,s*.09f,finish:FinishMap.Canvas);
             parts.Part(new(s*13,1,4),new(7,4,13),alloy,s*.09f,finish:FinishMap.Canvas);
             parts.Part(new(s*13,-1,10),new(2.4f,4,2),ArmorDetails.Brass);
-            for (int j=0;j<5;j++)
-                parts.Part(new(s*(2.1f+j*1.94f),2.5f,13.1f),new(1.1f,.45f,.5f),Ice);
         }
         parts.Part(new(0,-6,11),new(10,5,2),leather,finish:FinishMap.Canvas);
-        parts.Part(new(0,2,13.6f),new(8,8,1),Ink,Mathf.Pi/4);
+        parts.Part(new(0,2,11.9f),new(8,8,4.2f),Ink,Mathf.Pi/4);
         Box(root,new(0,2,14.3f),new(5,5,1),Gold,Mathf.Pi/4);
         parts.Part(new(0,2,15),new(2,2,1),Ice,Mathf.Pi/4);
     }
+
+    private ArrayMesh _pressureDial;
 
     private void PressureTank(Node3D root, Scenery parts, Color body)
     {
@@ -101,28 +129,26 @@ public sealed partial class PlaceholderModels
             Hull(root,new(s*13,0,0),new(23,4,23),Ink,Mathf.Pi/2,FinishMap.Carbon).Mesh = _drum;
             Hull(root,new(s*9,0,0),new(22,3,22),Gold,Mathf.Pi/2).Mesh = _drum;
             parts.Part(new(s*11,-9.6f,0),new(8,5,18),Steel);
-            parts.Part(new(s*11,-9.6f,9),new(4,2,1.5f),Ink);
-            parts.Part(new(s*6,9,2),new(3,7,6),Ink,-s*.16f);
-            parts.Part(new(s*12,1,10),new(3,9,2),Steel);
-            for (int j=-1;j<=1;j++) parts.Part(new(s*12,1+j*2,11),new(2,.8f,1),Ink,.37f);
-            parts.Part(new(.8f,s*5,10),new(21,1.8f,2),Ink);
-            parts.Part(new(.8f,s*5,11),new(21,.92f,1),ArmorDetails.Brass,finish:FinishMap.Copper);
+            parts.Part(new(s*11,-9.6f,0),new(4,2,19),Ink);
+            parts.Part(new(s*6,9,0),new(3,7,6),Ink,-s*.16f);
+            Hull(root,new(s*15,0,0),new(14,3,14),Steel,Mathf.Pi/2).Mesh = _drum;
+            Hull(root,new(s*16,0,0),new(8,2,8),Ink,Mathf.Pi/2).Mesh = _drum;
         }
-        parts.Part(new(0,13,2),new(14,2.1f,4),ArmorDetails.Alloy);
-        parts.Part(new(-3,5,11),new(3,7,3),Steel);
-        parts.Part(new(-3,8,12),new(7,2,2),new("d76535"));
+        parts.Part(new(0,13,0),new(14,2.1f,4),ArmorDetails.Alloy);
+        parts.Part(new(-3,5,9),new(3,7,5),Steel);
+        parts.Part(new(-3,8,10),new(7,2,3),new("d76535"));
         // A pressure dial and a separate cargo seal remain legible at ride scale.
-        parts.Part(new(-3,0,11),new(12,12,4),Ink);
-        parts.Part(new(-3,0,13),new(10,10,2),ArmorDetails.Brass);
-        parts.Part(new(-3,0,14),new(8,8,1),Ice);
-        for (int j=-2;j<=2;j++)
+        if (_pressureDial == null)
         {
-            float a = j*.59f;
-            parts.Part(new(-3+3.32f*Mathf.Sin(a),3.32f*Mathf.Cos(a),14.6f),new(.61f,.96f,.45f),Ink,-a);
+            using var dial = new ArmorDetails();
+            var center = new Vector2(-3,0);
+            dial.Disc(Ink,12.5f,center,6,5);
+            dial.Disc(ArmorDetails.Brass,13.4f,center,5.3f,1.6f);
+            dial.Disc(Ice,13.6f,center,4.4f,1,ArmorDetails.Mark.Dial);
+            _pressureDial = dial.Bake();
         }
-        parts.Part(new(-2,1,15),new(1,4.5f,.7f),Ink,-.74f);
-        parts.Part(new(-3,0,15.3f),new(1.9f,1.9f,1),new("b23b1f"));
-        parts.Part(new(5,0,11),new(6,6,2),Ink,Mathf.Pi/4);
+        Fit(root,_pressureDial);
+        parts.Part(new(5,0,10.5f),new(6,6,3),Ink,Mathf.Pi/4);
         Box(root,new(5,0,12),new(4,4,1),Gold,Mathf.Pi/4);
     }
 }

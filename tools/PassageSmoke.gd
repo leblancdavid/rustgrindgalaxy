@@ -80,12 +80,15 @@ func run():
 	rider.position = tiles[1].position + Vector2(80,160)
 	await frames(10)
 	Input.action_press("ui_right")
+	var camera = root.get_camera_3d()
+	var heights = check_backdrop_height(camera)
 	for index in range(1,6):
 		var tile = tiles[index]
 		var seen = false
 		var passed_mouth = false
 		for tick in 600:
 			await physics_frame
+			heights = check_backdrop_height(camera,heights)
 			var p = rider.position-tile.position
 			if not seen and [false,p.y>300,tile.Travel>.4,abs(rider.rotation)>3,p.x>690,p.y>330][index]:
 				seen = true

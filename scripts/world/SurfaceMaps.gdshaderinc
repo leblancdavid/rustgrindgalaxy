@@ -28,6 +28,27 @@ const float MEMBRANE = 25.;
 const float SPORE = 26.;
 const float NACRE = 27.;
 
+// The same winged parcel is painted on the suit and the mining ship.
+vec3 courier_seal(vec3 paint, vec2 q) {
+    float parcel = abs(q.x)*2.65+abs(q.y)-.94;
+    float wing = max(abs(abs(q.x)-.68)-.32+.17*(.53-q.y),abs(q.y-.3)-.21);
+    float feather = max(abs(abs(q.x)-.56)-.19+.17*(-.11-q.y),abs(q.y+.24)-.12);
+    float d = min(parcel,min(wing,feather));
+    float pixel = clamp(.55*fwidth(d),.002,.5);
+    return mix(paint,vec3(.91,.81,.58),1.-smoothstep(-pixel,pixel,d));
+}
+
+// Three recessed slots with a satin lip. Works on curved and planar armor.
+vec3 intake(vec3 paint, vec2 q) {
+    float pixel = max(.002,.55*fwidth(q.x));
+    vec2 slot = vec2(q.x-clamp(round(q.x/.56),-1.,1.)*.56,q.y);
+    slot.y -= clamp(slot.y,-.64,.64);
+    float d = length(slot*vec2(1.,.55));
+    float cut = 1.-smoothstep(.134-pixel,.134+pixel,d);
+    float lip = 1.-smoothstep(.19-pixel,.19+pixel,d);
+    return mix(paint*(1.+.34*lip),vec3(.009,.014,.023),cut);
+}
+
 vec3 surface_finish(vec2 uv, float layer, float amount, vec3 position,
                     inout vec3 paint, inout vec3 normal, inout float roughness) {
     vec3 sample_at = vec3(uv,layer);

@@ -44,7 +44,13 @@ In missions Ren looks toward enemies within 300 px ahead, favoring those winding
 
 Grass, ferns and kelp at the track edge bend in the direction of the passing board or the moving enemy nearest the camera center. Speed controls the bend, and heavier enemies disturb a wider patch. Roots stay fixed. Reduced Motion disables this effect and the rider’s glances.
 
-`RiderModel.cs` follows the controller's body and board transforms. The helmet, antenna, shoulders and elbows move independently. `EnergyBoard.gdshader` runs on a curved mesh whose cross-sections taper toward both ends. The translucent field keeps a brighter rim and moving filaments anchored in local coordinates through flips. The hover rings and light follow the board and nozzle.
+`RiderModel.cs` follows the controller's body and board transforms. Ren’s chest turns about 22° toward the camera at rest, while the helmet faces down the route. The arms share a shoulder line and bend equally at rest. The riding pose supplies the forward reach, counterbalance and tuck. Keep the shoulder mounts mirrored in torso space so a turn never exposes a staggered joint.
+
+**Changing direction:** [Watch both turns at quarter speed](art/Turning.webp) or [compare five frames](art/Turning.jpg). On the ship and in missions Ren turns through the front view in 0.20 seconds. The helmet leads, the torso dips and the arms counterbalance. Stopping preserves the last stance. Reversing again midway retraces the same arc. Reduced Motion applies the destination pose immediately.
+
+`FacingTurn` tracks the requested direction and the rendered angle separately. Build the turn around the rider’s local upright so slopes and airborne rotations carry the entire pose. Steering, collision and attack timing stay on the simulation clock. The board keeps its own pivot. During a held grab the fingers stay on the original contact points even if Ren turns around. Recovery uses the impact direction for the hand plant. The race ghost replays the recorded pose directly.
+
+`EnergyBoard.gdshader` runs on a curved mesh with extra cross-sections at the nose and tail. `RiderModel.BoardSurface` supplies the same vertices to the mesh and the grind clearance check. The conductors fork around the seal on the underside, and the graphite inserts carry the equipped mineral color through flips. The hover rings and light follow the board and nozzle.
 
 **[Rider gear](RIDER_GEAR.md):** Ren starts in gray armor with a black visor and a white board and hover beam. The Visor mineral tints the glass, the Hull repaints the armor, and the Board colors the deck, hover rings, light, reflections, jets and wake. Keep the paint on the rider's own mesh instances: the inventory preview, live rider and ghost can share geometry. Preserve bare metal, ivory accents and status lamps. Some older gallery images show Ren's earlier colors. [Compare the current rider and drop models](art/RiderGear.jpg).
 
@@ -52,7 +58,7 @@ Grass, ferns and kelp at the track edge bend in the direction of the passing boa
 
 `FloatDeck` uses damped springs for travel, pitch and roll. Acceleration slides the deck and turns the nose slightly. Takeoff, vertical speed, gravity and steering change the angle in flight. The floor probe eases the board back to its pivot before touchdown. Grabs and flips reset the springs and blend out the last offset over 95 ms or until the grip closes. Grinds, recovery, death and Reduced Motion clear the offset immediately. Collision and landing checks use the controller.
 
-The [half-speed movement clips](art/MovementPlayback.webp) show a free jump, two hits on a raider, a Briar Hare pounce and a Pursuit Dart dive. Run `MotionSmoke.gd` windowed at `--fixed-fps 60` with `-- --mission-smoke --1080p --motion`, then `python -B -c "from tools.CharacterGallery import flight_playback; flight_playback()"`.
+The [half-speed movement clips](art/MovementPlayback.webp) show a free jump, two hits on a raider, a Briar Hare pounce and a Pursuit Dart dive. Run `MotionSmoke.gd` windowed at `--fixed-fps 60` with `-- --mission-smoke --1080p --motion`, then `python -B -c "from tools.CharacterGallery import flight_playback, turn_gallery; flight_playback(); turn_gallery()"`. The turn comparison records every frame with a close-up camera. The test moves the rider across each enemy to trigger a change of facing.
 
 When Ren spins head-first toward a floor, `PoseClearance` checks the last 54 pixels beneath the controller. The rider and board meshes move up together to keep the helmet visible until recovery. Ghost recordings, the shield and the board trail use that pose. Collision, damage and landing checks still use the controller. `PassageSmoke` checks the inverted descent into the trapdoor chamber.
 
@@ -80,9 +86,34 @@ The combat shaders share a repeating 256×256 [effect texture](../assets/materia
 
 ### Materials and markings
 
-`Enamel.gdshader` anchors chips and panel fasteners to each moving part. Use `Box` or `Hull` for painted machinery and `Plating` for robot shells. `Scenery.tres` switches the same shader to per-instance color, cool lower faces and broken bands on batched scenery. Keep these meshes centered with unit dimensions before scaling. Natural trails and cliffs share `SurfaceArt` in world coordinates; ice has a smoother finish. Keep the paired ivory slashes on the deck shoulder, away from the amber grind edge and red hazard lip.
+`Enamel.gdshader` anchors grain, painted bands, vents and large panel seams to each moving part. Use `Hull` for chamfered machinery, `Cowl` for rounded housings and `Plating` for robot shells. `Scenery.tres` switches the same shader to per-instance color and cooler lower faces on batched scenery. Keep these meshes centered with unit dimensions before scaling. Natural trails and cliffs share `SurfaceArt` in world coordinates; ice has a smoother finish. Keep the paired ivory slashes on the deck shoulder, away from the amber grind edge and red hazard lip.
 
-Ren’s twin ivory stripes repeat on the gauntlets. Look for the winged parcel seal on the chest and the kicktail markings on the board. The radio lead wraps around the jaw grille, and the pack carries a finned heat sink and power socket. These fittings move with the same joints in portraits, on the ship, in missions and in ghost replays. The visor picks up the region's sky and rim lighting. `ArmorDetails` combines clockwise, convex plate profiles, braces and hinges into one mesh per rigid assembly. `Hardware.gdshader` fades fine scratches at ride distance.
+[Compare the armor and board before and after](art/ArmorComparison.jpg) or see the [earlier rider cleanup](art/RiderComparison.jpg). Ren’s helmet curves back from a low brow over a convex visor. The chest tapers into the waist and the shoulder caps curve around the arm hinges. Keep the ivory stripes, winged parcel, cyan lamps and dark glass readable at riding distance. The visor picks up a double glint and the local skyline as Ren turns.
+
+`Sweep` in `ArmorMesh.cs` builds closed shells from rings of height, radius and horizontal offset. A power of 2 makes a circular section; higher values give the sides a flatter center. Use the cached profiles for matching rider, equipment and patrol parts. Keep the mounting points fixed. The wrist cuff and finger pads travel with their respective joints so the fingers can close around the board.
+
+The [armor markings](../assets/materials/ArmorPrints.png) are twelve 256×256 masks. Regenerate them with `python tools/ArmorPrints.py` and Pillow, keeping the order in `PanelPrint`. Red shades recesses and their rims (128 is neutral), green adds ivory and blue adds brass. `SurfaceMaps` splits and mipmaps the masks once. `PrintPanel` selects a design for each pair of sides, the ends and the top in local coordinates. The hardware shader uses the same sheet for hinge bolts and sensor bezels. Apply markings over the gear color, then add grain, wear and battle damage.
+
+### 3D model prompts and review
+
+Include this direction in art prompts for riders, mobs, guardians, equipment, pickups, vehicles, wildlife and props:
+
+> Show the same model from both sides, the front, the back, above and below. Give it a clear silhouette at riding distance. Build closed volumes with believable thickness and gently beveled edges. Align matching joints at rest, then turn the body and pose the limbs to show movement. Seat lenses, hinges, handles and moving parts in their housings. Carry the materials around corners. Paint insignia, stripes and fine grille slots directly on the surface. Keep the finish subtle, with no floating strips, loose polygon highlights or piles of tiny plates. Leave status lights and attack warnings easy to read.
+
+`ArmorDetails` combines convex plates, braces and hinges on a rigid joint. For two matching faces, use `paired:true` and supply the positive Z face and its depth. A profile reaching the centerline becomes one solid. For separate Z-symmetric fittings, `PairAcrossHull` keeps both in one mesh with the origin on the positive Z fitting. Use it before posing, with local Z parallel to the joint's Z axis. `MobShell.Muzzle` chooses the port facing the camera. Give independently moving parts, such as the raider’s two gauntlets, separate pivots.
+
+`ArmorDetails.Panel` maps a design onto the face, leaving the bevel and walls clear. Keep `Mark` in sync with `Hardware.gdshader`. Use `Enamel.gdshader` instance parameters for markings that wrap around curved surfaces. Inspect each pose for gaps, flickering paint, exposed seams and parts cutting through a neighboring joint.
+
+[Model turntable: six views of each sample](art/ModelTurntable.jpg). The test freezes the mission rigs, hides screen-facing effects and captures eight headings plus views from above and below. The four sets cover all 19 mob bodies; Ren, patrols and six guardians; breakable cargo, drops and a shock trap; and the gate, checkpoint, illuminated prop and three pad types. Compare each model within its row; the close-ups use different scales. Run the following after `dotnet build`, then check a moving pose in a windowed mission:
+
+```sh
+godot --windowed --fixed-fps 60 --script res://tools/ModelTurntable.gd -- --mission-smoke --1080p
+python -B -c "from tools.CharacterGallery import turntable_gallery; turntable_gallery()"
+```
+
+For the [close-up comparison](art/ArmorComparison.jpg), run `GearSmoke.gd` with `--campaign` and `ModelTurntable.gd` with `--closeup`, both windowed with `--fixed-fps 60` and `-- --mission-smoke --1080p`. Save the first build’s `user://smoke-gear-title.png` and `user://smoke-turn-{armor,guns,shells}-*.png` under `_staging/before/`. Repeat both runs on the new build, then run `python -B -c "from tools.CharacterGallery import armor_comparison; armor_comparison('_staging/before')"`. The side-by-side views use the same poses, angles and lights in both columns.
+
+### Enemy armor and movement
 
 `MobShapes` selects a mesh and paint slot for each part across 19 body types. Sentries have a vertical scanner, gunners have round rangefinders and hunting machines have low brows and exposed jaws. The red optic tracks the rider or the locked attack line and heats during windup. Its aperture varies with the attack: slit, vertical pupil, coil, crosshair or triple emitter. Heavies carry a reinforced diamond, runners have slashes and swarms have a second lens.
 
@@ -91,6 +122,8 @@ Beetles and crabs have glossy wing cases and shells. Moths and blooms share vein
 Assign hull parts and matching hardware in `MobArmor` to the same `MobJoint`. `MobShell` rotates each group around its hinge in the original model coordinates. Walking rigs advance their stride with distance traveled, compensating for the rise and fall of the body. Flying rigs bank into motion. Moths make a quick downstroke and glide. Carrier fans spin inside tilting pods, crab claws open during windup and close on release, and the ends of serpent tails and jellyfish tentacles follow a second hinge. Reduced Motion pauses the carrier fans and idle movement of these joints.
 
 The chassis eases into a lunge and settles after the attack. The optic and targeting marks follow the attack timer directly so an interruption clears the warning immediately. `WardenRig` moves guardian equipment with burst and press warnings. Decorative parts have no hitboxes.
+
+Raiders pivot in 0.17 seconds, most enemies in 0.19 and heavies and guardians in 0.24. A raider lifts one boot and leads with its wraparound visor. A committed punch takes priority: the gauntlet stays on the hitbox side until the swing finishes. Scouts, gunners, guardians and rollers swivel through a smaller arc to keep their lights visible. Burst markings follow both sides of a mob’s sensor. Area warnings and contact shadows stay aligned with the playfield throughout the turn.
 
 ![Corkscrew, Crail with Prism Beam, 50-50 balance corrections, steering jets and a ship flip](art/TrickMotion.jpg)
 
@@ -238,7 +271,9 @@ The first four asset columns are the exact `Form` IDs in `scripts/world/Environm
 
 `EnvironmentDepth.cs` places signature props on ridges, beside the track and in the foreground. High spans sag between two anchors. In the jungle and reef, each end grows out of a fork in a tapering trunk. In caves, clusters of quartz rise to meet the span.
 
-Moving groups travel in both directions behind the rider. Three lanes at different heights, speeds and depths let craft pass each other cleanly. Each flock of five shares wing and body meshes, with individual scale, bank and wing timing. Birds glide between flaps. Bats beat their pointed wings continuously. Schools of nine striped fish turn and beat their forked tails. Reduced Motion freezes the groups and their joints. These actors are decorative and have no hitboxes.
+Moving groups travel in both directions behind the rider. Three lanes at different heights, speeds and depths let craft pass each other cleanly. Each flock of five shares wing and body meshes, with individual scale, bank and wing timing. Birds glide between flaps. Bats beat their pointed wings continuously. Schools of nine fish turn and beat their forked tails. Reduced Motion freezes the groups and their joints. These actors are decorative and have no hitboxes.
+
+Birds and bats turn toward their direction of travel. `FlightWing` sweeps a closed cross-section from the shoulder to the wingtip. Shape the feather tips and scalloped membranes along the trailing edge so the wing stays in one piece through a flap. `ArmorDetails.Solid` blends the lighter belly into the rounded body using vertex colors.
 
 | Biome | Signature `Form` | Overhead span | Moving groups |
 |---|---|---|---|
@@ -273,7 +308,9 @@ Units are mission pixels. The camera looks down 13°; positive Z is toward the v
 
 The ridge, traffic, middle distance, high spans and far skyline sit 180, 318, 425, 785 and 1,090 px along the viewing direction. The three traffic lanes are spaced 23 px apart. The cloud bank, planets and horizon sit 1,700, 1,900 and 2,120 px back. These offsets separate the meshes in depth while preserving projected height. The table gives local anchor depths before the offsets.
 
-Horizontal travel follows the camera position, so backing up retraces the same scenery. `CameraElevation` interpolates the route's connector heights with a cubic curve and shared slopes. It measures the camera's height above that grade and limits the result smoothly to ±104 px. Jumps reveal more sky, while a long descent keeps the ridge in view. Reduced Motion scales this vertical response to 34%, hides the foreground fringe and stops independent traffic, wind and machinery.
+Horizontal travel follows the camera position, so backing up retraces the same scenery. The near ridge, traffic lanes, middle distance and high spans hold their screen height through jumps, ramps and lifts. The deck and trackside props stay rooted in the world. A lift’s guide rails and the two landings show how far the rider has climbed.
+
+Only the far skyline, cloud bank, planets and horizon pan vertically. `UpdateLandscape` uses the camera’s absolute height, so looking ahead on a flat approach cannot start a vertical pan. The far skyline shifts by at most 1.1 px per 100 px of camera travel and stays within 11 px of its authored height. More distant layers move less. Reduced Motion disables this vertical pan, hides the foreground fringe and stops independent traffic, wind and machinery.
 
 | Layer | Local Z | Placement and motion |
 |---|---:|---|
@@ -283,12 +320,12 @@ Horizontal travel follows the camera position, so backing up retraces the same s
 | Deck | 0 | Collision-backed catwalks, rail mounts, pads, hazards and loot |
 | Rear edge | −16 to −42 | Lamps, vents and clusters, with loose scatter where space permits |
 | Near | −94 | Larger rooted props following ground height; world locked |
-| Moving groups | −94 | Traffic moves at 67% of camera travel plus each group's flight speed |
-| Ridge | −112 | Nine clusters per tile, rooted in overlapping rock shelves or terraces at 79% of travel |
+| Moving groups | −94 | Traffic moves at 67% of horizontal travel plus each group's flight speed |
+| Ridge | −112 | Nine clusters per tile, rooted in overlapping rock shelves or terraces at 79% of horizontal travel |
 | Regional landmarks | −62, −143 or −201 | Structures share the middle layer’s 56% parallax. The solar gate sits in front of the ruined towers. The arch and observatory sit farther back to clear the nearer trees. |
-| Middle | −68, −172 or −258 | Props at 56% of horizontal travel, camera-relative elevation. Cacti stand in front of the arch footings. Tall spires sit behind the entire near ridge. |
+| Middle | −68, −172 or −258 | Props at 56% of horizontal travel. Cacti stand in front of the arch footings. Tall spires sit behind the entire near ridge. |
 | Skyline detail | −182 to −285 | Batched tanks, canopies, terraces, spires and towers move with the middle layer. Factory roofs and docking aprons sit behind dishes and towers. |
-| High spans | −198 | Suspended scenery at 38% of travel |
+| High spans | −198 | Suspended scenery at 38% of horizontal travel |
 | Far | −220 to −545 | Skyline at 22% of travel; freighters, crystal fans and peaks |
 | Cloud bank | 0 | Two ridgelines at 16% and 11.5%, cloud layers at 9.5% and 7.5% plus wind |
 | Orbit | 0 | Moons and ringed planets at 4.7% |
@@ -310,7 +347,7 @@ The terraces carry braced service decks, inspection doors and equipment. Look fo
 
 ![Two frames of an industrial hoist, station docking ring and hill turbine, followed by a reef current comparison](art/LandmarkMotion.jpg)
 
-`LandmarkMotion.cs` mounts each moving assembly on the same layer as its stationary support. Hill turbines carry three or four swept blades and respond to wind speed. Cargo swings from the crane trolley clear of the operator’s cab. Station rings turn around fixed hubs. The running lights share the skyline material. Foreground silhouettes have no running lights. Only assemblies within 850 mission pixels of the horizontal camera focus update their rotation.
+`LandmarkMotion.cs` mounts each moving assembly on the same layer as its stationary support. Hill turbines carry three or four swept blades and respond to wind speed. Cargo swings from the crane trolley clear of the operator’s cab. Station rings turn around fixed hubs. Keep the rotating parts seated on the axle and the running lights attached to both faces of the moving assembly. The lights share the skyline material. Foreground silhouettes have no running lights. Only assemblies within 850 mission pixels of the horizontal camera focus update their rotation.
 
 ![Ridge close-ups in the jungle, hills, desert, mountains, reef and caves](art/Groves.jpg)
 
@@ -373,7 +410,7 @@ The upper right panel uses a low test sun on the planet only. `ShipSmoke.gd` res
 | Steam vents | Industrial, Station and City; up to 24 translucent puffs expand, drift with wind and fade. `Vapor.gdshader` shapes each puff and lets it catch local light. |
 | Fireflies | Jungle, Hills and Ruins; 15 small insects hover in loose groups above the deck. |
 | Birds | Existing flocks alternate flapping and gliding. The wing joints pivot around the body. |
-| Tumbleweeds | Desert; rolling twig silhouettes follow terrain and speed up in wind. Crossing tiles are skipped. |
+| Tumbleweeds | Desert; three interlocking sprays of twigs roll along the terrain and speed up in wind. Crossing tiles are skipped. |
 | Debris | Gusts carry 14 spinning pieces. Mountain uses ice flakes, Desert uses dry leaves and the forest regions use green and brown leaves. Metal offcuts mix with leaves in Industrial, Station and City. |
 
 `AmbientProps.cs` creates the vent geometry and reusable moving props. `EnvironmentDepth.cs` handles birds, fish and traffic. For testing, run `tools/WeatherSmoke.gd` with `--fixed-fps 60`. The headless run checks a full 104-second cycle. The windowed run saves six labeled samples for the gallery script.
@@ -445,7 +482,7 @@ Crossing a checkpoint lights the check mark immediately. The reflectors swing ou
 
 `GroundStride` measures actual travel. A blocked patrol settles into its stance and tread wheels stop even if the controller retains knockback velocity. Airborne legs tuck on ascent and reach down on descent. Landing speed drives the compression. Scout rotors counter-rotate on telescoping spindles and speed up on climbs. Reduced Motion holds the walking cycle, wheels, propellers and pickup rotation still while preserving the melee strike.
 
-`PatrolRig` groups each raider’s armor by joint. The brow, hinge and grille turn with the head. The planted sole stays flat while the returning boot rolls at the ankle. The wrist turns through straight punches and uppercuts. The swipe follows the knuckles on the striking side even if Ren crosses behind the raider.
+`PatrolRig` groups each raider’s armor by joint. The visor, hinge and grille turn with the head. The planted sole stays flat while the returning boot rolls at the ankle. As the raider pivots, the nearer gauntlet takes over the punch and the other arm draws back to guard. The swipe follows the light on the striking knuckles through straight punches and uppercuts, even if Ren crosses behind the raider.
 
 The top row uses a test camera and stationary actors above the route. Scrap has brass gear teeth and a square hub; mineral drops retain their faceted shape and mineral color. The remaining rows show the mission checkpoint and gate.
 
@@ -509,13 +546,21 @@ Keep the rock faces separate on either side of a real jump. A translucent gradie
 | Stair treatment | Roughly one in three eligible steep sections gets 16 visible treads, 16 px each. Continuous collision and rail miters keep the ride smooth. |
 | Interaction markers | Green forward chevrons on boost and grind pads, gold upward chevrons on launch pads, capped shock spikes, respawn beacon, extraction gate, transition, event and lockdown markers. |
 
+### Salvage and pickups
+
 ![Crate, scrap and ore before and after collection, the three directional pads and nine salvage variants](art/Salvage.jpg)
 
 The reinforced case, canvas field pack and pressure tank all carry a gold diamond seal. Scrap comes in a tray of parts, a motor with exposed windings or a radiator with a bent feed pipe. Look for the same toothed gear on scrap drops. Ore grows in tall, leaning or split clusters with smaller crystals at the base. The two colors show the primary and secondary minerals.
 
-`LootProp` owns breakage, collection and rewards. The tile seed and site position select each design without advancing the loot generator. `SalvageModel` follows the existing fragment positions, spin and fade for six crate slats, eight scrap pieces or five ore chips. Reduced Motion hides the debris. The glowing drops remain collectible. The comparison uses a test camera above the track; the drops vary with each run.
+`LootProp` owns breakage and reward rolls. The tile seed and site position select each design independently of the loot roll. `SalvageModel` seats the larger shells against the deck, including on slopes. The shell compresses on impact and throws out six crate pieces, eight scrap parts or five ore chips. They tumble, bounce and fade while the collectible drops fan out above them.
 
-The pad tops provide a second cue alongside the glowing arrows. Boost pads have dark treads, launch pads have brass pistons and grind boosts have silver rails between green strips. Run `RespawnSmoke.gd` in a window, then `python -B -c "from tools.CharacterGallery import salvage_gallery; salvage_gallery()"` to refresh the comparison.
+[View at riding distance](art/SalvageRide.jpg) · [Watch the pull, transfer and three break animations at half speed](art/SalvagePlayback.webp)
+
+Crystals and gears have a soft, tinted glow and a single glint. The spinning mineral is a closed, double-ended stone. Staggered facets catch the light as it turns. The scrap gear has a hub on each side. `CombatFeedback` draws a tapered beam with bands moving toward Ren’s pack. `MineralPickup` and `LootPickup` credit cargo on contact. Only the collision-free `PickupModel` stays behind to finish the pull. Keep the glow first and each mesh directly under the model so `Transport.gdshader` can dissolve the whole pickup from the bottom up over 0.22 seconds. Expired drops and the unclaimed cache disappear without a transfer.
+
+Reduced Motion skips the beam, dissolve and debris. Reduced Flash dims the glow, beam and scan. Both settings steady the glint. To refresh the clip, run `SalvageSmoke.gd` windowed at `--fixed-fps 60` with `-- --mission-smoke --1080p --motion`, then run `python -B -c "from tools.CharacterGallery import salvage_playback; salvage_playback()"`. The test uses a close-up camera in a live mission. Drops vary with each run.
+
+The pad tops provide a second cue alongside the glowing arrows. Boost pads have dark treads, launch pads have brass pistons and grind boosts have silver rails between green strips. To refresh the stills, run `RespawnSmoke.gd` and `SalvageSmoke.gd` sequentially in a window at `--fixed-fps 60` with `-- --mission-smoke --1080p`, then run `python -B -c "from tools.CharacterGallery import salvage_gallery; salvage_gallery()"`.
 
 ### Grind surfaces
 
@@ -528,6 +573,8 @@ Red stripes mark worn lines. Grinding adds strain across connected spans and rep
 `RailCap.gdshader` uses distance along the connected line for the glint and warning stripes. The lower corners meet at a miter through bends; the upper edge follows `GrindRail` exactly. Supports stand upright on the sampled floor. Their tops sit lower on steeper slopes so the downhill corner stays below the board. `Ravine` and `CableCrossing` use eight linked sloping spans between flat approaches. The rider follows the 88 px or 56 px dip respectively, with the pickup above the low point.
 
 `GrindSurfaces.cs` fits whole pairs of forged links to a chain span. Rope and vine share a three-strand twist, with matching cross sections at each repeat. Wrapped ends, inset stone diamonds and metal collars distinguish the materials. Pipe drains, truss plates and cable saddles sit below the contact line. Biome fittings follow the distance along the crossing and skip bends that would cut through the plate. Leaves, coral forks and crystal clusters grow at irregular intervals within those clearances.
+
+Center each collar on its beam. The wall and ledge sit farther back than the grind cap. Use `Scenery.Part` with `striped:true` to paint three slashes on both faces. This reserves the high bit of instance color alpha for `Enamel.gdshader`. The other seven bits still select the finish. Keep the amber contact line and red wear warning on `RailCap.gdshader` independent of this paint.
 
 ### Grind segments
 
@@ -553,6 +600,8 @@ After the opening mission, `MissionRoute.AddPassages` fills up to two ordinary t
 ![Cascade, lift, inverter, phase gate, trapdoor chamber and the climb out of Crystal Hollow](art/Passages.jpg)
 
 The passage walls use the same machine bays or stone relief as the approach. `Cascade.gdshader` stretches the flow between the cliff edge and basin. `PhaseGate.gdshader` shares one field material between the entry and exit coils. The effects sit behind the rider. Reduced Motion holds the flow, gate and arrow animations still; the lift rollers and hatch hinge continue to follow the moving floor.
+
+The lift, hatch and lockdown markers use `SignalMark.Caution`. `Enamel.gdshader` paints the warning stripes on both sides in local coordinates so they turn with the hatch. The pivot pins, lift guides and phase gate lenses run through their housings.
 
 In Crystal Hollow, quartz hangs from the chamber roof behind the board. The broken rim of the cave wall slopes down into the exit ramp. Run `PassageSmoke.gd` windowed before rebuilding the gallery. It captures the drop into the chamber and the ride out through the mouth of the cave.
 
@@ -588,7 +637,9 @@ The windowed environment check reads back rock transforms, column materials and 
 
 `EnvironmentSmoke` also checks the depth of each traffic lane, the two batches on each ship and the shared wing and tail meshes. It toggles Reduced Motion to check that each flock or school holds its pose and then resumes moving.
 
-For the final parallax comparison, the test clears enemies and shots, then moves Ren 155 px right, 100 px up and back to the starting point. It checks the ride camera and layer positions with both motion settings. Compare the towers, ridge and planet in the first and last frames. Wildlife and wind keep moving during the standard capture.
+For the final parallax comparison, the test clears enemies and shots, then moves Ren 155 px right, 100 px up and back to the starting point. It checks the ride camera and layer positions with both motion settings. Compare the tower roofs between the second and third frames, then check that the scenery returns to its starting position in the fourth frame. Wildlife and wind keep moving during the standard capture.
+
+`EnvironmentSmoke`, `PassageSmoke` and `DownhillSmoke` also measure projected layer heights during both 45° ramps, the freight lift and long descents. They check that the near layers hold steady and that the skyline moves only as the camera rises or falls. `RidingSmoke` checks the same near layers through a moving flip.
 
 `PassageSmoke` checks projected helmet clearance beneath the bridge, stages a fall and rides across the jungle–ruins boundary. `DownhillSmoke` checks all four trail profiles. Add [`--all-biomes`](GAMEPLAY_REVIEW.md#verification-and-remaining-playtests) to include every planetary starting region. The terrain sheet uses captures from all three scripts. To refresh the historical comparison after capturing the [character gallery](#rider-and-track-visuals), run `python -B tools/CharacterGallery.py` followed by `python -B tools/EnvironmentGallery.py --compare`. This reads the older artwork from Git revision `000da79`.
 

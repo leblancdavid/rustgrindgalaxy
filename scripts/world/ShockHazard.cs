@@ -6,6 +6,13 @@ public partial class ShockHazard : Area2D
 
     private Polygon2D _visual = null!;
     public float Suppressed;
+    internal bool Broken { get; private set; }
+    internal void Break()
+    {
+        Broken = true;
+        QueueFree();
+    }
+
     public override void _PhysicsProcess(double delta) => Suppressed = Mathf.Max(0, Suppressed - (float)delta);
 
     public override void _Ready()

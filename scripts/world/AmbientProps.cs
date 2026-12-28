@@ -39,23 +39,29 @@ public sealed partial class PlaceholderModels
             root.AddChild(actor);
             return actor;
         }
-        // Reuse the same twig and wing meshes for every actor in each pool.
-        using var twigs = new ArmorDetails();
-        for (int j=0;j<11;j++)
+        // Interlock three sprays through the center. Each rolling bush uses
+        // one draw and shares the same mesh with the rest of the pool.
+        using var twigs = new ArmorDetails(paired:true);
+        for (int j=0;j<5;j++)
         {
-            var axis = Vector2.FromAngle(j*Mathf.Tau/11);
+            var axis = Vector2.FromAngle(j*Mathf.Tau/5);
             var tip = axis*(7+1.7f*Mathf.Sin(j*4));
             var twig = axis.Rotated(.53f)*8;
-            twigs.Bar(new("895c38"),j%4-2,axis.Rotated(.63f)*-5,tip,1.25f);
-            twigs.Bar(new("ca8d46"),j%3-1,tip,twig,.94f);
-            twigs.Bar(new("e4ad63"),j%3-1,twig,axis.Rotated(.41f)*10,.91f);
+            twigs.Bar(new("895c38"),.6f,-axis*4,tip,1.25f);
+            twigs.Bar(new("ca8d46"),.5f,tip,twig,.94f);
+            twigs.Bar(new("e4ad63"),.4f,twig,axis.Rotated(.41f)*10,.91f);
         }
-        var tumbleweed = twigs.Bake();
+        using var spray = twigs.Bake();
+        using var bush = new SurfaceTool();
+        for (int i=0;i<3;i++)
+            bush.AppendFrom(spray,0,new Transform3D(new Basis(Vector3.Up,i*Mathf.Pi/3)*new Basis(Vector3.Back,i*.69f),default));
+        var tumbleweed = bush.Commit();
         for (int i=0;i<_weeds.Length;i++) Fit(_weeds[i] = Actor($"Tumbleweed{i}"),tumbleweed);
-        using var insectParts = new ArmorDetails();
-        insectParts.Bar(Ink,0,new(0,0),new(0,1.9f),1.4f);
+        using var insectParts = new ArmorDetails(paired:true);
+        insectParts.Solid(_crown,new(0,1.4f,0),new(1.6f,2,1.6f),Steel,Ink);
         for (int side=-1;side<=1;side+=2)
-            insectParts.Bar(Ice,0,new(side*.4f,.4f),new(side*2.7f,1.8f),1);
+            insectParts.Plate(Ice,.41f,1,new(side*.25f,.91f),new(side*2.77f,2.6f),
+                new(side*3,1.48f),new(side*1.3f,.72f));
         var wings = insectParts.Bake();
         var light = _lighting.Lens(new("baff73"));
         for (int i=0;i<_bugs.Length;i++)
@@ -65,10 +71,9 @@ public sealed partial class PlaceholderModels
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
             Fit(insect,wings,castShadow:false);
         }
-        using var chip = new ArmorDetails();
-        chip.Bar(ArmorDetails.Iron,0,new(-3,0),new(3,0),2.4f);
-        chip.Bar(ArmorDetails.Brass,.3f,new(-2,-1),new(-1,1),1.1f);
-        chip.Bar(ArmorDetails.Alloy,.2f,new(2,0),new(4,1.5f),1.4f);
+        using var chip = new ArmorDetails(paired:true);
+        chip.Plate(ArmorDetails.Iron,.7f,2,new(-3,.9f),new(2,1.2f),new(3,-.7f),new(-2,-1.4f));
+        chip.Bar(ArmorDetails.Brass,.85f,new(2,0),new(4,1.5f),1.4f);
         _windScrap = chip.Bake();
         for (int i=0;i<_debris.Length;i++)
         {
@@ -118,16 +123,13 @@ public sealed partial class PlaceholderModels
             if (!_deckProps.Reserve(basePoint.X,17,17)) continue;
             batch.Part(basePoint,new(22,30,16),Ink);
             batch.Part(basePoint+Vector3.Up*14,new(32,6,22),Steel);
-            batch.Part(basePoint+Vector3.Up*17,new(24,2,16),Ink);
-            for (int j=-2;j<=2;j++)
-                batch.Part(basePoint+new Vector3(j*4,18,0),new(1.5f,2,16),Steel);
+            batch.Part(basePoint+Vector3.Up*17,new(24,3,16),Steel,finish:FinishMap.Grate);
             for (int side=-1;side<=1;side+=2)
             {
-                batch.Part(basePoint+new Vector3(side*13,9,7),new(4,11,6),Steel,side*-.28f);
-                batch.Part(basePoint+new Vector3(side*12,14,12),new(2,2,2),ArmorDetails.Brass,.785f);
+                batch.Part(basePoint+new Vector3(side*12,9,0),new(4,11,18),Steel,side*-.28f);
+                batch.Part(basePoint+new Vector3(side*12,14,0),new(3,3,24),ArmorDetails.Brass,.785f);
             }
-            for (int j=-1;j<=1;j++)
-                batch.Part(basePoint+new Vector3(j*5,6,9),new(2.5f,6,2),ArmorDetails.Brass,-.42f);
+            batch.Part(basePoint+Vector3.Up*6,new(15,8,18),ArmorDetails.Brass,finish:FinishMap.Grate);
             _vents.Add(basePoint+Vector3.Up*18);
             SoundSites.Add((_vents[^1],tile.Zone));
         }

@@ -119,7 +119,7 @@ public sealed partial class PlaceholderModels
                 for (int j=-1;j<=1;j++)
                     parts.Part(new(x+j*2.4f,-7,0),new(2.2f,9,10),j==0 ? Steel : Ink,.17f);
                 parts.Part(tip,new(6,7,6),ArmorDetails.Brass,.3f*lean,finish:FinishMap.Copper);
-                parts.Part(tip+new Vector3(0,-1,3),new(4,2,2),Ink);
+                parts.Part(tip+Vector3.Down,new(4,2,7),Ink);
             }
         }
     }
@@ -163,8 +163,8 @@ public sealed partial class PlaceholderModels
             core.Part(new(0,y,z),new(w,height,depth),color,finish:finish);
         void Tube(float x,float y,float z,float length,float diameter,Color color,FinishMap finish) =>
             round.Part(new(x,y,z),new(diameter,length,diameter),color,Mathf.Pi*.5f,finish:finish);
-        void Pin(float x,float y,float z,float size) =>
-            parts.Part(new(x,y,z),new(size,size,1.6f),ArmorDetails.Alloy,.785f);
+        void Pin(float x,float y,float reach,float size) =>
+            parts.Part(new(x,y,0),new(size,size,2*reach),ArmorDetails.Alloy,.785f);
 
         switch (style)
         {
@@ -174,23 +174,20 @@ public sealed partial class PlaceholderModels
             case Beam.Girder:
                 Run(-6,0,7,4,dark,FinishMap.Grate);
                 Run(-10,0,2.6f,10,face,FinishMap.Rail);
-                Run(-8,2,1.3f,1.7f,brass,FinishMap.Copper);
+                Run(-8,0,1.3f,5.5f,brass,FinishMap.Copper);
                 int plates = Mathf.Max(1,Mathf.RoundToInt(w/46));
                 for (int i=0;i<plates && w>26;i++)
                 {
                     float x = left+(i+.5f)*w/plates;
                     float dir = i%2==0 ? 1 : -1;
-                    parts.Part(new(x,-6.8f,3),new(11,7,3),Steel,.09f*dir,finish:FinishMap.Armor);
+                    parts.Part(new(x,-6.8f,0),new(11,7,9),Steel,.09f*dir,finish:FinishMap.Armor);
                     for (int s=-1;s<=1;s+=2)
                         Pin(x+3*s,-6.8f,5,2.1f);
-                    if (w/plates>36)
-                        for (int j=0;j<2;j++)
-                            parts.Part(new(x+dir*(8+j*4),-6,2.6f),new(1.7f,5,1.5f),bright,-.43f*dir);
                 }
                 break;
             case Beam.Truss:
                 Run(-15,0,3,8,face,FinishMap.Rail);
-                Run(-16,4,1.4f,2,brass,FinishMap.Copper);
+                Run(-16,0,1.4f,9,brass,FinishMap.Copper);
                 int bays = Mathf.Max(1,Mathf.RoundToInt(w/30));
                 float bay = w/bays;
                 for (int i=0;i<bays;i++)
@@ -198,32 +195,31 @@ public sealed partial class PlaceholderModels
                     float x = left+(i+.5f)*bay;
                     for (int s=-1;s<=1;s+=2)
                         parts.Branch(new(x+s*(bay*.5f-1.5f),-4,0),new(x,-14,0),3.2f,bright,FinishMap.Alloy);
-                    parts.Part(new(x,-13,3),new(8,7,3),dark,.785f);
+                    parts.Part(new(x,-13,0),new(8,7,9.5f),dark,.785f);
                     Pin(x,-13,5,2.6f);
                     if (i>0)
                     {
-                        parts.Part(new(x-bay*.5f,-5,1),new(9,5,5),face);
+                        parts.Part(new(x-bay*.5f,-5,0),new(9,5,7),face);
                         Pin(x-bay*.5f,-5,4,2.1f);
                     }
                 }
                 break;
             case Beam.Pipe:
                 Tube(0,-7,0,w,9.5f,face,map);
-                Tube(0,-11,3,w,3.2f,Steel,FinishMap.Alloy);
-                Tube(0,-5,4,w,1.2f,brass,FinishMap.Copper);
+                Tube(0,-11,0,w,3.2f,Steel,FinishMap.Alloy);
                 for (float x=left+26; x<right-14; x+=64)
                 {
                     Tube(x,-8,0,10,12,Ink,FinishMap.Carbon);
                     for (int s=-1;s<=1;s+=2)
                         Tube(x+4*s,-8,0,2,12.5f,bright,FinishMap.Alloy);
-                    parts.Part(new(x,-8,6),new(6,8,2),brass,finish:FinishMap.Copper);
+                    parts.Part(new(x,-8,0),new(6,8,13),brass,finish:FinishMap.Copper);
                     Pin(x,-8,7,2.8f);
                     if (x+34>=right || rng.Next(3)==0) continue;
-                    // Short drain cock and a painted, slotted handle.
+                    // Short drain cock with a through pin in the handle.
                     round.Part(new(x+19,-13,0),new(5,10,5),face,finish:map);
-                    parts.Part(new(x+19,-14,1),new(9,3,7),Steel);
-                    parts.Part(new(x+19,-17,2),new(11,2.3f,5),brass,.14f,finish:map);
-                    Pin(x+19,-17,5,2);
+                    parts.Part(new(x+19,-14,0),new(9,3,7),Steel);
+                    parts.Part(new(x+19,-17,0),new(11,2.5f,7),brass,.14f,finish:map);
+                    Pin(x+19,-17,4,2);
                 }
                 break;
             case Beam.Cable:
@@ -233,7 +229,7 @@ public sealed partial class PlaceholderModels
                 for (float x=left+17; x<right-7; x+=31)
                 {
                     parts.Part(new(x,-7,0),new(5,10,7),face,.24f);
-                    parts.Part(new(x,-7,4),new(3,5,2),Ice,.24f);
+                    parts.Part(new(x,-7,0),new(3,5,9),Ice,.24f);
                     Pin(x,-7,5,1.7f);
                     parts.Part(new(x+1,-11,0),new(7,3,6),Steel);
                 }
@@ -250,58 +246,45 @@ public sealed partial class PlaceholderModels
                     float h = 11+2*Mathf.Sin(x);
                     parts.Part(new(x,-3-h/2,0),new(w/stones-.7f,h,13),face.Lerp(tint,.33f*(i%3)),
                         finish:i%3==0 ? FinishMap.Inlay : map);
-                    parts.Part(new(x,-6,6.7f),new(w/stones*.63f,1,1),bright,finish:map);
-                    if (i%3!=0 && w/stones>23)
-                    {
-                        float scar = x+rng.Next(-6,7);
-                        parts.Part(new(scar,-8,6.6f),new(1.3f,4.2f,1),dark,.45f,finish:map);
-                        parts.Part(new(scar+.46f,-10.1f,6.6f),new(1.2f,2.8f,1),dark,-.36f,finish:map);
-                    }
                 }
                 break;
             case Beam.Neon:
                 Run(-7,0,9,9,Ink,FinishMap.Carbon);
                 Run(-10,0,2,12,face,FinishMap.Rail);
-                Box(root,new(0,-6,4.5f),new(w,1.55f,1),Cyan);
-                Run(-8.3f,4.8f,.85f,1.1f,new("8763b9"),FinishMap.Enamel);
+                Box(root,new(0,-6,0),new(w,1.55f,10),Cyan);
                 for (float x=left+15; x<right-8; x+=37)
                 {
-                    parts.Part(new(x,-7,5),new(12,8,3),dark,.1f,finish:FinishMap.Armor);
+                    parts.Part(new(x,-7,0),new(12,8,13),bright,.1f,finish:FinishMap.Enamel,striped:true);
                     for (int s=-1;s<=1;s+=2)
-                    {
-                        parts.Part(new(x+s*2,-7,7),new(2,4,1),bright,-.47f);
-                        parts.Part(new(x+s*6,-8,3),new(2,7,6),Steel,.1f);
-                    }
+                        parts.Part(new(x+s*6,-8,0),new(2,7,12),Steel,.1f);
                 }
                 break;
             case Beam.Induction:
                 Tube(0,-7,0,w,7,Ink,FinishMap.Carbon);
-                Box(root,new(0,-7,3),new(w,2.5f,1.8f),Cyan);
+                Box(root,new(0,-7,0),new(w,2.5f,7.8f),Cyan);
                 for (float x=left+18; x<right-11; x+=39)
                 {
                     Tube(x,-8,0,18,11,dark,FinishMap.Carbon);
                     for (int j=-2;j<=2;j++)
                         Tube(x+j*3.4f,-8,0,2,12-j*j*.68f,brass,FinishMap.Copper);
                     parts.Part(new(x,-14,0),new(22,3,10),Steel,finish:FinishMap.Armor);
-                    parts.Part(new(x,-14,5),new(11,1.6f,1),Ice);
+                    parts.Part(new(x,-14,0),new(11,1.6f,11),Ice);
                 }
                 break;
             case Beam.Timber:
                 Tube(0,-8,0,w,11.6f,face,map);
                 for (float x=left+18; x<right-9; x+=rng.Next(19,42))
                 {
-                    parts.Part(new(x,-11,4),new(rng.Next(11,22),2.8f,2.3f),dark,.12f*Mathf.Cos(x),finish:FinishMap.Bark);
                     if (rng.Next(4)!=0) continue;
                     float knot = rng.Next(4,9), slope = rng.NextSingle()*.64f-.32f;
-                    parts.Part(new(x,-8,5.5f),new(knot,4.2f,2),dark,slope,finish:FinishMap.Bark);
-                    parts.Part(new(x,-8,6.4f),new(knot*.68f,2.4f,1),face,slope,finish:map);
+                    parts.Part(new(x,-8,0),new(knot,4.2f,12.3f),dark,slope,finish:FinishMap.Bark);
+                    parts.Part(new(x,-8,0),new(knot*.68f,2.4f,13),face,slope,finish:map);
                 }
                 for (float x=left+30; x<right-22; x+=rng.Next(57,95))
                 {
-                    Tube(x,-8,0,10,13,dark,FinishMap.Bark);
+                    Tube(x,-8,0,10,12.6f,dark,FinishMap.Bark);
                     for (int j=-1;j<=1;j++)
-                        parts.Part(new(x+3*j,-9,6),new(2.7f,10,3),new("e6b479"),j*.33f,finish:FinishMap.Braid);
-                    parts.Part(new(x,-11,7),new(11,2.3f,2),brass,.12f,finish:FinishMap.Braid);
+                        Tube(x+3*j,-8,0,2.7f,13.8f,new("e6b479"),FinishMap.Braid);
                     float side = rng.Next(2)*2-1;
                     var twig = new Vector3(x+side*rng.Next(10,17),-rng.Next(15,21),2);
                     parts.Branch(new(x+side*6,-9,1),twig,3.5f,face);
@@ -331,8 +314,8 @@ public sealed partial class PlaceholderModels
                     float h = rng.Next(7,19);
                     float angle = .16f+.27f*Mathf.Sin((offset+x-left)*.065f);
                     parts.Rocks.Part(new(x,-8,0),new(15,11,14),face,angle,finish:map,yaw:x);
-                    parts.Part(new(x,-8,5),new(8,7,3),dark,angle,finish:FinishMap.Scales);
-                    parts.Part(new(x,-7,7),new(4,2.6f,2),bright,angle);
+                    parts.Part(new(x,-8,0),new(8,7,14.5f),dark,angle,finish:FinishMap.Scales);
+                    parts.Part(new(x,-7,0),new(4,2.6f,15.5f),bright,angle);
                     var joint = new Vector3(x,-10,1);
                     var elbow = joint+new Vector3(-h*.32f,-h*.44f,0);
                     parts.Branch(joint,elbow,5,face,map);
@@ -351,26 +334,25 @@ public sealed partial class PlaceholderModels
                 Tube(x,-8,0,11,12,dark,map);
                 for (int i=-1;i<=1;i++)
                     Tube(x+i*3.2f,-8,0,2.6f,12.8f,wrap,FinishMap.Braid);
-                parts.Part(new(x,-9,6.5f),new(10,2.7f,2),wrap.Darkened(.14f),s*.36f,finish:FinishMap.Braid);
                 continue;
             }
             if (style is Beam.Stone or Beam.Wall or Beam.IceShelf or Beam.Geode or Beam.Spine)
             {
                 bool carved = style is Beam.Stone or Beam.Wall;
-                parts.Part(new(x,-9,1),new(12,11,16),dark,finish:carved ? FinishMap.Inlay : map);
-                parts.Part(new(x,-9,9),new(7.4f,7.4f,3),carved ? brass : bright,.785f,finish:map);
-                parts.Part(new(x,-9,11),new(3.9f,3.9f,2),face,.785f,finish:map);
+                parts.Part(new(x,-9,0),new(12,11,18),dark,finish:carved ? FinishMap.Inlay : map);
+                parts.Part(new(x,-9,0),new(7.4f,7.4f,20),carved ? brass : bright,.785f,finish:map);
+                parts.Part(new(x,-9,0),new(3.9f,3.9f,21),face,.785f,finish:map);
                 continue;
             }
             if (style is Beam.Pipe or Beam.Induction or Beam.Cable)
             {
                 Tube(x,-8,0,12,12,Ink,FinishMap.Carbon);
                 for (int j=-1;j<=1;j+=2) Tube(x+j*4,-8,0,2.5f,13,bright,FinishMap.Alloy);
-                parts.Part(new(x,-8,6),new(5,7,3),style==Beam.Pipe ? brass : Cyan,finish:FinishMap.Enamel);
+                parts.Part(new(x,-8,0),new(5,7,14),style==Beam.Pipe ? brass : Cyan,finish:FinishMap.Enamel);
                 continue;
             }
-            parts.Part(new(x,-8,1),new(12,8,15),Ink,finish:FinishMap.Carbon);
-            parts.Part(new(x,-8,8.4f),new(8,5,2),style is Beam.Neon or Beam.Ledge ? Cyan : brass,finish:FinishMap.Copper);
+            parts.Part(new(x,-8,0),new(12,8,17),Ink,finish:FinishMap.Carbon);
+            parts.Part(new(x,-8,0),new(8,5,18),style is Beam.Neon or Beam.Ledge ? Cyan : brass,finish:FinishMap.Copper);
             Pin(x,-8,9.6f,3);
         }
         round.Attach(root,_drum,"Conduit",castShadow:true);

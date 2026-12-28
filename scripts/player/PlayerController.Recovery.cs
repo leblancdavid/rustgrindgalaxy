@@ -37,7 +37,7 @@ public partial class PlayerController
 		float height = Mathf.Lerp(26, angle > .95f ? 11 : 15, Phase(0,.28f,t));
 		height = Mathf.Lerp(height, 16, push);
 		height = Mathf.Lerp(height, 26, rise);
-		_facing = _fallFacing;
+		RideFacing = _facing = _fallFacing;
 		ResetPose();
 		_visual.Rotation = tilt;
 		_visual.Position = new Vector2(0, 4-height);

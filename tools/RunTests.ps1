@@ -31,7 +31,7 @@ try {
         'Keeper --compare-flips','Keeper --ranged-flips','Keeper --close-flips','Keeper --tap-grabs','Keeper --hold-grabs',
         'Practice --campaign','Offense --campaign',
         'Campaign --campaign','Gear --campaign','Event --campaign',
-        'Replay --campaign','Sector --campaign','Ghost --campaign','Mission','Ui','Trick','Technique','Socket --all-effects','Synergy --campaign','Ship','Mob','CombatArt','Recovery','Respawn','Passage',
+        'Replay --campaign','Sector --campaign','Ghost --campaign','Mission','Ui','Trick','Technique','Socket --all-effects','Synergy --campaign','Ship','Mob','CombatArt','Recovery','Respawn','Salvage','Passage',
         'Riding','Lighting','Motion','Defense','Crossing','Downhill','Route','Route --ride','Environment','Weather') {
         $test,$flag = $case.Split(' ')
         $frames = switch ($case) { 'Weather' { 8000 } 'Mob' { 10000 } 'Socket --all-effects' { 9000 } 'Route --ride' { 39000 } 'Crossing' { 10000 } default { 5000 } }

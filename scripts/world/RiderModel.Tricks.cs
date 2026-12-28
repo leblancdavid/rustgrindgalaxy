@@ -6,6 +6,7 @@ internal sealed partial class RiderModel
     private float _beamBend, _beamPulse, _turn, _release, _lastRailTime = -1;
     private Transform3D _railPose;
     private float _entryWeight, _lastBalance;
+    private int _gripDirection;
     private bool _doingTrick;
     internal int GripHand { get; private set; } = -1;
     internal bool BothHands { get; private set; }
@@ -18,9 +19,8 @@ internal sealed partial class RiderModel
         piston.Name = "Extension";
         elbow.AddChild(piston);
         piston.Position = Vector3.Down*6;
-        model.Box(piston,new(0,-.5f,0),new(3,1,3),ArmorDetails.Carbon);
-        model.Box(piston,new(.75f,-.5f,1.55f),new(.9f,1,.42f),ArmorDetails.Alloy);
-        model.Box(piston,new(-.62f,-.5f,1.55f),new(.5f,1,.42f),new Color("42f6fe"));
+        model.Cowl(piston,new(0,-.5f,0),new(3.4f,1,3.4f),ArmorDetails.Carbon);
+        model.Hull(piston,new(0,-.5f,0),new(1.6f,1,3.7f),ArmorDetails.Alloy);
         piston.Hide();
     }
 
@@ -160,8 +160,8 @@ internal sealed partial class RiderModel
     private void Grasp(PlayerController player)
     {
         var pose = player.VisualForm(ModuleType.Grab).Grip;
-        Grasp(pose.Hand,GripPoint(player.RideFacing*pose.X,pose.Z),player.Grip);
-        if (pose.OtherX is float x) Grasp(1-pose.Hand,GripPoint(player.RideFacing*x,pose.OtherZ),player.Grip);
+        Grasp(pose.Hand,GripPoint(_gripDirection*pose.X,pose.Z),player.Grip);
+        if (pose.OtherX is float x) Grasp(1-pose.Hand,GripPoint(_gripDirection*x,pose.OtherZ),player.Grip);
     }
 
     internal Vector3 GripPoint(float x,float z)
@@ -198,9 +198,11 @@ internal sealed partial class RiderModel
         float length = Mathf.Sqrt(power);
         // Start along the raised side's nozzle, then fan past the edge of the
         // board. Use the rider frame for the exhaust so a tuck can't reverse it.
-        var start = vane.ToGlobal(new(0,-4.2f,4));
-        var bend = start-(vane.GlobalBasis.Y*8+_rider.GlobalBasis.Y*14)*length;
-        var end = start+_rider.GlobalBasis*new Vector3(-Mathf.Sign(_turn)*27,-31,0)*length;
+        var start = vane.ToGlobal(new(0,-4.2f,4*_facing.Side));
+        var up = _rider.GlobalBasis.Y;
+        var right = new Vector3(up.Y,-up.X,0).Normalized();
+        var bend = start-(vane.GlobalBasis.Y*8+up*14)*length;
+        var end = start-(right*(Mathf.Sign(_turn)*Facing*27)+up*31)*length;
         return (start,bend,end,power);
     }
 }

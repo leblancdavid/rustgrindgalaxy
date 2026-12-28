@@ -206,6 +206,31 @@ func run():
 				await frames(ceili(60*duration*.09)+2)
 				assert(not rider.IsFlipping)
 		print("Checked ",count," ",family," techniques")
+	# Reverse with one or both hands closed. The deck and grip locations stay
+	# in the carrier's frame while the shoulders and the free emitter turn.
+	for form in [10,19]:
+		rider.ResetTransientState()
+		rider.rotation = 0
+		rider.position = Vector2(450,-455)
+		rider.velocity = Vector2(70,0)
+		mark.position = rider.position+Vector2(122,-25)
+		kit.EquipForm(rider,"Grab",form,true)
+		await frames(16)
+		Input.action_press("trick_grab")
+		await frames(13)
+		assert(kit.CheckGrip(view,rider))
+		var held = board.basis
+		rider.velocity.x = -70
+		for tick in 14:
+			await physics_frame
+			assert(rider.IsGrabbing and board.basis.is_equal_approx(held))
+			assert(kit.CheckGripFrom(view,rider,1),str("held turn ",form," frame ",tick))
+			if rendered and tick==5:
+				assert(kit.CheckOrigin(view,mark))
+				await picture(camera,body,"held-turn-"+str(form))
+		assert(body.basis.x.x<-.95)
+		Input.action_release("trick_grab")
+		await frames(15)
 	# Below the wake speed, the sole effect during a free turn is the steering jet.
 	var geometry = view.get_node("AttackGeometry").mesh
 	for action in ["ui_left","ui_right"]:

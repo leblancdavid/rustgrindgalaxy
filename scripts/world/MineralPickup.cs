@@ -5,6 +5,9 @@ public partial class MineralPickup : Area2D
     [Export] public MineralType Mineral = MineralType.Cinder;
     [Export] public int Amount = 1;
     internal System.Action Collected { get; set; }
+    internal bool IsCollected { get; private set; }
+    private ulong _pullFrame = ulong.MaxValue;
+    internal bool IsMagnetizing => _pullFrame == Engine.GetPhysicsFrames();
 
     private Sprite2D _visual = null!;
 
@@ -26,6 +29,12 @@ public partial class MineralPickup : Area2D
         UpdateVisual();
     }
 
+    internal void PullToward(Vector2 target, float distance)
+    {
+        _pullFrame = Engine.GetPhysicsFrames();
+        GlobalPosition = GlobalPosition.MoveToward(target, distance);
+    }
+
     private void OnBodyEntered(Node2D body)
     {
         if (IsQueuedForDeletion() || body is not PlayerController player || player.IsDead)
@@ -33,6 +42,7 @@ public partial class MineralPickup : Area2D
             return;
         }
 
+        IsCollected = true;
         var world = player.GetParentOrNull<World>();
         world?.CollectMineral(Mineral, Amount);
         Collected?.Invoke();

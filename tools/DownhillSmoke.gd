@@ -64,17 +64,11 @@ func run():
 		var tick = -1
 		if DisplayServer.get_name() != "headless":
 			check_layer_depth(camera.get_parent())
-		var ridge = camera.get_parent().get_node("NearRidge")
-		var offset = camera.basis.y.dot(ridge.position-camera.position)
-		var low = offset
-		var high = offset
+		var initial = check_backdrop_height(camera)
+		var heights = initial
 		for i in 1650:
 			await physics_frame
-			var y = camera.basis.y.dot(ridge.position-camera.position)
-			assert(abs(y) <= 81 and abs(y-offset) < 12, "Ridge lost the grade in "+zone)
-			low = minf(low,y)
-			high = maxf(high,y)
-			offset = y
+			heights = check_backdrop_height(camera,heights)
 			peak = max(peak,rider.velocity.x)
 			var dx = rider.position.x-beacon.position.x
 			if beacon.Activated and dx<155:
@@ -95,9 +89,11 @@ func run():
 				await capture("runout-" + zone)
 				break
 		Input.action_release("ui_right")
-		assert(high-low > 8)
+		var drop = initial.x-heights.x
+		var drift = heights.y-initial.y
+		assert(drop > 300 and drift > 0 and drift < 11)
 		assert(beam_frames>22)
-		print(zone," distance ",rider.position.x-start.position.x," peak ",peak," airborne frames ",air," ridge ",low," to ",high)
+		print(zone," distance ",rider.position.x-start.position.x," peak ",peak," airborne frames ",air," camera drop ",drop," skyline rise ",drift)
 		assert(rider.position.x > start.position.x+3840 and peak > 290 and air == 0)
 		root.get_node("GameState").FailActiveMission()
 	fixtures.queue_free()

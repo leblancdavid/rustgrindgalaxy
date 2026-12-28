@@ -44,11 +44,7 @@ internal partial class OrbitPreview : Control
         if (Rocky)
             _cratered ??= GameUi.PlanetTexture(this,Colors.White,(int)CustomMinimumSize.Y*4,cratered:true);
         if (site.DestinationType == DestinationType.AbandonedShip && _wreck == null)
-        {
-            using var parts = new ArmorDetails();
-            ShipDeck.MiningShip(parts);
-            _wreck = GameUi.Craft(this,GameUi.Wreck(new PlaceholderModels(),parts.Bake()),26);
-        }
+            _wreck = GameUi.Craft(this,GameUi.Wreck(new PlaceholderModels(),ShipDeck.MiningShip()),26);
         if (site.DestinationType == DestinationType.AbandonedStation && _station == null)
             _station = GameUi.Craft(this,new PlaceholderModels().OrbitalStation(),83);
         QueueRedraw();

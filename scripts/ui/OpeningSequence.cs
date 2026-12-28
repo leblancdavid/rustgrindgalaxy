@@ -28,12 +28,10 @@ internal partial class OpeningSequence : Control
         _rider ??= RiderModel.Portrait(this,true);
         var models = new PlaceholderModels();
         var hull = new Node3D { Position = new(-3,-2,0) };
-        using var parts = new ArmorDetails();
-        ShipDeck.MiningShip(parts);
-        var mesh = parts.Bake();
+        var mesh = ShipDeck.MiningShip();
         models.Fit(hull,mesh);
-        models.Box(hull,new(-20,0,1),new(2,8,9),new("33eeff"));
-        models.Box(hull,new(8,4,6),new(7,1.5f,1),new("33eeff"));
+        models.Hull(hull,new(-20,0,0),new(2,8,9),new("33eeff"));
+        models.Hull(hull,new(8,4,0),new(7,1.5f,11),new("33eeff"));
         _ship = GameUi.Craft(this,hull,26);
         _wreck = GameUi.Craft(this,GameUi.Wreck(models,mesh),26,1024);
         var carrier = models.MobModel(MobRoster.Carrier);

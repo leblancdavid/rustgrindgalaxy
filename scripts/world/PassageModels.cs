@@ -90,9 +90,9 @@ public sealed partial class PlaceholderModels
             for (int i=0;i<4;i++)
             {
                 float x = 562+i*85;
-                batch.Part(new(x,-171,30),new(12,14,9),Steel);
-                batch.Part(new(x,-171,35),new(5,5,2),Ink,.785f);
-                batch.Part(new(x,-171,36),new(2,2,2),accent,.785f);
+                batch.Part(new(x,-171,0),new(12,14,67),Steel,finish:FinishMap.Armor);
+                batch.Part(new(x,-171,0),new(5,5,69),Ink,.785f);
+                batch.Part(new(x,-171,0),new(2.5f,2.5f,70),accent,.785f);
             }
             var glow = depot ? new Color("ffbf71") : new Color("b279ff");
             _lighting.Register(root.Position+new Vector3(676,-286,9),glow,195,6);
@@ -101,8 +101,8 @@ public sealed partial class PlaceholderModels
                 float x = 405+i*55;
                 if (depot)
                 {
-                    batch.Part(new(x,-270,-24),new(48,176,6),rock.Darkened(.5f),finish:FinishMap.Panel);
-                    batch.Part(new(x,-222,-18),new(28,4,3),accent);
+                    batch.Part(new(x,-270,-32),new(48,176,23),rock.Darkened(.5f),finish:FinishMap.Panel);
+                    batch.Part(new(x,-222,-21),new(28,4,5),accent);
                     batch.Draw(i%2==0 ? Form.Drum : Form.Pipes,new(x,-364,-18),.46f,Steel,accent);
                 }
                 else
@@ -123,18 +123,15 @@ public sealed partial class PlaceholderModels
             }
             var door = new Node3D { Name = "HatchPanel", Position = new(360,-164,0) };
             root.AddChild(door);
-            Box(door,new(80,-7,0),new(160,14,44),Ink,finish:FinishMap.Panel).Layers |= TrackLayer;
-            for (int i=0;i<10;i++) Box(door,new(8+i*16,-6,23),new(8,10,2),Gold,-.48f);
-            Box(door,new(80,0,0),new(158,2,42),Steel);
+            var panel = Box(door,new(80,-7,0),new(160,14,44),Ink,finish:FinishMap.Panel);
+            panel.Layers |= TrackLayer;
+            PaintSignal(panel,Gold,SignalMark.Caution);
+            Box(door,new(80,0,0),new(158,2,42),Steel,finish:FinishMap.Grate);
             var hinge = new Scenery();
-            hinge.Part(new(78,-13,23),new(154,3,3),Steel);
-            for (int j=0;j<4;j++)
-            {
-                hinge.Part(new(40*j+20,-7,25),new(3,11,2),Ink);
-                hinge.Part(new(40*j+20,-4,26),new(2,2,1),ArmorDetails.Alloy,.785f);
-            }
-            for (int j=0;j<3;j++)
-                hinge.Part(new(2,-5,26+j),new Vector3(16-j*5,16-j*5,2),j==1 ? Steel : Ink,.785f);
+            hinge.Part(new(80,-13,0),new(154,3,46),Steel);
+            hinge.Part(new(2,-6,0),new(14,14,49),Ink);
+            hinge.Part(new(2,-6,0),new(8,8,51),Steel,.785f);
+            hinge.Part(new(2,-6,0),new(4,4,52),Ink,.785f);
             hinge.Attach(door,_armor,"HatchHinge",castShadow:true);
             _passageMotion.Add(_ => door.Rotation = new(0,0,-tile.Travel*Mathf.Pi/2));
         }
@@ -158,15 +155,12 @@ public sealed partial class PlaceholderModels
                     float a = i*Mathf.Tau/16;
                     var dir = new Vector3(Mathf.Cos(a),Mathf.Sin(a),0);
                     bool lockBox = i%4==0;
-                    ring.Part(dir*38,new(10,16,12),Steel,a);
-                    ring.Part(dir*39+Vector3.Back*6,new(5,12,2),Ink,a);
-                    ring.Part(dir*39+Vector3.Back*7,new(2,7,1),ArmorDetails.Alloy,a);
-                    (lockBox ? amber : blue).Part(dir*33+Vector3.Back*6,new(3,12,4),Ice,a);
+                    ring.Part(dir*38,new(10,17,12),Steel,a,finish:FinishMap.Armor);
+                    (lockBox ? amber : blue).Part(dir*33,new(3,12,13),Ice,a);
                     if (!lockBox) continue;
                     ring.Part(dir*43,new(14,15,16),Ink,a);
-                    ring.Part(dir*44+Vector3.Back*8,new(10,10,3),Steel,a+.785f);
-                    ring.Part(dir*44+Vector3.Back*10,new(7,7,2),Ink,a+.785f);
-                    amber.Part(dir*44+Vector3.Back*11,new(3,3,1),Ice,a+.785f);
+                    ring.Part(dir*44,new(9,9,18),Steel,a+.785f);
+                    amber.Part(dir*44,new(4,4,19),Ice,a+.785f);
                 }
                 ring.Attach(gate,_armor,"PhaseRim",castShadow:true);
                 blue.Attach(gate,_box,"FieldCoils").MaterialOverride = Paint(Cyan,true);
@@ -179,23 +173,24 @@ public sealed partial class PlaceholderModels
             for (int i=0;i<2;i++)
             {
                 float x = 452+i*176;
-                batch.Part(new(x,-26,-28),new(10,292,12),Ink);
-                batch.Part(new(x,-26,-21),new(3,292,2),accent);
+                batch.Part(new(x,-26,-28),new(10,292,12),Ink,finish:FinishMap.Carbon);
+                batch.Part(new(x,-26,-28),new(3,292,14),accent);
                 float dir = i*2-1;
-                batch.Part(new(x+dir*9,-26,-29),new(3,292,7),Steel);
-                batch.Part(new(x+dir*9,-26,-24),new(1,292,3),ArmorDetails.Brass);
+                batch.Part(new(x+dir*9,-26,-28),new(4,292,8),ArmorDetails.Brass,finish:FinishMap.Copper);
+                if (tile.Kind == Passage.Lift)
+                    batch.Part(new(x+dir*25,-26,-28),new(5,292,9),Steel,finish:FinishMap.Alloy);
                 for (int j=0;j<9;j++)
                 {
                     float y = -152+j*32;
-                    batch.Part(new(x,y,-17),new(15,4,8),Steel);
-                    batch.Part(new(x,y,-12),new(6,2,2),accent);
-                    batch.Part(new(x+dir*9,y,-23),new(6,9,12),Ink);
-                    batch.Part(new(x+dir*9,y,-16),new(4,4,2),ArmorDetails.Alloy,.785f);
+                    batch.Part(new(x,y,-28),new(16,5,17),Steel);
+                    batch.Part(new(x+dir*9,y,-28),new(7,9,18),Ink);
+                    batch.Part(new(x+dir*9,y,-28),new(4,4,20),ArmorDetails.Alloy,.785f);
                     if (tile.Kind==Passage.Lift)
-                        batch.Part(new(x+dir*16,y+12,-30),new(6,36,7),Steel,dir*.52f);
+                    {
+                        if (j < 8) batch.Part(new(x+dir*17,y+16,-28),new(5,38,7),Steel,dir*.464f);
+                    }
                     else
-                        for (int k=-1;k<=1;k++)
-                            batch.Part(new(x-dir*6,y+15+k*5,-22),new(7,3,6),k==0 ? accent : Steel,-dir*.32f);
+                        batch.Part(new(x-dir*5,y+15,-28),new(8,7,13),accent,-dir*.32f);
                 }
                 _lighting.Register(root.Position+new Vector3(540,-116+238*i,20),
                     tile.Kind == Passage.Lift ? accent : Cyan,154,4.5f);
@@ -204,32 +199,23 @@ public sealed partial class PlaceholderModels
             {
                 var deck = new Node3D { Name = "LiftCar" };
                 root.AddChild(deck);
-                Box(deck,new(0,-7,0),new(196,14,48),Steel,finish:FinishMap.Grate).Layers |= TrackLayer;
-                Box(deck,new(0,-2,25),new(196,3,3),Cyan);
+                var platform = Box(deck,new(0,-7,0),new(196,14,48),Ink,finish:FinishMap.Grate);
+                platform.Layers |= TrackLayer;
+                PaintSignal(platform,Gold,SignalMark.Caution);
+                Box(deck,new(0,-1.5f,0),new(196,2.8f,49),Cyan);
                 var lift = new Scenery();
-                var stripes = new Scenery();
-                for (int i=-5;i<=5;i++) stripes.Part(new(i*16,-9,25),new(8,9,3),Ice,-.5f);
-                stripes.Attach(deck,_box,"Caution").MaterialOverride = Paint(Gold,true);
-                lift.Part(new(0,-15,23),new(187,4,5),Ink);
-                lift.Part(new(0,-19,0),new(151,5,35),Steel);
-                for (int j=-3;j<=3;j++)
-                {
-                    lift.Part(new(j*19,-19,18),new(15,4,3),Ink);
-                    lift.Part(new(j*19,-19,20),new(10,1.3f,1),ArmorDetails.Brass);
-                }
+                lift.Part(new(0,-15,0),new(187,4,50),Ink);
+                lift.Part(new(0,-19,0),new(151,6,35),Steel,finish:FinishMap.Grate);
                 for (int side=-1;side<=1;side+=2)
                 {
                     Hull(deck,new(side*88,0,-13),new(21,36,15),Steel);
                     Hull(deck,new(side*88,7,-5),new(14,12,4),Ink);
                     Strip(deck,new(side*88,7,-2),new(8,4,2),Cyan);
-                    lift.Part(new(side*88,15,-10),new(18,4,15),Ink);
-                    lift.Part(new(side*88,15,-1),new(11,1.6f,2),ArmorDetails.Alloy);
+                    lift.Part(new(side*88,15,-13),new(18,4,18),Ink);
                     lift.Part(new(side*74,-23,0),new(36,6,31),Ink,side*.34f);
-                    for (int j=0;j<3;j++)
-                    {
-                        float w = 14-j*4;
-                        lift.Part(new(side*90,-10,27+j),new(w,w,3),j==1 ? Steel : Ink,.785f);
-                    }
+                    lift.Part(new(side*90,-10,0),new(14,14,52),Ink);
+                    lift.Part(new(side*90,-10,0),new(8,8,54),Steel,.785f);
+                    lift.Part(new(side*90,-10,0),new(4,4,55),Ink,.785f);
                 }
                 lift.Attach(deck,_armor,"GuideRollers",castShadow:true);
                 _passageMotion.Add(_ => deck.Position = new(540,-164+260*Mathf.SmoothStep(0,.78f,tile.Travel),0));

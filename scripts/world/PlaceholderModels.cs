@@ -7,10 +7,7 @@ using System.Linq;
 public sealed partial class PlaceholderModels
 {
     private readonly BoxMesh _box = new();
-    private readonly CylinderMesh _crystal = new()
-    {
-        TopRadius = 1, BottomRadius = 6, Height = 7, RadialSegments = 6, Rings = 0
-    };
+    private ArrayMesh? _crystal;
     private readonly Dictionary<(Color,bool,FinishMap,bool), ShaderMaterial> _materials = new();
     private readonly Shader _enamel = GD.Load<Shader>("res://scripts/world/Enamel.gdshader");
     private readonly ShaderMaterial _optic = new() { Shader = GD.Load<Shader>("res://scripts/world/Optic.gdshader") };
@@ -148,16 +145,16 @@ public sealed partial class PlaceholderModels
         var root = new Node3D();
         var shell = colors?.Primary ?? new Color("c14b36");
         var light = Red;
-        Plating(root, new(0, 7, 0), new(19, 14, 14), shell);
-        Box(root, new(3, 7, 1), new(16, 8, 14), Ink);
-        Box(root, new(6, 8, 8), new(8, 3, 2), light);
+        Plating(root, new(0, 7, 0), new(19, 14, 14), shell,shape:MobShape.Cowl);
+        Cowl(root, new(3, 7, 0), new(16, 8, 16), Ink);
+        PairAcrossHull(Hull(root, new(6, 8, 8), new(8, 3, 2), light));
         Box(root, new(-6, 16, 0), new(2, 7, 2), Steel);
         Box(root, new(-6, 20, 0), new(4, 3, 4), light);
         Box(root, new(-1, -6, 0), new(14, 10, 12), Ink);
         Plating(root, new(-1, -5, 0), new(12, 6, 13), colors?.Secondary ?? shell);
         Box(root, new(-1, -12, 0), new(8, 3, 8), light);
-        Plating(root, new(-10, -5, 4), new(6, 12, 7), shell, -0.32f);
-        Plating(root, new(9, -6, -4), new(6, 10, 7), shell, 0.38f);
+        for (int s=-1;s<=1;s+=2)
+            Plating(root,new(-1+s*2,-5,-s*8),new(6,12,7),shell,s*.35f,shape:MobShape.Cowl);
         return root;
     }
 
@@ -177,11 +174,13 @@ public sealed partial class PlaceholderModels
         {
             var salvage = new SalvageModel();
             BuildBreakable(salvage.Intact,loot);
-            Halo(salvage.Intact,SalvageTint(loot),56,44,3);
+            salvage.Seat(loot);
+            SalvageGlow(salvage.Intact,SalvageTint(loot),58,49,3);
             return salvage;
         }
         if (source is BombBot) return Bomb(colors);
         Node3D root = source switch {
+            MineralPickup or LootPickup => new PickupModel(),
             CombatDroneEnemy { IsWarden:true } => new WardenRig { Name = "Warden" },
             CombatDroneEnemy => new OrdnanceRig { Name = "Gunner" },
             _ => new Node3D()
@@ -193,11 +192,17 @@ public sealed partial class PlaceholderModels
                 break;
             case CombatDroneEnemy:
                 if (source is CombatDroneEnemy { IsWarden:true } warden) colors ??= Wardens[warden.Sector];
-                Plating(root, default, new(24, 14, 14), colors?.Primary ?? new Color("b47b35"));
-                FitDrone(root,source is CombatDroneEnemy { IsGuardian: true },colors);
-                Hull(root, new(0, 0, 8), new(18, 8, 4), Ink);
+                bool boss = source is CombatDroneEnemy { IsGuardian: true };
+                Plating(root,default,new(25,15,16),colors?.Primary ?? new Color("b47b35"),shape:MobShape.Chest)
+                    .PrintPanel(top:PanelPrint.Engine);
+                Plating(root,new(0,-7,0),new(12,5,12),ArmorDetails.Iron,Mathf.Pi,FinishMap.Alloy,MobShape.Muzzle);
+                Plating(root,new(0,-8,0),new(7.5f,1,7.5f),Ink,shape:MobShape.Cylinder);
+                FitDrone(root,boss,colors);
+                Cowl(root,default,new(18,7.4f,21),Ink);
+                if (boss) Cowl(root,default,new(16,5.6f,25),ArmorDetails.Seal);
                 var gunner = (OrdnanceRig)root;
-                gunner.Eye = Hull(root,new(2,0,11),new(10,3.6f,2),Red);
+                gunner.Eye = Cowl(root,new(2,0,boss ? 13 : 11),new(10,3.6f,2),Red,profile:LensShell);
+                PairAcrossHull(gunner.Eye);
                 gunner.Eye.MaterialOverride = _optic;
                 if (source is CombatDroneEnemy { IsGuardian: true } guardian)
                 {
@@ -209,32 +214,36 @@ public sealed partial class PlaceholderModels
                             foreach (int side in new[]{-1,1})
                             {
                                 var ram = rig.Arm(side);
-                                Hull(root,new(side*25,1,5),new(7,19,9),Ink);
-                                Hull(ram,new(side*26,-8,6),new(10,21,11),Steel,side*.16f);
-                                Box(ram,new(side*25,-17,9),new(16,7,11),Gold);
-                                for (int i = -1; i <= 1; i++)
-                                    Box(ram,new(side*25+i*5,-17,15),new(2,7,1),Ink,-.35f);
+                                Hull(root,new(side*25,1,0),new(7,19,15),Ink);
+                                Hull(ram,new(side*26,-8,0),new(10,21,21),Steel,side*.16f);
+                                Box(ram,new(side*25,-17,0),new(16,7,29),Gold)
+                                    .SetInstanceShaderParameter("hazard_stripes",true);
                             }
                     }
                     for (int side = -1; side <= 1; side += 2)
                     {
-                        Plating(root, new(side*19, 9, 0), new(6, 20, 12), colors?.Primary ?? Cyan, side * -.55f);
-                        Box(root, new(side*22, -5, 2), new(13, 5, 9), Ink);
+                        Plating(root,new(side*19,9,0),new(6,20,12),colors?.Primary ?? Cyan,side*-.55f,shape:MobShape.Bracer)
+                            .PrintPanel(PanelPrint.Pod);
+                        Hull(root,new(side*22,-5,0),new(13,5,13),Ink);
                     }
                 }
                 foreach (var side in new[] { -1, 1 })
                 {
-                    Plating(root, new(side * 15, 1, 0), new(8, 19, 12), colors?.Secondary ?? Steel, side * 0.5f);
-                    Hull(root,new(side*15,2,6),new(5,9,3),Ink,side*.5f);
+                    Plating(root,new(side*15,1,0),new(9,20,12),colors?.Secondary ?? Steel,side*.5f,shape:MobShape.Shoulder)
+                        .PrintPanel(end:PanelPrint.Pod);
+                    Hull(root,new(side*15,2,0),new(5,9,15),Ink,side*.5f);
                     var pod = new Node3D { Name = side<0 ? "Port" : "Starboard" };
                     root.AddChild(pod);
                     gunner.Pods[side<0 ? 0 : 1] = pod;
-                    Hull(pod,new(0,6,-1),new(4,10,5),ArmorDetails.Alloy);
-                    Hull(pod,new(0,5,0),new(6,2,6),Steel);
-                    Hull(pod,default,new(8,9,8),Ink);
-                    Plating(pod,new(0,-2,4),new(7,5,3),colors?.Primary ?? ArmorDetails.Iron);
+                    // Each telescoping carriage supports both ends of a single pod.
+                    Hull(pod,new(0,6,0),new(4,10,15),ArmorDetails.Alloy);
+                    Cowl(pod,new(0,5,0),new(6,2,17),Steel);
+                    Cowl(pod,default,new(8,8.4f,20),Ink);
+                    var cap = Plating(pod,new(0,-2,0),new(7.4f,5,23),colors?.Primary ?? ArmorDetails.Iron,shape:MobShape.Cowl);
+                    cap.SetInstanceShaderParameter("end_intake",true);
+                    PairAcrossHull(Cowl(pod,new(0,-2,11.45f),new(4.2f,2.2f,.8f),new("b42a24"),profile:LensShell));
                     gunner.Lenses[side<0 ? 0 : 1] = BurstLens(pod,side);
-                    Hull(pod,new(0,1,5),new(7,1.4f,2),ArmorDetails.Brass);
+                    Cowl(pod,new(0,1,0),new(7.7f,1.4f,22),ArmorDetails.Brass);
                 }
                 break;
             case EnemyBase:
@@ -267,26 +276,21 @@ public sealed partial class PlaceholderModels
                         var length = floor - p.Y - inset;
                         if (length <= 0) continue;
                         var center = new Vector2(x - rail.Width / 2, 0) + new Vector2(0, -length / 2-inset).Rotated(angle);
-                        void Part(float dx,float y,float z,float width,float height,float depth,Color color,FinishMap map)
+                        void Part(float y,float width,float height,float depth,Color color,FinishMap map)
                         {
-                            var at = center+new Vector2(dx,y).Rotated(angle);
-                            mounts.Part(new(at.X,at.Y,z),new(width,height,depth),color,angle,finish:map);
+                            var at = center+new Vector2(0,y).Rotated(angle);
+                            mounts.Part(new(at.X,at.Y,-3),new(width,height,depth),color,angle,finish:map);
                         }
                         if (NaturalRailMount(mounts,center,rail.RenderedFinish,length,angle)) continue;
-                        Part(0,0,-3,5,length,5,Steel,FinishMap.Alloy);
+                        Part(0,5,length,5,Steel,FinishMap.Alloy);
                         if (length<=17) continue;
                         float foot = -length*.5f+4;
-                        Part(0,foot,-3,10,10,8,Ink,FinishMap.Panel);
-                        Part(0,foot,1,6,3,2,ArmorDetails.Alloy,FinishMap.Alloy);
-                        Part(0,-foot,-3,10,7,8,Ink,FinishMap.Grate);
-                        Part(0,-foot,1,5,2,2,Steel,FinishMap.Alloy);
-                        if (length<=35) continue;
-                        Part(1,0,-.5f,1.6f,length-12,2,ArmorDetails.Brass,FinishMap.Copper);
+                        Part(foot,10,10,8,Ink,FinishMap.Panel);
+                        Part(foot,6,3,9,ArmorDetails.Alloy,FinishMap.Alloy);
+                        Part(-foot,10,7,8,Ink,FinishMap.Grate);
+                        Part(-foot,5,2,9,Steel,FinishMap.Alloy);
                         for (float y=foot+17;y<-foot-9;y+=26)
-                        {
-                            Part(0,y,-3,8,6,8,Ink,FinishMap.Panel);
-                            Part(0,y,1,5,2,2,Steel,FinishMap.Alloy);
-                        }
+                            Part(y,8,5,8,ArmorDetails.Brass,FinishMap.Copper);
                     }
                     mounts.Attach(root,_armor,"RailMounts",castShadow:true);
                 }
@@ -297,40 +301,33 @@ public sealed partial class PlaceholderModels
                 Hull(root, default, new(w,h,14), Ink.Lerp(_palette.PrimaryMedium, 0.35f),finish:FinishMap.Panel);
                 if (prop.IsLighting)
                 {
-                    Strip(root,new(0,h*.32f,7),new(w*.8f,3,3),_palette.SecondaryLight);
+                    PairAcrossHull(Strip(root,new(0,h*.32f,7),new(w*.72f,3,3),_palette.SecondaryLight));
                     SignalLight(root,new(0,h*.32f,14),_palette.SecondaryLight,58);
                 }
-                else Box(root,new(0,h*.32f,7),new(w*.8f,3,3),Steel);
                 if (w >= 20 && h >= 16)
                 {
-                    var panel = new Scenery();
-                    panel.Part(new(0,-h*.08f,7),new(w*.74f,h*.45f,2),Ink);
-                    for (int i=-2;i<=2;i++)
-                        panel.Part(new(w*i*.12f,-h*.08f,8),new(w*.06f,h*.32f,2),Steel,-.18f);
-                    panel.Attach(root,_box,"Louvers",castShadow:true);
+                    var panel = Hull(root,new(0,-h*.06f,7),new(w*.7f,h*.46f,2),Steel,finish:FinishMap.Grate);
+                    panel.Name = "Louvers";
+                    PairAcrossHull(panel);
                 }
                 break;
             case BoostPad or LaunchPad or GrindBoost:
                 BuildPad(root,source);
                 break;
-            case LootPickup { PickupType: LootPickupType.Scrap }:
-                BuildScrap(root);
-                break;
             case MineralPickup or LootPickup:
                 var tint = SalvageTint(source);
-                Halo(root, tint, 25, 29);
-                foreach (int sign in new[] { -1, 1 })
-                    root.AddChild(new MeshInstance3D {
-                        Mesh = _crystal, Position = new(0,sign*3.5f,0),
-                        Rotation = new(0,0,sign < 0 ? Mathf.Pi : 0),
-                        MaterialOverride = sign > 0 ? _lighting.Lens(tint) : Paint(tint,map:FinishMap.Crystal)
-                    });
-                for (int i = 0; i < 4; i++)
+                var pickup = (PickupModel)root;
+                pickup.Tint = tint;
+                pickup.Scrap = source is LootPickup { PickupType: LootPickupType.Scrap };
+                pickup.Scale = Vector3.One * (pickup.Scrap ? 1.28f : 1.46f);
+                pickup.Glow = SalvageGlow(root,tint,33,35);
+                if (pickup.Scrap)
                 {
-                    float a = i*Mathf.Pi/2;
-                    var facet = Hull(root,new(4*Mathf.Cos(a),3,4*Mathf.Sin(a)),new(1.2f,5,1.2f),Ice);
-                    facet.Rotation = new(0,-a,.55f);
+                    BuildScrap(pickup);
+                    break;
                 }
+                var gem = Hull(root,default,new(12,14,12),tint,finish:FinishMap.Crystal);
+                gem.Mesh = _crystal ??= CutGem();
                 break;
         }
         return root;
@@ -358,8 +355,22 @@ public sealed partial class PlaceholderModels
             var material = coat == MobCoat.Seal ? FinishMap.Carbon :
                 shape==MobShape.Cylinder && casing is FinishMap.Spore or FinishMap.Nacre ? FinishMap.Alloy : casing;
             var part = Plating(mount,center,size,palette.Resolve(coat),tilt,material,shape);
+            if (shape == MobShape.Muzzle)
+                part.PrintPanel(PanelPrint.Vent,PanelPrint.Vent);
+            else if (coat == MobCoat.Primary)
+            {
+                if (shape == MobShape.Dome && species.Body == MobBody.Beetle)
+                    part.PrintPanel(top:PanelPrint.Shell);
+                else if (shape == MobShape.Helmet)
+                    part.PrintPanel(top:PanelPrint.Crown);
+                else if (material == FinishMap.Armor && size.X >= 20)
+                    part.PrintPanel(top:PanelPrint.Engine);
+            }
+            if (shape == MobShape.Cowl && coat == MobCoat.Seal)
+                part.SetInstanceShaderParameter("end_intake",true);
             if (coat == MobCoat.Optic)
             {
+                PairAcrossHull(part);
                 shell.Optic = part;
                 part.Name = "Optic";
                 part.MaterialOverride = _optic;
@@ -377,7 +388,11 @@ public sealed partial class PlaceholderModels
         },joint => mount = shell.Joint(joint));
         FitMob(shell,species,palette);
         if (species.Role == MobRole.Swarm)
-            Hull(shell.Joint(MobJoint.Sensor),new(-4,1,13),new(2,2,1),Red).MaterialOverride = lights;
+        {
+            var auxiliary = Hull(shell.Joint(MobJoint.Sensor),new(-4,1,12.5f),new(2,2,1),Red);
+            PairAcrossHull(auxiliary);
+            auxiliary.MaterialOverride = lights;
+        }
         return shell;
     }
 
@@ -399,11 +414,10 @@ public sealed partial class PlaceholderModels
                 float x = RideEvents.CenterX + side*RideEvents.Radius;
                 var p = new Vector3(tile.Position.X+x,-tile.Position.Y-tile.LeftGroundY,0);
                 ReserveSignal(p.X,25);
-                Hull(view,p+new Vector3(0,-5,0),new(44,13,52),Ink);
+                var boundary = Hull(view,p+new Vector3(0,-5,0),new(44,13,52),Ink);
+                PaintSignal(boundary,Red,SignalMark.Caution);
                 Hull(view,p+new Vector3(0,1,-21),new(27,14,13),Steel);
                 Strip(view,p+new Vector3(0,2,0),new(8,3,48),Red);
-                for (int i = -1; i <= 1; i++)
-                    Strip(view,p+new Vector3(i*8,-5,27),new(4,7,2),Red,-.35f);
             }
         }
         else if (tile.Event != RideEvent.None || tile.Transition)

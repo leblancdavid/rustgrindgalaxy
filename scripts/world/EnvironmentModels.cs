@@ -127,8 +127,11 @@ public sealed partial class PlaceholderModels
 
     internal WeatherState UpdateLandscape(Vector3 focus, RiderModel rider, float time, Biome previous, Biome zone, float blend)
     {
-        float elevation = CameraElevation(focus);
-        var weather = _weather.Update(focus,elevation,rider.Position,time,previous,zone,blend);
+        // Only the distant sky pans vertically. Use absolute camera height so
+        // looking ahead along a ramp can't move the horizon on level ground.
+        // Limit travel to 50 px each way before applying the layer speeds.
+        float skyTravel = _weather.ReducedMotion ? 0 : 50*Mathf.Tanh(focus.Y/1000);
+        var weather = _weather.Update(focus,skyTravel,rider.Position,time,previous,zone,blend);
         float lightTime = _weather.SteadyLights ? 0 : time;
         UpdateHighlights(lightTime);
         _vistaLights.SetShaderParameter("clock",lightTime);
@@ -140,7 +143,7 @@ public sealed partial class PlaceholderModels
         _lastLandscapeTime = time;
         _motionTime += dt;
         UpdateAmbientProps(focus,_motionTime,weather,zone);
-        MoveDepthLayers(focus,elevation,rider.Position.Y,dt,zone);
+        MoveDepthLayers(focus,skyTravel,rider.Position.Y,dt,zone);
         MoveLandmarks(focus,dt,weather.Wind);
         _finishes.TryGetValue(FinishMap.Grate,out var deck);
         _lighting.UpdateFixtures(focus,lightTime,weather,deck);
@@ -349,20 +352,24 @@ public sealed partial class PlaceholderModels
                     Biome.Underwater => FinishMap.Reef, Biome.Caves => FinishMap.Basalt, _ => FinishMap.Bark
                 });
             }
-            void Part(float x,float dy,float w,float h,Color color,float angle=0,float depth=0)
-                => trim.Part(p+new Vector3(x,dy,depth),new(w,h,3),color,angle);
+            // A collar surrounds the beam. Recessed walls and ledges have
+            // their own centerlines behind the grind cap.
+            float center = style switch { Beam.Wall => -7.5f, Beam.Ledge or Beam.IceShelf => -3, _ => 0 };
+            void Collar(float x,float dy,float w,float h,Color color,float angle=0,float lip=0,
+                FinishMap finish=FinishMap.Alloy,bool striped=false)
+                => trim.Part(new(p.X+x,p.Y+dy,center),new(w,h,2*(z+1.5f+lip-center)),color,angle,
+                    finish:finish,striped:striped);
             switch (zone)
             {
                 case Biome.Industrial: // hazard bands on the joint plates
-                    Part(0,-1,18,7,Ink);
-                    for (int j=-1;j<=1;j++) Part(j*4,-1,2,5,accent,-.4f,2);
+                    Collar(0,0,18,8,accent,finish:FinishMap.Enamel,striped:true);
                     break;
                 case Biome.Station: // paired docking latches
-                    Part(0,-2,24,7,Steel);
-                    foreach (int s in new[]{-1,1})
+                    Collar(0,0,24,7,Steel);
+                    for (int s=-1;s<=1;s+=2)
                     {
-                        Part(s*9,-3,5,12,Ice,0,2);
-                        Part(s*4,-2,4,3,accent,0,2);
+                        Collar(s*9,-1,5,11,Ice,lip:1.2f);
+                        Collar(s*4,0,4,3,accent,lip:.65f);
                     }
                     break;
                 case Biome.Jungle:
@@ -377,16 +384,16 @@ public sealed partial class PlaceholderModels
                         trim.Leaves.Part(p+axis*(length*.45f)+Vector3.Back*(2+j*.48f),
                             new(8,length,4),tint.Lerp(accent,.25f+.14f*j),angle+Mathf.Pi);
                     }
-                    Part(0,-1,5,4,tint.Darkened(.27f),sway,5);
-                    if (zone == Biome.Hills) Part(0,-2,5,5,Gold,.78f,2);
+                    trim.Part(p+new Vector3(0,-1,2),new(5,4,8),tint.Darkened(.27f),sway,finish:FinishMap.Bark);
+                    if (zone == Biome.Hills) trim.Part(p+new Vector3(0,-2,6),new(5,5,3),Gold,.78f);
                     break;
                 case Biome.Desert: // sun-bleached wraps with loose ends
-                    trim.Part(p,new(13,9,4),tint.Lightened(.3f),finish:FinishMap.Braid);
-                    trim.Part(p+new Vector3(-3,-8,2),new(4,17,3),accent,-.25f,finish:FinishMap.Canvas);
-                    trim.Part(p+new Vector3(5,-6,2),new(3,12,3),accent,.2f,finish:FinishMap.Canvas);
+                    Collar(0,1,13,9,tint.Lightened(.3f),finish:FinishMap.Braid);
+                    trim.Part(p+new Vector3(-3,-8,1),new(4,17,3),accent,-.25f,finish:FinishMap.Canvas);
+                    trim.Part(p+new Vector3(5,-6,-2),new(3,12,3),accent,.2f,finish:FinishMap.Canvas);
                     break;
                 case Biome.Mountain:
-                    Part(0,1,24,4,Ice);
+                    Collar(0,1,24,5,Ice,finish:FinishMap.Ice);
                     for (int j=-1;j<=1;j++)
                     {
                         float h = rng.Next(7,20);
@@ -426,13 +433,12 @@ public sealed partial class PlaceholderModels
                     break;
                 }
                 case Biome.Ruins:
-                    Part(0,-4,14,14,tint.Darkened(.5f),Mathf.Pi/4);
-                    Part(0,-4,9,9,accent,Mathf.Pi/4,2);
-                    Part(0,-4,5,5,Ink,Mathf.Pi/4,4);
+                    Collar(0,-4,14,14,tint.Darkened(.5f),Mathf.Pi/4,finish:FinishMap.Masonry);
+                    Collar(0,-4,9,9,accent,Mathf.Pi/4,1,FinishMap.Inlay);
                     break;
                 case Biome.City:
-                    Part(0,-3,30,8,Ink);
-                    for (int j=-1;j<=1;j++) Part(8*j,-3,5,4,j==1 ? Ice : accent,0,2);
+                    Collar(0,-1,28,8,Ink);
+                    Collar(0,-1,18,3,accent,lip:.7f,finish:FinishMap.Enamel);
                     break;
             }
         }
@@ -452,16 +458,10 @@ public sealed partial class PlaceholderModels
                 {
                     float l = Mathf.Max(x,-w/2), r = Mathf.Min(x+48,w/2);
                     if (r-l <= 2) continue;
-                    parts.Part(new((l+r)/2,-14-row*12,-3),new(r-l-2,10,3),
+                    parts.Part(new((l+r)/2,-14-row*12,-8.5f),new(r-l-2,10,14),
                         row == 1 ? tint : tint.Lightened(rng.NextSingle()*.21f),finish:row==1 ? FinishMap.Inlay : FinishMap.Masonry);
                     if (r-l>30 && row==0)
-                        parts.Part(new(l+6,-11,-1),new(6,6,5),face,.785f,finish:FinishMap.Sandstone);
-                    if (r-l>23 && row!=1 && rng.Next(3)!=0)
-                    {
-                        float scar = r-rng.Next(7,16), y = -13-row*12;
-                        parts.Part(new(scar,y,-1.3f),new(1.3f,5,1),shade,.58f,finish:FinishMap.Basalt);
-                        parts.Part(new(scar+.9f,y-3,-1.3f),new(1.2f,3.6f,1),shade,-.42f,finish:FinishMap.Basalt);
-                    }
+                        parts.Part(new(l+6,-11,-8.5f),new(6,6,17),face,.785f,finish:FinishMap.Sandstone);
                 }
         }
         else if (style is Beam.Ledge or Beam.IceShelf)
@@ -491,11 +491,10 @@ public sealed partial class PlaceholderModels
                 }
                 else
                 {
-                    parts.Part(new(x,-21,-4),new(29,6,12),tint,.7f);
-                    parts.Part(new(x,-21,2),new(17,1.6f,1),face,.7f,finish:FinishMap.Alloy);
-                    parts.Part(new(x-8,-27,2),new(4,4,2),shade,.785f);
-                    parts.Part(new(x+9,-12,6),new(11,7,3),Ink);
-                    parts.Part(new(x+9,-12,8),new(5,2,1),Cyan);
+                    parts.Part(new(x,-21,-4),new(29,6,12),tint,.7f,finish:FinishMap.Alloy);
+                    parts.Part(new(x-8,-27,-4),new(4,4,14),shade,.785f);
+                    parts.Part(new(x+9,-12,-4),new(11,7,23),Ink);
+                    parts.Part(new(x+9,-12,-4),new(5,2,24),Cyan);
                 }
             }
         }
@@ -517,42 +516,30 @@ public sealed partial class PlaceholderModels
                 else
                 {
                     Hull(root,default,new(31,24,17),Ink,finish:FinishMap.Carbon);
-                    Hull(root,new(0,0,1),new(28,21,17),body,finish:FinishMap.Panel);
+                    Hull(root,default,new(28,21,19),body,finish:FinishMap.Panel);
                     for (int s=-1;s<=1;s+=2)
                     {
-                        Box(root,new(s*9,0,0),new(3,24.6f,20),Gold);
-                        details.Part(new(0,s*8,10),new(28,3,2),Steel);
-                        details.Part(new(s*13,0,10),new(3,10,4),Steel,finish:FinishMap.Armor);
-                        details.Part(new(s*5,0,11),new(2,6,1.5f),ArmorDetails.Iron);
+                        Cowl(root,new(s*9,0,0),new(3.2f,24.6f,21),Gold);
+                        details.Part(new(0,s*8,0),new(28,3,20),Steel);
+                        details.Part(new(s*13,0,0),new(3,12,20),Steel,finish:FinishMap.Grate);
                         for (int end=-1;end<=1;end+=2)
                         {
-                            var buckle = new Vector3(s*9,end*7,11.5f);
-                            details.Part(buckle,new(5,4,2),Ink);
-                            details.Part(buckle+Vector3.Back,new(3.6f,2.8f,1),ArmorDetails.Alloy);
-                            details.Part(buckle+Vector3.Back*1.6f,new(2,.8f,1),Ink);
-                            details.Part(new(s*13,end*7,11),new(1.5f,1.5f,2),ArmorDetails.Brass,.78f);
-                            details.Part(new(s*13,end*9,1),new(7,3,20),Steel,-s*end*.73f,finish:FinishMap.Armor);
+                            var buckle = new Vector3(s*9,end*7,0);
+                            details.Part(buckle,new(5,4,22),Ink);
+                            details.Part(buckle,new(3.6f,2.8f,23),ArmorDetails.Alloy);
+                            details.Part(new(s*13,end*9,0),new(7,3,21),Steel,-s*end*.73f,finish:FinishMap.Armor);
                         }
-                        for (int j=-1;j<=1;j++)
-                            details.Part(new(s*13,j*2,12),new(2,.8f,1),Ink,-.26f);
                     }
-                    for (int i=-1;i<=1;i++)
-                        details.Part(new(i*4,0,9.5f),new(1.5f,15,1),Ink,.28f);
-                    details.Part(new(0,8,11),new(10,1.5f,1),Ink);
-                    for (int j=-1;j<=1;j++)
-                        details.Part(new(j*2.5f,8,12),new(1.2f,1.3f,1),Gold,-.38f,finish:FinishMap.Copper);
-                    Hull(root,new(0,0,11),new(10,10,2),Ink);
-                    Box(root,new(0,0,13),new(5,5,2),Gold,Mathf.Pi/4);
-                    details.Part(new(0,0,14.2f),new(2,2,1),Ice,Mathf.Pi/4);
-                    for (int s=-1;s<=1;s+=2)
-                        details.Part(new(s*4.8f,1.5f,13.3f),new(3.6f,1.29f,1),Ice,s*.32f);
+                    Hull(root,default,new(11,11,22),Ink);
+                    Hull(root,default,new(6,6,24),Gold,Mathf.Pi/4);
+                    details.Part(default,new(2.6f,2.6f,25),Ice,Mathf.Pi/4);
                 }
                 break;
             case LootType.Scrap:
-                Box(root,new(0,-4,0),new(36,9,15),body,finish:FinishMap.Copper);
+                Cowl(root,new(0,-4,0),new(36,9,19),body,finish:FinishMap.Copper);
                 if (variant==0)
                     for (int i=-1; i<=1; i++)
-                        Box(root,new(i*11,3,0),new(8,14,13),i == 0 ? Gold : Steel,i*.54f);
+                        Hull(root,new(i*11,3,0),new(8,14,15),i == 0 ? ArmorDetails.Brass : Steel,i*.54f);
                 else if (variant==1)
                 {
                     // A cut motor with exposed copper windings.
@@ -564,23 +551,19 @@ public sealed partial class PlaceholderModels
                 else
                 {
                     Hull(root,new(-5,4,0),new(21,14,12),Ink,-.18f,FinishMap.Grate);
-                    for (int i=-3;i<=3;i++)
-                        details.Part(new(i*2.7f-5,5-i*.5f,6),new(1.6f,17,5),Steel,-.18f);
+                    for (int i=-2;i<=2;i++)
+                        details.Part(new(i*3.7f-5,5-i*.67f,0),new(2.1f,17,15),Steel,-.18f);
                     for (int j=0;j<2;j++)
                         details.Part(new(10+j*4,5-j*2,1),new(4,16,6),ArmorDetails.Brass,-.41f,finish:FinishMap.Copper);
                 }
-                Box(root,new(0,-3,8),new(34,3,2),Gold);
-                details.Part(new(0,-6,8),new(34,3,2),Ink);
-                for (int j=-2;j<=2;j++)
-                    details.Part(new(j*6,-6,9),new(3,1.5f,1),ArmorDetails.Alloy);
-                if (variant==0)
+                Cowl(root,new(0,-3,0),new(34,3,20),Gold);
+                details.Part(new(0,-6,0),new(34,3,21),Ink,finish:FinishMap.Grate);
+                for (int s=-1;s<=1;s+=2)
                 {
-                    for (int j=-1;j<=1;j++)
-                        details.Part(new(10+j*2,7-j,7),new(1,7,2),ArmorDetails.Brass,.54f);
-                    details.Part(new(0,8,7),new(6,3,2),Ink);
-                    details.Part(new(0,8,8),new(4,1,1),Ice);
+                    details.Part(new(14*s,-4,0),new(5,8,21.5f),ArmorDetails.Iron);
+                    details.Part(new(14*s,-4,0),new(3,3,22),ArmorDetails.Alloy,.785f);
                 }
-                else
+                if (variant!=0)
                 {
                     // The motor has a bent supply pipe; the radiator has a split feed.
                     var hose = variant==1 ? ArmorDetails.Brass : new Color("b04a31");
@@ -588,21 +571,15 @@ public sealed partial class PlaceholderModels
                     details.Part(new(-12,11,7),new(3,7,3),hose,-.63f);
                     details.Part(new(-6,13,7),new(10,2.4f,3),hose,-.1f);
                     details.Part(new(-2,10,7),new(3,7,3),Ink,.13f);
-                    for (int i=0;i<3;i++)
-                        details.Part(new(-6+i*1.55f,13-i*.15f,7),new(.84f,3,4),ArmorDetails.Alloy,-.1f);
                 }
                 int sideOfGear = variant==0 ? -1 : 1;
                 var cog = new Node3D { Position = new(sideOfGear*9,variant==1 ? 3 : 5,10),
                     Rotation = new(.18f,.3f,.36f+variant*.32f) };
                 root.AddChild(cog);
                 Fit(cog,ScrapGear());
-                for (int i=0;i<(variant==0 ? 3 : 2);i++)
-                {
-                    var end = new Vector3(-sideOfGear*i*6-(variant==0 ? 0 : 5),(i+variant)%3,12.5f);
-                    details.Part(end+Vector3.Forward*2.5f,new(6,6+i%3,4),i%2==0 ? Steel : body,.5f*i);
-                    details.Part(end,new(4.5f,4.5f,1.5f),ArmorDetails.Alloy,.45f*i);
-                    details.Part(end+Vector3.Back,new(3,3,1),Ink,.45f*i);
-                }
+                // The shaft runs into the pile and the hub on the opposite face.
+                details.Part(new(sideOfGear*9,variant==1 ? 3 : 5,0),new(5,5,21),Steel,.45f);
+                details.Part(new(sideOfGear*9,variant==1 ? 3 : 5,-8),new(8,8,3),ArmorDetails.Iron);
                 break;
             case LootType.MineralPatch:
                 Hull(root,new(0,-4,0),new(24,11,16),body,finish:FinishMap.Basalt).Mesh = Boulder;
@@ -615,18 +592,16 @@ public sealed partial class PlaceholderModels
                     h += (crystals.NextSingle()-.5f)*3;
                     angle += (crystals.NextSingle()-.5f)*.21f;
                     var axis = new Vector3(-Mathf.Sin(angle),Mathf.Cos(angle),0);
-                    var center = new Vector3(i*5,-5,0)+axis*(h*.5f);
+                    var center = new Vector3(i*5,-5,i==0 ? -3 : 0)+axis*(h*.5f);
                     Hull(root,center,new(variant==2 ? 6 : 8,h,8),ore,angle,FinishMap.Crystal).Mesh = Quartz;
-                    Strip(root,center+new Vector3(-1,1,3.5f).Rotated(Vector3.Back,angle),
-                        new(1,h*.43f,1),ore.Lightened(.28f),angle);
                     details.Part(new(i*6+2,2,5),new(4,8+i,4),ore.Lightened(.2f),.34f-i*.53f);
-                    details.Part(new(i*7,-3+i,12),new(2.5f,4+i,2),ore,-i*.6f+.21f);
+                    details.Part(new(i*7,-1+i,-6),new(3.5f,7+i,4),ore,-i*.6f+.21f);
                     if (variant==2)
                         details.Part(new(i*4-1,2,3),new(4,15-i*3,5),ore,-.18f-i*.34f);
                     for (int k=0;k<3;k++)
                     {
                         float size = 1.4f+crystals.NextSingle()*2.6f;
-                        var at = new Vector3(i*8+3*crystals.NextSingle()-1.5f,-2+k*.91f,10.6f);
+                        var at = new Vector3(i*8+3*crystals.NextSingle()-1.5f,-2+k*.91f,k==1 ? -7 : 9);
                         details.Part(at,new(size*.86f,size*1.54f,size),ore.Lightened(k*.12f),
                             crystals.NextSingle()*1.6f-.8f);
                     }
@@ -672,6 +647,11 @@ public sealed partial class PlaceholderModels
         }
         public void Lamp(Vector3 center, float width, float height, Color tint, float angle = 0)
             => Part(center,new(width+10,height+10,1),tint,angle);
+        public void SideLights(Vector3 center, float offset, float width, float height, Color tint, float angle = 0)
+        {
+            Lamp(center+Vector3.Back*offset,width,height,tint,angle);
+            Lamp(center+Vector3.Forward*offset,width,height,tint,angle);
+        }
         public void Branch(Vector3 a,Vector3 b,float width,Color wood,FinishMap finish=FinishMap.Bark)
         {
             var d = b-a;
@@ -683,13 +663,17 @@ public sealed partial class PlaceholderModels
         }
 
         public void Part(Vector3 center, Vector3 size, Color color, float angle = 0, Color bend = default,
-            FinishMap? finish = null, float yaw = 0)
+            FinishMap? finish = null, float yaw = 0, bool striped = false)
         {
             var basis = new Basis(Vector3.Back, angle);
             if (yaw!=0) basis *= new Basis(Vector3.Up,yaw);
             basis *= Basis.FromScale(size);
             _flexible |= bend.A != 0;
-            _pieces.Add((new Transform3D(basis, center), SurfaceMaps.WithFinish(color,finish ?? _finish), bend));
+            var paint = SurfaceMaps.WithFinish(color,finish ?? _finish);
+            // Enamel reads the high bit as a painted stripe mask. Keep the
+            // material index and plant motion data available to the same batch.
+            if (striped) paint.A += 128/255f;
+            _pieces.Add((new Transform3D(basis, center), paint, bend));
         }
 
         // Only fixed world geometry can cast onto the ride. Parallax, traffic
@@ -814,61 +798,58 @@ public sealed partial class PlaceholderModels
                     B(0,44,7,88,body); B(19,84,104,5,body); B(-19,76,24,11,shade);
                     B(17,93,44,2,body,-.42f); B(0,93,4,22,body);
                     B(56,81,12,8,shade,0,0,12);
-                    B(56,81,6,5,accent,0,7,2);
-                    B(-13,83,13,9,accent,0,12,4);
+                    B(56,81,6,5,accent,0,0,14);
+                    B(-13,83,13,9,accent,0,0,23);
                     for (int i=0;i<5;i++) B(0,10+i*15,18,3,shade,i%2==0 ? .74f : -.74f);
                     for (int i=0;i<8;i++) B(-26+i*12,90,2,13,body,i%2==0 ? .85f : -.85f,2,4);
                     B(16,95,97,2,body,0,2,4);
                     for (int i=0;i<5;i++)
                         B(-15+i*17,90,2,19,shade,i%2==0 ? 1.05f : -1.05f,4,3);
-                    B(-20,85,19,6,accent,0,11,3);
-                    B(-20,85,2,7,body,0,13,2);
+                    B(-20,85,19,6,accent,0,0,24);
                     for (int s=-1;s<=1;s+=2)
                     {
                         B(s*7,38,3,79,body,0,5,6);
                         B(s*7,15,6,29,shade,s*.33f,4,9);
                         B(s*5,69,4,6,accent,0,11,3);
                     }
-                    B(-21,76,18,2,body,0,10,2);
-                    B(0,48,19,6,body,0,10,3);
-                    B(0,48,12,2,accent,0,12,1);
+                    B(-20,76,18,7,paint,0,0,23,finish:FinishMap.Grate);
+                    B(0,48,19,6,body,0,0,22);
+                    B(0,48,12,2,accent,0,0,24);
                     // Operator cab, glazing and sun visor sit just below the
                     // truss, opposite the moving load.
                     B(17,74,21,16,alloy,0,7,15,finish:FinishMap.Panel);
-                    B(17,76,17,8,shade,0,15,2,finish:FinishMap.Carbon);
+                    B(17,76,17,8,shade,0,7,18,finish:FinishMap.Carbon);
                     for (int j=-1;j<=1;j++)
-                        B(17+j*5.5f,76,4.4f,6,j==1 ? highlight : alloy.Lightened(.16f),0,16.4f,1);
+                        B(17+j*5.5f,76,4.4f,6,j==1 ? highlight : alloy.Lightened(.16f),0,7,20);
                     B(18,81,24,2,paint,0,12,13,finish:FinishMap.Copper);
                     B(16,67,28,3,shade,0,9,19);
                     B(16,71,28,1,alloy,0,19,1);
                     for (int j=-2;j<=2;j++) B(16+j*6.5f,69,1,5,alloy,0,19,1);
-                    for (int k=0;k<3;k++)
-                        B(-26+k*6,76,3,7,paint,-.36f,11,2);
-                    B(0,72,12,12,shade,.785f,12,4);
-                    B(0,72,8,8,alloy,.785f,15,2);
-                    B(0,72,4,4,paint,.785f,17,2);
-                    for (int k=0;k<4;k++) B(33+k*10,85,4,2,paint,0,11,2);
+                    B(0,72,12,12,shade,.785f,0,24);
+                    B(0,72,7,7,alloy,.785f,0,26);
+                    for (int k=0;k<4;k++) B(33+k*10,85,4,2,paint,0,0,23);
                     break;
                 }
                 case Form.Dock:
                     B(0,26,15,52,shade);
                     B(0,57,10,25,body);
                     B(0,65,16,16,shade,.785f,0,14);
-                    B(0,65,10,10,accent,.785f,17,4);
-                    B(0,65,5,5,shade,.785f,20,3);
+                    // The axle joins the fixed bearing to the ring at Z = 11.
+                    B(0,65,8,8,shade,.785f,8,16);
+                    B(0,65,10,10,accent,.785f,17,5);
+                    B(0,65,5,5,shade,.785f,19.5f,3);
                     B(0,12,28,22,shade);
                     for (int s=-1;s<=1;s+=2)
                     {
                         B(s*8,24,4,44,body,s*.13f,4,8);
                         B(s*12,17,3,25,shade,s*.41f,4,7);
                     }
-                    for (int j=0;j<4;j++) B(0,10+j*6,10,2,j==2 ? accent : body,0,11,3);
+                    B(0,18,11,19,body,0,0,23,finish:FinishMap.Grate);
                     for (int s=-1;s<=1;s+=2)
                     {
                         B(9*s,41,5,28,shade,-s*.19f,-4,6);
-                        B(9*s,41,1.6f,24,accent,-s*.19f,0,2,finish:FinishMap.Copper);
                         B(11*s,52,7,9,body,0,-3,7,finish:FinishMap.Panel);
-                        B(11*s,52,4,3,highlight,0,1,2);
+                        B(11*s,52,4,3,highlight,0,-3,9);
                         B(s*14,9,7,14,body,0,2,14);
                     }
                     break;
@@ -920,22 +901,20 @@ public sealed partial class PlaceholderModels
                 case Form.Windmill:
                     B(0,33,8,66,body);
                     B(0,66,16,11,shade,0,0,20);
+                    B(0,66,6,6,body,.4f,12,10);
                     B(0,66,10,10,shade,.4f,17,6);
                     B(0,66,5,5,accent,.4f,21,3);
                     B(0,12,16,24,shade); B(0,22,19,3,accent,0,0,23);
-                    B(-3,42,2,39,accent,0,10,2);
-                    for (int j=0;j<3;j++) B(0,31+j*10,10,2,shade,0,0,22);
-                    for (int j=-1;j<=1;j++) B(j*4,12,2,7,body,-.21f,11,3);
+                    B(0,12,12,10,body,0,0,22,finish:FinishMap.Grate);
                     B(0,55,16,2,shade,0,0,17);
                     for (int s=-1;s<=1;s+=2)
                     {
                         B(s*7,58,1,8,body,0,6,1);
                         B(s*6,48,2,14,body,-s*.27f,1,5);
-                        B(s*5,64,2,3,highlight,.42f,20,2);
+                        B(s*3,39,1.4f,34,shade,0,9.5f,3,finish:FinishMap.Copper);
                     }
                     B(0,61,15,1,body,0,7,1);
-                    B(2,39,1,32,shade,0,10,2,finish:FinishMap.Copper);
-                    for (int j=0;j<7;j++) B(0,26+4*j,5,1,body,0,11,2);
+                    for (int j=0;j<7;j++) B(0,26+4*j,7,1,body,0,10.5f,2);
                     B(0,3,21,6,shade,0,0,22);
                     break;
                 case Form.Hoodoo:
@@ -1076,8 +1055,6 @@ public sealed partial class PlaceholderModels
                         var center = foot+axis*h*.5f;
                         var color = body.Lerp(accent,Range(.04f,.83f));
                         B(center.X,center.Y,w,h,color,-a,z,w,Shards,yaw:Range(-1,1));
-                        if (h>51)
-                            B(center.X-2,center.Y,w*.073f,h*.38f,highlight,-a,z+w*.39f,2);
                         float tilt = a+Range(-.34f,.34f);
                         float len = Range(17,42);
                         var twin = foot+new Vector2(Mathf.Sin(tilt),Mathf.Cos(tilt))*len*.5f;
@@ -1089,17 +1066,15 @@ public sealed partial class PlaceholderModels
                 }
                 case Form.Obelisk:
                     B(0,8,45,16,shade); B(0,49,24,70,body);
-                    B(0,84,17,17,body,.785f); B(0,48,3,49,accent,0,11,3);
-                    B(0,65,11,11,shade,.785f,14,4); B(0,65,6,6,accent,.785f,17,3);
-                    for (int j=0;j<3;j++) B(0,21+j*6,18-4*j,2,accent,0,12,3);
+                    B(0,84,17,17,body,.785f);
+                    B(0,43,12,46,body,0,0,22,finish:FinishMap.Inlay);
+                    B(0,65,11,11,shade,.785f,0,25); B(0,65,6,6,accent,.785f,0,27);
                     for (int s=-1;s<=1;s+=2)
                     {
-                        B(s*9,46,2,49,shade,0,11,2);
-                        B(s*6,79,3,15,accent,s*.55f,10,3);
-                        B(s*14,18,7,21,body,s*.26f,3,14);
-                        for (int j=0;j<3;j++) B(s*6,44+j*6,3,3,accent,.785f,11,3);
+                        B(s*6,79,3,15,accent,s*.55f,0,22);
+                        B(s*14,18,7,21,body,s*.26f,0,18);
                     }
-                    B(0,7,28,3,accent,0,11,3);
+                    B(0,7,28,3,accent,0,0,23);
                     break;
                 case Form.Hotel:
                 {
@@ -1109,24 +1084,24 @@ public sealed partial class PlaceholderModels
                     B(17,66,29,4,accent); B(-24,105,2,18,shade); B(-24,115,4,4,accent);
                     for (int i=0;i<6;i++)
                     {
-                        B(-10,84-i*12,22,3,random.Next(3)==0 ? accent : glass,0,11,3);
-                        B(-10,81-i*12,26,2,shade,0,12,4);
-                        B(-15+(i%3)*6,84-i*12,2,4,body,0,13,2);
-                        if (i>2) B(18,84-i*12,12,3,body,0,11,3);
+                        B(-10,84-i*12,22,3,random.Next(3)==0 ? accent : glass,0,0,23);
+                        B(-10,81-i*12,26,2,shade,0,0,25);
+                        B(-15+(i%3)*6,84-i*12,2,4,body,0,0,24);
+                        if (i>2) B(18,84-i*12,12,3,body,0,0,23);
                     }
-                    B(2,68,7,39,shade,0,14,4);
-                    for (int i=0;i<4;i++) B(2,55+i*8,4,4,i==1 ? highlight : glass,.785f,17,2);
+                    B(2,68,7,39,shade,0,0,28);
+                    for (int i=0;i<4;i++) B(2,55+i*8,4,4,i==1 ? highlight : glass,.785f,0,30);
                     if (habit<-.26f)
                     {
                         B(-7,107,26,11,shade);
-                        B(-7,110,22,4,body,0,11,3);
+                        B(-7,110,22,4,body,0,0,23);
                         B(-7,115,18,6,body);
                         B(-7,119,10,2,accent);
                     }
                     else
                     {
                         B(-6,105,20,9,shade);
-                        B(-6,106,14,2,body,0,11,3);
+                        B(-6,106,14,2,body,0,0,23);
                         B(13,76,3,17,body);
                         B(13,82,12,2,accent);
                     }
@@ -1136,27 +1111,25 @@ public sealed partial class PlaceholderModels
                     {
                         float y = 14+j*12;
                         float x = 18+(j%2==0 ? 2 : -2)*Mathf.Sign(variant);
-                        if (random.Next(3)!=0) B(x,y+4,7,8,glass,0,11,2);
+                        if (random.Next(3)!=0) B(x,y+4,7,8,glass,0,0,23);
                         B(x,y,17,2,body,0,13,8);
                         B(x,y+4,17,1,accent,0,17,1);
                         for (int k=-1;k<=1;k++) B(x+k*7,y+2,1,4,shade,0,17,2);
                     }
                     B(-8,14,36,3,accent,0,13,10);
-                    B(-8,6,26,12,shade,0,11,3);
-                    for (int k=-1;k<=1;k++) B(-8+k*7,6,5,10,body,0,13,2);
+                    B(-8,6,26,12,shade,0,0,23);
+                    for (int k=-1;k<=1;k++) B(-8+k*7,6,5,10,body,0,0,25);
                     break;
                 }
                 case Form.Drum:
                     B(0,45,61,90,body,0,0,45,Vessels,FinishMap.Copper);
                     for (int j=0;j<4;j++)
                         B(0,4+j*28,66,7,shade,0,0,49,Vessels,FinishMap.Alloy);
-                    B(-14,46,15,17,accent,0,23,3);
-                    B(-14,48,11,3,shade,0,25,2);
+                    B(-14,46,15,17,accent,0,0,46,finish:FinishMap.Panel);
                     B(17,92,13,5,shade);
-                    B(14,46,13,40,shade,0,23,3);
-                    B(14,46,6,34,body,0,25,2);
-                    B(14,39+variant*8,6,12,accent,0,26,2);
-                    for (int j=0;j<3;j++) B(-13+j*7,77,4,8,accent,-.4f,24,3);
+                    B(14,46,13,40,shade,0,0,47);
+                    B(14,46,6,34,body,0,0,49);
+                    B(14,39+variant*8,6,12,accent,0,0,51);
                     break;
                 case Form.Snowbank:
                 {
@@ -1181,12 +1154,12 @@ public sealed partial class PlaceholderModels
                     B(0,12,32,24,shade,0,0,28);
                     B(0,93,26,12,shade,0,0,24);
                     B(0,82,21,7,accent,0,0,22);
-                    B(0,51,5,42,shade,0,10,3);
-                    for (int j=0;j<4;j++) B(0,36+j*9,7,3,j<2+variant ? accent : body,0,12,2);
+                    B(0,51,9,42,shade,0,0,22);
+                    for (int j=0;j<4;j++) B(0,36+j*9,7,4,j<2+variant ? accent : body,0,0,23);
                     for (int s=-1;s<=1;s+=2)
                     {
                         B(s*12,19,5,31,shade,-s*.33f,4,10);
-                        B(s*10,94,4,6,highlight,0,13,2);
+                        B(s*10,94,4,6,highlight,0,0,25);
                     }
                     break;
                 case Form.Rubble:
@@ -1291,18 +1264,14 @@ public sealed partial class PlaceholderModels
                         var pipe = form==Form.Pipes ? Vessels : null;
                         B(i*34,h*.5f,26,h,body,tilt,i*3,20,pipe,FinishMap.Copper);
                         B(i*34-Mathf.Sin(tilt)*h*.35f,h*.5f+Mathf.Cos(tilt)*h*.35f,32,9,accent,tilt,i*3,23,pipe);
-                        B(i*34,h/2,4,h*.48f,shade,tilt,i*3+11,3);
-                        B(i*34+Mathf.Sin(tilt)*h*.23f,h/2-Mathf.Cos(tilt)*h*.23f,30,6,shade,tilt,i*3,25);
+                        B(i*34+Mathf.Sin(tilt)*h*.23f,h/2-Mathf.Cos(tilt)*h*.23f,30,6,shade,tilt,i*3,25,pipe);
                         if (form==Form.Pipes)
                         {
                             B(i*34,h,29,6,body,0,i*3,24,Vessels);
                             B(i*34,h+3,19,2,shade,0,i*3,17,Vessels,FinishMap.Grate);
-                            if (scale>.35f)
-                                for (int j=-1;j<=1;j++) B(i*34+j*9,h*.85f,4,4,shade,.785f,i*3+13,3);
                         }
                         else if (scale>.35f)
-                            for (int j=-1;j<=1;j++)
-                                B(i*34+j*6*Mathf.Sin(tilt),h*.5f-j*6*Mathf.Cos(tilt),15,2,accent,tilt+.15f,i*3+13,3);
+                            B(i*34,h*.5f,15,17,accent,tilt,i*3,22,finish:FinishMap.Grate);
                     }
                     break;
                 case Form.Vent:
@@ -1315,20 +1284,20 @@ public sealed partial class PlaceholderModels
                             for (int j=0;j<8;j++)
                             {
                                 float a = j*Mathf.Pi/4;
-                                B(x+24*Mathf.Cos(a),34+24*Mathf.Sin(a),4,22,body,a,13,7);
-                                B(x+12*Mathf.Cos(a),34+12*Mathf.Sin(a),22,8,body,a+.35f,11,4,finish:FinishMap.Grate);
+                                B(x+24*Mathf.Cos(a),34+24*Mathf.Sin(a),4,22,body,a,0,32);
+                                B(x+12*Mathf.Cos(a),34+12*Mathf.Sin(a),22,8,body,a+.35f,0,26,finish:FinishMap.Grate);
                             }
-                            B(x,34,13,13,shade,.785f,16,6);
-                            B(x,34,7,7,accent,.785f,20,3);
+                            B(x,34,13,13,shade,.785f,0,33);
+                            B(x,34,7,7,accent,.785f,0,36);
                         }
                     }
-                    else for (int i=0;i<4;i++) B(0,12+i*18,124,9,body,0,12,17,finish:FinishMap.Grate);
-                    B(0,74,150,10,accent);
+                    else B(0,34,115,54,body,0,0,24,finish:FinishMap.Grate);
+                    B(0,72,150,12,accent,0,0,27);
                     for (int s=-1;s<=1;s+=2)
                     {
-                        B(58*s,33,6,66,shade,0,22,3);
-                        B(58*s,61,5,5,highlight,.785f,25,3);
-                        B(58*s,8,5,5,body,.785f,25,3);
+                        B(58*s,33,6,68,shade,0,0,30);
+                        B(58*s,61,5,5,highlight,.785f,0,32);
+                        B(58*s,8,5,5,body,.785f,0,32);
                     }
                     break;
                 case Form.Spire:
@@ -1626,8 +1595,6 @@ public sealed partial class PlaceholderModels
                         {
                             float twist = Mathf.Sin(j*5+variant*3+column);
                             B(x+twist,26+j*16,24,16,j%2==0 ? body : body.Darkened(.12f),twist*.05f,0,23,yaw:.12f*twist);
-                            for (int k=-1;k<=1;k++)
-                                B(x+twist+k*6,26+j*16,2,13,shade,0,11,3);
                         }
                         float capY = 18+16*drums;
                         if (broken)
@@ -1639,10 +1606,8 @@ public sealed partial class PlaceholderModels
                         {
                             B(x,81,33,6,accent,0,0,26);
                             B(x,86,39,7,shade,0,0,29);
-                            B(x,71,11,11,shade,.78f,13,4);
-                            B(x,71,7,7,accent,.78f,16,3,finish:FinishMap.Copper);
-                            B(x,71,3,3,shade,.78f,18,2);
-                            for (int j=-2;j<=2;j++) B(x+j*7,94,4,4,accent,.785f,11,3);
+                            B(x,71,11,11,shade,.78f,0,26);
+                            B(x,71,7,7,accent,.78f,0,28,finish:FinishMap.Copper);
                         }
                         if (spread<.21f && scale>.45f)
                         {
@@ -1657,22 +1622,21 @@ public sealed partial class PlaceholderModels
                             }
                         }
                     }
-                    if (!broken) B(form == Form.Arch ? 40 : 0,94,form == Form.Arch ? 124 : 46,14,body);
+                    if (!broken) B(form == Form.Arch ? 40 : 0,94,form == Form.Arch ? 124 : 46,14,body,finish:FinishMap.Inlay);
                     if (form == Form.Arch)
                     {
                         B(17,75,6,40,shade,-.78f); B(63,75,6,40,shade,.78f);
-                        B(40,89,14,17,accent,0,10,6);
-                        B(40,90,7,7,shade,.785f,15,3);
+                        B(40,89,14,17,accent,0,0,25);
+                        B(40,90,7,7,shade,.785f,0,28);
                         for (int s=-1;s<=1;s+=2)
                         {
                             B(40+s*35,104,25,6,shade,0,0,24);
-                            B(40+s*39,104,6,5,accent,0,13,2);
-                            for (int j=0;j<3;j++) B(40+s*(13+j*7),94,4,4,accent,.785f,11,3);
+                            B(40+s*39,104,6,5,accent,0,0,26);
                             B(40+s*18,80,3,16,shade,0,8,4);
                             B(40+s*18,71,6,6,accent,.785f,8,5);
                         }
                         B(40,104,15,15,shade,.785f);
-                        B(40,104,8,8,accent,.785f,11,3);
+                        B(40,104,8,8,accent,.785f,0,24);
                     }
                     break;
                 case Form.Stack: case Form.Tank:
@@ -1705,11 +1669,10 @@ public sealed partial class PlaceholderModels
                         B(-18,47,6,47,shade,0,12,6);
                         B(-18,47,3,41,steel,0,15,2);
                         B(-18,36+6*variant,2,18+12*variant,highlight,0,16,2);
-                        for (int j=0;j<5;j++) B(-21,31+j*8,4,1,paint,0,15,2);
-                        B(-2,48,14,14,shade,.785f,15,4);
-                        B(-2,48,11,11,paint,.785f,18,3,finish:FinishMap.Enamel);
-                        B(-2,48,6,6,shade,.785f,20,2);
-                        for (int k=0;k<3;k++) B(-2,25+k*4,15-k*3,1.6f,k==1 ? paint : shade,0,16,3);
+                        B(-2,48,14,14,shade,.785f,0,34);
+                        B(-2,48,11,11,paint,.785f,0,36,finish:FinishMap.Enamel);
+                        B(-2,48,6,6,shade,.785f,0,38);
+                        B(-2,28,14,10,shade,0,0,32,finish:FinishMap.Grate);
                         B(0,height,82,5,shade,0,1,34,finish:FinishMap.Grate);
                         B(0,height+14,80,2,steel,0,17,2);
                         for (int j=-3;j<=3;j++) B(j*13,height+7,2,15,steel,0,17,2);
@@ -1734,7 +1697,6 @@ public sealed partial class PlaceholderModels
                     {
                         B(0,height+1,18,3,shade,0,0,16,Vessels,FinishMap.Carbon);
                         B(-6,height*.49f,3,height-28,steel,0,10,3,finish:FinishMap.Copper);
-                        for (int j=-1;j<=1;j++) B(j*6,height-12,3,6,paint,-.37f,11,2);
                         if (variant<0) B(0,height+4,31,4,steel,0,0,26,Vessels);
                     }
                     break;
@@ -1744,10 +1706,10 @@ public sealed partial class PlaceholderModels
                     for (int s=-1;s<=1;s+=2)
                     {
                         B(s*9,29,4,36,shade,s*.4f,1,8);
-                        B(s*9,11,6,6,accent,.785f,11,2);
+                        B(s*9,11,6,6,accent,.785f,0,23);
                     }
                     B(0,45,12,6,shade);
-                    B(0,45,6,3,accent,0,11,3);
+                    B(0,45,6,3,accent,0,0,23);
                     if (form == Form.Dish)
                     {
                         // Receiver arms run from the two outer panels to the feed.
@@ -1758,13 +1720,13 @@ public sealed partial class PlaceholderModels
                             float a = angle-j*.22f;
                             float x = fx-38*Mathf.Sin(a), y = fy-38*Mathf.Cos(a);
                             B(x,y,10,6,j%2==0 ? body : shade,-a,0,22);
-                            B(x,y+2,10,2,accent,-a,10,4);
+                            B(x,y+2,10,2,accent,-a,0,24);
                             if (j%4==0) B((x+fx)/2,(y+fy)/2,2,38,body,-a,2,4);
                         }
                         B(fx,fy,9,8,shade,-angle);
-                        B(fx,fy,6,4,accent,-angle,11,3);
-                        B(0,55,12,12,shade,.785f,10,5);
-                        B(0,55,6,6,accent,.785f,13,3);
+                        B(fx,fy,6,4,accent,-angle,0,23);
+                        B(0,55,12,12,shade,.785f,0,24);
+                        B(0,55,6,6,accent,.785f,0,26);
                     }
                     else
                     {
@@ -1787,8 +1749,8 @@ public sealed partial class PlaceholderModels
                             for (int s=-1;s<=1;s+=2)
                             {
                                 B(s*11,77,13,23,body,s*.14f,0,9,finish:FinishMap.Grate);
-                                B(s*11,77,8,19,shade,s*.14f,6,4,finish:FinishMap.Panel);
-                                B(s*11,77,2,16,accent,s*.14f,9,2);
+                                B(s*11,77,8,19,shade,s*.14f,0,12,finish:FinishMap.Panel);
+                                B(s*11,77,2,16,accent,s*.14f,0,14);
                                 B(s*5,81,12,3,body);
                             }
                         }
@@ -1798,58 +1760,58 @@ public sealed partial class PlaceholderModels
                     bool sign = form == Form.Billboard;
                     B(0,44,sign ? 9 : 48,88,shade);
                     B(0,76,sign ? 80 : 54,42,body);
-                    B(0,76,sign ? 73 : 48,34,shade,0,11,3);
+                    B(0,76,sign ? 73 : 48,34,shade,0,0,23);
                     if (sign)
                     {
                         for (int s=-1;s<=1;s+=2)
                         {
                             B(s*15,43,4,44,shade,-s*.89f);
                             B(s*28,51,17,3,accent);
-                            B(s*29,76,3,19,body,0,13,3);
-                            for (int j=0;j<2;j++) B(s*29,70+j*9,3,3,accent,0,15,2);
+                            B(s*29,76,3,19,body,0,0,25);
+                            for (int j=0;j<2;j++) B(s*29,70+j*9,3,3,accent,0,0,27);
                         }
                         B(0,24,16,6,body);
                         if (variant>.32f)
                         {
-                            B(0,76,21,21,accent,0,14,3);
-                            B(0,76,47,6,shade,.32f,16,3);
-                            B(0,76,44,2,highlight,.32f,18,2);
-                            B(-17,85,4,4,accent,.785f,14,3);
+                            B(0,76,21,21,accent,0,0,25);
+                            B(0,76,47,6,shade,.32f,0,27);
+                            B(0,76,44,2,highlight,.32f,0,29);
+                            B(-17,85,4,4,accent,.785f,0,25);
                         }
                         else if (variant<-.33f)
                         {
                             // A local line map with two changes of direction.
-                            B(-15,72,18,2,accent,0,14,3);
-                            B(0,76,16,2,accent,.61f,14,3);
-                            B(15,80,18,2,accent,0,14,3);
+                            B(-15,72,18,2,accent,0,0,25);
+                            B(0,76,16,2,accent,.61f,0,25);
+                            B(15,80,18,2,accent,0,0,25);
                             for (int s=-1;s<=1;s+=2)
                             for (int j=0;j<2;j++)
                             {
                                 float x = s*(7+15*j), y = 76+s*4;
-                                B(x,y,6,6,highlight,.785f,16,2);
-                                B(x,y,3,3,shade,.785f,18,2);
+                                B(x,y,6,6,highlight,.785f,0,27);
+                                B(x,y,3,3,shade,.785f,0,29);
                             }
                         }
-                        else for (int i=-1;i<=1;i++) B(i*13,76,7,24,accent,-.35f,14,3);
+                        else for (int i=-1;i<=1;i++) B(i*13,76,7,24,accent,-.35f,0,25);
                     }
                     else
                     {
                         for (int i=0;i<5;i++)
                         {
-                            B(0,8+i*10,41,4,body,0,11,3);
-                            B(i%2==0 ? 13 : -13,8+i*10,9,2,accent,0,13,2);
+                            B(0,8+i*10,41,4,body,0,0,23);
+                            B(i%2==0 ? 13 : -13,8+i*10,9,2,accent,0,0,25);
                         }
                         for (int j=-1;j<=1;j++)
                         {
-                            B(j*13,76,9,26,body,0,14,3);
+                            B(j*13,76,9,26,body,0,0,25);
                             for (int k=0;k<4;k++)
-                                if (random.Next(4)!=0) B(j*13,67+k*6,6,3,accent,0,16,2);
+                                if (random.Next(4)!=0) B(j*13,67+k*6,6,3,accent,0,0,27);
                         }
                         if (habit<-.21f)
                         {
                             B(6,102,31,11,shade,0,0,18,finish:FinishMap.Grate);
                             B(6,109,34,4,body);
-                            for (int i=-1;i<=1;i++) B(6+i*8,102,5,5,accent,0,10,2);
+                            for (int i=-1;i<=1;i++) B(6+i*8,102,5,5,accent,0,0,21);
                         }
                         else
                         {

@@ -46,15 +46,17 @@ internal struct GroundStride
 internal partial class PatrolRig : Node3D
 {
     internal readonly Node3D Left = new(), Right = new();
-    internal Node3D Arm, Head, Fist;
+    internal Node3D Head;
     internal readonly Node3D[] Boots = new Node3D[2];
+    internal readonly (Node3D Shoulder, Node3D Fist, MeshInstance3D Light)[] Arms = new (Node3D,Node3D,MeshInstance3D)[2];
+    internal Vector3 Knuckles(float side) => Arms[side<0 ? 0 : 1].Light.GlobalPosition;
     internal float Kick;
     internal float Windup { get; private set; }
     private float _phase, _follow, _look, _lift, _bank;
     private GroundStride _stride;
     internal bool Footfall => _stride.Footfall;
 
-    internal void Pose(EnemyBase enemy, Vector2 target, float time, float delta, bool reduced, Vector2 push, float fall)
+    internal void Pose(EnemyBase enemy, Vector2 target, float time, float delta, bool reduced, Vector2 push, float fall, FacingTurn turn)
     {
         float clock = enemy.MotionPhase+time;
         if (enemy is RaiderEnemy raider)
@@ -76,11 +78,12 @@ internal partial class PatrolRig : Node3D
                 float angle = -side*(.19f+.49f*step+.23f*wind+.32f*land+.36f*push.Length())
                     -.32f*hit+air*(.48f*side-.54f*_stride.Rise)+down*(.53f*side-.21f);
                 float swing = Mathf.Max(0,-side*Mathf.Cos(_phase));
-                float lift = swing*swing*walk;
+                float pivot = Mathf.Max(0,side*turn.Lead)*(1-down)*(1-air);
+                float lift = Mathf.Max(swing*swing*walk,.85f*pivot);
                 float toe = .52f*lift*step*side+air*(.27f*side-.36f*_stride.Rise)+down*angle;
                 float ankle = 3*Mathf.Cos(toe)-Mathf.Sin(toe)+4.5f*Mathf.Abs(Mathf.Sin(toe));
                 float y = 9*Mathf.Cos(angle)+ankle+2.65f*lift+air*(2+side*_stride.Rise);
-                leg.Position = new(-side*3,y,side*3);
+                leg.Position = new(-side*3,y,side*4.3f);
                 leg.Rotation = Vector3.Back*angle;
                 boot.Rotation = Vector3.Back*(toe-angle);
             }
@@ -91,14 +94,26 @@ internal partial class PatrolRig : Node3D
             float swingArc = raider.Uppercut ? 1.64f : 1.22f;
             float aim = Mathf.Atan2(-target.Y+enemy.GlobalPosition.Y-23,Mathf.Max(30,Mathf.Abs(target.X-enemy.GlobalPosition.X)));
             _look = Mathf.Lerp(_look,Mathf.Clamp(aim,-.52f,.61f),1-Mathf.Exp(-9*delta));
-            Head.Rotation = new(0,.11f*idle,.55f*_look+.057f*idle-.24f*hit+.13f*wind+.18f*land-.25f*down);
+            Head.Rotation = new(0,.11f*idle+.32f*turn.Lead,.55f*_look+.057f*idle-.24f*hit+.13f*wind+.18f*land-.25f*down);
             Head.Position = new(0,23+.36f*idle-.9f*land-.6f*wind,0);
-            Arm.Position = new(-6+10*raider.Strike+lag*3-1.9f*wind,
-                19-2*raider.Strike+.62f*walk*Mathf.Cos(_phase*2)+.58f*idle-land,10);
-            Arm.Rotation = Vector3.Back*(.24f-.34f*step+swingArc*raider.Strike+.51f*lag-.5f*wind
-                +.12f*idle+.68f*air-.59f*hit+.49f*land+down*(1.14f-.52f*fall*raider.LookDirection));
-            Fist.Rotation = Vector3.Back*(.35f*wind+.28f*lag+.15f*step-.18f*land-.32f*hit
-                +raider.Strike*(raider.Uppercut ? -.65f : -.83f));
+            // Transfer the guard between the two shoulders as the raider pivots.
+            // Swing the near fist so the torso cannot hide a leftward punch.
+            float shoulder = 19+.62f*walk*Mathf.Cos(_phase*2)+.58f*idle-land;
+            float strike = raider.Strike;
+            float punch = -.22f+(swingArc+.46f)*strike+.51f*lag-.5f*wind
+                +.12f*idle+.68f*air-.59f*hit+.49f*land+down*(1.14f-.52f*fall*raider.LookDirection);
+            float guard = .48f+.42f*wind-1.12f*strike+.42f*air;
+            float wrist = .35f*wind+.28f*lag-.18f*land-.32f*hit+strike*(raider.Uppercut ? -.65f : -.83f);
+            for (int i=0;i<2;i++)
+            {
+                float side = i*2-1;
+                float near = .5f+.5f*side*turn.Side;
+                float reach = Mathf.Lerp(-2*strike,5*strike+lag*3-1.9f*wind,near);
+                var (arm,fist,_) = Arms[i];
+                arm.Position = new(-1+reach,shoulder-2*strike*near,side*10);
+                arm.Rotation = Vector3.Back*(Mathf.Lerp(guard,punch,near)+side*.34f*step);
+                fist.Rotation = Vector3.Back*(Mathf.Lerp(.21f,wrist,near)-side*.15f*step);
+            }
         }
         else
         {
@@ -126,7 +141,7 @@ public sealed partial class PlaceholderModels
     {
         if (_scrap == null)
         {
-            using var gear = new ArmorDetails();
+            using var gear = new ArmorDetails(paired:true);
             for (int i=0;i<8;i++)
             {
                 var axis = Vector2.FromAngle(i*Mathf.Pi/4);
@@ -144,70 +159,64 @@ public sealed partial class PlaceholderModels
     {
         root.Name = "ScrapGear";
         Fit(root,ScrapGear());
-        Strip(root,new(0,0,3.6f),new(3,3,1),Gold,.78f);
-        Halo(root,Gold,27,27);
+        PairAcrossHull(Strip(root,new(0,0,3.5f),new(3.8f,3.8f,1),Gold,.78f));
     }
 
     // Batch plates by joint. Only the chest and shin fittings need a paint variant.
     private static (ArrayMesh Chest,ArrayMesh Shin) RaiderArmor(Color rust)
     {
-        using var armor = new ArmorDetails();
-        armor.Plate(rust,7,3,new(-8,20),new(8,20),new(6,14),new(-4,12));
-        armor.Bar(ArmorDetails.Brass,8,new(2,18),new(6,18),2);
-        armor.Hinge(new(-6,19),9,4);
-        armor.Bar(Ink,8,new(-3,15),new(5,14),1);
-        armor.Bar(ArmorDetails.Iron,8,new(-1,11),new(4,11),2);
-        armor.Disc(ArmorDetails.Alloy,8,new(5,16),.7f);
-        using var shin = new ArmorDetails();
+        using var armor = new ArmorDetails(paired:true);
+        armor.Panel(rust,7,4,ArmorDetails.Mark.Runner,new(.6f,16.7f),new(3.4f,2.8f),
+            new(-7.6f,18.5f),new(-6,20),new(6.4f,20),new(7.5f,18.4f),new(6,15),
+            new(4.5f,13.7f),new(-3,12.3f),new(-5,13.3f));
+        armor.Bar(ArmorDetails.Iron,7,new(-4,11),new(4,11),2,7);
+        using var shin = new ArmorDetails(paired:true);
         shin.Plate(Steel,3,6,new(-3,0),new(3,0),new(3,-7),new(2,-9),new(-2,-9),new(-3,-7));
-        shin.Plate(rust,4,2,new(-2,-2.5f),new(3,-2.5f),new(4,-4),new(3,-7.5f),new(-2,-6.5f));
-        shin.Bar(ArmorDetails.Iron,4.25f,new(-1,-5),new(2,-5.6f),.77f);
+        shin.Plate(rust,4,2,new(-2.4f,-3.4f),new(-1.3f,-2.2f),new(2.6f,-2.2f),new(4,-3.8f),
+            new(3.6f,-6.3f),new(2.6f,-7.3f),new(-1.4f,-6.6f),new(-2.4f,-5.5f));
+        shin.Bar(Ink,4.1f,new(-.8f,-5.2f),new(2,-5.6f),.85f,.52f);
         return (armor.Bake(),shin.Bake());
     }
 
     private static ArrayMesh RaiderHead()
     {
-        using var head = new ArmorDetails();
+        using var head = new ArmorDetails(paired:true);
         head.Hinge(new(-5,3),8,2.7f);
-        head.Bar(Ink,9,new(1,-1),new(8,-1),2.5f);
-        for (int i=0;i<3;i++)
-            head.Bar(ArmorDetails.Alloy,9.4f,new(2+i*2,-2),new(3+i*2,0),.82f);
-        head.Bar(ArmorDetails.Alloy,9,new(-5,8),new(10,7),1.6f);
-        head.Bar(ArmorDetails.Iron,3,new(-7,3),new(-9,12),2);
+        head.Solid(Bracer,new(3,-1.61f,0),new(14.5f,4.6f,14.7f),ArmorDetails.Iron,Ink);
+        head.Grille(ArmorDetails.Iron,8.4f,4,new(4.6f,-1.1f),9,3.5f);
+        head.Plate(ArmorDetails.Iron,1.6f,2,new(-5,3),new(-7.24f,3),new(-9.84f,11.3f),
+            new(-9.54f,12.4f),new(-8.7f,12.4f),new(-7.67f,11.25f));
+        head.Bar(ArmorDetails.Brass,1.7f,new(-9.4f,10),new(-7.8f,10.45f),.68f,2);
         return head.Bake();
     }
 
     private static ArrayMesh RaiderArm()
     {
-        using var arm = new ArmorDetails();
+        using var arm = new ArmorDetails(paired:true);
         arm.Plate(Steel,2.5f,5,new(-2.5f,1),new(2.5f,1),new(2.5f,-7),new(1,-9),new(-2,-9));
-        arm.Bar(ArmorDetails.Brass,3,new(-.7f,-1),new(-.7f,-7),1.4f);
+        arm.Disc(Ink,3.8f,default,3.8f,4);
+        arm.Hinge(default,4,3.6f);
         return arm.Bake();
     }
 
     private static ArrayMesh RaiderBoot()
     {
-        using var boot = new ArmorDetails();
-        boot.Plate(Ink,3.5f,7,new(-3.5f,.7f),new(1.5f,1.8f),new(5.5f,.2f),new(5.5f,-3),new(-3.5f,-3));
-        boot.Plate(ArmorDetails.Iron,3.8f,7.6f,new(2.3f,1.5f),new(5.5f,.26f),new(5.5f,-1.2f),new(2,-.8f));
-        for (int j=0;j<4;j++) boot.Bar(Steel,3.8f,new(-3+2.2f*j,-2.5f),new(-1.6f+2.2f*j,-2.5f),.67f);
+        using var boot = new ArmorDetails(paired:true);
+        boot.Plate(Ink,3.5f,7,new(-3.5f,.7f),new(1.5f,1.8f),new(4.5f,.6f),new(5.5f,-.5f),
+            new(5.5f,-3),new(-3.5f,-3));
+        boot.Plate(ArmorDetails.Iron,3.8f,7.6f,new(2.3f,1.5f),new(4.63f,.57f),new(5.5f,-.42f),new(5.5f,-1.2f),new(2,-.8f));
         boot.Hinge(default,4,2.1f);
-        boot.Disc(ArmorDetails.Brass,4.9f,default,.65f);
         return boot.Bake();
     }
 
     private static ArrayMesh RaiderGlove()
     {
-        using var fist = new ArmorDetails();
-        fist.Bar(Ink,4,new(6,1.5f),new(6,-7.5f),3,8);
+        using var fist = new ArmorDetails(paired:true);
+        fist.Solid(Knuckle,new(5.68f,-3,0),new(3.65f,9,8.25f),Ink,ArmorDetails.Seal);
         fist.Hinge(default,4,2.4f);
-        fist.Bar(Ink,3.8f,new(-2,-5),new(4,-5),2.7f);
-        for (int i=0;i<3;i++)
-        {
-            fist.Bar(ArmorDetails.Alloy,4.1f,new(-1.6f+i*2,-6.4f),new(-1+i*2,-3.8f),1.24f);
-            fist.Bar(ArmorDetails.Iron,4.4f,new(4.4f,-6+i*3),new(7.6f,-6+i*3),2,8.8f);
-        }
-        fist.Bar(ArmorDetails.Brass,3.9f,new(2,-1),new(4,-1),1.1f);
+        for (int i=-1;i<=1;i++)
+            fist.Solid(Knuckle,new(i==0 ? 6.24f : 5.92f,-3+i*3,0),new(3.85f,2.5f,8.8f),
+                ArmorDetails.Iron,ArmorDetails.Carbon);
         return fist.Bake();
     }
 
@@ -215,49 +224,59 @@ public sealed partial class PlaceholderModels
     {
         var bot = new PatrolRig { Name = "Raider" };
         var rust = colors?.Primary ?? new Color("b5482d");
-        Plating(bot,new(0,16,0),new(16,13,12),colors?.Secondary ?? Ink);
+        Plating(bot,new(0,16,0),new(16,13,13),colors?.Secondary ?? Ink,shape:MobShape.Chest)
+            .PrintPanel(end:PanelPrint.Pack);
         bot.Head = new Node3D { Name = "Head", Position = new(0,23,0) };
         bot.AddChild(bot.Head);
-        Plating(bot.Head,new(1,3,0),new(17,12,14),rust);
-        Hull(bot.Head,new(4,3,6),new(15,6,5),Ink);
-        Hull(bot.Head,new(6,3,9),new(9,3,2),Red).MaterialOverride = _optic;
+        Plating(bot.Head,new(1,3,0),new(18,13,15),rust,shape:MobShape.Helmet).PrintPanel(top:PanelPrint.Raider);
+        Cowl(bot.Head,new(4,3,0),new(15.5f,6.5f,17.6f),Ink,profile:LensShell);
+        var lens = Cowl(bot.Head,new(6.25f,3,0),new(12,3.1f,19),Red,profile:LensShell);
+        lens.MaterialOverride = _optic;
+        lens.SetInstanceShaderParameter("aperture_kind",5);
         Fit(bot.Head,_raiderHead ??= RaiderHead());
         if (!_raiderArmor.TryGetValue(rust,out var armor)) _raiderArmor[rust] = armor = RaiderArmor(rust);
         Fit(bot,armor.Chest);
         for (int s=-1;s<=1;s+=2)
         {
+            int i = (s+1)/2;
             var leg = s<0 ? bot.Left : bot.Right;
             leg.Name = s<0 ? "LeftLeg" : "RightLeg";
             bot.AddChild(leg);
-            leg.Position = new(-s*3,12,s*3);
+            leg.Position = new(-s*3,12,s*4.3f);
             Fit(leg,armor.Shin);
-            var boot = bot.Boots[(s+1)/2] = new MeshInstance3D { Name="Boot", Position=Vector3.Down*9,
+            var boot = bot.Boots[i] = new MeshInstance3D { Name="Boot", Position=Vector3.Down*9,
                 Mesh=_raiderBoot ??= RaiderBoot(), MaterialOverride=_hardware };
             leg.AddChild(boot);
+
+            var arm = new Node3D { Name=s<0 ? "Guard" : "Gauntlet", Position=new(-1,19,s*10) };
+            bot.AddChild(arm);
+            Fit(arm,_raiderArm ??= RaiderArm());
+            var fist = new Node3D { Name="Fist", Position=Vector3.Down*8 };
+            arm.AddChild(fist);
+            Plating(fist,new(2,-3,0),new(9.6f,8.5f,7.7f),rust,shape:MobShape.Bracer)
+                .PrintPanel(PanelPrint.Fist,PanelPrint.Vent);
+            Fit(fist,_raiderGlove ??= RaiderGlove());
+            var light = Strip(fist,new(6,-3,s*4.4f),new(1.7f,6,1),colors?.Accent ?? Gold);
+            light.Name = "Knuckles";
+            light.Mesh = LensShell;
+            bot.Arms[i] = (arm,fist,light);
         }
-        bot.Arm = new Node3D { Name = "Gauntlet", Position = new(-6,19,10) };
-        bot.AddChild(bot.Arm);
-        Fit(bot.Arm,_raiderArm ??= RaiderArm());
-        bot.Fist = new Node3D { Name="Fist", Position=Vector3.Down*8 };
-        bot.Arm.AddChild(bot.Fist);
-        Plating(bot.Fist,new(2,-3,0),new(9,8,7),rust);
-        Fit(bot.Fist,_raiderGlove ??= RaiderGlove());
-        Strip(bot.Fist,new(6,-3,4.6f),new(1.5f,6,1),colors?.Accent ?? Gold);
         return bot;
     }
 
     private PatrolRig Scout(RobotPaint? colors)
     {
         var bot = new PatrolRig { Name = "Scout" };
-        Plating(bot,default,new(24,19,17),colors?.Primary ?? Steel,shape:MobShape.Orb);
-        Hull(bot,new(0,0,7),new(15,10,4),Ink);
-        Hull(bot,new(1,0,10),new(9,5,3),Red).MaterialOverride = _optic;
-        using var shell = new ArmorDetails();
-        shell.Plate(colors?.Trim ?? ArmorDetails.Alloy,9,3,new(-10,6),new(-6,9),new(6,9),new(10,6),new(6,4),new(-6,4));
-        shell.Bar(Ink,9.5f,new(-5,6),new(5,6),2.5f);
-        for (int j=-2;j<=2;j++) shell.Bar(Steel,10,new(j*2-1,5),new(j*2,7),1);
-        shell.Bar(ArmorDetails.Iron,9,new(-6,-5),new(6,-5),2);
-        shell.Bar(ArmorDetails.Brass,9.4f,new(-3,-5),new(3,-5),1);
+        Plating(bot,default,new(24,19,17),colors?.Primary ?? Steel,shape:MobShape.Orb)
+            .PrintPanel(top:PanelPrint.Engine);
+        Cowl(bot,default,new(15,10,19),Ink);
+        var lens = Cowl(bot,new(1,0,10),new(9,5,3),Red,profile:LensShell);
+        PairAcrossHull(lens);
+        lens.MaterialOverride = _optic;
+        using var shell = new ArmorDetails(paired:true);
+        shell.Panel(colors?.Trim ?? ArmorDetails.Alloy,9,6,ArmorDetails.Mark.Intake,new(0,6.45f),new(5,1.98f),
+            new(-10,6),new(-6,9),new(6,9),new(10,6),new(6,4),new(-6,4));
+        shell.Bar(ArmorDetails.Iron,9,new(-6,-5),new(6,-5),2,4);
         for (int s=-1;s<=1;s+=2)
         {
             var rotor = s<0 ? bot.Left : bot.Right;
@@ -265,7 +284,7 @@ public sealed partial class PlaceholderModels
             bot.AddChild(rotor);
             rotor.Position = new(s*15,12,0);
             Plating(bot,new(s*14,3,0),new(8,13,10),colors?.Secondary ?? Ink,-s*.22f,shape:MobShape.Cylinder);
-            shell.Hinge(new(s*12,3),7,3.5f);
+            shell.Hinge(new(s*12,3),5.8f,3.5f);
             Strip(bot,new(s*13,-4,0),new(5,2,6),colors?.Accent ?? Gold);
             // The spindle telescopes into a fixed bearing even at full recoil.
             Plating(bot,new(s*15,8,0),new(6,3,7),ArmorDetails.Iron,shape:MobShape.Cylinder);

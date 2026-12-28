@@ -72,9 +72,13 @@ func run():
 	await frames(65)
 	assert(player.is_on_floor() and player.NextRepeatPower == 1)
 	ride_button(JOY_BUTTON_DPAD_LEFT,true)
-	await frames(22)
+	var body = deck.get_node("Rider")
+	var turned = false
+	for tick in 22:
+		await physics_frame
+		if player.velocity.x<0 and body.basis.x.normalized().z>.9: turned = true
 	ride_button(JOY_BUTTON_DPAD_LEFT,false)
-	assert(player.position.x < 300)
+	assert(turned and player.position.x < 300 and body.basis.x.x<-.95)
 	player.position = Vector2(196,278)
 	player.velocity = Vector2.ZERO
 	await frames(15)

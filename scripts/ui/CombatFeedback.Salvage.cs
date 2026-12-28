@@ -5,6 +5,16 @@ public partial class CombatFeedback
 {
     private readonly List<(Vector2 Item, Color Tint, float Scan)> _tractors = new();
 
+    internal void BreakSalvage(Vector3 center, Node2D source)
+    {
+        var material = source switch {
+            ShockHazard => new Impact(ImpactKind.Arc, Ion),
+            LootProp { Type:LootType.MineralPatch } ore => new Impact(ImpactKind.Shard, ore.OreColor(0)),
+            _ => new Impact(ImpactKind.Metal, Gold)
+        };
+        AddImpact(null,Plane(center),Vector2.Down,null,material,.88f,lethal:true);
+    }
+
     internal void Tractor(Vector3 item, Color tint, float scan = 0) =>
         _tractors.Add((Plane(item),tint,scan));
 

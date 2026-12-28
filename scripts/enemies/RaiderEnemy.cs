@@ -19,7 +19,8 @@ public partial class RaiderEnemy : EnemyBase
     internal float Windup => CurrentState==EnemyState.Chase && Player!=null
         ? 1-Mathf.SmoothStep(AttackRange,AttackRange+30,GlobalPosition.DistanceTo(Player.GlobalPosition))
         : CurrentState==EnemyState.Attack && _attackAnimTimer<=0 ? 1-Mathf.SmoothStep(0,.27f,_attackCooldownTimer) : 0;
-    internal float Strike => CurrentState == EnemyState.Attack && _attackAnimTimer > 0
+    internal bool Swinging => CurrentState == EnemyState.Attack && _attackAnimTimer > 0;
+    internal float Strike => Swinging
         ? Mathf.Sin(_attackAnimTimer * Mathf.Pi / .25f) : 0;
     internal float LookDirection => FacingNode?.Transform.X.X < 0 ? -1 : 1;
 

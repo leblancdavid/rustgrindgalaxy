@@ -64,31 +64,31 @@ public sealed partial class PlaceholderModels
         Bar(58,33,0,48,11,30,hull);
         Bar(37,42,0,2,15,3,trim);
         lamps.Lamp(P(37,50),2,2,new("ff893e"));
-        for (int j=0;j<6;j++) lamps.Lamp(P(46+j*6,33,16),3,2,new("bdeaff"));
+        for (int j=0;j<6;j++) lamps.SideLights(P(43+j*6,33),15.3f*scale,3*scale,2*scale,new("bdeaff"));
         for (int j=-2;j<=2;j++)
         {
             int x = j*35;
-            Bar(x,1,19,31,16,5,dark);
-            Bar(x,6,22,28,3,3,trim);
-            lamps.Lamp(P(x-7,1,23),9,1.8f,paint);
+            // The cargo bays span the hull. Each end has its own running light.
+            Bar(x,1,0,31,16,43,dark);
+            Bar(x,6,0,28,3,45,trim);
+            lamps.SideLights(P(x-6,1),21.8f*scale,9*scale,1.8f*scale,paint);
             if (zone==Biome.Industrial)
             {
                 Bar(x,-18,0,31,25,26,j%2==0 ? paint : hull);
-                for (int n=-1;n<=1;n++) Bar(x+n*8,-19,14,2,18,3,dark,.24f);
-                Bar(x,-28,14,29,3,3,trim);
+                Bar(x,-27,0,29,5,29,trim);
             }
             else
             {
                 Bar(x,-14,0,28,14,25,trim);
-                Bar(x,-17,12,23,5,2,dark);
-                lamps.Lamp(P(x,-17,14),18,2,Ice);
+                Bar(x,-17,0,23,5,27,dark);
+                lamps.SideLights(P(x,-17),13.8f*scale,16*scale,2*scale,Ice);
                 Bar(x,-22,0,14,4,16,hull);
             }
         }
         for (int j=-1;j<=1;j++)
         {
-            Bar(-98,j*12,3,37,10,34,hull);
-            Bar(-108,j*12,3,6,11,36,trim);
+            Bar(-98,j*12,0,37,10,34,hull);
+            Bar(-108,j*12,0,6,11,36,trim);
             lamps.Lamp(P(-119,j*12),9,6,new("74d4ff"));
             lamps.Lamp(P(-132,j*12),26-10*Mathf.Abs(j),2,new("559bfa"));
         }
@@ -428,50 +428,28 @@ public sealed partial class PlaceholderModels
                     batch.Part(mid+Vector3.Down*10,new(27,3,13),light);
                     batch.Part(mid+Vector3.Down*23,new(22,3,10),body);
                     for (int j=-1;j<=1;j++)
-                        batch.Part(mid+new Vector3(j*7,-15,6),new(5,5,2),light);
+                        batch.Part(mid+new Vector3(j*7,-15,0),new(5,5,12),light);
                     batch.Part(mid,new(9,4,5),body);
-                    batch.Part(mid+Vector3.Back*3,new(4,4,2),light,.785f);
-                    for (int s=-1;s<=1;s+=2)
-                        batch.Part(mid+new Vector3(s*8,-21,6),new(4,1.5f,2),light);
+                    batch.Part(mid,new(4,4,6),light,.785f);
                 }
                 else batch.Part(mid+Vector3.Down*13,new(7,10,5),light,.18f);
             }
         }
     }
 
-    // The mountain descent alone can lose 1,220 px. Follow the broad grade
-    // while retaining parallax over the rollers, jumps, rails and drops.
-    // A cubic with shared tangents keeps the result continuous in either
-    // direction. Level decks stay level right up to the next connector.
-    private float CameraElevation(Vector3 focus)
+    private void MoveDepthLayers(Vector3 focus,float skyTravel,float riderY,float dt,Biome zone)
     {
-        int i = Math.Clamp(Mathf.FloorToInt(focus.X/MissionRoute.Width),0,_land.Count-1);
-        var tile = _land[i];
-        float t = Mathf.Clamp((focus.X-tile.Position.X)/tile.TileWidth,0,1);
-        float Drop(int index) => index<0 || index>=_land.Count ? 0 :
-            _land[index].RightGroundY-_land[index].LeftGroundY;
-        static float Slope(float a,float b) => a*b>0 ? 2*a*b/(a+b) : 0;
-        float d = Drop(i);
-        float grade = tile.Position.Y + tile.LeftGroundY + d*t*t*(3-2*t)
-            + t*(1-t)*((1-t)*Slope(Drop(i-1),d)-t*Slope(d,Drop(i+1)));
-        // The riding camera sits about 32 px above a flat deck. Limit the
-        // reveal smoothly, including at a missed jump or a phase gate.
-        float height = focus.Y+grade-32;
-        return 104*Mathf.Tanh(height/104)*(_weather.ReducedMotion ? .34f : 1);
-    }
-
-    private void MoveDepthLayers(Vector3 focus,float elevation,float riderY,float dt,Biome zone)
-    {
-        _ridge.Position = MissionView3D.BackgroundPosition(focus,elevation,RidgeSpeed,180);
-        _middle.Position = MissionView3D.BackgroundPosition(focus,elevation,MiddleSpeed,425);
-        _overhead.Position = MissionView3D.BackgroundPosition(focus,elevation,OverheadSpeed,785);
-        _skyline.Position = MissionView3D.BackgroundPosition(focus,elevation,SkylineSpeed,1090);
-        _orbit.Position = MissionView3D.BackgroundPosition(focus,elevation,OrbitSpeed,1900);
+        // Keep nearby silhouettes at their authored screen heights. The deck
+        // and its rooted props still pass the camera at their world heights.
+        _ridge.Position = MissionView3D.BackgroundPosition(focus,RidgeSpeed,180);
+        _middle.Position = MissionView3D.BackgroundPosition(focus,MiddleSpeed,425);
+        _overhead.Position = MissionView3D.BackgroundPosition(focus,OverheadSpeed,785);
+        _skyline.Position = MissionView3D.BackgroundPosition(focus,SkylineSpeed,1090,skyTravel);
+        _orbit.Position = MissionView3D.BackgroundPosition(focus,OrbitSpeed,1900,skyTravel);
         _foreground.Visible = !_weather.ReducedMotion;
-        // A passing ledge can leave the frame on a jump, but must never
-        // rise into the board during a fast fall.
-        var fringe = MissionView3D.BackgroundPosition(focus,elevation,FringeSpeed,0);
-        fringe.Y = Mathf.Min(fringe.Y,Mathf.Min(focus.Y+12,riderY+20));
+        // Lower the fringe only when the camera trails a fast fall.
+        var fringe = MissionView3D.BackgroundPosition(focus,FringeSpeed,0);
+        fringe.Y = Mathf.Min(fringe.Y,riderY+20);
         // The moving boulders reach back to Z 60 and the fixed ledges reach
         // forward to Z 109. Separate them without shifting the projected edge.
         _foreground.Position = fringe + MissionView3D.RideBasis.Z*104;
@@ -479,7 +457,7 @@ public sealed partial class PlaceholderModels
         // The flocks fly between the trees and the landmarks. Integrate
         // their own travel and change vehicles out of view at a biome seam.
         const float travel = .67f;
-        _traffic.Position = focus-Vector3.Up*(elevation*travel)-MissionView3D.RideBasis.Z*318;
+        _traffic.Position = focus-MissionView3D.RideBasis.Z*318;
         bool cut = Mathf.Abs(focus.X-_lastTrafficX)>320;
         _lastTrafficX = focus.X;
         for (int i=0;i<_groups.Length;i++)
@@ -518,14 +496,15 @@ public sealed partial class PlaceholderModels
                 else
                 {
                     bool bat = kind is Biome.Caves or Biome.Ruins;
-                    actor.Basis = new Basis(Vector3.Back,.16f*shift)*Basis.FromScale(Vector3.One*size);
+                    actor.Basis = new Basis(Vector3.Back,.16f*shift)*new Basis(Vector3.Up,dir*(.52f+.13f*shift))
+                        *Basis.FromScale(Vector3.One*size);
                     // A flap travels down the flock; bats keep beating between glides.
                     float glide = Mathf.SmoothStep(-.62f,.72f,Mathf.Sin(_motionTime*1.6f+i-.41f*j));
                     float flap = bat ? .07f+.61f*Mathf.Sin(phase*1.67f) : .16f+.72f*Mathf.Sin(phase)*glide;
                     for (int side=-1;side<=1;side+=2)
                     {
                         var wing = actor.GetChild<Node3D>(side<0 ? 0 : 1);
-                        wing.Rotation = new(0,0,side*flap);
+                        wing.Rotation = new(0,side*.22f,side*flap);
                     }
                 }
             }
@@ -536,30 +515,23 @@ public sealed partial class PlaceholderModels
         or Biome.Desert or Biome.Caves or Biome.Ruins;
 
     // Bake once per biome. The first meshes pivot at the wing roots or tail joint.
-    private static ArrayMesh[] Wildlife(Biome zone,Color body,Color edge)
+    private ArrayMesh[] Wildlife(Biome zone,Color body,Color edge)
     {
-        using var frame = new ArmorDetails();
+        using var frame = new ArmorDetails(paired:zone==Biome.Underwater);
+        var orb = ChassisMesh(MobShape.Orb);
         var pale = edge.Lerp(Ice,.46f);
         var shade = body.Darkened(.37f);
         if (zone==Biome.Underwater)
         {
-            using var tail = new ArmorDetails();
+            using var tail = new ArmorDetails(paired:true);
             for (int s=-1;s<=1;s+=2)
-            {
-                Vector2[] fin = [new(.65f,0),new(-4,s*3.4f),new(-3,s*.61f),new(-1.15f,0)];
-                if (s>0) Array.Reverse(fin);
-                tail.Plate(edge,.48f,.9f,fin);
-                tail.Bar(pale,.59f,new(-1,s*.64f),new(-3.76f,s*3.17f),.48f);
-                frame.Bar(shade,.1f,new(-1,s*1),new(-3.5f,s*3.4f),1.6f);
-            }
-            frame.Plate(edge,0,1,new(-3.8f,3.6f),new(.46f,3.1f),new(2,1),new(-2,1));
-            frame.Plate(body,1,2,new(-5,0),new(-1.6f,2.6f),new(2,2.4f),new(5.2f,.1f),new(2,-2),new(-1,-2));
-            frame.Plate(edge,1.18f,.6f,new(-4,-.1f),new(4.75f,-.1f),new(2,-1.92f),new(-1,-1.96f));
-            frame.Bar(pale,1.39f,new(-3.8f,.34f),new(3.1f,-.21f),.61f);
-            for (int i=-1;i<=1;i++) frame.Bar(edge,1.24f,new(i*1.65f,.7f),new(i*1.8f+.4f,2.2f),.75f);
-            frame.Plate(shade,1.55f,.7f,new(-.4f,.1f),new(.8f,-.32f),new(-2,-2.55f));
-            frame.Disc(shade,1.48f,new(3,.61f),.9f);
-            frame.Disc(pale,1.65f,new(3.16f,.76f),.46f);
+                tail.Plate(edge,.48f,.9f,new(.65f,0),new(-4,s*3.4f),new(-3,s*.61f),new(-1.15f,0));
+            frame.Solid(orb,default,new(10.3f,4.9f,3.3f),body,edge);
+            frame.Plate(edge,.42f,1,new(-3.6f,3.5f),new(.46f,3.1f),new(2,1),new(-2,1));
+            frame.Plate(shade,.31f,1,new(-3.4f,-3.4f),new(-3,-1.3f),new(.2f,-1.4f));
+            frame.Plate(shade,1.75f,.9f,new(-.4f,.1f),new(.8f,-.32f),new(-2,-2.55f));
+            frame.Disc(shade,1.5f,new(3,.52f),.8f,1.2f);
+            frame.Disc(pale,1.62f,new(3.12f,.66f),.4f,.36f);
             return [tail.Bake(),frame.Bake()];
         }
         bool bat = zone==Biome.Caves || zone==Biome.Ruins;
@@ -567,48 +539,58 @@ public sealed partial class PlaceholderModels
         var wings = new ArrayMesh[3];
         for (int s=-1;s<=1;s+=2)
         {
-            using var wing = new ArmorDetails();
             Vector2 P(float x,float y) => new(s*x,y);
-            void Panel(Color color,float z,params Vector2[] corners)
-            {
-                if (s<0) Array.Reverse(corners);
-                wing.Plate(color,z,.83f,corners);
-            }
             if (bat)
-            {
-                Panel(body,.3f,P(.3f,.16f),P(4.4f,3.2f),P(6,2.55f),P(4,.05f),P(1,-1.3f));
-                for (int j=0;j<3;j++)
-                {
-                    var knuckle = P(4.3f+j*.64f,2.9f-j*.2f);
-                    var point = P(j*3.1f+3.8f,-3.1f+j*.77f);
-                    Panel(body,.16f,knuckle,point,P(j*2.9f+1,-.5f));
-                    wing.Bar(shade,.47f,knuckle,point,.51f);
-                }
-                wing.Bar(edge,.61f,P(.5f,0),P(4.4f,3.08f),.45f);
-                wing.Bar(edge,.61f,P(4.4f,3.08f),P(10,-1.6f),.47f);
-                frame.Bar(body,.8f,P(.64f,.1f),P(1.53f,2.5f),1);
-            }
+                frame.Plate(body,1.1f,1,P(.3f,.6f),P(1.53f,2.5f),P(1.19f,.1f));
             else
-            {
-                Panel(body,.3f,P(.1f,0),P(3.1f,2.1f),P(5.6f,2.41f),P(10,swift ? 1.5f : .53f),
-                    P(4,-.83f),P(.1f,-.91f));
-                for (int k=0;k<4;k++)
-                {
-                    float x = 2.1f+k*1.43f;
-                    var tip = P(x+3.47f,-1.74f+k*.74f+(swift ? .08f*k : -.62f));
-                    Panel(k%2==0 ? body : shade,.37f+.017f*k,P(x,1.3f),P(x+2,1.21f),tip,P(x+.71f,-.48f));
-                }
-                wing.Bar(pale,.61f,P(2.1f,1.1f),P(5.4f,2.14f),.65f);
-                wing.Bar(edge,.61f,P(5.4f,2.14f),P(9.9f,swift ? 1.45f : .6f),.51f);
-                frame.Bar(body,.23f,P(.26f,-.53f),P(swift ? 1.75f : 1,swift ? -3.56f : -2.86f),1.11f);
-            }
-            wings[s<0 ? 0 : 1] = wing.Bake();
+                frame.Plate(body,-.5f,.72f,P(0,-.56f),P(.72f,-.45f),
+                    P(swift ? 1.75f : 1,swift ? -3.56f : -2.86f),P(0,-2.1f));
+            wings[s<0 ? 0 : 1] = FlightWing(s,bat,swift,body,edge);
+            frame.Solid(_crown,new(s*.69f,.85f,2),new(.49f,.48f,.44f),pale,shade);
         }
-        frame.Plate(body,1,2,new(-1.6f,0),new(-.7f,1.65f),new(.7f,1.65f),new(1.6f,0),new(0,-2.27f));
-        frame.Plate(bat ? edge : pale,1.24f,.72f,new(-1,-.4f),new(1,-.4f),new(0,-1.92f));
-        frame.Bar(bat ? shade : ArmorDetails.Brass,1.41f,new(-.58f,.21f),new(.58f,.21f),.53f);
+        frame.Solid(orb,new(0,-.5f,0),new(3,3.3f,4.3f),body,bat ? edge : pale);
+        frame.Solid(orb,new(0,.6f,1.16f),new(2.24f,2.26f,2.4f),body,shade);
+        frame.Plate(bat ? shade : ArmorDetails.Brass,2.8f,1.1f,new(-.54f,.5f),new(.54f,.5f),new(0,-.31f));
         wings[2] = frame.Bake();
         return wings;
+    }
+
+    // Each station gives the span and the leading and trailing edges. The
+    // scallops and feather tips share the wing's skin, including the underside.
+    private static ArrayMesh FlightWing(int side,bool bat,bool swift,Color body,Color edge)
+    {
+        float tip = swift ? 1.5f : .53f;
+        Vector3[] span = bat
+            ? [new(0,0,0),new(1,.56f,-1.4f),new(2.4f,1.73f,-1.62f),new(3.8f,2.9f,-3.1f),
+               new(4.6f,3.2f,-1.34f),new(5.4f,3,-1.35f),new(6.9f,2.2f,-2.34f),
+               new(7.6f,1.6f,-1),new(8.6f,.5f,-.86f),new(10,-1.55f,-1.55f)]
+            : [new(0,0,0),new(1,.76f,-1),new(3.1f,2.1f,-1.24f),new(5.2f,2.4f,tip-3.14f),
+               new(5.6f,2.42f,tip-2.25f),new(6.8f,2.3f,tip-2.45f),new(7.1f,2.22f,tip-1.63f),
+               new(8.3f,2,tip-1.68f),new(8.55f,1.95f,tip-.97f),new(10,tip,tip)];
+        using var wing = new SurfaceTool();
+        wing.Begin(Mesh.PrimitiveType.Triangles);
+        var finish = bat ? FinishMap.Membrane : FinishMap.Enamel;
+        var top = SurfaceMaps.WithFinish(body.Lerp(edge,.21f),finish);
+        var underside = SurfaceMaps.WithFinish(body.Darkened(.35f),finish);
+        void Point(int i,int corner)
+        {
+            var p = span[i];
+            float chord = p.Y-p.Z;
+            float depth = Mathf.Min(.54f,chord*.16f);
+            wing.SetColor(corner==2 ? underside : top);
+            wing.AddVertex(new(side*p.X,corner==0 ? p.Y : corner==2 ? p.Z : p.Y-chord*.43f,
+                corner==1 ? depth : corner==3 ? -depth : 0));
+        }
+        for (int i=1;i<span.Length;i++)
+        for (int j=0;j<4;j++)
+        {
+            int k = (j+side+4)%4;
+            if (i<span.Length-1) { Point(i-1,j); Point(i,j); Point(i,k); }
+            if (i>1) { Point(i-1,j); Point(i,k); Point(i-1,k); }
+        }
+        wing.GenerateNormals();
+        wing.Index();
+        return wing.Commit();
     }
 
     private void PopulateTraffic(int i,Biome zone)
@@ -656,11 +638,11 @@ public sealed partial class PlaceholderModels
             body.Part(P(18,5),new(15,9,10),steel);
             body.Part(P(25,3),new(5,9,8),hull,-dir*.4f);
             body.Part(P(19,9),new(18,2,12),trim);
-            body.Part(P(19,6,5),new(15,4,2),seal);
-            lamps.Lamp(P(21.8f,6,6.5f),7,2.1f,new("ffc286"));
-            lamps.Lamp(P(14.8f,6,6.5f),3,2.1f,new("ffb067"));
+            body.Part(P(19,6),new(15,4,12),seal);
+            lamps.SideLights(P(21.8f,6),6.2f,7,2.1f,new("ffc286"));
+            lamps.SideLights(P(14.8f,6),6.2f,3,2.1f,new("ffb067"));
             // A lifting yoke and three separate sling loads.
-            body.Part(P(-1,1,6),new(21,1,1),edge);
+            body.Part(P(-1,1),new(21,2,13),edge);
             for (int k=-1;k<=1;k++)
             {
                 float x = k*14;
@@ -668,23 +650,20 @@ public sealed partial class PlaceholderModels
                 body.Part(P(x,-7),new(13,11,11),enamel,finish:FinishMap.Panel);
                 for (int s=-1;s<=1;s+=2)
                 {
-                    body.Part(P(x+s*4,-6,6),new(2,12,1),seal);
-                    body.Part(P(x+s*4,-2,6.7f),new(3,2,1),edge);
-                    body.Part(P(x+s*4,-10,6.7f),new(2.5f,1.5f,1),trim);
+                    body.Part(P(x+s*4,-6),new(2,12,13),seal);
+                    body.Part(P(x+s*4,-2),new(3,2,14),edge);
                 }
-                body.Part(P(x,-6,6),new(4,4,1),hull,.785f);
-                body.Part(P(x,-6,7),new(2,2,1),edge,.785f);
-                body.Part(P(x,-12,5.5f),new(11,2,2),hull);
+                body.Part(P(x,-6),new(3,3,12),edge,.785f);
+                body.Part(P(x,-12),new(11,2,13),hull);
             }
             body.Part(P(-20,6),new(5,10,5),steel,.42f*dir);
             body.Part(P(-21,9),new(6,2,6),trim,.42f*dir);
             body.Part(P(-4,4),new(22,3,8),steel);
             body.Part(P(3,7),new(7,4,6),hull);
             body.Part(P(6,9),new(1.4f,6,2),steel);
-            for (int j=0;j<4;j++) body.Part(P(-11+j*4,4,5),new(2,4,2),hull,-.32f*dir);
-            body.Part(P(17,1,6),new(14,2,2),trim);
-            lamps.Lamp(P(-13,0,7),5,1,new("ffd098"));
-            lamps.Lamp(P(-22,11,3),2,2,new("ff965b"));
+            body.Part(P(17,1),new(14,2,14),trim);
+            lamps.SideLights(P(-13,0),6.2f,5,1,new("ffd098"));
+            lamps.SideLights(P(-21,9),3.2f,2,1.5f,new("ff965b"));
         }
         else if (zone == Biome.Station)
         {
@@ -693,25 +672,26 @@ public sealed partial class PlaceholderModels
             body.Part(P(0,6),new(37,3,10),steel);
             body.Part(P(24,0),new(8,11,9),steel,.42f*dir);
             body.Part(P(22,5),new(9,3,11),edge,-.22f*dir);
-            body.Part(P(0,-2,6),new(43,1.5f,2),trim);
-            body.Part(P(-1,2,6),new(40,5.4f,1),seal);
+            body.Part(P(0,-2),new(43,1.5f,14),trim);
+            body.Part(P(-1,2),new(40,5.4f,13),seal);
             // Raised observation deck and a recessed boarding hatch.
             body.Part(P(-7,8),new(17,6,9),hull);
             body.Part(P(-7,11),new(18,2,10),edge);
-            for (int j=-1;j<=1;j++) lamps.Lamp(P(-7+j*4.6f,8.4f,5.4f),3,1.5f,trim.Lerp(glass,.5f));
+            for (int j=-1;j<=1;j++) lamps.SideLights(P(-7+j*4.6f,8.4f),4.7f,3,1.5f,trim.Lerp(glass,.5f));
             for (int i=-3;i<=3;i++)
-                if (i!=0) lamps.Lamp(P(-1+i*5.4f,2,7),3,2,glass);
-            body.Part(P(-1,0,7),new(5,10,2),steel);
-            body.Part(P(-1,0,8),new(3.3f,8,1),seal);
-            body.Part(P(-1,0,8.5f),new(2,7,1),trim);
-            lamps.Lamp(P(-1,2,9.3f),1.6f,1.6f,new("ffc775"));
+                if (i!=0) lamps.SideLights(P(-1+i*5.4f,2),6.7f,3,2,glass);
+            body.Part(P(-1,0),new(5,10,16),steel);
+            body.Part(P(-1,0),new(3.3f,8,17),seal);
+            lamps.SideLights(P(-1,2),8.7f,1.6f,1.6f,new("ffc775"));
             for (int s=-1;s<=1;s+=2)
             {
-                body.Part(P(s*13,-7),new(14,5,10),steel);
+                body.Part(P(s*13,-7),new(14,5,10),steel,finish:FinishMap.Grate);
                 body.Part(P(s*13,-9.3f),new(10,1,8),trim);
-                for (int j=-1;j<=1;j++) body.Part(P(s*13+j*2.9f,-7,5.3f),new(1.5f,3,1),seal,-.35f*dir);
+                // A pair of landing skids under each drive housing.
+                for (int side=-1;side<=1;side+=2)
+                    body.Part(P(s*13,-10,side*4),new(15,2.5f,3),hull);
             }
-            lamps.Lamp(P(24,2,6.5f),6,2.6f,new("ffca8c"),-.22f*dir);
+            lamps.SideLights(P(23,2),6.2f,4,2.6f,new("ffca8c"),-.22f*dir);
         }
         else
         {
@@ -719,30 +699,34 @@ public sealed partial class PlaceholderModels
             body.Part(default,new(45,5,9),hull);
             body.Part(P(7,3),new(16,6,8),steel,-dir*.14f);
             body.Part(P(19,0),new(14,4,8),steel,-dir*.17f);
-            body.Part(P(18,-1.4f,4),new(16,1,1.5f),edge,-dir*.15f);
             body.Part(P(-17,5),new(5,11,5),hull,.63f*dir);
-            body.Part(P(-20,9,3),new(4,1.5f,2),trim);
+            body.Part(P(-20,9),new(4,1.5f,7),trim);
             body.Part(P(-14,5),new(11,3,4),steel,-dir*.65f);
-            body.Part(P(-5,2,4),new(13,3,3),trim,-dir*.16f);
-            body.Part(P(7,4,4),new(15,4,2),seal,-dir*.14f);
-            body.Part(P(5,6.5f,2),new(13,1,6),edge,-dir*.14f);
+            body.Part(P(-5,2),new(13,3,11),trim,-dir*.16f,finish:FinishMap.Grate);
+            body.Part(P(7,4),new(15,4,10),seal,-dir*.14f);
+            body.Part(P(5,6.5f),new(13,1,9),edge,-dir*.14f);
             body.Part(P(-4,-4),new(18,3,6),steel,.12f*dir);
-            for (int j=0;j<3;j++) body.Part(P(-6+j*2.4f,2-j*.31f,5.8f),new(1.4f,3.4f,1),seal,.46f*dir);
-            lamps.Lamp(P(8,4,5.5f),10,1.8f,glass,-dir*.14f);
-            lamps.Lamp(P(-5,-1,6),21,1.3f,new("ef8fd2"));
-            lamps.Lamp(P(22,0,5),4,1,glass,-dir*.17f);
-            lamps.Lamp(P(-4,-5.1f,3.6f),10,1,trim,.12f*dir);
+            // Swept stabilizers connect the outboard pods to the keel.
+            for (int side=-1;side<=1;side+=2)
+            {
+                body.Part(P(-10,-1,side*5),new(13,3,7),hull,.18f*dir);
+                body.Part(P(-12,-2,side*8),new(12,4,4),steel,.18f*dir);
+                body.Part(P(-17,-3,side*8),new(3,4.5f,4.5f),trim,.18f*dir);
+            }
+            lamps.SideLights(P(8,4),5.2f,10,1.8f,glass,-dir*.14f);
+            lamps.SideLights(P(2,-1),4.7f,9,1.3f,new("ef8fd2"));
+            lamps.SideLights(P(22,0),4.7f,4,1,glass,-dir*.17f);
+            lamps.SideLights(P(-4,-4),3.2f,10,1,trim,.12f*dir);
         }
         int rear = zone == Biome.City ? -21 : -25;
         body.Part(P(rear,0),new(8,8,13),steel);
-        body.Part(P(rear+1,0,7),new(5,5,2),seal,.785f);
-        body.Part(P(rear+1,0,8),new(3,3,2),edge,.785f);
-        body.Part(P(rear+1,0,9),new(1.5f,1.5f,1),hull,.785f);
+        body.Part(P(rear+1,0),new(5,5,15),seal,.785f);
+        body.Part(P(rear+1,0),new(3,3,16),edge,.785f);
         body.Part(P(rear-4,0),new(2,10,11),hull);
         for (int s=-1;s<=1;s+=2)
             body.Part(P(rear-5,s*3.8f),new(4,1.6f,11),steel,-s*.31f*dir);
-        lamps.Lamp(P(rear-5,0,2),2.5f,6,glass);
-        lamps.Lamp(P(rear-11,0,1),10,1.4f,new("619fcd"));
+        lamps.Lamp(P(rear-5,0),2.5f,6,glass);
+        lamps.Lamp(P(rear-11,0),10,1.4f,new("619fcd"));
         body.Attach(actor,_armor,"Fuselage");
         AttachLights(lamps,actor);
     }

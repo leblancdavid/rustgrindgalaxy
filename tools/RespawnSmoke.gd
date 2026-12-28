@@ -274,6 +274,9 @@ func run():
 		assert(not salvage[i].get_node("Intact").visible)
 		assert(salvage[i].get_child_count() == 1+[6,8,5][i])
 	assert(salvage[2].get_child(1).mesh == salvage[2].get_node("Intact/OreSplinters").multimesh.mesh)
+	# Leave room for the outer slats and the highest launched drops.
+	camera.size = 128
+	camera.position.y += 7
 	await capture("fragments")
 	options.SetVisualOptions(true)
 	await frames(3)
@@ -281,8 +284,8 @@ func run():
 	options.SetVisualOptions(false)
 	await frames(65)
 	assert(not is_instance_valid(salvage[0]))
-	camera.size = 126
-	camera.position = Vector3(0,5400,0)+camera.basis.z*500
+	camera.size = 146
+	camera.position = Vector3(0,5407,0)+camera.basis.z*500
 	# The three columns share the same X remainder, selecting the same
 	# design in each row. Check the actual hull materials behind the seals.
 	for row in 3:

@@ -20,7 +20,7 @@ public partial class MissionView3D : Node3D
     private readonly Dictionary<EnemyBase, MeshInstance3D> _status = new();
     private readonly Dictionary<EnemyBase, MeshInstance3D> _warnings = new();
     private readonly Dictionary<EnemyBase, int> _armorHealth = new();
-    private readonly Dictionary<EnemyBase, Decal> _contacts = new();
+    private readonly Dictionary<EnemyBase, (Decal Contact, FacingTurn Turn)> _enemyPoses = new();
     private RiderModel _rider = null!;
     private CollisionShape2D _riderHull = null!;
     private ulong _lastPassTick;
@@ -131,8 +131,8 @@ public partial class MissionView3D : Node3D
     // Different scroll speeds need separate depth ranges, even at the widest
     // rotated crown or peak. Moving along the orthographic view axis leaves
     // the authored silhouette and its elevation on screen unchanged.
-    internal static Vector3 BackgroundPosition(Vector3 focus,float elevation,float speed,float distance)
-        => new Vector3(focus.X*(1-speed),focus.Y-elevation*speed,0) - RideBasis.Z*distance;
+    internal static Vector3 BackgroundPosition(Vector3 focus,float speed,float distance,float verticalTravel = 0)
+        => new Vector3(focus.X*(1-speed),focus.Y-verticalTravel*speed,0) - RideBasis.Z*distance;
 
     public void Initialize(World world, MissionRunData mission)
     {
@@ -235,7 +235,7 @@ public partial class MissionView3D : Node3D
             attacker.AreaReleased += OnAreaReleased;
             float size = source is BiomeMob mob ? mob.Species.Size : 1;
             if (attacker is CombatDroneEnemy { IsGuardian: true }) size = attacker.Scale.Y;
-            _contacts[attacker] = _models.Contact(model,52*size,"EnemyContact");
+            _enemyPoses[attacker] = (_models.Contact(model,52*size,"EnemyContact"),new FacingTurn());
         }
         if (model is BreakupModel burst && source is ExplosionEffect fx)
         {
@@ -267,7 +267,8 @@ public partial class MissionView3D : Node3D
                 path.TopLevel = true;
                 path.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             }
-            if (source is BiomeMob { Species.Attack: MobAttack.Mark }) warning.TopLevel = true;
+            // A radius belongs to the attack plane, even when the hull is end-on.
+            warning.TopLevel = true;
         }
         model.Position = Point(source.GlobalPosition, model.Position.Z);
         model.Rotation = new Vector3(0, 0, -source.GlobalRotation);
@@ -291,10 +292,20 @@ public partial class MissionView3D : Node3D
             _status.Remove(enemy);
             _warnings.Remove(enemy);
             _armorHealth.Remove(enemy);
-            _contacts.Remove(enemy);
+            _enemyPoses.Remove(enemy);
         }
-        if (node is Node2D source && _moving.Remove(source, out var model) && IsInstanceValid(model))
-            model.QueueFree();
+        if (node is not Node2D source || !_moving.Remove(source,out var model) || !IsInstanceValid(model)) return;
+        // The unchosen cache, expired loot and event cleanup also remove areas.
+        // Keep only a confirmed pickup's mesh for the last part of the pull.
+        if (!_preferences.ReducedMotion && model is PickupModel pickup &&
+            source is MineralPickup { IsCollected:true } or LootPickup { IsCollected:true })
+        {
+            pickup.Capture(_rider.Pack);
+            _absorbing.Add(pickup);
+            return;
+        }
+        if (source is ShockHazard { Broken:true }) _feedback.BreakSalvage(model.Position,source);
+        model.QueueFree();
     }
 
     // The mission already holds this cargo. Its model has no area or pickup callback.
@@ -469,17 +480,17 @@ public partial class MissionView3D : Node3D
                     if (round.Visible) _feedback.Trace(round,shot,_combatLights);
                     break;
                 case MineralPickup or LootPickup:
-                    float phase = _preferences.ReducedMotion ? 0 : _time * 3 + source.GlobalPosition.X * .07f;
-                    model.Position += Vector3.Up * (2 + 1.8f*Mathf.Sin(phase));
-                    float turn = source is LootPickup { PickupType: LootPickupType.Scrap }
-                        ? .55f*Mathf.Sin(phase) : 2*_time;
-                    model.Rotation = _preferences.ReducedMotion ? Vector3.Zero : new(0,turn,.13f*Mathf.Sin(phase));
+                    bool pulling = source is MineralPickup { IsMagnetizing:true } or LootPickup { IsMagnetizing:true };
+                    if (!playing) model.Position = last;
+                    else ((PickupModel)model).Follow(last,_wearTime,(float)delta,_preferences.ReducedMotion,
+                        pulling && !player.IsDead,_feedback);
                     _models.LightSalvage(source,model.Position,_focus);
                     break;
                 case LootProp loot:
+                    var salvage = (SalvageModel)model;
                     if (loot.IsShattered)
-                        ((SalvageModel)model).Shatter(_models,loot,_preferences.ReducedMotion);
-                    else _models.LightSalvage(source,model.Position,_focus);
+                        salvage.Shatter(_models,loot,_feedback,_preferences.ReducedMotion);
+                    else _models.LightSalvage(source,salvage.Intact.GlobalPosition,_focus);
                     break;
                 case RespawnBeacon beacon:
                     ((RouteSignal)model).ShowBeacon(beacon.Activated,(float)delta,_preferences);
@@ -488,8 +499,8 @@ public partial class MissionView3D : Node3D
                     ((RouteSignal)model).ShowState(hazard.Suppressed <= 0,(float)delta,_preferences.ReducedMotion);
                     break;
                 case EnemyBase enemy:
-                    // Keep the projector upright through recoil, banking and facing flips.
-                    _contacts[enemy].Position = model.Position+PlaceholderModels.ContactOffset;
+                    var (contact,turn) = _enemyPoses[enemy];
+                    contact.Position = model.Position+PlaceholderModels.ContactOffset;
                     if (enemy.ProcessMode==ProcessModeEnum.Disabled && Mathf.Abs(model.Position.X-_focus.X)>poseRange)
                         break;
                     if (enemy.CurrentHealth > 0 && !_preferences.ReducedMotion)
@@ -540,32 +551,25 @@ public partial class MissionView3D : Node3D
                             ((StandardMaterial3D)mark.MaterialOverride).AlbedoColor = status;
                         }
                     }
+                    TurnEnemy(enemy,turn,player.GlobalPosition.X,(float)delta);
                     if (enemy is BombBot bomb)
                     {
                         _warnings[bomb].Visible = bomb.FuseRemaining >= 0;
+                        _warnings[bomb].Position = Point(bomb.GlobalPosition,10);
                         ((OrdnanceRig)model).Roll(bomb,(float)delta,_preferences);
                     }
                     if (enemy is CombatDroneEnemy drone)
                     {
-                        ((OrdnanceRig)model).Aim(drone,player.RiderCenter,(float)delta,_preferences);
+                        ((OrdnanceRig)model).Aim(drone,player.RiderCenter,(float)delta,_preferences,turn.Side);
                         if (model is WardenRig rig)
                             rig.Animate(drone,_time,(float)delta,_preferences.ReducedMotion);
                     }
                     var push = _feedback.Reaction(enemy);
                     float fall = _preferences.ReducedMotion ? 0 : FallPose(enemy);
-                    float facing = enemy switch
-                    {
-                        BombBot or CombatDroneEnemy { IsGuardian:true } => 1,
-                        RaiderEnemy walker => walker.LookDirection,
-                        BiomeMob unit => unit.Facing,
-                        DroneEnemy or CombatDroneEnemy when enemy.CurrentState!=EnemyState.Patrol =>
-                            player.GlobalPosition.X<enemy.GlobalPosition.X ? -1 : 1,
-                        _ => enemy.Velocity.X<0 ? -1 : 1
-                    };
                     bool footfall = false;
                     if (model is PatrolRig patrol)
                     {
-                        patrol.Pose(enemy,player.RiderCenter,_time,(float)delta,_preferences.ReducedMotion,push,fall);
+                        patrol.Pose(enemy,player.RiderCenter,_time,(float)delta,_preferences.ReducedMotion,push,fall,turn);
                         footfall = patrol.Footfall;
                     }
                     if (enemy is BiomeMob mob)
@@ -577,7 +581,7 @@ public partial class MissionView3D : Node3D
                         UpdateMobWarning(mob);
                     }
                     _world.Sounds.Consider(enemy, enemy.GlobalPosition - player.RiderCenter, footfall);
-                    PoseEnemy(enemy,model,facing,push,fall);
+                    PoseEnemy(enemy,model,turn,push,fall);
                     _feedback.TrackAttack(enemy,model,_combatLights);
                     break;
                 case ExplosionEffect:

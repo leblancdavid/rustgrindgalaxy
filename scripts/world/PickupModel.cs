@@ -5,11 +5,28 @@ using System.Collections.Generic;
 internal partial class PickupModel : Node3D
 {
     internal Color Tint;
+    internal bool Scrap;
     internal MeshInstance3D Glow;
+    private bool _pulling;
     private Vector3 _offset;
     private float _age, _pullTime;
     private float _reveal;
     private ShaderMaterial _transport;
+
+    internal void Follow(Vector3 last, float time, float dt, bool steady, bool pulling, CombatFeedback feedback)
+    {
+        float phase = steady ? 0 : time*3 + Position.X*.018f;
+        Position += Vector3.Up * (4 + 2*Mathf.Sin(phase));
+        float turn = Scrap ? .55f*Mathf.Sin(phase) : 2*time;
+        Rotation = steady ? Vector3.Zero : new(0,turn,.13f*Mathf.Sin(phase));
+        if (pulling && !steady)
+        {
+            // A little trailing distance keeps the pull legible on fast passes.
+            if (_pulling) Position += (last-Position).LimitLength(26)*Mathf.Exp(-19*dt);
+            feedback.Tractor(Position,Tint);
+        }
+        _pulling = pulling && !steady;
+    }
 
     internal void Capture(Vector3 pack)
     {
@@ -81,23 +98,26 @@ public sealed partial class PlaceholderModels
         switch (item.Type)
         {
             case ModuleType.Visor:
-                Hull(root,default,new(34,16,9),dark);
-                Hull(root,new(0,6,4),new(31,3,3),trim);
-                Hull(root,new(0,0,5),new(29,8,3),tint).MaterialOverride = CrystalTip(tint);
-                Hull(root,new(0,-5,6),new(7,6,3),dark,Mathf.Pi/4);
+                Cowl(root,default,new(34,16,11),dark,profile:LensShell);
+                Cowl(root,new(0,6,0),new(31,4,12),trim,profile:LensShell);
+                Cowl(root,default,new(29,8,13),tint,profile:LensShell).MaterialOverride = CrystalTip(tint);
+                Hull(root,new(0,-5,0),new(7,6,14),dark,Mathf.Pi/4);
                 foreach (int side in new[] { -1,1 })
-                    Hull(root,new(16*side,0,0),new(5,10,10),tint);
+                    Cowl(root,new(16*side,0,0),new(5,10,10),tint,profile:Bracer);
                 break;
             case ModuleType.Hull:
-                Hull(root,new(0,-2,0),new(19,22,12),dark);
-                Hull(root,new(0,6,2),new(24,11,13),tint);
+                Cowl(root,new(0,-2,0),new(19,22,12),dark);
+                Cowl(root,new(0,6,0),new(24,12,17),tint,profile:Breastplate).PrintPanel(PanelPrint.Chest);
                 foreach (int side in new[] { -1,1 })
                 {
-                    Hull(root,new(13*side,8,0),new(10,10,13),trim,-side*.4f);
-                    Hull(root,new(6*side,-6,4),new(8,14,7),tint,-side*.32f);
-                    Hull(root,new(6*side,3,9),new(13,4,3),dark,side*.35f);
+                    Cowl(root,new(13*side,8,0),new(10,10,13),trim,-side*.4f,profile:ShoulderCap)
+                        .PrintPanel(PanelPrint.Vent);
+                    Cowl(root,new(6*side,-6,0),new(8,14,15),tint,-side*.32f,profile:Bracer);
+                    PairAcrossHull(Hull(root,new(6*side,3,8),new(13,4,3),dark,side*.35f));
                 }
-                Hull(root,new(0,1,11),new(5,5,2),tint,Mathf.Pi/4).MaterialOverride = CrystalTip(tint);
+                var seal = Hull(root,new(0,1,9.5f),new(5,5,2),tint,Mathf.Pi/4);
+                PairAcrossHull(seal);
+                seal.MaterialOverride = CrystalTip(tint);
                 break;
             case ModuleType.Board:
                 var field = new ShaderMaterial { Shader = GD.Load<Shader>("res://scripts/world/EnergyBoard.gdshader") };
@@ -117,8 +137,7 @@ public sealed partial class PlaceholderModels
         Shader = GD.Load<Shader>("res://scripts/world/SalvageGlow.gdshader")
     };
 
-    // Keep the mineral hue under a track lamp and in shadow. The small
-    // silver facets can still catch the full specular highlight.
+    // Keep the glass and chest seal legible under track lamps and in shadow.
     private Material CrystalTip(Color tint)
     {
         if (!_crystalTips.TryGetValue(tint,out var material))

@@ -169,7 +169,7 @@ public partial class PlayerController
         foreach (var node in GetTree().GetNodesInGroup("breakables"))
         {
             if (node is not Node2D item || GlobalPosition.DistanceTo(item.GlobalPosition) > radius) continue;
-            if (item is ShockHazard) item.QueueFree();
+            if (item is ShockHazard trap) trap.Break();
             if (item is LootProp loot) loot.CollectAndShatter(this);
         }
     }
@@ -187,7 +187,7 @@ public partial class PlayerController
         {
             foreach (var node in GetTree().GetNodesInGroup("salvage"))
                 if (node is MineralPickup item && item.GlobalPosition.DistanceTo(GlobalPosition) < AttractionRadius)
-                    item.GlobalPosition = item.GlobalPosition.MoveToward(GlobalPosition, 450 * dt * (1 + Stats["pickup_speed"]));
+                    item.PullToward(GlobalPosition, 450 * dt * (1 + Stats["pickup_speed"]));
         }
         TickRailEffects(dt);
     }

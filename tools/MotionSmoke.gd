@@ -19,6 +19,92 @@ func aim(point,height):
 	camera.size = height
 	camera.position = Vector3(point.x,-point.y,0)+camera.basis.z*520
 
+func reversals():
+	kit.SetFeedback(false,false)
+	var rider = view.get_node("Rider")
+	var board = view.get_node("EnergyBoard")
+	var helmet = rider.find_child("Visor",true,false).get_parent()
+	for take in 4:
+		var model = rider
+		var actor
+		player.velocity = Vector2.ZERO
+		player.position = origin
+		if take:
+			var index = view.get_child_count()
+			player.position.x += 340
+			match take:
+				1:
+					actor = dummy(player,Vector2(-264,0),100)
+					actor.process_mode = Node.PROCESS_MODE_INHERIT
+				2: actor = add_mob("Briar Hare",Vector2(-264,-12))
+				3:
+					actor = preload("res://scenes/enemies/CombatDrone.tscn").instantiate()
+					actor.position = player.position+Vector2(-264,-78)
+					actors.add_child(actor)
+			model = view.get_child(index)
+		await frames(20)
+		var previous = model.basis.x.normalized()
+		var front = 0.
+		var steps = 0
+		for tick in 36:
+			if tick in [2,20]:
+				var side = -1 if tick==2 else 1
+				if take:
+					player.position.x = actor.position.x+side*264
+				else:
+					player.velocity.x = 0
+					Input.action_press("ui_left" if side<0 else "ui_right")
+				front = 0.
+				steps = 0
+			if record:
+				await RenderingServer.frame_pre_draw
+				camera.size = [77,52,55,62][take]
+				camera.position = model.position+camera.basis.z*520+Vector3.UP*[-4,16,3,0][take]
+				camera.force_update_transform()
+				await motion_frame("reversal",take,2*tick)
+			await physics_frame
+			var forward = model.basis.z if take==3 else model.basis.x.normalized()
+			assert(model.basis.determinant()>.8 and model.basis.x.normalized().dot(previous)>.9)
+			previous = model.basis.x.normalized()
+			front = maxf(front,forward.z)
+			if absf(forward.x)<(.32 if take==3 else .9): steps += 1
+			if take:
+				assert(model.get_node("EnemyContact").global_basis.is_equal_approx(Basis.IDENTITY))
+			else:
+				assert(board.basis.x.x>.97 and absf(board.position.x-rider.position.x)<4)
+				if tick==6: assert(player.velocity.x<0 and helmet.global_basis.x.x<forward.x)
+			if tick in [17,35]:
+				assert(front>.96 and steps>=4,str("turn ",take," ",tick," ",front," ",steps))
+				assert(forward.x*(-1 if tick==17 else 1)>(.3 if take==3 else .93))
+				if not take: Input.action_release("ui_left" if tick==17 else "ui_right")
+		if take: await clear_shooter(actor)
+	# Turn back halfway through the arc, then switch Reduced Motion on mid-turn.
+	player.position = origin
+	player.velocity.x = -60
+	await frames(5)
+	var partial = rider.basis.x.normalized()
+	assert(partial.z>.7 and partial.x>0)
+	player.velocity.x = 60
+	await physics_frame
+	assert(rider.basis.x.x>partial.x and rider.basis.x.normalized().dot(partial)>.9)
+	await frames(6)
+	assert(rider.basis.x.x>.98)
+	player.velocity.x = -80
+	await frames(4)
+	kit.SetFeedback(true,false)
+	await physics_frame
+	assert(rider.basis.x.x<-.98)
+	player.velocity = Vector2.ZERO
+	await frames(26)
+	assert(rider.basis.x.x<-.98,"Turning back at rest")
+	player.velocity.x = 90
+	await physics_frame
+	assert(rider.basis.x.x>.98)
+	player.velocity = Vector2.ZERO
+	player.position = origin
+	kit.SetFeedback(false,false)
+	await frames(15)
+
 func jump(side,reduced):
 	kit.SetFeedback(reduced,false)
 	player.ResetTransientState()
@@ -109,10 +195,10 @@ func melee():
 	guard.process_mode = Node.PROCESS_MODE_INHERIT
 	var area = guard.get_node("MeleeHitbox")
 	var model = view.get_child(index)
-	var fist = model.get_node("Gauntlet")
-	var knuckles = fist.get_node("Fist")
 	var swings = []
 	for side in [-1,1]:
+		var arm = model.get_node("Guard" if side<0 else "Gauntlet")
+		var fist = arm.get_node("Fist")
 		for tick in 110:
 			await physics_frame
 			if area.monitoring: break
@@ -121,11 +207,16 @@ func melee():
 		player.position.x = guard.position.x-22*side
 		await frames(7)
 		assert(area.monitoring and model.basis.x.x*side>0)
-		assert(knuckles.to_global(Vector3(6,-3,4.6)).x*side>model.global_position.x*side)
-		assert(absf(knuckles.rotation.z)>.08)
-		swings.append(fist.rotation.z)
-		await frames(14)
-		assert(not area.monitoring and model.basis.x.x*side<0)
+		var knuckles = fist.get_node("Knuckles").global_position
+		assert(knuckles.z>model.global_position.z+10)
+		assert(knuckles.x*side>model.global_position.x*side and absf(fist.rotation.z)>.08)
+		swings.append(arm.rotation.z)
+		var turned = false
+		for tick in 22:
+			await physics_frame
+			if area.monitoring: assert(model.basis.x.x*side>.8)
+			if model.basis.x.z>.9: turned = true
+		assert(not area.monitoring and turned and model.basis.x.x*side<-.9)
 	assert(absf(swings[0]-swings[1])>.3)
 	# The hinged boots detach with the other painted panels on destruction.
 	var boot = model.get_node("LeftLeg/Boot").mesh
@@ -378,6 +469,7 @@ func run():
 	camera.rotation_degrees.x = -13
 	current_scene.add_child(camera)
 	camera.current = true
+	await reversals()
 	await jump(1,false)
 	await jump(-1,false)
 	await jump(1,true)

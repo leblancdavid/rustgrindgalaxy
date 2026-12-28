@@ -23,6 +23,9 @@ public partial class LootProp : Area2D
     private MineralType _secondaryMineral = MineralType.Azure;
     private bool _shattered;
     public bool IsShattered => _shattered;
+    internal float ShatterElapsed => _shatterElapsed;
+    // Distance from the area origin to the deck along the local normal.
+    internal float FloorDepth => (_height * .5f - _groundOffset) * Mathf.Cos(Rotation);
     internal int FragmentCount => _debris?.Count ?? 0;
     internal Sprite2D Fragment(int index) => _debris[index].Node;
     internal Color OreColor(int index) => LevelColorPalette.GetMineralLight(
@@ -42,7 +45,7 @@ public partial class LootProp : Area2D
     private PlayerController _rider;
     private readonly PhysicsShapeQueryParameters2D _query = new() { CollisionMask = 2 };
 
-    private const float DebrisGravity = 500f;
+    private const float DebrisGravity = 640f;
     private const float ShatterDuration = 1.2f;
     private const float PropVisualScale = 1.5f;
 
@@ -171,8 +174,9 @@ public partial class LootProp : Area2D
         var rng = new RandomNumberGenerator();
         rng.Randomize();
         var totalAmount = rng.RandiRange(MinAmount, MaxAmount);
+        var mouth = GlobalPosition + Vector2.Up * (18 - FloorDepth);
         if (Type == LootType.Crate && player.BonusMaterial())
-            LootPickup.Spawn(GetParent(), GlobalPosition, player, LootPickupType.Mineral, _primaryMineral, 1);
+            LootPickup.Spawn(GetParent(), mouth, player, LootPickupType.Mineral, _primaryMineral, 1);
 
         var count = Type switch
         {
@@ -185,7 +189,10 @@ public partial class LootProp : Area2D
 
         for (var i = 0; i < count; i++)
         {
-            var offset = new Vector2(rng.RandfRange(-12f, 12f), rng.RandfRange(-8f, 8f));
+            // Fan the contents out before the magnet takes over. Even equal
+            // drops should separate enough to read as distinct silhouettes.
+            float lane = i - (count - 1) * .5f;
+            var offset = new Vector2(lane * 6 + rng.RandfRange(-2, 2), rng.RandfRange(-5, 5));
             var type = LootPickupType.Mineral;
 
             if (Type != LootType.MineralPatch)
@@ -199,8 +206,8 @@ public partial class LootProp : Area2D
             if (type == LootPickupType.Mineral)
                 mineral = rng.Randf() < 0.6f ? _primaryMineral : _secondaryMineral;
 
-            LootPickup.Spawn(GetParent(), GlobalPosition + offset, player, type, mineral,
-                amountPerPickup + (i < totalAmount % count ? 1 : 0));
+            LootPickup.Spawn(GetParent(), mouth + offset, player, type, mineral,
+                amountPerPickup + (i < totalAmount % count ? 1 : 0), lane * 53);
         }
 
         PlayShatter();
@@ -255,17 +262,18 @@ public partial class LootProp : Area2D
                 frag.ZIndex = ZIndex + 2;
 
                 var localX = -_width / 2f + fragW * (c + 0.5f);
-                var localY = -_height / 2f + fragH * (r + 0.5f);
+                var localY = FloorDepth - _height + fragH * (r + 0.5f);
                 frag.Position = new Vector2(localX, localY);
                 AddChild(frag);
 
+                float side = localX == 0 ? (r == 0 ? 1 : -1) : Mathf.Sign(localX);
                 var state = new FragmentState
                 {
                     Node = frag,
                     Velocity = new Vector2(
-                        rng.RandfRange(-80f, 80f),
-                        rng.RandfRange(-200f, -80f)),
-                    RotSpeed = rng.RandfRange(-4f, 4f),
+                        localX * 5 + side * rng.RandfRange(30, 78),
+                        rng.RandfRange(-189, -122) + r * 32),
+                    RotSpeed = side * rng.RandfRange(5, 11),
                 };
 
                 _debris.Add(state);
@@ -277,7 +285,7 @@ public partial class LootProp : Area2D
     private void UpdateShatter(float delta)
     {
         _shatterElapsed += delta;
-        var floorLocalY = _height / 2f - _groundOffset;
+        var floorLocalY = FloorDepth - 2;
 
         for (var i = 0; i < _debris.Count; i++)
         {
@@ -288,17 +296,15 @@ public partial class LootProp : Area2D
             if (newPos.Y >= floorLocalY)
             {
                 newPos.Y = floorLocalY;
-                state.Velocity = Vector2.Zero;
+                state.Velocity = state.Velocity.Y > 55
+                    ? state.Velocity * new Vector2(.58f, -.36f) : Vector2.Zero;
+                state.RotSpeed *= .46f;
             }
 
             state.Node.Position = newPos;
             state.Node.Rotation += state.RotSpeed * delta;
 
-            if (_shatterElapsed > 0.4f)
-            {
-                var t = (_shatterElapsed - 0.4f) / 0.4f;
-                state.Node.Modulate = new Color(1f, 1f, 1f, Mathf.Clamp(1f - t, 0f, 1f));
-            }
+            state.Node.Modulate = new Color(state.Node.Modulate, 1 - Mathf.SmoothStep(.52f, .95f, _shatterElapsed));
 
             _debris[i] = state;
         }

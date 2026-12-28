@@ -33,7 +33,7 @@ internal partial class OrdnanceRig : Node3D
             new(0,.86f*_suspension.Air-.93f*_suspension.Land+.34f*charge*Mathf.Sin(_clock*21),0);
     }
 
-    internal void Aim(CombatDroneEnemy drone, Vector2 target, float dt, GameSettings settings)
+    internal void Aim(CombatDroneEnemy drone, Vector2 target, float dt, GameSettings settings, float facing)
     {
         _clock += dt;
         // Hand off to the Keeper's marked strike once the press starts.
@@ -55,14 +55,14 @@ internal partial class OrdnanceRig : Node3D
         float scan = settings.ReducedMotion ? 0 : Mathf.Sin(_clock*3+drone.MotionPhase)*(1-_extension);
         _bank = Mathf.Lerp(_bank,Mathf.Clamp(drone.Velocity.X/110,-1,1),1-Mathf.Exp(-7*dt));
         _lift = Mathf.Lerp(_lift,Mathf.Clamp(-drone.Velocity.Y/110,-1,1),1-Mathf.Exp(-9*dt));
-        Eye.Position = new(1.5f+scan,rise,drone.IsGuardian ? 13 : 11);
+        Eye.Position = new(1.5f*facing+scan,rise,drone.IsGuardian ? 13 : 11);
         for (int i=0;i<2;i++)
         {
             int side = i*2-1;
             float open = _extension*(settings.ReducedMotion ? .35f : 1);
             Kick[i] = settings.ReducedMotion ? 0 : Kick[i]*Mathf.Exp(-17*dt);
             float trim = settings.ReducedMotion ? 0 : (_lift-.92f*side*_bank+.51f*side*scan)*(1-open);
-            Pods[i].Position = new(side*(13+2*open-3*Kick[i]),-7-3*open+2*Kick[i]+trim,6);
+            Pods[i].Position = new(side*(13+2*open-3*Kick[i]),-7-3*open+2*Kick[i]+trim,0);
             Pods[i].Rotation = Vector3.Back*(side*(.18f*open-.39f*Kick[i]+trim*.13f));
         }
     }
@@ -80,12 +80,16 @@ public sealed partial class PlaceholderModels
         var lens = new MeshInstance3D
         {
             Name = "BurstLens", Mesh = _halo, MaterialOverride = _burstLens,
-            Position = optic+Vector3.Back*1.45f ?? new Vector3(0,-2,6),
+            Position = optic+Vector3.Back*1.45f ?? new Vector3(0,-2,12),
             Scale = new(-side*24,12,1), Visible = optic==null,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         };
         mount.AddChild(lens);
-        if (optic!=null) lens.SetInstanceShaderParameter("sensor",true);
+        if (optic!=null)
+        {
+            PairAcrossHull(lens);
+            lens.SetInstanceShaderParameter("sensor",true);
+        }
         return lens;
     }
 
@@ -95,42 +99,35 @@ public sealed partial class PlaceholderModels
         bot.AddChild(bot.Wheel);
         if (_tread == null)
         {
-            using var rim = new ArmorDetails();
+            using var rim = new ArmorDetails(paired:true);
             rim.Disc(ArmorDetails.Carbon,7,default,11.4f,14);
             for (int i=0;i<16;i++)
             {
                 var axis = Vector2.FromAngle(i*Mathf.Tau/16);
                 rim.Bar(i%4==0 ? ArmorDetails.Brass : ArmorDetails.Iron,8,axis*9,axis*12.5f,3.9f,16);
-                var tooth = axis.Orthogonal();
-                rim.Bar(ArmorDetails.Carbon,8.22f,axis*10.5f-tooth,axis*11.5f+tooth,.72f,1);
-                if (i%4==0) rim.Bar(ArmorDetails.Alloy,8.4f,axis*11-tooth,axis*12+tooth,.53f);
             }
             _tread = rim.Bake();
         }
         Fit(bot.Wheel,_tread);
         Plating(bot,default,new(19,19,19),colors?.Secondary ?? new Color("ae3827"),shape:MobShape.Orb);
-        using var shell = new ArmorDetails();
-        shell.Disc(ArmorDetails.Iron,10,default,9.8f,2);
+        using var shell = new ArmorDetails(paired:true);
+        shell.Disc(ArmorDetails.Iron,10,default,9.8f,4,ArmorDetails.Mark.Bezel);
         shell.Disc(colors?.Primary ?? new Color("bd452d"),10.6f,default,8.7f,1);
-        shell.Bar(Ink,11,new(-6,-4),new(6,-4),4);
+        shell.Bar(Ink,11.7f,new(-6.5f,-4),new(6.5f,-4),4.4f,2);
         for (int s=-1;s<=1;s+=2)
-        {
             shell.Hinge(new(s*8,1),11,2.2f);
-            shell.Bar(ArmorDetails.Carbon,11,new(s*3,6),new(s*7,3),1.42f);
-            shell.Bar(ArmorDetails.Brass,11.3f,new(s*4,5.3f),new(s*6,3.8f),.74f);
-            shell.Bar(ArmorDetails.Iron,11.3f,new(s*6,-2),new(s*5,-6),1.5f);
-        }
-        shell.Bar(ArmorDetails.Carbon,11,new(-3,-7),new(3,-7),1);
-        shell.Bar(colors?.Trim ?? ArmorDetails.Alloy,11,new(-4,6),new(4,6),1.3f);
+        shell.Grille(colors?.Trim ?? ArmorDetails.Iron,11,1,new(0,5.9f),7.5f,3.1f);
         Fit(bot,shell.Bake());
-        Hull(bot,new(0,1,11),new(13,5,3),Ink);
-        bot.Eye = Hull(bot,new(0,1,13),new(8,3,2),Red);
+        PairAcrossHull(Cowl(bot,new(0,1,11),new(13,5,3),Ink));
+        bot.Eye = Cowl(bot,new(0,1,13),new(8,3,2),Red,profile:LensShell);
+        PairAcrossHull(bot.Eye);
         bot.Eye.MaterialOverride = _optic;
         var gauge = new Node3D { Name = "Fuse" };
         bot.AddChild(gauge);
         for (int i=0;i<5;i++)
         {
             var cell = Box(gauge,new((i-2)*2.5f,-4,12),new(1.7f,2.8f,1),Ink,-.22f);
+            PairAcrossHull(cell);
             cell.MaterialOverride = _lighting.Lens(i<2 ? Red : Gold);
             cell.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             bot.Gauge[i] = cell;

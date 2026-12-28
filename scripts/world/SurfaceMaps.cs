@@ -10,16 +10,24 @@ internal enum FinishMap
     Chitin, Membrane, Spore, Nacre
 }
 
+// The twelve tiles in tools/ArmorPrints.py. Zero leaves the finish untouched.
+internal enum PanelPrint
+{
+    None, Crown, Chest, Shoulder, Vent, Raider, Fist, Engine, Pod, Bolt, Bezel, Pack, Shell
+}
+
 internal static class SurfaceMaps
 {
-    private static readonly Texture2DArray Pigments = Layers("Surfaces");
-    private static readonly Texture2DArray Relief = Layers("Relief");
+    private static readonly int FinishCount = System.Enum.GetValues<FinishMap>().Length;
+    private static readonly Texture2DArray Pigments = Layers("Surfaces",FinishCount);
+    private static readonly Texture2DArray Relief = Layers("Relief",FinishCount);
+    private static readonly Texture2DArray Prints = Layers("ArmorPrints",System.Enum.GetValues<PanelPrint>().Length-1);
     private static readonly ImageTexture Flow = DataTexture("EffectFlow");
     private static readonly ImageTexture Impact = DataTexture("ImpactWear");
     internal static readonly ShaderMaterial Scenery = Bind(GD.Load<ShaderMaterial>("res://scripts/world/Scenery.tres"));
 
     // Split once before generating mipmaps. Each material wraps and filters independently.
-    private static Texture2DArray Layers(string name)
+    private static Texture2DArray Layers(string name,int count)
     {
         using var sheet = GD.Load<Texture2D>($"res://assets/materials/{name}.png").GetImage();
         if (sheet.IsCompressed()) sheet.Decompress();
@@ -27,7 +35,6 @@ internal static class SurfaceMaps
         sheet.Convert(Image.Format.Rgba8);
         int size = sheet.GetWidth()/4;
         var slices = new Array<Image>();
-        int count = System.Enum.GetValues<FinishMap>().Length;
         if (sheet.GetHeight()*4 != size*count)
             throw new System.InvalidOperationException($"Unexpected {name} sheet size. Reimport assets/materials.");
         for (int i=0;i<count;i++)
@@ -45,6 +52,13 @@ internal static class SurfaceMaps
 
     // Opaque batches can carry the layer in the unused vertex/instance alpha byte.
     internal static Color WithFinish(Color color, FinishMap map) => new(color,(int)map/255f);
+
+    internal static MeshInstance3D PrintPanel(this MeshInstance3D part,PanelPrint side=PanelPrint.None,
+        PanelPrint end=PanelPrint.None,PanelPrint top=PanelPrint.None)
+    {
+        part.SetInstanceShaderParameter("panel_print",new Vector3((int)side,(int)end,(int)top));
+        return part;
+    }
 
     internal static ShaderMaterial Bind(ShaderMaterial material, FinishMap map = FinishMap.Alloy)
     {
@@ -74,6 +88,7 @@ internal static class SurfaceMaps
     {
         var material = Bind(new ShaderMaterial { Shader = shader },map);
         material.SetShaderParameter("impact_map",Impact);
+        material.SetShaderParameter("armor_prints",Prints);
         return material;
     }
 

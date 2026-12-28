@@ -20,14 +20,18 @@ internal partial class MobShell : Node3D
 
     internal Vector3 Muzzle(MobBody body, Vector2 direction)
     {
+        // Each weapon has a matching port on the opposite flank. Follow the
+        // one facing the play camera after the shell turns through depth.
+        float side = GlobalBasis.Z.Z<0 ? -1 : 1;
+        var eye = Optic.Position;
         return body switch
         {
-            MobBody.SiegeWalker => _joints[MobJoint.Barrel].ToGlobal(new(13,25,6)),
-            MobBody.Cannon => _joints[MobJoint.Barrel].ToGlobal(new(13,21,5)),
-            MobBody.Bloom or MobBody.Fungus => _joints[MobJoint.Crown].ToGlobal(new(3,10,6)),
-            MobBody.Bell when direction.Y>.45f => _joints[MobJoint.TailTip].ToGlobal(new(0,-13,4)),
-            MobBody.Tread => _joints[MobJoint.Shield].ToGlobal(new(15,1,8)),
-            _ => Optic.GlobalPosition
+            MobBody.SiegeWalker => _joints[MobJoint.Barrel].ToGlobal(new(13,25,6*side)),
+            MobBody.Cannon => _joints[MobJoint.Barrel].ToGlobal(new(13,21,5*side)),
+            MobBody.Bloom or MobBody.Fungus => _joints[MobJoint.Crown].ToGlobal(new(3,10,6*side)),
+            MobBody.Bell when direction.Y>.45f => _joints[MobJoint.TailTip].ToGlobal(new(0,-13,4*side)),
+            MobBody.Tread => _joints[MobJoint.Shield].ToGlobal(new(15,1,8*side)),
+            _ => _joints[MobJoint.Sensor].ToGlobal(new(eye.X,eye.Y,eye.Z*side))
         };
     }
 

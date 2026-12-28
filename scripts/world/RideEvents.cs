@@ -138,8 +138,8 @@ public sealed class RideEvents(World world, MissionRunData mission)
                     var gem = gems.Instantiate<MineralPickup>();
                     gem.Position = Origin + new Vector2(px, _tile.GetGroundYAt(px)-16);
                     gem.Collected = () => Progress++;
-                    Add(gem);
                     gem.SetMineral(mission.SecondaryMineral);
+                    Add(gem);
                 }
                 break;
             case RideEvent.Parkour:

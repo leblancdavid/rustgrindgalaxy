@@ -17,7 +17,7 @@ public partial class MissionView3D
             return;
         }
         warning.Visible = mob.Telegraphing;
-        if (warning.TopLevel && warning.Visible) warning.Position = Point(mob.WarningCenter,10);
+        if (warning.Visible) warning.Position = Point(mob.WarningCenter,10);
         warning.Scale = Vector3.One * mob.WarningRadius;
         warning.Transparency = .5f * (1 - mob.Charge);
         if (warning.GetChildCount()==0) return;
@@ -42,7 +42,30 @@ public partial class MissionView3D
         return enemy.FallDirection*(tip*tip-.071f*bounce)*(1-Mathf.SmoothStep(.225f,.395f,time));
     }
 
-    private void PoseEnemy(EnemyBase enemy, Node3D model, float facing, Vector2 push, float fall)
+    private void TurnEnemy(EnemyBase enemy, FacingTurn turn, float riderX, float dt)
+    {
+        float dx = riderX-enemy.GlobalPosition.X;
+        float direction = enemy switch
+        {
+            RaiderEnemy walker => walker.LookDirection,
+            BiomeMob unit => unit.Facing,
+            DroneEnemy or CombatDroneEnemy when enemy.CurrentState!=EnemyState.Patrol =>
+                Mathf.Abs(dx)>4 ? Mathf.Sign(dx) : 0,
+            _ => Mathf.Abs(enemy.Velocity.X)>3 ? Mathf.Sign(enemy.Velocity.X) : 0
+        };
+        // A swing can commit the instant a rider crosses into melee range.
+        // The visible gauntlet must be on the hitbox side from that frame on.
+        bool instant = _preferences.ReducedMotion || enemy is RaiderEnemy { Swinging:true };
+        float duration = enemy switch
+        {
+            CombatDroneEnemy { IsGuardian:true } or BiomeMob { Species.Role: MobRole.Heavy } => .24f,
+            RaiderEnemy => .17f,
+            _ => .19f
+        };
+        turn.Advance(direction,dt,duration,instant);
+    }
+
+    private void PoseEnemy(EnemyBase enemy, Node3D model, FacingTurn facing, Vector2 push, float fall)
     {
         float down = Mathf.Abs(fall);
         bool walker = enemy is RaiderEnemy;
@@ -52,7 +75,7 @@ public partial class MissionView3D
         if (!_preferences.ReducedMotion)
         {
             if (enemy is RaiderEnemy raider && model is PatrolRig patrol)
-                angle += facing*(.12f*patrol.Windup-.185f*raider.Strike);
+                angle += facing.Side*(.12f*patrol.Windup-.185f*raider.Strike);
             if (enemy is DroneEnemy or CombatDroneEnemy)
             {
                 float bank = Mathf.Clamp(enemy.Velocity.X/128,-1,1);
@@ -68,8 +91,16 @@ public partial class MissionView3D
         float slope = down>0 && enemy.IsOnFloor() ? -Mathf.Asin(Mathf.Clamp(enemy.GetFloorNormal().X,-1,1)) : 0;
         var turn = new Basis(Vector3.Back,angle+slope*down-(walker ? 1.49f : .48f)*fall);
         var roll = new Basis(Vector3.Right,walker ? .1f*down : 1.19f*down);
-        var basis = turn*roll*new Basis(Vector3.Up,-.25f+push.X*.11f)
-            *Basis.FromScale(new Vector3(facing,1-compress,1)*size);
+        // Scouts and gunners aim out of the broad face between the two pods.
+        // Keep both charge lamps in view as they swivel across the route.
+        var yaw = enemy switch
+        {
+            BombBot or CombatDroneEnemy { IsGuardian:true } => new Basis(Vector3.Up,.2f*facing.Side),
+            DroneEnemy or CombatDroneEnemy => new Basis(Vector3.Up,.4f*facing.Side),
+            _ => facing.Yaw(.25f)
+        };
+        var basis = turn*roll*new Basis(Vector3.Up,push.X*.11f)*yaw
+            *Basis.FromScale(new Vector3(1,1-compress,1)*size);
         var offset = new Vector3(push.X*3.5f,-push.Y*3.1f,0)*(1-down);
         if (walker)
         {

@@ -112,17 +112,13 @@ public partial class ShipDeck : Node2D
             Box(x,-154,-53,10,250,20,"384965");
             Box(x,-47,-46,22,21,28,"1e3148");
             Box(x,-173,-45,19,18,27,"516581");
-            Box(x,-173,-31,13,11,3,"101d32");
-            for (int j=-1;j<=1;j++)
-                Box(x+j*3.5f,-173,-29,1.8f,6,1,"ffb43c").Rotation = new(0,0,-.32f);
+            frames.Grille(ArmorDetails.Brass,-29.5f,5,new(x,-173),13,10);
             Box(x,-110,-41,6,110,4,"14263e");
             Box(x,-101,-38,2,75,2,"60a5be");
             frames.Bar(ArmorDetails.Carbon,-40,new(x,-182),new(x,-266),7,6);
             frames.Bar(ArmorDetails.Iron,-36,new(x,-190),new(x,-248),3,5);
             frames.Bar(ArmorDetails.Brass,-33,new(x,-202),new(x,-236),1.3f);
-            frames.Bar(ArmorDetails.Iron,-33,new(x,-250),new(x,-268),11,6);
-            for (int j=0;j<3;j++)
-                frames.Bar(ArmorDetails.Carbon,-32,new(x-4,-255-j*4),new(x+4,-255-j*4),2);
+            frames.Grille(ArmorDetails.Iron,-33,6,new(x,-259),11,18);
             for (int s=-1;s<=1;s+=2)
             {
                 // Window braces run from the jamb to the lintel and sill, with the copper line inset.
@@ -149,9 +145,7 @@ public partial class ShipDeck : Node2D
                 .Layers |= PlaceholderModels.TrackLayer;
             Box(x,-279,40,26,3,5,"18263c");
             Box(x,-278,42,15,2,3,"64ccd7");
-            Box(x,-293,45,25,8,4,"142138");
-            for (int v=-1;v<=1;v++)
-                Box(x+v*6,-293,48,2,6,2,"435978").Rotation = new(0,0,-.4f);
+            _models.Hull(_scene,new(x,-293,45),new(25,8,4),new("293d58"),finish:FinishMap.Grate);
         }
         for (int i = 0; i < 5; i++) StationModel(i);
         for (int i=0;i<_badges.Length;i++)

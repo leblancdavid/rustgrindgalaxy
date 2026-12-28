@@ -2,14 +2,18 @@ shader_type spatial;
 instance uniform float windup = 0.;
 instance uniform float pitch = 0.;
 instance uniform int aperture_kind = 0;
-varying vec2 aperture;
+varying vec3 aperture;
 
 void vertex() {
-    aperture = VERTEX.xy;
+    aperture = VERTEX;
 }
 
 void fragment() {
-    vec2 p = aperture*vec2(1.35,1.8);
+    vec2 p = aperture.xy*vec2(1.35,1.8);
+    // A raider's glass wraps around the nose between the two side lenses.
+    if (aperture_kind == 5) {
+        p.x = mix(p.x,abs(aperture.z)*1.8,smoothstep(.29,.48,aperture.x));
+    }
     vec2 iris = p-vec2(.08,pitch*.24);
     float radius = length(iris*vec2(1.2,.82));
     float lens = 1.-smoothstep(.25,.83,radius);

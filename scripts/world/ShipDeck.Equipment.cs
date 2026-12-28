@@ -25,7 +25,7 @@ public partial class ShipDeck
             lamp.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         }
         using var frame = new ArmorDetails();
-        using var parts = new ArmorDetails();
+        using var parts = new ArmorDetails(paired:true);
         for (int s=-1;s<=1;s+=2)
         {
             // The supply pipe behind each bay carries its station color at the couplings.
@@ -35,8 +35,7 @@ public partial class ShipDeck
                 frame.Bar(j==0 ? tint : Alloy,-9,new(s*(24+j*14),51),new(s*(24+j*14),57),2,3);
             frame.Bar(Iron,11,new(s*6,-28),new(s*46,-28),5,3);
             frame.Bar(Carbon,12,new(s*8,-28),new(s*43,-28),3,2);
-            for (int j=0;j<5;j++)
-                frame.Bar(Alloy,13,new(s*(10+j*4),-29),new(s*(12+j*4),-27),1.3f);
+            frame.Grille(Iron,12.4f,1,new(s*19,-28),17,3.2f);
             frame.Bar(tint,13,new(s*33,-28),new(s*41,-28),1.3f);
             frame.Bar(Iron,1,new(s*36,-18),new(s*36,13),3,5);
             frame.Bar(Alloy,2,new(s*36,13),new(s*30,18),2);
@@ -57,16 +56,12 @@ public partial class ShipDeck
                     for (int s=-1;s<=1;s+=2)
                     {
                         frame.Bar(Iron,7,new(a-8,s*13),new(a+8,s*13),5,7);
-                        frame.Bar(Alloy,7.5f,new(a-6,s*12),new(a+6,s*12),1);
                         frame.Bar(Brass,7,new(a+6*s,-11),new(a+6*s,11),1.5f,3);
-                        frame.Bar(Carbon,7.4f,new(a-7,s*14),new(a+7,s*14),1.4f);
-                        frame.Bar(Brass,8,new(a-5,s*14),new(a-1,s*14),1);
-                        frame.Disc(Alloy,8,new(a+5,s*14),.8f);
+                        frame.Disc(Alloy,7.4f,new(a+5,s*13),1);
                     }
                     frame.Bar(Brass,5,new(a,14),new(a,18),4,3);
                     frame.Bar(Iron,7,new(a-4,17),new(a+4,17),2);
                     for (int j=-2;j<=2;j++) frame.Bar(Carbon,7,new(a-5,j*4),new(a-2,j*4),1);
-                    frame.Bar(Alloy,7,new(a+3,-9),new(a+3,8),.8f);
                 }
                 frame.Bar(Iron,0,new(-20,16),new(20,16),3,4);
                 break;
@@ -107,9 +102,7 @@ public partial class ShipDeck
                 for (int j=0;j<4;j++)
                     frame.Bar(Iron,-1,new(-32,-4+j*5),new(-6,-4+j*5),.65f);
                 frame.Bar(Carbon,1,new(-31,-14),new(-5,-14),5,7);
-                for (int j=0;j<6;j++)
-                    frame.Bar(j<2 ? Brass : Alloy,2,new(-30+j*4,-15),new(-29+j*4,-13),1.8f);
-                frame.Bar(tint,6,new(11,-15),new(25,-15),1);
+                frame.Grille(Iron,1.5f,2,new(-18,-14),20,4);
                 Lit(bay,new(18,-12,4),new(15,1.5f,2));
                 for (int i=0;i<5;i++)
                 {
@@ -163,10 +156,9 @@ public partial class ShipDeck
                     frame.Bar(Alloy,2,new(s*29,-9),new(s*21,-9),2,4);
                     frame.Hinge(new(s*22,-17),3,2.4f);
                 }
-                MiningShip(parts);
-                Lit(machine,new(-20,0,1),new(2,8,9));
-                Lit(machine,new(8,4,6),new(7,1.5f,1));
-                _models.Fit(machine,parts.Bake());
+                _models.Fit(machine,MiningShip());
+                Lit(machine,new(-20,0,0),new(2,8,9));
+                Lit(machine,new(8,4,0),new(7,1.5f,11));
                 bay.AddChild(_cargo);
                 bay.AddChild(_away);
                 for (int i=-1;i<=1;i++)
@@ -181,34 +173,22 @@ public partial class ShipDeck
         _models.Fit(bay,frame.Bake());
     }
 
-    internal static void MiningShip(ArmorDetails parts)
+    internal static ArrayMesh MiningShip()
     {
-        parts.Plate(Alloy,4,8,new(-16,4),new(-6,8),new(9,8),new(19,1),new(14,-4),new(-16,-4));
+        using var parts = new ArmorDetails(paired:true);
+        parts.Panel(Alloy,4,8,ArmorDetails.Mark.Intake,new(8,-1.2f),new(4.2f,1.9f),
+            new(-16,4),new(-6,8),new(9,8),new(19,1),new(14,-4),new(-16,-4));
         parts.Plate(Carbon,5,2,new(3,7),new(9,7),new(16,2),new(4,2));
-        parts.Plate(Brass,6,3,new(-12,1),new(2,1),new(-4,-6),new(-16,-6));
-        parts.Plate(Iron,1,4,new(-19,11),new(-15,11),new(-9,3),new(-16,2));
+        parts.Plate(Brass,6,6,new(-12,1),new(2,1),new(-4,-6),new(-16,-6));
+        parts.Plate(Iron,2,4,new(-19,11),new(-15,11),new(-9,3),new(-16,2));
         parts.Bar(Carbon,6,new(-17,-5),new(-17,5),6,10);
         parts.Hinge(new(-6,-2),6,2.6f);
         parts.Plate(Brass,4,6,new(16,3),new(27,-1),new(16,-5));
         parts.Bar(Iron,5,new(16,-5),new(16,3),3,8);
-        parts.Bar(Carbon,5,new(18,2),new(20,-3),1.5f);
-        parts.Bar(Carbon,5,new(21,1),new(22,-2),1.2f);
-        for (int i=0;i<3;i++) parts.Bar(Iron,5,new(5+i*3,-3),new(6+i*3,0),1.4f);
-        // Courier markings, inspection hatch and a reinforced engine collar.
-        for (int i=0;i<2;i++) parts.Bar(Brass,4.4f,new(-10+i*2,2),new(-8+i*2,6),1.1f);
-        parts.Plate(Iron,4.5f,1,new(-5,5),new(1,5),new(1,2),new(-5,2));
-        parts.Bar(Carbon,4.8f,new(-4,3.5f),new(0,3.5f),.8f);
-        parts.Bar(Iron,6.4f,new(-16,-4),new(-16,4),1.1f);
-        for (int i=-1;i<=1;i++) parts.Bar(Iron,6.4f,new(-19,i*3),new(-16,i*3),.64f);
-        parts.Bar(Carbon,4.7f,new(-16,8),new(-12,5),1.1f);
-        parts.Bar(Brass,4.8f,new(-16,10),new(-14,8.5f),1.3f);
-        parts.Bar(Iron,5.4f,new(3,1.5f),new(14,1.5f),.72f);
-        parts.Bar(Alloy,5.3f,new(4,6.5f),new(9,6.5f),.65f);
-        parts.Bar(Brass,5.4f,new(3,-4),new(13,-4),.85f);
-        parts.Bar(Iron,5.5f,new(-12,-5),new(-13,-7),1.6f);
-        parts.Bar(Alloy,5.7f,new(-15,-7),new(-10,-7),.9f);
-        parts.Disc(Alloy,6.3f,new(-12,-3.8f),.58f);
-        parts.Disc(Alloy,6.3f,new(-2,-.5f),.58f);
+        parts.Panel(Iron,4.5f,1,ArmorDetails.Mark.Courier,new(-4,4),new(4.6f,2.1f),
+            new(-10,4),new(-6,6.6f),new(1,6.6f),new(1,1.5f),new(-9,1.5f));
+        parts.Bar(Iron,6.4f,new(-17,-4),new(-17,4),2);
+        return parts.Bake();
     }
 
     private void AnimateEquipment(float delta)

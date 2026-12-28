@@ -11,8 +11,8 @@ output = Path(__file__).resolve().parents[1] / "docs/art"
 font = ImageFont.truetype("C:/Windows/Fonts/segoeuib.ttf", 23)
 
 
-def shot(name):
-    with Image.open(source / f"smoke-{name}.png") as image:
+def shot(name, folder=source):
+    with Image.open(folder / f"smoke-{name}.png") as image:
         return image.convert("RGB").resize((1920, 1080), Image.Resampling.LANCZOS)
 
 
@@ -148,9 +148,9 @@ def ship_gallery():
 
 
 def destination_gallery():
-    sheet = Image.new("RGB", (1028, 648), "#111b2b")
+    sheet = Image.new("RGB", (1088, 648), "#111b2b")
     for i, site in enumerate([0, 3, 1, 2]):
-        sheet.paste(shot(f"destination-{site}").crop((800, 276, 1828, 432)), (0, 164*i))
+        sheet.paste(shot(f"destination-{site}").crop((740, 276, 1828, 432)), (0, 164*i))
     sheet.save(output / "Destinations.jpg", quality=95)
 
 
@@ -204,7 +204,7 @@ def salvage_gallery():
     sheet = Image.new("RGB", (1448, 1546 if variants else 690), "#111b2b")
     for i, (name, top, caption) in enumerate([
         ("salvage", 108, "Crate, scrap pile and mineral patch"),
-        ("fragments", 0, "Debris and collectible drops"),
+        ("fragments", 38, "Debris and collectible drops"),
     ]):
         frame = shot(name).resize((720, 405), Image.Resampling.LANCZOS)
         sheet.paste(frame.crop((0, top, 720, top+292)), (728*i, 0))
@@ -217,18 +217,20 @@ def salvage_gallery():
         for i, caption in enumerate(["Containers", "Scrap", "Mineral patches"]):
             label(sheet, 298+i*426, 1522, caption)
     sheet.save(output / "Salvage.jpg", quality=96)
+    if (source / "smoke-salvage-pull.png").exists():
+        shot("salvage-pull").save(output / "SalvageRide.jpg", quality=95, subsampling=0)
 
 
 def riding_gallery():
     shots = [
-        ("edge-jump", 635, 410, "Takeoff"),
+        ("edge-jump", 648, 372, "Takeoff"),
         ("touchdown", 810, 560, "Landing"),
         ("rail-contact", 630, 560, "Grind"),
     ]
     recovery = [
         ("hit-protection", 810, 525, "Hit protection"),
         ("fall-90", 874, 733, "Board ejection"),
-        ("recover-90", 884, 733, "Leftward remount"),
+        ("recover-90", 805, 733, "Leftward remount"),
     ]
     if all((source / f"smoke-{name}.png").exists() for name, *_ in recovery):
         shots.extend(recovery)
@@ -429,6 +431,12 @@ def signal_playback():
     playback("signal", "SignalPlayback", ["Checkpoint on a descent", "Shock trap  /  rearm and suppress", "Extraction gate"])
 
 
+def salvage_playback():
+    """SalvageSmoke --motion."""
+    playback("salvage", "SalvagePlayback", ["Crystal  /  tractor beam and transfer",
+                                           "Reinforced case", "Scrap pile", "Mineral patch"])
+
+
 def impact_gallery():
     """CombatArtSmoke --motion: record the strike, recoil and dissipating plume."""
     playback("impact", "ImpactPlayback", ["Flamethrower", "Acid Spit", "Ice Lance", "Carrier breakup"])
@@ -446,6 +454,34 @@ def flight_playback():
                                             "Briar Hare  /  pounce", "Pursuit Dart  /  dive"])
     playback("burst", "BurstPlayback", ["Drone  /  burst warning", "Arc Welder  /  volley",
                                          "Pollen Weevil  /  strafe", "Drone  /  reduced motion and flash"])
+
+
+def turn_gallery():
+    """MotionSmoke --motion: sample every 60 Hz frame of both direction changes."""
+    names = ["Ren", "Raider", "Briar Hare", "Gunner"]
+    samples = [1, 5, 7, 9, 14]
+    sheet = Image.new("RGB", (150+294*len(samples), 52+294*len(names)), "#111b2b")
+    frames = []
+    for tick in range(36):
+        panel = Image.new("RGB", (812, 812), "#111b2b")
+        for take, name in enumerate(names):
+            with Image.open(source / f"smoke-reversal-{take}-{tick:02d}.png") as image:
+                tile = image.convert("RGB").crop((120, 0, 520, 360))
+            x, y = 412*(take % 2), 406*(take // 2)
+            panel.paste(tile, (x, y))
+            label(panel, x+200, y+382, name)
+            if tick in samples:
+                x, y = 150+294*samples.index(tick), 52+294*take
+                cell = tile.crop((20, 0, 380, 360)).resize((288, 288), Image.Resampling.LANCZOS)
+                sheet.paste(cell, (x, y))
+                if take == 0:
+                    label(sheet, x+144, 26, f"{round((tick-1)*1000/60)} ms")
+                if tick == samples[0]:
+                    label(sheet, 75, y+144, name)
+        frames.append(panel)
+    sheet.save(output / "Turning.jpg", quality=95, subsampling=0)
+    frames[0].save(output / "Turning.webp", save_all=True, append_images=frames[1:],
+                   duration=[67, 66, 67]*12, loop=0, quality=88, method=5)
 
 
 def defense_playback():
@@ -485,6 +521,54 @@ def ability_gallery():
                 sheet.paste(image.convert("RGB").resize((520,293), Image.Resampling.LANCZOS), (x+4,y))
             label(sheet, x+264, y+314, f"{mineral}   /   {title}")
         sheet.save(output / f"{role}Effects.jpg", quality=94, subsampling=0)
+
+
+def turntable_gallery():
+    """Sample the same pose on both flanks, end-on and above and below the model."""
+    angles = [(45, "Near side"), (90, "End"), (135, "Far side"), (225, "Reverse"),
+              ("top", "Above"), ("base", "Below")]
+    # Column count and cell pitch at 1080p, matching ModelTurntable.sheet.
+    grids = {"crew": (4, 360), "mobs": (5, 270), "cargo": (4, 360), "signals": (3, 540)}
+    rows = [("crew", 0, "Ren", 112), ("crew", 1, "Raider", 108), ("crew", 3, "Gunner", 108),
+            ("crew", 5, "Keeper", 174), ("mobs", 2, "Cannon", 113), ("mobs", 4, "Beast", 126),
+            ("mobs", 10, "Beetle", 114), ("cargo", 3, "Field pack", 174), ("cargo", 8, "Ore", 174),
+            ("signals", 0, "Gate", 261)]
+    sheet = Image.new("RGB", (144+262*len(angles), 56+262*len(rows)), "#111b2b")
+    for col, (angle, title) in enumerate(angles):
+        x = 144+262*col
+        label(sheet, x+128, 27, title)
+        frames = {key: shot(f"turn-{key}-{angle}") for key in grids}
+        for row, (key, index, name, half) in enumerate(rows):
+            columns, pitch = grids[key]
+            y = 56+262*row
+            cx = round(960+(index % columns-(columns-1)/2)*pitch)
+            cy = round(540+(index // columns-((1080/pitch)-1)/2)*pitch*.974)
+            cell = frames[key].crop((cx-half, cy-half, cx+half, cy+half))
+            sheet.paste(cell.resize((256, 256), Image.Resampling.LANCZOS), (x, y))
+            if not col:
+                label(sheet, 72, y+128, name)
+    sheet.save(output / "ModelTurntable.jpg", quality=95, subsampling=0)
+
+
+def armor_comparison(before):
+    """Use matching GearSmoke and ModelTurntable --closeup captures from two builds."""
+    width, gutter = 840, 12
+    rows = [
+        ("gear-title", (1038, 102, 1878, 1014)),
+        ("turn-armor-45", (64, 132, 1856, 956)),
+        ("turn-guns-45", (64, 158, 1856, 958)),
+        ("turn-shells-0", (0, 60, 1920, 880)),
+    ]
+    heights = [round(width*(b-t)/(r-l)) for _, (l,t,r,b) in rows]
+    sheet = Image.new("RGB", (2*width+gutter, 56+sum(heights)+(len(rows)-1)*gutter), "#111b2b")
+    for column, (folder, heading) in enumerate([(Path(before), "Before"), (source, "After")]):
+        x, y = column*(width+gutter), 56
+        label(sheet, x+width//2, 27, heading)
+        for (name, bounds), height in zip(rows, heights):
+            frame = shot(name, folder).crop(bounds)
+            sheet.paste(frame.resize((width, height), Image.Resampling.LANCZOS), (x, y))
+            y += height+gutter
+    sheet.save(output / "ArmorComparison.jpg", quality=95, subsampling=0)
 
 
 def mob_gallery():
@@ -589,6 +673,10 @@ if __name__ == "__main__":
         lighting_gallery()
     if (source / "smoke-debris.png").exists():
         combat_gallery()
+    if (source / "smoke-turn-signals-base.png").exists():
+        turntable_gallery()
+    if (source / "smoke-reversal-3-35.png").exists():
+        turn_gallery()
     attack_gallery()
     mob_gallery()
     guardian_gallery()

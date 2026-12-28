@@ -37,6 +37,9 @@ internal partial class BreakupModel : Node3D
                     MaterialOverride = models.Worn((ShaderMaterial)mesh.MaterialOverride,.73f),
                     Basis = mesh.GlobalBasis.Scaled(Vector3.One*.49f) };
                 AddChild(copy);
+                var print = mesh.GetInstanceShaderParameter("panel_print");
+                if (print.VariantType == Variant.Type.Vector3)
+                    copy.SetInstanceShaderParameter("panel_print",print);
                 Launch(copy,(mesh.GlobalPosition-origin)*.5f);
             }
             else if (part.GetChildCount()>0) Collect(part,origin,models,limit);

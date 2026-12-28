@@ -150,7 +150,7 @@ public partial class PlayerController : CharacterBody2D
 		ApplyTrickVisual();
 	}
 
-	private float GetVisualTravelDirection()
+	private float GetVisualTravelDirection(float fallback = 1.0f)
 	{
 		if (_activeRail != null && !Mathf.IsZeroApprox(_grindDirection))
 		{
@@ -167,7 +167,7 @@ public partial class PlayerController : CharacterBody2D
 			return _lastTravelDirection;
 		}
 
-		return 1.0f;
+		return fallback;
 	}
 
 	internal float GetBoardAngle()

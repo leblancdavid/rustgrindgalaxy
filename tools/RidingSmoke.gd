@@ -93,8 +93,7 @@ func run():
 	Input.action_press("ride_jump")
 	await frames(32)
 	var camera = root.get_camera_3d()
-	var ridge = camera.get_parent().get_node("NearRidge")
-	var initial_y = camera.basis.y.dot(ridge.position-camera.position)
+	var initial_y = camera.position.y
 	var rise = 0.0
 	Input.action_release("ride_jump")
 	await frames(3)
@@ -105,7 +104,8 @@ func run():
 	var incoming = 0.0
 	for i in 100:
 		if rider.is_on_floor(): break
-		rise = maxf(rise,initial_y-camera.basis.y.dot(ridge.position-camera.position))
+		check_backdrop_height(camera)
+		rise = maxf(rise,camera.position.y-initial_y)
 		incoming = rider.velocity.x
 		await physics_frame
 	assert(rider.is_on_floor() and rider.LastLandingPerfect)
@@ -149,6 +149,8 @@ func run():
 			await frames(10)
 			assert(root.get_camera_3d().global_position.x > rider.position.x + 80)
 			check_wake()
+			# Let the collected mineral clear the helmet before photographing the wake.
+			await frames(15)
 			await capture("edge-jump")
 
 	# Descend just below a rail, beyond its normal underside tolerance.

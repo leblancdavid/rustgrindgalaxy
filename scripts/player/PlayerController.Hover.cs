@@ -181,7 +181,9 @@ public partial class PlayerController : CharacterBody2D
 			ApplyRecoveryPose(deltaSeconds);
 			return;
 		}
-		_facing = GetVisualTravelDirection() >= 0.0f ? 1 : -1;
+		var travel = GetVisualTravelDirection(0);
+		_facing = travel >= 0.0f ? 1 : -1;
+		if (travel != 0) RideFacing = _facing;
 
 		UpdateBoardVisual(deltaSeconds, onFloor, grinding);
 		UpdateBoardFx(deltaSeconds, onFloor, grinding, airborne);

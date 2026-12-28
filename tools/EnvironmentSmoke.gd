@@ -117,7 +117,6 @@ func check_camera_travel(tile, rider, options):
 	var horizon = view.get_node("Horizon").material_override
 	rider.process_mode = Node.PROCESS_MODE_DISABLED
 	rider.velocity = Vector2.ZERO
-	var full_rise = 0.0
 	for reduced in [false,true]:
 		options.SetVisualOptions(reduced)
 		var baseline = {}
@@ -136,10 +135,13 @@ func check_camera_travel(tile, rider, options):
 			var pan = bank.get_shader_parameter("pan")
 			assert(pan == horizon.get_shader_parameter("pan"))
 			assert(abs(pan.x*400-camera.position.x) < .01)
+			check_backdrop_height(camera)
 			assert(view.get_node("ForegroundFringe").visible != reduced)
 			var dx = camera.position.x-start.x
 			assert(abs(dx-(155 if step in [1,2] else 0)) < 1)
+			if step == 2: assert(camera.position.y-start.y > 30)
 			if reduced:
+				assert(is_zero_approx(pan.y))
 				assert(wind == bank.get_shader_parameter("wind"))
 				assert(abs(wrapf(traffic.position.x-group_x+.67*dx,-685,685)) < .01)
 			for label in speeds:
@@ -147,14 +149,13 @@ func check_camera_travel(tile, rider, options):
 				if step == 0: baseline[label] = p
 				var change = baseline[label]-p
 				assert(abs(change.x-dx*speeds[label]) < .01, label)
-				if step != 2:
-					assert(abs(change.y) < 1, label)
-				elif label != "ForegroundFringe":
-					var rise = change.y/speeds[label]
-					if label == "NearRidge" and not reduced:
-						full_rise = rise
-						assert(full_rise > 30 and full_rise < 95)
-					assert(abs(rise-full_rise*(.34 if reduced else 1)) < .04, label)
+				var distant = label in ["FarSkyline","Orbit"]
+				if distant:
+					assert(absf(p.y-pan.y*400*speeds[label]) < .01, label)
+				if distant and step == 2 and not reduced:
+					assert(change.y > 0 and change.y < 1.1, label)
+				else:
+					assert(absf(change.y) < .01, label)
 			if not reduced: await capture("parallax-%d" % step)
 	options.SetVisualOptions(false)
 
@@ -522,8 +523,11 @@ func run():
 		await frames(18)
 		Input.action_press("ui_right")
 		var air = 0
+		var camera = root.get_camera_3d()
+		var heights = check_backdrop_height(camera)
 		for tick in 360:
 			await physics_frame
+			heights = check_backdrop_height(camera,heights)
 			if not rider.is_on_floor(): air += 1
 			if rider.position.x > tile.position.x+900: break
 		Input.action_release("ui_right")

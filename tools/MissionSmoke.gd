@@ -73,7 +73,6 @@ func check_beam(beacon,beam,camera):
 	assert(beam.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
 func check_layer_depth(view):
-	# Only the horizontal and vertical offsets change as the rider moves.
 	# Check the widest rotated crown or capstone against the flight lanes.
 	var back = -190.0
 	for name in ["NearRidge","LocalTraffic","MiddleDistance","HighCrossings","FarSkyline","Orbit"]:
@@ -87,6 +86,25 @@ func check_layer_depth(view):
 		assert(far_z < near_z and near_z < back, "Overlapping scenery: %s %s vs %s" % [layer.name,near_z,back])
 		back = far_z
 	assert(view.get_node("Horizon").position.z < back)
+
+func check_backdrop_height(camera, previous := Vector2.INF) -> Vector2:
+	# Project the layer origins onto camera up. Traffic and machinery can
+	# still animate within their layers.
+	var view = camera.get_parent()
+	var up = camera.basis.y
+	for layer in ["NearRidge","LocalTraffic","MiddleDistance","HighCrossings"]:
+		var y = up.dot(view.get_node(layer).position-camera.position)
+		assert(absf(y) < .01, "%s shifted vertically by %.3f px" % [layer,y])
+	# Pair camera height with skyline height on screen. Horizontal travel
+	# alone must never move the skyline, even on the approach to a lift.
+	var skyline = view.get_node("FarSkyline")
+	var sample = Vector2(camera.position.y,up.dot(skyline.position-camera.position))
+	assert(absf(sample.y) < 11)
+	if previous.is_finite():
+		var motion = sample-previous
+		assert(absf(motion.y) <= .011*absf(motion.x)+.001, "Excessive skyline motion: " + str(motion))
+		assert(signf(motion.x)*motion.y <= .001, "Skyline reversed: " + str(motion))
+	return sample
 
 func rock_bed(tile):
 	var origin = Vector3(tile.position.x,-tile.position.y,0)
@@ -478,7 +496,8 @@ func run():
 	await frames()
 	assert(player.position.x < 120 and player.position.y < 200)
 	for item in level.get_node("SpawnedActors").get_children():
-		if item.scene_file_path.ends_with("MineralPickup.tscn"):
+		# Collecting one mineral can free others in this snapshot during frames().
+		if is_instance_valid(item) and item.scene_file_path.ends_with("MineralPickup.tscn"):
 			player.position = item.position + Vector2(0, 12)
 			player.velocity = Vector2.ZERO
 			await frames()

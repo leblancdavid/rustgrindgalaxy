@@ -353,12 +353,14 @@ public partial class TrickFixtures : Node
         return gear.Trick.Duration(type,rider.Stats.TrickSpeed(type));
     }
 
-    public bool CheckGrip(MissionView3D view,PlayerController rider)
+    public bool CheckGrip(MissionView3D view,PlayerController rider) => CheckGripFrom(view,rider,rider.RideFacing);
+
+    public bool CheckGripFrom(MissionView3D view,PlayerController rider,int initialFacing)
     {
         var model = view.Rider;
         var pose = rider.VisualForm(ModuleType.Grab).Grip;
         bool Contact(int hand,float x,float z) =>
-            model.Fingertips(hand).DistanceTo(model.GripPoint(x*rider.RideFacing,z))<.05f;
+            model.Fingertips(hand).DistanceTo(model.GripPoint(x*initialFacing,z))<.05f;
         return rider.Grip==1 && model.GripHand==pose.Hand && Contact(pose.Hand,pose.X,pose.Z)
             && (pose.OtherX is not float x || model.BothHands && Contact(1-pose.Hand,x,pose.OtherZ));
     }

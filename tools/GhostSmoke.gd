@@ -32,10 +32,12 @@ func run():
 		assert(current_scene.has_node("Hud/RacePanel") and rider.can_process())
 		await frames(22)
 		var clock = current_scene.get_node("Hud/Objective")
+		var replay
 		assert(clock.text.begins_with("P"+str(turn)) and clock.get_line_count() == 1)
 		assert(clock.text.contains("Limit" if turn == 1 else "P1"))
 		if turn == 2:
 			var ghost = current_scene.find_child("Ghost",true,false)
+			replay = ghost.get_node("Rider")
 			assert(ghost.visible and ghost.get_node("Marker").visible)
 			var deck = ghost.get_node("EnergyBoard")
 			assert(not deck.get_node("BoardLight").visible)
@@ -73,8 +75,20 @@ func run():
 			await frames(3)
 			assert(rider.ActiveTrickKey == 1)
 			ride_button(JOY_BUTTON_A,false)
+			await frames(84)
+			assert(rider.is_on_floor())
+			ride_button(JOY_BUTTON_DPAD_RIGHT,false)
+			ride_button(JOY_BUTTON_DPAD_LEFT,true)
+			await frames(30)
+			ride_button(JOY_BUTTON_DPAD_LEFT,false)
+			ride_button(JOY_BUTTON_DPAD_RIGHT,true)
+		var turned = false
+		var left = false
 		for i in 1700:
 			await physics_frame
+			if replay:
+				turned = turned or replay.basis.x.normalized().z>.94
+				left = left or (turned and replay.basis.x.x<-.95)
 			if panel.visible: break
 		ride_button(JOY_BUTTON_DPAD_RIGHT,false)
 		await frames()
@@ -82,6 +96,7 @@ func run():
 		assert(panel.visible and not panel.text.contains("DNF"))
 		assert(root.get_visible_rect().encloses(panel.get_global_rect()))
 		if turn == 2:
+			assert(turned and left and replay.basis.x.x>.95)
 			assert(panel.text.contains("Rider 1 wins"))
 			await capture("race-result")
 		await tap(KEY_ENTER)

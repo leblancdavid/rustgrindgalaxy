@@ -22,7 +22,8 @@ public partial class PlayerController : CharacterBody2D
 	internal float RailSlope => _activeRail?.Angle ?? 0;
 	internal Vector2 RailPivot => _boardContact.GlobalPosition;
 	internal float RailShake(float time) => _activeRail?.Shake(time) ?? 0;
-	internal int RideFacing => _facing;
+	// Keep the 3D stance when travel intent expires at a standstill.
+	internal int RideFacing { get; private set; } = 1;
 
 	private void UpdateTrickState(float deltaSeconds, bool wasOnFloor)
 	{

@@ -81,7 +81,7 @@ internal sealed class MissionWeather
         return pattern[index].Blend(pattern[(index+1)&3],mix);
     }
 
-    public WeatherState Update(Vector3 focus,float elevation,Vector3 rider,float time,Biome previous,Biome zone,float blend)
+    public WeatherState Update(Vector3 focus,float skyTravel,Vector3 rider,float time,Biome previous,Biome zone,float blend)
     {
         var state = Sample(_seed,previous,time).Blend(Sample(_seed,zone,time),blend);
         // Integrate wind so a new front never teleports the particles.
@@ -117,7 +117,7 @@ internal sealed class MissionWeather
             .Lerp(new Color(MissionRoute.Regions[(int)zone].Sky),blend);
         // Express movement in the same projected units used by the sky
         // shaders. Wind only moves clouds, never the dust band or the stars.
-        var pan = new Vector2(focus.X,-elevation*MissionView3D.RideBasis.Y.Y)/400;
+        var pan = new Vector2(focus.X,-skyTravel*MissionView3D.RideBasis.Y.Y)/400;
         void SkyLayer(ShaderMaterial surface)
         {
             surface.SetShaderParameter("zenith",sky);
