@@ -63,11 +63,24 @@ public sealed class GameSettings
     internal static string? SharedJumpTrick { get; private set; }
     public JoyButton[] Buttons { get; private set; } = PadDefaults();
     public int Pad { get; private set; } = -1;
-    public string BackHint => Pad < 0 ? "Esc" : "Start";
+    public string PauseHint => Pad < 0 ? "Esc" : "Start";
+    public string BackHint => Pad < 0 ? "Esc" : ButtonName(JoyButton.B);
     public string AcceptHint => Pad < 0 ? "Enter" : ButtonName(JoyButton.A);
+    public string TabHint => Pad < 0 ? "Q / E" : $"{ButtonName(JoyButton.LeftShoulder)} / {ButtonName(JoyButton.RightShoulder)}";
+    public string PageHint
+    {
+        get
+        {
+            var prev = MenuKey(Key.Q,JoyButton.LeftShoulder);
+            var next = MenuKey(Key.E,JoyButton.RightShoulder);
+            return prev == "" ? next : next == "" ? prev : $"{prev} / {next}";
+        }
+    }
+    public string QuickHint => Pad < 0 ? "F" : ButtonName(JoyButton.X);
     public string InteractHint => NameOf(8);
     public string InventoryHint => NameOf(9);
     public string StatsHint => NameOf(10);
+    internal string EquipKickflipHint => $"Open Inventory [{InventoryHint}]. Select Kickflip, then a trick slot to use Ice Lance.";
     internal event Action? PromptsChanged;
     private bool _sony;
     public string ButtonName(JoyButton b) => b switch
@@ -81,6 +94,30 @@ public sealed class GameSettings
     };
     public string NameOf(int index) => Pad < 0 ? KeyName(Keys[index]) : ButtonName(Buttons[index]);
 
+    // Inventory and stats bindings take priority over the fixed menu shortcuts.
+    public string MenuKey(Key key, JoyButton button)
+    {
+        if (Pad < 0) return key == Keys[9] || key == Keys[10] ? "" : KeyName(key);
+        return button == Buttons[9] || button == Buttons[10] ? "" : ButtonName(button);
+    }
+
+    public static int PageStep(InputEvent input) =>
+        input.IsActionPressed("inventory") || input.IsActionPressed("stats") ? 0 : TabStep(input);
+
+    // A stick sends many motion events during one tilt. Match Godot's one-step focus movement.
+    public static bool MenuPress(InputEvent input, StringName action) => input is InputEventJoypadMotion
+        ? Input.IsActionJustPressedByEvent(action,input) : input.IsActionPressed(action,true);
+
+    // Settings and standalone stations have no inventory or stats shortcuts.
+    public static int TabStep(InputEvent input) => input switch
+    {
+        InputEventJoypadButton { Pressed:true, ButtonIndex:JoyButton.LeftShoulder } or
+            InputEventKey { Pressed:true, Echo:false, Keycode:Key.Q } => -1,
+        InputEventJoypadButton { Pressed:true, ButtonIndex:JoyButton.RightShoulder } or
+            InputEventKey { Pressed:true, Echo:false, Keycode:Key.E } => 1,
+        _ => 0
+    };
+
     public static bool QuickAction(InputEvent input) => input is
         InputEventJoypadButton { Pressed:true, ButtonIndex:JoyButton.X } or
         InputEventKey { Pressed:true, Echo:false, Keycode:Key.F };
@@ -91,8 +128,12 @@ public sealed class GameSettings
         {
             InputEventJoypadButton { Pressed:true } or InputEventJoypadMotion { AxisValue: > .45f or < -.45f } => e.Device,
             InputEventKey { Pressed:true } or InputEventMouseButton { Pressed:true } => -1,
+            // Ignore synthetic hover events and keep the ride controls on the pad outside menus.
+            InputEventMouseMotion motion when Pad >= 0 && motion.Relative.LengthSquared() >= 4 &&
+                _window.GuiGetFocusOwner() != null => -1,
             _ => Pad
         };
+        UsingPad = pad >= 0;
         if (pad == Pad) return;
         Pad = pad;
         var name = pad < 0 ? "" : Input.GetJoyName(pad).ToLowerInvariant();
@@ -109,7 +150,7 @@ public sealed class GameSettings
         if (Vibration && Pad >= 0) Input.StartJoyVibration(Pad,.28f*strength,.42f*strength,.12f);
     }
     public static string LeftAction { get; private set; } = "ui_left";
-    public static bool UsingPad { get; set; }
+    public static bool UsingPad { get; private set; }
     public static string RightAction { get; private set; } = "ui_right";
     public static readonly int[] Scales = { 50, 67, 75, 85, 100 };
     public int Mode, Resolution = 1, Limit, Samples = 2, Volume = 100, RenderScale = 4;
@@ -167,7 +208,19 @@ public sealed class GameSettings
         InputMap.AddAction("ride_pause");
         InputMap.ActionAddEvent("ride_pause",new InputEventKey { Keycode = Key.Escape });
         InputMap.ActionAddEvent("ride_pause",start);
+        foreach (var (action,axis) in new[] { ("menu_side",JoyAxis.TriggerLeft), ("menu_inspect",JoyAxis.TriggerRight) })
+        {
+            InputMap.AddAction(action);
+            InputMap.ActionAddEvent(action,new InputEventJoypadMotion { Axis = axis, AxisValue = 1 });
+        }
     }
+
+    public string SideHint => Pad < 0 ? "Tab" : _sony ? "L2" : "LT";
+    public string InspectHint => Pad < 0 ? MenuKey(Key.R,JoyButton.Invalid) : _sony ? "R2" : "RT";
+    public static bool SwitchSide(InputEvent input) => input is InputEventKey { Pressed:true, Echo:false, Keycode:Key.Tab }
+        || input is InputEventJoypadMotion && Input.IsActionJustPressedByEvent("menu_side",input);
+    public static bool InspectItem(InputEvent input) => input is InputEventKey { Pressed:true, Echo:false, Keycode:Key.R }
+        || input is InputEventJoypadMotion && Input.IsActionJustPressedByEvent("menu_inspect",input);
 
     private void MigrateControls()
     {

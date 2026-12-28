@@ -41,7 +41,7 @@ public partial class World : Node2D
     private int _practiceDamage;
     private Node2D _movingTarget;
     public string EventStatus() => _mission.Race != null ? "" : _mission.Practice ?
-        $"Practice   ·   {_gameState.Settings.BackHint} to return   ·   No rewards" :
+        $"Practice   ·   {_gameState.Settings.PauseHint} to return   ·   No rewards" :
         CanRetrace ? $"[{_gameState.Settings.InteractHint}] Return to unfinished task" : Events.Status;
     public int SegmentIndex => Mathf.Clamp((int)(Player.Position.X / MissionRoute.Width), 0, _mission.Route.Segments.Count-1);
     public string Objective() => ObjectiveText(false);

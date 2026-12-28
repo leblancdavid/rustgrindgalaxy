@@ -50,14 +50,14 @@ public partial class GameState
     {
         var ids = selection.ToHashSet();
         var prices = ids.Select(SalePrice).ToArray();
-        if (prices.Length == 0 || prices.Contains(0)) return "Only unprotected, unequipped loot can be sold.";
+        if (prices.Length == 0 || prices.Contains(0)) return "Only unprotected, unequipped loot can be scrapped.";
         int price = prices.Sum();
         return SaveShipChange(() =>
         {
             Data.Inventory.RemoveAll(g => ids.Contains(g.Id));
             Data.Loose.RemoveAll(s => ids.Contains(s.InstanceId));
             Data.Scrap += price;
-        }, $"Sold for {price} scrap.");
+        }, $"Scrapped   ·   +{price} scrap.");
     }
 
     public string UpgradeMiningShip()

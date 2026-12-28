@@ -71,7 +71,10 @@ public partial class ModuleBar : Control
         int column = (int)(p.X - SlotsX) / Step;
         if (_loadout == null || column >= EquipmentArt.RideOrder.Length) return "";
         int i = EquipmentArt.RideOrder[column];
-        if (EquipmentArt.Slot(_loadout,i) is not { } item) return i == UltimateSlot ? "Ultimate offline" : "Empty trick slot";
+        if (EquipmentArt.Slot(_loadout,i) is not { } item) return i switch {
+            0 => "No jump module. You can still jump.", 1 => "No grind module. You can still grind.",
+            UltimateSlot => "Ultimate offline", _ => "Empty trick slot"
+        };
         var settings = GetNode<GameState>("/root/GameState").Settings;
         string repeat = Repeating(item) ? $"\n{RepeatLabel} power. Land or switch tricks to restore full power." : "";
         string special = i == UltimateSlot ? "\nLand tricks, hit enemies or grind to charge." :
@@ -152,6 +155,7 @@ public partial class ModuleBar : Control
             else DrawString(GameUi.Body,new(x,48),"+",HorizontalAlignment.Center,76,22,new("637884"));
             string label = item == null ? (i == UltimateSlot ? "Offline" : "Empty") : EquipmentArt.SlotName(item);
             if (i == 0) label = _jump > 0 ? $"Jump {_jump:0%}" : "Jump";
+            if (i == 1 && item == null) label = "Grind";
             if (i == UltimateSlot && item != null)
             {
                 bool active = (_active & UltimateBit) != 0;

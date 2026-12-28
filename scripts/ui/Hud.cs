@@ -183,23 +183,31 @@ public partial class Hud : CanvasLayer
         int segment = world.SegmentIndex;
         if (world.IsMissionComplete() || player.IsDead) return "";
         if (player.IsRecovering) return "Finish your trick and level the board before landing.";
-        if (world.Events.Locked) return _notice.Visible ? "" :
-            $"Clear the wave to drop the dome. Jump and tap {Key(4)} to fire Ice Lance.";
+        string flip = EquipmentArt.KickflipKey(player.Loadout);
+        if (world.Events.Locked)
+        {
+            if (_notice.Visible) return "";
+            if (flip != "") return $"Clear the wave to drop the dome. Jump and tap [{flip}] to fire Ice Lance.";
+            return player.Loadout.HasRangedAirTrick ? "Use your air attack to clear the wave and drop the dome." : _controls.EquipKickflipHint;
+        }
         if (player.IsGrinding) return $"Balance with {Key(0)} / {Key(1)}. Charge and release {Key(2)} to jump off.";
         if (segment >= 10) return $"Ride {Key(1)} through the green gate to keep your cargo.";
         if (segment == 5 || segment == 4 && player.Position.X > 4.65f * MissionRoute.Width)
             return $"Gap ahead: release a charged {Key(2)} near the edge or hold {Key(3)} for the rail.";
         if (segment == 2 || segment == 1 && player.Position.X > 1.6f * MissionRoute.Width)
-            return $"Jump toward the glowing edge. Hold {Key(3)} as you descend to grind and gain a shield.";
+            return $"Jump toward the glowing edge. Hold {Key(3)} as you descend to grind" +
+                (player.Loadout.Grind?.InstanceId == "starter-Grind" ? " and gain a shield." : ".");
+        if (flip == "" && !player.Loadout.HasRangedAirTrick) return _controls.EquipKickflipHint;
         if (player.JumpCharge > 0)
-            return player.JumpCharge >= .98f ? $"Release {Key(2)}, then tap {Key(4)} in the air." : $"Hold {Key(2)} to charge   {player.JumpCharge:0%}";
+            return player.JumpCharge < .98f ? $"Hold {Key(2)} to charge   {player.JumpCharge:0%}" :
+                flip == "" ? $"Release {Key(2)} to jump." : $"Release {Key(2)}, then tap [{flip}] in the air.";
         if (player.IsFlipping) return "Let the flip finish. Level the board before touchdown.";
-        if (!player.IsOnFloor() && player.Velocity.Y < 0) return $"Tap {Key(4)} now. Finishing the flip fires Ice Lance.";
+        if (flip != "" && !player.IsOnFloor() && player.Velocity.Y < 0) return $"Tap [{flip}] now. Finishing the flip fires Ice Lance.";
         if (player.RepeatSlot >= 0) return "Next shows repeat power (minimum 25%). Land or switch tricks for full power.";
         if (player.Position.X < 220) return $"Ride {Key(1)} to collect crystals. Hold {Key(2)} to charge a jump.";
-        if (segment == 0 && world.Defeated == 0)
-            return $"Practice target ahead. Charge {Key(2)}, release, then tap {Key(4)} to attack.";
-        if (!_landed && segment < 5) return $"Charge {Key(2)} fully. Release, tap {Key(4)} and land level.";
+        if (flip != "" && segment == 0 && world.Defeated == 0)
+            return $"Practice target ahead. Charge {Key(2)}, release, then tap [{flip}] to attack.";
+        if (flip != "" && !_landed && segment < 5) return $"Charge {Key(2)} fully. Release, tap [{flip}] and land level.";
         if (segment == 3) return "Collect crystals as you ride. Extraction banks your cargo.";
         if (segment == 6) return "A fall returns you to a beacon. Destruction costs half your carried resources.";
         return "";

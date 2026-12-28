@@ -47,7 +47,7 @@ public partial class MissionTerminal
             var button = GetNode<Button>($"{ContentRoot}/ProbeButtons/{type}Button");
             int cost = Campaign.ProbeCost(data,type);
             string price = cost == 0 ? "Free" : $"{cost} scrap";
-            button.Disabled = data.Scrap < cost;
+            GameUi.SetEnabled(button,data.Scrap >= cost);
             button.AccessibilityDescription = button.TooltipText =
                 $"{price}. Tier {Campaign.SurveyTier(data,type)}. Discover {Campaign.AreasPerSite} unknown areas." +
                 (button.Disabled ? $" Need {cost-data.Scrap} more scrap." : "");
@@ -61,7 +61,8 @@ public partial class MissionTerminal
         {
             // Only the full-kit smoke suite needs to force each gate condition.
             var actions = GetNode($"{ContentRoot}/Actions");
-            var fixture = new OptionButton { Name = "Goal" };
+            var fixture = new OptionButton { Name = "Goal", CustomMinimumSize = new(188,0) };
+            GameUi.InlineChoice(fixture,() => _launchButton.GrabFocus());
             actions.AddChild(fixture);
             actions.MoveChild(fixture,0);
             foreach (var goal in MissionRoute.Goals) fixture.AddItem(goal);
@@ -82,11 +83,24 @@ public partial class MissionTerminal
             face.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
             button.Draw += face.QueueRedraw;
             face.Draw += () => DrawArea(face,button,index);
-            button.Pressed += () =>
+            void Preview()
             {
-                if (_catalogList.GetSelectedItems() is not [var selected]) return;
+                if (button.Disabled || _catalogList.GetSelectedItems() is not [var selected]) return;
                 var site = _gameState.GetDiscovery(_discoveryIds[selected]);
                 if (site != null) SelectArea(site,index);
+            }
+            button.FocusEntered += Preview;
+            button.Pressed += () =>
+            {
+                if (button.HasFocus()) Preview();
+                else if (!button.Disabled) button.GrabFocus();
+            };
+            // Pointer clicks still preview the card. Confirm from the keyboard or pad launches it directly.
+            button.GuiInput += input =>
+            {
+                if (!input.IsActionPressed("ui_accept") || button.Disabled || index != _areaIndex) return;
+                button.AcceptEvent();
+                OnLaunchPressed();
             };
         }
     }
@@ -95,17 +109,27 @@ public partial class MissionTerminal
     {
         bool selected = button.ButtonPressed;
         bool cleared = button.GetMeta("cleared",false).AsBool();
-        var text = selected ? GameUi.Ink : button.Disabled ? GameUi.Muted : GameUi.Cream;
-        var accent = selected ? GameUi.Ink : cleared ? new Color("63f2aa") : GameUi.Cyan;
-        var fill = selected ? GameUi.Amber : button.IsHovered() ? new Color("324c68") : new Color("1b2c49");
-        GameUi.Slab(face,new(3,3,face.Size.X-6,52),fill,7);
-        if (button.HasFocus()) face.DrawRect(new Rect2(1,1,face.Size.X-2,56),GameUi.Cream,false,2);
+        bool focus = button.HasFocus();
+        var text = focus ? GameUi.Ink : button.Disabled ? GameUi.Muted : GameUi.Cream;
+        var accent = focus ? GameUi.Ink : button.Disabled ? GameUi.Muted : cleared ? GameUi.Mint : GameUi.Cyan;
+        var fill = focus ? GameUi.Amber : button.Disabled ? new Color("151f34") :
+            selected ? new Color("164659") : button.IsHovered() ? new Color("324c68") : new Color("1b2c49");
+        GameUi.Faceplate(face,new(3,3,face.Size.X-6,52),7,fill,focus ? GameUi.Rust : selected ? GameUi.Cyan : null);
         Vector2 center = new(28,29);
-        face.DrawCircle(center,13,accent,false,2,true);
-        if (cleared)
+        if (button.Disabled)
+        {
+            face.DrawArc(center+Vector2.Up*4,6,Mathf.Pi,Mathf.Tau,16,accent,2,true);
+            face.DrawRect(new(center+new Vector2(-9,-4),18,14),accent);
+            face.DrawCircle(center+Vector2.Down*3,2,GameUi.Ink);
+        }
+        else if (cleared)
+        {
+            face.DrawCircle(center,13,accent,false,2,true);
             face.DrawPolyline([center+new Vector2(-7,0),center+new Vector2(-2,5),center+new Vector2(7,-6)],accent,2,true);
+        }
         else
         {
+            face.DrawCircle(center,13,accent,false,2,true);
             face.DrawCircle(center,3,accent);
             for (int j=0;j<4;j++)
             {
@@ -115,12 +139,12 @@ public partial class MissionTerminal
         }
         face.DrawString(GameUi.Italic,new(51,23),index == Campaign.Signal ? "SIGNAL" : $"AREA  {index+1:00}",
             fontSize:13,modulate:accent);
-        face.DrawString(GameUi.Body,new(51,43),button.Text,fontSize:16,modulate:text);
+        face.DrawString(GameUi.Body,new(51,43),button.Disabled ? "Locked" : button.Text,fontSize:16,modulate:text);
     }
 
     private void FocusArea()
     {
-        if (_gameState.FullKit) return;
+        if (_gameState.FullKit) { _catalogList.GrabFocus(); return; }
         var area = _areas[_areaIndex];
         if (!area.Disabled) area.GrabFocus();
         else _catalogList.GrabFocus();
@@ -131,7 +155,7 @@ public partial class MissionTerminal
         if (_gameState.FullKit)
         {
             _track.Hide();
-            _launchButton.Disabled = false;
+            GameUi.SetEnabled(_launchButton,true);
             return;
         }
         var data = _gameState.Data;
@@ -146,10 +170,8 @@ public partial class MissionTerminal
             var entry = site.Areas[i];
             button.Text = entry.Visits == 0 ? "Unknown" : MissionRoute.Goals[(int)entry.Goal];
             button.SetMeta("cleared",entry.Clears > 0);
-            button.Disabled = !_gameState.CanLand(site,i);
+            GameUi.SetEnabled(button,_gameState.CanLand(site,i));
             button.SetPressedNoSignal(i == index);
-            button.FocusNeighborLeft = button.GetPathTo(_areas[(i+count-1)%count]);
-            button.FocusNeighborRight = button.GetPathTo(_areas[(i+1)%count]);
             button.FocusNeighborBottom = button.GetPathTo(_launchButton);
             button.FocusNeighborTop = button.GetPathTo(_catalogList);
             button.AccessibilityDescription = button.TooltipText = button.Disabled ? "Finish your first landing to unlock." :
@@ -157,7 +179,9 @@ public partial class MissionTerminal
                 (entry.BestSeconds > 0 ? $"\nBest ride: {entry.BestSeconds:0.0}s" : "");
             button.QueueRedraw();
         }
+        GameUi.FocusLine(false,true,_areas);
         var area = site.Areas[index];
+        _catalogList.FocusNeighborRight = _catalogList.FocusNeighborBottom = _catalogList.GetPathTo(_areas[index]);
         _launchButton.FocusNeighborTop = _launchButton.GetPathTo(_areas[index]);
         bool known = area.Visits > 0;
         bool objective = Campaign.CountsForCampaign(data,site,index);
@@ -172,7 +196,7 @@ public partial class MissionTerminal
             _track.Text = canExplore ? "Find next area" : "Search with probe";
             _track.TooltipText = canExplore ? "Locate an unfinished landing in the current sector." : "Open Discovery to compare probes.";
         }
-        _launchButton.Disabled = _areas[index].Disabled;
+        GameUi.SetEnabled(_launchButton,!_areas[index].Disabled);
         string location = index == Campaign.Signal ? "Signal" : $"Area {index+1:00}";
         _launchButton.Text = _launchButton.Disabled ? "Finish your first landing" :
             !known ? index == Campaign.Signal ? "Follow the signal" : $"Land in area {index+1:00}" :
@@ -188,6 +212,9 @@ public partial class MissionTerminal
         _detailLabel.Text = $"{reward}   ·   {site.PrimaryMineral} / {site.SecondaryMineral}\n" +
             $"Route   {MissionRoute.Preview(site,index)}\n{Campaign.Sectors[site.Sector]}   ·   {Campaign.Conditions[site.Sector]}";
         _statusLabel.Text = _gameState.SaveError.Length > 0 ? _gameState.SaveError :
+            data.CompletedMissionCount == 0 ? FlightHint :
+            Campaign.Finished(data) ? "Return to the signal in Last Orbit to raise your prestige." :
+            data.Objective == Campaign.AreaClears ? "The signal appeared at this sector's first destination." :
             gate ? "" : !canExplore && ProbeShortfall > 0 ? $"Need {ProbeShortfall} more scrap for a Basic probe. Revisit for free to earn scrap." :
             !canExplore ? "Launch a probe to discover more areas. Revisit for free to earn scrap." :
             objective ? "Campaign   /   Extract here to advance." : "Side mission   /   Loot only.";

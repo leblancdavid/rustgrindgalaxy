@@ -73,16 +73,10 @@ internal partial class OverdriveMenu : Control
     protected void Hints(float y, Color ink)
     {
         float x = ListOrigin.X;
-        void KeyHint(string key, string action)
-        {
-            float w = Math.Max(24,GameUi.Display.GetStringSize(key,fontSize:12).X+14);
-            DrawRect(new(x,y-14,w,19),new Color(ink,.64f),false,1);
-            Type(this,key,x,y,12,ink,w,HorizontalAlignment.Center);
-            DrawString(GameUi.Body,new(x+w+7,y),action,fontSize:14,modulate:ink);
-            x += w+GameUi.Body.GetStringSize(action,fontSize:14).X+27;
-        }
+        void KeyHint(string key, string action, bool accept = false) =>
+            x += GameUi.Prompt(this,new(x,y-14),key,action,ink,accept);
         KeyHint(Settings.Pad >= 0 ? "D-PAD" : "↑ ↓","Move");
-        KeyHint(Settings.AcceptHint.ToUpperInvariant(),"Select");
+        KeyHint(Settings.AcceptHint.ToUpperInvariant(),"Select",true);
         if (HasBack) KeyHint(Settings.BackHint.ToUpperInvariant(),Heading == "PAUSED" ? "Resume" : "Back");
     }
 
@@ -217,7 +211,7 @@ internal partial class OverdriveMenu : Control
         { c.DrawArc(p,8,-.87f,4.01f,32,ink,2,true); Line(0,-10,0,1); }
         else if (label is "Load game" or "Save game" || label.StartsWith("Slot "))
         { Line(-8,-6,8,-6); Line(-8,0,8,0); Line(-8,6,8,6); }
-        else if (label == "Controls")
+        else if (label == "Keyboard")
         {
             c.DrawRect(new(p.X-10,p.Y-7,20,14),ink,false,1.5f);
             for (int x=-6;x<=6;x+=4) Line(x,-3,x,0);
@@ -229,7 +223,7 @@ internal partial class OverdriveMenu : Control
             c.DrawCircle(p+Vector2.Right*5,5.5f,ink,false,1.5f,true);
             Line(-8,0,-2,0); Line(-5,-3,-5,3); Line(5,-2,5,2);
         }
-        else if (label == "Graphics and audio")
+        else if (label == "Display and volume")
         { c.DrawRect(new(p.X-10,p.Y-8,20,13),ink,false,2); Line(0,5,0,8); Line(-6,8,6,8); }
         else if (label == "Sound and accessibility")
         { for (int x=-8;x<=8;x+=4) { int y = x == 0 ? 10 : Math.Abs(x) == 4 ? 6 : 3; Line(x,-y,x,y); } }

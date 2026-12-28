@@ -257,7 +257,8 @@ public partial class PlayerController : CharacterBody2D
 
 	private void UpdateUltimate(float delta)
 	{
-		if (Loadout?.Ultimate == null) return;
+		// A live cast keeps its original source even if the slot is emptied while paused.
+		if (Loadout?.Ultimate == null && !OverclockActive) return;
 		if (!OverclockActive && !(UltimateCharge >= 1f && Input.IsActionJustPressed("ultimate")))
 		{
 			if (IsGrinding && Mathf.Abs(_railSpeed) >= MinimumRailEntrySpeed) ChargeUltimate(delta * 0.12f);

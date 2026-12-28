@@ -26,13 +26,17 @@ godot --headless --path . --import
 godot --path .
 ```
 
-Run the import step on a fresh checkout or when assets change. Alternatively, open `project.godot` in the .NET editor and press **F5**. The project starts at `scenes/ui/GameMenu.tscn`. Choose **New game**, pick a slot, ride to the **Bridge** and press **E**. Launch your free first probe. Basic gives the easiest start.
+Run the import step on a fresh checkout or when assets change. Alternatively, open `project.godot` in the .NET editor and press **F5**. The project starts at `scenes/ui/GameMenu.tscn`. Choose **New game**, pick a slot, ride to the **Bridge** and press **E** or **D-pad down**. Launch your free first probe. Basic gives the easiest start.
 
-Choose one of the four **Unknown** areas and [land to discover its mission](docs/art/MissionDiscovery.jpg). Your first landing teaches Extraction. Other landings can uncover a chase, a trick challenge, a vault or another [objective](docs/GAMEPLAY_REVIEW.md#mission-discovery). The Bridge remembers each one, even after a failed ride. Revisits are free. Further probes cost **3 / 6 / 9 scrap** for Basic, Survey and Deep. Clear 20 different areas in a sector to locate its guardian signal.
+**Menu controls:** Move the amber highlight with the D-pad, left stick or arrow keys. **A / Enter** selects and **B / Esc** goes back. Switch tabs with **LB/RB** or **Q/E** and switch sides with **LT / Tab**. On fields with arrows, press **Left/Right** to change the value in place. The shortcut strip shows when the shoulder buttons turn inventory pages or switch comparison tabs.
+
+Move left or right to preview one of the four **Unknown** areas. Press **Enter** or **A** on the amber card to [land and discover its mission](docs/art/MissionDiscovery.jpg). With a mouse, click a card and then the launch button. Your first landing teaches Extraction. Other landings can uncover a chase, a trick challenge, a vault or another [objective](docs/GAMEPLAY_REVIEW.md#mission-discovery). The Bridge remembers each one, even after a failed ride. Revisits are free. Further probes cost **3 / 6 / 9 scrap** for Basic, Survey and Deep. Clear 20 different areas in a sector to locate its guardian signal.
 
 Short on scrap? **Bridge → Discovery** points you to a free landing, even in an earlier sector. After extraction, sort your inventory by [Power gain](docs/art/PowerGain.jpg) to compare spares. Try the **Ranged** filter for flying enemies. Check when the attack fires and how far it reaches before choosing a trick.
 
-Tap your first **Nose grab** in the air to fire Chain Lightning. The **Hold attacks** filter finds grabs that attack while you hold the board. [Try both inputs in Practice](docs/art/PracticeTricks.jpg) to see which attacks fired and how much damage they dealt.
+From the first extraction results, press **I** or **View** to open Inventory. Select **Nose grab**, then select an open trick slot with **A**, **Enter** or a click. Only compatible slots stay active. Tap the assigned button in the air to fire Chain Lightning. The **Hold attacks** filter finds grabs that attack while you hold the board. [Try both inputs in Practice](docs/art/PracticeTricks.jpg) to see which attacks fired and how much damage they dealt.
+
+**LT / Tab** jumps between the bag and the rider. To unequip, select a worn item and place it on a **+** in the bag. To scrap a spare aboard ship, press **Y / Delete** or right-click it. Review the payout and any parts that will be destroyed. **X / F** confirms and **B / Esc** cancels.
 
 The next three extractions award a **Visor**, **Hull** and **Board** in order. [Preview the mineral colors](docs/art/RiderGear.jpg) in **Inventory → Rider gear**. Each piece adds passive bonuses. Removing it restores the black visor, gray armor or white board and hover beam for that slot.
 

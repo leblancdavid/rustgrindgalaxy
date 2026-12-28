@@ -9,14 +9,14 @@ public partial class InventoryScreen : ColorRect
     private static readonly Color Gold = GameUi.Amber, Muted = GameUi.Muted, Ink = GameUi.Ink;
     private readonly Control _page = new() { Size = new(960,540) };
     private readonly RichTextLabel _info = new() { Name = "ItemDetails", BbcodeEnabled = true };
-    private readonly OptionButton _key = new() { Name = "TargetSlot", FitToLongestItem = false };
     private readonly Button _equip = new() { Name = "Equip" }, _work = new() { Name = "Workshop", Text = "Augment" };
-    private readonly Button _sell = new() { Name = "Sell" };
+    private readonly Button _scrap = new() { Name = "Scrap" }, _back = new() { Name = "Back" };
+    private readonly Label _placement = GameUi.Heading("",14);
     private readonly Label _hint = new() { Name = "GearHint", Modulate = Muted };
     private (string Text, int Slot, string AfterKey) _hintContent;
     private readonly GridContainer _grid = new() { Name = "SpareItems", Columns = 4, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-    private readonly OptionButton _filter = new() { Name = "ItemFilter", FitToLongestItem = false };
-    private readonly OptionButton _sort = new() { Name = "Sort", FitToLongestItem = false };
+    private readonly OptionButton _filter = new() { Name = "ItemFilter", AccessibilityName = "Filter spares" };
+    private readonly OptionButton _sort = new() { Name = "Sort", AccessibilityName = "Sort spares" };
     private readonly Label _empty = new() { Text = "No matching items", Modulate = Muted };
     private readonly VBoxContainer _legend = new();
     private readonly Label _inspect = GameUi.Heading("INSPECT",15);
@@ -26,15 +26,18 @@ public partial class InventoryScreen : ColorRect
     private readonly Label _power = new();
     private GameState _state;
     private PlayerLoadout _loadout;
-    private ModuleInstance _selected;
-    private SubmoduleItem _loose;
+    private ModuleInstance _selected => _chosen?.Item;
+    private SubmoduleItem _loose => _chosen?.Part;
     private bool _mission;
     private bool _practice;
     private bool _library;
     private Action _close;
     private TrickWorkshop _bench;
-    private Button _chosen;
+    private EquipmentCell _chosen;
     private EquipmentCell _hovered;
+    private int _airSlot = 2;
+    private bool _placing;
+    private bool Returning => _placing && _chosen.SlotIndex >= 0;
     private PlayerController _player;
     private CharacterSheet _sheet;
     private Control _materials;
@@ -43,11 +46,12 @@ public partial class InventoryScreen : ColorRect
         _practice ? "Practice only. Changing gear resets the damage meter." :
         _mission && _loose != null ? "Install loose parts at Augments aboard ship." :
         _mission ? "Equip now. Extract to keep your finds and loadout changes." :
-        _selected?.Gear != null ? (_loadout.GetModule(_selected.ModuleType)?.InstanceId == _selected.InstanceId
-            ? "Equipped. Remove to restore the default color."
-            : "Preview the color here. Equip to apply bonuses.") :
+        _chosen?.SlotIndex >= 0 && _selected != null ? "Select this item to return it to inventory." :
+        _selected?.Gear != null ? "Preview the color here. Select the item, then its matching slot." :
         PowerSort ? "Best Power gain per module. Filter by range or change keys." :
-        "Drag a module onto Ren or choose a slot to compare.";
+        _spares.Count == 0 ? "Extract with new gear to fill your inventory." :
+        _loose != null ? "Preview a fit at Augments. Install spends one installer." :
+        _target >= 0 ? "Select the item, then choose a slot on the rider." : "Select a spare on the left to compare it.";
 
     private void SetHint(string text, int slot = -1, string afterKey = "")
     {
@@ -98,8 +102,10 @@ public partial class InventoryScreen : ColorRect
         Frame("InventoryPanel",16,277);
         var mount = Frame("EquippedPanel",303,300);
         Frame("InspectorPanel",613,331);
-        Place(_filter,28,71,120,30);
-        Place(_search,153,71,128,30);
+        GameUi.InlineChoice(_filter,() => FocusResults(_filter));
+        GameUi.InlineChoice(_sort,() => FocusResults(_sort));
+        Place(_filter,28,71,129,30);
+        Place(_search,162,71,119,30);
         foreach (var name in new[] { "All items", "Modules", "Flips", "Grabs", "Grinds", "Jumps", "Ultimates", "Loose parts",
             "Favorites", "Locked", "Ranged", "Close range", "Hold attacks", "Rider gear", "Visors", "Hulls", "Boards" })
             _filter.AddItem(name);
@@ -123,7 +129,13 @@ public partial class InventoryScreen : ColorRect
         };
         if (!_mission)
         {
-            Place(new Button { Name = "Manage", Text = "Manage" },499,10,104,34).Pressed += Manage;
+            var manage = Place(new Button { Name = "Manage" },499,10,104,34);
+            manage.Pressed += Manage;
+            GameUi.FollowInput(manage,state.Settings,() =>
+            {
+                var key = state.Settings.MenuKey(Key.M,JoyButton.LeftStick);
+                manage.Text = key == "" ? "Manage" : $"Manage [{key}]";
+            });
             Place(new Button { Name = "Train", Text = "Practice" },397,10,96,34).Pressed += () =>
             {
                 if (state.StartPractice() && GetTree().ChangeSceneToFile("res://scenes/world/World.tscn") != Error.Ok)
@@ -136,35 +148,26 @@ public partial class InventoryScreen : ColorRect
         {
             ApplyFilter();
             _bag.ScrollVertical = 0;
-            _filter.GrabFocus();
+            FocusResults(_filter);
         };
         var materials = Place(new Button { Text = "Materials", Name = "Materials", Icon = Icon("Minerals"), ExpandIcon = true },618,10,109,34);
         materials.AddThemeConstantOverride("icon_max_width",21);
         materials.Pressed += ShowMaterials;
         var statsButton = Place(new Button { Name = "Stats" },733,10,111,34);
         statsButton.Pressed += ShowStats;
-        var back = Place(new Button { Name = "Back" },850,10,94,34);
-        back.Pressed += Close;
-        GameUi.BackHint(back,state.Settings,"Back");
+        Place(_back,850,10,94,34).Pressed += Back;
+        _back.MouseBehaviorRecursive = MouseBehaviorRecursiveEnum.Enabled;
         Place(GameUi.Heading("EQUIPPED",16),319,72,110,28);
+        Place(_placement,429,72,158,28);
+        _placement.HorizontalAlignment = HorizontalAlignment.Right;
+        _placement.AddThemeColorOverride("font_color",GameUi.Cyan);
         if (_practice)
         {
             var library = Place(new Button { Name = "TrickLibrary", Text = "Trick library" },478,10,130,34);
             library.Pressed += () =>
             {
-                _search.Clear();
-                _library = !_library;
-                library.Text = _library ? "My gear" : "Trick library";
-                _search.PlaceholderText = _library ? "Find trick" : "Search spares";
-                _grid.Columns = _library ? 1 : 4;
-                // Keep the category IDs shared with the normal bag.
-                for (int i=0;i<_filter.ItemCount;i++)
-                    _filter.SetItemDisabled(i,_library && i is not (2 or 3 or 4));
-                _filter.Select(_library ? 2 : 0);
-                _sort.Clear();
-                foreach (var mode in _library ? new[] { "Trick order", "Name", "Base time" } : BagOrder)
-                    _sort.AddItem(mode);
-                Populate(Slot(_loadout,2).InstanceId);
+                SetLibrary(!_library);
+                Populate(Slot(_loadout,2)?.InstanceId);
                 if (_grid.GetChildCount()>0) _grid.GetChild<Control>(0).GrabFocus();
                 SetHint(GearHint);
             };
@@ -183,8 +186,8 @@ public partial class InventoryScreen : ColorRect
         }
         Place(_bagTitle,162,109,119,22);
         _bagTitle.MouseFilter = MouseFilterEnum.Ignore;
-        Place(_prev,162,105,30,30).Pressed += () => ShowPage(_pageIndex-1);
-        Place(_next,251,105,30,30).Pressed += () => ShowPage(_pageIndex+1);
+        Place(_prev,162,105,30,30).Pressed += () => TurnPage(-1);
+        Place(_next,251,105,30,30).Pressed += () => TurnPage(1);
         Place(_sort,28,105,129,30);
         foreach (var mode in BagOrder) _sort.AddItem(mode);
         if (!_practice)
@@ -194,15 +197,14 @@ public partial class InventoryScreen : ColorRect
         }
         _sort.ItemSelected += _ =>
         {
-            Populate(PowerSort ? null : _selected?.InstanceId ?? _loose.InstanceId);
+            Populate(PowerSort ? null : _selected?.InstanceId ?? _loose?.InstanceId);
             _bag.ScrollVertical = 0;
-            _sort.GrabFocus();
-            SetHint(GearHint);
+            FocusResults(_sort);
         };
         Place(_inspect,629,72,205,25);
         _inspect.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         _search.TextChanged += _ => ApplyFilter();
-        _search.TextSubmitted += _ => _filter.GrabFocus();
+        _search.TextSubmitted += _ => FocusResults(_filter);
         Preview();
         Place(GameUi.Heading("RIDER GEAR",13),319,352,141,22).MouseFilter = MouseFilterEnum.Ignore;
         Place(new Label { Text = "PASSIVE", Modulate = Muted, HorizontalAlignment = HorizontalAlignment.Right },
@@ -228,86 +230,98 @@ public partial class InventoryScreen : ColorRect
         _info.FocusMode = FocusModeEnum.All;
         _info.AddThemeConstantOverride("line_separation", 2);
         _info.AddThemeFontSizeOverride("normal_font_size",15);
-        SetHint(GearHint);
         _hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _hint.VerticalAlignment = VerticalAlignment.Center;
         Place(_hint,20,474,578,44);
-        Place(_sell,16,478,166,36).Pressed += ConfirmSale;
-        GameUi.Danger(_sell);
-        Place(_key,426,71,164,30);
-        _key.TooltipText = "Compare with this slot. A trick bound to several keys contributes its bonuses once.";
+        Place(_scrap,16,478,166,36).Pressed += ConfirmScrap;
+        _scrap.MouseBehaviorRecursive = MouseBehaviorRecursiveEnum.Enabled;
+        GameUi.Danger(_scrap);
+        _scrap.TooltipText = "Review the scrap value and installed parts. You can also right-click a spare.";
         _work.TooltipText = "Install or upgrade submodules and tune this trick.";
-        _sell.TooltipText = "Review the sale before permanently removing this item.";
-        for (int i = 0; i < PlayerLoadout.TrickCount; i++) _key.AddItem("");
-        _key.ItemSelected += _ =>
-        {
-            _explicitTarget = true;
-            _lastSwap = null;
-            _pinnedView = null;
-            Inspect(_selected,_loose);
-            SetHint(GearHint);
-        };
         Place(_equip,613,478,160,36);
         GameUi.Primary(_equip);
-        _equip.Pressed += () => Equip(_selected,TargetSlot(_selected));
+        _equip.Pressed += () => { if (!_placing && _selected != null) Equip(_selected,TargetSlot(_selected)); };
         Place(_work, 783, 478, 161, 36);
-        _work.Pressed += () => Workshop(_selected,null);
+        _work.Pressed += OpenWorkshop;
         AddComparison();
         AddSockets();
+        _shortcuts = GameUi.Shortcuts(_page,state.Settings,InventoryShortcuts);
+        _shortcuts.Position = new(20,515);
+        _shortcuts.Size = new(920,20);
         var firstGrab = !_mission && state.Data.CampaignVersion > 0 && state.Data.CompletedMissionCount == 1
             ? state.Data.Inventory.FirstOrDefault(g => g.Name == "Nose grab" && !state.Data.TrickKeys.ContainsValue(g.Id))
             : null;
         int emptyKey = Enumerable.Range(1,PlayerLoadout.TrickCount).FirstOrDefault(k => _loadout.TrickFor(k) == null);
         if (firstGrab != null && emptyKey > 0)
         {
-            SetHint("Equip Nose grab on",emptyKey+1,". Alternate tricks for full power.");
-            _key.Select(emptyKey-1);
+            SetHint("Equip Nose grab, then tap",emptyKey+1," in the air for Chain Lightning.");
             Populate(firstGrab.Id);
         }
-        else Populate(_mission ? FirstRideSelection() : Slot(_loadout, 2).InstanceId);
+        else
+        {
+            Populate(_mission ? FirstRideSelection() : null);
+            SetHint(GearHint);
+        }
         GameUi.FollowInput(this,state.Settings,() =>
         {
             statsButton.Text = $"Stats [{state.Settings.StatsHint}]";
+            _search.FocusMode = state.Settings.Pad < 0 ? FocusModeEnum.All : FocusModeEnum.Click;
             UpdateBindings();
         });
         if (stats) ShowStats();
+    }
+
+    private void SetLibrary(bool active)
+    {
+        _search.Clear();
+        _library = active;
+        _page.GetNode<Button>("TrickLibrary").Text = active ? "My gear" : "Trick library";
+        _search.PlaceholderText = active ? "Find trick" : "Search spares";
+        _grid.Columns = active ? 1 : 4;
+        // Keep the category IDs shared with the normal bag.
+        for (int i=0;i<_filter.ItemCount;i++)
+            _filter.SetItemDisabled(i,active && i is not (2 or 3 or 4));
+        _filter.Select(active ? 2 : 0);
+        _sort.Clear();
+        foreach (var mode in active ? new[] { "Trick order", "Name", "Base time" } : BagOrder) _sort.AddItem(mode);
     }
 
     private string FirstRideSelection()
     {
         var cargo = _state.ActiveMission?.Cargo;
         return cargo?.LastOrDefault(g => !_loadout.GetAllModules().Any(m => m.InstanceId == g.Id))?.Id
-            ?? Slot(_loadout,2).InstanceId;
+            ?? Slot(_loadout,2)?.InstanceId;
     }
 
     private int TargetSlot(ModuleInstance item, int hovered = -1) => item?.ModuleType switch
     {
         ModuleType.Ollie => 0, ModuleType.Grind => 1, ModuleType.Ultimate => UltimateSlot,
         ModuleType.Visor or ModuleType.Hull or ModuleType.Board => GearIndex(item.ModuleType),
-        ModuleType.Flip or ModuleType.Grab => hovered is >= 2 and < UltimateSlot ? hovered : _key.Selected+2,
+        ModuleType.Flip or ModuleType.Grab => hovered is >= 2 and < UltimateSlot ? hovered : _airSlot,
         _ => -1
     };
 
     private int SpareTarget(ModuleInstance item)
     {
-        if (PowerSort && item?.ModuleType is (ModuleType.Flip or ModuleType.Grab) &&
-            (!_explicitTarget || item != _selected)) return _swaps[item.InstanceId].Key+1;
-        if (!_explicitTarget)
-            for (int i=2;i<UltimateSlot;i++)
-                if (Slot(_loadout,i) == null) return i;
-        return _key.Selected+2;
+        if (PowerSort && item?.ModuleType is (ModuleType.Flip or ModuleType.Grab))
+            return _swaps[item.InstanceId].Key+1;
+        for (int i=2;i<UltimateSlot;i++)
+            if (Slot(_loadout,i) == null) return i;
+        return _airSlot;
     }
 
-    private void Equip(ModuleInstance item, int slot)
+    private void Equip(ModuleInstance item, int slot) => ChangeSlot(item,slot,false);
+
+    private void ChangeSlot(ModuleInstance item, int slot, bool remove)
     {
-        if (item == null) return;
+        if (item == null || !_slots.GetChild<EquipmentCell>(slot).Accepts(item)) return;
         var before = _loadout;
-        bool remove = item.Gear != null && Slot(before,slot)?.InstanceId == item.InstanceId;
         bool keepParts = _parts.IsVisibleInTree() && item == _selected && slot == _target;
         if (_practice)
         {
-            _loadout = remove ? _loadout.WithoutGear(item.ModuleType) : _loadout.WithModule(item,slot-1);
+            _loadout = remove ? _loadout.WithoutModule(item.ModuleType,slot-1) : _loadout.WithModule(item,slot-1);
             _player.GetParent<World>().TryPracticeKit(_loadout);
+            if (remove && _library != IsSample(item) && Bindings(item).Length == 0) SetLibrary(IsSample(item));
             _state.Sounds.Play(GameAudio.Cue.Equip);
         }
         else if (_mission)
@@ -321,14 +335,19 @@ public partial class InventoryScreen : ColorRect
         }
         else
         {
-            if (remove) _state.RemoveGear(item.ModuleType);
+            if (remove) _state.Unequip(item,slot-1);
             else _state.Equip(item,slot-1);
             _loadout = _state.Loadout();
         }
-        Populate(remove ? before.TrickFor(1).InstanceId : item.InstanceId);
+        Populate(item.InstanceId,reveal:remove);
         if (remove)
         {
-            SetHint(Slot(_loadout,slot) == null ? $"Removed {EquipmentArt.Name(item)}. Original color restored." : _state.SaveError);
+            if (Slot(_loadout,slot) != null) { SetHint(_state.SaveError); return; }
+            if (item.Gear != null) _portrait.ApplyGear(_loadout);
+            var keys = Bindings(item);
+            SetHint(keys.Length > 0 ? $"Unbound one key. {EquipmentArt.Name(item)} is still equipped on {keys}." :
+                IsSample(item) ? "Practice copy returned to the trick library." :
+                $"Returned {EquipmentArt.Name(item)} to inventory." + (item.Gear != null ? " Original color restored." : ""));
             return;
         }
         if (Slot(_loadout,slot)?.InstanceId != item.InstanceId)
@@ -355,20 +374,26 @@ public partial class InventoryScreen : ColorRect
         portrait.Texture = RiderModel.Portrait(portrait, out _portrait);
     }
 
-    private void ConfirmSale()
+    private void ConfirmScrap()
     {
+        if (_mission || _chosen?.SlotIndex != -1 || !_scrap.Visible) return;
         string id = _selected?.InstanceId ?? _loose.InstanceId;
         int price = _state.SalePrice(id);
         if (price == 0) return;
         string name = _selected == null ? _loose.Active.Name : EquipmentArt.Name(_selected);
-        var warning = $"Sell {name} for {price} scrap?" +
-            (_selected?.Trick is { } trick ? $"\nIncludes all {trick.Slots.Count} installed submodules." : "") +
+        var warning = $"Scrap {name} for {price} scrap?" +
+            (_selected?.Trick is { Slots.Count: > 0 } trick ? $"\nAlso destroys: {string.Join(", ",trick.Slots.Values.Select(p => p.Active.Name))}." : "") +
             "\nThis cannot be undone.";
-        GameUi.Confirm(this,"Sell equipment",warning,"Sell",() =>
+        int index = Array.FindIndex(_matches,s => s.Id == id);
+        string neighbor = index+1 < _matches.Length ? _matches[index+1].Id : index > 0 ? _matches[index-1].Id : null;
+        if (_placing) CancelPlacement();
+        _chosen.GrabFocus();
+        GameUi.Confirm(this,"Scrap item",warning,"Scrap",() =>
         {
-            SetHint(_state.SellItem(id));
+            var result = _state.SellItem(id);
             _loadout = _state.Loadout();
-            Populate(_loadout.TrickFor(1).InstanceId);
+            Populate(_state.SalePrice(id) > 0 ? id : neighbor);
+            SetHint(result);
         });
     }
 
@@ -440,8 +465,11 @@ public partial class InventoryScreen : ColorRect
         _page.GetNode<Button>("Materials").GrabFocus();
     }
 
+    private Control _beforeStats;
+
     private void ShowStats()
     {
+        _beforeStats = GetViewport().GuiGetFocusOwner();
         _page.Hide();
         _sheet = new CharacterSheet { Name = "CharacterSheet" };
         AddChild(_sheet);
@@ -454,7 +482,8 @@ public partial class InventoryScreen : ColorRect
         _sheet = null;
         _statsFirst = false;
         _page.Show();
-        _chosen.GrabFocus();
+        if (_beforeStats != null && _beforeStats.IsVisibleInTree()) _beforeStats.GrabFocus();
+        else _chosen.GrabFocus();
     }
 
     private void Close()
@@ -464,8 +493,21 @@ public partial class InventoryScreen : ColorRect
         _close();
     }
 
+    private void Back()
+    {
+        if (_placing) CancelPlacement();
+        else Close();
+    }
+
     public override void _Input(InputEvent e)
     {
+        if (_placing && (e.IsActionPressed("ui_cancel") || e.IsActionPressed("inventory") ||
+            e.IsActionPressed("stats") || e is InputEventMouseButton { Pressed:true, ButtonIndex:MouseButton.Right }))
+        {
+            GetViewport().SetInputAsHandled();
+            CancelPlacement();
+            return;
+        }
         if (_search.HasFocus() && e is InputEventKey)
         {
             if (e.IsActionPressed("ui_cancel")) { _filter.GrabFocus(); GetViewport().SetInputAsHandled(); }
@@ -477,7 +519,9 @@ public partial class InventoryScreen : ColorRect
             return;
         }
         GetViewport().SetInputAsHandled();
-        if (_materials != null)
+        if (_page.Visible && e.IsActionPressed("ui_cancel") && InInspector(GetViewport().GuiGetFocusOwner()))
+            _chosen.GrabFocus();
+        else if (_materials != null)
         {
             HideMaterials();
             if (e.IsActionPressed("stats")) ShowStats();
@@ -486,6 +530,16 @@ public partial class InventoryScreen : ColorRect
         else if (_sheet != null && (e.IsActionPressed("inventory") || e.IsActionPressed("ui_cancel") && !_statsFirst)) ShowItems();
         else if (_sheet == null && e.IsActionPressed("stats")) ShowStats();
         else Close();
+    }
+
+    private void OpenWorkshop()
+    {
+        if (_mission) return;
+        if (_loose == null) { Workshop(_selected,null); return; }
+        // Start at an empty socket if possible. The host and trigger can both be changed before Install.
+        var host = _loadout.GetAllModules().Where(m => m.Trick != null)
+            .OrderBy(m => m.Trick.Slots.Count == 3).ThenBy(m => m.ModuleType == ModuleType.Grind).FirstOrDefault();
+        Workshop(host ?? _state.FindGear("starter-Flip").Build(),_loose);
     }
 
     private void Workshop(ModuleInstance host, SubmoduleItem part)
@@ -503,11 +557,14 @@ public partial class InventoryScreen : ColorRect
     {
         var id = _bench.HostId;
         var slot = _bench.SelectedTrigger;
+        // Cancelling a loose part preview returns to that part. An install returns to the host socket.
+        bool stillLoose = _loose != null && _state.Data.Loose.Any(p => p.InstanceId == _loose.InstanceId);
         _bench.QueueFree();
         _bench = null;
         _page.Show();
         _loadout = _state.Loadout();
-        Populate(id);
+        Populate(stillLoose ? _loose.InstanceId : id);
+        SetHint(GearHint);
         if (_selected?.InstanceId == id && _selected.Trick != null)
         {
             if (_views.Visible) PinView(2);
@@ -522,28 +579,34 @@ public partial class InventoryScreen : ColorRect
     private void UpdateBindings()
     {
         RefreshHint();
+        _back.Text = $"{(_placing ? "Cancel" : "Back")} [{_state.Settings.BackHint}]";
         foreach (Control cell in _slots.GetChildren()) cell.QueueRedraw();
         if (_library) foreach (Control cell in _grid.GetChildren()) cell.QueueRedraw();
-        for (int i=2;i<UltimateSlot;i++)
-        {
-            var bound = Slot(_loadout,i);
-            _key.SetItemText(i-2,$"[{Keys[i]}]   {(bound == null ? "Empty" : SlotName(bound))}");
-        }
         if (_detailHost != null) BoundLabel(_detailHost);
         if (_selected != null && _equip.Visible) EquipLabel(_selected,TargetSlot(_selected));
+        UpdateScrap();
     }
 
-    private void Populate(string selected)
+    private void UpdateScrap()
     {
+        int price = !_mission && _chosen?.SlotIndex == -1 ? _state.SalePrice(_selected?.InstanceId ?? _loose.InstanceId) : 0;
+        _scrap.Visible = price > 0;
+        var key = _state.Settings.MenuKey(Key.Delete,JoyButton.Y);
+        _scrap.Text = $"Scrap{(key == "" ? "" : $" [{key}]")}   +{price}";
+        _hint.Position = new(price > 0 ? 196 : 20,474);
+        _hint.Size = new(598-_hint.Position.X,44);
+    }
+
+    private void Populate(string selected, bool reveal = false)
+    {
+        SetPlacement(false);
         _lastSwap = null;
         _pinnedView = null;
         _selectedSocket = null;
-        _explicitTarget = false;
-        _originalKey = _dragSlot = -1;
+        _dragSlot = -1;
         // Removing the old drop target can emit MouseExited while its siblings are being removed.
         _chosen = _hovered = null;
-        _selected = null;
-        _loose = null;
+        _target = -1;
         int power = Campaign.Rating(_state.Data,_loadout);
         _power.Text = $"Power   {power}";
         foreach (var parent in new Control[] { _grid, _slots })
@@ -591,13 +654,12 @@ public partial class InventoryScreen : ColorRect
                 _swaps[spare.Id] = (key,rating-power);
             }
         }
-        ApplyFilter(selected);
+        ApplyFilter(selected,reveal);
         if (selected == null && _matches.Length > 0) selected = _matches[0].Id;
-        var focus = _slots.GetChildren().OfType<Button>().FirstOrDefault(b => b.GetMeta("id").AsString() == selected)
-            ?? _grid.GetChildren().OfType<Button>().FirstOrDefault(b => b.Visible && b.GetMeta("id").AsString() == selected)
-            ?? _slots.GetNode<Button>("Slot2");
+        var focus = _slots.GetChildren().OfType<EquipmentCell>().FirstOrDefault(b => b.Item != null && b.Item.InstanceId == selected)
+            ?? _grid.GetChildren().OfType<EquipmentCell>().FirstOrDefault(b => b.GetMeta("id").AsString() == selected)
+            ?? DefaultSlot();
         focus.GrabFocus();
-        focus.EmitSignal(Button.SignalName.Pressed);
     }
 
     private readonly record struct Spare(ModuleInstance Item, SubmoduleItem Part)
@@ -620,7 +682,7 @@ public partial class InventoryScreen : ColorRect
         ModuleType.Visor => 14, ModuleType.Hull => 15, ModuleType.Board => 16, _ => 7
     };
 
-    private void ApplyFilter(string selected = "")
+    private void ApplyFilter(string selected = "", bool reveal = false)
     {
         string query = _search.Text.Trim();
         int filter = _filter.Selected, sort = _sort.Selected;
@@ -664,34 +726,44 @@ public partial class InventoryScreen : ColorRect
             _ => Category(b.Item)
         });
         _matches = items.ToArray();
-        ShowPage(Math.Max(0,Array.FindIndex(_matches,s => s.Id == selected))/PageSize);
+        int index = Array.FindIndex(_matches,s => s.Id == selected);
+        // A returned item may be hidden by the current filter. Keep the chosen sort.
+        int returned = reveal && index < 0 ? _spares.FindIndex(s => s.Id == selected) : -1;
+        if (returned >= 0)
+        {
+            _filter.Select(_library ? Category(_spares[returned].Item) : 0);
+            _search.Clear();
+            ApplyFilter(selected);
+            return;
+        }
+        ShowPage(index < 0 && !string.IsNullOrEmpty(selected) ? _pageIndex : Math.Max(0,index)/PageSize);
     }
 
     private void ShowPage(int index)
     {
         bool replace = _chosen?.GetParent() == _grid;
         if (replace) _chosen = null;
+        _hovered = null;
         foreach (Node child in _grid.GetChildren()) { _grid.RemoveChild(child); child.QueueFree(); }
-        int pages = Math.Max(1,(_matches.Length+PageSize-1)/PageSize);
+        int pages = Returning && _library ? 1 : Math.Max(1,(_matches.Length+(Returning ? 1 : 0)+PageSize-1)/PageSize);
         _pageIndex = Math.Clamp(index,0,pages-1);
         _prev.Visible = _next.Visible = pages > 1;
-        _prev.Disabled = _pageIndex == 0;
-        _next.Disabled = _pageIndex == pages-1;
-        _bagTitle.Text = pages == 1 ? (_matches.Length == 1 ? "1 item" : $"{_matches.Length} items") : $"{_pageIndex+1}/{pages}";
+        GameUi.SetEnabled(_prev,_pageIndex > 0);
+        GameUi.SetEnabled(_next,_pageIndex < pages-1);
+        _bagTitle.Text = pages > 1 ? $"{_pageIndex+1}/{pages}" : Returning && _library ? "Practice" :
+            _matches.Length == 1 ? "1 item" : $"{_matches.Length} items";
         _bag.ScrollVertical = 0;
-        foreach (var b in _matches.Skip(_pageIndex*PageSize).Take(PageSize)) Cell(b.Item,b.Part,-1);
+        if (!Returning || !_library)
+            foreach (var b in _matches.Skip(_pageIndex*PageSize).Take(PageSize)) Cell(b.Item,b.Part,-1);
         int count = _grid.GetChildCount();
-        _empty.Visible = count == 0;
-        _legend.Visible = count == 0;
+        _empty.Visible = _legend.Visible = count == 0 && !Returning;
         _empty.Text = _filter.Selected == 0 && _search.Text == "" ? "No spare items" : "No matching items";
-        if (count > 0 && !_library)
+        if (Returning) AddReturnSlots(count);
+        else if (count > 0 && !_library)
             for (int i=count; i<PageSize; i++)
-                _grid.AddChild(new Panel { CustomMinimumSize = new(56,60), Modulate = new Color("8290a3") });
-        if (replace)
-        {
-            var next = _grid.GetChildren().OfType<Button>().FirstOrDefault(b => b.Visible) ?? _slots.GetNode<Button>("Slot2");
-            next.EmitSignal(Button.SignalName.Pressed);
-        }
+                _grid.AddChild(new Panel { CustomMinimumSize = new(59,60), Modulate = new Color("8290a3a0") });
+        if (replace) SelectCell(count > 0 ? _grid.GetChild<EquipmentCell>(0) : DefaultSlot());
+        WireCells();
     }
 
     private void Cell(ModuleInstance item, SubmoduleItem sub, int slot)
@@ -701,8 +773,8 @@ public partial class InventoryScreen : ColorRect
         bool sample = !row && _library;
         bool empty = item == null && sub == null;
         var b = new EquipmentCell { Item = item, Part = sub, SlotIndex = slot, Equip = Equip, Augment = Workshop, Editable = !_mission || sub == null,
-            Flat = true, CustomMinimumSize = gearSlot ? new(88,79) : row ? new(63,72) : sample ? new(242,35) : new(56,60) };
-        b.AccessibilityName = item != null ? EquipmentArt.Name(item) : sub?.Active.Name ?? (gearSlot ? $"Empty {SlotLabel(slot)}" : "Empty slot");
+            ThemeTypeVariation = "Equipment", CustomMinimumSize = gearSlot ? new(88,79) : row ? new(63,72) : sample ? new(242,35) : new(59,60) };
+        b.AccessibilityName = item != null ? EquipmentArt.Name(item) : sub?.Active.Name ?? $"Empty {SlotLabel(slot)}";
         if (item?.Trick != null) b.AccessibilityDescription = SocketSummary(item);
         if (item?.Gear != null) b.AccessibilityDescription = GearItem.Describe(item);
         int? gain = !row && item != null && PowerSort ? _swaps[item.InstanceId].Gain : null;
@@ -737,14 +809,19 @@ public partial class InventoryScreen : ColorRect
             bool selected = b == _chosen;
             bool target = row && slot == _target;
             var drag = GetViewport().GuiGetDragData();
-            bool valid = drag.VariantType == Variant.Type.Object && drag.AsGodotObject() is EquipmentCell source && b.Accepts(source);
-            var edge = target ? GameUi.Cyan : valid ? GameUi.Mint : selected || b.HasFocus() ? Gold :
-                b.IsHovered() ? Colors.White : color.Darkened(.55f);
+            bool valid = _placing ? !b.Disabled :
+                drag.VariantType == Variant.Type.Object && drag.AsGodotObject() is EquipmentCell source && b.Accepts(source);
+            bool focus = b.HasFocus();
+            var edge = focus ? Gold : target || _placing && selected ? GameUi.Cyan : valid ? GameUi.Mint : selected ? GameUi.Paper :
+                !b.Disabled && b.IsHovered() ? Colors.White : new Color("2a405e").Lerp(color,.19f);
             float w = b.Size.X, h = b.Size.Y;
-            Vector2[] rim = [new(6,0),new(w,0),new(w,h-6),new(w-6,h),new(0,h),new(0,6),new(6,0)];
-            b.DrawColoredPolygon(rim[..6],Ink.Lerp(color,selected ? .16f : b.IsHovered() ? .14f : .06f));
-            b.DrawPolyline(rim,edge,selected || valid || target || b.HasFocus() ? 2 : 1,true);
-            if (selected || target || b.HasFocus()) GameUi.Slab(b,new(5,0,w-10,3),edge,2);
+            // Fill both cuts inside the cell: the ScrollContainer clips strokes on the outermost slots.
+            Vector2[] Rim(int d) => [new(6+d,d),new(w-d,d),new(w-d,h-6-d),new(w-6-d,h-d),new(d,h-d),new(d,6+d)];
+            b.DrawColoredPolygon(Rim(0),edge);
+            var lit = focus ? new Color("47364a") : target ? new Color("124459") :
+                new Color("162842").Lerp(color,selected || b.IsHovered() ? .17f : .045f);
+            b.DrawPolygon(Rim(focus ? 3 : selected || valid || target ? 2 : 1),[lit,lit,Ink,Ink,Ink,lit]);
+            if (focus) b.DrawColoredPolygon([new(2,h/2-6),new(8,h/2),new(2,h/2+6)],Gold);
             void Label(string text, int x, int y, int size, Color c, float width = -1) =>
                 b.DrawString(GameUi.Display, new(x,y), text, HorizontalAlignment.Left, width, size, c);
             if (cargo) b.DrawRect(new Rect2(4,h-4,w-11,2),GameUi.Mint);
@@ -757,6 +834,7 @@ public partial class InventoryScreen : ColorRect
                 b.DrawString(GameUi.Body,new(177,23),suffix,HorizontalAlignment.Right,59,13,binding.Length>0 ? GameUi.Mint : Muted);
                 return;
             }
+            bool tag = focus || target || row && selected;
             if (gearSlot)
             {
                 string title = SlotLabel(slot);
@@ -765,33 +843,34 @@ public partial class InventoryScreen : ColorRect
                 Symbol(b,SlotIcon(RiderGear.Slots[slot-FirstGearSlot]),new(w/2,33),39,empty ? new Color(Muted,.52f) : color);
                 b.DrawString(GameUi.Italic,new(0,h-8),title.ToUpperInvariant(),HorizontalAlignment.Center,w,13,empty ? Muted : GameUi.Cream);
                 if (empty) Label("+",69,17,15,target ? GameUi.Cyan : Muted);
-                else Label($"Lv {item.Level}",6,15,11,b.HasFocus() ? Gold : color);
+                else Label($"Lv {item.Level}",6,15,11,focus ? Gold : color);
                 if (item?.Synergy != null) SynergyMark(b,new(w-12,44));
                 if (!empty) QualityBolt(b,item.Rarity,new(w-12,12));
                 return;
             }
+            if (tag) b.DrawColoredPolygon([new(6,0),new(w-16,0),new(w-22,17),new(0,17),new(0,6)],edge);
             var center = new Vector2(b.Size.X/2,sub == null ? 36 : 30);
             if (empty) Label("+",(int)center.X-7,40,20,Muted);
             else if (item == null) Crystal(b,center,sub.Mineral);
             else Glyph(b,center,item,1.25f);
             if (row)
             {
-                if (selected || target) GameUi.Slab(b,new(2,2,40,15),edge,3);
-                var keyColor = selected || target ? Ink : GameUi.Cream;
+                var keyColor = tag ? Ink : GameUi.Cream;
                 if (Keys[slot].Length > 5)
                     b.DrawString(GameUi.Body,new(5,14),Keys[slot],HorizontalAlignment.Left,36,11,keyColor);
                 else Label(Keys[slot],6,14,12,keyColor,36);
-                string name = empty ? slot == UltimateSlot ? "Ultimate" : "Empty" : slot == 0 ? "Jump" : SlotName(item);
+                string name = empty ? slot switch { 0 => "Jump", 1 => "Grind", UltimateSlot => "Ultimate", _ => "Empty" } :
+                    slot == 0 ? "Jump" : SlotName(item);
                 int fontSize = GameUi.Body.GetStringSize(name,fontSize:13).X > b.Size.X-3 ? 11 : 13;
                 b.DrawString(GameUi.Body,new(0,67),name,HorizontalAlignment.Center,b.Size.X,fontSize,empty ? Muted : Colors.White);
             }
             else
             {
-                if (gain.HasValue) Label($"{gain:+#;-#;0}",4,14,12,gain > 0 ? GameUi.Mint : gain < 0 ? GameUi.Warning : Muted,34);
-                else if (item?.Level > 0) Label($"Lv {item.Level}",4,14,11,Muted,34);
+                if (gain.HasValue) Label($"{gain:+#;-#;0}",5,13,12,focus ? Ink : gain > 0 ? GameUi.Mint : gain < 0 ? GameUi.Warning : Muted,34);
+                else if (item?.Level > 0) Label($"Lv {item.Level}",5,13,11,focus ? Ink : Muted,34);
                 if (sub != null)
                 {
-                    if (sub.Rank > 0) Label(MineralWheel.ShortLabel(sub.Rank),4,14,11,Muted,34);
+                    if (sub.Rank > 0) Label(MineralWheel.ShortLabel(sub.Rank),5,13,11,focus ? Ink : Muted,34);
                     string role = sub.Active.Role switch { SubmoduleRole.Offense => "ATK", SubmoduleRole.Defense => "DEF",
                         SubmoduleRole.Movement => "MOVE", _ => "UTIL" };
                     b.DrawString(GameUi.Display,new(0,56),role,HorizontalAlignment.Center,b.Size.X,11,Muted);
@@ -803,81 +882,60 @@ public partial class InventoryScreen : ColorRect
             if (_state.Data.Favorites.Contains(id)) Label("★",3,26,12,Gold);
             if (_state.Data.Locked.Contains(id)) Label("L",3,39,11,Colors.Cyan);
         };
-        void PreviewCell()
-        {
-            if (GetViewport().GuiIsDragging() || _chosen == b) return;
-            if (!empty) Inspect(item,sub,true,row ? slot : SpareTarget(item));
-            else if (_chosen?.GetParent() == _grid && b.Accepts(_selected)) Inspect(_selected,null,true,slot);
-            else
-            {
-                ResetComparison();
-                _portrait.ApplyGear(_loadout);
-                _inspect.AddThemeColorOverride("font_color",GameUi.Paper);
-                _inspect.Text = gearSlot ? $"EMPTY   /   {SlotLabel(slot).ToUpperInvariant()}" :
-                    slot == UltimateSlot ? "EMPTY   /   ULTIMATE" : $"EMPTY   /   TRICK {slot-1}";
-                _info.Text = gearSlot ? GearAbout(RiderGear.Slots[slot-FirstGearSlot]) +
-                    "\n\nExtract to keep gear. Your second, third and fourth clears each award a different slot." :
-                    slot == UltimateSlot ? "Accepts Ultimate modules." : "Accepts Flip and Grab modules.";
-            }
-            if (!b.HasFocus()) _hovered = b;
-        }
-        b.MouseEntered += () => { if (!GameSettings.UsingPad) PreviewCell(); };
+        b.MouseEntered += () => PreviewCell(b);
         b.MouseExited += () =>
         {
             if (_dragSlot >= 0 && _dragSlot == slot) EndPreview();
-            else if (_hovered == b && _dragSlot < 0) Inspect(_selected,_loose);
+            else if (_hovered == b && _dragSlot < 0 && !_placing) Inspect(_selected,_loose);
         };
         (row ? _slots : _grid).AddChild(b);
-        if (empty)
+        b.FocusEntered += () =>
         {
-            b.FocusEntered += PreviewCell;
-            b.FocusExited += () => Inspect(_selected,_loose);
-            b.Pressed += () => { if (_chosen?.GetParent() == _grid && b.Accepts(_selected)) Equip(_selected,slot); };
-            return;
-        }
-        void SelectItem()
-        {
-            bool updateHint = _chosen != null && _chosen != b;
-            if (_chosen != b)
-            {
-                if (PowerSort) _explicitTarget = false;
-                _lastSwap = null;
-                _pinnedView = null;
-                _selectedSocket = null;
-            }
-            _chosen?.QueueRedraw();
-            _chosen = b;
-            b.QueueRedraw();
-            _selected = item;
-            _loose = sub;
-            if (slot is >= 2 and < UltimateSlot)
-            {
-                _explicitTarget = false;
-                _key.Select(slot-2);
-            }
-            else if (item?.ModuleType is ModuleType.Flip or ModuleType.Grab)
-                _key.Select(SpareTarget(item)-2);
-            _work.Visible = !_mission && item?.Trick != null;
-            int price = _mission ? 0 : _state.SalePrice(item?.InstanceId ?? sub.InstanceId);
-            _sell.Visible = price > 0;
-            _sell.Text = $"Sell · {price} scrap";
-            _hint.Position = new(price > 0 ? 196 : 20,474);
-            _hint.Size = new(598-_hint.Position.X,44);
-            Inspect(item,sub);
-            if (updateHint) SetHint(GearHint);
-        }
-        b.Pressed += SelectItem;
-        b.FocusEntered += SelectItem;
-        // Jump to the inspector without changing the pinned item on the way.
-        b.GuiInput += input =>
-        {
-            if (!input.IsActionPressed("ui_accept")) return;
-            if (!row && _key.Visible) _key.GrabFocus();
-            else if (_views.Visible) _views.GetChild<Button>(0).GrabFocus();
-            else if (_sockets.IsVisibleInTree()) _sockets.GetChild<Button>((int)_shownSocket).GrabFocus();
-            else _info.GrabFocus();
-            AcceptEvent();
+            if (_placing) PreviewPlacement(b);
+            else SelectCell(b);
         };
+        b.Pressed += () =>
+        {
+            if (b.Disabled) return;
+            if (_placing)
+            {
+                if (row && b.Accepts(_selected)) Equip(_selected,slot);
+                return;
+            }
+            if (!b.HasFocus()) b.GrabFocus();
+            if (item != null) BeginPlacement();
+            else if (sub == null || _mission) FocusInspector();
+        };
+        b.GuiInput += input => CellInput(b,input);
+    }
+
+    private void PreviewCell(EquipmentCell cell)
+    {
+        if (_placing || GameSettings.UsingPad || _chosen == cell || _hovered == cell || GetViewport().GuiIsDragging()) return;
+        Inspect(cell.Item,cell.Part,true,cell.SlotIndex >= 0 ? cell.SlotIndex : SpareTarget(cell.Item));
+        _hovered = cell;
+    }
+
+    private void SelectCell(EquipmentCell cell)
+    {
+        bool updateHint = _chosen != null && _chosen != cell;
+        if (_chosen != cell)
+        {
+            _lastSwap = null;
+            _pinnedView = null;
+            _selectedSocket = null;
+        }
+        _chosen?.QueueRedraw();
+        _chosen = cell;
+        cell.QueueRedraw();
+        if (cell.SlotIndex < 0) _bagIndex = cell.GetIndex();
+        else _gearIndex = cell.SlotIndex;
+        if (cell.SlotIndex is >= 2 and < UltimateSlot) _airSlot = cell.SlotIndex;
+        else if (_selected?.ModuleType is ModuleType.Flip or ModuleType.Grab) _airSlot = SpareTarget(_selected);
+        _work.Visible = !_mission && (_selected?.Trick != null || _loose != null);
+        UpdateScrap();
+        Inspect(_selected,_loose);
+        if (updateHint) SetHint(GearHint);
     }
 
     private static string Paint(string value, Color tint) => $"[color=#{tint.ToHtml(false)}]{value}[/color]";
@@ -893,22 +951,39 @@ public partial class InventoryScreen : ColorRect
     {
         var current = Slot(_loadout,target);
         bool equipped = current?.InstanceId == item.InstanceId;
-        _equip.Disabled = equipped && item.Gear == null;
-        _equip.Text = equipped ? item.Gear == null ? "Equipped" : $"Remove {item.ModuleType}" :
+        GameUi.SetEnabled(_equip,!equipped);
+        _equip.Text = equipped ? "Equipped" :
             $"{(current == null ? "Equip" : "Replace")} · {(item.Gear == null ? "Slot " : "")}{SlotLabel(target)}";
         _equip.AddThemeFontSizeOverride("font_size",GameUi.Italic.GetStringSize(_equip.Text,fontSize:16).X > 140 ? 13 : 16);
     }
 
     private void Inspect(ModuleInstance item, SubmoduleItem loose, bool preview = false, int slotIndex = -1)
     {
-        if (item == null && loose == null) return;
-        bool numbered = item?.ModuleType is ModuleType.Flip or ModuleType.Grab;
+        if (item == null && loose == null)
+        {
+            if (!preview) _equip.Visible = false;
+            int slot = slotIndex >= 0 ? slotIndex : _chosen?.SlotIndex ?? -1;
+            if (slot < 0) return;
+            ResetComparison();
+            _portrait.ApplyGear(_loadout);
+            _inspect.AddThemeColorOverride("font_color",GameUi.Paper);
+            var name = slot switch { 0 => "JUMP", 1 => "GRIND", UltimateSlot => "ULTIMATE",
+                >= FirstGearSlot => SlotLabel(slot).ToUpperInvariant(), _ => $"TRICK {slot-1}" };
+            _inspect.TooltipText = _inspect.Text = $"EMPTY   /   {name}";
+            _info.Text = slot switch {
+                >= FirstGearSlot => GearAbout(RiderGear.Slots[slot-FirstGearSlot]) +
+                    "\n\nExtract to keep gear. Your second, third and fourth clears each award a different slot.",
+                0 => "Accepts jump modules. You can still jump without one.",
+                1 => "Accepts grind modules. You can still grind without one.",
+                UltimateSlot => "Accepts Ultimate modules.", _ => "Accepts Flip and Grab modules."
+            };
+            return;
+        }
         int target = TargetSlot(item,slotIndex);
         var current = item == null ? null : Slot(_loadout,target);
         if (!preview || _dragSlot >= 0)
         {
-            _key.Visible = numbered;
-            _equip.Visible = item != null;
+            _equip.Visible = !_placing && item != null && _chosen?.SlotIndex == -1;
             if (item != null) EquipLabel(item,target);
         }
         _inspect.Text = loose?.Active.Name ?? EquipmentArt.Name(item);
@@ -925,7 +1000,7 @@ public partial class InventoryScreen : ColorRect
                 Section("DURING",GameUi.Cyan) + "\n" + loose.Active.During +
                 "\n\n" + Section("PASSIVE BONUSES",GameUi.Mint) + "\n" +
                 string.Join("\n",loose.Passives.Select(p => Passive(loose,p,1))) +
-                (_mission ? "\n\nInstall aboard ship." : "\n\nDrag onto an equipped trick to preview installation.");
+                (_mission ? "\n\nInstall aboard ship." : "\n\nChoose Preview fit to pick a trick and socket, or drag onto an equipped trick.");
             return;
         }
         bool replace = current?.InstanceId != item.InstanceId;

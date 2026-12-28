@@ -23,7 +23,7 @@ public partial class GameState
                 if (data.TrickKeys.TryAdd(key, grab)) break;
         void Validate(SubmoduleItem sub)
         {
-            if (!ids.Add(sub.InstanceId) || sub.Rank is < 0 or int.MaxValue ||
+            if (string.IsNullOrEmpty(sub.InstanceId) || !ids.Add(sub.InstanceId) || sub.Rank is < 0 or int.MaxValue ||
                 sub.Passives.Length != SubmoduleCatalog.PassiveCount(sub.Quality) ||
                 sub.Passives.DistinctBy(p => p.Id).Count() != sub.Passives.Length ||
                 sub.Passives.Any(p => !PassiveCatalog.Get(p.Id).Accepts(sub.Mineral, p.Value)))
@@ -31,7 +31,8 @@ public partial class GameState
         }
         foreach (var gear in data.Inventory.Concat(data.StarterTricks))
         {
-            if (!ids.Add(gear.Id) || !Enum.IsDefined(gear.Type)) throw new JsonException("Invalid equipment ID or type.");
+            if (string.IsNullOrEmpty(gear.Id) || !ids.Add(gear.Id) || !Enum.IsDefined(gear.Type))
+                throw new JsonException("Invalid equipment ID or type.");
             if (RiderGear.Supports(gear.Type) != (gear.Gear != null) ||
                 gear.Gear is { } piece && (gear.Trick != null || gear.Rolls.Length != 0 ||
                 !piece.ValidFor(gear.Type, gear.Rarity) || gear.Synergy != null && gear.Synergy.Source != piece.Mineral))

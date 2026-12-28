@@ -9,6 +9,7 @@ public partial class MissionResults : Control
 	private Label _detailsLabel = null!;
 	private Label _totalsLabel = null!;
 	private Button _back = null!;
+	private Button _inventory = null!;
 	private ScrollContainer _details = null!;
 
 	public override void _Ready()
@@ -20,12 +21,19 @@ public partial class MissionResults : Control
 		_titleLabel = GetNode<Label>("Panel/Margin/VBox/TitleLabel");
 		_summaryLabel = GetNode<Label>("Panel/Margin/VBox/SummaryLabel");
 		_details = GetNode<ScrollContainer>("Panel/Margin/VBox/Details");
+		GameUi.StickScroll(_details.GetVScrollBar(),_gameState.Settings);
 		_detailsLabel = _details.GetNode<Label>("DetailsLabel");
 		_totalsLabel = GetNode<Label>("Panel/Margin/VBox/TotalsLabel");
 		GameUi.Title(_titleLabel,29);
-		_back = GetNode<Button>("Panel/Margin/VBox/Return");
+		_back = GetNode<Button>("Panel/Margin/VBox/Actions/Return");
+		_inventory = GetNode<Button>("Panel/Margin/VBox/Actions/Inventory");
+		_inventory.Visible = _gameState.LastMissionResult != null && _gameState.SaveError.Length == 0;
 		GameUi.Primary(_back);
-		_back.Pressed += ReturnToTerminal;
+		_back.Pressed += () => ReturnToTerminal(false);
+		_inventory.Pressed += () => ReturnToTerminal(true);
+		_back.FocusEntered += RefreshHint;
+		_inventory.FocusEntered += RefreshHint;
+		GameUi.FocusLine(false,true,_back,_inventory);
 		_back.GrabFocus();
 
 		UpdateView();
@@ -35,7 +43,9 @@ public partial class MissionResults : Control
 	private void RefreshHint()
 	{
 		var action = _gameState.SaveError.Length > 0 ? "Retry save and return" : "Return to ship";
-		_back.Text = $"{action}   [{_gameState.Settings.AcceptHint}]";
+		var settings = _gameState.Settings;
+		_back.Text = $"{action}   [{(_inventory.HasFocus() ? settings.BackHint : settings.AcceptHint)}]";
+		_inventory.Text = $"Inventory   [{(_inventory.HasFocus() ? settings.AcceptHint : settings.InventoryHint)}]";
 	}
 
 	private void DrawProgress()
@@ -49,16 +59,19 @@ public partial class MissionResults : Control
 
 	public override void _UnhandledInput(InputEvent @event)
 	{
-		if (_details.GetVScrollBar().Visible && (@event.IsActionPressed("ui_down",true) || @event.IsActionPressed("ui_up",true)))
+		if (_details.GetVScrollBar().Visible && (GameSettings.MenuPress(@event,"ui_down") || GameSettings.MenuPress(@event,"ui_up")))
 		{
 			_details.ScrollVertical += @event.IsActionPressed("ui_down",true) ? 60 : -60;
 			GetViewport().SetInputAsHandled();
 			return;
 		}
-		if (@event.IsActionPressed("ui_accept"))
+		// Results advance on key-down, before the focused button's release signal.
+		bool accept = @event.IsActionPressed("ui_accept");
+		bool inventory = _inventory.Visible && @event.IsActionPressed("inventory");
+		if (inventory || accept || @event.IsActionPressed("ui_cancel"))
 		{
-			GetViewport()?.SetInputAsHandled();
-			ReturnToTerminal();
+			GetViewport().SetInputAsHandled();
+			ReturnToTerminal(inventory || accept && _inventory.HasFocus());
 		}
 	}
 
@@ -99,7 +112,7 @@ public partial class MissionResults : Control
 		_totalsLabel.Text = campaign
 			? $"Campaign   /   {(result.Succeeded ? result.Progress : Campaign.Title(_gameState.Data))}"
 			: $"Modules kept: {_gameState.GearFound}";
-		if (result.Opening)
+		if (result.Opening && _gameState.SaveError.Length == 0)
 			_totalsLabel.Text += "   ·   Equip Nose grab in Inventory, then visit Augments for a free part.";
 		if (result.RideSummary.Length > 0 && _gameState.SaveError.Length == 0)
 			_summaryLabel.Text = result.Transmission.Length > 0 ? result.Transmission + "\n" + result.RideSummary : result.RideSummary;
@@ -174,12 +187,17 @@ public partial class MissionResults : Control
 				part.Describe(),c => EquipmentArt.Crystal(c,new(25,28),part.Mineral));
 	}
 
-	private void ReturnToTerminal()
+	private void ReturnToTerminal(bool inventory)
 	{
 		if (_gameState.SaveError.Length > 0 && !_gameState.SaveCampaign()) return;
+		var terminal = GD.Load<PackedScene>("res://scenes/game/MissionTerminal.tscn").Instantiate<MissionTerminal>();
+		terminal.OpenInventoryOnArrival = inventory;
+		if (GetTree().ChangeSceneToNode(terminal) != Error.Ok)
+		{
+			terminal.Free();
+			return;
+		}
 		_gameState.ClearLastMissionResult();
-		var terminalScene = GD.Load<PackedScene>("res://scenes/game/MissionTerminal.tscn");
-		GetTree().ChangeSceneToPacked(terminalScene);
 	}
 
 	private static string GetHazardPressureText(MissionResultData result)

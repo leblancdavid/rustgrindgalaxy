@@ -16,8 +16,7 @@ public partial class InventoryScreen
     private int? _pinnedView;
     private int _target = -1, _dragSlot = -1;
     private bool _comparingSelection;
-    private bool _explicitTarget;
-    private int _originalKey = -1;
+    private VScrollBar InspectorBar => _comparison.Visible ? _comparison.GetVScrollBar() : _info.GetVScrollBar();
     private static readonly Color Loss = new("ff9984");
 
     private void AddComparison()
@@ -26,12 +25,15 @@ public partial class InventoryScreen
         _grade.AddThemeColorOverride("font_color",Gold);
         _grade.AddThemeFontSizeOverride("font_size",14);
         Place(_views,629,101,300,30);
+        // A mouse can still read the comparison while the pad stays on destinations.
+        _views.MouseBehaviorRecursive = _comparison.MouseBehaviorRecursive = _info.MouseBehaviorRecursive = MouseBehaviorRecursiveEnum.Enabled;
         _views.AddThemeConstantOverride("separation",4);
         foreach (string name in new[] { "Changes","Parts","Details" })
         {
             var button = new Button { Text = name, Name = name, ToggleMode = true, SizeFlagsHorizontal = SizeFlags.ExpandFill };
             GameUi.Tab(button);
             _views.AddChild(button);
+            button.FocusEntered += () => PinView(button.GetIndex());
             button.Pressed += () => PinView(button.GetIndex());
         }
         Place(_comparison,629,137,300,317);
@@ -40,16 +42,20 @@ public partial class InventoryScreen
             page.AddThemeConstantOverride("separation",2);
             _comparison.AddChild(page);
         }
-        _key.FocusNeighborBottom = _key.GetPathTo(_equip);
         _comparison.GuiInput += input => ScrollInspector(input,_comparison.GetVScrollBar());
         _info.GuiInput += input => ScrollInspector(input,_info.GetVScrollBar());
+        foreach (var bar in new[] { _comparison.GetVScrollBar(), _info.GetVScrollBar() })
+        {
+            GameUi.StickScroll(bar,_state.Settings);
+            bar.VisibilityChanged += () => _shortcuts?.QueueRedraw();
+        }
     }
 
     private void ScrollInspector(InputEvent input,VScrollBar bar)
     {
         if (!bar.Visible) return;
-        if (input.IsActionPressed("ui_down",true) && bar.Value < bar.MaxValue-bar.Page) bar.Value += 72;
-        else if (input.IsActionPressed("ui_up",true) && bar.Value > 0) bar.Value -= 72;
+        if (GameSettings.MenuPress(input,"ui_down") && bar.Value < bar.MaxValue-bar.Page) bar.Value += 72;
+        else if (GameSettings.MenuPress(input,"ui_up") && bar.Value > 0) bar.Value -= 72;
         else return;
         AcceptEvent();
     }
@@ -63,6 +69,7 @@ public partial class InventoryScreen
     private void ShowView(int index)
     {
         _views.Visible = index >= 0;
+        if (_views.Visible) GameUi.FocusLine(false,true,_views.GetChildren().Cast<Button>().ToArray());
         _changes.Visible = index == 0;
         _parts.Visible = index == 1;
         _comparison.Visible = _changes.Visible || _parts.Visible;
@@ -86,24 +93,19 @@ public partial class InventoryScreen
         if (_target >= 0) _slots.GetChild<Control>(_target).QueueRedraw();
         _target = -1;
         _comparingSelection = false;
+        _shortcuts.QueueRedraw();
     }
 
     private void PreviewDrop(ModuleInstance item,int slot)
     {
         if (_dragSlot == slot) return;
         _dragSlot = slot;
-        if (slot is >= 2 and < UltimateSlot)
-        {
-            if (_originalKey < 0) _originalKey = _key.Selected;
-            _key.Select(slot-2);
-        }
         Inspect(item,null,true,slot);
     }
 
     private void EndPreview()
     {
-        if (_originalKey >= 0) _key.Select(_originalKey);
-        _originalKey = _dragSlot = -1;
+        _dragSlot = -1;
         Inspect(_selected,_loose);
     }
 
@@ -299,7 +301,8 @@ public partial class InventoryScreen
         // Moving the pointer across another slot should not close the selected item's Details or Parts tab.
         bool pinned = _dragSlot < 0 && item == _selected && slot == TargetSlot(item);
         _comparingSelection = pinned && !applied;
-        ShowView(pinned && _pinnedView.HasValue ? _pinnedView.Value : old == null && !PowerSort ? 2 : 0);
+        int view = pinned && _pinnedView.HasValue ? _pinnedView.Value : old == null && !PowerSort ? 2 : 0;
+        ShowView(view == 1 && !_views.GetChild<Button>(1).Visible ? 0 : view);
     }
 
     private void Part(RiderStats.Contribution source,PassiveDefinition stat,bool adding,bool alreadyActive)

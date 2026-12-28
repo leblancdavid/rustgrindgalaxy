@@ -1,17 +1,5 @@
 extends "res://tools/MissionSmoke.gd"
 
-func click(control):
-	var point = control.get_global_rect().get_center()
-	var motion = InputEventMouseMotion.new()
-	motion.position = point
-	root.push_input(motion,true)
-	for down in [true,false]:
-		var event = InputEventMouseButton.new()
-		event.button_index = MOUSE_BUTTON_LEFT
-		event.position = point
-		event.pressed = down
-		root.push_input(event,true)
-
 func pad(button, pressed):
 	ride_button(button,pressed)
 	await frames(3)
@@ -96,6 +84,18 @@ func run():
 	var filter = screen.find_child("ItemFilter",true,false)
 	var search = screen.find_child("Search",true,false)
 	assert(grid.columns==1 and grid.get_child_count()==8)
+	filter.grab_focus()
+	await tap(KEY_LEFT)
+	assert(filter.has_focus() and filter.text == "Grinds" and grid.get_child(0).get_meta("id") == "practice-Grind-0")
+	await tap(KEY_RIGHT)
+	assert(filter.has_focus() and filter.text == "Flips")
+	grid.get_child(4).grab_focus()
+	await pad(JOY_BUTTON_LEFT_SHOULDER,true)
+	await pad(JOY_BUTTON_LEFT_SHOULDER,false)
+	assert(grid.get_child(4).has_focus() and grid.get_child(4).get_meta("id")=="practice-Flip-20")
+	await pad(JOY_BUTTON_RIGHT_SHOULDER,true)
+	await pad(JOY_BUTTON_RIGHT_SHOULDER,false)
+	assert(grid.get_child(4).has_focus() and grid.get_child(4).get_meta("id")=="practice-Flip-4")
 	for tab in [2,3,4]:
 		filter.select(tab)
 		filter.item_selected.emit(tab)
@@ -109,11 +109,23 @@ func run():
 		await frames(2)
 		var key = "practice-%s-23"%["Flip","Grab","Grind"][tab-2]
 		assert(sample.get_meta("id")==key)
-		if tab==3: await capture("trick-library")
-		click(screen.find_child("Equip",true,false))
-		await frames()
+		if tab==3:
+			# Both library samples have empty sockets. Skip Parts and keep the page.
+			await capture("trick-library")
+			var views = screen.find_child("InspectorViews",true,false)
+			assert(views.get_node("Changes").button_pressed and not views.get_node("Parts").visible)
+			await tap(KEY_ENTER)
+			var target = root.gui_get_focus_owner()
+			assert(target.name in ["Slot2","Slot3","Slot4"])
+			await tap(KEY_E)
+			assert(target.has_focus() and views.get_node("Details").button_pressed)
+			assert(grid.get_child(7).get_meta("id") == key)
+			await tap(KEY_ENTER)
+		else:
+			await pad(JOY_BUTTON_X,true)
+			await pad(JOY_BUTTON_X,false)
 		assert(screen.find_child("EquippedPanel",true,false))
-		assert(screen.find_children("Slot*","Button",true,false).any(func(b): return b.get_meta("id","")==key))
+		assert(root.gui_get_focus_owner().name.begins_with("Slot") and root.gui_get_focus_owner().get_meta("id")==key)
 	search.text = "darkslide"
 	search.text_changed.emit(search.text)
 	await frames()
@@ -121,6 +133,19 @@ func run():
 	click(library)
 	await frames()
 	assert(grid.columns==4 and filter.selected==0 and search.text=="")
+	# A temporary sample always goes back to its own library page, even from My gear.
+	screen.find_child("Slot1",true,false).grab_focus()
+	await tap(KEY_ENTER)
+	assert(root.gui_get_focus_owner().name.begins_with("Return"))
+	await tap(KEY_ENTER)
+	assert(filter.text == "Grinds" and grid.columns == 1 and grid.get_child(7).has_focus())
+	assert(grid.get_child(7).get_meta("id") == "practice-Grind-23" and screen.find_child("Slot1",true,false).get_meta("id") == "")
+	await tap(KEY_ENTER)
+	await tap(KEY_ENTER)
+	await tap(KEY_ENTER)
+	assert(grid.get_child_count() == 1 and grid.get_child(0).has_focus() and grid.get_child(0).text == "Return to trick library")
+	await tap(KEY_ESCAPE)
+	assert(grid.get_child_count() == 8 and screen.find_child("Slot1",true,false).has_focus())
 	await tap(KEY_I)
 	current_scene.CollectScrap(300)
 	assert(current_scene.ScrapCollected == 0)
@@ -197,8 +222,16 @@ func run():
 	var log_dialog = current_scene.find_children("*","AcceptDialog",true,false)[0]
 	if DisplayServer.get_name() != "headless":
 		assert(log_dialog.get_node("Dialogue").stream.resource_path.ends_with("Ren.wav"))
-	log_dialog.hide()
-	await frames()
+	assert(log_dialog.get_ok_button().has_focus())
+	var transmissions = log_dialog.find_children("*","ScrollContainer",true,false)[0]
+	await pad(JOY_BUTTON_DPAD_DOWN,true)
+	await pad(JOY_BUTTON_DPAD_DOWN,false)
+	assert(transmissions.scroll_vertical > 0 and log_dialog.get_ok_button().has_focus())
+	var scrolled = transmissions.scroll_vertical
+	await move_axis(JOY_AXIS_RIGHT_Y,-1)
+	assert(transmissions.scroll_vertical < scrolled and log_dialog.get_ok_button().has_focus())
+	await pad(JOY_BUTTON_B,true)
+	await pad(JOY_BUTTON_B,false)
 	var basic = current_scene.get_node(MENU+"ProbeButtons/BasicButton")
 	assert(basic.is_visible_in_tree() and basic.has_focus() and basic.tooltip_text.begins_with("3 scrap"))
 	assert(not current_scene.get_node(MENU+"Actions").visible)

@@ -8,6 +8,20 @@ public partial class CampaignFixtures : Node
     public bool CheckOrganizer(GameState state)
     {
         if (!GameState.Smoke || state.Data.CompletedMissionCount != 0) return false;
+        var starters = state.Loadout();
+        state.Preset(1,"Store");
+        state.Unequip(starters.TrickFor(1));
+        state.Unequip(starters.Grind);
+        state.Unequip(starters.Ollie);
+        state.Preset(2,"Store");
+        state.Preset(1,"Use");
+        state.Call("LoadData");
+        Check(state.Loadout().GetAllModules().Count() == 3,"restore inherited starter slots");
+        state.Preset(2,"Use");
+        state.Call("LoadData");
+        Check(!state.Loadout().GetAllModules().Any(),"explicit empty preset after reload");
+        state.Preset(1,"Use");
+        state.Preset(2,"Clear");
         var items = Enumerable.Range(1,4).Select(i => Campaign.Host(105,ModuleType.Grab,new Random(i))).ToArray();
         state.Data.Inventory.AddRange(items);
         state.Equip(items[0].Build(),2);
@@ -56,7 +70,7 @@ public partial class CampaignFixtures : Node
         if (kit.Worn.Count() != 3 || kit.GetModule(ModuleType.Visor)?.Synergy?.Kind != SynergyKind.Attunement ||
             kit.GetModule(ModuleType.Board)?.Gear?.Mineral != MineralType.Umbra) return false;
         state.Preset(1,"Store");
-        state.RemoveGear(ModuleType.Hull);
+        state.Unequip(kit.GetModule(ModuleType.Hull));
         if (state.Loadout().Worn.Count() != 2 || state.SalePrice(kit.GetModule(ModuleType.Hull).InstanceId) != 0) return false;
         state.Preset(1,"Use");
         return state.Loadout().Worn.Count() == 3 && state.SaveError == "";
@@ -303,6 +317,24 @@ public partial class CampaignFixtures : Node
             var restored = state.Loadout().TrickFor(2);
             Check(restored.InstanceId == spare.Id && spare.Trick.Slots.All(p =>
                 restored.Trick.Slots[p.Key].InstanceId == p.Value.InstanceId), "retired item keeps its installed parts");
+            BlockWrite(() =>
+            {
+                state.Unequip(restored,2);
+                Check(state.Loadout().TrickFor(2)?.InstanceId == spare.Id && state.SaveError.Length > 0,
+                    "failed removal keeps the original binding");
+            });
+            state.Unequip(restored,2);
+            string part = spare.Trick.Slots.Values.First().InstanceId;
+            state.Data.Locked.Add(part);
+            Check(state.SalePrice(spare.Id) == 0,"protected installed part keeps its host safe");
+            state.Data.Locked.Remove(part);
+            int balance = state.Data.Scrap;
+            BlockWrite(() =>
+            {
+                state.SellItem(spare.Id);
+                Check(state.Data.Scrap == balance && state.SalePrice(spare.Id) == 1 + spare.Trick.Slots.Count &&
+                    state.SaveError.Length > 0,"failed scrap keeps the host, its parts and the original balance");
+            });
         }
         finally
         {
@@ -321,6 +353,8 @@ public partial class CampaignFixtures : Node
             finally { System.IO.File.WriteAllText(path,original); }
         }
         RejectInvalid(d => d.TrickKeys[2] = "missing");
+        RejectInvalid(d => d.Equipped[ModuleType.Visor] = "");
+        RejectInvalid(d => d.Inventory.Add(spare with { Id = "" }));
         RejectInvalid(d => d.TrickKeys[4] = "missing");
         RejectInvalid(d => d.TrickKeys[5] = "starter-Flip");
         var visor = new GearItem("invalid",ModuleType.Visor,ModuleRarity.Common,"Azure Visor",[]) {

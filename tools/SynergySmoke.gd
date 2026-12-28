@@ -12,7 +12,7 @@ func run():
 	assert(current_scene.name == "MissionTerminal")
 	await tap(KEY_I)
 	var bag = current_scene.get_node("Loadout")
-	bag.find_child("Slot2",true,false).pressed.emit()
+	bag.find_child("Slot2",true,false).grab_focus()
 	await frames()
 	await capture("synergy-bag")
 	bag.find_child("Workshop",true,false).pressed.emit()

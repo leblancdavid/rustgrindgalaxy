@@ -324,7 +324,7 @@ public partial class ShipDeck : Node2D
         }
         else Label(0,492,960,"Approach a station","ffda92",17);
         var d = _state.Data;
-        string tip = $"{K(0)} / {K(1)}  Ride      {_state.Settings.InventoryHint}  Inventory      {_state.Settings.StatsHint}  Stats      {_state.Settings.BackHint}  Menu";
+        string tip = $"{K(0)} / {K(1)}  Ride      {_state.Settings.InventoryHint}  Inventory      {_state.Settings.StatsHint}  Stats      {_state.Settings.PauseHint}  Menu";
         if (d.CampaignVersion > 0 && d.CompletedMissionCount == 0)
             tip = $"Ride with {K(0)} / {K(1)} to the Bridge. Press [{_state.Settings.InteractHint}] to plan your first flight.";
         else if (d.CampaignVersion > 0 && d.CompletedMissionCount == 1 && d.Inventory.Exists(g => g.Name == "Nose grab" && !d.TrickKeys.ContainsValue(g.Id)))

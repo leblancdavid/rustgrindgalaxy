@@ -1,4 +1,5 @@
 using Godot;
+using System.Linq;
 
 internal static class GameUi
 {
@@ -36,6 +37,20 @@ internal static class GameUi
         var q = rect.End;
         slope = Mathf.Min(slope,rect.Size.X*.48f);
         c.DrawColoredPolygon([new(p.X+slope,p.Y),new(q.X,p.Y),new(q.X-slope,q.Y),new(p.X,q.Y)],color);
+    }
+
+    internal static void Faceplate(CanvasItem c, Rect2 rect, float slope, Color fill, Color? stripe = null)
+    {
+        var a = rect.Position;
+        var b = rect.End;
+        if (rect.Size.X < slope+8 || rect.Size.Y < 1) return;
+        Vector2 top = new(a.X+slope,a.Y), bottom = new(a.X,b.Y);
+        var shade = fill.Darkened(.16f);
+        c.DrawPolygon([top,new(b.X,a.Y),new(b.X-slope,b.Y),bottom],
+            [fill.Lightened(.06f),fill,shade,fill]);
+        c.DrawLine(top,new(b.X,a.Y),new Color(Colors.White,.18f));
+        if (stripe is Color edge)
+            c.DrawColoredPolygon([top,top+Vector2.Right*5,bottom+Vector2.Right*5,bottom],edge);
     }
 
     internal static void Meter(CanvasItem c, Rect2 rect, int steps, float filled, Color tint, bool cursor = false)
@@ -79,12 +94,28 @@ internal static class GameUi
     internal static void StripeRows(GridContainer table)
     {
         table.SortChildren += table.QueueRedraw;
+        table.ChildEnteredTree += node =>
+        {
+            if (node is not Button action) return;
+            action.FocusEntered += table.QueueRedraw;
+            action.FocusExited += table.QueueRedraw;
+        };
         table.Draw += () =>
         {
+            var focus = table.GetViewport().GuiGetFocusOwner();
+            int active = focus?.GetParent() == table ? focus.GetIndex()/table.Columns : -1;
             for (int i=0;i<table.GetChildCount();i+=table.Columns)
             {
                 var cell = table.GetChild<Control>(i);
-                table.DrawRect(new(-4,cell.Position.Y-2,table.Size.X+8,cell.Size.Y+4),Band(i/table.Columns,i==0));
+                var last = table.GetChild<Control>(Mathf.Min(i+table.Columns,table.GetChildCount())-1);
+                if (last.Size.Y > cell.Size.Y) cell = last;
+                var row = new Rect2(-4,cell.Position.Y-2,table.Size.X+8,cell.Size.Y+4);
+                if (i/table.Columns == active)
+                {
+                    table.DrawRect(row,new("393345"));
+                    table.DrawRect(new(row.Position,3,row.Size.Y),Amber);
+                }
+                else table.DrawRect(row,Band(i/table.Columns,i==0));
             }
         };
     }
@@ -100,12 +131,121 @@ internal static class GameUi
         return key;
     }
 
-    private static readonly StyleBoxFlat Key = Cap("23334f","647fa4"), Hover = Cap("284e69","6cf9ee"),
-        Selected = Cap("164659","6cf9ee",4), Action = Cap("ffcc44","ff5827",5);
+    private static readonly StyleBoxFlat Key = Cap("223451","5f7fa4",2), Hover = Cap("93cadd","6cf9ee",4),
+        Selected = Cap("174559","6cf9ee",4);
 
     internal static void Primary(Button button) => button.ThemeTypeVariation = "Primary";
     internal static void Tab(Button button) => button.ThemeTypeVariation = "Navigation";
     internal static void Danger(Button button) => button.ThemeTypeVariation = "Danger";
+
+    internal static void SetEnabled(BaseButton button, bool enabled)
+    {
+        button.Disabled = !enabled;
+        button.FocusMode = enabled ? Control.FocusModeEnum.All : Control.FocusModeEnum.None;
+    }
+
+    // Give lists and rows a predictable order even when the controls have
+    // different sizes. Reconnect after changing which actions are available.
+    internal static void FocusLine(bool vertical, bool wrap, params Control[] controls)
+    {
+        var line = controls.Where(c => c != null && c.IsVisibleInTree() &&
+            c.GetFocusModeWithOverride() == Control.FocusModeEnum.All && c is not BaseButton { Disabled:true }).ToArray();
+        for (int i=0;i<line.Length;i++)
+        {
+            var cell = line[i];
+            NodePath prev = i > 0 || wrap ? cell.GetPathTo(line[(i+line.Length-1)%line.Length]) : "";
+            NodePath next = i+1 < line.Length || wrap ? cell.GetPathTo(line[(i+1)%line.Length]) : "";
+            if (vertical) { cell.FocusNeighborTop = prev; cell.FocusNeighborBottom = next; }
+            else { cell.FocusNeighborLeft = prev; cell.FocusNeighborRight = next; }
+        }
+    }
+
+    // Reading a long panel shouldn't move the selection or leave placement mode.
+    internal static void StickScroll(VScrollBar bar, GameSettings settings)
+    {
+        var tree = bar.GetTree();
+        var window = bar.GetWindow();
+        void Scroll()
+        {
+            // A modal keeps the parent's last focused control, even while it owns input.
+            if (settings.Pad < 0 || !bar.IsVisibleInTree() || Window.GetFocusedWindow() != window) return;
+            float axis = Input.GetJoyAxis(settings.Pad,JoyAxis.RightY);
+            if (Mathf.Abs(axis) > .35f) bar.Value += axis * 480 * bar.GetProcessDeltaTime();
+        }
+        tree.ProcessFrame += Scroll;
+        bar.TreeExiting += () => tree.ProcessFrame -= Scroll;
+    }
+
+    // Left/right edits in place. A click on the value still opens the full list for direct selection.
+    internal static void InlineChoice(OptionButton field, System.Action? accept = null)
+    {
+        field.FitToLongestItem = false;
+        field.ClipText = true;
+        field.Alignment = HorizontalAlignment.Center;
+        field.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        field.AccessibilityDescription = "Left or right to change.";
+        field.Draw += () =>
+        {
+            if (field.Disabled || field.ItemCount < 2) return;
+            var tint = field.HasFocus() ? Amber : field.IsHovered() ? Cyan : Muted;
+            float y = Mathf.Floor(field.Size.Y/2);
+            field.DrawPolyline([new(16,y-4),new(12,y),new(16,y+4)],tint,2,true);
+            float x = field.Size.X-15;
+            field.DrawPolyline([new(x,y-4),new(x+4,y),new(x,y+4)],tint,2,true);
+        };
+        void Step(int direction)
+        {
+            int count = field.ItemCount;
+            for (int i=1;i<count;i++)
+            {
+                int index = (field.Selected + i*direction + count)%count;
+                if (field.IsItemDisabled(index) || field.IsItemSeparator(index)) continue;
+                field.Select(index);
+                field.EmitSignal(OptionButton.SignalName.ItemSelected,index);
+                // Filtering and sorting normally take focus to the first match.
+                if (field.IsVisibleInTree() && !field.Disabled) field.GrabFocus();
+                break;
+            }
+        }
+
+        // Repeat long lists at a bounded rate, independent of the stick's event frequency.
+        var repeat = new Timer { OneShot = true };
+        field.AddChild(repeat);
+        int held = 0;
+        field.FocusExited += repeat.Stop;
+        repeat.Timeout += () =>
+        {
+            if (!field.HasFocus() || field.Disabled || Window.GetFocusedWindow() != field.GetWindow() ||
+                !Input.IsActionPressed(held < 0 ? "ui_left" : "ui_right")) return;
+            Step(held);
+            repeat.Start(.11);
+        };
+        field.GuiInput += input =>
+        {
+            if (field.Disabled) return;
+            if (input is InputEventMouseButton { ButtonIndex:MouseButton.Left, Pressed:true } click)
+            {
+                if (click.Position.X > 23 && click.Position.X < field.Size.X-23) return;
+                field.AcceptEvent();
+                Step(click.Position.X < 23 ? -1 : 1);
+                return;
+            }
+            if (input.IsActionPressed("ui_accept"))
+            {
+                field.AcceptEvent();
+                if (accept == null) Step(1);
+                else accept();
+                return;
+            }
+            int direction = input.IsActionPressed("ui_left",true) ? -1 : input.IsActionPressed("ui_right",true) ? 1 : 0;
+            if (direction == 0) return;
+            field.AcceptEvent();
+            if (input is InputEventJoypadMotion && !Input.IsActionJustPressedByEvent(direction < 0 ? "ui_left" : "ui_right",input)) return;
+            Step(direction);
+            held = direction;
+            if (field.ItemCount > 5 && input is InputEventJoypadButton or InputEventJoypadMotion) repeat.Start(.42);
+        };
+    }
 
     // The settings live across scenes. Release each screen's callbacks when it closes.
     internal static void FollowInput(Node owner, GameSettings settings, System.Action refresh)
@@ -118,21 +258,81 @@ internal static class GameUi
     internal static void BackHint(Button button, GameSettings settings, string action) =>
         FollowInput(button,settings,() => button.Text = $"{action} [{settings.BackHint}]");
 
+    internal static float Prompt(CanvasItem canvas, Vector2 p, string key, string action, Color text, bool accept)
+    {
+        float w = Mathf.Max(26,Display.GetStringSize(key,fontSize:12).X+16);
+        Slab(canvas,new(p+Vector2.Down*2,w,17),accept ? new("349aa8") : new("536f95"),3);
+        Slab(canvas,new(p,w,17),accept ? Cyan : new("2a4265"),3);
+        canvas.DrawString(Display,p+Vector2.Down*13,key,HorizontalAlignment.Center,w,12,accept ? Ink : Paper);
+        canvas.DrawString(Body,p+new Vector2(w+6,14),action,fontSize:14,modulate:text);
+        return w+Body.GetStringSize(action,fontSize:14).X+25;
+    }
+
+    // Draw keycaps in one line without adding focus stops or changing the layout on device switches.
+    internal static Control Shortcuts(Control parent, GameSettings settings,
+        System.Func<Control,(string Key, string Action)[]> prompts)
+    {
+        var bar = new Control { Name = "Shortcuts", MouseFilter = Control.MouseFilterEnum.Ignore,
+            CustomMinimumSize = new(0,20) };
+        parent.AddChild(bar);
+        var viewport = bar.GetViewport();
+        void Refresh(Control _) => bar.QueueRedraw();
+        viewport.GuiFocusChanged += Refresh;
+        bar.TreeExiting += () => viewport.GuiFocusChanged -= Refresh;
+        FollowInput(bar,settings,bar.QueueRedraw);
+        bar.Draw += () =>
+        {
+            float x = 0;
+            foreach (var (key,action) in prompts(viewport.GuiGetFocusOwner()))
+            {
+                if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(action)) continue;
+                x += Prompt(bar,new(x,1),key,action,Paper,key == settings.AcceptHint);
+            }
+        };
+        return bar;
+    }
+
     internal static void Confirm(Node owner, string title, string message, string action, System.Action apply)
     {
-        var dialog = new ConfirmationDialog { Title = title, DialogText = message, OkButtonText = action };
+        var dialog = new ConfirmationDialog { Title = title, DialogText = message };
         owner.AddChild(dialog);
         Dialog(dialog);
-        Danger(dialog.GetOkButton());
+        var yes = dialog.GetOkButton();
+        var no = dialog.GetCancelButton();
+        var settings = owner.GetNode<GameState>("/root/GameState").Settings;
+        Danger(yes);
+        FollowInput(dialog,settings,() =>
+        {
+            yes.Text = $"{action} [{settings.QuickHint}]";
+            no.Text = $"Cancel [{settings.BackHint}]";
+        });
+        // A/Enter activates the focused button (initially Cancel). X/F is a
+        // separate, direct confirmation so the opening press cannot confirm.
+        dialog.WindowInput += input =>
+        {
+            if (!GameSettings.QuickAction(input) || !dialog.Visible) return;
+            dialog.SetInputAsHandled();
+            yes.EmitSignal(BaseButton.SignalName.Pressed);
+        };
         dialog.Confirmed += apply;
         dialog.PopupCentered();
-        dialog.GetCancelButton().GrabFocus();
+        FocusLine(false,true,no,yes);
+        no.GrabFocus();
     }
 
     internal static void Dialog(AcceptDialog dialog)
     {
-        // Window children have their own theme context. Keep native modal input and focus.
+        // Embedded dialogs receive controller Back in their own viewport.
         dialog.Theme = dialog.GetParent() is Window window ? window.Theme : dialog.GetParent<Control>().Theme;
+        var settings = dialog.GetNode<GameState>("/root/GameState").Settings;
+        if (dialog is not ConfirmationDialog) BackHint(dialog.GetOkButton(),settings,"Back");
+        dialog.WindowInput += input =>
+        {
+            settings.Device(input);
+            if (!input.IsActionPressed("ui_cancel")) return;
+            dialog.SetInputAsHandled();
+            dialog.Hide();
+        };
         dialog.VisibilityChanged += () => { if (!dialog.Visible) dialog.QueueFree(); };
         if (dialog.GetParent() is not Control owner) return;
         var dim = new ColorRect { Color = new Color(Ink,.74f), Visible = dialog.Visible, MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -200,8 +400,8 @@ internal static class GameUi
             screen.DrawLine(new(0,52),new(size.X,52),new("37486c"));
             Slab(screen,new(-8,51,293,3),Rust);
             Slab(screen,new(283,51,47,3),Amber);
-            Slab(screen,new(size.X-315,size.Y-6,340,6),Rust);
-            Stripes(screen,new(size.X-350,size.Y),4,Cyan);
+            Slab(screen,new(size.X-74,size.Y-4,90,4),Rust);
+            Stripes(screen,new(size.X-103,size.Y),3,Cyan);
         };
     }
 
@@ -230,11 +430,18 @@ internal static class GameUi
         theme.SetColor("font_color","TooltipLabel",Cream);
         theme.SetFont("font","TooltipLabel",Body);
         theme.SetFontSize("font_size","TooltipLabel",15);
-        theme.SetColor("font_hover_color","PopupMenu",Cyan);
-        theme.SetStylebox("hover","PopupMenu",Selected);
+        theme.SetColor("font_hover_color","PopupMenu",Ink);
+        theme.SetStylebox("hover","PopupMenu",Cap("ffcc44","ff5827",5));
+        using var blank = Image.CreateEmpty(1,1,false,Image.Format.Rgba8);
+        theme.SetIcon("arrow","OptionButton",ImageTexture.CreateFromImage(blank));
+        theme.SetConstant("h_separation","OptionButton",0);
         var outline = Box("00000000","ffcc44");
-        outline.SetBorderWidthAll(2);
+        outline.SetBorderWidthAll(3);
+        outline.SetExpandMarginAll(2);
         theme.SetStylebox("normal","LineEdit",Box("0b1427","506787",5));
+        theme.SetColor("font_color","LineEdit",Paper);
+        theme.SetColor("font_color","ItemList",Muted);
+        theme.SetColor("guide_color","ItemList",new Color("344760"));
         foreach (var type in new[] { "LineEdit", "ItemList", "HSlider", "ScrollContainer", "RichTextLabel" })
             theme.SetStylebox("focus",type,outline);
         theme.SetColor("caret_color","LineEdit",Cyan);
@@ -253,8 +460,10 @@ internal static class GameUi
         var row = Box("164659","6cf9ee");
         row.SetBorderWidthAll(0);
         theme.SetStylebox("selected","ItemList",row);
-        theme.SetStylebox("selected_focus","ItemList",row);
-        theme.SetColor("font_selected_color","ItemList",Cyan);
+        var current = Box("373043","ffcc44");
+        current.BorderWidthLeft = 6;
+        theme.SetStylebox("selected_focus","ItemList",current);
+        theme.SetColor("font_selected_color","ItemList",Cream);
         theme.SetConstant("buttons_min_width","AcceptDialog",110);
         theme.SetConstant("buttons_min_height","AcceptDialog",34);
         theme.SetStylebox("panel","AcceptDialog",Box("10192d","3a5277",14));
@@ -270,24 +479,35 @@ internal static class GameUi
 
     private static void ButtonStyles(Theme theme)
     {
-        var focus = Cap("00000000","ffcc44");
-        focus.SetContentMarginAll(0);
-        focus.SetBorderWidthAll(2);
-        focus.BorderWidthLeft = 5;
+        // Match the title menu. Godot uses hover/pressed text colors even when drawing the focus face.
+        var focus = Cap("ffcc44","ff5827",5);
+        focus.ShadowColor = new("ffab2938");
+        focus.ShadowSize = 3;
+        var field = Cap("333047","ffcc44");
+        field.SetBorderWidthAll(2);
+        field.BorderWidthLeft = 6;
         foreach (var type in new[] { "Button", "OptionButton", "CheckBox" })
         {
+            bool input = type != "Button";
             theme.SetStylebox("normal", type, Key);
-            theme.SetStylebox("hover", type, Hover);
-            theme.SetStylebox("pressed", type, Selected);
-            theme.SetStylebox("hover_pressed", type, Selected);
-            theme.SetStylebox("disabled", type, Cap("162037","394865"));
-            theme.SetStylebox("focus", type, focus);
+            theme.SetStylebox("hover", type, input ? Cap("284e69","6cf9ee") : Hover);
+            var pressed = input ? Selected : Cap("63cace","6cf9ee",4);
+            theme.SetStylebox("pressed", type, pressed);
+            theme.SetStylebox("hover_pressed", type, pressed);
+            theme.SetStylebox("disabled", type, Cap("162037","394865",2));
+            theme.SetStylebox("focus", type, input ? field : focus);
             theme.SetColor("font_color", type, Paper);
             theme.SetColor("font_disabled_color", type, new Color("9cacc4"));
-            theme.SetColor("font_pressed_color", type, Cyan);
-            theme.SetColor("font_hover_pressed_color",type,Colors.White);
-            theme.SetColor("font_focus_color", type, Amber);
-            theme.SetColor("font_hover_color",type,Colors.White);
+            theme.SetColor("font_pressed_color", type, input ? Cyan : Ink);
+            theme.SetColor("font_hover_pressed_color",type,input ? Paper : Ink);
+            theme.SetColor("font_focus_color", type, input ? Cream : Ink);
+            theme.SetColor("font_hover_color",type,input ? Colors.White : Ink);
+        }
+        foreach (string state in new[] { "normal","hover","pressed","hover_pressed","focus","disabled" })
+        {
+            var choice = (StyleBoxFlat)theme.GetStylebox(state,"OptionButton").Duplicate();
+            choice.ContentMarginLeft = choice.ContentMarginRight = 21;
+            theme.SetStylebox(state,"OptionButton",choice);
         }
         foreach (string type in new[] { "Primary","Navigation","Danger" })
         {
@@ -297,25 +517,20 @@ internal static class GameUi
         }
         theme.SetStylebox("normal","Danger",Cap("382338","ff7456"));
         theme.SetColor("font_color","Danger",Warning);
-        theme.SetStylebox("hover","Danger",Cap("743042","ff907d"));
-        var bright = Cap("ffe287","ff5827",5);
-        var marker = Cap("00000000","fff3d8");
-        marker.SetBorderWidthAll(2);
-        marker.BorderWidthLeft = 5;
-        foreach (string type in new[] { "Primary","Navigation" })
-        {
-            theme.SetStylebox("pressed",type,Action);
-            theme.SetStylebox("hover_pressed",type,bright);
-            theme.SetColor("font_pressed_color",type,Ink);
-            theme.SetColor("font_hover_pressed_color",type,Ink);
-        }
-        theme.SetStylebox("normal","Primary",Action);
-        theme.SetStylebox("hover","Primary",bright);
-        theme.SetStylebox("focus","Primary",marker);
-        theme.SetStylebox("focus","Navigation",marker);
-        theme.SetColor("font_color","Primary",Ink);
-        theme.SetColor("font_focus_color","Primary",Ink);
-        theme.SetColor("font_hover_color","Primary",Ink);
+        theme.SetStylebox("hover","Danger",Cap("f6998d","ff7456",4));
+        theme.SetStylebox("focus","Danger",Cap("ff907d","ffcc44",6));
+        theme.SetStylebox("normal","Primary",Cap("184c60","6cf9ee",5));
+        theme.SetStylebox("hover","Primary",Cap("90ecdf","b2ffec",5));
+        theme.SetColor("font_color","Primary",Cream);
+        var tab = Cap("50b7c0","6cf9ee",0);
+        tab.BorderWidthBottom = 3;
+        theme.SetStylebox("pressed","Navigation",tab);
+        theme.SetStylebox("hover_pressed","Navigation",tab);
+        // Equipment draws inside the grid bounds, including the focus rim.
+        theme.SetTypeVariation("Equipment","Button");
+        var empty = new StyleBoxEmpty();
+        foreach (var state in new[] { "normal","hover","pressed","hover_pressed","focus" })
+            theme.SetStylebox(state,"Equipment",empty);
     }
 
     // Render stills once, independently of the active scene's lights and camera.

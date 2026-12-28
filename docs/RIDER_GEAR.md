@@ -8,7 +8,9 @@
 | Hull | Defense | Gray armor | Mineral-colored armor panels on the helmet, torso, pack and arms |
 | Board | Movement and agility | White board and hover beam | Mineral-colored board, beam, steering jets, wake and reflected light |
 
-Open **Inventory → Rider gear** aboard ship or during a mission. Select a spare to preview its color and compare its effects. Press **F** or **X** to equip it, or drag it onto its matching slot. Select a worn piece and choose **Remove** to return it to the bag and restore that slot's default color. Other slots keep their colors. Aboard ship, **Manage** saves the three pieces with each loadout. The permanent hull and armor upgrades at Systems still affect base HP.
+Open **Inventory → Rider gear** aboard ship or during a mission. Highlight a spare to preview its color and compare its effects. Select it with **A**, **Enter** or a click. Focus moves to its matching slot. Select the slot to equip, or press **B / Esc** to cancel. **X / F** and drag-and-drop are shortcuts.
+
+Use **LT / Tab** to switch between the bag and the rider. Select a worn piece, then choose a **+** in the bag to restore that slot’s default color. Other slots keep their colors. Aboard ship, **Manage** saves the three pieces with each loadout. The permanent hull and armor upgrades at Systems still affect base HP.
 
 ![Default rider, mineral colors and the three mission drops](art/RiderGear.jpg)
 
@@ -16,7 +18,7 @@ Open **Inventory → Rider gear** aboard ship or during a mission. Select a spar
 
 Each drop shows its name, mineral icons and colors, and numbered quality bolt. A mixed trick shows each distinct mineral once. A loose submodule uses its active ability’s name. Simultaneous drops stack near the rider for 2.4 seconds of riding time.
 
-Open **Inventory** to pause. A mint underline marks unbanked cargo. You can equip both stored and newly found modules. Loose parts are available for inspection; installation, selling and preset management stay aboard ship. A swap preserves position, velocity, hull percentage, cooldowns and combo history. A trick already in progress finishes with its original technique, duration and sockets. The next activation uses the new binding.
+Open **Inventory** to pause. A mint underline marks unbanked cargo. You can equip both stored and newly found modules. Loose parts are available for inspection; installation, scrapping and preset management stay aboard ship. A swap preserves position, velocity, hull percentage, cooldowns and combo history. A trick already in progress finishes with its original technique, duration and sockets. The next activation uses the new binding.
 
 Extraction saves the final bindings together with cargo. A failed or abandoned mission discards both the finds and the loadout edits, restoring the kit you launched with. Falling or respawning during the same mission keeps the changes. Practice still uses temporary equipment and resets its damage meter on a swap.
 

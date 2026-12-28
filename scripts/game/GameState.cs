@@ -84,43 +84,36 @@ public partial class GameState : Node
     private bool _unreadable;
     public int GearFound { get; private set; }
 
+    // A missing binding inherits the starter (including in older presets). An
+    // explicit empty binding keeps a slot the player cleared empty on reload.
+    private const string EmptyBinding = "";
+
     public PlayerLoadout Loadout()
     {
-        PlayerLoadout WithGear(PlayerLoadout kit)
+        ModuleInstance Equipped(ModuleType type)
         {
-            foreach (var slot in RiderGear.Slots)
-                if (Data.Equipped.TryGetValue(slot, out var id) && FindGear(id) is { Gear: not null } piece)
-                    kit.Wear(piece.Build());
-            return kit;
+            if (Data.Equipped.TryGetValue(type,out var id))
+                return id == EmptyBinding ? null : FindGear(id)?.Build();
+            return type == ModuleType.Ollie ? BasicJump() : Data.StarterTricks.FirstOrDefault(g => g.Type == type)?.Build();
         }
-        if (Data.CampaignVersion > 0)
+        bool fullKit = Data.CampaignVersion == 0;
+        var kit = new PlayerLoadout(Equipped(ModuleType.Ollie),Equipped(ModuleType.Grind),Equipped(ModuleType.Flip),
+            fullKit ? Equipped(ModuleType.Grab) : null,Equipped(ModuleType.Ultimate));
+        if (fullKit) kit.BindTrick(3,FindGear("starter-Varial").Build());
+        foreach (var (key,id) in Data.TrickKeys)
         {
-            ModuleInstance Equipped(ModuleType type) => Data.Inventory.FirstOrDefault(g =>
-                g.Type == type && g.Id == Data.Equipped.GetValueOrDefault(type))?.Build()
-                ?? Data.StarterTricks.FirstOrDefault(g => g.Type == type)?.Build();
-            var kit = new PlayerLoadout(Equipped(ModuleType.Ollie) ?? BasicJump(), Equipped(ModuleType.Grind),
-                Equipped(ModuleType.Flip), null, Equipped(ModuleType.Ultimate));
-            foreach (var (key, id) in Data.TrickKeys)
-                if (key is >= 1 and <= PlayerLoadout.TrickCount && FindGear(id) is { Type: ModuleType.Flip or ModuleType.Grab } gear)
-                    kit.BindTrick(key, gear.Build());
-            return WithGear(kit);
+            if (key is < 1 or > PlayerLoadout.TrickCount) continue;
+            if (id == EmptyBinding) kit.ClearTrick(key);
+            else if (FindGear(id) is { Type: ModuleType.Flip or ModuleType.Grab } gear) kit.BindTrick(key,gear.Build());
         }
-        var starter = ModuleGenerator.CreateStarterLoadout();
-        ModuleInstance Slot(ModuleType type) => Data.Inventory.FirstOrDefault(item =>
-            item.Type == type && item.Id == Data.Equipped.GetValueOrDefault(type))?.Build() ?? Starter(type, starter);
-        var loadout = new PlayerLoadout(Slot(ModuleType.Ollie), Slot(ModuleType.Grind), Slot(ModuleType.Flip), Slot(ModuleType.Grab), Slot(ModuleType.Ultimate));
-        loadout.BindTrick(3, FindGear("starter-Varial").Build());
-        foreach (var (key, id) in Data.TrickKeys)
-            if (key is >= 1 and <= PlayerLoadout.TrickCount && FindGear(id) is { Type: ModuleType.Flip or ModuleType.Grab } gear)
-                loadout.BindTrick(key, gear.Build());
-        return WithGear(loadout);
+        foreach (var slot in RiderGear.Slots)
+            if (Data.Equipped.TryGetValue(slot,out var id) && FindGear(id) is { Gear: not null } piece)
+                kit.Wear(piece.Build());
+        return kit;
     }
 
     public ModuleInstance BasicJump() => Data.CampaignVersion == 0 ? ModuleGenerator.CreateStarterLoadout().Ollie :
         new ModuleInstance("starter-Ollie", ModuleType.Ollie, ModuleRarity.Common, Array.Empty<RolledModuleProperty>(), "Ollie");
-
-    public ModuleInstance Starter(ModuleType type, PlayerLoadout fallback) =>
-        Data.StarterTricks.FirstOrDefault(g => g.Type == type)?.Build() ?? fallback.GetModule(type);
 
     public void Equip(ModuleInstance item, int key = 1)
     {
@@ -136,10 +129,17 @@ public partial class GameState : Node
             SaveShipChange(() => Data.Equipped.Remove(item.ModuleType), "Equipped.");
     }
 
-    internal void RemoveGear(ModuleType slot)
+    private static bool IsEquipped(PlayerLoadout kit, ModuleInstance item, int key) =>
+        (item.ModuleType is ModuleType.Flip or ModuleType.Grab ? kit.TrickFor(key) : kit.GetModule(item.ModuleType))
+        ?.InstanceId == item.InstanceId;
+
+    internal void Unequip(ModuleInstance item, int key = 1)
     {
-        if (ActiveMission != null || _unreadable || !RiderGear.Supports(slot)) return;
-        SaveShipChange(() => Data.Equipped.Remove(slot), "Unequipped.");
+        if (ActiveMission != null || _unreadable || !IsEquipped(Loadout(),item,key)) return;
+        if (item.Gear != null) SaveShipChange(() => Data.Equipped.Remove(item.ModuleType),"Unequipped.");
+        else if (item.ModuleType is ModuleType.Flip or ModuleType.Grab)
+            SaveShipChange(() => Data.TrickKeys[key] = EmptyBinding,"Unequipped.");
+        else SaveShipChange(() => Data.Equipped[item.ModuleType] = EmptyBinding,"Unequipped.");
     }
 
     internal bool EquipForRide(PlayerController rider, ModuleInstance item, int key, bool remove)
@@ -150,14 +150,15 @@ public partial class GameState : Node
         var owned = FindGear(item.InstanceId) ?? run.Cargo.FirstOrDefault(g => g.Id == item.InstanceId);
         var module = owned?.Build() ?? (item.InstanceId == "starter-Ollie" ? BasicJump() : null);
         if (module == null || module.ModuleType != type) return false;
-        if (remove && (!RiderGear.Supports(type) || kit.GetModule(type)?.InstanceId != item.InstanceId)) return false;
+        if (remove && !IsEquipped(kit,item,key)) return false;
         if (type is ModuleType.Flip or ModuleType.Grab)
         {
             if (key is < 1 or > PlayerLoadout.TrickCount) return false;
-            run.TrickChanges[key] = module.InstanceId;
+            run.TrickChanges[key] = remove ? EmptyBinding : module.InstanceId;
         }
-        else run.EquipmentChanges[type] = remove || owned == null || Data.StarterTricks.Contains(owned) ? null : module.InstanceId;
-        rider.SwapLoadout(remove ? kit.WithoutGear(type) : kit.WithModule(module,key));
+        else if (remove) run.EquipmentChanges[type] = RiderGear.Supports(type) ? null : EmptyBinding;
+        else run.EquipmentChanges[type] = owned == null || Data.StarterTricks.Contains(owned) ? null : module.InstanceId;
+        rider.SwapLoadout(remove ? kit.WithoutModule(type,key) : kit.WithModule(module,key));
         Sounds.Play(GameAudio.Cue.Equip);
         return true;
     }
@@ -208,11 +209,7 @@ public partial class GameState : Node
     public MissionResultData? LastMissionResult { get; private set; }
 
     // Update binding labels before the ship or mission consumes the menu shortcut.
-    private void OnWindowInput(InputEvent e)
-    {
-        Settings.Device(e);
-        GameSettings.UsingPad = Settings.Pad >= 0;
-    }
+    private void OnWindowInput(InputEvent e) => Settings.Device(e);
 
     public override void _Ready()
     {
@@ -425,9 +422,10 @@ public partial class GameState : Node
             bool AirTrick(string id) => data.Inventory.Concat(data.StarterTricks)
                 .Any(g => g.Id == id && g.Type is ModuleType.Grab or ModuleType.Flip);
             if (keys.Remove(4, out var fourth) && !AirTrick(fourth)) return false;
-            return keys.All(k => k.Key is >= 1 and <= PlayerLoadout.TrickCount && AirTrick(k.Value)) &&
+            return keys.All(k => k.Key is >= 1 and <= PlayerLoadout.TrickCount && (k.Value == EmptyBinding || AirTrick(k.Value))) &&
                 equipment.All(k => k.Key is not (ModuleType.Flip or ModuleType.Grab) &&
-                    data.Inventory.Any(g => g.Id == k.Value && g.Type == k.Key));
+                    (k.Value == EmptyBinding ? k.Key is ModuleType.Ollie or ModuleType.Grind or ModuleType.Ultimate :
+                        data.Inventory.Any(g => g.Id == k.Value && g.Type == k.Key)));
         }
         if (!ValidBindings(data.Equipped,data.TrickKeys) || data.Favorites == null || data.Locked == null ||
             data.Presets == null || data.Presets.Any(p => p.Key is < 1 or > 5 || p.Value == null ||

@@ -34,6 +34,8 @@ Select a [save slot](GAMEPLAY_REVIEW.md#menus-and-saves) at the title screen. Ab
 | Systems | Spend scrap and minerals on hull and ollie, plasma on reactor, armor and core, and scrap on the mining ship. |
 | Hangar | Deploy drills or dispatch a mining ship. After one successful mission, collect its primary mineral. Yield is two plus the mining ship level at dispatch. |
 
+Use **LB/RB** or **Q/E** to switch Bridge tabs, move between Socket and Tuning at Augments, or switch sides at the Foundry and Hangar. For sectors, modules, loose parts and expedition sites, move **Left/Right** to preview a choice. Press **A** or **Enter** to move on. Installing a part, sending a ship or deploying a drill takes a separate press on the named action.
+
 A drill costs four scrap and requires a cleared site. It pays that site's secondary mineral for five clears, at two plus the zero-based sector index per clear. Only one drill site can be active at once.
 
 ### Discoveries and cargo
@@ -62,7 +64,7 @@ Open **Inventory → Materials** on the ship or during a ride. **Carried** is at
 
 | Resource | How to get it | What spends it |
 | --- | --- | --- |
-| Scrap | Defeated machines, upper caches, events, mission rewards, equipment sales and salvaging installed parts (1 each) | Probes (3/6/9), hull and ollie upgrades, engine travel, mining ship upgrades, drills (4), extractors (3) and installers (2) |
+| Scrap | Defeated machines, upper caches, events, mission rewards, scrapping spares and salvaging installed parts (1 each) | Probes (3/6/9), hull and ollie upgrades, engine travel, mining ship upgrades, drills (4), extractors (3) and installers (2) |
 | Raw minerals | Route pickups, patches, crates, mining ship and drills. Extract with at least one raw unit to earn `floor(sqrt(mission Power / 100))` extra primary units. | Hull and ollie spend scrap first, then the largest raw stacks. Foundry: 1 raw → 1 matching plasma. |
 | Plasma | Refining only | At Augments, upgrade a part using its [mineral recipe](COMBO_SYNERGIES.md#five-submodule-upgrade-tiers). Reactor, armor and core spend any plasma, largest stacks first. |
 | Tuners | Campaign cargo rolls, including rolls at extraction | Each tuning adjustment at Augments costs one tuner. Move a trick toward power or speed, up to two steps from neutral. |
@@ -137,7 +139,7 @@ Keep both starters recoverable and protected from sale, salvage and extraction o
 
 The robot starts at the bridge and returns there after mission results. Use the arrow keys to ride, Space to jump and Shift to grind. Approach a station on the deck and press E, then Esc to return. Inventory (I) and Stats (C) also work anywhere on deck.
 
-The [stations](#current-build) are listed left to right. Open Inventory to compare, equip or sell gear. Equipped items, favorites, locks, saved bindings and hosts containing protected parts cannot be sold. Loose parts sell for one scrap; gear pays one plus its installed part count. **Manage** applies bulk sales across the full filtered list in one save transaction.
+The [stations](#current-build) are listed left to right. Open Inventory to compare, equip or scrap gear. Select an item, then its destination on the rider or a **+** in the bag. **Scrap** (Y / Delete) shows the payout and asks for confirmation. Loose parts pay one scrap; gear pays one plus its installed part count. Starter items, equipped gear, favorites, locks, saved bindings and hosts containing protected parts cannot be scrapped. **Manage** (L3 / M) can scrap eligible spares across the full filtered list in one save transaction.
 
 The first pass uses a flat deck with an optional overhead rail. Station lights show workshop unlock and robot upgrades. The hangar shows whether the ship is docked. Dispatch is free and locks in 2 primary minerals plus 1 per mining ship upgrade. One successful mission anywhere brings the ship back. Failed attempts leave it away. Collect before dispatching again. Mining ship levels cost 6, 10, 14, 18 and 22 scrap. Mission-count timing is a prototype for the longer industry loop below.
 

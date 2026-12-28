@@ -7,6 +7,7 @@ internal partial class EquipmentCell : Button
     public SubmoduleItem Part;
     public int SlotIndex = -1;
     public bool Editable;
+    public bool DragEnabled = true;
     public Action<ModuleInstance,int> Equip;
     public Action<ModuleInstance,int> PreviewDrop;
     public Action<ModuleInstance,SubmoduleItem> Augment;
@@ -26,7 +27,7 @@ internal partial class EquipmentCell : Button
 
     public override Variant _GetDragData(Vector2 position)
     {
-        if (!Editable || SlotIndex >= 0 && Item?.ModuleType is not (ModuleType.Flip or ModuleType.Grab)) return default;
+        if (!DragEnabled || Disabled || !Editable || SlotIndex >= 0 && Item?.ModuleType is not (ModuleType.Flip or ModuleType.Grab)) return default;
         var preview = new Control { MouseFilter = MouseFilterEnum.Ignore };
         var tag = new Label { Name = "DragLabel", MouseFilter = MouseFilterEnum.Ignore,
             Text = Part == null ? EquipmentArt.Name(Item) : $"{Part.Active.Name}   /   Preview" };

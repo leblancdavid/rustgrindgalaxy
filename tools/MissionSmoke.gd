@@ -188,6 +188,26 @@ func ride_button(button, pressed):
 	event.pressed = pressed
 	Input.parse_input_event(event)
 
+func move_axis(axis, direction := 1.0):
+	for value in [0.8,1.0,0.0]:
+		var event = InputEventJoypadMotion.new()
+		event.axis = axis
+		event.axis_value = value * direction
+		Input.parse_input_event(event)
+		await frames(2)
+
+func click(control, button := MOUSE_BUTTON_LEFT):
+	var point = control.get_global_rect().get_center()
+	var motion = InputEventMouseMotion.new()
+	motion.position = point
+	root.push_input(motion,true)
+	for down in [true,false]:
+		var event = InputEventMouseButton.new()
+		event.button_index = button
+		event.position = point
+		event.pressed = down
+		root.push_input(event,true)
+
 func accept():
 	Input.action_press("ui_accept")
 	await frames(3)
@@ -499,21 +519,22 @@ func run():
 	var actions = screen.find_child("Equip", true, false).get_parent()
 	var loot = screen.find_children("*", "Button", true, false).filter(func(b): return b.get_meta("id", "") == recovered.Inventory[-1].Id)
 	assert(loot.size() == 1)
-	loot[0].pressed.emit()
+	loot[0].grab_focus()
 	await capture("loadout")
-	actions.get_node("Equip").pressed.emit()
+	await tap(KEY_ENTER)
+	await tap(KEY_ENTER)
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	assert((saved.Equipped.values() + saved.TrickKeys.values()).has(recovered.Inventory[-1].Id))
 	root.get_node("GameState").LoadData()
-	assert(actions.get_node("Equip").disabled)
+	assert(not actions.get_node("Equip").visible)
 	# Restore the displaced starter before checking the fixed six-HP hull.
 	# Random socket passives can change maximum life, dodge and jump height.
 	var spares = screen.find_child("SpareItems", true, false).get_children()
 	var original = spares.filter(func(b): return b.get_meta("id", "").begins_with("starter-") and b.get_meta("id") != "starter-Tail")
 	assert(original.size() == 1)
-	original[0].pressed.emit()
-	actions.get_node("Equip").pressed.emit()
-	assert(actions.get_node("Equip").disabled)
+	original[0].grab_focus()
+	await tap(KEY_F)
+	assert(not actions.get_node("Equip").visible)
 	actions.get_node("Back").pressed.emit()
 	await frames()
 	assert(recovered.Scrap >= 4)

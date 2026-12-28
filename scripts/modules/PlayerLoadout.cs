@@ -22,15 +22,24 @@ public sealed class PlayerLoadout
         if (item.Gear == null || !RiderGear.Supports(item.ModuleType)) throw new System.ArgumentException("Expected rider gear.");
         _gear[item.ModuleType] = item;
     }
-    internal PlayerLoadout WithoutGear(ModuleType type)
+    internal PlayerLoadout WithoutGear(ModuleType type) => WithoutModule(type,0);
+
+    internal PlayerLoadout WithoutModule(ModuleType type, int key)
     {
-        var preview = Copy();
-        preview._gear.Remove(type);
+        var preview = Copy(clear:type);
+        if (type is ModuleType.Flip or ModuleType.Grab)
+            preview.ClearTrick(key);
+        else preview._gear.Remove(type);
         return preview;
     }
 
     private readonly ModuleInstance[] _tricks;
     public ModuleInstance TrickFor(int key) => key is >= 1 and <= TrickCount ? _tricks[key - 1] : null;
+    internal void ClearTrick(int key)
+    {
+        if (key is < 1 or > TrickCount) throw new System.ArgumentOutOfRangeException(nameof(key));
+        _tricks[key - 1] = null;
+    }
     public bool HasRangedAirTrick => System.Array.Exists(_tricks,item => item?.Trick?.HasAttack(ranged:true) == true);
     public void BindTrick(int key, ModuleInstance item)
     {
@@ -40,11 +49,12 @@ public sealed class PlayerLoadout
         _tricks[key - 1] = item;
     }
 
-    private PlayerLoadout Copy(ModuleInstance replacement = null)
+    private PlayerLoadout Copy(ModuleInstance replacement = null, ModuleType? clear = null)
     {
-        var preview = new PlayerLoadout(replacement?.ModuleType == ModuleType.Ollie ? replacement : Ollie,
-            replacement?.ModuleType == ModuleType.Grind ? replacement : Grind, null, null,
-            replacement?.ModuleType == ModuleType.Ultimate ? replacement : Ultimate);
+        ModuleInstance Fixed(ModuleType type, ModuleInstance current) =>
+            type == clear ? null : replacement?.ModuleType == type ? replacement : current;
+        var preview = new PlayerLoadout(Fixed(ModuleType.Ollie,Ollie), Fixed(ModuleType.Grind,Grind),
+            null, null, Fixed(ModuleType.Ultimate,Ultimate));
         _tricks.CopyTo(preview._tricks,0);
         foreach (var piece in Worn) preview.Wear(piece);
         return preview;
@@ -62,8 +72,8 @@ public sealed class PlayerLoadout
 
     public IEnumerable<ModuleInstance> GetAllModules()
     {
-        yield return Ollie;
-        yield return Grind;
+        if (Ollie != null) yield return Ollie;
+        if (Grind != null) yield return Grind;
         var used = new HashSet<string>();
         foreach (var item in _tricks)
             if (item != null && used.Add(item.InstanceId)) yield return item;

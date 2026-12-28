@@ -8,8 +8,10 @@ public partial class IndustryPanel : PanelContainer
     private readonly VBoxContainer _rows = new();
     private GameState _state = null!;
     private Action _close = null!;
+    private Button[] _left = [], _right = [];
+    private string _lastLeft, _lastRight;
     private bool _hangar;
-    private string _selectedSite = "";
+    private string _shipSite = "", _drillSite = "";
 
     public void Open(GameState state, ShipDeck.Station station, Action close)
     {
@@ -31,6 +33,7 @@ public partial class IndustryPanel : PanelContainer
 
     private void Refresh(string message)
     {
+        var prior = GetViewport().GuiGetFocusOwner()?.Name;
         foreach (Node child in _rows.GetChildren())
         {
             _rows.RemoveChild(child);
@@ -63,12 +66,17 @@ public partial class IndustryPanel : PanelContainer
         var side = Column(_hangar ? "Drill" : "Craft tools",0);
         Button Add(Container parent, string name, string text, bool enabled, Action action)
         {
-            var button = new Button { Name = name, Text = text, Disabled = !enabled, CustomMinimumSize = new(0,36) };
+            var button = new Button { Name = name, Text = text, CustomMinimumSize = new(0,36) };
+            GameUi.SetEnabled(button,enabled);
             if (name is "Collect" or "Dispatch") GameUi.Primary(button);
             button.Pressed += action;
             parent.AddChild(button);
             return button;
         }
+        var footer = new HBoxContainer();
+        _rows.AddChild(footer);
+        var back = Add(footer,"Return","",true,Close);
+        GameUi.BackHint(back,_state.Settings,"Deck");
         var names = _state.SiteLabels();
         if (_hangar)
         {
@@ -93,13 +101,23 @@ public partial class IndustryPanel : PanelContainer
                     : "Primary mineral   ·   Returns after one clear" });
                 if (sites.Count > 0)
                 {
-                    var target = new OptionButton { Name = "Destination", FitToLongestItem = false };
-                    foreach (var d in sites) target.AddItem($"{names[d]}   ·   {_state.MiningYield} {d.PrimaryMineral}");
+                    var target = new OptionButton { Name = "Destination", AccessibilityName = "Mining ship destination" };
+                    foreach (var d in sites)
+                    {
+                        target.AddItem($"{names[d]}   ·   {_state.MiningYield} {d.PrimaryMineral}");
+                        if (d.Id == _shipSite) target.Select(target.ItemCount-1);
+                    }
                     expedition.ShowSite(sites[target.Selected]);
-                    target.ItemSelected += _ => expedition.ShowSite(sites[target.Selected]);
+                    target.ItemSelected += _ =>
+                    {
+                        _shipSite = sites[target.Selected].Id;
+                        expedition.ShowSite(sites[target.Selected]);
+                    };
                     main.AddChild(target);
-                    Add(main,"Dispatch", "Dispatch   ·   Free", true, () =>
+                    var dispatch = Add(main,"Dispatch", "Dispatch   ·   Free", true, () =>
                         Refresh(_state.DispatchMiningShip(sites[target.Selected].Id)));
+                    GameUi.InlineChoice(target,() => dispatch.GrabFocus());
+                    GameUi.SetEnabled(target,sites.Count > 1);
                 }
             }
             var mines = data.Discoveries.Where(site => site.Clears > 0).ToArray();
@@ -114,20 +132,23 @@ public partial class IndustryPanel : PanelContainer
             else if (mines.Length > 0)
             {
                 side.AddChild(new Label { Text = "Secondary mineral   ·   Automatic collection" });
-                var target = new OptionButton { Name = "Seam", FitToLongestItem = false };
+                var target = new OptionButton { Name = "Seam", AccessibilityName = "Drill site" };
                 foreach (var mine in mines) target.AddItem($"{names[mine]} · +{2+data.Sector} {mine.SecondaryMineral} × 5 clears");
-                target.Select(Math.Max(0,Array.FindIndex(mines,site => site.Id == _selectedSite)));
+                target.Select(Math.Max(0,Array.FindIndex(mines,site => site.Id == _drillSite)));
                 seam.ShowSite(mines[target.Selected],true);
                 target.ItemSelected += _ =>
                 {
-                    _selectedSite = mines[target.Selected].Id;
+                    _drillSite = mines[target.Selected].Id;
                     seam.ShowSite(mines[target.Selected],true);
                 };
                 side.AddChild(target);
-                var deploy = new Button { Name = "Drill", Text = "Deploy drill · 4 scrap", Disabled = data.Scrap < 4,
+                var deploy = new Button { Name = "Drill", Text = "Deploy drill · 4 scrap",
                     TooltipText = "Automatically collects secondary minerals for your next five successful missions." };
+                GameUi.SetEnabled(deploy,data.Scrap >= 4);
                 side.AddChild(deploy);
                 deploy.Pressed += () => Refresh(_state.DeployDrill(mines[target.Selected].Id));
+                GameUi.InlineChoice(target,() => (deploy.Disabled ? back : deploy).GrabFocus());
+                GameUi.SetEnabled(target,mines.Length > 1);
             }
             else side.AddChild(new Label { Text = "Clear a site to deploy a drill." });
         }
@@ -174,23 +195,49 @@ public partial class IndustryPanel : PanelContainer
                 foreach (bool all in new[] { false,true })
                 {
                     var refine = new Button { Name = mineral + (all ? "All" : ""), Text = all ? "Refine all" : "Refine 1",
-                        Disabled = !data.WorkshopUnlocked || count == 0, CustomMinimumSize = new(84,32) };
+                        CustomMinimumSize = new(84,32) };
+                    GameUi.SetEnabled(refine,data.WorkshopUnlocked && count > 0);
                     table.AddChild(refine);
-                    refine.Pressed += () =>
-                    {
-                        Refresh(_state.RefineMineral(mineral,all));
-                        if (_rows.FindChild(mineral.ToString(),true,false) is Button { Disabled: false } next) next.GrabFocus();
-                    };
+                    refine.Pressed += () => Refresh(_state.RefineMineral(mineral,all));
                 }
             }
         }
-        var footer = new HBoxContainer();
-        _rows.AddChild(footer);
-        footer.AddChild(new Label { Text = message, Modulate = new("ffcf82"), SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart });
-        var back = Add(footer,"Return","",true,Close);
-        GameUi.BackHint(back,_state.Settings,"Deck");
-        back.GrabFocus();
+        static Button[] Enabled(Control column) => column.FindChildren("*","Button",owned:false)
+            .OfType<Button>().Where(b => !b.Disabled).ToArray();
+        _left = Enabled(main);
+        _right = Enabled(side);
+        if (_hangar) GameUi.FocusLine(true,false,_left);
+        else
+        {
+            // The Foundry has two actions per available mineral. Stay in the
+            // same column when skipping rows that have no raw material.
+            for (int column=0;column<2;column++)
+                GameUi.FocusLine(true,false,_left.Where((_,i) => i%2 == column).ToArray());
+        }
+        GameUi.FocusLine(true,false,_right);
+        foreach (var button in _left) button.FocusEntered += () => _lastLeft = button.Name;
+        foreach (var button in _right) button.FocusEntered += () => _lastRight = button.Name;
+        if (message.Length > 0)
+            footer.AddChild(new Label { Text = message, Modulate = new("ffcf82"), SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                AutowrapMode = TextServer.AutowrapMode.WordSmart });
+        var hints = GameUi.Shortcuts(footer,_state.Settings,focus =>
+        {
+            bool choosing = focus is OptionButton;
+            string action = !choosing ? "Select" : focus.Name == "Destination" ? "Go to Dispatch" :
+                _right.Length > 1 ? "Go to Deploy" : "Done";
+            return [(_state.Settings.SideHint,_left.Length > 0 && _right.Length > 0 ? "Switch side" : ""),
+                ("← →",choosing ? "Destination" : ""),(_state.Settings.AcceptHint,action)];
+        });
+        hints.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        hints.SizeFlagsStretchRatio = 1.5f;
+        hints.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        footer.MoveChild(back,-1);
+        // Rebuilds replace every button. Keep a repeatable action under the cursor.
+        var enabled = _left.Concat(_right);
+        var next = enabled.FirstOrDefault(b => b.Name == prior)
+            ?? enabled.FirstOrDefault(b => b.Name == "Collect" || b.Name == "Dispatch")
+            ?? enabled.FirstOrDefault();
+        (next ?? back).GrabFocus();
     }
 
     private void Close()
@@ -199,8 +246,19 @@ public partial class IndustryPanel : PanelContainer
         _close();
     }
 
-    public override void _UnhandledInput(InputEvent e)
+    public override void _Input(InputEvent e)
     {
+        if ((GameSettings.SwitchSide(e) || GameSettings.TabStep(e) != 0) && _left.Length > 0 && _right.Length > 0)
+        {
+            var focus = GetViewport().GuiGetFocusOwner();
+            bool left = _left.Contains(focus);
+            var other = left ? _right : _left;
+            var sameKind = other.Where(b => (b is OptionButton) == (focus is OptionButton));
+            var next = sameKind.FirstOrDefault(b => b.Name == (left ? _lastRight : _lastLeft)) ?? sameKind.FirstOrDefault();
+            (next ?? other[0]).GrabFocus();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (!e.IsActionPressed("ui_cancel")) return;
         GetViewport().SetInputAsHandled();
         Close();

@@ -9,7 +9,7 @@ public partial class CharacterSheet : Control
 {
     private readonly Button[] _tabs = new Button[6];
     private readonly VBoxContainer[] _pages = new VBoxContainer[6];
-    private readonly ScrollContainer _scroll = new() { Name = "StatScroll", FocusMode = FocusModeEnum.All,
+    private readonly ScrollContainer _scroll = new() { Name = "StatScroll",
         HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
     private static string Bonus(float value, string unit = "%") => $"{value * 100:+0.##;-0.##;0}{unit}";
 
@@ -42,11 +42,14 @@ public partial class CharacterSheet : Control
             _tabs[i] = Add(labels[i],20+i*155,61,145,() => Choose(page));
             _tabs[i].ToggleMode = true;
             Tab(_tabs[i]);
+            _tabs[i].FocusEntered += () => Choose(page);
             _tabs[i].GuiInput += ScrollStats;
         }
+        FocusLine(false,true,_tabs);
+        FocusLine(false,true,items,back);
         void Frame(int x,int width)
         {
-            var panel = new Panel { Position = new(x,104), Size = new(width,416) };
+            var panel = new Panel { Position = new(x,104), Size = new(width,410) };
             GameUi.Frame(panel);
             AddChild(panel);
         }
@@ -75,6 +78,13 @@ public partial class CharacterSheet : Control
             Properties(rider,live != null);
         }
         finally { if (live == null) rider.Free(); }
+        var scrollbar = _scroll.GetVScrollBar();
+        StickScroll(scrollbar,settings);
+        var bar = Shortcuts(this,settings,focus => [(settings.PageHint,"Tabs"),
+            ("↑ ↓",scrollbar.Visible && _tabs.Contains(focus) ? "Scroll" : ""),(settings.BackHint,"Back")]);
+        scrollbar.VisibilityChanged += bar.QueueRedraw;
+        bar.Position = new(21,517);
+        bar.Size = new(900,20);
         FollowInput(this,settings,() =>
         {
             items.Text = $"Inventory [{settings.InventoryHint}]";
@@ -85,12 +95,21 @@ public partial class CharacterSheet : Control
         _tabs[0].GrabFocus();
     }
 
+    public override void _Input(InputEvent input)
+    {
+        int step = GameSettings.PageStep(input);
+        if (step == 0) return;
+        GetViewport().SetInputAsHandled();
+        int current = Array.FindIndex(_pages,page => page.Visible);
+        _tabs[(current+step+_tabs.Length)%_tabs.Length].GrabFocus();
+    }
+
     // Keep focus on the tabs so left/right still work after reading a long list.
     private void ScrollStats(InputEvent input)
     {
         if (!_scroll.GetVScrollBar().Visible) return;
-        if (input.IsActionPressed("ui_down",true)) _scroll.ScrollVertical += 84;
-        else if (input.IsActionPressed("ui_up",true) && _scroll.ScrollVertical > 0) _scroll.ScrollVertical -= 84;
+        if (GameSettings.MenuPress(input,"ui_down")) _scroll.ScrollVertical += 84;
+        else if (GameSettings.MenuPress(input,"ui_up") && _scroll.ScrollVertical > 0) _scroll.ScrollVertical -= 84;
         else return;
         AcceptEvent();
     }

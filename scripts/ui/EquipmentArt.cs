@@ -11,6 +11,14 @@ internal static class EquipmentArt
     public static int GearIndex(ModuleType slot) => FirstGearSlot + (int)slot - (int)ModuleType.Visor;
     public static string SlotLabel(int i) => i < FirstGearSlot ? Keys[i] : RiderGear.Slots[i-FirstGearSlot].ToString();
     public static readonly string[] Keys = new string[UltimateSlot+1] { "Space", "Shift", "1", "2", "3", "4" };
+    // Both the Bridge and the first ride teach the starter's Ice Lance.
+    internal static string KickflipKey(PlayerLoadout kit)
+    {
+        for (int key=1;key<=PlayerLoadout.TrickCount;key++)
+            if (kit.TrickFor(key)?.InstanceId == "starter-Flip") return Keys[key+1];
+        return "";
+    }
+
     // Keep equipment IDs stable while grouping the three air tricks followed by grind on the ride bar.
     public static readonly int[] RideOrder = { 0, 2, 3, 4, 1, UltimateSlot };
     private static readonly Color[] Minerals = { new("ff8965"), new("a5ee6d"), new("68d8ff"), new("ffda4c"), new("fff4ce"), new("cf9bff") };

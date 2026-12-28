@@ -45,8 +45,8 @@ public partial class InventoryScreen
             active.BorderWidthTop = 3;
             button.AddThemeStyleboxOverride("pressed",active);
             button.AddThemeStyleboxOverride("hover_pressed",active);
-            var focus = GameUi.Box("00000000","ffcc44");
-            focus.SetBorderWidthAll(2);
+            var focus = GameUi.Box("26243b","ffcc44");
+            focus.SetBorderWidthAll(3);
             button.AddThemeStyleboxOverride("focus",focus);
             button.Draw += () => DrawSocket(button,slot);
             var label = new Label { Name = "PartName", MouseFilter = MouseFilterEnum.Ignore,
@@ -76,8 +76,10 @@ public partial class InventoryScreen
     {
         if (_detailHost == null) return;
         var part = _detailHost.Trick.Slots.GetValueOrDefault(slot);
-        button.DrawString(GameUi.Italic,new(0,17),Trigger(slot).ToUpperInvariant(),
-            HorizontalAlignment.Center,96,12,button.ButtonPressed ? GameUi.Cyan : Muted);
+        bool focus = button.HasFocus();
+        if (focus) button.DrawColoredPolygon([new(0,6),new(6,0),new(96,0),new(96,12),new(88,20),new(0,20)],Gold);
+        button.DrawString(GameUi.Italic,new(0,15),Trigger(slot).ToUpperInvariant(),
+            HorizontalAlignment.Center,96,12,focus ? Ink : button.ButtonPressed ? GameUi.Cyan : Muted);
         var center = new Vector2(48,38);
         if (part == null) Symbol(button,"EmptySocket",center,36);
         else
@@ -100,15 +102,15 @@ public partial class InventoryScreen
         _trickHeader.Visible = _detailHost != null && _info.Visible;
         if (_trickHeader.Visible)
         {
+            GameUi.FocusLine(false,true,_sockets.GetChildren().Cast<Button>().ToArray());
             _trickHeader.Position = new(629,top);
             top += (int)_trickHeader.Size.Y;
         }
         _info.Position = new(629,top);
         _info.Size = new(300,454-top);
         _info.FocusNeighborTop = _trickHeader.Visible ? _info.GetPathTo(DetailsFocus) : "";
-        _key.FocusNeighborRight = _key.GetPathTo(_views.Visible ? _views.GetChild<Button>(0) : DetailsFocus);
         bool empty = _trickHeader.Visible && !_detailHost.Trick.Slots.ContainsKey(_shownSocket);
-        _work.Text = empty && _state.Data.WorkshopUnlocked ? "Choose part…" : "Augment";
+        _work.Text = _loose != null ? "Preview fit" : empty && _state.Data.WorkshopUnlocked ? "Choose part…" : "Augment";
     }
 
     private bool IsSample(ModuleInstance item) => _practice && item.InstanceId.StartsWith("practice-",StringComparison.Ordinal);
