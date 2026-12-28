@@ -93,10 +93,10 @@ public partial class TrickFixtures : Node
             Check(seen.Count == 3 && singles.Count == 3, "Random slot coverage");
         }
         var data = state.Data;
-        var corkscrew = new TrickModule { Variant = 3 };
+        var doubleFlip = new TrickModule { Variant = 1 };
         var shatter = SubmoduleCatalog.Active("shatter");
-        Check(shatter.FlipTicks(corkscrew.Duration(ModuleType.Flip)) == 2 &&
-            shatter.FlipTicks(corkscrew.Duration(ModuleType.Flip,.08f)) == 1, "A faster flip can skip the second pulse");
+        Check(shatter.FlipTicks(doubleFlip.Duration(ModuleType.Flip)) == 2 &&
+            shatter.FlipTicks(doubleFlip.Duration(ModuleType.Flip,.08f)) == 1, "A faster flip can skip the second pulse");
         var nose = Campaign.FirstGrab(new Random(731));
         Check(EquipmentArt.TapGrab(nose.Build()) &&
             !EquipmentArt.TapGrab((nose with { Synergy = new(SynergyKind.HoldFast) }).Build()),
@@ -249,18 +249,25 @@ public partial class TrickFixtures : Node
             new GameData { CampaignVersion = 1, HullLevel = 5, OllieLevel = 5 });
     }
 
+    public void EquipGuard(PlayerController player, string id, string held, bool armored) =>
+        EquipGrab(player,id,held,"",armored);
+
     // Base campaign power. Only the contact test adds passive defenses.
-    public void EquipGuard(PlayerController player, string id, string held, bool armored)
+    public void EquipGrab(PlayerController player, string id, string held, string complete, bool armored)
     {
         var kit = TrickModule.CampaignKit();
+        // Even an unused Kickflip grants +10% chill duration. Keep the other
+        // bindings for replay and defense checks, but neutralize their passives.
+        foreach (var host in kit)
+            host.Trick.Slots = host.Trick.Slots.ToDictionary(p => p.Key, p => p.Value with { Passives = [] });
         var grab = TrickModule.Starters().First(g => g.Type==ModuleType.Grab);
         grab.Trick.Slots.Clear();
-        if (id!="") grab.Trick.Slots[TrickTrigger.OnStart] = new("guard",ModuleRarity.Common,id,
-            [new PassiveRoll("balance_correction",6)]);
+        if (id!="") grab.Trick.Slots[TrickTrigger.OnStart] = new("guard",ModuleRarity.Common,id,[]);
         if (held!="") grab.Trick.Slots[TrickTrigger.During] = new("held",ModuleRarity.Common,held,
-            armored ? [new PassiveRoll("contact_damage_taken",-10),new PassiveRoll("knockback_received",-20)]
-                : [new PassiveRoll("balance_correction",6)]);
-        player.ConfigureRider(new PlayerLoadout(player.Loadout.Ollie,
+            armored ? [new PassiveRoll("contact_damage_taken",-10),new PassiveRoll("knockback_received",-20)] : []);
+        if (complete!="") grab.Trick.Slots[TrickTrigger.OnComplete] = new("finish",ModuleRarity.Common,complete,[]);
+        var ollie = player.Loadout?.Ollie ?? GetNode<GameState>("/root/GameState").BasicJump();
+        player.ConfigureRider(new PlayerLoadout(ollie,
             kit.Single(g => g.Type==ModuleType.Grind).Build(),
             kit.Single(g => g.Type==ModuleType.Flip).Build(),grab.Build()),new GameData { CampaignVersion = 1 });
     }
@@ -405,6 +412,9 @@ public partial class TrickFixtures : Node
             Reach("gravity_well",TrickTrigger.During).Contains("45 px ahead"), "Well placement");
         Check(Reach("halo_blades",TrickTrigger.OnStart).Contains("345 px") &&
             Reach("halo_blades",TrickTrigger.During,ModuleType.Ultimate).Contains("82.8 px"), "Blade reach");
+        Check(Reach("prism_beam",TrickTrigger.During).Contains("414 px") &&
+            Reach("frost_nova",TrickTrigger.OnStart).Contains("100 px") &&
+            Reach("caustic_wake",TrickTrigger.OnComplete).Contains("80 px wide"), "Offense ranges");
         Check(Reach("void_rupture",TrickTrigger.OnComplete).Contains("80 px") &&
             Reach("void_rupture",TrickTrigger.During).Contains("30 px"), "Rupture reach");
         Check(Reach("velocity_cannon",TrickTrigger.During,ModuleType.Grab).StartsWith("Hold") &&

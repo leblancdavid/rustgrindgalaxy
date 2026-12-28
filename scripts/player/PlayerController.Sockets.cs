@@ -91,7 +91,8 @@ public partial class PlayerController
         _timers.Clear();
         _pendingGround.Clear();
         _zones.Clear();
-        _impactSounds.Clear();
+        _acidDrops.Clear();
+        _acidHits.Clear();
         _shield = _bankedSpeed = _leechReset = _leechBudget = 0;
         _lock = null;
     }
@@ -216,16 +217,17 @@ public partial class PlayerController
             _flameTick = _clock + .15f;
             Attack(SubmoduleCatalog.Active("flamethrower"), Timed("flame"), true);
         }
-        if (Timed("discharge") > 0)
-            foreach (var enemy in Nearby(SubmoduleCatalog.DischargeRange))
-            {
-                float p = Consume("discharge");
-                ShowAttack("static_discharge", RiderCenter, AimPoint(enemy), 55);
-                foreach (var target in Nearby(55, enemy.GlobalPosition))
-                    HitMob(target, 2 * p, MineralType.Solar, incoming: AimPoint(enemy).DirectionTo(AimPoint(target)),
-                        ability: "static_discharge");
-                break;
-            }
+        if (Timed("discharge") > 0 && Nearby(SubmoduleCatalog.DischargeRange)
+            .MinBy(e => GlobalPosition.DistanceSquaredTo(e.GlobalPosition)) is { } contact)
+        {
+            float p = Consume("discharge");
+            var point = AimPoint(contact);
+            ShowAttack("static_discharge", RiderCenter, point, 55);
+            foreach (var target in Nearby(55, contact.GlobalPosition))
+                HitMob(target, (target == contact ? 2.8f : 1.6f) * p, MineralType.Solar,
+                    incoming: target == contact ? RiderCenter.DirectionTo(point) : point.DirectionTo(AimPoint(target)),
+                    ability: "static_discharge");
+        }
         if (_clock >= _scanTick)
         {
             _scanTick = _clock + .25f;
@@ -292,6 +294,7 @@ public partial class PlayerController
             }
         }
         TickZones();
+        TickCausticWake(dt);
     }
 
     public bool BonusMaterial() => Consume("crate") > 0 || GD.Randf() < Stats["extra_crate_material"] + Buff("reclaimer");
@@ -363,7 +366,7 @@ public partial class PlayerController
                 _lock = Aim(rangeScale: held ? bonus.Factor : 1);
                 destination = _lock;
                 Apply("lock", p, 3 * p);
-                if (_lock != null) _lock.Marked = Mathf.Max(_lock.Marked, (held ? .1f : 3 * p) * (1 + Stats["mark_duration"]));
+                if (_lock != null) _lock.LockRemaining = Mathf.Max(_lock.LockRemaining, (held ? .1f : 3 * p) * (1 + Stats["mark_duration"]));
                 break;
             case "combo_keeper":
                 if (held) _held[id] = .35f * p;

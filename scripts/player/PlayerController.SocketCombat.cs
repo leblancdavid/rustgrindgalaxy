@@ -49,12 +49,17 @@ public partial class PlayerController
         return candidates.FirstOrDefault(VisibleTarget);
     }
 
-    private bool VisibleTarget(EnemyBase enemy)
+    private bool VisibleTarget(EnemyBase enemy) => ClearShot(GlobalPosition + Vector2.Up * 12, enemy);
+
+    private bool ClearShot(Vector2 from, EnemyBase enemy)
     {
-        using var ray = PhysicsRayQueryParameters2D.Create(GlobalPosition + Vector2.Up * 12, AimPoint(enemy), 1);
+        using var ray = PhysicsRayQueryParameters2D.Create(from, AimPoint(enemy), 1);
         using var result = GetWorld2D().DirectSpaceState.IntersectRay(ray);
         return result.Count == 0;
     }
+
+    // Both bonuses require strictly less than 30%, even at 60 / 200 HP.
+    private static bool InExecutionRange(EnemyBase e) => 10L * e.CurrentHealth < 3L * e.MaxHealth;
 
     private float ScaleHit(EnemyBase e, float damage, float elementalBonus, bool periodic, out bool critical)
     {
@@ -63,7 +68,7 @@ public partial class PlayerController
         if (e.SlowRemaining > 0) bonus += Stats["chilled_damage"];
         if (e.AcidTicks > 0) bonus += Stats["corroded_damage"];
         if (e.AirTarget) bonus += Stats["air_target_damage"];
-        if (e.CurrentHealth < .3f * e.MaxHealth) bonus += Stats["execution_damage"];
+        if (InExecutionRange(e)) bonus += Stats["execution_damage"];
         if (_life * 2 < _capacity) bonus += Stats["low_life_damage"];
         if (Velocity.Length() > MoveSpeed) bonus += Stats["high_speed_damage"];
         if (Shielded) bonus += Stats["shielded_damage"];
@@ -72,8 +77,7 @@ public partial class PlayerController
         critical = Stats["critical_chance"] > 0 && GD.Randf() < Stats["critical_chance"];
         if (critical)
             damage *= 1.5f + Stats["critical_damage"];
-        float extra = e.Judgment * (1 + Stats.DamageBonus(MineralType.Lumen));
-        e.Judgment = 0;
+        float extra = e.ConsumeJudgment() * (1 + Stats.DamageBonus(MineralType.Lumen));
         float hit = damage * (1 + bonus);
         if (PracticeFeedback && _firstHit == 0) _firstHit = hit * _attackScale;
         return hit + extra;
@@ -82,50 +86,27 @@ public partial class PlayerController
     private sealed class Zone
     {
         public Vector2 Point;
-        public float Until, Next, Strength, Radius, Pull;
+        public float Next, Damage, Radius, Pull;
+        public int Ticks;
         public SubmoduleActive Attack;
     }
     private readonly List<Zone> _zones = new();
-    // Sequence the sounds on the socket clock so inventory and pause freeze
-    // flight. These accents follow the cast without delaying damage.
-    private readonly List<(float At, float X, bool Mortar)> _impactSounds = new();
-
-    private void WakeSplash(Vector2 point)
-    {
-        // Let droplets fall through gaps silently. Estimate flight from the
-        // board to the first solid surface under the cast.
-        using var ray = PhysicsRayQueryParameters2D.Create(point + Vector2.Up*4, point + Vector2.Down*720, 1);
-        using var hit = GetWorld2D().DirectSpaceState.IntersectRay(ray);
-        if (hit.Count == 0) return;
-        float height = ((Vector2)hit["position"]).Y - ray.From.Y;
-        float flight = (Mathf.Sqrt(310*310 + 2*1100*height) - 310) / 1100;
-        _impactSounds.Add((_clock + flight, point.X, false));
-    }
-
     private void TickZones()
     {
-        for (int i = _impactSounds.Count - 1; i >= 0; i--)
-        {
-            var sound = _impactSounds[i];
-            if (_clock < sound.At) continue;
-            _impactSounds.RemoveAt(i);
-            float dx = sound.X - GlobalPosition.X;
-            if (sound.Mortar) _sounds?.MortarImpact(dx);
-            else _sounds?.Play(GameAudio.Cue.WakeDrop, dx:dx);
-        }
         for (int i = _zones.Count - 1; i >= 0; i--)
         {
             var z = _zones[i];
-            if (z.Until <= _clock) { _zones.RemoveAt(i); continue; }
             if (_clock < z.Next) continue;
             z.Next += .2f;
+            if (--z.Ticks == 0) _zones.RemoveAt(i);
             bool gravity = z.Attack.Id == "gravity_well";
-            float radius = z.Radius;
-            foreach (var e in Nearby(radius, z.Point))
+            if (z.Attack.Id == "cinder_mortar") _sounds?.MortarImpact(z.Point.X - GlobalPosition.X);
+            foreach (var e in Nearby(z.Radius, z.Point))
             {
-                if (gravity && e.CanProcess()) e.MoveAndCollide((z.Point - e.GlobalPosition).LimitLength(12 * z.Pull));
-                HitMob(e, .55f * z.Strength, z.Attack.Mineral, true, incoming: gravity
-                    ? AimPoint(e).DirectionTo(z.Point) : Vector2.Up, ability: z.Attack.Id);
+                if (gravity && e.CanProcess() && e.KnockbackResistance < 1)
+                    e.MoveAndCollide((z.Point - e.GlobalPosition).LimitLength(12 * z.Pull * (1 - e.KnockbackResistance)));
+                HitMob(e, z.Damage, z.Attack.Mineral, periodic: gravity, incoming: gravity
+                    ? AimPoint(e).DirectionTo(z.Point) : z.Point.DirectionTo(AimPoint(e)), ability: z.Attack.Id);
             }
         }
     }
@@ -133,11 +114,9 @@ public partial class PlayerController
     public void SpreadSpores(EnemyBase dead)
     {
         if (dead.Infected <= 0) return;
-        foreach (var other in Nearby(80, dead.GlobalPosition))
+        foreach (var other in Nearby(105, dead.GlobalPosition))
         {
-            other.AcidPower = dead.AcidPower;
-            other.AcidSource = "spore_bloom";
-            other.Corrode(4);
+            other.ApplyCorrosion("spore_bloom", .3f * dead.SporePower, 6);
             ShowAttack("spore_bloom", AimPoint(dead), AimPoint(other), relayed: true);
         }
     }
@@ -146,12 +125,15 @@ public partial class PlayerController
     {
         float p = normal * factor;
         var mineral = a.Mineral;
-        float damage = p * (held && a.Mode == DuringMode.Pulse ? 1.6f : 2);
+        // Base hits are in socket units (10 campaign HP before upgrades).
+        // Continuous and distance attacks have their own per-tick budgets.
+        float strike = p * (held && a.Mode == DuringMode.Pulse ? .8f : 1);
         float reach = _castingUltimate ? SubmoduleCatalog.UltimateReach : 1;
-        float radius = Stats.BurstRadius(reach);
-        void Hit(EnemyBase e, float multiplier = 1, Vector2? origin = null)
+        float radius = Stats.BurstRadius(reach * a.BurstScale);
+        float missingHull = 1 - _life / _capacity;
+        void Hit(EnemyBase e, float amount, Vector2? origin = null)
         {
-            HitMob(e, damage * multiplier, mineral, incoming: origin?.DirectionTo(AimPoint(e)), ability: source ?? a.Id);
+            HitMob(e, strike * amount, mineral, incoming: origin?.DirectionTo(AimPoint(e)), ability: source ?? a.Id);
         }
         switch (a.Target(held))
         {
@@ -168,7 +150,14 @@ public partial class PlayerController
                         continue;
                     }
                     if (a.Id == "frost_nova") Chill(e,2 * (1 + Stats["chill_duration"]));
-                    Hit(e, a.Id == "shatter" ? 2 : a.Id == "void_rupture" ? 2 - _life / _capacity : 1);
+                    Hit(e, a.Id switch
+                    {
+                        "blast_furnace" when source == null => GlobalPosition.DistanceTo(e.GlobalPosition) <= radius * .5f
+                            ? 3.3f : 2.2f,
+                        "shatter" => 5.4f,
+                        "void_rupture" => 2 + 3.2f * missingHull,
+                        _ => 2
+                    });
                     if (a.Id == "shatter") e.Thaw();
                     if (practiceShatter) _shatter = ShatterOutcome.Detonated;
                 }
@@ -180,101 +169,140 @@ public partial class PlayerController
                     {
                         CountDuringAttack();
                         ShowAttack(a.Id, RiderCenter, AimPoint(e), 32);
-                        Hit(e, a.Id == "void_rupture" ? 2 - _life / _capacity : 1);
+                        Hit(e, a.Id == "void_rupture" ? 2.4f + 3.2f * missingHull : 2.8f);
                     }
                 return;
             case AttackTarget.Orbit:
                 float orbit = SubmoduleCatalog.OrbitRadius * reach;
-                ShowAttack(a.Id, RiderCenter, RiderCenter, orbit, .51f, follow: true);
+                // Small cuts reward staying in orbit. A single pass favors a burst or contact hit.
+                ShowAttack(a.Id, RiderCenter, RiderCenter, orbit, .24f, follow: true, held: true);
                 foreach (var e in Nearby(orbit)) Hit(e, .6f);
                 return;
-            case AttackTarget.Trail: case AttackTarget.Ahead: case AttackTarget.Ranged when a.Id == "gravity_well":
-                bool well = a.Id == "gravity_well";
-                var center = well ? held ? GlobalPosition + Vector2.Right * GetVisualTravelDirection() * SubmoduleCatalog.WellOffset
-                    : Aim()?.GlobalPosition : GlobalPosition;
+            case AttackTarget.Trail:
+                StartCausticWake(p, reach, held);
+                return;
+            case AttackTarget.Ahead: case AttackTarget.Ranged when a.Id == "gravity_well":
+                var center = held ? GlobalPosition + Vector2.Right * GetVisualTravelDirection() * SubmoduleCatalog.WellOffset
+                    : Aim()?.GlobalPosition;
                 if (center == null)
                 {
                     ShowAttack(a.Id, RiderCenter, RiderCenter, miss: true);
                     return;
                 }
-                float life = held ? .38f : well ? 1 : 2;
-                float zoneRadius = (well ? SubmoduleCatalog.WellRadius : SubmoduleCatalog.WakeRadius) * reach;
-                ShowAttack(a.Id, RiderCenter, center.Value, zoneRadius, life);
-                if (!well) WakeSplash(center.Value);
-                _zones.Add(new Zone { Point = center.Value, Attack = a, Strength = p * (held ? .55f : 1),
-                    Pull = normal * (held ? .55f : 1), Radius = zoneRadius, Until = _clock + life, Next = _clock });
+                float zoneRadius = SubmoduleCatalog.WellRadius * reach;
+                ShowAttack(a.Id, RiderCenter, center.Value, zoneRadius, held ? .19f : 1);
+                _zones.Add(new Zone { Point = center.Value, Attack = a, Damage = .5f * p, Ticks = held ? 1 : 5,
+                    Pull = normal * (held ? .75f : 1), Radius = zoneRadius, Next = _clock });
                 return;
+        }
+        if (a.Id == "flamethrower" && !held)
+        {
+            Store("flame", p, .4f);
+            _flameTick = _clock + a.TickSeconds;
         }
         var target = a.Id switch
         {
-            "spore_bloom" when held => Aim(eligible: e => e.Infected <= 0),
+            "spore_bloom" when held => Aim(eligible: e => e.Infected <= 0) ?? Aim(),
             "judgment_mark" when held => Aim(eligible: e => e.Judgment == 0),
-            _ => Aim(wounded: a.Id == "executioner")
+            _ => Aim(wounded: a.Id == "executioner", rangeScale: a.AimScale)
         };
         if (target == null)
         {
             ShowAttack(a.Id, RiderCenter, RiderCenter + Vector2.Right * GetVisualTravelDirection() * 43, miss: true);
             return;
         }
-        Vector2 origin = target.GlobalPosition;
         switch (a.Id)
         {
-            case "flamethrower": case "halo_blades": case "ice_lance": case "prism_beam":
-                bool narrow = a.Id is "ice_lance" or "prism_beam";
+            case "flamethrower": case "ice_lance": case "prism_beam":
+                bool flame = a.Id == "flamethrower";
                 Vector2 direction = GlobalPosition.DirectionTo(AimPoint(target));
                 if (direction == Vector2.Zero) direction = Vector2.Right * GetVisualTravelDirection();
                 float length = GlobalPosition.DistanceTo(AimPoint(target));
-                if (!held && a.Id == "flamethrower") { Store("flame", p, .4f); _flameTick = _clock + .15f; }
-                foreach (var e in Nearby(Stats.TargetRange))
+                foreach (var e in Nearby(Stats.TargetRange * a.AimScale))
                 {
                     Vector2 offset = AimPoint(e) - GlobalPosition;
-                    if (offset.Dot(direction) < 0 || Mathf.Abs(offset.Cross(direction)) > reach * (narrow ? 14 : 15 + offset.Length() * .38f)) continue;
+                    float forward = offset.Dot(direction);
+                    float width = flame ? 12 + forward * .22f : a.Id == "ice_lance" ? 11 : 17;
+                    if (forward < 0 || Mathf.Abs(offset.Cross(direction)) > reach * width) continue;
                     if (e != target && !VisibleTarget(e)) continue;
-                    length = Mathf.Max(length, offset.Dot(direction));
-                    Hit(e, held && a.Mode == DuringMode.Continuous ? .5f : a.Id == "flamethrower" ? .5f : 1);
+                    length = Mathf.Max(length, forward);
+                    Hit(e, a.Id switch
+                    {
+                        "ice_lance" => e == target ? SubmoduleCatalog.LanceDamage : 1,
+                        "prism_beam" => held ? .45f : 1.8f,
+                        _ => (held ? .55f : 1.5f) * (1 - .5f * Mathf.SmoothStep(120, 280, offset.Length()))
+                    });
                 }
-                ShowAttack(a.Id, RiderCenter, GlobalPosition + direction * (length + (narrow ? 14 : 0)), life: .24f,
-                    follow: a.Mode == DuringMode.Continuous && (held || a.Id == "flamethrower"),
+                ShowAttack(a.Id, RiderCenter, GlobalPosition + direction * (length + (flame ? 0 : 14)), life: .24f,
+                    follow: a.Mode == DuringMode.Continuous && (held || flame),
                     target: target, held: held);
                 break;
-            case "cinder_mortar":
-                var impact = origin + target.Velocity.LimitLength(200) * .14f;
-                ShowAttack(a.Id, RiderCenter, impact, radius * .65f, .42f);
-                _impactSounds.Add((_clock + .25f, impact.X, true));
-                foreach (var e in Nearby(radius * .65f, impact)) Hit(e, origin: impact);
+            case "halo_blades":
+                // One blade per enemy in the fan. The side blades can split up
+                // across a flock, but never triple-hit the central target.
+                Vector2 axis = GlobalPosition.DirectionTo(AimPoint(target));
+                if (axis == Vector2.Zero) axis = Vector2.Right * GetVisualTravelDirection();
+                foreach (var e in Nearby(Stats.TargetRange).Where(e => e == target ||
+                    GlobalPosition.DirectionTo(AimPoint(e)).Dot(axis) >= .8f && VisibleTarget(e))
+                    .OrderBy(e => e == target ? -1 : GlobalPosition.DistanceSquaredTo(e.GlobalPosition)).Take(3))
+                {
+                    ShowAttack(a.Id, RiderCenter, AimPoint(e));
+                    Hit(e, e.AirTarget ? 2.1f : 1.25f);
+                }
                 break;
-            case "acid_spit": case "spore_bloom":
-                if (a.Id == "spore_bloom")
+            case "cinder_mortar":
+                var impact = target.GlobalPosition + target.Velocity.LimitLength(200) * SubmoduleCatalog.MortarFlight;
+                ShowAttack(a.Id, RiderCenter, impact, radius * .8f, SubmoduleCatalog.MortarLifetime);
+                _zones.Add(new Zone { Point = impact, Attack = a, Radius = radius * .8f, Damage = strike * 2.25f,
+                    Next = _clock + SubmoduleCatalog.MortarFlight, Ticks = 1 });
+                break;
+            case "acid_spit":
+                target.ApplyCorrosion(a.Id, .3f * strike, 9);
+                ShowAttack(a.Id, RiderCenter, AimPoint(target), life: .36f);
+                Hit(target, 1);
+                break;
+            case "spore_bloom":
+                if (target.Infected <= 0 || strike >= target.SporePower)
                 {
                     target.Infected = 3;
+                    target.SporePower = strike;
                 }
-                target.AcidPower = .55f * p;
-                target.AcidSource = a.Id;
-                target.Corrode(9, 1f / 3);
                 ShowAttack(a.Id, RiderCenter, AimPoint(target), life: .36f);
-                Hit(target, .5f);
+                Hit(target, 1.8f);
                 break;
             case "chain_lightning":
-                ShowAttack(a.Id, RiderCenter, AimPoint(target));
-                Hit(target);
-                foreach (var e in Nearby(105 * reach, origin).Where(e => e != target).Take(_castingUltimate ? 5 : held ? 1 : 2))
+                var struck = new HashSet<EnemyBase>();
+                var from = RiderCenter;
+                int hops = _castingUltimate ? 5 : 2;
+                float shock = 1.5f;
+                for (int i = 0; i <= hops && target != null; i++)
                 {
-                    ShowAttack(a.Id, AimPoint(target), AimPoint(e), relayed: true);
-                    Hit(e, .8f, AimPoint(target));
+                    var point = AimPoint(target);
+                    ShowAttack(a.Id, from, point, relayed: i > 0);
+                    Hit(target, shock, from);
+                    if (i == hops) break;
+                    struck.Add(target);
+                    from = point;
+                    shock *= .75f;
+                    target = Nearby(105 * reach, target.GlobalPosition).Where(e => !struck.Contains(e))
+                        .OrderBy(e => from.DistanceSquaredTo(AimPoint(e))).FirstOrDefault(e => ClearShot(from, e));
                 }
                 break;
             case "velocity_cannon":
                 ShowAttack(a.Id, RiderCenter, AimPoint(target));
-                Hit(target, .6f + Mathf.Min(2, Velocity.Length() / MoveSpeed));
+                float travel = Mathf.Abs(IsGrinding ? _railSpeed : Velocity.X);
+                // During already fires more often at speed. Give each of its
+                // bolts a shallower speed bonus than a single charged shot.
+                float speed = Mathf.Min(1.6f, travel / MoveSpeed);
+                Hit(target, held ? .8f + .4f * speed : 1 + 1.5f * speed);
                 break;
             case "judgment_mark":
-                target.Marked = Mathf.Max(target.Marked, 3 * (1 + Stats["mark_duration"]));
-                target.Judgment = 3 * p;
+                target.ApplyJudgment(3.5f * strike, 3 * (1 + Stats["mark_duration"]));
                 ShowAttack(a.Id, RiderCenter, AimPoint(target), life: .48f, target: target);
                 break;
             case "executioner":
                 ShowAttack(a.Id, RiderCenter, AimPoint(target), life: .36f);
-                Hit(target, target.CurrentHealth < .3f * target.MaxHealth ? 2 : 1);
+                Hit(target, InExecutionRange(target) ? 4.5f : 1.8f);
                 break;
         }
     }

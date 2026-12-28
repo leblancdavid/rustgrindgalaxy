@@ -25,7 +25,7 @@ static class PowerBench
             throw new InvalidOperationException("Update the benchmark for the new campaign kit.");
 
         double duration = flip.Duration(ModuleType.Flip, stats["trick_speed"]);
-        double hit = lance == null ? 0 : 2 * Campaign.AttackScale(data) * lance.Strength * flip.Rating(ModuleType.Flip) / 100
+        double hit = lance == null ? 0 : SubmoduleCatalog.LanceDamage * Campaign.AttackScale(data) * lance.Strength * flip.Rating(ModuleType.Flip) / 100
             * (1 + stats.DamageBonus(lance.Mineral));
         double hp = Campaign.Hull(data) * (1 + stats["max_life"]);
         double taken = 0, barrier = 0;
@@ -70,7 +70,7 @@ static class PowerBench
         {
             if (!pass) throw new InvalidOperationException($"Power regression: {label}");
         }
-        Check(baseline.Power == 100 && baseline.Dps == 10 && Math.Abs(baseline.EffectiveHp - 100/.9) < .001, "starter");
+        Check(baseline.Power == 100 && baseline.Dps == 12.5 && Math.Abs(baseline.EffectiveHp - 100/.9) < .001, "starter");
         var grab = Campaign.FirstGrab(new Random(731)).Build();
         var swap = Campaign.BestSwap(data,kit,grab);
         Check(swap == (2,baseline.Power) && kit.TrickFor(2) == null, "preview prefers a free key and leaves bindings intact");
@@ -90,8 +90,8 @@ static class PowerBench
         Test("Starter", data, kit);
         var offense = Test("Reactor +3", new() { Reactor = 3 }, kit);
         var defense = Test("Armor +3", new() { Armor = 3 }, kit);
-        Check(offense.Power > 100 && offense.Dps > 10 && offense.EffectiveHp == baseline.EffectiveHp, "reactor");
-        Check(defense.Power > 100 && defense.Dps == 10 && defense.EffectiveHp > baseline.EffectiveHp, "armor");
+        Check(offense.Power > 100 && offense.Dps > baseline.Dps && offense.EffectiveHp == baseline.EffectiveHp, "reactor");
+        Check(defense.Power > 100 && defense.Dps == baseline.Dps && defense.EffectiveHp > baseline.EffectiveHp, "armor");
         foreach (int tune in new[] { -2, 2 })
         {
             var tuned = Kit();

@@ -23,6 +23,8 @@ public sealed record SubmoduleActive(
 
     internal float TickSeconds => IntervalSeconds > 0 ? IntervalSeconds : .15f;
     internal int FlipTicks(float duration) => Math.Max(1,(int)MathF.Ceiling(duration / TickSeconds - .0001f));
+    internal float AimScale => Id == "prism_beam" ? 1.2f : 1;
+    internal float BurstScale => Id == "frost_nova" ? 1.25f : 1;
 
     // The same part can aim at a distant enemy on release and stay near the
     // rider while held. Use its actual socket in combat and in the inventory.
@@ -74,8 +76,10 @@ public static partial class SubmoduleCatalog
     public const float DefaultBuffSeconds = 1.5f;
     public const float TargetRange = 345;
     public const float NearbyRange = 80;
-    internal const float UltimateReach = 1.8f, OrbitRadius = 46, WakeRadius = 34, WellRadius = 72, WellOffset = 45;
+    public const float LanceDamage = 2.5f;
+    internal const float UltimateReach = 1.8f, OrbitRadius = 46, WakeRadius = 40, WellRadius = 72, WellOffset = 45;
     internal const float ContactRange = 30, DischargeRange = 32;
+    internal const float MortarFlight = .25f, MortarLifetime = .55f;
     private const decimal GenericDamageMin = 3, GenericDamageMax = 6, MineralScale = 1.5m;
     private static readonly Dictionary<string, SubmoduleActive> ActiveById = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, SubmodulePassive> PassiveById = new(StringComparer.Ordinal);

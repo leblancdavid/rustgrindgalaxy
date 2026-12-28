@@ -132,8 +132,8 @@ public partial class CombatFeedback
         return drift==Vector2.Zero ? p : p+drift*(1-Mathf.SmoothStep(0,Mathf.Max(.01f,travel),u));
     }
 
-    // Damage resolves on release. Draw a full, faint path on that frame; the
-    // bright crest runs along it while the travel afterimage burns away.
+    // Trace the whole path at release. The crest shows the predicted flight
+    // for a mortar shell and follows the hit for instant attacks.
     private void Stream(Vector2 a, Vector2 b, Vector2 bend, float width, Color color, float t,
         float turns = 0, Vector2 drift = default)
     {
@@ -160,6 +160,47 @@ public partial class CombatFeedback
         }
     }
 
+    private void DrawCausticWake()
+    {
+        var green = Tint(MineralType.Verdant);
+        float time = _settings.ReducedMotion || _settings.ReducedFlash ? 0 : _time;
+        foreach (var drop in _player.AcidDrops)
+        {
+            if (drop.Delay > 0) continue;
+            float alpha = _settings.ReducedFlash ? .54f : .9f;
+            float scale = Mathf.Sqrt(drop.Reach);
+            var center = Plane(new(drop.Point.X, -drop.Point.Y, 0));
+            if (!drop.Landed)
+            {
+                if (!_settings.ReducedMotion)
+                {
+                    var tail = center + Vector2.Up * Mathf.Min(34, drop.Speed * drop.Age);
+                    Sweep(tail, tail.Lerp(center,.5f), center, 4*scale, Fade(green,.7f*alpha), 0, 1);
+                }
+                Stamp(Brush.Bubble,center,new Vector2(6,9)*scale,Fade(green,alpha));
+                Mote(center+Vector2.Down*2,2.5f*scale,Fade(Hot,alpha));
+                continue;
+            }
+
+            alpha *= 1 - Mathf.SmoothStep(drop.Lifetime-.35f,drop.Lifetime,drop.Age);
+            for (int i = 1; i < drop.Surface.Count; i++)
+            {
+                var a = center + drop.Surface[i-1];
+                var b = center + drop.Surface[i];
+                float phase = time*5 + a.X*.37f;
+                var froth = a.Lerp(b,.5f) + Vector2.Up * (1.7f + Mathf.Sin(phase));
+                var half = Vector2.Up * (4*scale);
+                Paint(a,b,half,half,Fade(green,alpha*.76f),Fade(green,alpha*.76f),Brush.Ribbon);
+                Stamp(Brush.Bubble,froth,new Vector2(6,3)*scale,Fade(green,.8f*alpha));
+                if (i % 2 == 0)
+                {
+                    float rise = Mathf.PosMod(phase*.25f,1);
+                    Stamp(Brush.Bubble,froth+Vector2.Up*(2+rise*9),Vector2.One*2.3f*scale,Fade(Hot,alpha*(1-rise)));
+                }
+            }
+        }
+    }
+
     private void Lob(Cast cast, float r, float size, float t, Color color)
     {
         string id = cast.Cue.Id;
@@ -168,7 +209,10 @@ public partial class CombatFeedback
         var drift = cast.Mouth-a;
         bool fire = id == "cinder_mortar", spore = id == "spore_bloom";
         var bend = Vector2.Up*Mathf.Min(fire ? 66 : spore ? 31 : 20,8+a.DistanceTo(b)*.32f);
-        float travel = _settings.ReducedMotion ? .78f : 1-Mathf.Pow(1-t,5);
+        float age = _time - cast.Born;
+        bool landed = fire && age >= SubmoduleCatalog.MortarFlight;
+        float travel = landed ? 1 : _settings.ReducedMotion ? .78f :
+            fire ? age/SubmoduleCatalog.MortarFlight : 1-Mathf.Pow(1-t,5);
         var ball = cast.Crest = Bow(a,b,bend,travel);
         var core = Fade(Hot,color.A);
         Stream(a,b,bend,(fire ? 3.8f : spore ? 1.9f : 2.7f)*size,color,travel,spore ? 1.6f : 0,drift);
@@ -200,7 +244,12 @@ public partial class CombatFeedback
             if (fire) Mote(p,(3-i*.34f)*size,i%3==0 ? core : color);
             else Stamp(Brush.Bubble,p,Vector2.One*((4-i*.42f)*size),color);
         }
-        if (fire) Erupt(b,r,t,color,false);
+        if (fire)
+        {
+            if (landed)
+                Erupt(b,r,_settings.ReducedMotion ? .5f :
+                    (age-SubmoduleCatalog.MortarFlight)/(cast.Cue.Lifetime-SubmoduleCatalog.MortarFlight),color,false);
+        }
         else for (int i=0;i<7;i++)
         {
             var axis = Vector2.FromAngle(i*2.4f);

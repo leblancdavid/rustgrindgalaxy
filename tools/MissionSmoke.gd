@@ -326,6 +326,10 @@ func run():
 			Input.action_release("trick_flip")
 			assert(player.IsFlipping and player.TrickArmor == 1)
 			await frames(4)
+			# Contact removes one HP. Two close flame ticks add another
+			# whole HP in the full-kit fixture.
+			assert(tough.CurrentHealth == 4)
+			await frames(4)
 			assert(tough.CurrentHealth == 3)
 			tough.queue_free()
 			Input.action_press("trick_grab")
@@ -365,7 +369,8 @@ func run():
 	drone.position = player.position + Vector2(180, -70)
 	var bomb = level.get_node("SpawnedActors/BombBot")
 	bomb.SelfDestructTimer = 0.4
-	bomb.position = player.position + Vector2(90, 0)
+	# Let the bot roll through its whole fuse outside Overclock's 82.8 px orbit.
+	bomb.position = player.position + Vector2(130, 0)
 	await frames(6)
 	var roller = view.get_node("Roller")
 	var gunner = view.get_node("Gunner")
@@ -378,7 +383,7 @@ func run():
 	await frames(8)
 	await inspect_actor(roller,"fuse-middle")
 	await frames(6)
-	assert(drone.BurstWarning and bomb.FuseRemaining > 0)
+	assert(drone.BurstWarning and bomb.FuseRemaining > 0 and bomb.CurrentHealth == bomb.MaxHealth)
 	assert(tread.rotation.z != spin)
 	assert(fuse.filter(func(n): return n.visible).size() < lit)
 	assert(gunner.get_node("Port").position.y < -7)

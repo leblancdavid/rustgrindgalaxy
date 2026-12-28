@@ -36,9 +36,12 @@ public abstract partial class EnemyBase : CharacterBody2D
     protected float AggroDistance => ScreenReference * DetectionRange * (Player?.ThreatReduced == true ? 0.5f : 1f)
         * (1 + (Player?.Stats["detection_range"] ?? 0));
     internal float DamageRemainder;
-    internal float Tagged, Marked, Curse, Dread, Infected, AcidPower;
-    internal string? AcidSource;
-    internal float Judgment;
+    internal float Tagged, LockRemaining, Curse, Dread, Infected, SporePower;
+    internal float Marked => Mathf.Max(LockRemaining, _judgmentRemaining);
+    private float _judgmentRemaining;
+    internal float Judgment { get; private set; }
+    private float _acidPower;
+    private string? _acidSource;
     internal float CurseStrength, DreadStrength;
     internal float WindupSlow;
     protected float AttackRate => 1 - WindupSlow;
@@ -58,12 +61,34 @@ public abstract partial class EnemyBase : CharacterBody2D
         Distract(seconds);
         if (CurrentState == EnemyState.Attack) SetState(EnemyState.Chase);
     }
-    private float _acidInterval;
-    public void Corrode(int ticks, float interval = .35f)
+    // Target Lock also counts as a mark, but can't keep a detonation alive.
+    internal void ApplyJudgment(float power, float duration)
     {
+        if (power < Judgment) return;
+        Judgment = power;
+        _judgmentRemaining = duration;
+    }
+
+    internal float ConsumeJudgment()
+    {
+        float damage = Judgment;
+        Judgment = _judgmentRemaining = 0;
+        return damage;
+    }
+
+    private float _acidInterval;
+    public void Corrode(int ticks, float interval = .35f) => ApplyCorrosion(null, 1, ticks, interval);
+
+    internal void ApplyCorrosion(string? source, float power, int ticks, float interval = 1f / 3)
+    {
+        // Repeats and secondary infections share one timer. A weaker application
+        // cannot replace or extend a stronger dose, or take its damage credit.
+        if (AcidTicks > 0 && (power < _acidPower || power == _acidPower && ticks <= AcidTicks)) return;
+        if (AcidTicks == 0) _acidTimer = interval;
+        _acidPower = power;
+        _acidSource = source;
         _acidInterval = interval;
-        if (AcidTicks == 0) _acidTimer = _acidInterval;
-        AcidTicks = Mathf.Max(AcidTicks, ticks);
+        AcidTicks = ticks;
     }
 
     protected Vector2 AimDirection(Vector2 offset)
@@ -126,7 +151,8 @@ public abstract partial class EnemyBase : CharacterBody2D
 
         WeaknessRemaining = Mathf.Max(0, WeaknessRemaining - dt);
         Tagged -= dt;
-        if ((Marked -= dt) <= 0) Judgment = 0;
+        LockRemaining -= dt;
+        if (Judgment > 0 && (_judgmentRemaining -= dt) <= 0) ConsumeJudgment();
         Curse -= dt;
         Dread -= dt;
         Infected -= dt;
@@ -136,8 +162,8 @@ public abstract partial class EnemyBase : CharacterBody2D
         {
             AcidTicks--;
             _acidTimer += _acidInterval;
-            Player?.HitMob(this, AcidPower > 0 ? AcidPower : 1, MineralType.Verdant, true, ability: AcidSource);
-            if (AcidTicks == 0) { AcidPower = 0; AcidSource = null; }
+            Player?.HitMob(this, _acidPower > 0 ? _acidPower : 1, MineralType.Verdant, true, ability: _acidSource);
+            if (AcidTicks == 0) { _acidPower = 0; _acidSource = null; }
             if (CurrentHealth <= 0) return;
         }
         UpdateHurtFlash(dt);

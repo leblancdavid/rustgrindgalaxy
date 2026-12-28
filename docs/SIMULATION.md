@@ -18,7 +18,183 @@ Arguments are **runs per strategy**, **first seed**, and optionally a new CSV pa
 
 `PowerBench.cs` compares live `Campaign.Rating` with a separate 20-second starter-kit benchmark. One Ice Lance completion is possible every two seconds. Short jumps allow only 0.6 seconds. Ideal flip DPS divides hit damage by authored execution time after tuning, with no recovery. Incoming hits alternate projectile and contact, each for 20% of max HP. Hardlight triggers on two rail entries and absorbs one hit each. Effective HP divides capacity by the fraction of damage taken, with prevention capped at 75%. The window continues after nominal death. This gives 111.1 starter EHP; the older design example assumed smaller shields.
 
-`Campaign.Rating` compares the best aerial attack at equal airtime. It counts each host’s strongest attack at full strength and additional attacks at half strength. Grind and Ultimate attacks contribute 20% and 6% of their estimated output. The benchmark checks these relationships, duplicate bindings and the absence of offensive sockets. Tuning Kickflip from −2 to +2 keeps Power at 100 and ideal DPS at 40. In the 0.6-second window, completions fall from ten to zero.
+`Campaign.Rating` compares the best aerial attack at equal airtime. It counts each host’s strongest attack at full strength and additional attacks at half strength. Grind and Ultimate attacks contribute 20% and 6% of their estimated output. The benchmark checks these relationships, duplicate bindings and the absence of offensive sockets. A starter Ice Lance deals 25 to one target for 12.5 DPS at one completion every two seconds. Tuning Kickflip from −2 to +2 keeps Power at 100 and ideal DPS at 50. In the 0.6-second window, completions fall from ten to zero.
+
+## Offensive ability checks
+
+[OffenseSmoke.gd](../tools/OffenseSmoke.gd) uses the mission combat code on a seeded route with controlled targets. It equips a common Nose grab at 100 output with neutral passives. A Start socket fires at full power. The first During pulse fires at grip. These are HP removed per enemy, including whole-HP rounding:
+
+| Setup | Damage observed |
+|---|---|
+| Three enemies around the rider, with only the middle one in jump range of the last | Chain Lightning 15, 11, 8; Halo Blades 21, 0, 0. A held lightning pulse deals 12, 9, 6. |
+| Four airborne targets in line at 90, 155, 240 and 390 px | Ice Lance 25, 10, 10, 0; Prism Beam 18 each; Halo Blades 21, 21, 21, 0. |
+| Targets at 90 and 330 px in the same cone | Flamethrower 26 and 13 on Start. Over four held ticks, Flamethrower dealt 26 and 13; Prism Beam dealt 22 each. |
+| A target moves clear of the predicted impact point, another stays nearby | Cinder Mortar 0 and 22 after 0.25 s. A held shell deals 18 per enemy. |
+| Target inside 40 px, grab held for 20 frames → 38 frames | Blast Furnace 26 → 26, Halo Blades 12 → 29. |
+| Jump at 225 px/s, tap 5 or 15 frames after takeoff, Start socket | On the same ground enemy 150 px ahead, Chain Lightning dealt 15 either way, Flamethrower 25 either way and Caustic Wake 0 → 47. Against a raised target 120 px ahead, Blast Furnace went from 0 → 22. |
+| Full jump, Shatter on Nose grab, press five frames after takeoff | Release at 46 frames: chill only. At 47–49: 71 damage and a perfect landing. At 50: 71 damage and a crash. A hit after 12 frames cancels the detonation. |
+| Spore Bloom hits a fresh 18 HP runner or 20 HP flyer | The runner dies and spreads corrosion. The flyer has 2 HP left and has yet to spread it. |
+| Rider directly above a stationary enemy | Caustic Wake 15 on a flyer during the fall, 55 on the ground through the last of three overlapping strips, 4 for a late crossing. |
+| Same close target at full and half rider hull | Void Rupture 20 and 36. |
+| Most wounded enemy at 60/200 and 50/200 HP | Executioner 18 and 45. The bonus requires less than 30% HP. |
+
+**Scrap Keeper with the revised attacks:** On survey seed 731 the starter pilot dealt 245 with Ice Lance, 135 with Chain Lightning and 10 with board contact. The full ride took 107.27 s. The [earned flip tests](GAMEPLAY_REVIEW.md#first-guardian-comparison) used the same route and a Power 167 rider. Each pilot followed the flip with Nose grab.
+
+| Flip and approach | Fight time including retreats | Damage to the 390 HP guardian |
+|---|---:|---|
+| Varial kickflip, early | 16.58 s | 377 Chain Lightning across both tricks, 13 board |
+| Corkscrew, early | 28.67 s | 126 Gravity Well, 251 Chain Lightning, 13 board |
+| Corkscrew, steer closer and start later | 14.75 s | 212 Gravity Well, 98 Chain Lightning, 80 board |
+
+On the same survey, the Power 167 pilot also tried the same earned grab with Executioner on During. Tapping skipped Executioner and left Chain Lightning to deal all 390 HP in 41.32 s. Holding cut the fight to 18.73 s: Executioner dealt 250 and Chain Lightning dealt 140. The six upgraded starter-kit rides all extracted, including Crown of Rust at rider Power 278.
+
+These are individual scripted rides. Steering closer also made board strikes easier. Use the [offense tables](TRICK_SUBMODULES.md#choosing-an-attack) to compare all 18 abilities. The campaign model uses Power and cannot predict enemy alignment, time spent on a strip or opportunities to trigger a mark. The multi-seed ride comparisons below predate this offensive tuning pass.
+
+## Situational benchmark
+
+**[Open the coverage report](OFFENSE_BALANCE.md)** to see the strengths and weaknesses of all 18 attacks. Start with the overview, then look up the [encounter](OFFENSE_BALANCE.md#encounters) and the actual scores for [Start](OFFENSE_BALANCE.md#start), [During](OFFENSE_BALANCE.md#during) or [Complete](OFFENSE_BALANCE.md#complete). Each column asks a separate question. For example, can the rider clear a flock before it scatters, or keep three enemies from closing in?
+
+**[Check positioning](OFFENSE_POSITIONING.md)** to see how easily a rider can reach an enemy with each effect and what extra damage a careful approach earns. **[Check timing and interruptions](OFFENSE_EXECUTION.md)** to compare the best successful attempt with damage across early and late inputs. Both use the live jump and landing code.
+
+### Run a comparison
+
+From the repository root, with Python 3.10+ and Godot 4.6 .NET:
+
+```sh
+dotnet build
+python -B tools/OffenseReport.py --godot godot --center
+python -B tools/OffenseReport.py --godot godot -o docs/OFFENSE_BALANCE.md
+python -B tools/OffenseReport.py --godot godot --positioning -o docs/OFFENSE_POSITIONING.md
+python -B tools/OffenseReport.py --godot godot --execution -o docs/OFFENSE_EXECUTION.md
+```
+
+The first run previews the central position. The next three refresh the controlled, positioning and timing reports. Add `--center` to either jump mode to preview one distance. Use the path to the console executable in place of `godot`, or omit `--godot godot` to use `GODOT` or the executable on PATH. Without `-o`, the report goes beside the CSV in Godot's user data directory. The [runner](../tools/OffenseReport.py) prints both paths and checks for engine errors and incomplete data. Run each command separately from the smoke suite because they share the smoke save. `python -B tools/OffenseReportTest.py` checks scoring on synthetic attempts without launching Godot.
+
+Preserve `user://offense-benchmark.csv`, `user://offense-positioning.csv` and `user://offense-execution.csv` before rerunning to keep individual trials. Previews use separate `-center.csv` files. Rebuild any report from saved data with `python -B tools/OffenseReport.py --csv path/to/copy.csv`. For a direct run, use `godot --headless --fixed-fps 60 --quit-after 1000000 --script res://tools/OffenseBenchmark.gd -- --mission-smoke --campaign`. For positioning append `--positioning` and allow 6,500,000 frames. For timing append `--execution` and allow 5,000,000 frames. Require `OFFENSE BENCHMARK PASSED`.
+
+### What the tests measure
+
+- [OffenseBenchmark.gd](../tools/OffenseBenchmark.gd) reads the offense catalog and presses the actual Nose grab input on the opening deck of replay seed 731. Every trial starts with a fresh player, 100 output and one attack. The fixture removes passive rolls from all bindings, including the starter Kickflip's chill duration bonus. Targets shift together by −8, 0 or +8 px horizontally. Each encounter, trigger and shift also runs once with that socket empty.
+- The window starts on **input**. Start and Complete use a three-frame tap. During holds for 38 frames, or until the window closes. Pursuit and Overtake hold for 105 frames to exercise repeated pulses, traveled distance and the grip ramp. A late hit outside the window earns nothing. Compare within a trigger; tap and hold occupy the rider for different lengths of time.
+- [OffenseTarget.cs](../tools/OffenseTarget.cs) uses the game's enemy damage, status and motion code with scripted paths and no loot. Shots normally face 200 HP targets with full knockback resistance. **Brake** allows stagger and knockback and measures mean horizontal distance held back against the empty grab. **Set** allows the well to pull enemies into a fixed blast. **Frost** supplies two seconds of chill up front, so compare it with **Ring** before crediting the payoff.
+- Most scores are HP removed, capped at the HP available. **Focus**, **Finish** and **Threshold** score only the wounded target. **Swarm**, **Pack** and **Inbound** count kills. **Combo**, **Far**, **Set**, **Tag** and **Escape** apply a 20 HP follow-up within 30 px of the first target's initial position at 1.1 s. Subtracting the empty grab's contribution leaves the attack's own damage, including extra enemies caught or a mark detonated. The empty grab misses in **Escape**.
+- The CSV keeps that net `score`, the raw `control` score, damage in the first 300 ms (`damage_300ms`), and three totals through the end of the window (`damage`, `kills`, `targets_hit`). Those totals include the follow-up. Check them when similar scores hide differences in speed, targeting or overkill.
+
+### How to use the results
+
+Use 85% of the best positive score **at each position** as a starting definition of competitive. A weak result is below half at every position. Review attacks with no competitive case, only shared leads, broad coverage on one trigger, or a rival that always matches or beats their score. These thresholds are design choices. Changing them affects the report only. Keep [OffenseSmoke](#offensive-ability-checks) for exact mechanical expectations.
+
+Keep `CASES` as the original 32 encounters in order. Add paired controlled cases to `EXTRA`, positioning setups to `PASSES` or timing setups to `JUMPS`. Change one factor such as speed, range or time available. Run the same cases on both versions. Look for a gain in the intended situation, a retained weakness elsewhere and a viable alternative for the player. Confirm the trade on matching [guardian rides](GAMEPLAY_REVIEW.md#first-guardian-comparison) and in Practice.
+
+The controlled test keeps the rider airborne at very low gravity and prevents incoming damage. This isolates what a socket can do when the opportunity exists. The jump tests below add airtime limits, steering, varying inputs and incoming hits. All use scripted targets. They cannot estimate how often a formation occurs, how players distribute their inputs or how other trick hosts, passives and synergies affect a build.
+
+### Positioning difficulty
+
+The [positioning report](OFFENSE_POSITIONING.md) asks two questions: **Can I hit without changing my ride? What do I gain by lining up the trick?** Test all 18 attacks on all three triggers. At 225 px/s the rider jumps past a ground target, an approaching runner, a low flyer, a high flyer or three close flyers. Each starts 0–300 px ahead, in steps of 15 px. Every target starts at 200 HP. The test gives all attacks clear sight and a three-second observation window from takeoff. Positions are sampled equally within common targeting range.
+
+- **Coast** takes a full jump and presses five frames after takeoff. The rider uses no steering or correction. **Wait** delays the grab by ten frames. **Brake** steers left for 15 frames and countersteers for 15 frames before landing. The rider touches down 176 px ahead, compared with 236 px on Coast. The **short hop** has 12 frames of charge and travels 124 px. For During the shorter jump needs a 16-frame hold; the other paths use 38. Every scored attempt must complete and land the grab.
+- **Connect** counts a hit, a first chill or a mark on at least one target. Firing into empty space earns nothing. Check `affected` alongside `targets_hit` in the CSV. The fixture reads setup effects on frame 66, after the grab and before expiry. A fresh Shatter can chill and Judgment can mark without dealing damage. **Strong** counts Coast positions that deliver at least 85% of the best damage for the attack on that setup, across all distances and approaches.
+- **Reachable** lets the rider choose an approach for each distance. This is an upper bound with advance knowledge. The **planned damage** test demands more tolerance: choose one approach and one takeoff distance, then average that attempt and the two samples on either side, counting misses as zero. A 30 px error in either direction corresponds to about 0.13 s of travel against a stationary target. [What lining up earns](OFFENSE_POSITIONING.md#what-lining-up-earns) also compares exact placement, ±15 px and ±60 px with Flamethrower and Chain Lightning given the same freedom to line up.
+- **Timing still matters.** On a full jump, the latest safe release in the Nose grab checks is frame 54 after takeoff. A 38-frame hold on Coast releases on frame 43, leaving 11 frames to spare. Wait releases on frame 53, with only one to spare. The positioning test assumes the player can make each input. See the [jump report](OFFENSE_EXECUTION.md#release-windows) for missed releases.
+- For a balance review, look for a close attack or downward drop that needs a narrow approach and still loses to automatic targeting in its intended situation. Check single targets, groups, time to impact, status effects and interruption risk before tuning. A narrow window with a clear payoff is a reason to preserve the payoff. The chance of contact damage, terrain hazards and the cost of getting into position between enemies still need human playtests.
+
+**Stationary ground target, Start socket.** All 21 takeoff distances count in the Coast average. The final column gives the best five-position average and the intended takeoff distance, with the same allowance for error on every attack.
+
+| Attack | Coast hits | Coast mean HP | Best individual hit | Planned mean HP and approach |
+|---|---:|---:|---:|---|
+| Chain Lightning | 21/21 | 15 | 15 | 15, Coast at 30 px |
+| Flamethrower | 21/21 | 22.4 | 26 | 26, Coast at 90 px |
+| Blast Furnace | 7/21 | 9.4 | 33 | 33, short hop at 30 px |
+| Caustic Wake | 9/21 | 21.7 | 70 | 57.2, Brake at 45 px |
+
+Blast Furnace averages less than half of Flamethrower’s damage on an ordinary pass, then beats it by 7 HP with the right hop. At ±60 px of takeoff error, the advantage flips: Blast Furnace averages 23.2 and Flamethrower still averages 26. Caustic Wake averages 50.6 even at ±60 px if the enemy stays on the strip. Compare the [runner and flyer results](OFFENSE_POSITIONING.md#start) before extending these conclusions to other targets.
+
+**Across all five setups**, lining up the trick changed the damage leader in [11 of 15 comparisons](OFFENSE_POSITIONING.md#leaders-by-setup) at ±30 px, falling to 7 of 15 at ±60 px. Flamethrower and Chain Lightning each connected on all 105 unsteered passes per trigger. On Start, Flamethrower reached 85% of its own peak on 66 of those passes; Chain Lightning did so on all 105. Acid Spit led the ordinary pass against all four single targets on all three triggers. The three-second window favors corrosion: Acid Spit on Start dealt 10 in the first 300 ms and 34 by the end.
+
+**Review held Halo Blades first.** Its orbit connected on 28 of 105 ordinary passes and reached 85% of its own peak on two. Even with a planned approach it lost to Flamethrower on all five setups. Against the three close flyers it averaged 28.8 HP with ±30 px of error, compared with 68 from Flamethrower. Sustained contact can reverse this: in the controlled **Ring** encounter, Halo Blades dealt 87 to Flamethrower’s 26. On the **Hop** jump their landed means were 52.5 and 28.6. Check whether players can stay close long enough to earn the extra damage before adjusting the orbit. Halo Blades on Start and Complete fires a ranged fan and connected on all 105 passes.
+
+### Execution difficulty
+
+The [jump report](OFFENSE_EXECUTION.md) uses the mission's jump charge, normal gravity, grip, release, damage and landing code. It starts the encounter clock at **takeoff**. The rider cannot delay approaching enemies by pressing later. Each of the 16 setups gets an empty grab and each offense in each trigger. The full sweep has 23,040 comparisons and 1,280 controls.
+
+Using the landed mean changed the leader in 15 of 48 matchups: three on Start, eight on During and four on Complete. For example, when a convoy turned, held Cinder Mortar peaked at 142 but averaged 30 with landings. Held Flamethrower peaked at 111 and averaged 60.7. When the convoy stayed on course, Mortar led with 72 on average.
+
+| Variable | Values at 60 Hz |
+|---|---|
+| Jump charge | 32 frames for a full jump; 26 in **Hop** |
+| Position | Shift the formation horizontally by −24, 0 or +24 px |
+| Press after takeoff | 1, 5 or 9 frames |
+| Start and Complete | Tap for 3 frames, before grip |
+| During | Aim for 38 or 49 frames; release 4 frames early, on time or 4 frames late |
+| Interruption | Repeat the centered 5-frame press at each intended duration with a projectile impact 12 or 24 frames after input |
+
+**Peak** is the best result that completed and landed the grab. For each intended duration, sum the scores on landed grabs and divide by every attempt at that duration, including misses and crashes. The higher of the two During averages is the **landed mean**. This lets the rider choose a shorter hold for an early burst or commit to a late pulse. Each choice faces the entire set of timing and position variations. An attack that requires precision can justify a high peak when few attempts deliver it.
+
+**Raw mean** keeps damage even on a crash. Check it alongside the landed mean: losing the combo does not refund enemy HP. In [Hold timing](OFFENSE_EXECUTION.md#hold-timing), the near-peak count measures how often the rider lands and reaches 85% of that attack's own peak in its example encounter. The [full tables](OFFENSE_EXECUTION.md#all-scores) compare against the best landed mean among all attacks for the same encounter and trigger.
+
+**Interruption** is a separate matched comparison. The fixture calls the rider's projectile hit handler directly, verifies a 10 HP loss and checks whether the hit canceled the grab. A launched shell, stored charge or ongoing corrosion can still pay off. The report gives these attacks credit for actual damage. This test does not assign a probability to getting hit. In the CSV, `press` and `touchdown` are frames since takeoff; `hold` and `hit` are frames since pressing. `hit = 0` means no impact. `outcome` distinguishes `landed`, `crash` and `interrupted`. The 300 ms damage window still starts at input.
+
+**Close-range example:** Jump through the same three flyers. A 32-frame charge brings the rider back down on frame 63. With 26 frames of charge, touchdown comes on frame 56. The table counts successful grabs scoring at least 85% of the attack's own peak across all 54 combinations of timing and approach. Means use the indicated hold with its 27 variations.
+
+| During | Setup | Peak on a landing | Near peak | Hold | Raw mean | Landed mean |
+|---|---|---:|---:|---:|---:|---:|
+| Blast Furnace | Scrum | 216 | 2/54 | 38 | 70 | 70 |
+| Blast Furnace | Scrum | 216 | 2/54 | 49 | 100.9 | 60.3 |
+| Shatter | Scrum | 213 | 9/54 | 49 | 142 | 71 |
+| Shatter | Hop | 0 | 0/54 | 49 | 115.7 | 0 |
+| Shatter | Primed | 129 | 45/54 | 38 | 129 | 129 |
+
+For Blast Furnace the shorter hold loses damage but preserves the combo more often. For Shatter the second pulse is essential against fresh targets. On the shorter jump every damaging Shatter hold crashed. Supplying chill up front lets Shatter detonate at grip. That row gives the rider the setup for free; account for the earlier attack or a second socket when judging the payoff.
+
+### Base attack tuning
+
+The same 32 encounters, three triggers and three placements produced 5,184 measurements and 288 empty-socket controls per run. Before tuning, **51 of 54** attack and trigger combinations were competitive and **46** led outright somewhere. After tuning, **54 of 54** were competitive and **52** led outright. Every attack led outright on at least one trigger in both runs. Removing the remaining starter passives left all 5,184 measurements unchanged. An independent center run matched all 1,728 center trials.
+
+- **Held Flamethrower** fell from 16 competitive encounters to 11, and from nine outright wins to two. It still leads against groups in a close cone. Against a distant line, Prism Beam keeps its damage and reaches the fourth target.
+- **Held Chain Lightning** now reaches a third target. In **Arc**, damage across the three flyers rose from 21 to 27. Flamethrower hit one for 26, down from 31.
+- **Held Halo Blades** previously dealt 195 to the three enemies in **Ring** during a 38-frame hold. Smaller, more frequent cuts now total 87. Blast Furnace went from 75 to 78. With chill already applied, Shatter wins with 129. On fresh targets the same short Shatter hold deals zero.
+- **Held Velocity Cannon** fired more bolts at higher speeds and each bolt also hit harder. Reducing the damage bonus per bolt brought the **Overtake** total from 170 to 152. It still wins that fast chase. Ice Lance wins the slower one.
+- **Spore Bloom** now kills an 18 HP runner on Start or Complete, spreading corrosion immediately. A fresh 20 HP flyer survives. During still needs a wounded host or a follow-up against either one.
+
+The two combinations without an outright win in the original 32 lead on **early damage**. In **Crowd**, Cinder Mortar on Start dealt 88 by 300 ms, ahead of Gravity Well at 40. After a second the well reached 100. In **Ring**, held Blast Furnace had already dealt 78 by 300 ms, against 36 from Halo Blades. Compare `damage_300ms` with `damage` in the CSV when enemies might escape or interrupt the rider.
+
+### Expanded encounters
+
+The 48-case run kept every original measurement unchanged and added 2,592 comparisons and 144 empty grabs. **Flash** and **Surprise** turn the two 300 ms snapshots above into explicit objectives. All 324 scores matched the original snapshots. The longer **Convoy** also gave Cinder Mortar on Start a win. With these cases all 54 combinations lead somewhere, with the same damage settings. This tells us the choice of situations affects coverage.
+
+Held Flamethrower reached the competitive threshold in eight of the 16 additions, bringing its count to 19 of 48. Several of those additions put enemies close together in front of the rider. Check the [jump results](OFFENSE_EXECUTION.md#during) and actual approach angles before treating those wins as evidence for a damage change.
+
+### Changing one condition
+
+These examples use the same equipment and show mean HP removed across three positions. For a follow-up, the numbers exclude the follow-up's own damage.
+
+| Trigger | Change | First result | Second result |
+|---|---|---|---|
+| Start | Short opening → four seconds on the same target | Ice Lance 25, Acid Spit 10 | Ice Lance 25, Acid Spit 37 |
+| Start | Shallow bend → arc reaching behind the rider | Halo Blades 42, Chain Lightning 34 | Halo Blades 21, Chain Lightning 34 |
+| During | Chase at 260 → 380 px/s | Ice Lance 95, Velocity Cannon 90, Flamethrower 81 | Ice Lance 95, Velocity Cannon 152, Flamethrower 94 |
+| During | Follow-up at 195 → 320 px | Flamethrower 20, Judgment Mark 28 | Flamethrower 13, Judgment Mark 28 |
+| Start | Enemy stays on the acid → crosses the strip late | Caustic Wake 55 | Caustic Wake 12 |
+| Start | Approaching convoy → reverses four frames after input | Cinder Mortar 88 | Cinder Mortar 0 |
+| Start | Open air → wall screening two flyers | Flamethrower 69.3, Chain Lightning 34 | Flamethrower 26, Chain Lightning 15 |
+| Start | Host health 18 → 20 HP | Spore Bloom 72, Halo Blades 60 | Spore Bloom 18, Halo Blades 62 |
+| During | Four 20 HP flyers in line → two moved 32 px off the line | Prism Beam 80, Flamethrower 55 | Prism Beam 40, Flamethrower 55 |
+| Start | Priority target at 59 → 60 HP out of 200 | Executioner 45, Halo Blades 21 | Executioner 18, Halo Blades 21 |
+| Start | Retreat just inside → just outside the follow-up blast | Judgment Mark 35, Ice Lance 25 | Judgment Mark 0, Ice Lance 25 |
+
+Check the spread as well. Held Caustic Wake dealt 111, 124 and 82 in **Pass** at −8, 0 and +8 px. It led at all three placements, but the centered result alone overstates what a rider can expect from a slightly different line.
+
+**Static Discharge** led against a charging enemy. Its stored charge was the only Start attack that cleared all three flyers in **Inbound**, where the closest flyer starts 390 px away. On Complete, five attacks cleared the flock at every position.
+
+**Timing check:** In a separate test with the same **Ring** formation and a 96-frame observation window, changing only the hold duration changed the winner three times. Damage totals include the grip ramp. All four holds use reduced gravity.
+
+| During, three fresh targets | 20 frames | 38 frames | 49 frames | 55 frames |
+|---|---:|---:|---:|---:|
+| Blast Furnace | **78** | 78 | 78 | **216** |
+| Halo Blades | 36 | **87** | 117 | 147 |
+| Shatter | 0 | 0 | **213** | 213 |
+
+Shatter pulses at grip and again 0.65 s later. The [charged-jump check](#offensive-ability-checks) waits for the takeoff frame and four more frames before pressing. In that setup the rider has three release frames to detonate and land safely. In playtests, check how often the rider can keep a moving enemy in range for both pulses, especially under fire. A prepared target lets the rider detonate on the first pulse and release early.
 
 ## Opening rides
 

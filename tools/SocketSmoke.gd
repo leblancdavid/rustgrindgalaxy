@@ -68,10 +68,14 @@ func run():
 	player.position = Vector2(80, -140)
 	player.velocity = Vector2.ZERO
 	await frames(3)
-	var lightning_target = dummy(player, Vector2(110, 0), 20)
+	# Stay outside Frost Nova's 130 px release radius with this loadout.
+	var lightning_target = dummy(player, Vector2(150, 0), 20)
 	Input.action_press("trick_grab")
 	await frames(12)
-	assert(lightning_target.CurrentHealth == 18)
+	# The full-kit fixture uses 1 HP per socket unit. Keep the half point
+	# from lightning's 1.5-unit first hit for the following repeat.
+	var lightning_damage = 1.5
+	assert(lightning_target.CurrentHealth == 20 - floori(lightning_damage))
 	var initial = player.ChannelPower
 	assert(initial >= 1.0 and initial < 1.2)
 	await frames(42)
@@ -81,13 +85,12 @@ func run():
 	assert(player.ChannelPower == 0.0)
 	await frames(10)
 	assert(not player.IsGrabbing)
-	var repeated_damage = 0.0
 	for scale in [0.5, 0.25, 0.25]:
 		Input.action_press("trick_grab")
 		await frames(12)
 		assert(is_equal_approx(player.ChannelPower, initial * scale))
-		repeated_damage += 2 * scale
-		assert(lightning_target.CurrentHealth == 18 - floori(repeated_damage))
+		lightning_damage += 1.5 * scale
+		assert(lightning_target.CurrentHealth == 20 - floori(lightning_damage))
 		Input.action_release("trick_grab")
 		await frames(12)
 	lightning_target.queue_free()
@@ -107,7 +110,7 @@ func run():
 		Input.action_press("trick_grab")
 		await frames(12)
 		assert(is_equal_approx(player.ChannelPower, initial if delay == 0 else initial * .5))
-		assert(fresh.CurrentHealth == (18 if delay == 0 else 19))
+		assert(fresh.CurrentHealth == (19 if delay == 0 else 20))
 		fresh.queue_free()
 		Input.action_release("trick_grab")
 		await frames(12)
@@ -175,9 +178,12 @@ func run():
 		Input.action_release("trick_flip")
 		await frames(30)
 	assert(player.UltimateCharge == 1.0)
-	battery.position = player.position + Vector2(110, 0)
+	battery.queue_free()
 	Input.action_press("trick_grab")
 	await frames(10)
+	# Start with no fractional damage from charging or the grab's lightning.
+	# Only the Ultimate's wider blasts should reach this target.
+	battery = dummy(player, Vector2(150, 0), 100)
 	var hp = battery.CurrentHealth
 	ride_button(JOY_BUTTON_LEFT_SHOULDER,true)
 	await frames(6)
@@ -249,9 +255,12 @@ func run():
 	var ground_target = dummy(player, Vector2(330, 0), 12)
 	ground_target.position.y = tile.position.y + tile.GetGroundYAt(ground_target.position.x - tile.position.x)
 	Input.action_press("trick_flip")
-	await frames(7)
+	# The full-kit scale needs all four attenuated ticks to remove a whole HP.
+	await frames(21)
+	assert(ground_target.CurrentHealth == 12)
+	await frames(8)
 	Input.action_release("trick_flip")
-	assert(player.IsFlipping and ground_target.CurrentHealth < 12)
+	assert(player.IsFlipping and ground_target.CurrentHealth == 11, "Flip %s, ground target %s HP" % [player.IsFlipping,ground_target.CurrentHealth])
 	assert(lights.any(func(l): return l.visible and abs(l.position.x-player.position.x) < 40))
 	assert(lights.any(func(l): return l.visible and abs(l.position.x-ground_target.position.x) < 20))
 	await capture("flamethrower")
@@ -283,13 +292,21 @@ func run():
 			last = active
 			player.position = Vector2(80, -300)
 			player.velocity = Vector2.ZERO
+			if active == "caustic_wake":
+				player.position.y = floor_y-70
+				player.velocity.x = 160
 			await frames(2)
 			var aimed = active in samples or active in ["flamethrower","cinder_mortar","acid_spit","spore_bloom",
 				"judgment_mark","executioner","smelter","target_lock"]
-			var close = active in ["caustic_wake","static_discharge","void_rupture"]
+			var close = active in ["static_discharge","void_rupture"]
 			var index = view.get_child_count()
 			var mob = dummy(player, Vector2(145 if aimed else 25 if close else 62, 0), 500)
 			var shell = view.get_child(index)
+			var relays = []
+			if active == "chain_lightning":
+				mob.position = player.position + Vector2(85,4)
+				relays = [dummy(player,Vector2(139,-39),500),dummy(player,Vector2(161,45),500)]
+			if active == "caustic_wake": mob.position = Vector2(80,floor_y)
 			var hazard
 			if active=="cryo_lock":
 				hazard = preload("res://scenes/world/ShockHazard.tscn").instantiate()
@@ -338,8 +355,10 @@ func run():
 				shell.visible = offensive or utility and active in ["target_lock","null_signal","smelter","entropy_tag"]
 				camera.current = true
 				camera.size = 158 if offensive or aimed or active=="sanctuary" else 126
-				await frames(3)
-				camera.position = view.get_node("Rider").position+camera.basis.z*500+Vector3(62 if aimed else 0,-6,0)
+				# Show a falling drop and a live strip on the same frame.
+				await frames(12 if active=="caustic_wake" else 3)
+				var offset = Vector3(-16,-25,0) if active=="caustic_wake" else Vector3(62 if aimed else 0,-6,0)
+				camera.position = view.get_node("Rider").position+camera.basis.z*500+offset
 				if aimed and offensive: assert(fixtures.CheckOrigin(view,mob),"palm "+active)
 				await RenderingServer.frame_post_draw
 				var frame = root.get_texture().get_image()
@@ -349,6 +368,9 @@ func run():
 				for layer in layers: layer.show()
 			await frames(32)
 			assert(not player.IsFlipping and player.ChannelPower == 0)
+			if active == "caustic_wake":
+				assert(mob.CurrentHealth < 500)
+				player.velocity = Vector2.ZERO
 			if active=="rebound":
 				# Keeping A held after the flip should consume Rebound on a clean landing.
 				player.position = Vector2(80, floor_y - 4)
@@ -357,6 +379,7 @@ func run():
 				ride_button(JOY_BUTTON_A,false)
 				assert(player.velocity.y < 0 and player.JumpCharge == 0 and player.RepeatSlot == -1)
 			mob.queue_free()
+			for relay in relays: relay.queue_free()
 			if hazard: hazard.queue_free()
 		print("ALL EFFECTS DISPATCHED")
 	fixtures.queue_free()

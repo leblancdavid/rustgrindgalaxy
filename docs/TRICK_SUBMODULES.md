@@ -2,7 +2,7 @@
 
 **3D campaign:** Flip, Grab, Grind and Ultimate share three trigger slots. Ollie and older gear retain [original properties](MODULE_PROPERTY_POOLS.md). A new rider starts with Kickflip (Ice Lance on completion) and Grind (Hardlight Shield on entry). The first extraction awards Nose Grab with Chain Lightning. Entering Verdant Rift adds Overclock. The full-kit test fixture starts with all six equipment slots populated.
 
-The tables below describe the design targets. The live numbers, controls and current approximations are summarized here for playtesting.
+The offense rows give live base damage for the 3D campaign. Other rows include design targets; see [playtest priorities](#playtest-priorities) for current approximations.
 
 ## Playing and balancing the first build
 
@@ -16,7 +16,7 @@ The tables below describe the design targets. The live numbers, controls and cur
 - **Power:** Start at 100 and add 10 per level above one. Multiply by the technique's difficulty and its authored time relative to the family baseline (Flip 0.50 s, Grab 0.22 s, Grind 0.30 s, Ultimate 4 s). Divide power by 100 to get the active multiplier. The workshop displays this as an output rating, not HP. Repeated flip attacks split a fixed budget across their ticks.
 - **Grab:** During power grows from 1× to 2× over one second of established grip. Reach and recovery are outside the channel. **Grind:** Start on rail entry, sustain while moving, and complete on a controlled exit after the technique's minimum time. Short exits and lost balance skip completion. Linked rails preserve progress.
 - **[Tap and hold](art/PracticeTricks.jpg):** A tap can trigger Start and Complete while skipping During entirely. Reach takes 10/22 of a grab’s execution time and release takes 12/22, rounded up to physics steps in play. **Hold attacks** filters for offensive During sockets on grabs. Timed attacks first fire at grip. Contact attacks require a new enemy and distance attacks require travel. In Practice, compare the last two air tricks with the damage meter.
-- **Shatter:** A pulse chills an unchilled target without damaging it. Each pulse that finds chill deals double damage and consumes it. Use Frost Nova or another Shatter first. The **CHILL** timer shows the time left. A 0.78 s Corkscrew can pulse at 0 and 0.75 s. At +8% trick speed it takes about 0.72 s, so only the first pulse fires.
+- **Shatter:** The first pulse chills a fresh target without damaging it. A hit on a chilled enemy consumes the chill for a heavy burst. Watch the **CHILL** timer. For a quick detonation, open with Frost Nova. For a solo attack, hold through 0.65 s of grip or use a long flip. A 0.68 s Double flip pulses twice. At +8% trick speed it takes about 0.63 s, so only the first pulse fires.
 - **Ground storage:** Airborne Afterburner and Lubricant Burst keep the strongest pending value through rail transitions until grounded. Their 1.5 s timers start then. Respawning or dying clears stored effects.
 - **Drops:** [Campaign cargo](CAMPAIGN_LOOP.md#discoveries-and-cargo) scales with mission Power and requires extraction. The full-kit test fixture uses the earlier independent module, loose part and tuner rolls.
 - **[Combo synergies](COMBO_SYNERGIES.md):** Random Flip, Grab and Grind drops have a 5% chance of a bonus line, Ollies 25%. A gold diamond marks the host. Complete the listed condition in a combo to boost matching active sockets, up to +50% per socket. A trick locks in its bonus on start. Passives, Ultimate, base contact attacks and loadout Power are independent of these temporary bonuses.
@@ -174,7 +174,7 @@ An occupied slot must be cleared before installation. A failed operation preserv
 - **72 passives:** six minerals × four stat categories × three bonuses. Draw from **all 12** bonuses of the item's mineral, without replacement. Active role places no restriction on passive categories. For example, a defensive item can roll three offensive bonuses.
 - **Proposed quality mapping:** Common and Uncommon roll one passive; Rare and Epic roll two; Legendary and Unique roll three. Quality belongs to the submodule. Each passive range is independent of the active. Roll uniformly in whole numbers, or tenths where a range shows decimals. If a quality has special rules later, preserve the one-to-three limit.
 - **Stacking:** Add matching bonuses across installed items. Keep fractional life and damage internally; round the final displayed total. `pp` means percentage points added to a chance. Proposed caps: 35% dodge, 60% critical chance, 50% total damage reduction, 50% cooldown reduction. Changing maximum life must not refill missing life for free.
-- **One-shot** means On Start or On Complete. Unless specified, temporary one-shot buffs last 1.5 seconds. **During** means continuous while active, or a pulse on entry and every 0.75 seconds while active. A pulse stops repeating when the trick ends. Refresh a matching temporary effect instead of stacking copies. Limit repair, extra loot and free charge from repeated activations to once per target or reward event as described below.
+- **One-shot** means On Start or On Complete. Unless specified, temporary one-shot buffs last 1.5 seconds. **During** effects run while the trick is active. Pulses fire on entry and repeat at the listed interval (default 0.75 s). Refresh a matching temporary effect instead of stacking copies. Limit repair, extra loot and free charge from repeated activations to once per target or reward event as described below.
 - **Targeting:** In the tables, nearest means the closest living enemy within a base range of 345 px with a clear line of sight. Nearby means within 80 px. No valid target means no shot and no cost. Forward follows travel direction, falling back to facing when stationary. A marked enemy is visibly tagged for the specified effect.
 - **Movement:** Preserve steering, collision and rail attachment. Apply forward speed along the rail tangent while grinding. Vertical assists wait for the next voluntary launch if grounded or grinding, expire after two seconds, and never stack extra jumps. During vertical assists on a grind apply to the rail exit. No effect forces the rider off a rail.
 - **Damage:** Direct active damage uses the source mineral's element. Reflected damage cannot be reflected again. Percentages in the active tables are starting values for tuning. These effects need playtesting against the short duration of a flip and the much longer duration of a grind.
@@ -189,15 +189,32 @@ Each mineral's 12-passive pool includes a bonus to its own damage type. It rolls
 
 Apply the bonus to each matching damage component across all equipped tricks. With +5% generic damage and +7.5% Solar damage, shock damage gains 12.5% and other damage gains 5%. A mixed attack gets the Solar bonus only on its shock portion.
 
+### Choosing an attack
+
+**Base damage** below is in campaign HP at 100 output, before upgrades, passives, repeats, grip ramp and synergies. The full-kit test fixture uses one tenth of this scale. Fractional damage carries over on each enemy. During values are per pulse, tick or contact before [flip timing adjustments](#balancing-fast-and-slow-tricks). Pulses repeat every 0.75 s (Shatter: 0.65 s). Continuous attacks tick every 0.15 s.
+
+- **Starter pair:** Finish Kickflip for 25 from Ice Lance. Tap the first Nose grab for 15 from Chain Lightning. Landing or alternating the two gives full power. A single isolated enemy takes 40 from the pair.
+- **Lining up a jump:** When you need to watch the landing, Chain Lightning and Flamethrower aim for a visible enemy in range. For Blast Furnace on Start, try a short hop just before a ground enemy. On a full jump the rider can already be too high when the burst fires. For Caustic Wake, delay the grab until the drops will cross the enemy’s path.
+- **A tough target:** Acid Spit can deal 37 if the enemy lives through three seconds of corrosion. With an immediate follow-up, Judgment Mark adds 35 to that hit. Executioner is a weaker opener, but jumps to 45 once the enemy drops below 30% HP.
+- **Enemy formations:** Aim Prism Beam along a line, Halo Blades into a fan of flyers or Chain Lightning through a pack that curves behind you. Gravity Well pulls lighter enemies together. Cinder Mortar hits the whole cluster if it stays together through the flight.
+- **Up close:** Track a group in front of you with Flamethrower inside 120 px. For a quick hit on both sides, use Blast Furnace within 40 px. If you can stay beside the pack, held Halo Blades can overtake the first blast. At half hull, a Void Rupture burst beats even the inner blast, but leaves you fighting close to enemies while injured.
+- **A fast pass:** Velocity Cannon hits harder at speed. A held cannon needs 100 px of travel before the first shot. Arm Static Discharge before you enter a pack if you can get within 32 px in the next 1.5 s.
+- **Enemies below the board:** Drop Caustic Wake as you pass overhead. A falling drop can hit a flyer and continue to the track. Each splash coats up to 80 px of ground, follows slopes and rides moving platforms. Drops disappear over open gaps after 0.9 s. Overlapping strips extend coverage. Each enemy can take one impact per 0.5 s and one ground tick per 0.25 s across all drops, using the strongest eligible hit of each kind. Leaving the strip stops the ground damage.
+- **Setup and payoff:** Slow a pack with Frost Nova, then move closer to detonate Shatter. At Power 100 a Spore Bloom opener kills an 18 HP runner and spreads immediately. A 20 HP flyer needs a follow-up within three seconds. Acid Spit and secondary spores share one corrosion timer. A weaker dose cannot replace or extend a stronger dose.
+
+Watch the enemy health bar: **MARK** means the next hit detonates Judgment, **LOCK** means Target Lock is tracking the enemy and **SPORE** means a kill spreads acid.
+
+See [the mission comparisons](SIMULATION.md#offensive-ability-checks) for measured damage and the [coverage report](OFFENSE_BALANCE.md) for each attack's results by encounter and trigger. Check [takeoff distances and steering](OFFENSE_POSITIONING.md) to see where an effect connects, then [jump timing and interruptions](OFFENSE_EXECUTION.md) to find the release window. The inventory's Power estimate compares equipment strength; actual damage depends on the enemies, the trigger and the rider's timing.
+
 ## Cinder · Red · Fire
 
 Cinder rewards closing distance, hitting hard and breaking through obstacles.
 
 | Role | Active | One-shot | During |
 | --- | --- | --- | --- |
-| Offense | Flamethrower | Spray a 0.4 s cone toward the nearest enemy. | Sustain the cone, tracking the nearest enemy as the rider moves. |
-| Offense | Blast Furnace | Detonate a fire ring around the rider, knocking nearby enemies outward. | Pulse smaller rings around the rider. |
-| Offense | Cinder Mortar | Lob an explosive ember at the nearest enemy's predicted position. | Lob one smaller ember per pulse. |
+| Offense | Flamethrower | Track the nearest enemy for 0.4 s: 15 up front, then two ticks of 5.5. Damage falls from 100% at 120 px to 50% at 280 px. | 5.5 per tick in a tracking cone, with the same falloff. |
+| Offense | Blast Furnace | Hit all around the rider for 33 within 40 px, 22 out to 80 px. | Pulse for 26.4 in the inner half and 17.6 in the outer half. |
+| Offense | Cinder Mortar | Lead the nearest enemy. After 0.25 s, deal 22.5 within 64 px of the predicted position. A change of course can dodge it. | Lob one shell per pulse for 18 per enemy. |
 | Defense | Kiln Plating | Reduce the next incoming hit by 60%. | Reduce incoming contact damage by 35%. |
 | Defense | Backdraft | Surround the rider with a shell that absorbs one hit and explodes. | The shell absorbs one hit, then takes 2 s to reform while the trick continues. |
 | Defense | Heat Screen | Vaporize nearby hostile bullets. | Burn one incoming bullet every 0.4 s within 45 px. |
@@ -221,9 +238,9 @@ Verdant rewards sustained contact, recovery and collecting resources along a rou
 
 | Role | Active | One-shot | During |
 | --- | --- | --- | --- |
-| Offense | Acid Spit | Launch a corrosive glob that damages the nearest enemy over 3 s. | Spit at the nearest enemy each pulse, refreshing corrosion. |
-| Offense | Spore Bloom | Infect a target. Its defeat spreads infection to nearby enemies once. | Infect one new nearby target each pulse. Secondary infections cannot spread. |
-| Offense | Caustic Wake | Leave an acid pool at the trigger position for 2 s. | Leave a short damaging trail along the travel path. |
+| Offense | Acid Spit | Hit for 10, then corrode for nine ticks of 3 over 3 s. | Hit for 8 per pulse and refresh nine ticks of 2.4. Corrosion doesn't stack. |
+| Offense | Spore Bloom | Hit for 18 and infect for 3 s. If the host dies, enemies within 105 px take six ticks of 3 over 2 s. Secondary spores cannot spread. | Prefer fresh hosts. Hit for 14.4 per pulse; a kill spreads six ticks of 2.4. |
+| Offense | Caustic Wake | Drop acid three times over 0.3 s. Deal 15 on impact and 4 per ground tick for up to 2 s per strip. | Drop acid along the ride. Deal 10 on impact and 3.2 per ground tick for up to 1.5 s per strip. |
 | Defense | Repair Nanites | Restore 8% of maximum life over 2 s. A 5 s cooldown prevents repeated healing. | Regenerate 3% maximum life per second while moving. |
 | Defense | Adaptive Shell | Gain a barrier worth 12% maximum life, lasting up to 3 s. | Grow a barrier at 5% maximum life per second, capped at 20%. |
 | Defense | Purge | Remove corrosion, burn and movement slows. | Suppress those conditions for the duration of the trick. |
@@ -247,9 +264,9 @@ Azure rewards aerial positioning, precise corrections and controlling enemy move
 
 | Role | Active | One-shot | During |
 | --- | --- | --- | --- |
-| Offense | Ice Lance | Fire a piercing shard through the nearest enemy and targets behind it. | Fire smaller piercing shards on each pulse. |
-| Offense | Frost Nova | Damage and chill nearby enemies, slowing them by 40% for 2 s. | Pulse a smaller damaging chill field. |
-| Offense | Shatter | Detonate existing chill on nearby enemies for bonus damage; otherwise apply chill. | Alternate applying chill and detonating it on each affected target. |
+| Offense | Ice Lance | Deal 25 to the nearest enemy and 10 to others in a narrow line. Leaves targets unchilled. | Pulse for 20 on the main target, 8 on each aligned enemy. |
+| Offense | Frost Nova | Deal 20 within 100 px and chill for 2 s, slowing movement by 40%. | Pulse for 16 in the same wide circle and refresh chill. |
+| Offense | Shatter | Within 80 px, consume chill for 54 or apply chill for 2 s with zero damage. | Pulse every 0.65 s, alternating chill and detonation for 43.2 per chilled target. |
 | Defense | Ice Aegis | Block one projectile and freeze its shooter for 0.5 s. | Block one projectile per second and briefly chill its shooter. |
 | Defense | Cold Snap | Freeze nearby melee attackers for 0.6 s. | Slow nearby enemy attack windups by 35%. |
 | Defense | Softfall | Protect against the next failed landing's damage and halve its recovery time. | Limit descent speed and reduce collision damage while falling. |
@@ -273,9 +290,9 @@ Solar rewards sustained speed, evasive timing and charging the Ultimate.
 
 | Role | Active | One-shot | During |
 | --- | --- | --- | --- |
-| Offense | Chain Lightning | Strike the nearest enemy and arc to two additional targets. | Pulse lightning to the nearest enemy and one neighbor. |
-| Offense | Velocity Cannon | Fire a bolt whose damage scales with current travel speed. | Build charge from distance traveled and fire every 100 px. |
-| Offense | Static Discharge | Electrify the next enemy touched, releasing a shock burst. | Discharge on contact once per enemy per trick. |
+| Offense | Chain Lightning | Strike for 15, then jump up to twice, losing 25% per jump. Each link needs a new visible enemy within 105 px of the last. Ultimate allows five jumps with longer reach. | Pulse for 12 and jump up to twice for 9 and 6.75. |
+| Offense | Velocity Cannon | Fire one bolt for 10 at rest, 25 at normal riding speed and up to 34 at 1.6× speed. Uses horizontal or rail speed. | Fire every 100 px traveled for 8–14.4. Speed also increases the firing rate. |
+| Offense | Static Discharge | Store one charge for 1.5 s. Get within 32 px to deal 28 to that enemy and 16 to others within 55 px of it. | Deal 28 once per enemy within 30 px of the board per trick. |
 | Defense | Mirror Coil | For 1.5 s, block the next direct hit and reflect its damage at the attacker. | Block up to 2 HP × hold power and return the blocked damage once every 0.75 s. The shield reappears when the coil is ready. Environmental damage bypasses it. |
 | Defense | Flash Step | Evade direct hits for 0.2 s. | Gain 25 pp dodge while moving above normal riding speed. |
 | Defense | Capacitor Guard | Absorb the next hit and convert each point absorbed into 3% Ultimate charge. | Reduce damage by 25% and convert prevented damage into charge, capped at 10% per trick. |
@@ -299,9 +316,9 @@ Lumen rewards accuracy, shielding, landing quality and balance.
 
 | Role | Active | One-shot | During |
 | --- | --- | --- | --- |
-| Offense | Prism Beam | Fire a narrow beam at the nearest enemy, piercing aligned targets. | Sweep the beam toward the nearest target, dealing sustained damage. |
-| Offense | Judgment Mark | Mark the nearest enemy for 3 s. The next trick hit detonates the mark. | Mark one unmarked target per pulse. Each mark detonates once. |
-| Offense | Halo Blades | Send three blades outward in a fan toward the nearest enemy. | Orbit the rider with blades that strike each target at most twice per second. |
+| Offense | Prism Beam | Deal 18 to each enemy along a line with 414 px reach. | Track the nearest target for 4.5 per tick on each aligned enemy. |
+| Offense | Judgment Mark | Store 35 on the nearest enemy. The next hit within 3 s detonates it once. Target Lock cannot prolong it. | Store 28 on one enemy without a pending detonation per pulse. |
+| Offense | Halo Blades | Fan out to three targets at most. Each takes one hit: 21 in the air or 12.5 on the ground. | Orbit within 46 px for 6 per enemy every 0.15 s. |
 | Defense | Hardlight Shield | Gain a barrier worth 20% maximum life for 2 s. | Maintain a barrier worth 15% maximum life. It reforms after 2 s without damage. |
 | Defense | Safety Net | Prevent the next interruption from a nonlethal hit. Damage still applies. | Resist knockback and hit interruption while the trick continues. |
 | Defense | Sanctuary | Leave a 2 s protective field that reduces incoming damage inside by 40%. | Carry a smaller field that reduces incoming damage by 20%. |
@@ -325,9 +342,9 @@ Umbra rewards risky proximity, weakening enemies and finishing fights.
 
 | Role | Active | One-shot | During |
 | --- | --- | --- | --- |
-| Offense | Executioner | Strike the lowest-life visible enemy in range for double damage below 30% life. | Pulse weaker strikes against wounded enemies, prioritizing the lowest life fraction. |
-| Offense | Gravity Well | Open a short-lived vortex at the nearest enemy, pulling nearby mobs into its center and damaging them. | Maintain a smaller damaging vortex just ahead of the rider. |
-| Offense | Void Rupture | Detonate a close-range burst that grows stronger as rider life falls. | Emit a pulse on each new enemy contact, with the same missing-life scaling. |
+| Offense | Executioner | Target the lowest visible HP percentage. Deal 18, or 45 below 30% HP. | Pulse for 14.4, or 36 below the same threshold. |
+| Offense | Gravity Well | Pull enemies within 72 px toward the nearest target's initial position. Five ticks of 5 over 1 s if they stay inside. Knockback resistance reduces pull. | Pull and deal 5 per tick in a field centered 45 px ahead. |
+| Offense | Void Rupture | Burst within 80 px for 20 at full hull, plus 3.2 per 10% hull missing. | Deal 24 plus the same missing-hull bonus once per enemy within 30 px per trick. |
 | Defense | Siphon Veil | Convert 20% of the next trick hit's actual damage into life. | Leech 8% of actual trick damage, capped at 10% maximum life per second. |
 | Defense | Phase Skin | Ignore enemy body contact for 0.4 s. Terrain and projectiles remain solid. | Pass through enemy bodies while performing the trick. Contact attacks still register. |
 | Defense | Dread Field | Weaken nearby enemies, reducing their outgoing damage by 30% for 2 s. | Enemies nearby deal 20% less damage while inside the field. |
@@ -349,5 +366,5 @@ Umbra rewards risky proximity, weakening enemies and finishing fights.
 
 1. **Three slots first.** Compare a Flip that shoots on start, shields during rotation and boosts on completion against the same three items rearranged. Test whether a separate landing reward adds a decision worth a fourth slot and up to three more passives.
 2. **Short versus long tricks.** A short flip must get immediate value from During. A long grind should reward sustained play without making a held trick the safest source of unlimited healing or charge. Test the pulse rates and caps before setting drop weights.
-3. **Approximations.** Targeted attacks use immediate hits and colored feedback. Survey Pulse points to the next beacon or extraction, highlights nearby rails and flags projected contact near electrical hazards. It does not solve the full route. Purge clears and suppresses shock slow. The current mission has no player burn or corrosion sources, and a failed landing causes a tumble without direct HP damage. Softfall shortens that tumble. Reflection depends on direct attacks carrying a source.
+3. **Approximations.** Most targeted hits resolve on cast. Check Cinder Mortar at impact and Caustic Wake during the fall and after ground contact. Survey Pulse points to the next beacon or extraction, highlights nearby rails and flags projected contact near electrical hazards. It does not solve the full route. Purge clears and suppresses shock slow. The current mission has no player burn or corrosion sources, and a failed landing causes a tumble without direct HP damage. Softfall shortens that tumble. Reflection depends on direct attacks carrying a source.
 4. **Legacy gear.** Compare original built-in properties plus installed submodules with newly generated items. The two sources of power may favor earlier drops.

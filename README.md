@@ -70,7 +70,7 @@ Use `-Templates 'C:\path\to\4.6.3.stable.mono'` for a custom template directory 
 | [Tricks and equipment](docs/TRICK_SUBMODULES.md) | Loadout, sockets, combat, workshop and effect catalogs |
 | [Combo synergies and the mineral wheel](docs/COMBO_SYNERGIES.md) | All 15 rolls, matching sockets, plasma recipes and Chromatic progression |
 | [3D environment](docs/ENVIRONMENT_INVENTORY.md) | Rider, terrain, biome art, weather, lighting, grind lines and passages |
-| [Balance simulations](docs/SIMULATION.md) | Power benchmarks and campaign forecasts |
+| [Balance simulations](docs/SIMULATION.md) | Offensive abilities by [encounter](docs/OFFENSE_BALANCE.md), [positioning](docs/OFFENSE_POSITIONING.md) and [jump timing](docs/OFFENSE_EXECUTION.md), Power benchmarks and campaign forecasts |
 | [Soundtrack](docs/MUSIC_PLAN.md) · [Sound effects and dialogue](docs/SFX_PLAN.md) | Adaptive score, effects, radio voices, recording sources and listening tests |
 | [Contributor guide](AGENTS.md) | Runtime ownership, editing conventions and checks |
 

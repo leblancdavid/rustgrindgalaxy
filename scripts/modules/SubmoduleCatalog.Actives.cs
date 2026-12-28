@@ -15,11 +15,11 @@ public static partial class SubmoduleCatalog
         }
 
         Add(Cinder, Offense, "flamethrower", "Flamethrower", Continuous,
-            "Spray fire toward the nearest enemy for 0.4 s.", "Sustain a cone of fire that tracks the nearest enemy.");
+            "Track enemies with a fire cone for 0.4 s. Hotter within 120 px.", "Track with a fire cone. Heat falls by half from 120 to 280 px.");
         Add(Cinder, Offense, "blast_furnace", "Blast Furnace", Pulse,
-            "Detonate a fire ring that knocks nearby enemies outward.", "Pulse smaller fire rings around the rider.");
+            "Blast nearby enemies outward. +50% damage in the inner half.", "Pulse fire rings. +50% damage in the inner half.");
         Add(Cinder, Offense, "cinder_mortar", "Cinder Mortar", Pulse,
-            "Lob an explosive ember at the nearest enemy's predicted position.", "Lob a smaller ember each pulse.");
+            "Lead the nearest enemy. The shell explodes after 0.25 s.", "Lob shells every pulse. Enemies can dodge the delayed blast.");
         Add(Cinder, Defense, "kiln_plating", "Kiln Plating", Continuous,
             "Reduce the next incoming hit by 60%.", "Reduce contact damage by 35%.");
         Add(Cinder, Defense, "backdraft", "Backdraft", Reactive,
@@ -40,11 +40,12 @@ public static partial class SubmoduleCatalog
             "Reveal nearby hazards and destructibles for 4 s.", "Highlight hazards and breakable objects ahead.");
 
         Add(Verdant, Offense, "acid_spit", "Acid Spit", Pulse,
-            "Corrode the nearest enemy for 3 s.", "Spit acid at the nearest enemy each pulse, refreshing corrosion.");
+            "Light hit, then 3 s of corrosion. Reapplying refreshes it.", "Refresh corrosion on the nearest enemy. Doses don't stack.");
         Add(Verdant, Offense, "spore_bloom", "Spore Bloom", Pulse,
-            "Infect a target. Its defeat spreads infection to nearby enemies once.", "Infect a new target each pulse. Secondary infections cannot spread.");
+            "Infect for 3 s. A kill spreads 2 s of acid within 105 px.", "Favor fresh targets. Kill within 3 s to spread acid once.");
         Add(Verdant, Offense, "caustic_wake", "Caustic Wake", Continuous,
-            "Leave an acid pool for 2 s.", "Leave a short damaging trail along the travel path.");
+            "Drop acid three times. Hits on the way down and coats the ground for 2 s.",
+            "Rain acid below the board. The trail burns for 1.5 s. Overlaps don't stack.");
         Add(Verdant, Defense, "repair_nanites", "Repair Nanites", Continuous,
             "Repair 8% of max hull HP over 2 s. Cooldown: 5 s.", "Repair 3% of max hull HP per second while moving.");
         Add(Verdant, Defense, "adaptive_shell", "Adaptive Shell", Continuous,
@@ -65,12 +66,12 @@ public static partial class SubmoduleCatalog
             "Gain one bonus material from the next crate opened within 4 s.", "Roll a 30% bonus material chance once per opened crate.");
 
         Add(Azure, Offense, "ice_lance", "Ice Lance", Pulse,
-            "Fire a shard through the nearest enemy and targets behind it.", "Fire smaller piercing shards each pulse.");
+            "Hit the nearest enemy hard. Others in line take 40% damage.", "Pulse piercing shards. The first target takes the heavy hit.");
         Add(Azure, Offense, "frost_nova", "Frost Nova", Pulse,
-            "Damage nearby enemies and slow them by 40% for 2 s.", "Pulse a smaller damaging chill field.");
+            "Hit a wide circle and slow by 40% for 2 s. Sets up Shatter.", "Pulse a wide chill field. Slows enemies by 40% for 2 s.");
         Add(Azure, Offense, "shatter", "Shatter", Pulse,
-            "Chill nearby enemies. On chilled targets, consume chill to deal double damage instead.",
-            "Each pulse chills nearby enemies or consumes existing chill for double damage.");
+            "Chill nearby enemies. Only chilled targets take damage, consuming chill.",
+            "Alternate chill and detonation every 0.65 s. Only the detonation deals damage.", interval: .65f);
         Add(Azure, Defense, "ice_aegis", "Ice Aegis", Reactive,
             "Block one projectile and freeze its shooter for 0.5 s.", "Block one projectile per second and chill its shooter.", interval: 1);
         Add(Azure, Defense, "cold_snap", "Cold Snap", Continuous,
@@ -91,11 +92,11 @@ public static partial class SubmoduleCatalog
             "Disable the nearest electrical hazard for 3 s.", "Suppress electrical hazards within 65 px until the rider passes.");
 
         Add(Solar, Offense, "chain_lightning", "Chain Lightning", Pulse,
-            "Strike the nearest enemy and arc to two more.", "Pulse lightning to the nearest enemy and one neighbor.");
+            "Light hit on the nearest enemy. Jump twice, losing 25% per jump.", "Each pulse jumps up to twice, losing 25% damage per jump.");
         Add(Solar, Offense, "velocity_cannon", "Velocity Cannon", Distance,
-            "Fire a bolt with damage based on travel speed.", "Build charge from travel and fire every 100 px.", distance: 100);
+            "Fire one bolt. Faster riding or grinding increases damage.", "Fire every 100 px. Faster riding or grinding hits harder.", distance: 100);
         Add(Solar, Offense, "static_discharge", "Static Discharge", PerTarget,
-            "Release a shock burst on the next enemy touched.", "Discharge once per enemy touched per trick.");
+            "Touch an enemy within 1.5 s to shock it and nearby enemies.", "Deliver one heavy shock per enemy touched each trick.");
         Add(Solar, Defense, "mirror_coil", "Mirror Coil", Reactive,
             "For 1.5 s, block and reflect the next direct hit.", "Shield and reflect one direct hit every 0.75 s. Environmental damage bypasses it.", interval: 0.75f);
         Add(Solar, Defense, "flash_step", "Flash Step", Continuous,
@@ -116,11 +117,11 @@ public static partial class SubmoduleCatalog
             "Shorten other non-Relay submodule cooldowns by 0.5 s.", "Other non-Relay submodule cooldowns recover 25% faster.");
 
         Add(Lumen, Offense, "prism_beam", "Prism Beam", Continuous,
-            "Fire a piercing beam at the nearest enemy.", "Sweep a sustained beam toward the nearest enemy.");
+            "Pierce a line of enemies at full damage with 20% extra range.", "Track the nearest enemy. The beam pierces at full damage.");
         Add(Lumen, Offense, "judgment_mark", "Judgment Mark", Pulse,
-            "Mark the nearest enemy for 3 s. The next trick hit detonates it.", "Mark one unmarked target each pulse. Each mark detonates once.");
+            "Mark the nearest enemy for 3 s. Hit it again to detonate.", "Mark one fresh target per pulse. Hit within 3 s to detonate.");
         Add(Lumen, Offense, "halo_blades", "Halo Blades", Continuous,
-            "Fan three blades toward the nearest enemy.", "Orbit with blades that strike each target at most twice per second.", interval: 0.5f);
+            "Fan blades at up to three enemies. Strong against airborne targets.", "Orbit close to the rider. Keep enemies inside for repeated cuts.");
         Add(Lumen, Defense, "hardlight_shield", "Hardlight Shield", Reactive,
             "Gain a shield worth 20% of max hull HP for 2 s.", "Maintain a shield worth 15% of max hull HP. It reforms after 2 s without damage.", interval: 2);
         Add(Lumen, Defense, "safety_net", "Safety Net", Continuous,
@@ -141,9 +142,9 @@ public static partial class SubmoduleCatalog
             "Extend the combo window by 0.5 s once per chain.", "Slow combo expiration by 35%. Failed landings still break the combo.");
 
         Add(Umbra, Offense, "executioner", "Executioner", Pulse,
-            "Strike the visible enemy in range with the lowest HP percentage. Deal double damage below 30% HP.", "Pulse weaker strikes at enemies with the lowest HP percentage.");
+            "Hunt the lowest HP percentage. Deal 2.5× damage below 30% HP.", "Pulse at the most wounded enemy. Deal 2.5× damage below 30% HP.");
         Add(Umbra, Offense, "gravity_well", "Gravity Well", Continuous,
-            "Open a damaging vortex at the nearest enemy, pulling nearby mobs inward.", "Maintain a smaller damaging vortex just ahead.");
+            "Pull enemies together for 1 s. Deal up to five hits while they stay inside.", "Pull and damage enemies just ahead of the board.");
         Add(Umbra, Offense, "void_rupture", "Void Rupture", PerTarget,
             "Burst at close range. Damage rises as hull HP falls.", "Pulse on each new enemy contact. Damage rises as hull HP falls.");
         Add(Umbra, Defense, "siphon_veil", "Siphon Veil", Reactive,

@@ -107,6 +107,9 @@ public partial class CombatFeedback : Node2D
             if (index >= 0) _captions[index] = caption;
             else _captions.Add(caption);
             if (_captions.Count > 3) _captions.RemoveAt(0);
+            // Wake geometry comes straight from the live drops and their floor samples.
+            if (cue.Id == "caustic_wake") return;
+            if (cue.Id == "judgment_mark" && cue.Target is EnemyBase marked) ShowHealth(marked);
         }
         // Refresh tracking attacks instead of leaving a stack of cones behind the rider.
         float started = _time;
@@ -162,7 +165,7 @@ public partial class CombatFeedback : Node2D
                 var local = _rider.Position;
                 shot.Hand = (shot.End.X-local.X)*_rider.Facing < 0 ? 0 : 1;
             }
-            if (_time-shot.Born >= Mathf.Min(.46f,cue.Lifetime) || cue.Id is "strike" or "caustic_wake") continue;
+            if (_time-shot.Born >= Mathf.Min(.46f,cue.Lifetime) || cue.Id == "strike") continue;
             if (shot.Role == SubmoduleRole.Movement) movement ??= shot;
             else if (action == null || action.Role != SubmoduleRole.Offense && shot.Role == SubmoduleRole.Offense)
                 action = shot;
@@ -195,10 +198,10 @@ public partial class CombatFeedback : Node2D
             // Follow the wrist while the muzzle is hot, even on an instant
             // strike. Leave the impact, detached projectile and field in place.
             if (shot.Released && !cue.Follow && (_player.IsDead || _player.IsRecovering ||
-                _time-shot.Born > Mathf.Min(.19f,cue.Lifetime*.75f) || cue.Id is "strike" or "caustic_wake")) continue;
+                _time-shot.Born > Mathf.Min(.19f,cue.Lifetime*.75f) || cue.Id == "strike")) continue;
             var emitter = cue.Id switch
             {
-                "strike" or "caustic_wake" => Plane(BoardPose.Origin),
+                "strike" => Plane(BoardPose.Origin),
                 "thermal_scan" or "target_lock" or "trajectory_lens" or "survey_pulse" or "prospector" => Plane(_rider.Visor),
                 "repair_nanites" or "overcharger" or "dynamo" or "relay" or "reclaimer" => Plane(_rider.Pack),
                 "blast_lift" or "updraft" or "ghost_descent" => Plane(_rider.Vent),
@@ -231,6 +234,9 @@ public partial class CombatFeedback : Node2D
         LightBoard(lights);
         LightImpacts(lights);
         LightHostile(lights);
+        foreach (var drop in _player.AcidDrops)
+            if (drop.Delay <= 0 && drop.Age < .24f)
+                lights.Offer(Point(drop.Point), Tint(MineralType.Verdant), 65, 2.8f * (1 - drop.Age / .24f));
         foreach (var shot in _shots)
         {
             var cue = shot.Cue;
@@ -269,8 +275,9 @@ public partial class CombatFeedback : Node2D
                     // Follow the same animated point as the projectile artwork.
                     lights.Offer(Point(shot.Crest),cue.Tint,84,energy);
                     lights.Offer(Point(shot.Mouth),cue.Tint,66,energy*.66f);
-                    lights.Offer(Point(shot.End),cue.Tint,cue.Id=="cinder_mortar" ? cue.Radius+47 : 92,
-                        energy*(cue.Id=="cinder_mortar" ? 1.35f : .82f));
+                    if (cue.Id != "cinder_mortar" || _time-shot.Born >= SubmoduleCatalog.MortarFlight)
+                        lights.Offer(Point(shot.End),cue.Tint,cue.Id=="cinder_mortar" ? cue.Radius+47 : 92,
+                            energy*(cue.Id=="cinder_mortar" ? 1.35f : .82f));
                     break;
                 case "blast_furnace": case "frost_nova": case "shatter": case "void_rupture": case "burst":
                     lights.Offer(Point(cue.To),cue.Tint,cue.Radius+47,energy*1.35f);
@@ -294,12 +301,15 @@ public partial class CombatFeedback : Node2D
         _hull.Add((kind,amount,_time));
     }
 
-    // An initial Shatter can chill without dealing damage.
+    // Chill and Judgment can apply without dealing damage.
     private void ShowHealth(EnemyBase enemy)
     {
         _bars.RemoveAll(b => b.Enemy == enemy);
         if (enemy.CurrentHealth > 0 && enemy != _boss)
-            _bars.Add((enemy,_time + Mathf.Max(2.4f,enemy.SlowRemaining+.2f)));
+        {
+            float status = Mathf.Max(enemy.SlowRemaining, Mathf.Max(enemy.Marked, enemy.Infected));
+            _bars.Add((enemy,_time + Mathf.Max(2.4f,status+.2f)));
+        }
     }
 
     private void OnDamage(EnemyBase enemy, Vector2 point, int amount, int left, int max, MineralType? mineral, bool critical, bool periodic, Vector2 incoming)
@@ -427,6 +437,7 @@ public partial class CombatFeedback : Node2D
         _building = false;
         Vector2 rider = RiderPosition;
         DrawBoardTrail();
+        DrawCausticWake();
         if (_player.DischargeReady && !_player.IsDead)
         {
             for (int i = 0; i < 3; i++)
@@ -622,17 +633,6 @@ public partial class CombatFeedback : Node2D
             case "acid_spit": case "spore_bloom": case "cinder_mortar":
                 Lob(cast,radius,size,t,color);
                 break;
-            case "caustic_wake":
-                float drift = _settings.ReducedMotion ? 0 : _time;
-                Sweep(a,a.Lerp(b,.5f)+Vector2.Down*9,b,4,Fade(color,alpha*(1-t)));
-                Sweep(b-Vector2.Right*radius,b+Vector2.Down*6,b+Vector2.Right*radius,9,Fade(color,alpha*.8f));
-                for (int i = -4; i <= 4; i++)
-                {
-                    var drop = b + new Vector2(i * radius * .23f, 3 * Mathf.Sin(i * 5 + drift * 7));
-                    Stamp(Brush.Bubble,drop,Vector2.One*(size*(9-Mathf.Abs(i))),Fade(color,.82f*alpha));
-                    Stamp(Brush.Bubble,drop+Vector2.Up*(4+15*Mathf.PosMod(i*.37f+drift*2,1)),new(2,2),core);
-                }
-                break;
             case "gravity_well":
                 Sweep(a,a.Lerp(b,.55f)+side*29,b,4,Fade(color,alpha*(1-Mathf.SmoothStep(0,.24f,_time-cast.Born))));
                 // Start and During can put two overlapping wells beneath a mob.
@@ -658,13 +658,21 @@ public partial class CombatFeedback : Node2D
                 }
                 break;
             case "halo_blades":
+                if (!cue.Follow)
+                {
+                    var tip = a.Lerp(b, 1-Mathf.Pow(1-t,5));
+                    Sweep(a,a.Lerp(tip,.5f)+side*10,tip,3,color);
+                    Crescent(tip,dir,3,16*size,8*size,color);
+                    Crescent(tip,dir,5,15*size,2*size,core);
+                    break;
+                }
                 for (int i = -1; i <= 1; i++)
                 {
                     float angle = (_settings.ReducedMotion ? 0 : _time * 7) + i * Mathf.Tau / 3;
                     var outward = Vector2.FromAngle(angle);
-                    var blade = cue.Follow ? a + outward * radius : a.Lerp(b,1-Mathf.Pow(1-t,5)) + side*i*24;
-                    var axis = cue.Follow ? -outward.Orthogonal() : dir;
-                    if (cue.Follow && !_settings.ReducedMotion)
+                    var blade = a + outward * radius;
+                    var axis = -outward.Orthogonal();
+                    if (!_settings.ReducedMotion)
                     {
                         const int segments = 12;
                         for (int j=1;j<=segments;j++)
@@ -678,7 +686,6 @@ public partial class CombatFeedback : Node2D
                     }
                     Crescent(blade,axis,3,16*size,8*size,color);
                     Crescent(blade,axis,5,15*size,2*size,core);
-                    if (!cue.Follow) Sweep(a,a.Lerp(blade,.5f)+side*(i*18+6),blade,3,color);
                 }
                 break;
             case "judgment_mark": case "executioner":

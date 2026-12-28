@@ -26,7 +26,8 @@ public partial class CombatFeedback
             float alpha = Mathf.Min(1,(until-_time)*4);
             DrawRect(new(at, new(width,6)),Fade(Ink,alpha));
             DrawRect(new(at+Vector2.One,new((width-2)*enemy.CurrentHealth/enemy.MaxHealth,4)),Fade(Colors.Salmon,alpha));
-            string status = enemy.AcidTicks > 0 ? "ACID" : enemy.Marked > 0 ? "MARK" : enemy.WeaknessRemaining > 0 ? "WEAK" : "";
+            string status = enemy.Judgment > 0 ? "MARK" : enemy.Infected > 0 ? "SPORE" :
+                enemy.AcidTicks > 0 ? "ACID" : enemy.LockRemaining > 0 ? "LOCK" : enemy.WeaknessRemaining > 0 ? "WEAK" : "";
             bool chilled = enemy.SlowRemaining > 0;
             if (chilled) DrawChill(enemy,at+new Vector2(width/2-30,-3));
             if (status != "") Text(status,at+new Vector2(chilled ? width/2+34 : 0,-3),10,Fade(Hot,alpha));

@@ -3,7 +3,7 @@ extends "res://tools/FieldAudioSmoke.gd"
 var tricks = preload("res://tools/TrickFixtures.cs").new()
 
 # Repeat the same three attacks against stationary shells. Use the real grab
-# socket and let the airborne mortar sound finish before the blast.
+# socket and let the mortar resolve on its normal delayed physics tick.
 func duel(label):
 	rider.GravityScale = .001
 	var start = tiles[4].position + Vector2(590,-45)
@@ -28,7 +28,7 @@ func duel(label):
 			"ice_lance":
 				assert(sounds.get_node("IceTrail").bus == "Right" and takes("BreakCrystal").size() == 1)
 			"cinder_mortar":
-				assert(takes("MortarBurst").is_empty())
+				assert(mob.CurrentHealth == hp and takes("MortarBurst").is_empty())
 				assert(sounds.get_node("MortarAir").bus == "Right")
 		await frames(31)
 		assert(not is_instance_valid(mob) or mob.CurrentHealth < hp,pair[0])

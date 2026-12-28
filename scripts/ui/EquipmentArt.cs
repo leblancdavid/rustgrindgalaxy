@@ -113,11 +113,11 @@ internal static class EquipmentArt
         float reach = type == ModuleType.Ultimate ? SubmoduleCatalog.UltimateReach : 1;
         string range = active.Target(during) switch
         {
-            AttackTarget.Ranged => $"Ranged · {stats.TargetRange:0.#} px",
-            AttackTarget.Burst => $"Burst · {stats.BurstRadius(reach):0.#} px radius",
+            AttackTarget.Ranged => $"Ranged · {stats.TargetRange*active.AimScale:0.#} px",
+            AttackTarget.Burst => $"Burst · {stats.BurstRadius(reach*active.BurstScale):0.#} px radius",
             AttackTarget.Contact => $"Contact · {(during ? SubmoduleCatalog.ContactRange : SubmoduleCatalog.DischargeRange)} px",
             AttackTarget.Orbit => $"Orbit · {SubmoduleCatalog.OrbitRadius*reach:0.#} px radius",
-            AttackTarget.Trail => $"Trail · {SubmoduleCatalog.WakeRadius*reach:0.#} px radius",
+            AttackTarget.Trail => $"Trail · {2*SubmoduleCatalog.WakeRadius*reach:0.#} px wide",
             AttackTarget.Ahead => $"{SubmoduleCatalog.WellOffset} px ahead · {SubmoduleCatalog.WellRadius*reach:0.#} px radius",
             _ => ""
         };
