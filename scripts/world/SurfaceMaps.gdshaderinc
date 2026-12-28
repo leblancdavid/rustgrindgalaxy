@@ -9,7 +9,9 @@ const float PANEL = 2.;
 const float CARBON = 5.;
 const float COPPER = 6.;
 const float BASALT = 7.;
+const float SANDSTONE = 8.;
 const float MASONRY = 9.;
+const float ICE = 10.;
 const float MOSS = 11.;
 const float REEF = 12.;
 const float LEAF = 13.;
@@ -27,6 +29,21 @@ const float CHITIN = 24.;
 const float MEMBRANE = 25.;
 const float SPORE = 26.;
 const float NACRE = 27.;
+const float BULKHEAD = 28.;
+const float RADIATOR = 29.;
+const float SOLAR = 30.;
+const float FRIEZE = 31.;
+const float FAULT = 32.;
+const float FROND = 33.;
+const float PRISM = 34.;
+const float POLYP = 35.;
+
+// Painted doors, ribs and stone carvings fit whole repeats to a part.
+// Stretch a single stamp over a small fitting, repeat along tall columns.
+vec2 fitted_panel(vec2 uv, vec2 span) {
+    float pitch = clamp(min(span.x,span.y)*1.3,24.,82.);
+    return (uv*vec2(1.,-1.)+.5)*max(vec2(1.),round(span/pitch));
+}
 
 // The same winged parcel is painted on the suit and the mining ship.
 vec3 courier_seal(vec3 paint, vec2 q) {

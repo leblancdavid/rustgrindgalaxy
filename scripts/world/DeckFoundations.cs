@@ -73,8 +73,8 @@ public sealed partial class PlaceholderModels
                 }
             }
         }
-        supports.Attach(view,_armor,"CatwalkColumns",castShadow:true);
-        framing.Attach(view,_box,"BayFrames",castShadow:true);
+        supports.Attach(view,Casting,"CatwalkColumns",castShadow:true);
+        framing.Attach(view,Casting,"BayFrames",castShadow:true);
         var layer = rock ? RockFinish(tile.Zone) : GroundFinish(tile.Zone);
         relief.Attach(view,rock ? "RockBed" : "FoundationRelief",Finish(layer));
     }
@@ -146,7 +146,7 @@ public sealed partial class PlaceholderModels
                 }
             }
         }
-        var joints = hardware.Attach(view,_box,"DeckHardware",castShadow:true);
+        var joints = hardware.Attach(view,Casting,"DeckHardware",castShadow:true);
         if (joints != null) joints.Layers |= TrackLayer;
         rim.Attach(view,"PlatformLip",Finish(FinishMap.Grate),1 | TrackLayer);
     }
@@ -194,7 +194,7 @@ public sealed partial class PlaceholderModels
                 float h = bottom-cap;
                 frame.Part(At(x,cap+h/2,31),new(10,h,19),dark);
                 frame.Part(At(x,cap+h/2,41),new(7,h,4),body);
-                frame.Part(At(x,cap+7,40),new(12,12,9),steel);
+                frame.Part(At(x,cap+7,40),new(12,12,9),steel,finish:FinishMap.Bulkhead);
             }
             if (height<45) continue;
             float brace = Mathf.Min(width*.26f,height*.55f);
@@ -215,7 +215,7 @@ public sealed partial class PlaceholderModels
             if (height<69) continue;
             // A deep louvered air intake with an overhanging hood and a lit underside.
             float w = width*.42f;
-            frame.Part(At(mid,top+19,26),new(w+8,42,9),dark);
+            frame.Part(At(mid,top+19,26),new(w+8,42,9),dark,finish:FinishMap.Radiator);
             frame.Part(At(mid,top+1,33),new(w+15,6,21),body);
             frame.Part(At(mid,top+5,37),new(w-8,2,4),trim);
             for (int k=0;k<4;k++)
@@ -288,7 +288,8 @@ public sealed partial class PlaceholderModels
             {
                 float y = 33+i*78;
                 float w = 37+kind*3+2*Mathf.Cos(i*5+mount.X);
-                B(0,y+39,2,w,77,26,i%3==0 ? body : body.Darkened(.12f));
+                B(0,y+39,2,w,77,26,i%3==0 ? body : body.Darkened(.12f),
+                    finish:i%2==0 ? FinishMap.Masonry : FinishMap.Frieze);
                 B(0,y+2,1,w+4,5,30,bright);
                 if (i>3) continue;
                 for (int j=-2;j<=2;j++)
@@ -305,7 +306,7 @@ public sealed partial class PlaceholderModels
                     }
                 }
                 else B(0,y+28,18,19,19,5,dark,.785f);
-                B(0,y+28,21,13,13,3,edge,kind==2 ? 0 : .785f,FinishMap.Copper);
+                B(0,y+28,21,13,13,3,edge,kind==2 ? 0 : .785f,FinishMap.Frieze);
                 B(0,y+28,23,7,7,2,dark,kind==1 ? 0 : .785f);
                 B(0,y+28,24,3,3,2,bright,.785f);
                 for (int j=0;j<kind;j++)
@@ -314,7 +315,8 @@ public sealed partial class PlaceholderModels
             return;
         }
         // Three load paths: a plated pier, open truss or hydraulic ram.
-        // Keep small fittings in this same shadowless batch.
+        // Keep small fittings in the main batch. Round cylinders share
+        // the same instanced mesh as the tanks above the deck.
         float rail = kind==0 ? 18 : kind==1 ? 16 : 21;
         if (kind!=1) B(0,height/2,0,kind==0 ? 35 : 20,height,19,dark);
         for (int side=-1;side<=1;side+=2)
@@ -324,7 +326,7 @@ public sealed partial class PlaceholderModels
             B(x,122,11,4,226,4,bright,finish:FinishMap.Alloy);
             B(side*27,25,0,10,47,16,dark,-side*.54f);
             B(side*27,25,9,5,44,3,body,-side*.54f,FinishMap.Alloy);
-            B(side*33,12,10,13,15,9,body);
+            B(side*33,12,10,13,15,9,body,finish:FinishMap.Bulkhead);
             Bolt(side*33,12,15);
             B(x,40,9,14,18,12,dark);
             B(x,41,15,11,11,3,body);
@@ -357,7 +359,7 @@ public sealed partial class PlaceholderModels
             {
                 float y = 65+k*78;
                 B(0,y,10,19,61,5,body);
-                B(0,y,13,13,49,3,dark,finish:FinishMap.Grate);
+                B(0,y,13,13,49,3,dark,finish:FinishMap.Radiator);
                 if (k==1)
                 {
                     B(0,y,15,11,38,3,body,finish:FinishMap.Enamel);
@@ -411,7 +413,9 @@ public sealed partial class PlaceholderModels
             B(0,29,5,28,6,26,body);
             B(0,30,19,24,3,3,edge,finish:FinishMap.Copper);
             Bolt(0,19,19);
-            B(0,144,9,13,233,6,bright,finish:FinishMap.Alloy);
+            void Barrel(float y,float z,float diameter,float h,Color tint,FinishMap finish) =>
+                batch.Vessels.Part(mount+new Vector3(0,-y,z),new(diameter,h,diameter),tint,finish:finish);
+            Barrel(144,6,13,233,bright,FinishMap.Alloy);
             B(0,144,13,4,233,3,edge,finish:FinishMap.Copper);
             B(0,51,10,20,38,14,body);
             B(0,51,17,14,26,3,dark,finish:FinishMap.Grate);
@@ -420,13 +424,13 @@ public sealed partial class PlaceholderModels
             B(0,74,10,19,3,13,bright);
             // The bright piston enters a wider pressure cylinder through
             // two seals. Run a return line into the side of the barrel.
-            B(0,190,9,23,128,16,body);
-            B(0,192,18,15,114,4,dark,finish:FinishMap.Grate);
+            Barrel(190,6,23,128,body,FinishMap.Panel);
+            B(0,192,18,15,114,4,dark,finish:FinishMap.Radiator);
             B(0,187,20,8,96,3,bright,finish:FinishMap.Alloy);
             for (int j=0;j<2;j++)
             {
-                B(0,122+j*8,10,26,6,19,dark);
-                B(0,124+j*8,10,25,3,21,edge,finish:FinishMap.Copper);
+                Barrel(122+j*8,7,26,7,dark,FinishMap.Carbon);
+                Barrel(124+j*8,7,27,3,edge,FinishMap.Copper);
             }
             B(10,150,19,14,6,6,edge,finish:FinishMap.Copper);
             Bolt(10,150,23);

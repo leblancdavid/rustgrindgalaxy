@@ -49,8 +49,7 @@ public sealed partial class PlaceholderModels
         MeshInstance3D part;
         if (loot.Type == LootType.MineralPatch)
         {
-            part = Hull(parent,default,new(4,9+i,5),loot.OreColor(i),finish:FinishMap.Crystal);
-            part.Mesh = Quartz;
+            part = Cowl(parent,default,new(4,9+i,5),loot.OreColor(i),finish:FinishMap.Prism,profile:Quartz);
         }
         else if (loot.Type == LootType.Scrap && i==0)
         {
@@ -59,14 +58,15 @@ public sealed partial class PlaceholderModels
         }
         else if (loot.Type == LootType.Scrap)
         {
-            part = Hull(parent,default,new(7,4+i%3,6),i%2==0 ? ArmorDetails.Brass : ArmorDetails.Iron);
-            if (i%2==0) part.Mesh = _drum;
+            part = Cowl(parent,default,new(7,4+i%3,6),i%2==0 ? ArmorDetails.Brass : ArmorDetails.Iron,
+                profile:i%2==0 ? Collar : Casting);
         }
         else
         {
             bool strap = i%3==1;
-            part = Hull(parent,default,strap ? new(4,15,3) : new(13,6,5),
-                strap ? ArmorDetails.Brass : i%2==0 ? Steel : ArmorDetails.Alloy);
+            part = Cowl(parent,default,strap ? new(4,15,3) : new(13,6,5),
+                strap ? ArmorDetails.Brass : i%2==0 ? Steel : ArmorDetails.Alloy,
+                finish:strap ? FinishMap.Braid : FinishMap.Bulkhead,profile:Casting);
         }
         part.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         return part;
@@ -96,13 +96,13 @@ public sealed partial class PlaceholderModels
         var fabric = alloy.Lerp(new Color("d78a4c"),.71f);
         Cowl(root,new(0,-1,0),new(26,22,19),leather,finish:FinishMap.Canvas);
         Cowl(root,default,new(24,20,21),fabric,finish:FinishMap.Canvas);
-        Hull(root,new(0,10,0),new(9,29,10),fabric.Lightened(.16f),Mathf.Pi/2,FinishMap.Canvas).Mesh = _drum;
+        Cowl(root,new(0,10,0),new(9,29,10),fabric.Lightened(.16f),Mathf.Pi/2,FinishMap.Canvas,Collar);
         parts.Part(new(0,5,10),new(23,9,5),leather,finish:FinishMap.Canvas);
         parts.Part(new(0,5.7f,11),new(22,8,4),fabric.Lightened(.09f),finish:FinishMap.Canvas);
         for (int s=-1;s<=1;s+=2)
         {
             // The webbing returns behind the roll and under the pack.
-            Hull(root,new(s*7,10,0),new(10,3,11),Gold,Mathf.Pi/2,FinishMap.Braid).Mesh = _drum;
+            Cowl(root,new(s*7,10,0),new(10,3,11),Gold,Mathf.Pi/2,FinishMap.Braid,Collar);
             parts.Part(new(s*7,-1.45f,0),new(2.6f,22.7f,22.5f),ArmorDetails.Brass,finish:FinishMap.Braid);
             parts.Part(new(s*7,3.2f,11.5f),new(2.6f,14,5),ArmorDetails.Brass,finish:FinishMap.Braid);
             parts.Part(new(s*7,-2,13.6f),new(5,4.6f,1.4f),Ink);
@@ -122,17 +122,17 @@ public sealed partial class PlaceholderModels
 
     private void PressureTank(Node3D root, Scenery parts, Color body)
     {
-        Hull(root,default,new(21,31,21),body.Lerp(ArmorDetails.Brass,.43f),
-            Mathf.Pi/2,FinishMap.Copper).Mesh = _drum;
+        Cowl(root,default,new(21,31,21),body.Lerp(ArmorDetails.Brass,.43f),
+            Mathf.Pi/2,FinishMap.Copper,Vessel);
         for (int s=-1;s<=1;s+=2)
         {
-            Hull(root,new(s*13,0,0),new(23,4,23),Ink,Mathf.Pi/2,FinishMap.Carbon).Mesh = _drum;
-            Hull(root,new(s*9,0,0),new(22,3,22),Gold,Mathf.Pi/2).Mesh = _drum;
+            Cowl(root,new(s*13,0,0),new(23,4,23),Ink,Mathf.Pi/2,FinishMap.Carbon,Collar);
+            Cowl(root,new(s*9,0,0),new(22,3,22),Gold,Mathf.Pi/2,profile:Collar);
             parts.Part(new(s*11,-9.6f,0),new(8,5,18),Steel);
             parts.Part(new(s*11,-9.6f,0),new(4,2,19),Ink);
             parts.Part(new(s*6,9,0),new(3,7,6),Ink,-s*.16f);
-            Hull(root,new(s*15,0,0),new(14,3,14),Steel,Mathf.Pi/2).Mesh = _drum;
-            Hull(root,new(s*16,0,0),new(8,2,8),Ink,Mathf.Pi/2).Mesh = _drum;
+            Cowl(root,new(s*15,0,0),new(14,3,14),Steel,Mathf.Pi/2,profile:Collar);
+            Cowl(root,new(s*16,0,0),new(8,2,8),Ink,Mathf.Pi/2,profile:Collar);
         }
         parts.Part(new(0,13,0),new(14,2.1f,4),ArmorDetails.Alloy);
         parts.Part(new(-3,5,9),new(3,7,5),Steel);

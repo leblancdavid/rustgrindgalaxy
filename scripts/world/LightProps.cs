@@ -37,8 +37,8 @@ public sealed partial class PlaceholderModels
         var accent = new Color(region.Accent);
         var metal = new Color(region.Ground).Lerp(Steel,.48f);
         var edges = metal.Lerp(ArmorDetails.Alloy,.4f);
-        var facets = new Scenery(finish:FinishMap.Crystal);
-        var petals = new Scenery(finish:FinishMap.Leaf);
+        var facets = new Scenery(finish:FinishMap.Prism);
+        var petals = new Scenery(finish:FinishMap.Frond);
         var local = tile.Zone switch
         {
             Biome.Mountain or Biome.Caves => Fixture.Crystal,
@@ -66,7 +66,7 @@ public sealed partial class PlaceholderModels
                 => batch.Part(foot+new Vector3(dx,y,z),new(w,h,depth),c,angle,finish:finish);
             void Lens(Vector3 at,Vector3 size,Color tint,float angle=0,Mesh shape=null)
             {
-                var glass = Hull(view,at,size,tint,angle);
+                var glass = Cowl(view,at,size,tint,angle,profile:Casting);
                 if (shape==null) glass.MaterialOverride = _lighting.Lens(tint);
                 else
                 {
@@ -94,7 +94,7 @@ public sealed partial class PlaceholderModels
                     Part(0,93,0,7,8,10,Ink);
                     Part(0,93,0,3,3,11,edges,.785f);
                     Part(0,24,0,10,14,9,Ink);
-                    Part(0,24,0,7,10,10,metal,finish:FinishMap.Grate);
+                    Part(0,24,0,7,10,10,metal,finish:FinishMap.Radiator);
                     for (int i=0;i<3;i++) Part(0,35+i*21,0,10,3,9,edges);
                     Part(25,96,4,18,4,14,Ink,finish:FinishMap.Grate);
                     for (int s=-1;s<=1;s+=2)
@@ -118,7 +118,7 @@ public sealed partial class PlaceholderModels
                         Part(s*5,6,0,2,16,12,metal);
                         Part(s*7,22,0,2,6,9,Ink);
                     }
-                    Lens(foot+new Vector3(0,22,0),new(12,11,12),accent,0,_drum);
+                    Lens(foot+new Vector3(0,22,0),new(12,11,12),accent,0,Collar);
                     Halo(view,accent,42,34).Position = foot+new Vector3(0,22,8);
                     _lighting.Register(foot+new Vector3(0,23,33),accent,90,4.5f,.14f);
                     break;
@@ -225,7 +225,7 @@ public sealed partial class PlaceholderModels
                         Part(j*11,42,0,4,4,14,Ink,.785f);
                         Part(j*11,42,0,2,2,15,accent,.785f);
                     }
-                    Lens(foot+new Vector3(0,42,0),new(13,20,12),accent,0,_drum);
+                    Lens(foot+new Vector3(0,42,0),new(13,20,12),accent,0,Vessel);
                     Halo(view,accent,60,66).Position = foot+new Vector3(0,42,9);
                     _lighting.Register(foot+new Vector3(0,42,36),accent,135,6.7f,.07f);
                     break;

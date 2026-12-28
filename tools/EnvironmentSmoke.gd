@@ -36,10 +36,20 @@ func check_landscape(tiles):
 			assert(group.multimesh.mesh == batches[0].multimesh.mesh)
 			if name in ["EvergreenSprigs","KelpBlades"]: assert(group.multimesh.use_custom_data)
 	if DisplayServer.get_name() == "headless": return
+	var casting = columns.multimesh.mesh
+	assert(casting is ArrayMesh and casting.get_aabb().size.is_equal_approx(Vector3.ONE))
+	assert(casting == current_scene.find_child("DeckHardware",true,false).multimesh.mesh)
+	var vessel = current_scene.find_child("Vessels",true,false).multimesh.mesh
+	for shape in [casting,vessel]:
+		var arrays = shape.surface_get_arrays(0)
+		var tags = arrays[Mesh.ARRAY_TEX_UV2]
+		assert(tags != null and tags.size() == arrays[Mesh.ARRAY_VERTEX].size())
+		var expected = Vector2(2,0) if shape == casting else Vector2(2,1)
+		for tag in tags: assert(tag.is_equal_approx(expected))
 	var finishes = {}
 	for i in columns.multimesh.instance_count:
 		finishes[roundi(columns.multimesh.get_instance_color(i).a*255)] = true
-	for layer in [0,2,3,6]: # Alloy, painted panels, grates and copper lines.
+	for layer in [0,2,3,6,28]: # Alloy, painted panels, grates, copper lines and bulkheads.
 		assert(finishes.has(layer))
 	var sizes = {}
 	var angles = {}
@@ -50,22 +60,31 @@ func check_landscape(tiles):
 			sizes[roundi(pose.basis.x.length())] = true
 			angles[roundi(pose.basis.x.normalized().z*10)] = true
 	assert(sizes.size() >= 12 and angles.size() >= 10)
-	var surfaces = {"Crowns":20,"Boulders":21,"BloomPetals":25,"MushroomCaps":26,"SpongeTubes":27}
+	var surfaces = {"Crowns":[20],"Boulders":[21],"BloomPetals":[25],"MushroomCaps":[26],
+		"SpongeTubes":[27,35],"Leaves":[33],"CrystalTips":[34]}
 	for name in surfaces:
-		var layer = surfaces[name]
-		var seen = false
+		var missing = surfaces[name].duplicate()
 		for node in current_scene.find_children(name,"MultiMeshInstance3D",true,false):
 			for i in node.multimesh.instance_count:
-				if roundi(node.multimesh.get_instance_color(i).a*255) == layer:
-					seen = true
-					break
-			if seen: break
-		assert(seen, "Missing foliage finish on " + name)
+				missing.erase(roundi(node.multimesh.get_instance_color(i).a*255))
+				if missing.is_empty(): break
+			if missing.is_empty(): break
+		assert(missing.is_empty(), "Missing finishes on %s: %s" % [name,missing])
 	check_parallax(root.get_camera_3d())
 
 func check_parallax(camera):
 	var view = camera.get_parent()
 	check_layer_depth(view)
+	# The steepest yaw and largest ring rarely coincide in one random sky.
+	# Rotate the farthest corner of the 303 x 152 foothill through every yaw.
+	var skyline = view.get_node("FarSkyline")
+	var peak_bounds = skyline.get_node("DistantPeaks").multimesh.mesh.get_aabb()
+	var extent = peak_bounds.position.abs().max(peak_bounds.end.abs())
+	var far_peak = skyline.position.z - 380 - Vector2(303*extent.x,152*extent.z).length()
+	var orbit = view.get_node("Orbit")
+	var ring_radius = 93*orbit.find_child("Rings",true,false).mesh.size.x*.5
+	assert(orbit.position.z + ring_radius < far_peak, "Ring can overlap a rotated foothill")
+	assert(orbit.position.z - ring_radius > view.get_node("Horizon").position.z, "Ring can clip the horizon")
 	# The widest arena view is 448 px tall. Both corners must still see sky.
 	var half_view = Vector3(224.0*root.size.x/root.size.y,224,0)
 	for name in ["CloudBank","Horizon"]:
@@ -382,7 +401,7 @@ func run():
 	assert(deck_material.get_shader_parameter("finish_layer") == 3.0)
 	for uniform in ["pigments","relief_map"]:
 		var library = deck_material.get_shader_parameter(uniform)
-		assert(library is Texture2DArray and library.get_layers() == 28)
+		assert(library is Texture2DArray and library.get_layers() == 36)
 		assert(library.get_width() == 256 and library.get_height() == 256 and library.has_mipmaps())
 		assert(library.get_format() == Image.FORMAT_RGBA8)
 	var sun_angle = sun.rotation
@@ -416,6 +435,11 @@ func run():
 	for i in skyline.size():
 		assert(skyline[i].get_meta("biome") == tiles[i].Zone)
 		assert(skyline[i].multimesh.instance_count >= 20)
+		if tiles[i].Zone in [1,8] and DisplayServer.get_name() != "headless":
+			var layer = 30 if tiles[i].Zone == 1 else 31 # Solar cells or carved frieze.
+			var landmark = skyline[i].multimesh
+			assert(range(landmark.instance_count).any(func(j):
+				return roundi(landmark.get_instance_color(j).a*255) == layer))
 		if tiles[i].Zone == 7 and DisplayServer.get_name() != "headless":
 			assert(skyline[i].multimesh.mesh == crystal)
 			check_cave_roof(skyline[i],root.get_camera_3d())
@@ -469,7 +493,14 @@ func run():
 				var craft = traffic.get_child(0).get_child(0)
 				assert(craft.name == shuttles[zone])
 				assert(craft.get_child_count() == 2)
-				assert(craft.get_node("Fuselage").multimesh.instance_count >= 20)
+				var frame = craft.get_node("Fuselage").multimesh
+				assert(frame.instance_count >= 20)
+				if DisplayServer.get_name() != "headless":
+					assert(range(frame.instance_count).any(func(j):
+						return roundi(frame.get_instance_color(j).a*255) == 29)) # Engine radiator.
+				var shells = craft.get_node("Fuselage/Fairings")
+				assert(shells.multimesh.instance_count >= 3 and shells.multimesh.mesh is ArrayMesh)
+				assert(shells.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 				assert(craft.get_node("VistaLights").multimesh.instance_count >= 4)
 				assert(craft.get_node("VistaLights").material_override == vista.material_override)
 				assert(vista.material_override.get_shader_parameter("power") > 0)

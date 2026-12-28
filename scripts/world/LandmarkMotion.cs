@@ -87,12 +87,12 @@ public sealed partial class PlaceholderModels
             parts.Part(new(0,-21,0),new(4,4,7),dark,.785f);
             parts.Part(new(0,-21,0),new(2,2,8),edge,.785f);
             var freight = accent.Lerp(new Color("c26a34"),.46f);
-            parts.Part(new(0,-35,0),new(24,12,15),freight,finish:rng.Next(2)==0 ? FinishMap.Panel : FinishMap.Grate);
+            parts.Part(new(0,-35,0),new(24,12,15),freight,finish:rng.Next(2)==0 ? FinishMap.Bulkhead : FinishMap.Radiator);
             parts.Part(new(0,-35,0),new(6,6,17),dark,.785f);
             parts.Part(new(0,-35,0),new(3.5f,3.5f,18),edge,.785f);
             for (int s=-1;s<=1;s+=2) parts.Part(new(0,-35+s*5,0),new(21,1.8f,17),body);
         }
-        var mount = parts.Attach(layer,_armor ??= ArmorMesh(),name);
+        var mount = parts.Attach(layer,Casting,name);
         if (layer!=_foreground) AttachLights(lights,mount);
         mount.SetMeta("mechanism",name);
         mount.Position = foot+pivot*scale;
@@ -111,7 +111,7 @@ public sealed partial class PlaceholderModels
         {
             float a = i*Mathf.Tau/12;
             var axis = new Vector3(-Mathf.Sin(a),Mathf.Cos(a),0);
-            parts.Part(axis*31,new(18,6,7),body,a);
+            parts.Part(axis*31,new(18,6,7),body,a,finish:FinishMap.Bulkhead);
             parts.Part(axis*24,new(14,1.6f,3),accent,a);
             parts.Part(axis*27,new(2.4f,8,3),dark,a);
             if (i%3==0)
@@ -151,12 +151,12 @@ public sealed partial class PlaceholderModels
             for (int j=-1;j<=1;j++)
             {
                 var cell = new Vector3(s*(48+i*8),j*10,-5);
-                parts.Part(cell,new(7,9,4),new("416098"),finish:FinishMap.Panel);
+                parts.Part(cell,new(7,9,4),new("416098"),finish:FinishMap.Solar);
             }
             parts.Part(new(s*71,0,-6),new(4,7,6),Ink);
             lights.SideLights(new(s*71,0,-6),3.2f,2,3,Red);
         }
-        parts.Attach(station,_armor ??= ArmorMesh());
+        parts.Attach(station,Casting);
         AttachLights(lights,station);
         return station;
     }
@@ -167,8 +167,12 @@ public sealed partial class PlaceholderModels
         var stars = new Scenery();
         var random = new System.Random(31);
         for (int i=0;i<120;i++)
-            stars.Part(new(random.Next(640),-random.Next(65,232),-345),new(1+(i%3)*.45f,1,1),Ice);
-        stars.Attach(scene,_box,"Stars").MaterialOverride = Paint(new("e6edff"),true,FinishMap.Enamel);
+        {
+            float size = .34f+(i%3)*.38f;
+            stars.Lamp(new(random.Next(640),-random.Next(65,232),-345),size,size,
+                i%5==0 ? new("ffd399") : new("c8ddff"));
+        }
+        stars.Attach(scene,_halo,"Stars").MaterialOverride = _vistaLights;
         var yard = OrbitalStation();
         yard.Position = new(194,-132,-262);
         yard.Scale = Vector3.One*.78f;

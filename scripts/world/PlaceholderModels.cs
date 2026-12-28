@@ -292,13 +292,13 @@ public sealed partial class PlaceholderModels
                         for (float y=foot+17;y<-foot-9;y+=26)
                             Part(y,8,5,8,ArmorDetails.Brass,FinishMap.Copper);
                     }
-                    mounts.Attach(root,_armor,"RailMounts",castShadow:true);
+                    mounts.Attach(root,Casting,"RailMounts",castShadow:true);
                 }
                 break;
             case Prop prop:
                 root.Position = new(0, 0, prop.Layer == Prop.PropLayer.Background ? -55 : -18);
                 float w = prop.PropWidth, h = prop.PropHeight;
-                Hull(root, default, new(w,h,14), Ink.Lerp(_palette.PrimaryMedium, 0.35f),finish:FinishMap.Panel);
+                Cowl(root,default,new(w,h,14),Ink.Lerp(_palette.PrimaryMedium,.35f),finish:FinishMap.Bulkhead,profile:Casting);
                 if (prop.IsLighting)
                 {
                     PairAcrossHull(Strip(root,new(0,h*.32f,7),new(w*.72f,3,3),_palette.SecondaryLight));
@@ -306,7 +306,7 @@ public sealed partial class PlaceholderModels
                 }
                 if (w >= 20 && h >= 16)
                 {
-                    var panel = Hull(root,new(0,-h*.06f,7),new(w*.7f,h*.46f,2),Steel,finish:FinishMap.Grate);
+                    var panel = Cowl(root,new(0,-h*.06f,7),new(w*.7f,h*.46f,2),Steel,finish:FinishMap.Radiator);
                     panel.Name = "Louvers";
                     PairAcrossHull(panel);
                 }
@@ -414,9 +414,9 @@ public sealed partial class PlaceholderModels
                 float x = RideEvents.CenterX + side*RideEvents.Radius;
                 var p = new Vector3(tile.Position.X+x,-tile.Position.Y-tile.LeftGroundY,0);
                 ReserveSignal(p.X,25);
-                var boundary = Hull(view,p+new Vector3(0,-5,0),new(44,13,52),Ink);
+                var boundary = Cowl(view,p+new Vector3(0,-5,0),new(44,13,52),Ink,finish:FinishMap.Bulkhead,profile:Casting);
                 PaintSignal(boundary,Red,SignalMark.Caution);
-                Hull(view,p+new Vector3(0,1,-21),new(27,14,13),Steel);
+                Cowl(view,p+new Vector3(0,1,-21),new(27,14,13),Steel,finish:FinishMap.Radiator,profile:Casting);
                 Strip(view,p+new Vector3(0,2,0),new(8,3,48),Red);
             }
         }
@@ -426,11 +426,11 @@ public sealed partial class PlaceholderModels
             var p = new Vector3(tile.Position.X+x,-tile.Position.Y-tile.GetGroundYAt(x),-42);
             ReserveSignal(p.X,19);
             var light = tile.Transition ? trim : Cyan;
-            Box(view,p+new Vector3(0,92,0),new(22,228,18),Ink);
-            Box(view,p+new Vector3(0,92,10),new(4,216,2),light);
+            Cowl(view,p+new Vector3(0,92,0),new(22,228,18),Ink,finish:FinishMap.Bulkhead,profile:Casting);
+            Cowl(view,p+new Vector3(0,92,10),new(4,216,2),light,profile:Casting);
             for (int k = 0; k < 3; k++)
-                Box(view,p+new Vector3(0,162+k*19,14),new(38,6,6),light,.28f);
-            Box(view,p+new Vector3(0,0,42),new(24,7,76),light);
+                Cowl(view,p+new Vector3(0,162+k*19,14),new(38,6,6),light,.28f,profile:Casting);
+            Cowl(view,p+new Vector3(0,0,42),new(24,7,76),light,profile:Casting);
         }
         bool stairs = DressDeck(view, tile, actorXs);
         if (!tile.NaturalGround) BuildRim(view,tile,stairs,previous);
@@ -522,7 +522,7 @@ public sealed partial class PlaceholderModels
             if (zone is Biome.Caves or Biome.Underwater)
             {
                 // Anchor the distant crystal and reef fans below the horizon.
-                var map = zone == Biome.Caves ? FinishMap.Crystal : FinishMap.Reef;
+                var map = zone == Biome.Caves ? FinishMap.Prism : FinishMap.Polyp;
                 for (int i = 0; i < 9; i++)
                 {
                     float top = center.Y+rng.RandfRange(-65,30)+rng.RandfRange(60,210)*.5f;
@@ -609,7 +609,7 @@ public sealed partial class PlaceholderModels
                     break;
                 case Biome.Ruins:
                     distant.Part(new(x,y-h/2,z),new(44,h,34),wall,finish:FinishMap.Masonry);
-                    distant.Part(new(x,y,z),new(75,18,56),wall,finish:FinishMap.Masonry);
+                    distant.Part(new(x,y,z),new(75,18,56),wall,finish:FinishMap.Frieze);
                     distant.Part(new(x,y-24,z+18),new(40,6,4),light,finish:FinishMap.Masonry);
                     for (int j=-2;j<=2;j++)
                     {
@@ -620,7 +620,8 @@ public sealed partial class PlaceholderModels
                 default:
                     var facade = new Scenery(finish:FinishMap.Panel);
                     var sill = wall.Lightened(.08f);
-                    facade.Part(new(x,y-h/2,z),new(82,h,70),wall);
+                    facade.Part(new(x,y-h/2,z),new(82,h,70),wall,finish:FinishMap.Bulkhead);
+                    facade.Part(new(x-20,y-44,z+36),new(24,65,2),wall,finish:FinishMap.Radiator);
                     facade.Part(new(x,y-4,z),new(87,6,75),sill);
                     facade.Part(new(x+27,y+10,z),new(2,29,3),sill);
                     facade.Part(new(x+27,y+25,z),new(3,3,4),light);
@@ -667,18 +668,18 @@ public sealed partial class PlaceholderModels
                         for (int j=0;j<(lean>0 ? 2 : 1);j++)
                         {
                             float top = y+37+lean*16-j*9;
-                            facade.Part(new(x+12-j*27,(top+y)/2,z),new(16,top-y+4,28),wall);
-                            facade.Part(new(x+12-j*27,top,z),new(21,5,32),sill);
-                            facade.Part(new(x+12-j*27,top-7,z),new(17,3,29),light);
+                            distant.Vessels.Part(new(x+12-j*27,(top+y)/2,z),new(16,top-y+4,28),wall);
+                            distant.Vessels.Part(new(x+12-j*27,top,z),new(21,5,32),sill);
+                            distant.Vessels.Part(new(x+12-j*27,top-7,z),new(17,3,29),light,finish:FinishMap.Copper);
                         }
                     }
-                    for (int j=0;j<4;j++) facade.Part(new(x-20,y-16-j*13,z+36),new(24,3,2),light);
-                    facade.Attach(skyline,_box,"ServiceFloors");
+                    for (int j=0;j<4;j++) facade.Part(new(x-20,y-16-j*13,z+37),new(24,3,2),light);
+                    facade.Attach(skyline,Casting,"ServiceFloors");
                     break;
             }
         }
         ridges.Attach(skyline,Summit,"DistantPeaks");
         hills.Attach(skyline,Canopy,"DistantHills");
-        distant.Attach(skyline,_armor,"DistantScenery");
+        distant.Attach(skyline,Casting,"DistantScenery");
     }
 }

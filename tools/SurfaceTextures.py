@@ -306,7 +306,95 @@ def bake():
     add(glaze(shell, "fce3bb", pearl*.84), .09*band+.12*pearl+.023*grain,
         .29+.085*band-.073*pearl, 1.34)
 
-    assert len(colors) == len(relief) == 28
+    # Recessed cargo doors. Keep the center free for a physical latch or seal.
+    # Use the existing weathering fields so the panorama's RNG stays untouched.
+    u, v = np.abs(X-.5), np.abs(Y-.5)
+    door = np.maximum(np.maximum(u, v), (u+v+.126)*.5)
+    seam = ramp(.016, .006, np.abs(door-.407))
+    lip = ramp(.019, .005, np.abs(door-.381))
+    track = ramp(.013, .003, np.abs(u-.244-.47*np.maximum(v-.17, 0)))*ramp(.38, .31, v)
+    bolt = np.hypot(u-.321, v-.269)
+    socket = ramp(.036, .028, bolt)
+    screw = ramp(.024, .018, bolt)
+    vent = ramp(.07, .046, np.hypot(np.maximum(u-.125, 0), (v-.302)*2))
+    slot = ramp(.31, .14, border(21*X))*vent
+    brass = ramp(.023, .014, np.abs(v-.22))*ramp(.14, .11, u)*ramp(.32, .18, border(20*X+6*Y))
+    cut = seam+.68*track+socket-.78*screw+slot+.32*vent
+    alloy = paint("0c1628", "dae3e7", .59+.07*dirt+.064*brush-.55*cut+.23*lip)
+    add(glaze(alloy, "ffc36a", brass+.42*screw), -.37*cut+.17*lip+.035*brush,
+        .49+.21*cut-.22*brass+.062*patina, 1.36)
+
+    # Slatted radiator with two punched mounting rails and a bright return.
+    rail = ramp(.031, .013, np.abs(u-.369))
+    hole = ramp(.032, .018, np.hypot(u-.369, border(4*Y+.5)*.25))
+    panel = ramp(.335, .295, u)*ramp(.43, .38, v)
+    blade = border(8*Y+.5)
+    cavity = ramp(.33, .18, blade)*panel
+    rim = ramp(.115, .024, np.abs(blade-.356))*panel
+    metal = paint("081326", "c2dce9", .57+.25*rim+.21*rail-.58*cavity-.51*hole+.08*brush)
+    add(glaze(metal, "ea954d", rail*(1-hole)*.71), .13*rail+.12*rim-.45*cavity-.27*hole,
+        .37+.37*cavity+.09*patina, 1.54)
+
+    # Blue photovoltaic cells with clipped corners and gold bus bars.
+    a, b = border(X*4), border(Y*3)
+    cell = ramp(.026, .073, np.minimum(np.minimum(a, b), a+b-.165))
+    silver = ramp(.115, .02, border(Y*24))
+    wire = ramp(.047, .019, np.abs(a-.25))
+    glass = paint("0a0e29", "85bedb", .25+cell*(.21+.14*wave(X-Y)+.13*silver+.05*dirt))
+    add(glaze(glass, "f9d68b", np.maximum(.66*wire, 1-cell)),
+        .15*cell+.056*wire, .45-.29*cell+.043*grain, 1.38)
+
+    # Worn solar frieze. Carve the rays and a double border into the stone.
+    radius = np.hypot(u, v)
+    sun = np.minimum(np.abs(radius-.125), np.abs(radius-.196))
+    spokes = ramp(.07, .018, border(np.arctan2(v, u)*16/TAU))*ramp(.21, .24, radius)*ramp(.37, .29, radius)
+    border_cut = np.abs(np.maximum(u, v)-.407)
+    groove = ramp(.031, .009, np.minimum(sun, border_cut))+.86*spokes
+    gold = ramp(.019, .006, np.minimum(sun, np.abs(border_cut-.049)))*ramp(-.66, .15, dirt+.48*fleck)
+    tablet = paint("281b27", "e4cdaa", .57+.13*dirt-.18*pits+.094*grain-.46*groove)
+    add(glaze(tablet, "ffc467", gold), .044*grain-.37*groove+.21*gold-.19*pits,
+        .76+.11*dirt-.48*gold, 1.46)
+
+    # Rock fissures eroded along the bedding plane. Thin pale veins collect
+    # on one side of the split, broken up by inclusions and grit.
+    geology = np.random.default_rng(901)
+    w = Y+.053*wave(X)+.027*patina+.012*dirt
+    _, edge, mineral = cells(5, 9, X+.037*dirt, w+.007*fleck, source=geology)
+    cleft = ramp(.112, .021, edge)*ramp(-.64, .47, patina+.44*mineral)
+    calcite = ramp(.052, .008, np.abs(edge-.099))*ramp(-.21, .57, dirt+.26*grain)
+    bed = .19*wave(7*w)+.084*wave(19*w)+.08*fleck
+    rock = paint("1c1726", "cbbfa6", .37+.43*mineral+.42*bed+.11*dirt-.51*cleft)
+    add(glaze(rock, "efd9ad", calcite*.74), bed*.31-.36*cleft+.07*calcite+.09*mineral,
+        .84-.31*calcite+.07*grain, 1.54)
+
+    # A single folded blade, projected from root to tip. Side veins fan
+    # upward from the rib and split into fine parallel fibers at the margin.
+    arc = Y+.37*u+.12*u*u+.004*dirt
+    stem = ramp(.026, .004, u)
+    vein = ramp(.117, .014, border(10*arc))*ramp(.5, .14, u)
+    fiber = wave(50*arc)*ramp(.0, .29, u)
+    leaf = paint("0e3542", "cadd6b", .47+.084*fiber+.084*patina+.15*wave(10*arc)+.065*grain)
+    add(glaze(leaf, "f1f599", .92*stem+.64*vein), .21*stem+.14*vein+.023*fiber,
+        .52-.17*stem+.08*grain, 1.68)
+
+    # Angled growth lines and long refracting planes through clear quartz.
+    _, edge, mineral = cells(13, 2, X+.01*patina, Y+X, source=geology)
+    facet = ramp(.061, .009, edge)
+    growth = border(Y*5+u*4+.35*mineral+.021*dirt)
+    band = ramp(.062, .012, growth)
+    quartz = paint("291f54", "acb7eb", .2+.65*mineral+.24*growth+.08*patina)
+    add(glaze(quartz, "d9fbff", .64*facet+.58*band), .11*mineral-.15*facet+.05*band,
+        .18+.19*mineral-.07*facet, 1.16)
+
+    # Pale ridges around the cups of a coral colony.
+    radius, _, colony = cells(7, 6, X+.027*patina, Y+.04*dirt, source=geology)
+    lip = ramp(.105, .022, np.abs(radius-.22-.14*colony))
+    cup = ramp(.26, .07, radius)
+    coral = paint("193147", "b3b584", .53-.46*cup+.08*dirt+.18*colony+.08*fleck)
+    add(glaze(coral, "ffad8f", lip*(.68+.22*wave(46*X)*wave(41*Y))),
+        .21*lip-.38*cup+.035*grain, .56-.17*lip+.08*patina, 1.59)
+
+    assert len(colors) == len(relief) == 36
     for name, tiles in (("Surfaces", colors), ("Relief", relief)):
         sheet = np.vstack([np.hstack(tiles[i:i+4]) for i in range(0, len(tiles), 4)])
         Image.fromarray(sheet).save(OUTPUT / f"{name}.png", optimize=True)

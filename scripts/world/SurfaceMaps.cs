@@ -7,7 +7,8 @@ internal enum FinishMap
     Alloy, Enamel, Panel, Grate, Rail, Carbon, Copper, Basalt,
     Sandstone, Masonry, Ice, Moss, Reef, Leaf, Bark, Crystal,
     Scales, Canvas, Armor, Inlay, Canopy, Lichen, Timber, Braid,
-    Chitin, Membrane, Spore, Nacre
+    Chitin, Membrane, Spore, Nacre,
+    Bulkhead, Radiator, Solar, Frieze, Fault, Frond, Prism, Polyp
 }
 
 // The twelve tiles in tools/ArmorPrints.py. Zero leaves the finish untouched.

@@ -20,7 +20,7 @@ public partial class ShipDeck
             Emission = tint, EmissionEnergyMultiplier = 2.12f, Roughness = .24f };
         void Lit(Node3D parent,Vector3 p,Vector3 size,float angle=0)
         {
-            var lamp = _models.Hull(parent,p,size,tint,angle);
+            var lamp = _models.Cowl(parent,p,size,tint,angle,profile:PlaceholderModels.Casting);
             lamp.MaterialOverride = glass;
             lamp.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         }
@@ -40,6 +40,15 @@ public partial class ShipDeck
             frame.Bar(Iron,1,new(s*36,-18),new(s*36,13),3,5);
             frame.Bar(Alloy,2,new(s*36,13),new(s*30,18),2);
             frame.Hinge(new(s*36,-14),2,2.3f);
+            // The station color continues from the supply pipe around
+            // both ends of the upright, clear of the four indicator lamps.
+            foreach (int end in new[]{-1,1})
+            {
+                int y = end>0 ? 15 : -17;
+                frame.Bar(Carbon,3,new(s*42,y),new(s*52,y),4,6);
+                frame.Bar(tint,3.4f,new(s*42,y),new(s*52,y),1.7f,4);
+                frame.Hinge(new(s*47,y),4,2.8f,3);
+            }
             for (int i=0;i<3;i++) frame.Bar(Iron,2,new(s*36,4-i*4),new(s*31,4-i*4),1.5f);
         }
         frame.Bar(Carbon,1,new(-35,-18),new(35,-18),4,6);
@@ -49,15 +58,17 @@ public partial class ShipDeck
                 for (int i=0;i<3;i++)
                 {
                     int a = (i-1)*20;
-                    _models.Hull(machine,new(a,0,0),new(15,31,8),Carbon);
+                    _models.Cowl(machine,new(a,0,0),new(16,31,9),Iron,finish:FinishMap.Copper,
+                        profile:PlaceholderModels.Vessel);
                     var liquid = _contents[i] = new Node3D { Name = $"Reservoir{i}", Position = new(a,-11,0) };
                     machine.AddChild(liquid);
                     Lit(liquid,new(0,11,5),new(10,22,2));
                     for (int s=-1;s<=1;s+=2)
                     {
-                        frame.Bar(Iron,7,new(a-8,s*13),new(a+8,s*13),5,7);
+                        _models.Cowl(machine,new(a,s*13,0),new(18,6,14),Iron,finish:FinishMap.Bulkhead,
+                            profile:PlaceholderModels.Vessel);
                         frame.Bar(Brass,7,new(a+6*s,-11),new(a+6*s,11),1.5f,3);
-                        frame.Disc(Alloy,7.4f,new(a+5,s*13),1);
+                        frame.Hinge(new(a,s*13),7.5f,2.5f);
                     }
                     frame.Bar(Brass,5,new(a,14),new(a,18),4,3);
                     frame.Bar(Iron,7,new(a-4,17),new(a+4,17),2);
@@ -70,6 +81,7 @@ public partial class ShipDeck
                 {
                     var dir = Vector2.FromAngle(i*Mathf.Tau/12);
                     parts.Bar(Brass,4,dir*11,dir*17,5,7);
+                    parts.Bar(Alloy,4.2f,dir*13,dir*16,1.6f);
                     if (i%2==0) Lit(machine,new(dir.X*10,dir.Y*10,6),new(3,3,2));
                 }
                 parts.Disc(Iron,4.2f,default,13,7);
@@ -99,6 +111,8 @@ public partial class ShipDeck
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
                 Lit(machine,new(16,0,0),new(3,3,3));
                 frame.Bar(Iron,5,new(6,-15),new(30,-15),5,8);
+                frame.Bar(Brass,5.4f,new(10,-14),new(26,-14),1.4f,2);
+                for (int s=-1;s<=1;s+=2) frame.Hinge(new(18+s*10,-15),5.6f,2);
                 for (int j=0;j<4;j++)
                     frame.Bar(Iron,-1,new(-32,-4+j*5),new(-6,-4+j*5),.65f);
                 frame.Bar(Carbon,1,new(-31,-14),new(-5,-14),5,7);
@@ -163,7 +177,8 @@ public partial class ShipDeck
                 bay.AddChild(_away);
                 for (int i=-1;i<=1;i++)
                 {
-                    _models.Hull(_cargo,new(i*12,-12,5),new(11,9,8),Brass);
+                    _models.Cowl(_cargo,new(i*12,-12,5),new(11,9,8),Brass,finish:FinishMap.Bulkhead,
+                        profile:PlaceholderModels.Casting);
                     Lit(_cargo,new(i*12,-12,10),new(4,4,1),.785f);
                     for (int s=-1;s<=1;s+=2)
                         Lit(_away,new(i*14,s*3,3),new(10,2,2),-s*.7f);
@@ -176,15 +191,21 @@ public partial class ShipDeck
     internal static ArrayMesh MiningShip()
     {
         using var parts = new ArmorDetails(paired:true);
+        parts.Solid(PlaceholderModels.Fairing,new(-1,.7f,0),new(38,14,10),Alloy,Iron);
+        parts.Solid(PlaceholderModels.Fairing,new(6,5,0),new(19,9,9),new("6d98ad"),Seal);
         parts.Panel(Alloy,4,8,ArmorDetails.Mark.Intake,new(8,-1.2f),new(4.2f,1.9f),
             new(-16,4),new(-6,8),new(9,8),new(19,1),new(14,-4),new(-16,-4));
-        parts.Plate(Carbon,5,2,new(3,7),new(9,7),new(16,2),new(4,2));
+        parts.Plate(Carbon,5,2,new(3,7),new(7,8),new(11,7),new(14,5),new(16,2),new(4,2));
         parts.Plate(Brass,6,6,new(-12,1),new(2,1),new(-4,-6),new(-16,-6));
         parts.Plate(Iron,2,4,new(-19,11),new(-15,11),new(-9,3),new(-16,2));
-        parts.Bar(Carbon,6,new(-17,-5),new(-17,5),6,10);
+        parts.Solid(PlaceholderModels.Fairing,new(-15,0,0),new(12,12,13),Iron,Carbon);
+        parts.Bar(Carbon,6.6f,new(-18,-5),new(-18,5),4,10);
+        parts.Hinge(new(-14,0),6.8f,3.4f);
         parts.Hinge(new(-6,-2),6,2.6f);
         parts.Plate(Brass,4,6,new(16,3),new(27,-1),new(16,-5));
         parts.Bar(Iron,5,new(16,-5),new(16,3),3,8);
+        for (int i=0;i<3;i++)
+            parts.Bar(Alloy,4.2f,new(18+i*2,-3+i*.6f),new(19+i*2,1-i*.5f),.68f);
         parts.Panel(Iron,4.5f,1,ArmorDetails.Mark.Courier,new(-4,4),new(4.6f,2.1f),
             new(-10,4),new(-6,6.6f),new(1,6.6f),new(1,1.5f),new(-9,1.5f));
         parts.Bar(Iron,6.4f,new(-17,-4),new(-17,4),2);

@@ -2,9 +2,11 @@ using Godot;
 
 public sealed partial class PlaceholderModels
 {
-    private readonly CylinderMesh _spire = new() { TopRadius = .012f, BottomRadius = .5f, Height = 1, RadialSegments = 7 };
-    private readonly CylinderMesh _drum = new() { TopRadius = .5f, BottomRadius = .5f, Height = 1, RadialSegments = 12 };
-    private readonly SphereMesh _crown = new() { Radius = .5f, Height = 1, Rings = 4, RadialSegments = 8 };
+    private static ArrayMesh _casting, _collar;
+    internal static ArrayMesh Casting => _casting ??= RoundedCasting();
+    private static ArrayMesh Collar => _collar ??= Sweep(20,2,false,true,(-.5f,0,0),(-.5f,.43f,0),
+        (-.476f,.483f,0),(-.435f,.5f,0),(.435f,.5f,0),(.476f,.483f,0),(.5f,.43f,0),(.5f,0,0));
+    private readonly SphereMesh _crown = new() { Radius = .5f, Height = 1, Rings = 9, RadialSegments = 20 };
     private readonly ShaderMaterial _vistaLights = new() { Shader = GD.Load<Shader>("res://scripts/world/VistaLights.gdshader") };
     private static ArrayMesh _canopy, _summit, _boulder, _cactus, _sprig, _sponge;
     private static ArrayMesh Canopy => _canopy ??= LandscapeMesh(false);
@@ -15,24 +17,60 @@ public sealed partial class PlaceholderModels
     private static ArrayMesh Sponge => _sponge ??= TubeSponge();
     private static ArrayMesh _bough, _vessel, _cap;
     private static ArrayMesh Bough => _bough ??= TaperedLimb();
-    private static ArrayMesh Vessel => _vessel ??= ShellProfile(false,(-.5f,0,0),(-.5f,.24f,0),
-        (-.46f,.42f,0),(-.37f,.5f,0),(.37f,.5f,0),(.46f,.42f,0),(.5f,.24f,0),(.5f,0,0));
+    internal static ArrayMesh Vessel => _vessel ??= Sweep(24,2,false,true,(-.5f,0,0),(-.5f,.24f,0),
+        (-.486f,.354f,0),(-.45f,.436f,0),(-.405f,.482f,0),(-.35f,.5f,0),
+        (.35f,.5f,0),(.405f,.482f,0),(.45f,.436f,0),(.486f,.354f,0),(.5f,.24f,0),(.5f,0,0));
     private static ArrayMesh Cap => _cap ??= MushroomCap();
+
+    // Four quarter circles joined by flat lands. Analytic normals keep both
+    // faces flat and turn the highlights smoothly over the rolled perimeter.
+    private static ArrayMesh RoundedCasting()
+    {
+        using var mesh = new SurfaceTool();
+        mesh.Begin(Mesh.PrimitiveType.Triangles);
+        // Enamel limits the corner radius on long beams after instancing.
+        mesh.SetUV2(new(2,0));
+        const int steps = 4, count = steps*4;
+        void Rim(int i,int side,bool cap)
+        {
+            i %= count;
+            var corner = new Vector2(i/steps is 0 or 3 ? 1 : -1,i/steps<2 ? 1 : -1);
+            var normal = Vector2.FromAngle((i/steps+(float)(i%steps)/(steps-1))*Mathf.Pi/2);
+            var p = corner*.31f+normal*(cap ? .115f : .19f);
+            mesh.SetNormal(cap ? Vector3.Back*side : new Vector3(normal.X,normal.Y,0));
+            mesh.AddVertex(new(p.X,p.Y,side*(cap ? .5f : .412f)));
+        }
+        for (int i=0;i<count;i++)
+        {
+            for (int side=-1;side<=1;side+=2)
+            {
+                int a = side>0 ? i : i+1, b = side>0 ? i+1 : i;
+                mesh.SetNormal(Vector3.Back*side);
+                mesh.AddVertex(Vector3.Back*(side*.5f));
+                Rim(b,side,true); Rim(a,side,true);
+                Rim(a,side,true); Rim(b,side,true); Rim(b,side,false);
+                Rim(a,side,true); Rim(b,side,false); Rim(a,side,false);
+            }
+            Rim(i,1,false); Rim(i+1,1,false); Rim(i+1,-1,false);
+            Rim(i,1,false); Rim(i+1,-1,false); Rim(i,-1,false);
+        }
+        mesh.Index();
+        return mesh.Commit();
+    }
 
     // The furrows twist from the flared heel to the thinner branch tip.
     private static ArrayMesh TaperedLimb()
     {
         using var mesh = new SurfaceTool();
         mesh.Begin(Mesh.PrimitiveType.Triangles);
-        mesh.SetSmoothGroup(uint.MaxValue);
-        const int sides = 9;
-        Vector2[] profile = [new(.5f,-.5f),new(.422f,-.31f),new(.39f,.14f),new(.29f,.5f)];
+        const int sides = 14;
+        Vector2[] profile = [new(.49f,-.5f),new(.434f,-.39f),new(.405f,-.2f),new(.385f,.14f),new(.29f,.5f)];
         void Point(int row,int side)
         {
             float a = side%sides*Mathf.Tau/sides;
             var ring = profile[row];
             float flute = Mathf.Sin(a*4+row*.56f);
-            float r = ring.X*(1+.105f*flute);
+            float r = ring.X*(1+.085f*flute);
             a += row*.093f;
             float value = .86f+.13f*flute;
             mesh.SetColor(new(value,value,value));
@@ -40,12 +78,14 @@ public sealed partial class PlaceholderModels
         }
         for (int j=0;j<sides;j++)
         {
+            mesh.SetSmoothGroup(0);
             int last = profile.Length-1;
             for (int i=0;i<last;i++)
             {
                 Point(i,j); Point(i,j+1); Point(i+1,j+1);
                 Point(i,j); Point(i+1,j+1); Point(i+1,j);
             }
+            mesh.SetSmoothGroup(uint.MaxValue);
             Point(0,j+1); Point(0,j); mesh.AddVertex(Vector3.Down*.5f);
             Point(last,j); Point(last,j+1); mesh.AddVertex(Vector3.Up*.5f);
         }
@@ -71,7 +111,6 @@ public sealed partial class PlaceholderModels
     {
         using var mesh = new SurfaceTool();
         mesh.Begin(Mesh.PrimitiveType.Triangles);
-        mesh.SetSmoothGroup(uint.MaxValue);
         const int sides = 32;
         void Point(int row,int j)
         {
@@ -87,6 +126,7 @@ public sealed partial class PlaceholderModels
         for (int i=0;i<CapRings.Length-1;i++)
         for (int j=0;j<sides;j++)
         {
+            mesh.SetSmoothGroup(i<2 ? uint.MaxValue : 0);
             if (i>0) { Point(i,j); Point(i,j+1); Point(i+1,j+1); }
             if (i<CapRings.Length-2) { Point(i,j); Point(i+1,j+1); Point(i+1,j); }
         }
@@ -101,8 +141,7 @@ public sealed partial class PlaceholderModels
     {
         using var mesh = new SurfaceTool();
         mesh.Begin(Mesh.PrimitiveType.Triangles);
-        mesh.SetSmoothGroup(uint.MaxValue);
-        const int sides = 12;
+        const int sides = 20;
         (float Y,float Radius,float Light)[] rings = [
             (-.5f,.41f,.46f),(-.27f,.32f,.71f),(-.10f,.37f,.79f),
             (-.06f,.33f,.64f),(.09f,.37f,.81f),(.14f,.34f,.69f),
@@ -144,25 +183,34 @@ public sealed partial class PlaceholderModels
     {
         using var mesh = new SurfaceTool();
         mesh.Begin(Mesh.PrimitiveType.Triangles);
-        mesh.SetSmoothGroup(uint.MaxValue);
         void Vertex(Vector3 p,float v)
         {
-            mesh.SetColor(new(v,v,v));
+            mesh.SetColor(new(v*(.67f+.33f*v),v,.87f*v+.08f));
             mesh.AddVertex(p);
         }
         void Shoot(Vector3 root,Vector3 tip,float width,float depth)
         {
             var axis = tip-root;
             var across = new Vector3(axis.Y,-axis.X,0).Normalized()*width;
-            var mid = root.Lerp(tip,.42f)+Vector3.Back*.08f;
-            Vector3[] rim = [mid+across,mid+Vector3.Back*depth,mid-across,mid+Vector3.Forward*depth];
-            for (int i=0;i<4;i++)
+            var mid = root.Lerp(tip,.36f)+Vector3.Back*.072f;
+            var end = root.Lerp(tip,.72f)+Vector3.Back*.054f;
+            // Slim, slightly bowed sprays with a bright ridge down the front.
+            var rise = Vector3.Back*depth;
+            Vector3[] rim = [across,.53f*across+.82f*rise,rise,-.53f*across+.82f*rise,
+                -across,-rise*.73f];
+            for (int i=0;i<rim.Length;i++)
             {
-                var a = rim[i];
-                var b = rim[(i+1)%4];
-                float value = i<2 ? .93f : .75f;
-                Vertex(root,.67f); Vertex(b,value); Vertex(a,value);
-                Vertex(a,value); Vertex(b,value); Vertex(tip,1);
+                int j = (i+1)%rim.Length;
+                var a = mid+rim[i];
+                var b = mid+rim[j];
+                var c = end+rim[j]*.63f;
+                var d = end+rim[i]*.63f;
+                float v = i==2 ? .97f : i==5 ? .62f : .8f;
+                float w = j==2 ? .97f : j==5 ? .62f : .8f;
+                Vertex(root,.59f); Vertex(b,w); Vertex(a,v);
+                Vertex(a,v); Vertex(b,w); Vertex(c,w+.1f);
+                Vertex(a,v); Vertex(c,w+.1f); Vertex(d,v+.1f);
+                Vertex(d,v+.1f); Vertex(c,w+.1f); Vertex(tip,1);
             }
         }
         Shoot(Vector3.Down*.5f,new(.03f,.5f,-.11f),.19f,.25f);
@@ -173,7 +221,7 @@ public sealed partial class PlaceholderModels
             float curl = Mathf.Sin(i*4+side*2);
             var root = new Vector3(0,y,0);
             var tip = new Vector3(side*(.5f-i*.072f),y+.34f+.055f*curl,.18f*curl);
-            Shoot(root,tip,.17f-.015f*i,.18f);
+            Shoot(root,tip,.136f-.011f*i,.16f);
         }
         mesh.GenerateNormals();
         mesh.Index();
@@ -187,16 +235,15 @@ public sealed partial class PlaceholderModels
     {
         using var mesh = new SurfaceTool();
         mesh.Begin(Mesh.PrimitiveType.Triangles);
-        mesh.SetSmoothGroup(uint.MaxValue);
-        const int sides = 20;
+        const int sides = 40;
         float[] heights = [-.5f,-.38f,.12f,.34f,.43f,.48f,.5f];
         float[] radii = [.35f,.44f,.5f,.48f,.41f,.27f,0];
         void Point(int ring,int side)
         {
             float angle = side%sides*Mathf.Tau/sides;
-            bool rib = side%2==0;
-            float r = radii[ring]*(rib ? 1 : .79f);
-            float value = ring==heights.Length-1 ? 1 : rib ? .99f : .64f;
+            float rib = (side%4) switch { 0 => 1, 2 => 0, _ => .77f };
+            float r = radii[ring]*(.8f+.2f*rib);
+            float value = ring==heights.Length-1 ? 1 : .63f+.37f*rib;
             mesh.SetColor(new(value,value,.93f*value));
             mesh.AddVertex(new(r*Mathf.Cos(angle),heights[ring],r*Mathf.Sin(angle)));
         }
@@ -215,46 +262,44 @@ public sealed partial class PlaceholderModels
         return mesh.Commit();
     }
 
-    // A fractured heel, a broad worn lip and a slanted split crown. Rotating
-    // this asymmetric stone exposes different faces on adjacent outcrops.
+    // A dark bedding plane cuts between a flared heel and the worn upper
+    // ledge. Keep the ledge crisp while rounding off the weathered shoulders.
     private static ArrayMesh WeatheredRock()
     {
         using var mesh = new SurfaceTool();
         mesh.Begin(Mesh.PrimitiveType.Triangles);
-        mesh.SetSmoothGroup(uint.MaxValue);
-        const int sides = 9;
-        Vector3 Point(int row,int side)
+        const int sides = 16;
+        (float Y,float Radius,float Value)[] beds = [
+            (-.46f,.32f,.62f),(-.33f,.462f,.8f),(-.135f,.478f,.85f),(-.054f,.444f,.65f),
+            (.012f,.491f,.9f),(.224f,.428f,.96f),(.36f,.298f,1)
+        ];
+        void Point(int row,int side)
         {
             float a = side%sides*Mathf.Tau/sides;
+            var (y,r,value) = beds[row];
             float chip = Mathf.Sin(a*4+.47f);
-            float r = row switch { 0 => .36f, 1 => .49f, 2 => .44f, _ => .29f };
-            r *= 1+.11f*chip+.09f*Mathf.Cos(3*a+row);
-            float x = r*Mathf.Cos(a+.09f*row);
-            float y = row switch { 0 => -.46f, 1 => -.24f+chip*.11f,
-                2 => .17f+chip*.13f, _ => .38f+.05f*chip };
-            return new(x+.17f*y,y-.27f*x,r*Mathf.Sin(a+.09f*row));
-        }
-        void Triangle(Vector3 a,Vector3 b,Vector3 c,float value)
-        {
+            r *= 1+.083f*chip+.084f*Mathf.Cos(3*a+2.4f*y)+.045f*Mathf.Sin(7*a+row);
+            float x = r*Mathf.Cos(a+.18f*y);
+            float z = r*Mathf.Sin(a+.18f*y);
+            float warp = .089f*chip+.04f*Mathf.Cos(3*a-row*.32f);
+            value *= .96f+.04f*Mathf.Cos(a*5+row*.34f);
             mesh.SetColor(new(value,value,value));
-            mesh.AddVertex(a);
-            mesh.AddVertex(b);
-            mesh.AddVertex(c);
+            mesh.AddVertex(new(x+.17f*y,y-.25f*x+(row==0 ? 0 : row==6 ? .46f : 1)*warp,z));
         }
+        int last = beds.Length-1;
         for (int j=0;j<sides;j++)
         {
-            for (int i=0;i<3;i++)
+            for (int i=0;i<last;i++)
             {
-                var a = Point(i,j);
-                var b = Point(i,j+1);
-                var c = Point(i+1,j+1);
-                var d = Point(i+1,j);
-                float value = .68f+.1f*i+.08f*Mathf.Sin(j*4+i);
-                Triangle(a,b,c,value);
-                Triangle(a,c,d,value+.06f);
+                mesh.SetSmoothGroup(i<3 ? 0u : i==3 ? 1u : 2u);
+                Point(i,j); Point(i,j+1); Point(i+1,j+1);
+                Point(i,j); Point(i+1,j+1); Point(i+1,j);
             }
-            Triangle(Point(0,j+1),Point(0,j),Vector3.Down*.48f,.58f);
-            Triangle(Point(3,j),Point(3,j+1),new(-.11f,.49f,.07f),1);
+            Point(last,j); Point(last,j+1);
+            mesh.SetColor(Colors.White);
+            mesh.AddVertex(new(-.11f,.49f,.07f));
+            mesh.SetSmoothGroup(3);
+            Point(0,j+1); Point(0,j); mesh.AddVertex(Vector3.Down*.48f);
         }
         mesh.GenerateNormals();
         mesh.Index();
@@ -267,28 +312,30 @@ public sealed partial class PlaceholderModels
     {
         using var mesh = new SurfaceTool();
         mesh.Begin(Mesh.PrimitiveType.Triangles);
-        mesh.SetSmoothGroup(uint.MaxValue);
-        const int sides = 12;
+        int sides = peak ? 28 : 18;
+        Vector2[] profile = peak
+            ? [new(.47f,-.5f),new(.365f,-.26f),new(.25f,-.084f),new(.218f,.08f),
+               new(.16f,.15f),new(.106f,.32f),new(.047f,.412f),new(0,.5f)]
+            : [new(0,-.5f),new(.284f,-.39f),new(.429f,-.224f),new(.47f,.01f),
+               new(.422f,.23f),new(.282f,.39f),new(0,.5f)];
         Vector3 Point(int row,int side)
         {
             float a = side%sides*Mathf.Tau/sides;
             float fold = .56f*Mathf.Cos(5*a)+.44f*Mathf.Sin(3*a);
             float ripple = Mathf.Sin(4*a+.47f);
-            float r, y, shift;
+            float r = profile[row].X, y = profile[row].Y, shift;
             if (peak)
             {
-                r = row switch { 0 => .47f, 1 => .31f, 2 => .17f, 3 => .084f, _ => 0 };
-                y = row switch { 0 => -.5f, 1 => -.15f+.09f*ripple, 2 => .14f+.12f*fold,
-                    3 => .36f+.046f*ripple, _ => .5f };
-                r *= 1+.28f*fold;
-                shift = .11f*(y+.5f);
+                float fluting = Mathf.Sin(9*a+.39f*row);
+                y += row switch { 0 or 7 => 0, 3 or 4 => .103f*fold+.04f*fluting,
+                    _ => .046f*ripple+.016f*fluting };
+                r *= 1+.24f*fold+.114f*fluting;
+                shift = .13f*(y+.5f)+.037f*Mathf.Sin(10*y);
             }
             else
             {
-                r = row switch { 1 => .39f, 2 => .48f, 3 => .34f, _ => 0 };
-                y = row switch { 0 => -.5f, 1 => -.28f+.08f*fold, 2 => .02f+.085f*ripple,
-                    3 => .32f-.09f*fold, _ => .5f };
-                r *= 1+.12f*ripple;
+                y += r*(.13f*ripple+.105f*fold);
+                r *= 1+.086f*ripple+.056f*Mathf.Sin(7*a+.87f*row);
                 shift = -.09f*y;
             }
             return new(shift+r*Mathf.Cos(a),y,r*Mathf.Sin(a));
@@ -308,16 +355,22 @@ public sealed partial class PlaceholderModels
                 mesh.AddVertex(d); mesh.AddVertex(b); mesh.AddVertex(a);
             }
         }
-        for (int i=0;i<4;i++)
+        void Vertex(int row,int j)
+        {
+            var p = Point(row,j);
+            float light = Mathf.SmoothStep(-.4f,.38f,p.Y);
+            // A ragged snow line between two closely spaced rings. Blue
+            // shadow falls into the channels below the lighter ridges.
+            var tint = peak ? new Color(.42f,.51f,.65f).Lerp(Colors.White,Mathf.SmoothStep(2,4,row))
+                            : new Color(.72f,.8f,.86f).Lerp(Colors.White,light);
+            mesh.SetColor(tint);
+            mesh.AddVertex(p);
+        }
+        for (int i=0;i<profile.Length-1;i++)
         for (int j=0;j<sides;j++)
         {
-            var a = Point(i,j);
-            var b = Point(i,j+1);
-            var c = Point(i+1,j+1);
-            var d = Point(i+1,j);
-            mesh.SetColor(peak && i<2 ? new Color(.48f,.56f,.68f) : Colors.White);
-            if (i>0 || peak) { mesh.AddVertex(a); mesh.AddVertex(b); mesh.AddVertex(c); }
-            if (i<3) { mesh.AddVertex(a); mesh.AddVertex(c); mesh.AddVertex(d); }
+            if (i>0 || peak) { Vertex(i,j); Vertex(i,j+1); Vertex(i+1,j+1); }
+            if (i<profile.Length-2) { Vertex(i,j); Vertex(i+1,j+1); Vertex(i+1,j); }
         }
         mesh.GenerateNormals();
         mesh.Index();
@@ -339,7 +392,9 @@ public sealed partial class PlaceholderModels
         var shadow = shade.Darkened(.34f);
         var solid = new Scenery(finish:LandscapeFinish(zone));
         var round = new Scenery(finish:zone is Biome.Jungle or Biome.Hills ? FinishMap.Canopy : LandscapeFinish(zone));
-        var peaks = new Scenery(finish:zone is Biome.Caves ? FinishMap.Crystal : LandscapeFinish(zone));
+        var peaks = new Scenery(finish:zone switch {
+            Biome.Caves => FinishMap.Prism, Biome.Underwater => FinishMap.Polyp, _ => LandscapeFinish(zone)
+        });
         var lamps = new Scenery();
         float height = random.Next(128,224);
         switch (zone)
@@ -359,8 +414,8 @@ public sealed partial class PlaceholderModels
                     if (zone == Biome.City)
                     {
                         var neon = j==0 ? new Color("ff87c3") : new Color("69dfff");
-                        solid.Part(top+Vector3.Down*support/2,new(50,support,22),shade);
-                        solid.Part(top+Vector3.Up*8,new(29,17,18),shade);
+                        solid.Part(top+Vector3.Down*support/2,new(50,support,22),shade,finish:FinishMap.Bulkhead);
+                        solid.Part(top+Vector3.Up*8,new(29,17,18),shade,finish:FinishMap.Radiator);
                         solid.Part(top+new Vector3(-7,24,0),new(2,21,2),lit);
                         lamps.Lamp(top+new Vector3(0,1,13),51,1.8f,neon);
                         lamps.Lamp(top+new Vector3(22,-28,13),1.6f,56,neon);
@@ -368,8 +423,8 @@ public sealed partial class PlaceholderModels
                         // Break the roof line with water towers, rooftop gardens and relay masts.
                         if (variation<-.32f)
                         {
-                            solid.Part(top+new Vector3(6,22,0),new(17,15,16),shadow);
-                            solid.Part(top+new Vector3(6,31,0),new(20,3,18),lit);
+                            round.Part(top+new Vector3(6,22,0),new(17,15,16),shadow);
+                            round.Part(top+new Vector3(6,31,0),new(20,3,18),lit,finish:FinishMap.Copper);
                             solid.Part(top+new Vector3(6,22,9),new(14,2,2),lit);
                         }
                         else if (variation>.32f)
@@ -406,7 +461,7 @@ public sealed partial class PlaceholderModels
                     {
                         var beacon = new Color("beaaff");
                         solid.Part(top+Vector3.Down*support/2,new(20,support,19),shade);
-                        solid.Part(top,new(83,16,28),rock);
+                        solid.Part(top,new(83,16,28),rock,finish:FinishMap.Bulkhead);
                         solid.Part(top+Vector3.Down*8,new(68,5,30),shadow);
                         for (int k=-3;k<=3;k++)
                             lamps.Lamp(top+new Vector3(k*9,2,15),7,2,beacon);
@@ -422,7 +477,7 @@ public sealed partial class PlaceholderModels
                         {
                             float a = i*Mathf.Tau/12;
                             var hub = top+new Vector3(48*Mathf.Cos(a),53+48*Mathf.Sin(a),0);
-                            solid.Part(hub,new(11,28,15),rock,a);
+                            solid.Part(hub,new(11,28,15),rock,a,finish:FinishMap.Bulkhead);
                             solid.Part(hub+Vector3.Back*8,new(7,22,3),shadow,a);
                             if (i%3==0)
                                 solid.Part(hub-new Vector3(Mathf.Cos(a),Mathf.Sin(a),0)*10,new(27,6,9),shade,a);
@@ -488,10 +543,11 @@ public sealed partial class PlaceholderModels
                     float spread = random.Next(64,123)*.01f;
                     int forks = random.Next(3,6);
                     float radius = random.Next(13,20);
-                    peaks.Part(tree+new Vector3(6*lean,h*.46f,0),new(radius*2,h*1.32f,24),bark,-.1f*lean);
+                    float pivot = h*.42f, tilt = -.1f*lean;
+                    Vector3 Trunk(float y) => tree+new Vector3(6*lean-(y-pivot)*Mathf.Tan(tilt),y,0);
+                    peaks.Part(Trunk(pivot),new(radius*1.87f,h*1.24f,23),bark,tilt);
                     // Split limbs at different heights along the tapered trunk.
                     // A short elbow keeps each bough connected to its crown.
-                    Vector3 Trunk(float y) => tree+new Vector3(6*lean+(y-h*.46f)*Mathf.Tan(.1f*lean),y,0);
                     solid.Branch(Trunk(-143),Trunk(-h*.12f),radius*1.76f,bark);
                     int scars = random.Next(1,5);
                     for (int j=0;j<scars;j++)
@@ -714,10 +770,10 @@ public sealed partial class PlaceholderModels
                         }
                         if (intact)
                         {
-                            solid.Part(cornice+Vector3.Up*42,new(51,9,21),shade);
+                            solid.Part(cornice+Vector3.Up*42,new(51,9,21),shade,finish:FinishMap.Inlay);
                             solid.Part(cornice+Vector3.Up*46,new(42,6,20),lit);
                             solid.Part(cornice+Vector3.Up*32,new(3,16,4),bronze,finish:FinishMap.Copper);
-                            solid.Part(cornice+Vector3.Up*23,new(10,10,7),bronze,.785f,finish:FinishMap.Copper);
+                            solid.Part(cornice+Vector3.Up*23,new(10,10,7),bronze,.785f,finish:FinishMap.Frieze);
                             solid.Part(cornice+new Vector3(0,23,4),new(5,5,3),shadow,.785f);
                         }
                         solid.Part(cornice+new Vector3(0,-9,1),new(68,4,43),shadow);
@@ -741,10 +797,10 @@ public sealed partial class PlaceholderModels
                 }
                 break;
         }
-        solid.Attach(layer,_armor ??= ArmorMesh(),"Vista");
-        round.Attach(layer,zone is Biome.Jungle or Biome.Hills or Biome.Underwater ? Canopy : _drum,"VistaVolume");
+        solid.Attach(layer,Casting,"Vista");
+        round.Attach(layer,zone is Biome.Jungle or Biome.Hills or Biome.Underwater ? Canopy : Collar,"VistaVolume");
         peaks.Attach(layer,zone switch {
-            Biome.Mountain => Summit, Biome.Caves => Quartz, Biome.Underwater => Sponge, _ => _spire
+            Biome.Mountain => Summit, Biome.Caves => Quartz, Biome.Underwater => Sponge, _ => Bough
         },"VistaPeaks");
         AttachLights(lamps,layer);
     }

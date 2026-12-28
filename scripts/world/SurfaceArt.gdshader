@@ -30,6 +30,9 @@ void vertex() {
 void fragment() {
     vec2 uv = plane.z >= max(plane.x,plane.y) ? vec2(pos.x,-pos.y) :
               (plane.y > plane.x ? pos.xz : vec2(pos.z,-pos.y));
+    // The normal turns across a weathered shoulder. Keep a single projection
+    // through the bend so the rock grain never jumps to another plane.
+    if (!metal) uv = vec2(pos.x+.29*pos.z,-pos.y+.68*pos.z);
     vec2 material_uv = uv/(deck ? 54. : metal ? 148. : 178.);
     uv /= vec2(textureSize(detail,0)) * (metal ? 1. : 1.35);
     float swap_tile = step(.5,fract(dot(floor(uv),vec2(.38197,.75488))));
@@ -67,6 +70,11 @@ void fragment() {
     }
     if (!metal) {
         // Broken strata wrap from the cliff onto the shoulder of natural trails.
+        // The finer cracks continue through the shelves and across tile joints.
+        vec2 rock_uv = vec2(pos.x+.19*pos.z,-pos.y+.56*pos.z)/vec2(111.,88.);
+        vec3 fault = texture(pigments,vec3(rock_uv,FAULT)).rgb;
+        float veins = smoothstep(.55,.84,fault.r);
+        ALBEDO *= .69+.69*fault.g+.25*veins;
         float seam = pos.y + 6.*sin(pos.x*.035) + value*9. + pos.z*.16;
         float strata = cos(seam*(sandstone ? .38 : .19)+sin(seam*.083));
         float bed = smoothstep(.75,.99,strata)*(1.-plane.y);
@@ -79,13 +87,13 @@ void fragment() {
             float moss = smoothstep(.43,.96,cover+.30*(value-.5))*clamp(COLOR.a,0.,1.);
             // Bare basalt shows through where moss has not taken root.
             vec3 stone = texture(pigments,vec3(material_uv*1.18,BASALT)).rgb;
-            vec3 rock = vec3(.134,.149,.136)*stone*(.56+.75*value)*(.37+.63*COLOR.a);
+            vec3 rock = vec3(.134,.149,.136)*stone*(.56+.75*value)*(.37+.63*COLOR.a)*(.62+.93*fault.g);
             ALBEDO = mix(rock,ALBEDO*(.90+pigment.g*.55),moss);
             ALBEDO += vec3(.054,.068,.012)*moss*exposure;
         } else if (sandstone) {
             ALBEDO *= mix(vec3(.75,.54,.58),vec3(1.22,1.05,.89),.5+.5*strata);
         } else if (frozen) {
-            float vein = smoothstep(.95,.998,strata)*.31+smoothstep(.69,.94,pigment.r);
+            float vein = smoothstep(.95,.998,strata)*.31+smoothstep(.69,.94,pigment.r)+.34*veins;
             EMISSION = vec3(.16,.37,.53)*vein*(.29+value);
             // Frost spreads the reflection on exposed facets. A mirror-like
             // cut can otherwise turn a whole triangle white in direct sun.
@@ -100,7 +108,11 @@ void fragment() {
             float cracks = 1.-smoothstep(.16,.33,pigment.g);
             EMISSION = vec3(.19,.066,.56)*lode*cracks;
         }
-    } else if (deck) {
+    } else if (!deck) {
+        vec3 steel = texture(pigments,vec3(uv*vec2(.86,.72),BULKHEAD)).rgb;
+        ALBEDO *= .67+.67*steel.g;
+        ALBEDO += vec3(.17,.078,.018)*smoothstep(.2,.48,steel.r-steel.b);
+    } else {
         // Broken streaks run toward the camera on the wet shoulder. Height
         // rejection keeps an upper platform's lamp off the lower route.
         if (plane.y > .62 && rain > .001) {

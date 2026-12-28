@@ -57,7 +57,9 @@ vec3 giant(vec3 point, float day) {
                   + .12*smoothstep(.55,.85,sin(latitude*31.));
     bands += .065*sin(98.*latitude+sin(n.x*17.)) + .19*exp(-7.*vortex)*cos(54.*vortex);
     float light = day*(1.-.71*ring_shadow);
-    float foam = smoothstep(.62,.94,wisps)*smoothstep(.42,.72,bands);
+    float thread = noise_at(vec2(flow.x*33.+eddy,latitude*115.+1.75*wisps));
+    float foam = smoothstep(.57,.92,wisps+.18*(thread-.5))*smoothstep(.42,.72,bands);
+    bands += .105*(thread-.5)+.08*foam;
     vec3 clouds = mix(sunlit*vec3(.74,.51,.58),sunlit,clamp(bands,0.,1.));
     clouds = mix(clouds,vec3(1.,.9,.77),.24*foam+.09*smoothstep(.67,.8,bands));
     return mix(night*(.39+.52*bands),clouds,clamp(bands*light*1.12,0.,1.));

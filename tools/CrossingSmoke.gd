@@ -43,7 +43,20 @@ func check_profile_clearance(profile):
 		for i in (batch.instance_count if batch else 1):
 			var pose = local*batch.get_instance_transform(i) if batch else local
 			if (pose*bounds).end.y < 0: continue
-			for v in mesh.get_faces():
+			# On a tilted fitting, shortening the bevel can put an end closer
+			# to the board. Apply the same scale limit as Enamel.vertex().
+			var arrays = mesh.surface_get_arrays(0)
+			var tags = arrays[Mesh.ARRAY_TEX_UV2]
+			var limit = Vector3.ONE
+			if tags != null and tags[0].x > 1.5:
+				var size = pose.basis.get_scale().abs()
+				if tags[0].y > .5:
+					limit.y = minf(1.,1.45*minf(size.x,size.z)/size.y)
+				else:
+					limit = (Vector3.ONE*(1.45*minf(size.x,size.y))/size).min(Vector3.ONE)
+			var offset = (Vector3.ONE-limit)*.5
+			for point in arrays[Mesh.ARRAY_VERTEX]:
+				var v = point*limit+point.sign()*offset
 				assert((pose*v).y < .01, "%s: %s above the grind line by %.2f at %s" % [profile.name,node.name,(pose*v).y,profile.position])
 
 func rail_gallery(fixtures):
@@ -87,6 +100,7 @@ func run():
 	assert(fixtures.PrepareCrossings(root.get_node("GameState")))
 	change_scene_to_file("res://scenes/world/World.tscn")
 	await scene_changed
+	current_scene.get_node("Hud/ModuleBar").mouse_filter = Control.MOUSE_FILTER_IGNORE
 	await frames(10)
 	var player = current_scene.get_node("Player")
 	var spawn_x = player.position.x

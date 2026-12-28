@@ -4,7 +4,7 @@
 
 ![Rider and ship in the 3D build](docs/art/RidePreview.jpg)
 
-[Armor and board before and after](docs/art/ArmorComparison.jpg) · [Models from six angles](docs/art/ModelTurntable.jpg) · [Watch Ren and enemies turn at quarter speed](docs/art/Turning.webp) · [Compare turn poses](docs/art/Turning.jpg)
+[Armor and board before and after](docs/art/ArmorComparison.jpg) · [Scenery and ship before and after](docs/art/WorldComparison.jpg) · [Models from six angles](docs/art/ModelTurntable.jpg) · [Watch Ren and enemies turn at quarter speed](docs/art/Turning.webp) · [Compare turn poses](docs/art/Turning.jpg)
 
 [Opening](docs/art/Opening.jpg) · [Overdrive menus and HUD](docs/art/Overdrive.jpg) · [Destinations](docs/art/Destinations.jpg) · [Ten biomes](docs/art/EnvironmentGallery.jpg) · [Plants and rocks](docs/art/Groves.jpg) · [Terrain and bridges](docs/art/Terrain.jpg) · [Piers](docs/art/Piers.jpg) · [Passages](docs/art/Passages.jpg) · [Trick effects](docs/art/TrickEffects.jpg) · [Guardians](docs/art/GuardianGallery.jpg)
 

@@ -35,8 +35,8 @@ public sealed partial class PlaceholderModels
             var glow = new Color(region.Accent).Lerp(Ice,.25f);
             float variation = Mathf.Sin(origin.X*.31f);
             Vector3 P(float x,float y,float z) => origin+new Vector3(x*direction,y,z)*scale;
-            void Block(float x,float y,float w,float h,Color c,float angle=0,float z=0,float depth=6)
-                => art.Part(P(x,y,z),new Vector3(w,h,depth)*scale,c,angle*direction);
+            void Block(float x,float y,float w,float h,Color c,float angle=0,float z=0,float depth=6,FinishMap? finish=null)
+                => art.Part(P(x,y,z),new Vector3(w,h,depth)*scale,c,angle*direction,finish:finish);
             void Line(Vector2 a,Vector2 b,float w,Color c,float z=4)
             {
                 var mid = (a+b)*.5f;
@@ -90,7 +90,7 @@ public sealed partial class PlaceholderModels
                     for (int j=0;j<6;j++)
                         Line(new(0,58),new Vector2(0,58)+Vector2.FromAngle(j*Mathf.Pi/3+variation)*23,2,stone,7);
                     Block(0,58,9,9,edge,.785f,9);
-                    Block(40,47,29,26,shade,0,0,13);
+                    Block(40,47,29,26,shade,0,0,13,FinishMap.Bulkhead);
                     Block(40,61,36,4,edge,0,5);
                     for (int j=0;j<3;j++) Lamp(31+j*9,52,6,6);
                     Line(new(51,34),new(27,6),4,stone);
@@ -113,7 +113,7 @@ public sealed partial class PlaceholderModels
                             float x = s*(37+24*k), y = 12+Mathf.Abs(x)*.235f;
                             Block(x,y,22,61,shade,s*.23f);
                             for (int j=-2;j<=2;j++)
-                                Block(x-s*j*2.5f,y+j*11,18,8,stone,s*.23f,4,1);
+                                Block(x-s*j*2.5f,y+j*11,18,8,stone,s*.23f,4,1,FinishMap.Solar);
                             Lamp(x-s*7,y+29,17,1,s*.23f);
                         }
                     }
@@ -153,7 +153,7 @@ public sealed partial class PlaceholderModels
                             }
                         }
                         Block(x,y,76,7,shade);
-                        Block(x,y+15,47,24,stone);
+                        Block(x,y+15,47,24,stone,finish:FinishMap.Timber);
                         Block(x,y+29,58,4,shade,0,8);
                         Block(x,y+32,39,3,stone,0,7);
                         Block(x,y+36,7,7,edge,.785f,9);
@@ -320,7 +320,7 @@ public sealed partial class PlaceholderModels
                             var a = basePoint.Lerp(tip,.34f+(k+rng.NextSingle())*.63f/forks);
                             var b = a+new Vector2(side*rng.Next(10,30),rng.Next(12,32));
                             Line(a,b,6,stone,6);
-                            Block(b.X,b.Y,7,8,edge,-side*.37f,9);
+                            Block(b.X,b.Y,7,8,edge,-side*.37f,9,finish:FinishMap.Polyp);
                             Lamp(b.X,b.Y+3,3,3,-side*.37f);
                             var fork = a.Lerp(b,.5f);
                             var bud = fork+new Vector2(-side*5,10+4*variation);
@@ -345,8 +345,8 @@ public sealed partial class PlaceholderModels
                         Block(pin.X,pin.Y,5,5,edge,a,10);
                     }
                     Block(0,23,30,30,shade,.785f,4);
-                    Block(0,24,25,25,stone,.785f,6);
-                    Block(0,24,17,17,edge,.785f,9);
+                    Block(0,24,25,25,stone,.785f,6,finish:FinishMap.Inlay);
+                    Block(0,24,17,17,edge,.785f,9,finish:FinishMap.Frieze);
                     Lamp(0,24,12,12,.785f);
                     for (int j=-5;j<=5;j++)
                     {
@@ -362,7 +362,7 @@ public sealed partial class PlaceholderModels
                         for (int j=0;j<6;j++)
                         {
                             float y = 20-j*24;
-                            Block(s*62,y,36,5,stone,0,6);
+                            Block(s*62,y,36,5,stone,0,6,finish:FinishMap.Inlay);
                             for (int k=-1;k<=1;k++)
                                 Block(s*62+k*7,y-12,3,18,k==0 ? edge : stone,0,5,3);
                         }
@@ -373,7 +373,7 @@ public sealed partial class PlaceholderModels
                     Block(0,-121,38,370,shade);
                     for (int j=-2;j<=2;j++) Block(j*7,-37,3,160,stone,0,5);
                     for (int j=0;j<6;j++) Block(0,18+j*6,43+j*19,7,stone);
-                    Block(0,58,153,18,shade);
+                    Block(0,58,153,18,shade,finish:FinishMap.Bulkhead);
                     for (int j=-9;j<=9;j++) Lamp(j*7,58,5,9);
                     Block(0,69,166,5,stone);
                     Block(0,75,69,8,shade);
@@ -395,7 +395,7 @@ public sealed partial class PlaceholderModels
                     }
                     break;
             }
-            var landmark = art.Attach(_middle,_armor ??= ArmorMesh(),"RegionalLandmark");
+            var landmark = art.Attach(_middle,Casting,"RegionalLandmark");
             landmark.SetMeta("biome",(int)zone);
             AttachLights(lights,_middle);
         }

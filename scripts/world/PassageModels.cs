@@ -39,7 +39,7 @@ public sealed partial class PlaceholderModels
             else
                 relief.Cliff(s.StartX,s.EndX,Section,tile.Zone,rock);
         }
-        frames.Attach(root,_box,"ServiceBays",castShadow:true);
+        frames.Attach(root,Casting,"ServiceBays",castShadow:true);
         var layer = natural ? RockFinish(tile.Zone) : GroundFinish(tile.Zone);
         relief.Attach(view,natural ? "RockBed" : "PassageCliff",Finish(layer));
         for (int i=0; i<12; i++)
@@ -81,7 +81,7 @@ public sealed partial class PlaceholderModels
         else if (tile.Kind == Passage.Hatch)
         {
             bool depot = tile.Zone is Biome.Industrial or Biome.Station;
-            if (depot) batch.Part(new(619,-268,-46),new(520,220,9),Ink,finish:FinishMap.Panel);
+            if (depot) batch.Part(new(619,-268,-46),new(520,220,9),Ink,finish:FinishMap.Bulkhead);
             else CrystalHollow(root,tile,batch);
             Box(root,new(690,-171,0),new(340,14,44),Steel,finish:FinishMap.Panel);
             using var upper = new DeckRelief(Vector2.Zero);
@@ -101,7 +101,7 @@ public sealed partial class PlaceholderModels
                 float x = 405+i*55;
                 if (depot)
                 {
-                    batch.Part(new(x,-270,-32),new(48,176,23),rock.Darkened(.5f),finish:FinishMap.Panel);
+                    batch.Part(new(x,-270,-32),new(48,176,23),rock.Darkened(.5f),finish:FinishMap.Radiator);
                     batch.Part(new(x,-222,-21),new(28,4,5),accent);
                     batch.Draw(i%2==0 ? Form.Drum : Form.Pipes,new(x,-364,-18),.46f,Steel,accent);
                 }
@@ -130,9 +130,11 @@ public sealed partial class PlaceholderModels
             var hinge = new Scenery();
             hinge.Part(new(80,-13,0),new(154,3,46),Steel);
             hinge.Part(new(2,-6,0),new(14,14,49),Ink);
-            hinge.Part(new(2,-6,0),new(8,8,51),Steel,.785f);
-            hinge.Part(new(2,-6,0),new(4,4,52),Ink,.785f);
-            hinge.Attach(door,_armor,"HatchHinge",castShadow:true);
+            using var pivots = new ArmorDetails();
+            pivots.Hinge(new(2,-6),26,6);
+            for (int i=1;i<=4;i++) pivots.Hinge(new(i*36,-13),23.6f,2);
+            Fit(door,pivots.Bake());
+            hinge.Attach(door,Casting,"HatchHinge",castShadow:true);
             _passageMotion.Add(_ => door.Rotation = new(0,0,-tile.Travel*Mathf.Pi/2));
         }
         else if (tile.Kind == Passage.Portal)
@@ -155,16 +157,17 @@ public sealed partial class PlaceholderModels
                     float a = i*Mathf.Tau/16;
                     var dir = new Vector3(Mathf.Cos(a),Mathf.Sin(a),0);
                     bool lockBox = i%4==0;
-                    ring.Part(dir*38,new(10,17,12),Steel,a,finish:FinishMap.Armor);
+                    ring.Part(dir*38,new(10,17,12),Steel,a,finish:FinishMap.Bulkhead);
+                    ring.Part(dir*41,new(3,11,13),ArmorDetails.Brass,a,finish:FinishMap.Copper);
                     (lockBox ? amber : blue).Part(dir*33,new(3,12,13),Ice,a);
                     if (!lockBox) continue;
                     ring.Part(dir*43,new(14,15,16),Ink,a);
                     ring.Part(dir*44,new(9,9,18),Steel,a+.785f);
                     amber.Part(dir*44,new(4,4,19),Ice,a+.785f);
                 }
-                ring.Attach(gate,_armor,"PhaseRim",castShadow:true);
-                blue.Attach(gate,_box,"FieldCoils").MaterialOverride = Paint(Cyan,true);
-                amber.Attach(gate,_box,"Locks").MaterialOverride = Paint(Gold,true);
+                ring.Attach(gate,Casting,"PhaseRim",castShadow:true);
+                blue.Attach(gate,Casting,"FieldCoils").MaterialOverride = Paint(Cyan,true);
+                amber.Attach(gate,Casting,"Locks").MaterialOverride = Paint(Gold,true);
                 _passageMotion.Add(time => gate.Rotation = new(0,0,_weather.SteadyLights ? 0 : time*1.8f));
             }
         }
@@ -204,20 +207,22 @@ public sealed partial class PlaceholderModels
                 PaintSignal(platform,Gold,SignalMark.Caution);
                 Box(deck,new(0,-1.5f,0),new(196,2.8f,49),Cyan);
                 var lift = new Scenery();
+                using var rollers = new ArmorDetails();
                 lift.Part(new(0,-15,0),new(187,4,50),Ink);
                 lift.Part(new(0,-19,0),new(151,6,35),Steel,finish:FinishMap.Grate);
                 for (int side=-1;side<=1;side+=2)
                 {
-                    Hull(deck,new(side*88,0,-13),new(21,36,15),Steel);
-                    Hull(deck,new(side*88,7,-5),new(14,12,4),Ink);
+                    Cowl(deck,new(side*88,0,-13),new(21,36,15),Steel,finish:FinishMap.Bulkhead,profile:Casting);
+                    Cowl(deck,new(side*88,7,-5),new(14,12,4),Ink,profile:Casting);
                     Strip(deck,new(side*88,7,-2),new(8,4,2),Cyan);
                     lift.Part(new(side*88,15,-13),new(18,4,18),Ink);
                     lift.Part(new(side*74,-23,0),new(36,6,31),Ink,side*.34f);
                     lift.Part(new(side*90,-10,0),new(14,14,52),Ink);
-                    lift.Part(new(side*90,-10,0),new(8,8,54),Steel,.785f);
-                    lift.Part(new(side*90,-10,0),new(4,4,55),Ink,.785f);
+                    rollers.Hinge(new(side*90,-10),27,6);
+                    rollers.Grille(Steel,18.5f,3,new(side*35,-19),39,6);
                 }
-                lift.Attach(deck,_armor,"GuideRollers",castShadow:true);
+                Fit(deck,rollers.Bake());
+                lift.Attach(deck,Casting,"GuideRollers",castShadow:true);
                 _passageMotion.Add(_ => deck.Position = new(540,-164+260*Mathf.SmoothStep(0,.78f,tile.Travel),0));
             }
             else
@@ -235,7 +240,7 @@ public sealed partial class PlaceholderModels
                 }
             }
         }
-        batch.Attach(root,_armor,"PassageDressing",castShadow:true);
+        batch.Attach(root,Casting,"PassageDressing",castShadow:true);
     }
 
     private void CrystalHollow(Node3D root, PassageTile tile, Scenery batch)

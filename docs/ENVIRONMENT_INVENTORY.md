@@ -10,7 +10,9 @@ Use `MissionView3D.Point`'s mapping `(x, y) → (x, -y, z)` when matching meshes
 
 ![3D rider, energy board, biome lighting and crew deck](art/RidePreview.jpg)
 
-[Before and after: crew deck, industrial track, hills, jungle, mountains and caves](art/BeforeAfter.jpg). The left column uses the gallery at `000da79`. The right shows the same layouts with the current models, materials and lighting. Look below the flat hill track for the continuous rock face and behind the snowy descent for the base of the peaks.
+[Compare the scenery and ship with `91fd634`](art/WorldComparison.jpg). The first five rows show the same close-up views in all ten regions. Below them are the three passing ships, four pier designs, the Hills skyline, two descents, breakable salvage and the crew deck. Check the warning lights and the amber grind line at riding distance.
+
+[Earlier comparison with `000da79`](art/BeforeAfter.jpg). Look below the flat hill track for the continuous rock face and behind the snowy descent for the base of the peaks.
 
 ### Title and opening shots
 
@@ -68,7 +70,9 @@ The cliff material mixes two rotated scales of stone grain. Hills and jungle hav
 
 ### Surface textures
 
-The [pigment sheet](../assets/materials/Surfaces.png) and [relief sheet](../assets/materials/Relief.png) each contain 28 tiles at 256×256. Run `python tools/SurfaceTextures.py` with Python, Pillow and NumPy to regenerate both sheets and the [nebula panorama](../assets/materials/Nebula.png) from fixed seeds. The last two rows have separate random streams so changes to them leave the sky and earlier textures intact. Godot imports the PNGs; the game does not require Python. `SurfaceMaps.cs` converts each sheet to RGBA8 once and splits it into repeating layers before building mipmaps, so distant samples stay inside their own material.
+The [pigment sheet](../assets/materials/Surfaces.png) and [relief sheet](../assets/materials/Relief.png) each contain 36 tiles at 256×256. `SurfaceMaps.cs` converts each sheet to RGBA8 once and splits it into repeating layers before building mipmaps, so distant samples stay inside their own material. The two arrays together hold about 24 MiB of texels with mipmaps, including 5.3 MiB for the last two rows.
+
+Run `python tools/SurfaceTextures.py` with Python, Pillow and NumPy to regenerate both sheets and the [nebula panorama](../assets/materials/Nebula.png) from fixed seeds. The environment finishes reuse the existing grain and have a separate seed for geology so the earlier textures and sky stay unchanged. Reimport the PNGs in Godot after baking. The game does not require Python.
 
 | Row | Left | Center left | Center right | Right |
 | --- | --- | --- | --- | --- |
@@ -79,6 +83,8 @@ The [pigment sheet](../assets/materials/Surfaces.png) and [relief sheet](../asse
 | 5 | Scales | Woven canvas | Stamped armor | Metal inlay |
 | 6 | Overlapping leaves | Lichen | Knotted timber | Braided fiber |
 | 7 | Lacquered chitin | Veined membrane | Spotted mushroom cap | Banded nacre |
+| 8 | Cargo bulkhead | Radiator | Solar cells | Carved sun frieze |
+| 9 | Rock fissures | Folded frond | Quartz growth bands | Coral cups |
 
 Keep the layer order aligned with `FinishMap`. `SurfaceMaps.gdshaderinc` reads normal X and Y from red and green, and roughness from blue. The pigment sheet modulates the existing palette. Cliff textures follow world coordinates; armor and grind surfaces use local coordinates. Opaque scenery stores the layer index in instance color alpha, leaving the plant bending data intact. `ArmorDetails` uses vertex alpha so the fittings on one joint can combine alloy, carbon, copper and paint in a single draw. Glass, board energy, warnings and effects keep their own shaders.
 
@@ -87,6 +93,8 @@ The combat shaders share a repeating 256×256 [effect texture](../assets/materia
 ### Materials and markings
 
 `Enamel.gdshader` anchors grain, painted bands, vents and large panel seams to each moving part. Use `Hull` for chamfered machinery, `Cowl` for rounded housings and `Plating` for robot shells. `Scenery.tres` switches the same shader to per-instance color and cooler lower faces on batched scenery. Keep these meshes centered with unit dimensions before scaling. Natural trails and cliffs share `SurfaceArt` in world coordinates; ice has a smoother finish. Keep the paired ivory slashes on the deck shoulder, away from the amber grind edge and red hazard lip.
+
+`VistaModels.cs` shares rounded castings, collars and vessels across machinery, piers, rails and the crew deck. `UV2 = (2, 0)` marks the castings; `(2, 1)` marks cylindrical parts with short end caps. The vertex shader limits the bevel length after scaling, so a long beam keeps its full span. `fitted_panel` fits whole repeats of a door, grille, solar array or carving to the part. Leave deck samples, rail miters, moving anchors and collision shapes independent of these finishes.
 
 [Compare the armor and board before and after](art/ArmorComparison.jpg) or see the [earlier rider cleanup](art/RiderComparison.jpg). Ren’s helmet curves back from a low brow over a convex visor. The chest tapers into the waist and the shoulder caps curve around the arm hinges. Keep the ivory stripes, winged parcel, cyan lamps and dark glass readable at riding distance. The visor picks up a double glint and the local skyline as Ren turns.
 
@@ -306,7 +314,7 @@ Units are mission pixels. The camera looks down 13°; positive Z is toward the v
 
 ![Hills at rest, after a horizontal pan, after a rise and back at the start](art/Parallax.jpg)
 
-The ridge, traffic, middle distance, high spans and far skyline sit 180, 318, 425, 785 and 1,090 px along the viewing direction. The three traffic lanes are spaced 23 px apart. The cloud bank, planets and horizon sit 1,700, 1,900 and 2,120 px back. These offsets separate the meshes in depth while preserving projected height. The table gives local anchor depths before the offsets.
+The ridge, traffic, middle distance, high spans and far skyline sit 180, 318, 425, 785 and 1,090 px along the viewing direction. The three traffic lanes are spaced 23 px apart. The cloud bank, planets and horizon sit 1,700, 1,940 and 2,120 px back. The largest planetary rings fit between the widest rotated foothills and the horizon. Moving along the viewing direction preserves the projected height. The table gives local anchor depths before the offsets.
 
 Horizontal travel follows the camera position, so backing up retraces the same scenery. The near ridge, traffic lanes, middle distance and high spans hold their screen height through jumps, ramps and lifts. The deck and trackside props stay rooted in the world. A lift’s guide rails and the two landings show how far the rider has climbed.
 
@@ -361,13 +369,13 @@ Ferns carry pairs of short leaves along the curved stem. Under the jungle canopy
 
 `WeatheredRock` is an asymmetric mesh shared by rubble, cairns, hoodoos and rock shelves. Lichen grows on some uphill faces and ledges. Sandstone stacks vary in neck height, cap width, bed thickness and tilt. Crystal clusters grow shorter twins around an off-center prism. Wide outcrops sink into the downhill side of the slope. The large rocks that back the near ridge have limited depth and rotation to keep distant spires from showing through. Batches separate leaves, crowns, branches, shards and boulders so the pieces of each shape can share a draw call.
 
-`Enamel.gdshader` adds bark fibers, leaf veins and mineral grain. It bends grass, ferns, palms, kelp and trees from the root using per-instance data. Kelp follows a slow current. Other plants respond to weather, with less movement in tree trunks. Reduced Motion freezes machinery and disables plant bending. All of these props are collision-free.
+`Enamel.gdshader` projects a vein pattern from the base to the tip of each folded leaf. Fine secondary facets catch light along the edges of the quartz. Larger stones and crowns use a slanted projection so the grain wraps across the shoulder. The shader bends grass, ferns, palms, kelp and trees from the root using per-instance data. Kelp follows a slow current. Other plants respond to weather, with less movement in tree trunks. Reduced Motion freezes machinery and disables plant bending. All of these props are collision-free.
 
 The comparisons use close-up cameras in `EnvironmentSmoke.gd`. The reef panels show the same paused view with the current disabled and with a wave sampled at 3.6 seconds. Run the windowed test at 16:9 with `--fixed-fps 60`, then `python tools/EnvironmentGallery.py`.
 
 ### Planet lighting
 
-`Horizon.gdshader` draws the dust band and antialiased stars behind the planets. `CloudBank.gdshader` places wisps and two ridgelines in front of them. Wind moves only the clouds. The ridges can hide the bottom of a moon; caves and underwater sections veil the whole sky. Depth fog begins behind the rider at 836 px from the camera, reaching full strength at 2,130 px. The fog color and density respond to the region, sand and cloud cover.
+`Horizon.gdshader` draws filaments in the dust band and antialiased stars behind the planets. `CloudBank.gdshader` places wisps and two ridgelines in front of them. The gullies and highlights move with their own ridge and fade into haze toward its base. Wind moves only the clouds. The ridges can hide the bottom of a moon; caves and underwater sections veil the whole sky. Depth fog begins behind the rider at 836 px from the camera, reaching full strength at 2,130 px. The fog color and density respond to the region, sand and cloud cover.
 
 The nebula panorama wraps horizontally behind the cloud banks and ship windows. `Sunlight.gdshaderinc` aligns shafts of light with bright patches on the trail in world coordinates. Overcast weather cools the key light, while the opposing rim light blends between regional colors at transitions. The peaks have a polar aurora. Underwater, shafts break into ripples and rising bubbles, with refracted light on the rock. In caves, violet dust and mineral seams catch the light.
 
@@ -381,7 +389,7 @@ The upper right panel uses a low test sun on the planet only. `ShipSmoke.gd` res
 
 `VistaModels.cs` batches lit windows, stack markers, docking rings, reef tips and crystal seams with their parallax layer. `VistaLights.gdshader` adds a narrow halo around each lens. Cloud and fog lift their brightness, and direct sun lowers it. Reduced Motion or Reduced Flash holds the slow brightness variation steady. The lamps use no additional scene lights.
 
-`EnvironmentDepth.cs` gives cargo tugs three suspended containers and a split cab window, station ferries a raised observation deck and boarding hatch, and city skimmers swept fins and a pink running light. Each vehicle uses two batches, one for the hull and one for its lights. The same tug passes the crew deck windows. The windowed `EnvironmentSmoke.gd` captures the lighting comparison and vent sequence for `python tools/EnvironmentGallery.py`.
+`EnvironmentDepth.cs` gives cargo tugs three suspended containers and a split cab window, station ferries a raised observation deck and boarding hatch, and city skimmers swept fins and a pink running light. Each vehicle has three batches: the frame, the tapered fairings attached to it, and the running lights. The same tug passes the crew deck windows. The Hangar mining ship uses the same curved fairing for its nose, canopy and engine. The windowed `EnvironmentSmoke.gd` captures the lighting comparison and vent sequence for `python tools/EnvironmentGallery.py`.
 
 ## Weather and animated props
 
@@ -506,7 +514,7 @@ For the gallery, run `EventSmoke.gd` in a window with `--fixed-fps 60` and `-- -
 
 [Compare all nine planetary descents](art/Trails.jpg). In Industrial and City, the grated road runs over exposed basalt and masonry respectively. `RockFinish` also supplies the matching stone for the shelves and boulders below the road. Where the trail meets a deck, `TrailShoulder` carries loose stone across both edges and leaves the center clear. The windowed downhill test captures these joins in `user://smoke-runout-<biome>.png`.
 
-`DeckRelief.Shelf` builds ledges into the same mesh, with a broken lip and a sloped face that disappears into the rock below. Moss favors upward surfaces and trails over the lip in patches. Roots branch beneath planted trees. `RockJoin` mixes stone from both regions across a biome boundary and `CliffFoot` spreads boulders under adjoining piers.
+`DeckRelief.WornFace` rounds the exposed shoulders of the upper courses. Each stone has a separate smoothing group, leaving a crease at the joint. `DeckRelief.Shelf` builds ledges into the same mesh, with a rolled lip and a sloped face that disappears into the rock below. Rock fissures continue across tile boundaries. Moss favors upward surfaces and trails over the lip in patches. Roots branch beneath planted trees. `RockJoin` mixes stone from both regions across a biome boundary and `CliffFoot` spreads boulders under adjoining piers.
 
 Keep the rock faces separate on either side of a real jump. A translucent gradient behind the rider darkens the distant scenery below the lip. At a vertical step the upper face meets the lower floor. On a split platform the rock and deck hardware follow the lower route across the full width. The upper span has a recessed rim, narrow slab and short rear supports to keep the rider's helmet clear at the 13° camera angle.
 
@@ -523,7 +531,7 @@ Keep the rock faces separate on either side of a real jump. A translucent gradie
 | Ruins | Cut blocks, fluted piers, copper medallions, broken columns and trailing ivy. Capped towers carry suspended seals. A recessed cross braces the two rings of the solar gate. |
 | Deck edge | `PlatformLip` wraps the 44 px deck with a raised rear edge, chamfered front overhang extending 11 px beyond the slab, accent stripe, recessed web and lower flange. Each stair tread has its own lip. |
 | Deck hardware | `DeckHardware` panel seams, grip grooves, projecting clamps and square fasteners. Gap markers sit forward of the clamps. |
-| Support columns | Plated pier with louvers, open truss or hydraulic ram. Stepped caps, braced sockets, oxidized conduits and bolted collars share a local batch. Rail posts use separate saddles and foot plates. |
+| Support columns | Plated pier with louvers, open truss or hydraulic ram. Stepped caps and braced sockets use the same castings as the deck clamps. The hydraulic cylinder and its collars share a separate batch. Rail posts use separate saddles and foot plates. |
 
 ## Shared structures and interactions
 
@@ -552,7 +560,7 @@ Keep the rock faces separate on either side of a real jump. A translucent gradie
 
 The reinforced case, canvas field pack and pressure tank all carry a gold diamond seal. Scrap comes in a tray of parts, a motor with exposed windings or a radiator with a bent feed pipe. Look for the same toothed gear on scrap drops. Ore grows in tall, leaning or split clusters with smaller crystals at the base. The two colors show the primary and secondary minerals.
 
-`LootProp` owns breakage and reward rolls. The tile seed and site position select each design independently of the loot roll. `SalvageModel` seats the larger shells against the deck, including on slopes. The shell compresses on impact and throws out six crate pieces, eight scrap parts or five ore chips. They tumble, bounce and fade while the collectible drops fan out above them.
+`LootProp` owns breakage and reward rolls. The tile seed and site position select each design independently of the loot roll. `SalvageModel` seats the larger shells against the deck, including on slopes. The shell compresses on impact and throws out six crate pieces, eight scrap parts or five ore chips. The straps keep their woven texture and the ore chips use the same cut and growth bands as the intact crystals. They tumble, bounce and fade while the collectible drops fan out above them.
 
 [View at riding distance](art/SalvageRide.jpg) · [Watch the pull, transfer and three break animations at half speed](art/SalvagePlayback.webp)
 
@@ -601,7 +609,7 @@ After the opening mission, `MissionRoute.AddPassages` fills up to two ordinary t
 
 The passage walls use the same machine bays or stone relief as the approach. `Cascade.gdshader` stretches the flow between the cliff edge and basin. `PhaseGate.gdshader` shares one field material between the entry and exit coils. The effects sit behind the rider. Reduced Motion holds the flow, gate and arrow animations still; the lift rollers and hatch hinge continue to follow the moving floor.
 
-The lift, hatch and lockdown markers use `SignalMark.Caution`. `Enamel.gdshader` paints the warning stripes on both sides in local coordinates so they turn with the hatch. The pivot pins, lift guides and phase gate lenses run through their housings.
+The lift, hatch and lockdown markers use `SignalMark.Caution`. `Enamel.gdshader` paints the warning stripes on both sides in local coordinates so they turn with the hatch. The hinge pins and roller hubs move with their panels. The phase gate's copper bands, cyan coils and four amber locks all rotate around the same center.
 
 In Crystal Hollow, quartz hangs from the chamber roof behind the board. The broken rim of the cave wall slopes down into the exit ramp. Run `PassageSmoke.gd` windowed before rebuilding the gallery. It captures the drop into the chamber and the ride out through the mouth of the cave.
 
@@ -623,7 +631,7 @@ godot --headless --script res://tools/RouteSmoke.gd -- --mission-smoke
 godot --windowed --fixed-fps 60 --script res://tools/PassageSmoke.gd -- --mission-smoke --1080p
 godot --windowed --fixed-fps 60 --script res://tools/CrossingSmoke.gd -- --mission-smoke --1080p
 godot --windowed --fixed-fps 60 --script res://tools/RidingSmoke.gd -- --mission-smoke --1080p
-godot --windowed --fixed-fps 60 --script res://tools/DownhillSmoke.gd -- --mission-smoke --1080p --all-biomes
+godot --windowed --fixed-fps 60 --script res://tools/DownhillSmoke.gd -- --mission-smoke --1080p --all-biomes --survey-seed=736
 godot --windowed --fixed-fps 60 --script res://tools/ShipSmoke.gd -- --mission-smoke --1080p
 godot --windowed --fixed-fps 60 --script res://tools/EnvironmentSmoke.gd -- --mission-smoke --1080p
 godot --headless --fixed-fps 60 --script res://tools/WeatherSmoke.gd -- --mission-smoke
@@ -635,16 +643,20 @@ python tools/EnvironmentGallery.py
 
 The windowed environment check reads back rock transforms, column materials and terrain joins. It checks that the main ceiling crystals start inside the bounds of individual roof stones and that cactus stems clear the sandstone arches. `SceneryFixtures` samples 16 placements per constructed model and 96 per natural model against their reserved widths. It checks full rotor sweeps, hoist swing limits and a tile seam. The test also checks the depth order and projects foreground bounds at the riding camera's pitch. The four pier designs use `user://smoke-pier-{00,01,08,09}.png`. A second camera looks past the deck and weather for the corresponding structures (`smoke-works-*.png`) and six natural ridges (`smoke-grove-02.png` through `07`).
 
-`EnvironmentSmoke` also checks the depth of each traffic lane, the two batches on each ship and the shared wing and tail meshes. It toggles Reduced Motion to check that each flock or school holds its pose and then resumes moving.
+`EnvironmentSmoke` also checks the depth of each traffic lane, the hull, fairing and lamp batches on each ship, shared wing and tail meshes, and the finishes on the plants, crystals and regional landmarks. It toggles Reduced Motion to check that each flock or school holds its pose and then resumes moving.
+
+To refresh [the scenery and ship comparison](art/WorldComparison.jpg), run `EnvironmentSmoke.gd`, `RespawnSmoke.gd` and `ShipSmoke.gd` sequentially on the earlier build with `--windowed --fixed-fps 60` and `-- --mission-smoke --1080p`. Copy the matching `user://smoke-*.png` captures into `_staging/polish_world/before/`. Run the same tests on the new build, then `python -B tools/EnvironmentGallery.py --world-before _staging/polish_world/before`. The script crops both sides from the same camera coordinates. Moving actors and rewards can differ between runs.
 
 For the final parallax comparison, the test clears enemies and shots, then moves Ren 155 px right, 100 px up and back to the starting point. It checks the ride camera and layer positions with both motion settings. Compare the tower roofs between the second and third frames, then check that the scenery returns to its starting position in the fourth frame. Wildlife and wind keep moving during the standard capture.
 
-`EnvironmentSmoke`, `PassageSmoke` and `DownhillSmoke` also measure projected layer heights during both 45° ramps, the freight lift and long descents. They check that the near layers hold steady and that the skyline moves only as the camera rises or falls. `RidingSmoke` checks the same near layers through a moving flip.
+`EnvironmentSmoke`, `PassageSmoke` and `DownhillSmoke` measure projected layer heights on both 45° ramps, the freight lift and long descents. The near layers must hold steady and the skyline should move only as the camera rises or falls. `EnvironmentSmoke` checks the maximum reach of a rotated mountain against a planet with the largest rings, even when the seed produces smaller features. `RidingSmoke` checks the near layers through a moving flip.
+
+The survey seed reproduces the nine downhill captures. Omit it to sample a fresh set of missions. If the window loses focus and clears held actions, `DownhillSmoke` logs the tick and presses right again. Every descent must still cover the full test distance with zero airborne frames.
 
 `PassageSmoke` checks projected helmet clearance beneath the bridge, stages a fall and rides across the jungle–ruins boundary. `DownhillSmoke` checks all four trail profiles. Add [`--all-biomes`](GAMEPLAY_REVIEW.md#verification-and-remaining-playtests) to include every planetary starting region. The terrain sheet uses captures from all three scripts. To refresh the historical comparison after capturing the [character gallery](#rider-and-track-visuals), run `python -B tools/CharacterGallery.py` followed by `python -B tools/EnvironmentGallery.py --compare`. This reads the older artwork from Git revision `000da79`.
 
 The windowed tests project the cliff triangles at the riding camera's tilt, then sample every 16 px across intact ground to check for openings down to 1,400 px below the track. At exposed edges, `PassageSmoke` and `CrossingSmoke` check both outlines, their depth and that no rock triangle bridges a gap. The crossing fixtures include a double jump, a long cable and landings at different heights.
 
-`CrossingSmoke` checks the 16 profiles, including the end marks, chain distance and joints on live rails. In a windowed run it checks the fittings and supports for vertices above the contact line, including on slopes. It captures the first grind and rides the lower route in all ten biomes. It also rides a worn line through collapse and repair and verifies the fragments have no grind markings.
+`CrossingSmoke` checks the 16 profiles, including the end marks, chain distance and joints on live rails. In a windowed run it applies the shader's bevel correction before checking the fittings and supports for vertices above the contact line, including on slopes. It captures the first grind and rides the lower route in all ten biomes. It also rides a worn line through collapse and repair and verifies the fragments have no grind markings.
 
 Replace silhouettes in `Scenery.Draw` using the same bottom pivot and nominal 100-unit height. Keep gameplay shapes in `BuildGrindSurface` and `BuildBreakable` aligned with their 2D owners. Far silhouettes and collision-backed deck rendering live in `PlaceholderModels.cs`; `MissionView3D.cs` updates parallax and motion.

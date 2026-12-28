@@ -71,7 +71,7 @@ public sealed partial class PlaceholderModels
                 }
                 depth += height*.65f;
             }
-            batch.Attach(view,_armor,"RockJoin",castShadow:true);
+            batch.Attach(view,Casting,"RockJoin",castShadow:true);
         }
 
         void Edge(LevelTile tile,float x,float y,int side)
@@ -98,7 +98,7 @@ public sealed partial class PlaceholderModels
                 }
                 depth += size*.57f;
             }
-            batch.Attach(view,_armor,"CliffFoot");
+            batch.Attach(view,Casting,"CliffFoot");
         }
     }
 
@@ -246,13 +246,13 @@ public sealed partial class PlaceholderModels
                         var tip = new Vector3(Mathf.Sin(a),-Mathf.Cos(a),0);
                         dressing.Shards.Part(p+axis*(u*6)+tip*(h*.37f)+Vector3.Back*(front-28),
                             new(ice ? 3+h*.1f : 6+h*.15f,h,8),j%3==1 ? cap : cap.Lerp(stone,.4f),
-                            Mathf.Pi+a,finish:ice ? FinishMap.Ice : FinishMap.Crystal,yaw:x+j);
+                            Mathf.Pi+a,finish:ice ? FinishMap.Ice : FinishMap.Prism,yaw:x+j);
                     }
                 }
             }
             first = last+1;
         }
-        dressing.Attach(view,_armor,"Outcrops",castShadow:true);
+        dressing.Attach(view,Casting,"Outcrops",castShadow:true);
     }
 
     // Start beneath a planted trunk. The roots emerge through the shoulder,
@@ -293,6 +293,35 @@ public sealed partial class PlaceholderModels
 
 internal sealed partial class DeckRelief
 {
+    // Round the exposed shoulder of each stone. Its outer four edges still
+    // meet the adjacent stones exactly, with a hard break at each joint.
+    private void WornFace(Vector3 a,Vector3 b,Vector3 c,Vector3 d,
+        Vector3 tl,Vector3 tr,Vector3 br,Vector3 bl,Color body,Color cap)
+    {
+        static Vector3 Shoulder(Vector3 foot,Vector3 face)
+        {
+            var p = foot.Lerp(face,.68f);
+            p.Z = Mathf.Lerp(foot.Z,face.Z,.91f);
+            return p;
+        }
+        var u = Shoulder(a,tl);
+        var v = Shoulder(b,tr);
+        var w = Shoulder(c,br);
+        var x = Shoulder(d,bl);
+        void Edge(Vector3 p,Vector3 q,Vector3 r,Vector3 s,Vector3 left,Vector3 right,Color tint)
+        {
+            Face(p,q,r,s,tint.Darkened(.16f),tint);
+            Face(s,r,right,left,tint,body);
+        }
+        _mesh.SetSmoothGroup(_nextGroup++);
+        Edge(a,b,v,u,tl,tr,cap);
+        Edge(b,c,w,v,tr,br,body.Darkened(.15f));
+        Edge(c,d,x,w,br,bl,body.Darkened(.41f));
+        Edge(d,a,u,x,bl,tl,body.Darkened(.12f));
+        Face(tl,tr,br,bl,body);
+        _mesh.SetSmoothGroup(uint.MaxValue);
+    }
+
     // Extrude a fractured ledge from the face. Both ends and the toe pass
     // behind the shallowest facet (z=18), even on an inclined shoulder.
     public float Shelf(Vector3 center,Vector3 axis,float width,float lean,Color rock,Color cap)
@@ -306,12 +335,22 @@ internal sealed partial class DeckRelief
         var lip = P(.14f*lean,.034f+.023f*lean,front+4);
         var e = P(.19f*lean,-.24f+.08f*lean,front-3);
         var toe = P(-.26f*lean,-.81f,10);
-        Face(a,b,c,lip,rock.Lerp(cap,.51f));
-        Face(a,lip,d,d,rock.Lerp(cap,.35f));
-        Face(d,lip,e,e,rock.Darkened(.15f));
-        Face(lip,c,e,e,rock.Darkened(.24f));
-        Face(c,b,toe,e,rock.Darkened(.38f));
-        Face(a,d,e,toe,rock.Darkened(.29f));
+        var left = d.Lerp(e,.18f)+Vector3.Back*2;
+        var right = c.Lerp(e,.21f)+Vector3.Back*2;
+        var brow = lip.Lerp(e,.23f)+Vector3.Back*1.7f;
+        var top = rock.Lerp(cap,.55f);
+        _mesh.SetSmoothGroup(_nextGroup++);
+        Face(a,b,c,lip,top);
+        Face(a,lip,d,d,top);
+        Face(d,lip,brow,left,top,rock);
+        Face(lip,c,right,brow,top,rock);
+        Face(left,brow,e,e,rock,rock.Darkened(.28f));
+        Face(brow,right,e,e,rock,rock.Darkened(.28f));
+        Face(c,b,toe,right,rock.Darkened(.23f));
+        Face(a,d,left,toe,rock.Darkened(.19f));
+        Face(left,e,toe,toe,rock.Darkened(.28f));
+        Face(e,right,toe,toe,rock.Darkened(.28f));
+        _mesh.SetSmoothGroup(uint.MaxValue);
         return front;
     }
 
@@ -451,11 +490,17 @@ internal sealed partial class DeckRelief
                     if (rng.Next(2)==0) bl = tl.Lerp(br,.33f)-Vector3.Back*3;
                     else tr = tl.Lerp(br,.67f)-Vector3.Back*3;
                 }
+                bool diagonal = rng.Next(2)==0;
+                if (depth<465)
+                {
+                    WornFace(a,b,c,d,tl,tr,br,bl,body,cap);
+                    continue;
+                }
                 Face(a,b,tr,tl,cap);
                 Face(b,c,br,tr,body.Darkened(.18f));
                 Face(c,d,bl,br,body.Darkened(.46f));
                 Face(d,a,tl,bl,body.Darkened(.13f));
-                if (rng.Next(2)==0) Face(tl,tr,br,bl,body);
+                if (diagonal) Face(tl,tr,br,bl,body);
                 else Face(tr,br,bl,tl,body);
             }
             (above,below) = (below,above);

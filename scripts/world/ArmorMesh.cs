@@ -54,10 +54,15 @@ public sealed partial class PlaceholderModels
         Sweep(24,2,horizontal,rings);
 
     private static ArrayMesh Sweep(int sides, float power, bool horizontal,
+        params (float Height,float Radius,float Offset)[] rings) =>
+        Sweep(sides,power,horizontal,false,rings);
+
+    private static ArrayMesh Sweep(int sides, float power, bool horizontal, bool shortEnds,
         params (float Height,float Radius,float Offset)[] rings)
     {
         using var mesh = new SurfaceTool();
         mesh.Begin(Mesh.PrimitiveType.Triangles);
+        if (shortEnds) mesh.SetUV2(new(2,1)); // Enamel limits the return along local Y.
         var section = new Vector2[sides];
         for (int i=0;i<sides;i++)
         {
@@ -134,25 +139,28 @@ public sealed partial class PlaceholderModels
     {
         using var mesh = new SurfaceTool();
         mesh.Begin(Mesh.PrimitiveType.Triangles);
-        mesh.SetSmoothGroup(uint.MaxValue);
-        float[] widths = ribbon ? [0,.21f,.31f,.48f,.36f,.43f,.38f,.49f,.37f,.19f,0] : [0,.36f,.5f,.41f,.23f,0];
+        float[] widths = ribbon ? [0,.21f,.31f,.48f,.36f,.43f,.38f,.49f,.37f,.19f,0] :
+            [0,.27f,.428f,.5f,.476f,.383f,.26f,.13f,0];
         int last = widths.Length-1;
+        Vector2[] outline = [new(1,0),new(.55f,.29f),new(0,.49f),new(-.55f,.29f),
+            new(-1,0),new(-.55f,-.16f),new(0,-.24f),new(.55f,-.16f)];
         Vector3 Point(int row,int corner)
         {
             float t = (float)row/last, w = widths[row];
-            Vector2 section = (corner%4) switch
-            {
-                0 => new(w,0), 1 => new(0,.49f*w), 2 => new(-w,0), _ => new(0,-.24f*w)
-            };
-            if (!ribbon) return new(section.X,t-.5f,section.Y+.24f-1.74f*(t-.36f)*(t-.36f));
+            var section = outline[corner%outline.Length]*w;
+            if (!ribbon) return new(section.X,t-.5f,section.Y+.24f-1.74f*(t-.36f)*(t-.36f)
+                +section.X*.18f*Mathf.Sin(5*t));
             // The rippled edge turns over twice along the blade. Keep the
             // base on the stipe as the current moves the upper sections.
             section = section.Rotated(.74f*Mathf.Sin(9*t));
             return new(section.X+.17f*Mathf.Sin(7*t),t-.5f,section.Y+.25f*Mathf.Sin(10*t));
         }
         for (int i=0;i<last;i++)
-        for (int j=0;j<4;j++)
+        for (int j=0;j<outline.Length;j++)
         {
+            // Each half curls smoothly along its length, with crisp edges
+            // along the central rib and the two margins.
+            mesh.SetSmoothGroup((uint)(j/2));
             var a = Point(i,j);
             var b = Point(i,j+1);
             var c = Point(i+1,j+1);
@@ -170,11 +178,18 @@ public sealed partial class PlaceholderModels
         using var mesh = new SurfaceTool();
         mesh.Begin(Mesh.PrimitiveType.Triangles);
         mesh.SetSmoothGroup(uint.MaxValue);
-        Vector3 Rim(int i, bool top)
+        Vector3 Corner(int i, bool top)
         {
             float a = i%6*Mathf.Tau/6+.19f;
             float radius = top ? .46f : .5f;
             return new(radius*Mathf.Cos(a),top ? .24f+.07f*Mathf.Sin(2*a) : -.5f,radius*Mathf.Sin(a));
+        }
+        Vector3 Rim(int i,bool top)
+        {
+            // A narrow secondary facet between the six long faces catches
+            // light along the edge without rounding off the point.
+            int k = i/2;
+            return Corner(k,top).Lerp(Corner(k+(i%2==0 ? 5 : 1),top),.075f);
         }
         void Face(Vector3 a,Vector3 b,Vector3 c)
         {
@@ -182,7 +197,7 @@ public sealed partial class PlaceholderModels
             mesh.AddVertex(b);
             mesh.AddVertex(c);
         }
-        for (int i=0;i<6;i++)
+        for (int i=0;i<12;i++)
         {
             var a = Rim(i,false);
             var b = Rim(i+1,false);

@@ -17,13 +17,28 @@ float vapor(vec2 q) {
     return n+.27*noise_at(q+31.)+.12*noise_at(q*2.18)+.06*noise_at(q*4.72);
 }
 
+// Slant the gullies away from the skyline, then lose their lower slopes
+// in haze. All samples use the ridge's own parallax, independent of wind.
+vec3 hillside(vec2 p, float height, vec3 rock, vec3 haze) {
+    float drop = max(p.y-height,0.);
+    float crag = noise_at(vec2(p.x*24.+p.y*12.,p.y*5.));
+    float shelf = noise_at(p*vec2(59.,22.)+crag*1.9);
+    float light = smoothstep(.24,.76,crag+.32*(shelf-.5)-.12*sun_slope);
+    float mist = smoothstep(.018,.32,drop+.06*shelf);
+    float edge = (1.-smoothstep(.0,.036,drop))*(.32+.68*light);
+    vec3 color = rock*(.71+.38*light+.14*shelf);
+    color += haze*(.18*edge+.09*light*light);
+    return mix(color,haze,.46*mist);
+}
+
 void fragment() {
     vec2 p = VERTEX.xy*vec2(1.,-1.)/400.+vec2(seed_offset,.5);
     vec3 haze = mix(zenith,dusk,.19+.09*weather.z);
     vec2 clouds = p+pan*.075+vec2(wind,0.);
     float n = vapor(clouds*vec2(3.6,10.));
     float wisp = noise_at((p+pan*.095+vec2(1.6*wind,0.))*vec2(7.,54.));
-    float cover = n+.22*weather.x+.11*weather.y+.081*(wisp-.5);
+    float curl = noise_at(clouds*vec2(33.,69.)+n*4.);
+    float cover = n+.22*weather.x+.11*weather.y+.081*(wisp-.5)+.04*(curl-.5);
     float belt = smoothstep(-.09,.28,clouds.y);
     float opacity = smoothstep(.44,.61,cover)*(.17+.65*belt);
     float silver = smoothstep(.42,.52,cover)*(1.-smoothstep(.52,.62,cover));
@@ -37,12 +52,16 @@ void fragment() {
     vec2 near_p = p+pan*.16;
     float far_edge = .49-.19*noise_at(vec2(far_p.x*6.,2.))-.048*noise_at(vec2(far_p.x*33.,1.));
     float near_edge = .57-.22*noise_at(vec2(near_p.x*4.2,4.))-.07*noise_at(vec2(near_p.x*18.,4.));
-    float far_mask = smoothstep(far_edge,far_edge+.006,far_p.y);
-    float near_mask = smoothstep(near_edge,near_edge+.005,near_p.y);
+    far_edge -= .013*noise_at(vec2(far_p.x*92.,8.));
+    near_edge -= .024*noise_at(vec2(near_p.x*51.,7.))+.008*noise_at(vec2(near_p.x*114.,4.));
+    float far_mask = smoothstep(far_edge,far_edge+.0026,far_p.y);
+    float near_mask = smoothstep(near_edge,near_edge+.002,near_p.y);
     float glow = .39*exp(-13.*abs(far_p.y-far_edge));
     color = mix(color,haze*1.37,glow);
-    color = mix(color,haze*(.81+.22*lit),far_mask);
-    color = mix(color,zenith*(.61+.35*n),near_mask);
+    if (far_mask > 0. && near_mask < 1.)
+        color = mix(color,hillside(far_p,far_edge,haze*.86,haze*1.16),far_mask);
+    if (near_mask > 0.)
+        color = mix(color,hillside(near_p,near_edge,zenith*.84,haze*.87),near_mask);
     opacity = max(opacity,max(glow,max(far_mask,near_mask)));
     // The bank also veils the orbit as the rider enters a cave or reef.
     vec3 interior = zenith*(.49+.54*smoothstep(.02,.65,p.y)+.39*n);

@@ -248,7 +248,7 @@ public sealed partial class PlaceholderModels
             placed.Add(x);
             break;
         }
-        batch.Attach(view,_armor,tile.NaturalGround ? "HillsideProps" : "DeckEdgeProps",castShadow:true);
+        batch.Attach(view,Casting,tile.NaturalGround ? "HillsideProps" : "DeckEdgeProps",castShadow:true);
     }
 
     // Grow in small groups among the rear tufts. The petals share their

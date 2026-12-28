@@ -491,6 +491,17 @@ Combat p99 exceeded 16.67 ms in five of six baseline runs and three of six runs 
 
 Median scene load was 1,024 ms and inventory opened in 92 ms. Combat p99 ranged from 9.50 to 10.64 ms. A single run before the discovery changes measured 973 ms, 92 ms and 11.36 ms respectively. Mission-specific event selection changed the generated course: the downhill sample ended 45 px earlier than in that run, and the peak ride node count rose from 2,791 to 3,334. All three new runs agreed on end positions. Use these measurements as a new baseline; a direct speed comparison needs matching routes and repeated runs of both builds.
 
+**Scenery, props and backgrounds.** Each cell compares the environment from `91fd634` with the [updated scenery](art/WorldComparison.jpg). Both builds used the same gameplay, audio and UI code. After one warmup per build, four pairs alternated which build ran first on the RTX 4070 at 1280×720 with 4× MSAA and seed 731. Times are medians of the four runs’ percentiles in milliseconds. Draw calls and nodes are peaks. All four scenarios ended at identical rider positions in both builds.
+
+| Scenario | Median | p95 | p99 | Draw calls | Nodes |
+|---|---:|---:|---:|---:|---:|
+| Ride | 1.87 → 1.89 | 2.88 → 3.05 | 5.43 → 5.28 | 348 → 346 | 3,399 → 3,400 |
+| Downhill | 1.74 → 1.69 | 2.48 → 2.28 | 3.18 → 2.87 | 300 → 300 | 3,279 → 3,280 |
+| Combat with 20 added raiders | 4.52 → 3.72 | 6.70 → 5.57 | 12.34 → 12.26 | 346 → 344 | 4,009 → 4,010 |
+| Inventory with 500 added items | 1.83 → 1.67 | 2.44 → 2.44 | 3.00 → 2.82 | 714 → 713 | 4,212 → 4,213 |
+
+Median scene load went from 1,219 to 1,204 ms. Ride p95 rose by 0.17 ms. Combat medians varied from 3.75 to 5.58 ms on the baseline and 3.63 to 3.89 ms with the new scenery. The ranges overlap, so these runs do not establish a consistent speedup. The [eight new finishes](ENVIRONMENT_INVENTORY.md#surface-textures) add about 5.3 MiB across the pigment and relief arrays.
+
 ### Crowded combat at 1080p
 
 ```sh

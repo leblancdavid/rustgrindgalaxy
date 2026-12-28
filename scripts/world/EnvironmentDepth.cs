@@ -55,8 +55,8 @@ public sealed partial class PlaceholderModels
         float scale = .79f+.16f*Mathf.Sin(center.X*.23f);
         var pivot = center-MissionView3D.RideBasis.Z*56;
         Vector3 P(float x,float y,float z=0) => pivot+new Vector3(dir*x,y,z)*scale;
-        void Bar(float x,float y,float z,float w,float h,float d,Color color,float tilt=0) =>
-            ship.Part(P(x,y,z),new Vector3(w,h,d)*scale,color,dir*tilt);
+        void Bar(float x,float y,float z,float w,float h,float d,Color color,float tilt=0,FinishMap? finish=null) =>
+            ship.Part(P(x,y,z),new Vector3(w,h,d)*scale,color,dir*tilt,finish:finish);
         Bar(0,0,0,215,26,38,hull);
         Bar(11,13,0,151,14,30,trim,.06f);
         Bar(95,-5,0,31,14,33,paint,.22f);
@@ -69,12 +69,12 @@ public sealed partial class PlaceholderModels
         {
             int x = j*35;
             // The cargo bays span the hull. Each end has its own running light.
-            Bar(x,1,0,31,16,43,dark);
+            Bar(x,1,0,31,16,43,dark,finish:FinishMap.Bulkhead);
             Bar(x,6,0,28,3,45,trim);
             lamps.SideLights(P(x-6,1),21.8f*scale,9*scale,1.8f*scale,paint);
             if (zone==Biome.Industrial)
             {
-                Bar(x,-18,0,31,25,26,j%2==0 ? paint : hull);
+                Bar(x,-18,0,31,25,26,j%2==0 ? paint : hull,finish:FinishMap.Bulkhead);
                 Bar(x,-27,0,29,5,29,trim);
             }
             else
@@ -87,12 +87,12 @@ public sealed partial class PlaceholderModels
         }
         for (int j=-1;j<=1;j++)
         {
-            Bar(-98,j*12,0,37,10,34,hull);
+            Bar(-98,j*12,0,37,10,34,hull,finish:FinishMap.Radiator);
             Bar(-108,j*12,0,6,11,36,trim);
             lamps.Lamp(P(-119,j*12),9,6,new("74d4ff"));
             lamps.Lamp(P(-132,j*12),26-10*Mathf.Abs(j),2,new("559bfa"));
         }
-        ship.Attach(_skyline,_armor,"Freighter");
+        ship.Attach(_skyline,Casting,"Freighter");
         AttachLights(lamps,_skyline);
     }
 
@@ -150,7 +150,7 @@ public sealed partial class PlaceholderModels
                         ridge.Part(p+new Vector3(side*24,-66,11),new(8,64,9),steel);
                         ridge.Part(p+new Vector3(side*24,-43,16),new(12,7,3),accent);
                     }
-                    ridge.Part(p+new Vector3(0,-27,11),new(36,30,6),steel);
+                    ridge.Part(p+new Vector3(0,-27,11),new(36,30,6),steel,finish:FinishMap.Bulkhead);
                     int slats = scatter.Next(2,5);
                     for (int j=0;j<slats;j++)
                         ridge.Part(p+new Vector3(0,-19-j*5,15),new(28,3,3),baseColor);
@@ -228,13 +228,13 @@ public sealed partial class PlaceholderModels
             foreach (var (kind,foot,size,paint,trim) in plants)
                 if (terraces.Place(kind,foot.X,size))
                     ridge.Draw(kind,foot,size,paint,trim);
-            ridge.Attach(_ridge,_armor ??= ArmorMesh(),"Grove");
+            ridge.Attach(_ridge,Casting,"Grove");
 
             var high = new Scenery(finish:LandscapeFinish(zone));
             if (rng.Next(5) != 0)
                 HighSpan(high,zone,new(start*OverheadSpeed+rng.Next(33,77),rng.Next(69,119),-198),
                     rng,sky.Lerp(stone,.41f),sky.Lerp(accent,.65f));
-            high.Attach(_overhead,_armor,"Span");
+            high.Attach(_overhead,Casting,"Span");
 
             // The nearest silhouettes skim the lower screen edge, below the playable lane.
             var front = new Scenery(_foliage,LandscapeFinish(zone));
@@ -256,7 +256,7 @@ public sealed partial class PlaceholderModels
                 if (fringe.Place(pack.Scatter,p.X-43,size))
                     front.Draw(pack.Scatter,p+Vector3.Left*43,size,dark,baseColor);
             }
-            front.Attach(_foreground,_armor,"Fringe");
+            front.Attach(_foreground,Casting,"Fringe");
         }
     }
 
@@ -445,7 +445,9 @@ public sealed partial class PlaceholderModels
         _middle.Position = MissionView3D.BackgroundPosition(focus,MiddleSpeed,425);
         _overhead.Position = MissionView3D.BackgroundPosition(focus,OverheadSpeed,785);
         _skyline.Position = MissionView3D.BackgroundPosition(focus,SkylineSpeed,1090,skyTravel);
-        _orbit.Position = MissionView3D.BackgroundPosition(focus,OrbitSpeed,1900,skyTravel);
+        // At 13° the widest rotated foothill reaches Z -1718. Leave room
+        // for both sides of the largest ring before the horizon at Z -2066.
+        _orbit.Position = MissionView3D.BackgroundPosition(focus,OrbitSpeed,1940,skyTravel);
         _foreground.Visible = !_weather.ReducedMotion;
         // Lower the fringe only when the camera trails a fast fall.
         var fringe = MissionView3D.BackgroundPosition(focus,FringeSpeed,0);
@@ -527,6 +529,10 @@ public sealed partial class PlaceholderModels
             for (int s=-1;s<=1;s+=2)
                 tail.Plate(edge,.48f,.9f,new(.65f,0),new(-4,s*3.4f),new(-3,s*.61f),new(-1.15f,0));
             frame.Solid(orb,default,new(10.3f,4.9f,3.3f),body,edge);
+            // A lateral line and two gill bars on each flank.
+            frame.Bar(edge,1.66f,new(-3.7f,.34f),new(1.7f,.86f),.29f,.67f);
+            for (int j=0;j<2;j++)
+                frame.Bar(pale,1.69f,new(.7f+j*.69f,.54f),new(.31f+j*.69f,-.61f),.21f,.44f);
             frame.Plate(edge,.42f,1,new(-3.6f,3.5f),new(.46f,3.1f),new(2,1),new(-2,1));
             frame.Plate(shade,.31f,1,new(-3.4f,-3.4f),new(-3,-1.3f),new(.2f,-1.4f));
             frame.Plate(shade,1.75f,.9f,new(-.4f,.1f),new(.8f,-.32f),new(-2,-2.55f));
@@ -622,21 +628,31 @@ public sealed partial class PlaceholderModels
         }
     }
 
+    // The broad end sockets into the frame. Turn the shell with the lane
+    // direction so the taper always points toward the nose of the craft.
+    private static ArrayMesh _fairing;
+    internal static ArrayMesh Fairing => _fairing ??= Sweep(20,2.7f,true,(-.5f,0,0),(-.5f,.34f,0),
+        (-.44f,.466f,0),(-.28f,.5f,0),(.09f,.465f,0),(.28f,.397f,0),(.43f,.265f,0),(.49f,.123f,0),(.5f,0,0));
+
     private void BuildShuttle(Node3D actor,Biome zone,int dir,Color hull,Color trim)
     {
         var body = new Scenery();
+        var shells = new Scenery(finish:FinishMap.Enamel);
         var lamps = new Scenery();
         var steel = hull.Lightened(.26f);
         var edge = trim.Lerp(Ice,.38f);
         var seal = hull.Darkened(.56f);
         var glass = new Color("a9dcff");
         Vector3 P(float x,float y,float z=0) => new(x*dir,y,z);
+        void Pod(float x,float y,float z,Vector3 size,Color tint,float tilt=0) =>
+            shells.Part(P(x,y,z),size,tint,tilt*dir,yaw:dir<0 ? Mathf.Pi : 0);
         if (zone == Biome.Industrial)
         {
             actor.Name = "CargoTug";
-            body.Part(P(0,0),new(54,6,12),hull);
-            body.Part(P(18,5),new(15,9,10),steel);
-            body.Part(P(25,3),new(5,9,8),hull,-dir*.4f);
+            body.Part(P(-4,0),new(44,6,12),hull,finish:FinishMap.Panel);
+            Pod(21,1,0,new(19,8,12),steel);
+            Pod(18,5,0,new(20,10,11),steel);
+            body.Part(P(25,3),new(2,7,11),trim,-dir*.44f);
             body.Part(P(19,9),new(18,2,12),trim);
             body.Part(P(19,6),new(15,4,12),seal);
             lamps.SideLights(P(21.8f,6),6.2f,7,2.1f,new("ffc286"));
@@ -647,19 +663,21 @@ public sealed partial class PlaceholderModels
             {
                 float x = k*14;
                 var enamel = k==0 ? trim.Lerp(new Color("df7833"),.67f) : steel;
-                body.Part(P(x,-7),new(13,11,11),enamel,finish:FinishMap.Panel);
+                body.Part(P(x,-7),new(13,11,11),enamel,finish:FinishMap.Bulkhead);
                 for (int s=-1;s<=1;s+=2)
                 {
                     body.Part(P(x+s*4,-6),new(2,12,13),seal);
                     body.Part(P(x+s*4,-2),new(3,2,14),edge);
                 }
                 body.Part(P(x,-6),new(3,3,12),edge,.785f);
+                body.Part(P(x,-6),new(1.7f,1.7f,13),seal,.785f);
+                body.Part(P(x,-10),new(8,1,12),trim);
                 body.Part(P(x,-12),new(11,2,13),hull);
             }
             body.Part(P(-20,6),new(5,10,5),steel,.42f*dir);
             body.Part(P(-21,9),new(6,2,6),trim,.42f*dir);
-            body.Part(P(-4,4),new(22,3,8),steel);
-            body.Part(P(3,7),new(7,4,6),hull);
+            Pod(-4,4,0,new(23,4,8),steel);
+            body.Part(P(3,7),new(7,4,6),steel,finish:FinishMap.Radiator);
             body.Part(P(6,9),new(1.4f,6,2),steel);
             body.Part(P(17,1),new(14,2,14),trim);
             lamps.SideLights(P(-13,0),6.2f,5,1,new("ffd098"));
@@ -668,14 +686,15 @@ public sealed partial class PlaceholderModels
         else if (zone == Biome.Station)
         {
             actor.Name = "StationFerry";
-            body.Part(default,new(50,12,12),hull);
+            body.Part(P(-2,0),new(44,12,12),hull,finish:FinishMap.Panel);
+            Pod(20,0,0,new(17,12,12),steel);
             body.Part(P(0,6),new(37,3,10),steel);
-            body.Part(P(24,0),new(8,11,9),steel,.42f*dir);
+            body.Part(P(23,0),new(1.7f,10,12),trim,.42f*dir);
             body.Part(P(22,5),new(9,3,11),edge,-.22f*dir);
             body.Part(P(0,-2),new(43,1.5f,14),trim);
             body.Part(P(-1,2),new(40,5.4f,13),seal);
             // Raised observation deck and a recessed boarding hatch.
-            body.Part(P(-7,8),new(17,6,9),hull);
+            Pod(-7,8,0,new(21,7,9),hull);
             body.Part(P(-7,11),new(18,2,10),edge);
             for (int j=-1;j<=1;j++) lamps.SideLights(P(-7+j*4.6f,8.4f),4.7f,3,1.5f,trim.Lerp(glass,.5f));
             for (int i=-3;i<=3;i++)
@@ -685,8 +704,11 @@ public sealed partial class PlaceholderModels
             lamps.SideLights(P(-1,2),8.7f,1.6f,1.6f,new("ffc775"));
             for (int s=-1;s<=1;s+=2)
             {
-                body.Part(P(s*13,-7),new(14,5,10),steel,finish:FinishMap.Grate);
+                Pod(s*13,-7,0,new(17,6,10),steel);
+                body.Part(P(s*13,-7),new(11,4,10.3f),steel,finish:FinishMap.Radiator);
                 body.Part(P(s*13,-9.3f),new(10,1,8),trim);
+                body.Part(P(s*10,-4),new(15,.8f,13),edge);
+                for (int k=0;k<3;k++) body.Part(P(-1+s*(2.7f+5.4f*k),2),new(.6f,5,13.3f),steel);
                 // A pair of landing skids under each drive housing.
                 for (int side=-1;side<=1;side+=2)
                     body.Part(P(s*13,-10,side*4),new(15,2.5f,3),hull);
@@ -696,13 +718,13 @@ public sealed partial class PlaceholderModels
         else
         {
             actor.Name = "CitySkimmer";
-            body.Part(default,new(45,5,9),hull);
-            body.Part(P(7,3),new(16,6,8),steel,-dir*.14f);
-            body.Part(P(19,0),new(14,4,8),steel,-dir*.17f);
+            Pod(0,0,0,new(48,6,9),hull);
+            Pod(7,3,0,new(19,7,9),steel,-.14f);
+            Pod(19,0,0,new(16,5,9),steel,-.17f);
             body.Part(P(-17,5),new(5,11,5),hull,.63f*dir);
             body.Part(P(-20,9),new(4,1.5f,7),trim);
             body.Part(P(-14,5),new(11,3,4),steel,-dir*.65f);
-            body.Part(P(-5,2),new(13,3,11),trim,-dir*.16f,finish:FinishMap.Grate);
+            body.Part(P(-5,2),new(13,4,11),trim,-dir*.16f,finish:FinishMap.Radiator);
             body.Part(P(7,4),new(15,4,10),seal,-dir*.14f);
             body.Part(P(5,6.5f),new(13,1,9),edge,-dir*.14f);
             body.Part(P(-4,-4),new(18,3,6),steel,.12f*dir);
@@ -710,8 +732,10 @@ public sealed partial class PlaceholderModels
             for (int side=-1;side<=1;side+=2)
             {
                 body.Part(P(-10,-1,side*5),new(13,3,7),hull,.18f*dir);
-                body.Part(P(-12,-2,side*8),new(12,4,4),steel,.18f*dir);
+                Pod(-12,-2,side*8,new(14,4.5f,4),steel,.18f);
                 body.Part(P(-17,-3,side*8),new(3,4.5f,4.5f),trim,.18f*dir);
+                body.Part(P(-13,-2.2f,side*9.8f),new(5,.8f,1),edge,.18f*dir);
+                body.Part(P(12,0,side*4.3f),new(14,.8f,1),trim,-.16f*dir);
             }
             lamps.SideLights(P(8,4),5.2f,10,1.8f,glass,-dir*.14f);
             lamps.SideLights(P(2,-1),4.7f,9,1.3f,new("ef8fd2"));
@@ -719,7 +743,8 @@ public sealed partial class PlaceholderModels
             lamps.SideLights(P(-4,-4),3.2f,10,1,trim,.12f*dir);
         }
         int rear = zone == Biome.City ? -21 : -25;
-        body.Part(P(rear,0),new(8,8,13),steel);
+        Pod(rear,0,0,new(12,10,13),steel);
+        body.Part(P(rear+4,0),new(3,7,12),trim,finish:FinishMap.Radiator);
         body.Part(P(rear+1,0),new(5,5,15),seal,.785f);
         body.Part(P(rear+1,0),new(3,3,16),edge,.785f);
         body.Part(P(rear-4,0),new(2,10,11),hull);
@@ -727,7 +752,8 @@ public sealed partial class PlaceholderModels
             body.Part(P(rear-5,s*3.8f),new(4,1.6f,11),steel,-s*.31f*dir);
         lamps.Lamp(P(rear-5,0),2.5f,6,glass);
         lamps.Lamp(P(rear-11,0),10,1.4f,new("619fcd"));
-        body.Attach(actor,_armor,"Fuselage");
+        var frame = body.Attach(actor,Casting,"Fuselage");
+        shells.Attach(frame,Fairing,"Fairings");
         AttachLights(lamps,actor);
     }
 }

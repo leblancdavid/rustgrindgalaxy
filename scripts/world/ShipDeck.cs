@@ -101,7 +101,7 @@ public partial class ShipDeck : Node2D
             sun.Basis.Z,Mathf.DegToRad(14),new("cb8956"));
         Box(320,-16,-24,650,40,88,"23334e");
         Box(320,-36,-30,640,3,12,"567390");
-        Box(320,-235,-73,650,133,14,"172237");
+        _models.Box(_scene,new(320,-235,-73),new(650,133,14),new("172237"),finish:FinishMap.Panel);
         Box(320,-291,-8,650,26,104,"34455b");
         var rail = new Node3D { Position = new(line.Position.X,-line.Position.Y,PlaceholderModels.RailDepth) };
         _scene.AddChild(rail);
@@ -110,8 +110,8 @@ public partial class ShipDeck : Node2D
         for (int x = 10; x <= 630; x += 124)
         {
             Box(x,-154,-53,10,250,20,"384965");
-            Box(x,-47,-46,22,21,28,"1e3148");
-            Box(x,-173,-45,19,18,27,"516581");
+            _models.Cowl(_scene,new(x,-47,-46),new(22,21,28),new("1e3148"),finish:FinishMap.Bulkhead);
+            _models.Cowl(_scene,new(x,-173,-45),new(19,18,27),new("516581"),profile:PlaceholderModels.Casting);
             frames.Grille(ArmorDetails.Brass,-29.5f,5,new(x,-173),13,10);
             Box(x,-110,-41,6,110,4,"14263e");
             Box(x,-101,-38,2,75,2,"60a5be");
@@ -136,7 +136,14 @@ public partial class ShipDeck : Node2D
                     frames.Disc(ArmorDetails.Alloy,-30,P(11,8),1.4f);
                 }
             }
-            for (int row=0;row<4;row++) Box(x,-80-row*19,-37,13,3,9,"516581");
+            for (int row=0;row<4;row++)
+            {
+                int y = -80-row*19;
+                _models.Cowl(_scene,new(x,y,-37),new(13,4,9),new("516581"),profile:PlaceholderModels.Casting);
+                frames.Bar(ArmorDetails.Carbon,-32,new(x-4,y),new(x+4,y),1.7f,2);
+                for (int side=-1;side<=1;side+=2)
+                    frames.Disc(ArmorDetails.Alloy,-31.6f,new(x+side*4,y),.82f);
+            }
         }
         _models.Fit(_scene,frames.Bake());
         for (int x = 16; x < 640; x += 32)
@@ -145,7 +152,8 @@ public partial class ShipDeck : Node2D
                 .Layers |= PlaceholderModels.TrackLayer;
             Box(x,-279,40,26,3,5,"18263c");
             Box(x,-278,42,15,2,3,"64ccd7");
-            _models.Hull(_scene,new(x,-293,45),new(25,8,4),new("293d58"),finish:FinishMap.Grate);
+            _models.Cowl(_scene,new(x,-293,45),new(25,8,4),new("384e68"),finish:FinishMap.Radiator,
+                profile:PlaceholderModels.Casting);
         }
         for (int i = 0; i < 5; i++) StationModel(i);
         for (int i=0;i<_badges.Length;i++)
@@ -164,10 +172,12 @@ public partial class ShipDeck : Node2D
     {
         int x = X(i);
         string tint = Lights[i];
-        _models.Hull(_scene,new(x,-249,-44),new(108,64,35),new("34405a"));
-        _models.Hull(_scene,new(x,-237,-24),new(94,46,9),new("101d32"));
-        _models.Hull(_scene,new(x,-206,-33),new(114,18,10),new("0a1526"));
-        _models.Hull(_scene,new(x,-40,-18),new(68,9,12),new("172032"));
+        _models.Cowl(_scene,new(x,-249,-44),new(108,64,35),new("34405a"),finish:FinishMap.Panel);
+        _models.Cowl(_scene,new(x,-237,-24),new(94,46,9),new("101d32"),finish:FinishMap.Bulkhead,
+            profile:PlaceholderModels.Casting);
+        _models.Cowl(_scene,new(x,-206,-33),new(114,18,10),new("0a1526"),profile:PlaceholderModels.Casting)
+            .PrintPanel(PanelPrint.Engine);
+        _models.Cowl(_scene,new(x,-40,-18),new(68,9,12),new("172032"),finish:FinishMap.Panel);
         Box(x,-43,-10,51,2,3,"bce7ff");
         var ceiling = new Color(tint).Lerp(new Color("d8edff"),.64f);
         _models.Halo(_scene,ceiling,104,38).Position = new(x,-44,-12);
@@ -180,12 +190,14 @@ public partial class ShipDeck : Node2D
         _scene.AddChild(lamp);
         for (int s=-1;s<=1;s+=2)
         {
-            _models.Hull(_scene,new(x+s*47,-240,-18),new(12,48,13),new("506886"));
-            Box(x+s*47,-237,-10,5,27,3,"152538");
-            for (int n=0;n<4;n++) Box(x+s*47,-230-5*n,-8,3,2,2,n<=i ? tint : "3a5366");
+            _models.Cowl(_scene,new(x+s*47,-240,-18),new(13,48,13),new("506886"),finish:FinishMap.Bulkhead);
+            _models.Cowl(_scene,new(x+s*47,-237,-10),new(6,27,3),new("152538"),profile:PlaceholderModels.Casting);
+            for (int n=0;n<4;n++)
+                _models.Cowl(_scene,new(x+s*47,-230-5*n,-8),new(3.5f,2,2),new(n<=i ? tint : "3a5366"));
             Box(x+s*33,-219,-18,12,1,2,tint);
         }
-        Box(x,-263,-21,108,10,37,"596882");
+        _models.Cowl(_scene,new(x,-263,-21),new(108,10,37),new("596882"),finish:FinishMap.Panel,
+            profile:PlaceholderModels.Casting);
         Box(x-36,-258,-9,17,2,5,tint);
         Box(x+38,-258,-9,9,2,5,tint);
         _lights[i] = Box(x,-280,43,96,4,5,tint);

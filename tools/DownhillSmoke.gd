@@ -68,6 +68,10 @@ func run():
 		var heights = initial
 		for i in 1650:
 			await physics_frame
+			# Losing window focus clears held actions during a long capture.
+			if not Input.is_action_pressed("ui_right"):
+				print(zone," restoring right input at tick ",i)
+				Input.action_press("ui_right")
 			heights = check_backdrop_height(camera,heights)
 			peak = max(peak,rider.velocity.x)
 			var dx = rider.position.x-beacon.position.x
@@ -91,10 +95,10 @@ func run():
 		Input.action_release("ui_right")
 		var drop = initial.x-heights.x
 		var drift = heights.y-initial.y
-		assert(drop > 300 and drift > 0 and drift < 11)
-		assert(beam_frames>22)
 		print(zone," distance ",rider.position.x-start.position.x," peak ",peak," airborne frames ",air," camera drop ",drop," skyline rise ",drift)
 		assert(rider.position.x > start.position.x+3840 and peak > 290 and air == 0)
+		assert(drop > 300 and drift > 0 and drift < 11)
+		assert(beam_frames>22)
 		root.get_node("GameState").FailActiveMission()
 	fixtures.queue_free()
 	await finish("DOWNHILL SMOKE PASSED")

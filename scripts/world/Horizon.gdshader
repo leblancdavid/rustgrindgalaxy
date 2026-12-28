@@ -46,9 +46,12 @@ void fragment() {
     vec2 band = vec2(p.x,p.y+.24*sin(1.8*p.x)+.04);
     float dust = billows(band*vec2(3.,9.));
     float stripe = 1.-smoothstep(.02,.31,abs(band.y-.15+.19*(dust-.5)));
+    float lace = noise_at(band*vec2(19.,71.)+vec2(3.,6.)*dust);
+    float filament = 1.-smoothstep(.012,.09,abs(dust+.085*lace-.56));
     color += (zenith+.1*dusk)*stripe*smoothstep(.29,.77,dust)*.88;
     color += dusk*.08*stripe*smoothstep(.57,.64,dust);
     color += stars*(.52+.09*weather.z)*(1.-.61*weather.x);
+    color += (dusk*.14+vec3(.035,.018,.072))*stripe*filament*(.34+.66*lace)*(1.-.74*weather.x);
     color += star_field(p*21.)*(.83-.54*weather.x)*(1.-.7*light);
     if (polar > .001) {
         float fold = .13*sin(4.3*p.x)+.034*sin(16.*p.x)+dust*.08;
@@ -63,6 +66,7 @@ void fragment() {
         float cloud_light = smoothstep(.24,.82,nebula+.19*stripe);
         color = zenith*(.39+2.*cloud_light)+dusk*cloud_light*cloud_light*(.19+.56*dust);
         color = color*.59 + stars*.86 + star_field(p*23.)*.43;
+        color += (vec3(.067,.085,.16)+.19*dusk)*filament*cloud_light*lace;
     }
     ALBEDO = mix(zenith*(.47+.78*light+.25*dust),color,open_sky);
 }

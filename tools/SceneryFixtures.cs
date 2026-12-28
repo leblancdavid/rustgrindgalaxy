@@ -21,7 +21,6 @@ public sealed partial class PlaceholderModels
             _frontLip.Place(Form.Scrap,1190,.12f)) return false;
         // The dummy renderer discards the individual instance transforms.
         if (DisplayServer.GetName()=="headless") return true;
-        _armor ??= ArmorMesh();
         bool valid = true;
         int count = 0;
         foreach (var form in Enum.GetValues<Form>())
@@ -35,7 +34,7 @@ public sealed partial class PlaceholderModels
                 var layer = new Node3D();
                 var frame = new Scenery();
                 Landmark(layer,frame,form,origin,1,Steel,Ice);
-                frame.Attach(layer,_armor);
+                frame.Attach(layer,Casting);
                 foreach (var part in layer.FindChildren("*","MultiMeshInstance3D",true,false))
                 {
                     if (part.Name=="VistaLights") continue; // Translucent halos.

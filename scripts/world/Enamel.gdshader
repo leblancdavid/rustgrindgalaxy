@@ -71,9 +71,17 @@ float signal_ink(vec3 p, float symbol) {
 }
 
 void vertex() {
+	extent = vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
+	if (UV2.x > 1.5) {
+		// Limit the return on long castings and the end caps of pipes.
+		// Keep the full authored length and the original cross-section.
+		vec3 limit = UV2.y > .5 ? vec3(1.,min(1.,1.45*min(extent.x,extent.z)/max(extent.y,.001)),1.)
+			: min(vec3(1.),1.45*min(extent.x,extent.y)/max(extent,vec3(.001)));
+		VERTEX = sign(VERTEX)*(.5-(.5-abs(VERTEX))*limit);
+		NORMAL = normalize(NORMAL/max(limit,vec3(.001)));
+	}
 	impact_uv = impact_coords(VERTEX);
 	local = VERTEX;
-	extent = vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
 	finish_position = VERTEX*extent;
 	if (!unit_part) {
 		local = vec3(0.);
@@ -139,24 +147,56 @@ void fragment() {
 		// Keep grain legible at the middle ridge. Local offsets break up identical
 		// samples on adjacent parts without sliding as the parallax layers move.
 		bool crown = layer == CANOPY;
+		bool stone = layer >= BASALT && layer <= ICE;
+		bool fitting = layer >= BULKHEAD && layer <= FRIEZE;
+		// A slanted projection across the crown carries the paint over
+		// the shoulder without a diagonal seam at the change of normal.
+		vec2 slope = vec2(finish_position.x,-finish_position.y)+finish_position.z*vec2(.29,.65);
 		vec2 texel = projected/pitch;
-		if (layer == PANEL) texel = projected/74.+vec2(.25,.17);
+		if (fitting) texel = fitted_panel(uv,span);
+		else if (layer == PANEL) texel = projected/58.+vec2(.25,.17);
 		else if (layer == BARK) texel = (extent.x > extent.y ? projected.yx : projected)/vec2(38.,82.);
-		else if (crown) texel = projected/62.+fract(extent.xy*vec2(.193,.371));
-		else if (layer == LICHEN) texel = projected/77.+fract(extent.xy*.177);
-		else if (layer >= BASALT && layer <= CRYSTAL) texel += fract(extent.xy*vec2(.371,.197));
+		else if (crown) texel = slope/47.+fract(extent.xy*vec2(.193,.371));
+		else if (layer == MOSS) texel = slope/19.+fract(extent.xy*.177);
+		else if (layer == LICHEN) texel = slope/64.+fract(extent.xy*.177);
+		else if (layer == FROND) texel = local.xy*vec2(1.,-1.)+.5;
+		else if (layer == PRISM) texel = vec2(local.x+.46*local.z,-local.y)+.5;
+		else if (layer == POLYP) texel = slope/34.+fract(extent.xy*.2);
+		else if (stone || layer == REEF || layer == SPORE) texel = slope/pitch+fract(extent.xy*vec2(.371,.197));
+		else if (layer == LEAF || layer == CRYSTAL) texel += fract(extent.xy*vec2(.371,.197));
 		float strength = layer >= COPPER ? mix(1.15,.78,depth) : mix(.86,.42,depth);
 		vec3 tint = surface_finish(texel,layer,strength,VERTEX,ALBEDO,NORMAL,ROUGHNESS);
-		if (layer == PANEL || layer == COPPER) {
+		if (fitting) {
+			float gold = smoothstep(.13,.41,tint.r-tint.b);
+			float steel = smoothstep(.45,.79,tint.b);
+			ALBEDO = mix(ALBEDO,vec3(.52,.27,.071),gold*.72);
+			ALBEDO *= .64+.87*tint.g;
+			METALLIC = layer == FRIEZE ? .5*gold : .32;
+			EMISSION += (.044*steel*vec3(.47,.69,.98)+vec3(.13,.063,.019)*gold)*(1.-.78*depth);
+			if (layer == SOLAR) {
+				ALBEDO += vec3(.024,.063,.18)*steel;
+				EMISSION += vec3(.027,.061,.13)*steel*(.5+up);
+			}
+		} else if (layer == PANEL || layer == COPPER) {
 			float oxide = texture(pigments,vec3(projected/vec2(46.,79.),COPPER)).g;
 			float scuff = smoothstep(.43,.62,oxide);
 			ALBEDO = mix(ALBEDO,ALBEDO*vec3(1.59,.83,.54),scuff*.63);
 			METALLIC = .29-.21*scuff;
 			ROUGHNESS += .15*scuff;
-		} else if (layer == BASALT || layer == MASONRY) {
-			// Light mineral specks and a darker cleft in the large facing stones.
-			float flecks = texture(pigments,vec3(projected/23.,MASONRY)).g;
-			ALBEDO *= .72+.57*flecks+.25*smoothstep(.52,.64,tint.g);
+		} else if (stone) {
+			vec3 bed = texture(pigments,vec3(slope/vec2(94.,71.)+fract(extent.xy*.079),FAULT)).rgb;
+			float vein = smoothstep(.56,.81,bed.r);
+			ALBEDO *= .65+.78*bed.g+.25*vein;
+			if (layer == SANDSTONE) {
+				ALBEDO *= mix(vec3(.74,.55,.51),vec3(1.27,1.09,.87),tint.r);
+				EMISSION += vec3(.12,.056,.025)*vein*up;
+			} else if (layer == ICE) {
+				float frost = smoothstep(.08,.87,face.y+.44*bed.r);
+				ALBEDO = mix(ALBEDO,base*vec3(1.2,1.3,1.5),.53*frost);
+				EMISSION += vec3(.13,.23,.32)*(.45*frost+.6*vein)*up;
+			}
+		} else if (layer == MOSS) {
+			EMISSION += base*vec3(.68,1.,.74)*tint.g*(.23+.6*up);
 		} else if (layer == LICHEN) {
 			float sprout = smoothstep(.31,.57,tint.g);
 			ALBEDO = mix(ALBEDO,base*vec3(1.09,1.43,.64)*(.54+up),sprout*.56);
@@ -167,13 +207,14 @@ void fragment() {
 		} else if (layer == BARK) {
 			float fiber = smoothstep(.18,.4,tint.r);
 			ALBEDO *= vec3(1.36,1.09,.94)*(.63+.74*fiber);
-		} else if (layer == REEF) {
+		} else if (layer == REEF || layer == POLYP) {
 			// Pick out the mouths of the sponges in blue light. Let the
 			// smaller pores recede on the dark rock and distant branches.
-			float pores = smoothstep(.23,.56,tint.r-.27*tint.b);
+			float pores = layer == POLYP ? smoothstep(.56,.93,tint.r) : smoothstep(.23,.56,tint.r-.27*tint.b);
 			ALBEDO *= .7+.64*tint.g;
 			EMISSION += base*vec3(.26,.105,.083)*up;
 			EMISSION += vec3(.09,.035,.019)*pores*(.18+.82*up)*(1.-.7*depth);
+			if (layer == POLYP) EMISSION += vec3(.064,.19,.21)*pores*up;
 		} else if (layer == MEMBRANE) {
 			float vein = smoothstep(.14,.39,tint.r);
 			ALBEDO *= .48+.68*vein;
@@ -188,6 +229,10 @@ void fragment() {
 			float buds = smoothstep(.47,.8,tint.g)*(.26+.74*up);
 			ALBEDO *= mix(vec3(.77,.87,.98),vec3(1.76,1.43,.73),buds);
 			EMISSION += base*(vec3(.62,.94,.52)*tint.g*up*.43+.19*buds);
+		} else if (layer == FROND) {
+			float vein = smoothstep(.58,.91,tint.g);
+			ALBEDO *= vec3(.84,.98,.76)+vec3(.92,.66,.34)*vein;
+			EMISSION += base*vec3(.87,1.,.55)*(.16+.37*vein+.21*rim)*(.31+.69*up);
 		} else if (layer == LEAF) {
 			EMISSION += base*vec3(.83,1.,.56)*tint.g*up*.39;
 			// Resolve the midrib and secondary veins only on broad, upright blades.
@@ -198,6 +243,15 @@ void fragment() {
 			float detail = smoothstep(1.2,1.8,extent.y/extent.x)*(1.-smoothstep(.045,.25,width));
 			ALBEDO *= 1.+detail*(.72*spine+.38*vein);
 			EMISSION += base*detail*(.23*spine+.09*vein);
+		} else if (layer == PRISM) {
+			// Growth bands refract light down the flanks. The cut crown
+			// and fine arrises stay lighter than the body of the shard.
+			float facet = smoothstep(.56,.93,tint.g);
+			float cut = smoothstep(.16,.68,face.y);
+			vec3 light = mix(base,vec3(.41,.37,1.),.18);
+			ALBEDO += base*vec3(.43,.25,.57);
+			EMISSION += light*(.07+.38*facet+.34*cut+.19*rim)*(.34+.66*up)*(1.-.62*depth);
+			ROUGHNESS = .23+.16*tint.r;
 		} else if (layer == CRYSTAL) {
 			EMISSION += vec3(.19,.08,.47)*(.14+.86*rim)*tint.b*up;
 			ROUGHNESS *= .65;
@@ -260,8 +314,17 @@ void fragment() {
 			EMISSION += signal_mark.rgb*2.85*signal_ink(local,signal_mark.w)*smoothstep(.1,.45,axis.z);
 		EMISSION *= 1.-.81*depth;
 		float strength = layer == ARMOR ? .94 : layer >= SCALES ? 1.12 : (layer == PANEL || layer >= BASALT ? .81 : .48);
-		vec3 tint = surface_finish(projected/pitch,layer,strength*(1.-.44*depth),VERTEX,ALBEDO,NORMAL,ROUGHNESS);
-		if (layer == CHITIN) {
+		vec2 sample_uv = layer >= BULKHEAD && layer <= FRIEZE ? fitted_panel(uv,span) : projected/pitch;
+		if (layer == PRISM) sample_uv = vec2(local.x+.46*local.z,-local.y)+.5;
+		vec3 tint = surface_finish(sample_uv,layer,strength*(1.-.44*depth),VERTEX,ALBEDO,NORMAL,ROUGHNESS);
+		if (layer >= BULKHEAD && layer <= SOLAR) {
+			ALBEDO = mix(ALBEDO,vec3(.79,.43,.15),smoothstep(.13,.46,tint.r-tint.b)*.88);
+			METALLIC = .31;
+		}
+		if (layer == PRISM) {
+			EMISSION += base*(.08+.42*smoothstep(.56,.93,tint.g)+.22*rim)*up;
+			ROUGHNESS = .23+.16*tint.r;
+		} else if (layer == CHITIN) {
 			float ridge = smoothstep(.54,.81,tint.g);
 			ALBEDO *= .89+.37*ridge;
 			EMISSION += vec3(.024,.11,.16)*(rim+.41*ridge);

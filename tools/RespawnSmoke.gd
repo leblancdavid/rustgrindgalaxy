@@ -301,7 +301,11 @@ func run():
 				var mat = model.get_child(0).material_override
 				assert(mat.get_shader_parameter("finish_layer") == [5,17,6][row]) # Carbon, canvas, copper.
 			if i == 2:
-				assert(model.get_node("OreSplinters").multimesh.instance_count >= 15)
+				var shards = model.get_node("OreSplinters").multimesh
+				assert(shards.instance_count >= 15)
+				assert(model.get_child(0).material_override.get_shader_parameter("finish_layer") == 32) # Rock fissures.
+				assert(model.get_child(1).mesh == shards.mesh)
+				assert(model.get_child(1).material_override.get_shader_parameter("finish_layer") == 34) # Quartz.
 	await frames(3)
 	await capture("salvage-types")
 	await finish("Respawn smoke passed")

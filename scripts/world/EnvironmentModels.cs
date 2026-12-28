@@ -116,7 +116,7 @@ public sealed partial class PlaceholderModels
             }
             batch.Draw(shape,anchor,scale,
                 haze.Lerp(new Color(region.Ground), .36f), haze.Lerp(new Color(region.Accent), .24f));
-            var prop = batch.Attach(_middle, _armor ??= ArmorMesh());
+            var prop = batch.Attach(_middle,Casting);
             // The arch has broad feet. Keep the cactus, including its thorns
             // and flowers, in front of them without lifting it off the ground.
             if (shape==Form.Cactus) prop.Position = MissionView3D.RideBasis.Z*107;
@@ -274,7 +274,7 @@ public sealed partial class PlaceholderModels
             }
         }
         var name = tile.LeftGroundY > tile.RightGroundY ? "StairAscent" : "StairDescent";
-        var dressing = batch.Attach(view,_armor ??= ArmorMesh(),stairs ? name : "DeckDressing",castShadow:true);
+        var dressing = batch.Attach(view,Casting,stairs ? name : "DeckDressing",castShadow:true);
         if (stairs) dressing.Layers |= TrackLayer;
         if (stairs) dressing.SetMeta("tile_index", (int)(tile.Position.X / MissionRoute.Width));
         return stairs;
@@ -321,7 +321,7 @@ public sealed partial class PlaceholderModels
         var parts = new Scenery();
         if (rail.GetParent() is LevelTile local) AddBiomeTrim(parts,rail,local.Zone,style,tint,offset);
         BuildGrindProfile(root,parts,rail,style,tint,offset);
-        parts.Attach(root,_armor ??= ArmorMesh(),style.ToString(),castShadow:true);
+        parts.Attach(root,Casting,style.ToString(),castShadow:true);
     }
 
     // Keep all biome details below the contact strip, including on worn lines.
@@ -507,7 +507,7 @@ public sealed partial class PlaceholderModels
         int seed = loot.GetParent() is LevelTile owner ? TileSeed(owner) : 0;
         // Stable at a given site, independent of the reward and combat RNGs.
         int variant = Mathf.PosMod(unchecked(seed+Mathf.RoundToInt(loot.Position.X)),3);
-        var details = new Scenery(finish:loot.Type==LootType.MineralPatch ? FinishMap.Crystal : FinishMap.Alloy);
+        var details = new Scenery(finish:loot.Type==LootType.MineralPatch ? FinishMap.Prism : FinishMap.Alloy);
         switch (loot.Type)
         {
             case LootType.Crate:
@@ -515,8 +515,9 @@ public sealed partial class PlaceholderModels
                 else if (variant==1) FieldPack(root,details,body);
                 else
                 {
-                    Hull(root,default,new(31,24,17),Ink,finish:FinishMap.Carbon);
-                    Hull(root,default,new(28,21,19),body,finish:FinishMap.Panel);
+                    Cowl(root,default,new(31,24,17),Ink,finish:FinishMap.Carbon,profile:Casting);
+                    Cowl(root,default,new(28,21,19),body,finish:FinishMap.Bulkhead,profile:Casting)
+                        .PrintPanel(end:PanelPrint.Vent,top:PanelPrint.Pack);
                     for (int s=-1;s<=1;s+=2)
                     {
                         Cowl(root,new(s*9,0,0),new(3.2f,24.6f,21),Gold);
@@ -530,7 +531,7 @@ public sealed partial class PlaceholderModels
                             details.Part(new(s*13,end*9,0),new(7,3,21),Steel,-s*end*.73f,finish:FinishMap.Armor);
                         }
                     }
-                    Hull(root,default,new(11,11,22),Ink);
+                    Cowl(root,default,new(11,11,22),Ink,profile:Casting).PrintPanel(PanelPrint.Bezel);
                     Hull(root,default,new(6,6,24),Gold,Mathf.Pi/4);
                     details.Part(default,new(2.6f,2.6f,25),Ice,Mathf.Pi/4);
                 }
@@ -539,18 +540,19 @@ public sealed partial class PlaceholderModels
                 Cowl(root,new(0,-4,0),new(36,9,19),body,finish:FinishMap.Copper);
                 if (variant==0)
                     for (int i=-1; i<=1; i++)
-                        Hull(root,new(i*11,3,0),new(8,14,15),i == 0 ? ArmorDetails.Brass : Steel,i*.54f);
+                        Cowl(root,new(i*11,3,0),new(8,14,15),i == 0 ? ArmorDetails.Brass : Steel,
+                            i*.54f,FinishMap.Radiator,Collar);
                 else if (variant==1)
                 {
                     // A cut motor with exposed copper windings.
-                    Hull(root,new(1,4,0),new(15,27,15),Ink,1.38f).Mesh = _drum;
+                    Cowl(root,new(1,4,0),new(15,27,15),Ink,1.38f,profile:Collar);
                     for (int i=-2;i<=2;i++)
-                        Hull(root,new(i*4,4-i*.77f,0),new(16,2.7f,16),ArmorDetails.Brass,
-                            1.38f,FinishMap.Copper).Mesh = _drum;
+                        Cowl(root,new(i*4,4-i*.77f,0),new(16,2.7f,16),ArmorDetails.Brass,
+                            1.38f,FinishMap.Copper,Collar);
                 }
                 else
                 {
-                    Hull(root,new(-5,4,0),new(21,14,12),Ink,-.18f,FinishMap.Grate);
+                    Cowl(root,new(-5,4,0),new(21,14,12),Ink,-.18f,FinishMap.Radiator,Casting);
                     for (int i=-2;i<=2;i++)
                         details.Part(new(i*3.7f-5,5-i*.67f,0),new(2.1f,17,15),Steel,-.18f);
                     for (int j=0;j<2;j++)
@@ -568,9 +570,11 @@ public sealed partial class PlaceholderModels
                     // The motor has a bent supply pipe; the radiator has a split feed.
                     var hose = variant==1 ? ArmorDetails.Brass : new Color("b04a31");
                     details.Part(new(-13,5,7),new(3,11,3),Ink,.17f);
-                    details.Part(new(-12,11,7),new(3,7,3),hose,-.63f);
-                    details.Part(new(-6,13,7),new(10,2.4f,3),hose,-.1f);
-                    details.Part(new(-2,10,7),new(3,7,3),Ink,.13f);
+                    details.Part(new(-12,11,7.25f),new(3,7,3),hose,-.63f);
+                    details.Part(new(-6,13,7.6f),new(10,2.4f,3),hose,-.1f);
+                    details.Part(new(-2,10,7.2f),new(3,7,3),Ink,.13f);
+                    for (int x=-10;x<=-2;x+=8)
+                        details.Part(new(x,12.6f-(x+6)*.1f,7.8f),new(2.2f,3.3f,3.4f),Steel,-.1f,finish:FinishMap.Alloy);
                 }
                 int sideOfGear = variant==0 ? -1 : 1;
                 var cog = new Node3D { Position = new(sideOfGear*9,variant==1 ? 3 : 5,10),
@@ -582,7 +586,7 @@ public sealed partial class PlaceholderModels
                 details.Part(new(sideOfGear*9,variant==1 ? 3 : 5,-8),new(8,8,3),ArmorDetails.Iron);
                 break;
             case LootType.MineralPatch:
-                Hull(root,new(0,-4,0),new(24,11,16),body,finish:FinishMap.Basalt).Mesh = Boulder;
+                Cowl(root,new(0,-4,0),new(24,11,16),body,finish:FinishMap.Fault,profile:Boulder);
                 var crystals = SiteRandom(new(loot.Position.X,loot.Position.Y,0),seed);
                 for (int i=-1; i<=1; i++)
                 {
@@ -593,7 +597,7 @@ public sealed partial class PlaceholderModels
                     angle += (crystals.NextSingle()-.5f)*.21f;
                     var axis = new Vector3(-Mathf.Sin(angle),Mathf.Cos(angle),0);
                     var center = new Vector3(i*5,-5,i==0 ? -3 : 0)+axis*(h*.5f);
-                    Hull(root,center,new(variant==2 ? 6 : 8,h,8),ore,angle,FinishMap.Crystal).Mesh = Quartz;
+                    Cowl(root,center,new(variant==2 ? 6 : 8,h,8),ore,angle,FinishMap.Prism,Quartz);
                     details.Part(new(i*6+2,2,5),new(4,8+i,4),ore.Lightened(.2f),.34f-i*.53f);
                     details.Part(new(i*7,-1+i,-6),new(3.5f,7+i,4),ore,-i*.6f+.21f);
                     if (variant==2)
@@ -607,11 +611,11 @@ public sealed partial class PlaceholderModels
                     }
                 }
                 for (int i=-1;i<=1;i++)
-                    Hull(root,new(i*8,-3,8),new(11,9+i,8),body.Lightened(.16f),i*.42f,FinishMap.Basalt).Mesh = Boulder;
+                    Cowl(root,new(i*8,-3,8),new(11,9+i,8),body.Lightened(.16f),i*.42f,FinishMap.Basalt,Boulder);
                 details.Attach(root,Quartz,"OreSplinters",castShadow:true);
                 return;
         }
-        details.Attach(root,_armor,"SalvageHardware",castShadow:true);
+        details.Attach(root,Casting,"SalvageHardware",castShadow:true);
     }
 
     // Each site owns its detail rolls. Changing a branch count cannot move
@@ -628,14 +632,14 @@ public sealed partial class PlaceholderModels
         private readonly FinishMap _finish;
         private bool _flexible;
         private Scenery _leaves, _shards, _crowns, _rocks, _stems, _sprigs, _sponges, _limbs, _vessels, _caps, _blades;
-        public Scenery Leaves => _leaves ??= new(_foliage,FinishMap.Leaf);
-        public Scenery Shards => _shards ??= new(_foliage,FinishMap.Crystal);
+        public Scenery Leaves => _leaves ??= new(_foliage,FinishMap.Frond);
+        public Scenery Shards => _shards ??= new(_foliage,FinishMap.Prism);
         private Scenery Crowns => _crowns ??= new(_foliage,FinishMap.Leaf);
         private Scenery Stems => _stems ??= new(_foliage,FinishMap.Leaf);
         private Scenery Sprigs => _sprigs ??= new(_foliage,FinishMap.Moss);
-        private Scenery Sponges => _sponges ??= new(_foliage,FinishMap.Reef);
+        private Scenery Sponges => _sponges ??= new(_foliage,FinishMap.Polyp);
         private Scenery Limbs => _limbs ??= new(_foliage,FinishMap.Bark);
-        private Scenery Vessels => _vessels ??= new(_foliage,FinishMap.Panel);
+        public Scenery Vessels => _vessels ??= new(_foliage,FinishMap.Panel);
         private Scenery Caps => _caps ??= new(_foliage,FinishMap.Spore);
         private Scenery Blades => _blades ??= new(_foliage,FinishMap.Leaf);
         public Scenery Rocks => _rocks ??= new(_foliage,FinishMap.Basalt);
@@ -812,12 +816,12 @@ public sealed partial class PlaceholderModels
                         B(s*7,15,6,29,shade,s*.33f,4,9);
                         B(s*5,69,4,6,accent,0,11,3);
                     }
-                    B(-20,76,18,7,paint,0,0,23,finish:FinishMap.Grate);
+                    B(-20,76,18,7,paint,0,0,23,finish:FinishMap.Radiator);
                     B(0,48,19,6,body,0,0,22);
                     B(0,48,12,2,accent,0,0,24);
                     // Operator cab, glazing and sun visor sit just below the
                     // truss, opposite the moving load.
-                    B(17,74,21,16,alloy,0,7,15,finish:FinishMap.Panel);
+                    B(17,74,21,16,alloy,0,7,15,finish:FinishMap.Bulkhead);
                     B(17,76,17,8,shade,0,7,18,finish:FinishMap.Carbon);
                     for (int j=-1;j<=1;j++)
                         B(17+j*5.5f,76,4.4f,6,j==1 ? highlight : alloy.Lightened(.16f),0,7,20);
@@ -844,7 +848,7 @@ public sealed partial class PlaceholderModels
                         B(s*8,24,4,44,body,s*.13f,4,8);
                         B(s*12,17,3,25,shade,s*.41f,4,7);
                     }
-                    B(0,18,11,19,body,0,0,23,finish:FinishMap.Grate);
+                    B(0,18,11,19,body,0,0,23,finish:FinishMap.Radiator);
                     for (int s=-1;s<=1;s+=2)
                     {
                         B(9*s,41,5,28,shade,-s*.19f,-4,6);
@@ -866,7 +870,7 @@ public sealed partial class PlaceholderModels
                         var to = Spine((j+1f)/rings);
                         float width = 17-7*t;
                         Limb(from,to,width,wood);
-                        B(from.X,from.Y,width,Range(2,4),wood.Lightened(.17f),(to-from).Angle()-Mathf.Pi/2,0,width);
+                        B(from.X,from.Y,width,Range(2,4),wood.Lightened(.17f),(to-from).Angle()-Mathf.Pi/2,0,width,Limbs);
                     }
                     var heart = Spine(1);
                     int fronds = random.Next(6,10);
@@ -905,7 +909,7 @@ public sealed partial class PlaceholderModels
                     B(0,66,10,10,shade,.4f,17,6);
                     B(0,66,5,5,accent,.4f,21,3);
                     B(0,12,16,24,shade); B(0,22,19,3,accent,0,0,23);
-                    B(0,12,12,10,body,0,0,22,finish:FinishMap.Grate);
+                    B(0,12,12,10,body,0,0,22,finish:FinishMap.Radiator);
                     B(0,55,16,2,shade,0,0,17);
                     for (int s=-1;s<=1;s+=2)
                     {
@@ -990,10 +994,16 @@ public sealed partial class PlaceholderModels
                             {
                                 float cover = Range(.46f,1);
                                 var drift = root.Lerp(tip,cover*.5f);
-                                B(drift.X,drift.Y+4,root.DistanceTo(tip)*cover+5,Range(6,12),
-                                    snow,tilt,7,17,Crowns,FinishMap.Ice);
+                                // Pack snow along the bough and let a thin scalloped lip
+                                // hang over the needles. Keep the icicle seated in the lip.
+                                float length = root.DistanceTo(tip)*cover+5;
+                                float thick = Range(4,8);
+                                B(drift.X,drift.Y+4,length,thick,snow,tilt,7,15,Crowns,FinishMap.Ice);
+                                var crest = root.Lerp(tip,cover*(.29f+.12f*wind));
+                                B(crest.X,crest.Y+5.5f,length*.59f,thick*.89f,snow.Lightened(.17f),
+                                    tilt*.8f,8,13,Crowns,FinishMap.Ice);
                                 var lip = root.Lerp(tip,cover*.87f);
-                                B(lip.X,lip.Y+4,Range(8,17),Range(6,12),snow,tilt*.51f,10,14,Crowns,FinishMap.Ice);
+                                B(lip.X,lip.Y+2,Range(8,15),Range(4,7),snow,tilt*.65f,10,13,Crowns,FinishMap.Ice);
                                 if (random.Next(3)==0)
                                     B(lip.X,lip.Y-2,4,Range(8,17),snow,Mathf.Pi+side*.11f,11,5,Shards,FinishMap.Ice);
                             }
@@ -1002,7 +1012,7 @@ public sealed partial class PlaceholderModels
                         }
                     }
                     B(Stem(97).X,97,17,29,needles,-wind*.32f,0,16,Sprigs);
-                    if (snowy) B(Stem(97).X,102,14,Range(10,18),snow,-wind*.32f,3,14,Crowns,FinishMap.Ice);
+                    if (snowy) B(Stem(97).X,102,13,Range(6,10),snow,-wind*.32f,3,11,Crowns,FinishMap.Ice);
                     break;
                 }
                 case Form.Tubes:
@@ -1068,7 +1078,7 @@ public sealed partial class PlaceholderModels
                     B(0,8,45,16,shade); B(0,49,24,70,body);
                     B(0,84,17,17,body,.785f);
                     B(0,43,12,46,body,0,0,22,finish:FinishMap.Inlay);
-                    B(0,65,11,11,shade,.785f,0,25); B(0,65,6,6,accent,.785f,0,27);
+                    B(0,65,11,11,shade,.785f,0,25); B(0,65,6,6,accent,.785f,0,27,finish:FinishMap.Frieze);
                     for (int s=-1;s<=1;s+=2)
                     {
                         B(s*6,79,3,15,accent,s*.55f,0,22);
@@ -1125,7 +1135,7 @@ public sealed partial class PlaceholderModels
                     B(0,45,61,90,body,0,0,45,Vessels,FinishMap.Copper);
                     for (int j=0;j<4;j++)
                         B(0,4+j*28,66,7,shade,0,0,49,Vessels,FinishMap.Alloy);
-                    B(-14,46,15,17,accent,0,0,46,finish:FinishMap.Panel);
+                    B(-14,46,15,17,accent,0,0,46,finish:FinishMap.Bulkhead);
                     B(17,92,13,5,shade);
                     B(14,46,13,40,shade,0,0,47);
                     B(14,46,6,34,body,0,0,49);
@@ -1291,7 +1301,7 @@ public sealed partial class PlaceholderModels
                             B(x,34,7,7,accent,.785f,0,36);
                         }
                     }
-                    else B(0,34,115,54,body,0,0,24,finish:FinishMap.Grate);
+                    else B(0,34,115,54,body,0,0,24,finish:FinishMap.Radiator);
                     B(0,72,150,12,accent,0,0,27);
                     for (int s=-1;s<=1;s+=2)
                     {
@@ -1594,7 +1604,8 @@ public sealed partial class PlaceholderModels
                         for (int j=0;j<drums;j++)
                         {
                             float twist = Mathf.Sin(j*5+variant*3+column);
-                            B(x+twist,26+j*16,24,16,j%2==0 ? body : body.Darkened(.12f),twist*.05f,0,23,yaw:.12f*twist);
+                            B(x+twist,26+j*16,24,16,j%2==0 ? body : body.Darkened(.12f),twist*.05f,0,23,
+                                Vessels,j==1 ? FinishMap.Frieze : FinishMap.Masonry,.12f*twist);
                         }
                         float capY = 18+16*drums;
                         if (broken)
@@ -1607,7 +1618,7 @@ public sealed partial class PlaceholderModels
                             B(x,81,33,6,accent,0,0,26);
                             B(x,86,39,7,shade,0,0,29);
                             B(x,71,11,11,shade,.78f,0,26);
-                            B(x,71,7,7,accent,.78f,0,28,finish:FinishMap.Copper);
+                            B(x,71,7,7,accent,.78f,0,28,finish:FinishMap.Frieze);
                         }
                         if (spread<.21f && scale>.45f)
                         {
@@ -1626,7 +1637,7 @@ public sealed partial class PlaceholderModels
                     if (form == Form.Arch)
                     {
                         B(17,75,6,40,shade,-.78f); B(63,75,6,40,shade,.78f);
-                        B(40,89,14,17,accent,0,0,25);
+                        B(40,89,14,17,accent,0,0,25,finish:FinishMap.Frieze);
                         B(40,90,7,7,shade,.785f,0,28);
                         for (int s=-1;s<=1;s+=2)
                         {
@@ -1670,7 +1681,7 @@ public sealed partial class PlaceholderModels
                         B(-18,47,3,41,steel,0,15,2);
                         B(-18,36+6*variant,2,18+12*variant,highlight,0,16,2);
                         B(-2,48,14,14,shade,.785f,0,34);
-                        B(-2,48,11,11,paint,.785f,0,36,finish:FinishMap.Enamel);
+                        B(-2,48,11,11,paint,.785f,0,36,finish:FinishMap.Bulkhead);
                         B(-2,48,6,6,shade,.785f,0,38);
                         B(-2,28,14,10,shade,0,0,32,finish:FinishMap.Grate);
                         B(0,height,82,5,shade,0,1,34,finish:FinishMap.Grate);
@@ -1759,7 +1770,7 @@ public sealed partial class PlaceholderModels
                 case Form.Tower: case Form.Billboard:
                     bool sign = form == Form.Billboard;
                     B(0,44,sign ? 9 : 48,88,shade);
-                    B(0,76,sign ? 80 : 54,42,body);
+                    B(0,76,sign ? 80 : 54,42,body,finish:FinishMap.Bulkhead);
                     B(0,76,sign ? 73 : 48,34,shade,0,0,23);
                     if (sign)
                     {
@@ -1809,7 +1820,7 @@ public sealed partial class PlaceholderModels
                         }
                         if (habit<-.21f)
                         {
-                            B(6,102,31,11,shade,0,0,18,finish:FinishMap.Grate);
+                            B(6,102,31,11,shade,0,0,18,finish:FinishMap.Radiator);
                             B(6,109,34,4,body);
                             for (int i=-1;i<=1;i++) B(6+i*8,102,5,5,accent,0,0,21);
                         }

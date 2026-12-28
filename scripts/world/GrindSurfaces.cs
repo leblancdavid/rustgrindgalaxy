@@ -34,9 +34,9 @@ public sealed partial class PlaceholderModels
     {
         using var mesh = new SurfaceTool();
         mesh.Begin(Mesh.PrimitiveType.Triangles);
-        const int sides = 7;
-        const int half = 7;
-        int steps = chain ? 2*half : 15;
+        const int sides = 10;
+        const int half = 10;
+        int steps = chain ? 2*half : 22;
         for (int n=0;n<(chain ? 2 : 3);n++)
         {
             float value = chain ? 1-.27f*n : 1-.13f*n;
@@ -355,7 +355,7 @@ public sealed partial class PlaceholderModels
             parts.Part(new(x,-8,0),new(8,5,18),style is Beam.Neon or Beam.Ledge ? Cyan : brass,finish:FinishMap.Copper);
             Pin(x,-8,9.6f,3);
         }
-        round.Attach(root,_drum,"Conduit",castShadow:true);
+        round.Attach(root,Collar,"Conduit",castShadow:true);
     }
 
     private static bool NaturalRailMount(Scenery posts,Vector2 center,Beam style,float length,float angle)
@@ -384,13 +384,10 @@ public sealed partial class PlaceholderModels
     {
         // A fallen piece keeps its finish but can no longer catch the board.
         var (tint,map) = GrindMaterial(style,Steel);
-        var shard = Hull(root,new(0,-4,0),new(width,9,8),tint,finish:map);
-        if (style is Beam.Geode or Beam.IceShelf) shard.Mesh = Boulder;
-        else if (style is Beam.Pipe or Beam.Timber or Beam.Rope or Beam.Vine)
-        {
-            shard.Mesh = _drum;
-            shard.Scale = new(9,width,9);
-            shard.Rotation = new(0,0,Mathf.Pi*.5f);
-        }
+        if (style is Beam.Pipe or Beam.Timber or Beam.Rope or Beam.Vine)
+            Cowl(root,new(0,-4,0),new(9,width,9),tint,Mathf.Pi*.5f,map,Collar);
+        else
+            Cowl(root,new(0,-4,0),new(width,9,8),tint,finish:map,
+                profile:style is Beam.Geode or Beam.IceShelf ? Boulder : Casting);
     }
 }

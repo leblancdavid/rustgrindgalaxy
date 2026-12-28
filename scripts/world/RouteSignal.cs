@@ -69,8 +69,9 @@ public sealed partial class PlaceholderModels
         var arch = new Node3D { Name = "Arch", Position = new(0,0,track) };
         gate.AddChild(arch);
         gate.On.Position = gate.Off.Position = arch.Position;
-        Hull(arch,new(0,29,0),new(54,11,16),Ink);
-        Hull(arch,new(0,34,0),new(37,4,12),Steel);
+        Cowl(arch,new(0,29,0),new(54,11,16),Ink,finish:FinishMap.Bulkhead,profile:Casting);
+        Cowl(arch,new(0,34,0),new(37,4,12),Steel,finish:FinishMap.Panel,profile:Casting)
+            .PrintPanel(top:PanelPrint.Vent);
         Sign(gate.On,new(0,28,0),new(30,10,18),Green,SignalMark.Forward);
         Sign(gate.Off,new(0,28,0),new(30,10,18),Gold,SignalMark.Locked);
         using var frame = new ArmorDetails(paired:true);
@@ -85,9 +86,10 @@ public sealed partial class PlaceholderModels
         for (int s=-1;s<=1;s+=2)
         {
             int x = 21*s;
-            Hull(arch,new(x,6,0),new(10,47,14),Steel);
-            Hull(arch,new(x,-9,0),new(15,16,20),Ink);
-            Hull(arch,new(x,23,0),new(14,15,17),Ink);
+            Cowl(arch,new(x,6,0),new(10,47,14),Steel,finish:FinishMap.Bulkhead,profile:Casting);
+            Cowl(arch,new(x,-9,0),new(15,16,20),Ink,finish:FinishMap.Carbon,profile:Casting);
+            Cowl(arch,new(x,23,0),new(14,15,17),Ink,finish:FinishMap.Radiator)
+                .PrintPanel(end:PanelPrint.Engine);
             frame.Hinge(new(x,24),9,4);
             frame.Bar(ArmorDetails.Carbon,8.5f,new(x,-1),new(x,18),5,4);
             frame.Grille(ArmorDetails.Iron,8.8f,5,new(s*17.5f,32),7,4);
@@ -128,9 +130,9 @@ public sealed partial class PlaceholderModels
     private RouteSignal Checkpoint()
     {
         var post = new RouteSignal { Name = "Checkpoint" };
-        Hull(post,new(0,5,0),new(22,10,16),Ink);
-        Hull(post,new(0,13,0),new(13,16,10),Steel);
-        Hull(post,new(0,21,0),new(18,6,15),Ink);
+        Cowl(post,new(0,5,0),new(22,10,16),Ink,finish:FinishMap.Bulkhead,profile:Casting);
+        Cowl(post,new(0,13,0),new(13,16,10),Steel,finish:FinishMap.Radiator,profile:Casting);
+        Cowl(post,new(0,21,0),new(18,6,15),Ink,finish:FinishMap.Carbon);
         using var frame = new ArmorDetails(paired:true);
         frame.Grille(ArmorDetails.Iron,8.4f,2,new(0,5),16,4);
         // Recess the check mark and unfold the two reflectors around the lens.
@@ -143,7 +145,7 @@ public sealed partial class PlaceholderModels
         var fins = new Node3D[2];
         for (int s=-1;s<=1;s+=2)
         {
-            Hull(post,new(s*8,10,0),new(3,13,7),Steel,s*.18f);
+            Cowl(post,new(s*8,10,0),new(3,13,7),Steel,s*.18f,FinishMap.Alloy,Collar);
             frame.Hinge(new(s*8,5),8.5f,1.9f);
             frame.Bar(Ink,8,new(s*9,19),new(s*9,23),4,8);
             var fin = new MeshInstance3D { Name=s<0 ? "PortFin" : "StarboardFin",
@@ -177,7 +179,7 @@ public sealed partial class PlaceholderModels
     private RouteSignal ShockTrap()
     {
         var trap = new RouteSignal { Name = "ShockTrap", Scale = Vector3.One * 1.16f };
-        Hull(trap,new(0,-4,0),new(25,8,14),Ink);
+        Cowl(trap,new(0,-4,0),new(25,8,14),Ink,finish:FinishMap.Radiator,profile:Casting);
         using var baseplate = new ArmorDetails(paired:true);
         using var sleeves = new ArmorDetails(paired:true);
         var rack = new Node3D { Name="Insulators" };
@@ -186,14 +188,14 @@ public sealed partial class PlaceholderModels
         trap.On.AddChild(tips);
         for (int i=-1;i<=1;i++)
         {
-            Hull(trap,new(i*8,-1,0),new(7,4,12),Steel);
+            Cowl(trap,new(i*8,-1,0),new(7,4,12),Steel,finish:FinishMap.Carbon,profile:Collar);
             float x = i*8;
             baseplate.Bar(Ink,7,new(x-3,-1),new(x+3,-1),2.6f,10);
             sleeves.Bar(Ink,4.7f,new(x,0),new(x-1,5),5.5f,9);
             for (int j=0;j<2;j++)
                 sleeves.Bar(j==0 ? ArmorDetails.Alloy : ArmorDetails.Brass,5,
                     new(x-2.7f-j*.46f,1.1f+j*1.9f),new(x+2.2f-j*.46f,2.2f+j*1.9f),.84f,10);
-            Hull(tips,new(x-1.1f,5,0),new(4.4f,7,8),Red,.23f);
+            Cowl(tips,new(x-1.1f,5,0),new(4.4f,7,8),Red,.23f,profile:Collar);
             Strip(tips,new(x-1.75f,8,1),new(3,2.6f,7),new("ffae86"),.23f);
             PairAcrossHull(Strip(trap.On,new(i*8,-4,7.2f),new(5,2,1),Red));
         }
@@ -247,11 +249,12 @@ public sealed partial class PlaceholderModels
         {
             float x = s*(w*.5f-3);
             var collar = up ? ArmorDetails.Brass : source is GrindBoost ? ArmorDetails.Alloy : Steel;
-            Hull(root,new(x,0,0),new(5,h+2,24),Steel);
+            Cowl(root,new(x,0,0),new(5,h+2,24),Steel,profile:Casting)
+                .PrintPanel(end:PanelPrint.Vent,top:PanelPrint.Engine);
             frame.Part(new(x,h*.5f,0),new(3,2.4f,19),collar);
             frame.Part(new(x,0,0),new(3.4f,h*.8f,25),Ink);
             Strip(root,new(x,0,0),new(2,h*.6f,26),signal);
         }
-        frame.Attach(root,_armor,"PadHardware",castShadow:true);
+        frame.Attach(root,Casting,"PadHardware",castShadow:true);
     }
 }

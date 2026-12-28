@@ -49,11 +49,11 @@ public partial class MissionView3D
                     {
                         float a = i*Mathf.Pi/2;
                         var mark = new Vector3(0,RideEvents.RingRadius+1,0).Rotated(Vector3.Back,a);
-                        _models.Box(hoop,mark,new(15,6,5),new("172337"),a);
-                        _models.Box(hoop,mark+Vector3.Back*3,new(10,2,2),new("ffb43c"),a);
+                        _models.Cowl(hoop,mark,new(15,6,5),new("172337"),a,FinishMap.Radiator,PlaceholderModels.Casting);
+                        _models.Cowl(hoop,mark+Vector3.Back*3,new(10,2,2),new("ffb43c"),a,profile:PlaceholderModels.Casting);
                     }
                     for (int side = -1; side <= 1; side += 2)
-                        _models.Box(hoop,new(0,side*5,0),new(4,15,3),new("ffb43c"),side*.72f);
+                        _models.Cowl(hoop,new(0,side*5,0),new(4,15,3),new("ffb43c"),side*.72f,profile:PlaceholderModels.Casting);
                 }
             }
             _hoops.Show();

@@ -9,9 +9,65 @@ from PIL import Image, ImageDraw, ImageFont
 source = Path(os.environ["APPDATA"]) / "Godot/app_userdata/Rust Grind Galaxy"
 output = Path(__file__).resolve().parents[1] / "docs/art/EnvironmentGallery.jpg"
 zones = "Industrial Station Jungle Hills Desert Mountain Underwater Caves Ruins City".split()
+font = ImageFont.truetype("C:/Windows/Fonts/segoeuib.ttf", 21)
+
+
+def world_comparison(before):
+    """Match crops from the same fixed test cameras in two windowed builds."""
+    rows = [
+        [("Cargo hoist", "works-00", (432, 42, 1500, 816)),
+         ("Solar array", "works-01", (470, 0, 1538, 774))],
+        [("Jungle", "grove-02", (48, 84, 1290, 984)),
+         ("Hills", "grove-03", (630, 40, 1872, 940))],
+        [("Sandstone", "grove-04", (615, 165, 1857, 1065)),
+         ("Snow peaks", "grove-05", (92, 44, 1334, 944))],
+        [("Reef", "grove-06", (65, 142, 1307, 1042)),
+         ("Caves", "grove-07", (150, 120, 1392, 1020))],
+        [("Ruins", "works-08", (50, 0, 1292, 900)),
+         ("City", "works-09", (678, 125, 1920, 1025))],
+        [("Cargo tug", "traffic-00", (0, 82, 1920, 998)),
+         ("Station ferry", "traffic-01", (0, 82, 1920, 998)),
+         ("City skimmer", "traffic-09", (0, 82, 1920, 998))],
+        [("Truss", "pier-00", (669, 0, 1251, 1080)),
+         ("Hydraulic ram", "pier-01", (669, 0, 1251, 1080)),
+         ("Plated pier", "pier-09", (669, 0, 1251, 1080)),
+         ("Carved stone", "pier-08", (669, 0, 1251, 1080))],
+        [("Hills skyline and forest canopy", "parallax-2", (0, 0, 1920, 1080))],
+        [("Mountain descent", "environment-05-2", (0, 134, 1920, 890))],
+        [("Industrial descent", "environment-00-2", (0, 134, 1920, 890))],
+        [("Salvage", "salvage-types", (270, 42, 1650, 393))],
+        [("Crew deck", "deck", (0, 103, 1920, 898))],
+    ]
+    width, gap, header = 920, 16, 54
+    sizes = []
+    for row in rows:
+        _, _, (x, y, right, bottom) = row[0]
+        w = (width-8*(len(row)-1))//len(row)
+        sizes.append((w, round(w*(bottom-y)/(right-x))))
+    grid = Image.new("RGB", (2*width+gap, header+sum(h+42 for _, h in sizes)), "#111b2b")
+    pen = ImageDraw.Draw(grid)
+    for column, (folder, title, color) in enumerate([
+        (Path(before), "BEFORE", "#ffc572"), (source, "AFTER", "#74eff4")
+    ]):
+        x, y = column*(width+gap), header
+        pen.text((x+width//2, header//2), title, anchor="mm", fill=color, font=font)
+        for row, (w, h) in zip(rows, sizes):
+            for i, (label, name, crop) in enumerate(row):
+                left = x+i*(w+8)
+                with Image.open(folder / f"smoke-{name}.png") as image:
+                    frame = image.resize((1920, 1080), Image.Resampling.LANCZOS)
+                    grid.paste(frame.crop(crop).resize((w, h), Image.Resampling.LANCZOS), (left, y))
+                pen.text((left+w//2, y+h+19), label, anchor="mm", font=font, fill="#d7ebf7")
+            y += h+42
+    grid.save(output.with_name("WorldComparison.jpg"), quality=95, subsampling=0)
+
+
+if "--world-before" in sys.argv:
+    world_comparison(sys.argv[sys.argv.index("--world-before")+1])
+    sys.exit(0)
+
 sheet = Image.new("RGB", (2146, 2160), "#111b2b")
 draw = ImageDraw.Draw(sheet)
-font = ImageFont.truetype("C:/Windows/Fonts/segoeuib.ttf", 21)
 for j, title in enumerate(["FLAT DECK", "SHALLOW DESCENT", "45° DESCENT", "45° ASCENT"]):
     draw.text((162 + j * 496, 26), title, font=font, fill="#ffc572")
 for i, name in enumerate(zones):
@@ -65,7 +121,8 @@ if all((source / f"smoke-{name}.png").exists()
     rails.save(output.with_name("GrindSurfaces.jpg"), quality=96)
 
 # CrossingSmoke rides the eight layouts, then repeats two suspended
-# crossings in different biomes. Keep the lower route in the frame.
+# crossings in different biomes. Keep the lower route in the frame and
+# stop above the reward banner that can appear under the City transfer.
 lines = [
     "RUINS  /  WALL RUN", "CITY  /  LEDGE TRANSFER",
     "STATION  /  SUSPENSION BRIDGE", "DESERT  /  CRUMBLING CROSSING",
@@ -81,7 +138,7 @@ if all((source / f"smoke-grind-line-{i}.png").exists() for i in range(len(lines)
         draw.text((x+10, y+5), title, font=font, fill="#ffc572")
         with Image.open(source / f"smoke-grind-line-{i}.png") as image:
             frame = image.resize((1920, 1080), Image.Resampling.LANCZOS)
-            riding.paste(frame.crop((320, 213, 1920, 833)).resize((800, 310), Image.Resampling.LANCZOS), (x, y+40))
+            riding.paste(frame.crop((320, 170, 1920, 790)).resize((800, 310), Image.Resampling.LANCZOS), (x, y+40))
     riding.save(output.with_name("GrindLines.jpg"), quality=96)
 
 # The same point on the second rolling tile in each planetary starting region.

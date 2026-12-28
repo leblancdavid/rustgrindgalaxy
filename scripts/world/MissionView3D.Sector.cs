@@ -26,8 +26,8 @@ public partial class MissionView3D
             foreach (int side in new[]{ -1,1 })
             {
                 float post = side*postOffset;
-                _models.Box(rig,new(post,91,0),new(17,230,15),ink,finish:FinishMap.Panel);
-                _models.Box(rig,new(side*150,171,0),new(9,91,8),paint,-side*.8f,FinishMap.Enamel);
+                _models.Cowl(rig,new(post,91,0),new(17,230,15),ink,0,FinishMap.Bulkhead,PlaceholderModels.Casting);
+                _models.Cowl(rig,new(side*150,171,0),new(9,91,8),paint,-side*.8f,FinishMap.Enamel,PlaceholderModels.Casting);
                 fittings.Bar(steel,9,new(post,8),new(post,195),7,4);
                 fittings.Bar(ArmorDetails.Brass,10,new(post+side*5,4),new(post+side*5,190),2,2);
                 fittings.Bar(ArmorDetails.Iron,10,new(post,-17),new(post,29),31,19);
@@ -51,31 +51,32 @@ public partial class MissionView3D
                 }
             }
             _models.Fit(rig,fittings.Bake());
-            _models.Box(rig,new(0,201,0),new(width,14,18),ink,finish:FinishMap.Grate);
-            _models.Box(rig,new(0,211,0),new(width,5,18),paint);
+            _models.Cowl(rig,new(0,201,0),new(width,14,18),ink,0,FinishMap.Grate,PlaceholderModels.Casting);
+            _models.Cowl(rig,new(0,211,0),new(width,5,18),paint,profile:PlaceholderModels.Casting);
             float sign = index == 0 ? -69 : 0; // Leave room for the hoist on the starting rig.
-            _models.Box(rig,new(sign,155,3),new(170,30,5),ink,finish:FinishMap.Carbon);
+            _models.Cowl(rig,new(sign,155,3),new(170,30,5),ink,0,FinishMap.Carbon,PlaceholderModels.Casting);
             foreach (int hanger in new[]{-63,63})
-                _models.Box(rig,new(sign+hanger,182,0),new(4,27,4),steel,finish:FinishMap.Alloy);
+                _models.Cowl(rig,new(sign+hanger,182,0),new(4,27,4),steel,0,FinishMap.Braid,PlaceholderModels.Vessel);
             rig.AddChild(new Label3D { Text = $"0{run.Sector+1}  /  {Campaign.Sectors[run.Sector].ToUpperInvariant()}",
                 Position = new(sign,155,7),PixelSize = .32f,FontSize = 46,Modulate = paint,OutlineSize = 4 });
             if (index != 0) continue;
             _hookOrigin = rig.Position + new Vector3(75,198,11);
             _hoist = new Node3D { Position = _hookOrigin };
             AddChild(_hoist);
-            _models.Hull(_hoist,default,new(42,18,12),paint);
+            _models.Cowl(_hoist,default,new(42,18,12),paint,0,FinishMap.Bulkhead,PlaceholderModels.Casting);
             using var winch = new ArmorDetails();
+            winch.Grille(steel,6.4f,3,default,10,9);
             foreach (int side in new[]{ -1,1 })
             {
-                _models.Box(_hoist,new(side*10,-31,0),new(2,56,3),steel);
-                _models.Box(_hoist,new(side*11,-70,0),new(7,24,7),paint,side*-.45f);
+                _models.Cowl(_hoist,new(side*10,-31,0),new(2,56,3),steel,0,FinishMap.Braid,PlaceholderModels.Vessel);
+                _models.Cowl(_hoist,new(side*11,-70,0),new(7,24,7),paint,side*-.45f,FinishMap.Enamel,PlaceholderModels.Casting);
                 winch.Hinge(new(side*12,0),7,7);
                 winch.Hinge(new(side*10,-58),5,4);
                 winch.Bar(ArmorDetails.Brass,3,new(side*10,-49),new(side*10,-54),4,4);
                 winch.Bar(ArmorDetails.Carbon,4,new(side*16,-80),new(side*10,-83),4,6);
             }
             _models.Fit(_hoist,winch.Bake());
-            _models.Box(_hoist,new(0,-58,0),new(28,12,9),ink);
+            _models.Cowl(_hoist,new(0,-58,0),new(28,12,9),ink,0,FinishMap.Radiator,PlaceholderModels.Casting);
         }
     }
 

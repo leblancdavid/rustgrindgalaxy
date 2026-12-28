@@ -12,9 +12,11 @@ func check_gantries():
 	for rig in rigs:
 		var solids = []
 		for part in rig.find_children("*","MeshInstance3D",false,false):
-			# The combined fittings mesh includes empty space between the posts.
-			if part.mesh is BoxMesh: solids.append(part.global_transform*part.get_aabb())
-		assert(not solids.is_empty())
+			# Castings and hangers are scaled unit meshes. The combined fittings
+			# mesh includes the empty space between the two posts.
+			if part.get_aabb().size.is_equal_approx(Vector3.ONE):
+				solids.append(part.global_transform*part.get_aabb())
+		assert(solids.size() == 9) # Two posts, braces, beams and hangers, plus the sign.
 		if rig.name == "SectorRig0":
 			# Include the full travel of the entrance winch, even when paused.
 			solids.append(AABB(rig.global_position+Vector3(1,112,4),Vector3(148,96,15)))

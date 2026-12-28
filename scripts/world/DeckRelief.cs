@@ -9,35 +9,37 @@ internal sealed partial class DeckRelief : IDisposable
     private readonly SurfaceTool _mesh = new();
     private readonly Vector2 _origin;
     private bool _hasFaces;
+    private uint _nextGroup;
 
     public DeckRelief(Vector2 origin)
     {
         _origin = origin;
         _mesh.Begin(Mesh.PrimitiveType.Triangles);
+        _mesh.SetSmoothGroup(uint.MaxValue);
     }
 
     public void Dispose() => _mesh.Dispose();
 
-    private void Face(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color color)
+    private void Face(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color color, Color? farColor = null)
     {
-        void Triangle(Vector3 p, Vector3 q, Vector3 r)
+        void Triangle(Vector3 p, Vector3 q, Vector3 r, Color from, Color to)
         {
-            var normal = (r-p).Cross(q-p);
-            if (normal.LengthSquared() < .0001f) return;
-            _mesh.SetNormal(normal.Normalized());
+            if ((r-p).Cross(q-p).LengthSquared() < .0001f) return;
+            _mesh.SetColor(from);
             _mesh.AddVertex(p);
             _mesh.AddVertex(q);
+            if (farColor.HasValue) _mesh.SetColor(to);
             _mesh.AddVertex(r);
             _hasFaces = true;
         }
-        _mesh.SetColor(color);
-        Triangle(a,b,c);
-        Triangle(c,d,a);
+        Triangle(a,b,c,color,farColor ?? color);
+        Triangle(c,d,a,farColor ?? color,color);
     }
 
     public void Attach(Node3D view, string name, Material finish, uint layers = 1, float z = 0)
     {
         if (!_hasFaces) return;
+        _mesh.GenerateNormals();
         _mesh.Index();
         var surface = _mesh.Commit();
         surface.ResourceName = name;
@@ -88,35 +90,48 @@ internal sealed partial class DeckRelief : IDisposable
 
     public void Pipe(float start,float end,float y,float z,float radius,Color color)
     {
+        const int sides = 24;
         Vector3 Point(float x, int k)
         {
-            float angle = Mathf.Pi*k/8;
+            float angle = Mathf.Tau*(k%sides)/sides;
             return new(x,-y+radius*Mathf.Cos(angle),z+radius*Mathf.Sin(angle));
         }
-        for (int i=-4;i<12;i++)
+        _mesh.SetSmoothGroup(_nextGroup++);
+        for (int i=0;i<sides;i++)
             Face(Point(start,i),Point(end,i),Point(end,i+1),Point(start,i+1),color);
+        _mesh.SetSmoothGroup(uint.MaxValue);
     }
 
     public void Extractor(float x,float y,Color body,Color light)
     {
+        const int sides = 48;
         Vector3 Point(int i,float radius,float z)
         {
-            float angle = i*Mathf.Tau/24;
+            float angle = (i+sides)%sides*Mathf.Tau/sides;
             return new(x+radius*Mathf.Cos(angle),-y+radius*Mathf.Sin(angle),z);
         }
         void Ring(float from,float z1,float to,float z2,Color color)
         {
-            for (int i=0;i<24;i++)
+            _mesh.SetSmoothGroup(_nextGroup++);
+            for (int i=0;i<sides;i++)
                 Face(Point(i,from,z1),Point(i,to,z2),Point(i+1,to,z2),Point(i+1,from,z1),color);
+            _mesh.SetSmoothGroup(uint.MaxValue);
         }
         var dark = body.Darkened(.68f);
         Ring(33,22,33,38,dark);
-        Ring(33,38,30,42,body.Lightened(.15f));
+        Ring(33,38,32,41,body);
+        Ring(32,41,30,42,body.Lightened(.23f));
         Ring(30,42,26,42,body);
-        Ring(26,42,25,26,dark);
+        Ring(26,42,25,40,light);
+        Ring(25,40,25,26,dark);
         Ring(25,26,0,26,body.Darkened(.8f));
-        for (int i=0;i<24;i+=3)
-            Face(Point(i,24,30),Point(i-1,6,30),Point(i+1,6,31),Point(i+2,24,33),body);
+        for (int i=0;i<sides;i+=6)
+        {
+            // Sweep each blade back from the hub, with a bright leading edge.
+            Face(Point(i-2,16,30),Point(i-2,6,30),Point(i+2,6,31),Point(i+2,16,34),body);
+            Face(Point(i,24,30),Point(i-2,16,30),Point(i+2,16,34),Point(i+4,24,33),body.Lightened(.09f));
+            Face(Point(i+3,24,33.2f),Point(i+1,16,34.2f),Point(i+2,16,34.2f),Point(i+4,24,33.2f),body.Lightened(.34f));
+        }
         Ring(8,29,7,38,body);
         Ring(7,38,4,39,light);
         Ring(4,39,0,39,dark);
@@ -175,6 +190,11 @@ internal sealed partial class DeckRelief : IDisposable
                 var tr = Bevel(b,1.6f);
                 var br = Bevel(c,3.1f);
                 var bl = Bevel(d,4.7f);
+                if (!cut)
+                {
+                    WornFace(a,b,c,d,tl,tr,br,bl,face,cap);
+                    continue;
+                }
                 Face(a,b,tr,tl,cap);
                 Face(b,c,br,tr,face.Darkened(.21f));
                 Face(c,d,bl,br,face.Darkened(.45f));
