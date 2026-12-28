@@ -144,6 +144,7 @@ public partial class CombatFeedback : Node2D
     internal void PoseRider(float delta)
     {
         BeginHostileFrame();
+        _tractors.Clear();
         _previousTime = _time;
         if (!_player.CanProcess()) return;
         Advance(delta);
@@ -225,6 +226,7 @@ public partial class CombatFeedback : Node2D
 
     internal void UpdateEffects(CombatLighting lights)
     {
+        PositionDrops();
         if (_player.CanProcess())
         {
             ResolveEmitters();
@@ -458,6 +460,7 @@ public partial class CombatFeedback : Node2D
         _building = false;
         _effects = _debris;
         _effects.ClearSurfaces();
+        DrawTractors();
         DrawHostile();
         DrawImpacts();
         if (_building) _effects.SurfaceEnd();

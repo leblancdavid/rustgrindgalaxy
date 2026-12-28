@@ -1,6 +1,6 @@
 # Combo synergies and the mineral wheel
 
-**3D campaign.** All 15 patterns are in the drop pool. The percentages, reach distribution, prices and power gains are initial playtest values. See [Trick modules](TRICK_SUBMODULES.md) for how to equip and use each socket.
+**3D campaign.** There are 15 patterns on trick modules and Ollies, plus Attunement on [rider gear](RIDER_GEAR.md). The percentages, reach distribution, prices and power gains are initial playtest values. See [Trick modules](TRICK_SUBMODULES.md) for how to equip and use each socket.
 
 A trick module can occasionally roll one extra line describing **what the rider does → which effects improve → by how much**. A setup rewards using the module early. A payoff rewards saving it for later. Both work with ordinary gear.
 
@@ -150,6 +150,14 @@ Stockpile rolls one requirement, such as “+10% per earlier Cinder trick” or 
 
 Ollies can set up a combo from the ground or a rail. Each roll activates once per combo, on its first qualifying takeoff. A rail ollie preserves the earlier sequence. The rider can insert a flip between rails to restore full repeat power and still collect Rail Transfer.
 
+### Rider gear: Attunement
+
+Each Visor, Hull or Board has a **2% chance** of Attunement at any quality, including the introductory drops. Finish a flip, grab or grind with a socket matching the piece's mineral. The next trick with the matching role gets **+10%** on its sockets of that role. Visors target Offense, Hulls target Defense and Boards target Movement. The follow-up can use any mineral. Tricks without the role leave the bonus ready. Each piece can grant its bonus once per combo, within the usual +50% cap.
+
+Inventory checks both requirements against the loadout you’re previewing. **Inactive** identifies a missing mineral or role. Only sockets on flips, grabs and grinds count. Once both requirements are met, a gold ring marks each socket that can receive the bonus.
+
+For example, finish Nose grab with Solar Chain Lightning to activate a Solar Visor. A defensive grind leaves the bonus ready. Start Kickflip to boost its Azure Ice Lance on completion. The Visor's own passive rolls remain constant.
+
 ## Counting and timing
 
 - Count successfully completed flips, grabs and grinds. A completed trick counts once for each distinct installed mineral, even if an attack missed. Three Cinder sockets give one Cinder count. Cinder plus Solar counts once for each mineral and once toward total tricks.
@@ -215,9 +223,9 @@ The value depends on the socket's mode. **Grace** adds `min(0.30 s, 1 s × bonus
 
 ## Finding and reading a synergy
 
-- Each randomly dropped Flip, Grab or Grind has a **5% chance**. A dropped Ollie has a **25% chance**. Quality has no effect. The extra line takes no socket and stays on the host through socket changes and tuning. Loose parts, guaranteed gear, Practice samples and Ultimates are excluded.
+- Each randomly dropped Flip, Grab or Grind has a **5% chance**. A dropped Ollie has a **25% chance**. Quality has no effect. The extra line takes no socket and stays on the host through socket changes and tuning. Loose parts, starter modules, the first Nose grab, Practice samples and Ultimates are excluded.
 - Each eligible pattern has equal weight within its host's pool. The game picks the pattern before its parameters. Source minerals come from installed sockets. Handoff picks a different family. Full Charge can target any mineral. Counterattack requires Defense; Closer needs a Complete socket. If a swap removes a requirement, the module shows “Inactive · needs …”. Installing a suitable part restores the line.
-- [Campaign cargo](../scripts/game/Campaign.cs) limits Ollies to 8% of host rolls from mission Power 180. With the workshop open, 25% of finds are loose parts. At Power 250 with Ultimates unlocked, the chance per find is `0.75 × (0.08 × 0.25 + 0.92 × 0.90 × 0.05) ≈ 4.6%`. At about 1.46 finds per clear, expect roughly **one synergy per 15 clears**.
+- [Campaign cargo](../scripts/game/Campaign.cs) limits Ollies to 8% of host rolls from mission Power 180. With the workshop open, 25% of regular finds are loose parts. At Power 250 with Ultimates unlocked, the chance per regular find is `0.75 × (0.08 × 0.25 + 0.92 × 0.90 × 0.05) ≈ 4.6%`. At about 1.46 regular finds per clear, expect roughly **one trick or Ollie synergy per 15 clears**. Independently, the rider gear roll adds a 0.7% chance of Attunement per ordinary clear and 1.5% per guardian clear after the introductory drops.
 - A sample of 50,000 Power 250 clear rewards produced 3,376 synergies among 73,135 finds (4.62%), including 1,108 on Ollies. The median wait between clears with a synergy was 11 clears; the 90th percentile was 33. This samples only the loot rolls. Check how those waits feel in play. To repeat, draw run seeds with `new Random(731)` using `Next(2147400000)` and follow `Campaign.Budget` and [RollCargo](../scripts/game/GameState.Campaign.cs) with the workshop and Ultimates unlocked, after the guaranteed opening reward.
 - A gold diamond identifies a synergy in inventory and on the results screen. Search spares for `synergy` or the roll's name. In **Details**, a gold ring marks each socket that can gain a bonus. Select it to see the matching synergies.
 - On the ride bar, the gold percentage beside the trick icon shows its highest socket bonus. Hover over the trick for each socket's bonus and sources. An active trick shows its locked bonuses; idle tricks preview a start now. **Next 50%** refers to repeat power.

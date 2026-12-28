@@ -22,7 +22,7 @@ public partial class PlayerController : CharacterBody2D
 		float currentDirection = rotationInput > 0.0f ? 1.0f : (rotationInput < 0.0f ? -1.0f : 0.0f);
 		if (currentDirection != 0.0f && currentDirection == _airRotationRampDirection)
 		{
-			_airRotationRamp = Mathf.Min(_airRotationRamp + deltaSeconds / AirRotationRampUpTime, 1.0f);
+			_airRotationRamp = Mathf.Min(_airRotationRamp + deltaSeconds * (1 + Stats["rotation_acceleration"]) / AirRotationRampUpTime, 1.0f);
 		}
 		else
 		{
@@ -144,7 +144,7 @@ public partial class PlayerController : CharacterBody2D
 		}
 
 		var balanceTilt = _activeRail != null
-			? Mathf.DegToRad(BalanceVisualTiltDegrees * GrindBalance + (Loadout?.Grind.Trick?.Technique(ModuleType.Grind).Tilt ?? 0))
+			? Mathf.DegToRad(BalanceVisualTiltDegrees * GrindBalance + (Host(ModuleType.Grind)?.Trick?.Technique(ModuleType.Grind).Tilt ?? 0))
 			: 0.0f;
 		_visual.Rotation = Mathf.DegToRad(FailedLandingBodyTiltDegrees) * _failedLandingDirection * _failedLandingVisualBlend + balanceTilt;
 		ApplyTrickVisual();

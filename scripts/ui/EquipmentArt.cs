@@ -7,12 +7,24 @@ using System.Linq;
 internal static class EquipmentArt
 {
     public const int UltimateSlot = 2 + PlayerLoadout.TrickCount;
+    public const int FirstGearSlot = UltimateSlot + 1;
+    public static int GearIndex(ModuleType slot) => FirstGearSlot + (int)slot - (int)ModuleType.Visor;
+    public static string SlotLabel(int i) => i < FirstGearSlot ? Keys[i] : RiderGear.Slots[i-FirstGearSlot].ToString();
     public static readonly string[] Keys = new string[UltimateSlot+1] { "Space", "Shift", "1", "2", "3", "4" };
     // Keep equipment IDs stable while grouping the three air tricks followed by grind on the ride bar.
     public static readonly int[] RideOrder = { 0, 2, 3, 4, 1, UltimateSlot };
     private static readonly Color[] Minerals = { new("ff8965"), new("a5ee6d"), new("68d8ff"), new("ffda4c"), new("fff4ce"), new("cf9bff") };
     private static readonly Dictionary<string,Texture2D> Icons = new();
     public static Color Mineral(MineralType mineral) => Minerals[(int)mineral];
+    public static Color RiderColor(PlayerLoadout kit, ModuleType slot) =>
+        kit?.GetModule(slot)?.Gear is { } gear ? Mineral(gear.Mineral) : slot switch
+        {
+            ModuleType.Visor => Colors.Black,
+            ModuleType.Hull => new("a8a8a8"),
+            ModuleType.Board => Colors.White,
+            _ => throw new ArgumentOutOfRangeException(nameof(slot))
+        };
+    public static string SlotIcon(ModuleType type) => type == ModuleType.Hull ? "RiderHull" : type.ToString();
     public static Texture2D Icon(string name)
     {
         if (!Icons.TryGetValue(name, out var icon))
@@ -79,7 +91,7 @@ internal static class EquipmentArt
         TrickTrigger.OnStart => "Start", TrickTrigger.During => "During", _ => "Complete"
     };
 
-    public static string Unit(SubmodulePassive stat) => stat.Unit == BonusUnit.Percent ? "%" : " pp";
+    public static string Unit(PassiveDefinition stat) => stat.Unit == BonusUnit.Percent ? "%" : " pp";
 
     // A tap runs Start and Complete. A held grip is also useful for Hold Fast,
     // older intrinsic effects and empty practice copies.
@@ -89,12 +101,12 @@ internal static class EquipmentArt
 
     internal static string GrabTiming(ModuleInstance item, RiderStats stats)
     {
-        float duration = item.Trick.Duration(ModuleType.Grab,stats["trick_speed"]);
+        float duration = item.Trick.Duration(ModuleType.Grab,stats.TrickSpeed(ModuleType.Grab));
         return $"{(TapGrab(item) ? "Tap" : "Hold")} · Reach {TrickModule.GrabPhase(duration,false):0.00}s" +
             $" · Release {TrickModule.GrabPhase(duration,true):0.00}s";
     }
 
-    internal static string AttackTiming(SubmoduleActive active, ModuleType type, float duration)
+    internal static string AttackTiming(SubmoduleActive active, ModuleType type, float duration, RiderStats stats = null)
     {
         if (active.Role != SubmoduleRole.Offense) return "";
         if (active.Mode == DuringMode.PerTarget) return "Once per enemy on contact";
@@ -104,7 +116,8 @@ internal static class EquipmentArt
             int count = active.FlipTicks(duration);
             return count == 1 ? "One pulse at the start of the flip" : $"{count} pulses · {active.TickSeconds:0.##}s apart";
         }
-        return (type == ModuleType.Grab ? "At grip, then every " : "Every ") + $"{active.TickSeconds:0.##}s";
+        float seconds = stats == null ? active.TickSeconds : active.TickInterval(type, stats);
+        return (type == ModuleType.Grab ? "At grip, then every " : "Every ") + $"{seconds:0.###}s";
     }
 
     internal static string AttackRange(SubmoduleActive active, TrickTrigger slot, ModuleType type, RiderStats stats)
@@ -147,7 +160,7 @@ internal static class EquipmentArt
     {
         if (item.Synergy is { Payoff: true } payoff && payoff.Missing(item.Trick) == "") yield return payoff;
         foreach (var source in loadout.GetAllModules())
-            if (source?.Synergy is { Payoff: false } setup && setup.Missing(source.Trick) == "") yield return setup;
+            if (source?.Synergy is { Payoff: false } setup && setup.Missing(source.Trick,loadout:loadout) == "") yield return setup;
     }
 
     public static int PotentialBonuses(PlayerLoadout loadout, ModuleInstance item)
@@ -166,6 +179,7 @@ internal static class EquipmentArt
     public static ModuleInstance Slot(PlayerLoadout loadout, int i) => i switch
     {
         0 => loadout.Ollie, 1 => loadout.Grind, UltimateSlot => loadout.Ultimate,
+        >= FirstGearSlot => loadout.GetModule(RiderGear.Slots[i-FirstGearSlot]),
         _ => loadout.TrickFor(i - 1)
     };
 
@@ -192,7 +206,7 @@ internal static class EquipmentArt
     public static void Glyph(Control canvas, Vector2 center, ModuleInstance module, float scale, bool lit = false)
     {
         var type = module.ModuleType;
-        var icon = Icon(type.ToString());
+        var icon = Icon(SlotIcon(type));
         var size = icon.GetSize();
         Span<Color> colors = stackalloc Color[Minerals.Length];
         int count = IconColors(module,colors);

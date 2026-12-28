@@ -34,6 +34,10 @@ Short on scrap? **Bridge → Discovery** points you to a free landing, even in a
 
 Tap your first **Nose grab** in the air to fire Chain Lightning. The **Hold attacks** filter finds grabs that attack while you hold the board. [Try both inputs in Practice](docs/art/PracticeTricks.jpg) to see which attacks fired and how much damage they dealt.
 
+The next three extractions award a **Visor**, **Hull** and **Board** in order. [Preview the mineral colors](docs/art/RiderGear.jpg) in **Inventory → Rider gear**. Each piece adds passive bonuses. Removing it restores the black visor, gray armor or white board and hover beam for that slot.
+
+You can also open **Inventory** mid-ride. Look for the colored mineral icon and numbered quality bolt beside each drop’s name. New cargo has a mint underline in the bag. Equip a trick or piece of rider gear immediately with **F**, **X** or drag-and-drop. Extract to keep your finds and changes. Install loose submodules at Augments aboard ship.
+
 Play as Ren, a rail courier whose seal let raiders board the mining fleet. Follow a signal from Ren’s missing sister Iva through six sectors. **Bridge → Log** keeps the transmissions you’ve uncovered.
 
 To try all 72 riding techniques, choose **Inventory → Practice** aboard ship. Press **I → Trick library**, pick a flip, grab or grind and equip it. These copies have empty sockets and disappear when you leave Practice. Switch to **My gear** to test your own abilities against stationary and moving targets.
@@ -68,7 +72,8 @@ Use `-Templates 'C:\path\to\4.6.3.stable.mono'` for a custom template directory 
 | [Gameplay and verification](docs/GAMEPLAY_REVIEW.md) | Controls, saves, objectives, encounters, recovery and smoke tests |
 | [Campaign and ship](docs/CAMPAIGN_LOOP.md#current-build) | Stations, discoveries, cargo, six sectors, guardians and prestige |
 | [Tricks and equipment](docs/TRICK_SUBMODULES.md) | Loadout, sockets, combat, workshop and effect catalogs |
-| [Combo synergies and the mineral wheel](docs/COMBO_SYNERGIES.md) | All 15 rolls, matching sockets, plasma recipes and Chromatic progression |
+| [Rider gear](docs/RIDER_GEAR.md) | Visor, Hull and Board colors, drop rates, levels and the shared passive catalog |
+| [Combo synergies and the mineral wheel](docs/COMBO_SYNERGIES.md) | Trick synergies, rider Attunement, matching sockets, plasma recipes and Chromatic progression |
 | [3D environment](docs/ENVIRONMENT_INVENTORY.md) | Rider, terrain, biome art, weather, lighting, grind lines and passages |
 | [Balance simulations](docs/SIMULATION.md) | Offensive abilities by [encounter](docs/OFFENSE_BALANCE.md), [positioning](docs/OFFENSE_POSITIONING.md) and [jump timing](docs/OFFENSE_EXECUTION.md), Power benchmarks and campaign forecasts |
 | [Soundtrack](docs/MUSIC_PLAN.md) · [Sound effects and dialogue](docs/SFX_PLAN.md) | Adaptive score, effects, radio voices, recording sources and listening tests |

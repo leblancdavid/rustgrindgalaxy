@@ -154,20 +154,25 @@ public partial class GameState
     {
         if (run.GearRolled >= run.GearBudget) return "";
         if (!extracting && run.GearRolled > 0 && _loot.NextDouble() > .08) return "";
+        // The first enemy defeat reveals the same bonus as a no-kill extraction.
+        var piece = run.GearRolled == 0 ? Campaign.RiderDrop(Data.CompletedMissionCount, run.Power, run.RunSeed,
+            run.Goal == MissionGoal.Boss, Data.Sector >= 2) : null;
+        if (piece != null) run.Cargo.Add(piece);
+        string extra = piece == null ? "" : $" + {piece.Rarity} {piece.Name}";
         var rng = Campaign.CargoRandom(run.RunSeed,run.GearRolled++);
         bool first = Data.CompletedMissionCount == 0 && run.GearRolled == 1;
         if (rng.NextDouble() < .12) run.Tuners++;
         var type = first ? ModuleType.Grab : Campaign.CargoType(Data, run.Power, rng);
         if (type == null)
         {
-            var part = SubmoduleCatalog.Roll(Campaign.Quality(run.Power,rng),rng);
+            var part = SubmoduleCatalog.Roll(Campaign.Quality(run.Power,rng),rng,Data.Sector >= 2);
             run.Parts.Add(part);
-            return $"Cargo: {part.Active.Name} · Extract to keep";
+            return $"Cargo: {part.Active.Name}{extra} · Extract to keep";
         }
-        var item = first ? Campaign.FirstGrab(rng) : Campaign.Host(run.Power,type.Value,rng);
+        var item = first ? Campaign.FirstGrab(rng) : Campaign.Host(run.Power,type.Value,rng,ultimatesUnlocked:Data.Sector >= 2);
         run.Cargo.Add(item);
         string bonus = item.Synergy is { } synergy ? $" · Synergy: {synergy.Name}" : "";
-        return $"Cargo: {item.Name}{bonus} · Extract to keep";
+        return $"Cargo: {item.Name}{bonus}{extra} · Extract to keep";
     }
 
     private void SettleContract(MissionRunData run, MissionResultData result)
@@ -179,7 +184,7 @@ public partial class GameState
         Data.Inventory.AddRange(run.Cargo);
         Data.Loose.AddRange(run.Parts);
         Data.Tuners += run.Tuners;
-        GearFound = run.GearRolled;
+        GearFound = run.Cargo.Count + run.Parts.Count;
         result.Gear = run.Cargo.ToArray();
         result.Parts = run.Parts.ToArray();
         result.RewardTuners = run.Tuners - result.CarriedTuners;

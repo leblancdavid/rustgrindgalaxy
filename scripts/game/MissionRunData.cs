@@ -24,6 +24,9 @@ public sealed class MissionRunData
     public int GearRolled { get; set; }
     public List<GearItem> Cargo { get; } = new();
     public List<SubmoduleItem> Parts { get; } = new();
+    // Bindings may point at unbanked cargo. Only extraction commits them.
+    internal readonly Dictionary<int,string> TrickChanges = new();
+    internal readonly Dictionary<ModuleType,string?> EquipmentChanges = new();
     public int Tuners { get; set; }
     public MissionRoute Route { get; set; } = null!;
     public int CourierTip { get; set; } = 5;

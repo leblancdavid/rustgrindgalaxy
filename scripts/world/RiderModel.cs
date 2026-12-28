@@ -18,6 +18,11 @@ internal sealed partial class RiderModel
     private readonly MeshInstance3D[] _rings = new MeshInstance3D[3];
     private readonly MeshInstance3D[] _glow = new MeshInstance3D[3];
     private readonly List<MeshInstance3D> _debris = new();
+    private readonly List<MeshInstance3D> _painted = new();
+    private SubViewport _portrait;
+    private PlayerLoadout _shown;
+    private (Color Visor, Color Hull, Color Board)? _palette;
+    internal Color BoardTint => _light.LightColor;
     private readonly ShaderMaterial _field = new() { Shader = GD.Load<Shader>("res://scripts/world/EnergyBoard.gdshader") };
     private readonly ShaderMaterial _visor = new() { Shader = GD.Load<Shader>("res://scripts/world/Visor.gdshader") };
     private readonly MeshInstance3D _board = new()
@@ -26,7 +31,7 @@ internal sealed partial class RiderModel
     };
     private readonly OmniLight3D _light = new()
     {
-        Name = "BoardLight", LightColor = new("16eeff"), OmniRange = 39,
+        Name = "BoardLight", LightColor = Colors.White, OmniRange = 39,
         OmniAttenuation = .41f, LightSpecular = .43f
     };
     private float _lean, _crouch, _reach, _lift, _balance, _tuck, _compression, _fallSpeed;
@@ -153,6 +158,34 @@ internal sealed partial class RiderModel
             _glow[i] = model.Halo(_board, _light.LightColor, 33, 29);
             _glow[i].Position = new((i-1)*15, 0, 0);
         }
+        // Halo materials are shared with scenery. Only the rider's copy can be repainted.
+        var halo = (StandardMaterial3D)_glow[0].MaterialOverride.Duplicate();
+        foreach (var glow in _glow) glow.MaterialOverride = halo;
+        ApplyGear(player.Loadout);
+    }
+
+    // Preview, ship and ride share the same mineral swatches. Keep colors local
+    // to this rider so a swap never changes nearby machines or the race ghost.
+    internal void ApplyGear(PlayerLoadout kit)
+    {
+        _shown = kit;
+        var visor = EquipmentArt.RiderColor(kit,ModuleType.Visor);
+        var hull = EquipmentArt.RiderColor(kit,ModuleType.Hull);
+        var board = EquipmentArt.RiderColor(kit,ModuleType.Board);
+        if (_palette == (visor,hull,board)) return;
+        _palette = (visor,hull,board);
+        _visor.SetShaderParameter("mineral",visor);
+        var paint = hull.SrgbToLinear();
+        foreach (var part in _painted)
+            part.SetInstanceShaderParameter("hull_tint",new Vector3(paint.R,paint.G,paint.B));
+        _field.SetShaderParameter("mineral",board);
+        foreach (var part in _debris)
+            ((ShaderMaterial)part.MaterialOverride).SetShaderParameter("mineral",board);
+        _light.LightColor = board;
+        ((StandardMaterial3D)_rings[0].MaterialOverride).AlbedoColor = board;
+        if (_glow[0] != null)
+            ((StandardMaterial3D)_glow[0].MaterialOverride).AlbedoColor = new(BoardTint,.17f);
+        if (_portrait != null) _portrait.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
     }
 
     internal readonly record struct ArmPose(float Arm, Quaternion Elbow, float Length, float Wrist, float Fingers, float Vane);
@@ -329,7 +362,9 @@ internal sealed partial class RiderModel
     }
 
     // Render the same suit and board for the inventory and title, once per view.
-    internal static Texture2D Portrait(Node parent, bool title = false)
+    internal static Texture2D Portrait(Node parent, bool title = false) => Portrait(parent, out _, title);
+
+    internal static Texture2D Portrait(Node parent, out RiderModel model, bool title = false)
     {
         var viewport = GameUi.PortraitView(parent,title ? new(768,768) : new(570,840));
         var view = new Node3D { RotationDegrees = title ? new(0,-27,14) : new(0,-29,0) };
@@ -340,7 +375,8 @@ internal sealed partial class RiderModel
                 AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new("accbea"),
                 AmbientLightEnergy = .65f } });
         viewport.AddChild(new DirectionalLight3D { RotationDegrees = new(-35,25,0), LightEnergy = 1.6f });
-        var model = new RiderModel(view, new PlaceholderModels());
+        model = new RiderModel(view, new PlaceholderModels()) { _portrait = viewport };
+        model.ApplyGear(null);
         model._board.Position = new(0,-27,0);
         model._field.SetShaderParameter("power",1f);
         model._field.SetShaderParameter("opacity",1f);
@@ -380,6 +416,7 @@ internal sealed partial class RiderModel
         _rider.AddChild(_torso);
         _torso.AddChild(_head);
         _head.AddChild(_antenna);
+        // The three red swatches encode paint coverage and shading for rider_paint.
         Color rust = new("bc4929"), shadow = new("622925"), edge = new("e48955"),
             steel = new("697885"), ink = ArmorDetails.Carbon, ice = new("e4d6b4"), teal = new("33eeff");
         _head.Position = new(1.6f,10.9f,0);
@@ -600,7 +637,7 @@ internal sealed partial class RiderModel
             model.Fit(fingers,pads.Bake());
         }
         var ring = new TorusMesh { InnerRadius = .74f,OuterRadius = 1,Rings = 24,RingSegments = 6 };
-        var beam = new StandardMaterial3D { AlbedoColor = new("43ffff"), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        var beam = new StandardMaterial3D { AlbedoColor = Colors.White, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             BlendMode = BaseMaterial3D.BlendModeEnum.Add, Transparency = BaseMaterial3D.TransparencyEnum.Alpha };
         for (int i=0;i<_rings.Length;i++)
         {
@@ -608,6 +645,9 @@ internal sealed partial class RiderModel
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
             _rider.AddChild(_rings[i]);
         }
+        foreach (MeshInstance3D part in _rider.FindChildren("*","MeshInstance3D",true,false))
+            if (part.MaterialOverride is ShaderMaterial material && material != _visor)
+                _painted.Add(part);
     }
 
     // Closed, curved elliptical cross-sections taper into a raised nose and tail.
@@ -626,7 +666,7 @@ internal sealed partial class RiderModel
         return points;
     }
 
-    private static ArrayMesh BoardMesh()
+    internal static ArrayMesh BoardMesh()
     {
         using var mesh = new SurfaceTool();
         mesh.Begin(Mesh.PrimitiveType.Triangles);
@@ -712,6 +752,7 @@ internal sealed partial class RiderModel
 
     public void Update(PlayerController player,float time, CombatFeedback feedback = null)
     {
+        if (_shown != player.Loadout) ApplyGear(player.Loadout);
         _clock = time;
         _release = player.IsGrinding || player.IsOnFloor() || player.IsDead || player.IsRecovering
             || player.IsFlipping || player.IsGrabbing || _lastRailTime<0

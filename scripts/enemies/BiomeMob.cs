@@ -229,7 +229,7 @@ public partial class BiomeMob : EnemyBase
     {
         if (_windup > 0)
         {
-            _windup -= dt * AttackRate;
+            _windup -= dt * WarningRate;
             if (_windup > 0) return;
             Release();
         }

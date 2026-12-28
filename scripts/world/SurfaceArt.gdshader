@@ -15,6 +15,7 @@ uniform int source_count;
 uniform vec4 sources[14];
 uniform vec4 radiance[14];
 uniform vec4 board; // center XY, projected half-width, emitted power
+uniform vec3 board_tint : source_color = vec3(1.);
 varying vec3 pos;
 varying vec3 plane;
 varying float exposure;
@@ -122,7 +123,7 @@ void fragment() {
             float across = abs(board.x-pos.x+ripple+(grain-.5)*6.);
             float strip = 1.-smoothstep(board.z*.62,board.z+6.,across);
             float band = 1.-smoothstep(1.,13.,abs(pos.z-9.-height*.53+ripple));
-            shine += vec3(.016,.86,1.24)*reach*strip*(.18+band)*board.w;
+            shine += board_tint*1.2*reach*strip*(.18+band)*board.w;
             EMISSION = shine*film*(.48+.52*smoothstep(-24.,20.,pos.z));
         }
         if (plane.z > .95 && pos.z > 32.9) {

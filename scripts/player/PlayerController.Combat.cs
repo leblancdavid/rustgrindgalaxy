@@ -14,8 +14,9 @@ public partial class PlayerController
         : _landingArmor > 0 || _railArmorTimeRemaining > 0 || _guard > 0 ||
           (IsFlipping && _trickElapsed < _flipEffects.FlipGuardSeconds + 0.4f * Power(GuardFrame)) ||
           (IsGrabbing && _activeTrickPhase == TrickPhase.Recovery && Power(HeatedBrace) > 0) ? 1 : 0;
-    public float StrikeRadius => IsFlipping ? 36 + 18 * Power(ArcWidth) + 7 * Power(PrecisionArc)
-        : IsGrinding ? 25 : OverclockActive ? 27 : 0;
+    public float StrikeRadius => IsFlipping || IsGrinding
+        ? (IsFlipping ? 36 + 18 * Power(ArcWidth) + 7 * Power(PrecisionArc) : 25) * (1 + Stats["strike_radius"])
+        : OverclockActive ? 27 : 0;
     public event System.Action<Vector2, float, Color> CombatPulse;
     public event System.Action<EnemyBase, Vector2, int, int, int, MineralType?, bool, bool, Vector2> DamageDealt;
     internal event System.Action<float, string> HullFeedback;
@@ -71,7 +72,8 @@ public partial class PlayerController
         Callable.From(() =>
         {
             if (!IsInstanceValid(enemy) || enemy.CurrentHealth <= 0 || enemy.IsQueuedForDeletion()) return;
-            if (!HitMob(enemy, amount, mineral, elementalBonus: elemental / amount, ability: "strike")) return;
+            if (!HitMob(enemy, amount, mineral, elementalBonus: elemental / amount, ability: "strike",
+                family: flip ? ModuleType.Flip : grind ? ModuleType.Grind : ModuleType.Ultimate)) return;
             ShowAttack("strike", RiderCenter, AimPoint(enemy), life: .21f, tint: mineral.HasValue
                 ? EquipmentArt.Mineral(mineral.Value) : Colors.LightCyan);
             if (flip) FlipHit(enemy);
@@ -80,11 +82,12 @@ public partial class PlayerController
     }
 
     internal bool HitMob(EnemyBase enemy, float amount, MineralType? mineral = null, bool periodic = false,
-        float? elementalBonus = null, Vector2? incoming = null, string? ability = null)
+        float? elementalBonus = null, Vector2? incoming = null, string? ability = null, ModuleType family = ModuleType.Ollie)
     {
         var before = enemy.CurrentHealth;
         if (before <= 0 || enemy.IsQueuedForDeletion()) return false;
-        amount = ScaleHit(enemy, amount, elementalBonus ?? Stats.ElementBonus(mineral), periodic, out bool critical);
+        amount = ScaleHit(enemy, amount, (elementalBonus ?? Stats.ElementBonus(mineral)) + Stats.FamilyDamage(family),
+            periodic, out bool critical);
         enemy.DamageRemainder += amount * _attackScale;
         int whole = Mathf.FloorToInt(enemy.DamageRemainder + .00001f);
         enemy.DamageRemainder -= whole;
@@ -105,7 +108,8 @@ public partial class PlayerController
         return true;
     }
 
-    private void Burst(float damage, float radius, Color tint, MineralType mineral, System.Action<EnemyBase> onHit = null)
+    private void Burst(float damage, float radius, Color tint, MineralType mineral, System.Action<EnemyBase> onHit = null,
+        ModuleType family = ModuleType.Ollie)
     {
         if (damage <= 0) return;
         radius *= 1 + Stats["explosion_radius"];
@@ -113,7 +117,7 @@ public partial class PlayerController
         var mobs = GetTree().GetNodesInGroup("mobs");
         foreach (var node in mobs)
             if (node is EnemyBase enemy && GlobalPosition.DistanceSquaredTo(enemy.GlobalPosition) <= radius * radius)
-                if (HitMob(enemy, Mathf.Max(1, damage), mineral)) onHit?.Invoke(enemy);
+                if (HitMob(enemy, Mathf.Max(1, damage), mineral, family:family)) onHit?.Invoke(enemy);
     }
 
     // Keep the last technique of each family for its pending landing effects.
@@ -217,9 +221,9 @@ public partial class PlayerController
         if (!_grabPending) return;
         Guard(0.35f * Power(HeatedBrace));
         BreakNearby(Power(BurnthroughDrop));
-        Burst(2 * Power(ImpactRelease), 52, Colors.Orange, MineralType.Cinder);
-        Burst(2 * Power(RadiantFlareRelease), 70, Colors.LightYellow, MineralType.Lumen);
-        if (_grabSpeed >= 120) Burst(3 * Power(ShockSnapRelease), 74, Colors.Gold, MineralType.Solar);
+        Burst(2 * Power(ImpactRelease), 52, Colors.Orange, MineralType.Cinder, family:ModuleType.Grab);
+        Burst(2 * Power(RadiantFlareRelease), 70, Colors.LightYellow, MineralType.Lumen, family:ModuleType.Grab);
+        if (_grabSpeed >= 120) Burst(3 * Power(ShockSnapRelease), 74, Colors.Gold, MineralType.Solar, family:ModuleType.Grab);
     }
 
     private void ReleaseGrab()
@@ -234,9 +238,10 @@ public partial class PlayerController
         _threat = Mathf.Max(_threat, 1.5f * Power(ThreatFade));
         if (MobNearby(65)) Guard(0.6f * Power(DarkSiphonHold));
         Repair(Power(RepairGrip));
-        Burst(_grabEffects.GrabReleaseDamage, 64, new Color("57edb6"), MineralType.Verdant);
-        Burst(Power(ColdWakeRelease), 72, Colors.SkyBlue, MineralType.Azure, e => Chill(e,1.5f * Power(ColdWakeRelease) * (1 + Stats["chill_duration"])));
-        Burst(Power(VoidDropField) * (MobNearby(34) ? 4 : 2), 56, Colors.Violet, MineralType.Umbra);
+        Burst(_grabEffects.GrabReleaseDamage, 64, new Color("57edb6"), MineralType.Verdant, family:ModuleType.Grab);
+        Burst(Power(ColdWakeRelease), 72, Colors.SkyBlue, MineralType.Azure,
+            e => Chill(e,1.5f * Power(ColdWakeRelease) * (1 + Stats["chill_duration"])), ModuleType.Grab);
+        Burst(Power(VoidDropField) * (MobNearby(34) ? 4 : 2), 56, Colors.Violet, MineralType.Umbra, family:ModuleType.Grab);
     }
 
     private void FlipHit(EnemyBase enemy)
@@ -245,7 +250,8 @@ public partial class PlayerController
         Guard(0.45f * Power(SiphonVeil));
         ChargeUltimate(0.12f * Power(ComboCharge));
         enemy.Distract(1.1f * Power(ThreatCut));
-        if (Power(CausticSlice) > 0) enemy.Corrode(Mathf.Max(1, Mathf.RoundToInt(3 * Power(CausticSlice))));
+        if (Power(CausticSlice) > 0)
+            enemy.ApplyCorrosion(null,1,Mathf.Max(1, Mathf.RoundToInt(3 * Power(CausticSlice))),.35f,ModuleType.Flip);
         if (GD.Randf() < Power(ScrapShear) * 0.6f)
             LootPickup.Spawn(enemy.GetParent(), enemy.GlobalPosition, this, LootPickupType.Scrap, MineralType.Cinder, 1);
         _pendingBoostImpulse.X += Mathf.Sign(Velocity.X) * 40 * Power(AggroFlipCarry);
@@ -259,7 +265,7 @@ public partial class PlayerController
             if (offset.X * direction is >= 0 and <= 100 && Mathf.Abs(offset.Y) <= 18)
             {
                 ShowAttack("cut", AimPoint(enemy), AimPoint(other), life: .22f, tint: Colors.LightYellow, relayed: true);
-                HitMob(other, Mathf.Max(1, 2 * Power(RadiantCutline)), MineralType.Lumen, incoming: offset.Normalized());
+                HitMob(other, Mathf.Max(1, 2 * Power(RadiantCutline)), MineralType.Lumen, incoming: offset.Normalized(), family:ModuleType.Flip);
             }
         }
     }

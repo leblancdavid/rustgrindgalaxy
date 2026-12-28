@@ -4,12 +4,24 @@ using System.Linq;
 
 public sealed class RiderStats
 {
-    public record Contribution(ModuleInstance Host, TrickTrigger Slot, SubmoduleItem Item, decimal Percent);
+    public record Contribution(ModuleInstance Host, TrickTrigger? Slot, SubmoduleItem? Item, decimal Percent)
+    {
+        public MineralType Mineral => Item?.Mineral ?? Host.Gear.Mineral;
+    }
     private readonly Dictionary<string, List<Contribution>> _sources = new();
     private readonly Dictionary<string, decimal> _totals = new();
     public IEnumerable<Contribution> Sources(string id) => _sources.TryGetValue(id, out var list) ? list : Array.Empty<Contribution>();
     public float Raw(string id) => (float)(_totals.GetValueOrDefault(id) / 100);
-    public float this[string id] => Math.Clamp(Raw(id), -Limit(id), Limit(id));
+    public float this[string id]
+    {
+        get
+        {
+            float raw = Raw(id);
+            if (raw == 0) return 0;
+            float cap = Limit(id);
+            return Math.Clamp(raw, -cap, cap);
+        }
+    }
     public float TargetRange => SubmoduleCatalog.TargetRange * (1 + this["target_range"]);
     internal float BurstRadius(float reach) => SubmoduleCatalog.NearbyRange * reach * (1 + this["explosion_radius"]);
     public float ComboSeconds => 2 * (1 + this["combo_duration"]);
@@ -21,27 +33,48 @@ public sealed class RiderStats
         MineralType.Azure => this["azure_damage"], MineralType.Solar => this["solar_damage"],
         MineralType.Lumen => this["lumen_damage"], MineralType.Umbra => this["umbra_damage"], _ => 0
     };
-    public float Reduction(bool grinding, bool airborne, bool bullet, bool contact, bool lowLife) =>
-        Math.Min(.5f, -this["damage_taken"] - (grinding ? this["grind_damage_taken"] : airborne ? this["air_damage_taken"] : 0)
-            - (bullet ? this["projectile_damage_taken"] : contact ? this["contact_damage_taken"] : 0)
-            - (lowLife ? this["low_life_damage_taken"] : 0));
-    public static float Limit(string id) => id switch
+    public float FamilyDamage(ModuleType family) => family switch
     {
-        "dodge" => .35f, "critical_chance" => .60f, "trick_speed" => .50f, "life_leech" => .15f,
-        "cooldown_time" or "damage_taken" => .50f, _ => .85f
+        ModuleType.Flip => this["flip_damage"], ModuleType.Grab => this["grab_damage"],
+        ModuleType.Grind => this["grind_damage"], ModuleType.Ultimate => this["ultimate_damage"], _ => 0
     };
+    public float TrickSpeed(ModuleType family) => Math.Min(Limit("trick_speed"), this["trick_speed"] + (family switch
+    {
+        ModuleType.Flip => this["flip_trick_speed"], ModuleType.Grab => this["grab_trick_speed"],
+        ModuleType.Grind => this["grind_trick_speed"], _ => 0
+    }));
+    public float Reduction(bool grinding, bool airborne, bool bullet, bool contact, bool lowLife,
+        bool explosion = false, bool fast = false, bool near = false, bool flyer = false, bool healthy = false) =>
+        Math.Min(Limit("damage_taken"), -this["damage_taken"] - (grinding ? this["grind_damage_taken"] : airborne ? this["air_damage_taken"] : 0)
+            - (bullet ? this["projectile_damage_taken"] : contact ? this["contact_damage_taken"] : 0)
+            - (lowLife ? this["low_life_damage_taken"] : healthy ? this["healthy_damage_taken"] : 0)
+            - (explosion ? this["blast_damage_taken"] : 0) - (fast ? this["high_speed_damage_taken"] : 0)
+            - (near ? this["near_damage_taken"] : 0) - (flyer ? this["flyer_damage_taken"] : 0));
+    public static float Limit(string id) => PassiveCatalog.Get(id).Limit;
+    public bool TimedUltimate { get; private set; }
     public void Resolve(PlayerLoadout loadout)
     {
         _totals.Clear();
         _sources.Clear();
-        foreach (var host in loadout.GetAllModules().Where(m => m.Trick != null))
+        TimedUltimate = loadout.Ultimate?.Trick?.Slots.GetValueOrDefault(TrickTrigger.During)?.Active.TimedAttack == true;
+        void Add(string id, Contribution source)
+        {
+            _totals[id] = _totals.GetValueOrDefault(id) + source.Percent;
+            if (!_sources.TryGetValue(id, out var list)) _sources[id] = list = new();
+            list.Add(source);
+        }
+        foreach (var host in loadout.GetAllModules())
+        {
+            if (host?.Gear is { } gear)
+                foreach (var roll in gear.Passives)
+                    Add(roll.Id, new(host, null, null, gear.Scaled(roll)));
+            if (host?.Trick == null) continue;
             foreach (var (slot, sub) in host.Trick.Slots)
                 foreach (var roll in sub.Passives)
                 {
                     decimal value = sub.Upgraded(roll) * (host.ModuleType == ModuleType.Ultimate ? TrickModule.UltimatePassive : 1);
-                    _totals[roll.Id] = _totals.GetValueOrDefault(roll.Id) + value;
-                    if (!_sources.TryGetValue(roll.Id, out var list)) _sources[roll.Id] = list = new();
-                    list.Add(new(host, slot, sub, value));
+                    Add(roll.Id, new(host, slot, sub, value));
                 }
+        }
     }
 }

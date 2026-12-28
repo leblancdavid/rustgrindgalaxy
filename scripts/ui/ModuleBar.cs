@@ -91,7 +91,9 @@ public partial class ModuleBar : Control
     {
         bool low = _integrity <= .25f;
         Color tint = EquipmentArt.HullColor(_integrity);
-        EquipmentArt.Symbol(this,"Hull",new(30,23),29);
+        EquipmentArt.Symbol(this,"RiderHelmet",new(30,23),29,EquipmentArt.RiderColor(_loadout,ModuleType.Hull));
+        DrawLine(new(21,24),new(39,24),EquipmentArt.RiderColor(_loadout,ModuleType.Visor),4);
+        DrawLine(new(22,22),new(38,22),new Color(1,1,1,.42f),1);
         DrawString(GameUi.Italic,new(47,29),low ? "HULL LOW" : "HULL",HorizontalAlignment.Left,-1,
             low ? 11 : 15,low ? tint : GameUi.Cream);
         var plate = EquipmentArt.Icon("HullPlate");

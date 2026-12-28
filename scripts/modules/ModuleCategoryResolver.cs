@@ -6,6 +6,11 @@ public static class ModuleCategoryResolver
 {
     public static void UpdateCategory(ModuleInstance module)
     {
+        if (module.Gear is { } gear)
+        {
+            module.SetCategory(ModuleCategoryType.Pure, [gear.Mineral]);
+            return;
+        }
         if (module.Trick is { Slots.Count: > 0 } host)
         {
             var minerals = host.Slots.Values.Select(s => s.Mineral).Distinct().ToArray();

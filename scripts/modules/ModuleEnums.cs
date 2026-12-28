@@ -5,6 +5,10 @@ public enum ModuleType
     Flip,
     Grab,
     Ultimate,
+    // Append only: module types are stored numerically in save files.
+    Visor,
+    Hull,
+    Board,
 }
 
 public enum ModuleRarity

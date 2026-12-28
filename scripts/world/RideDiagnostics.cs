@@ -147,7 +147,7 @@ internal sealed class RideDiagnostics
             if (item?.Trick is { } trick)
             {
                 use.Level = trick.Level;
-                use.Seconds = trick.Duration(item.ModuleType,rider.Stats["trick_speed"]);
+                use.Seconds = trick.Duration(item.ModuleType,rider.Stats.TrickSpeed(item.ModuleType));
                 foreach (var (slot,part) in trick.Slots) use.Sockets[slot] = part.ActiveId;
             }
         }

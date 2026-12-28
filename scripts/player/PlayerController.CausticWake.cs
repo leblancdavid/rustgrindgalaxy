@@ -10,6 +10,7 @@ public partial class PlayerController
         internal Vector2 Point, Previous;
         internal float Delay, Age, Speed = 310, Reach, Power;
         internal bool Held, Landed;
+        internal ModuleType Family;
         internal CollisionObject2D? Floor;
         internal Vector2 Anchor;
         internal readonly List<Vector2> Surface = new(9);
@@ -35,13 +36,13 @@ public partial class PlayerController
     internal IReadOnlyList<AcidDrop> AcidDrops => _acidDrops;
     private readonly Dictionary<ulong, (float Impact, float Tick)> _acidHits = new();
 
-    private void StartCausticWake(float power, float reach, bool held)
+    private void StartCausticWake(float power, float reach, bool held, ModuleType family)
     {
         // Start and Complete paint a short stretch even when the trick ends
         // above the track. During already gets a fresh cast every 0.15 seconds.
         for (int i = 0; i < (held ? 1 : 3); i++)
             _acidDrops.Add(new() { Point = GlobalPosition + Vector2.Up * 4, Delay = i * .15f,
-                Power = power, Reach = reach, Held = held });
+                Power = power, Reach = reach, Held = held, Family = family });
         ShowAttack("caustic_wake", RiderCenter, GlobalPosition, SubmoduleCatalog.WakeRadius * reach, .15f, held: held);
     }
 
@@ -116,6 +117,7 @@ public partial class PlayerController
             if (next.Impact > now && next.Tick > now) continue;
             Vector2 aim = AimPoint(e);
             float impact = 0, tick = 0;
+            ModuleType impactFamily = default, tickFamily = default;
             foreach (var drop in _acidDrops)
             {
                 if (drop.Delay > 0 || Mathf.Abs(aim.X - drop.Point.X) > SubmoduleCatalog.WakeRadius * drop.Reach) continue;
@@ -125,23 +127,23 @@ public partial class PlayerController
                         .DistanceTo(aim) <= 18 * drop.Reach))
                 {
                     float hit = drop.Power * (drop.Held ? 1 : 1.5f);
-                    impact = Mathf.Max(impact, hit);
+                    if (hit > impact) (impact,impactFamily) = (hit,drop.Family);
                 }
                 if (coated && next.Tick <= now)
                 {
                     float dose = drop.Power * (drop.Held ? .32f : .4f);
-                    tick = Mathf.Max(tick, dose);
+                    if (dose > tick) (tick,tickFamily) = (dose,drop.Family);
                 }
             }
             if (impact == 0 && tick == 0) continue;
             if (impact > 0)
             {
-                HitMob(e, impact, MineralType.Verdant, incoming: Vector2.Down, ability: "caustic_wake");
+                HitMob(e, impact, MineralType.Verdant, incoming: Vector2.Down, ability: "caustic_wake", family:impactFamily);
                 next.Impact = _clock + .5f;
             }
             if (tick > 0)
             {
-                HitMob(e, tick, MineralType.Verdant, periodic: true, incoming: Vector2.Down, ability: "caustic_wake");
+                HitMob(e, tick, MineralType.Verdant, periodic: true, incoming: Vector2.Down, ability: "caustic_wake", family:tickFamily);
                 next.Tick = _clock + .25f;
             }
             _acidHits[id] = next;

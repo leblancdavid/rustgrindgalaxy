@@ -35,6 +35,61 @@ public partial class CampaignFixtures : Node
         return LaunchNext(state);
     }
 
+    public bool StageRiderGear(GameState state)
+    {
+        if (!LaunchFirstSector(state,0) || !state.ConfirmLanding()) return false;
+        state.CompleteActiveMission(new Dictionary<MineralType,int>(),5);
+        var rng = new Random(391);
+        var visor = RiderGear.Roll(ModuleType.Visor,MineralType.Azure,ModuleRarity.Legendary,10,rng,false);
+        state.Data.Inventory.Add(visor with { Synergy = new(SynergyKind.Attunement,MineralType.Azure,Family:ModuleType.Visor) });
+        state.Data.Inventory.Add(RiderGear.Roll(ModuleType.Hull,MineralType.Verdant,ModuleRarity.Epic,8,rng,false));
+        state.Data.Inventory.Add(RiderGear.Roll(ModuleType.Board,MineralType.Umbra,ModuleRarity.Rare,5,rng,false));
+        state.Data.Inventory.Add(new GearItem("preview-board",ModuleType.Board,ModuleRarity.Common,"Solar Board",[]) {
+            Gear = new(MineralType.Solar,1,[new("flip_trick_speed",12)]) });
+        return state.SaveCampaign();
+    }
+
+    public bool CheckWornGear(GameState state)
+    {
+        if (!GameState.Smoke || !state.OpenSlot(1,false,0)) return false;
+        var kit = state.Loadout();
+        if (kit.Worn.Count() != 3 || kit.GetModule(ModuleType.Visor)?.Synergy?.Kind != SynergyKind.Attunement ||
+            kit.GetModule(ModuleType.Board)?.Gear?.Mineral != MineralType.Umbra) return false;
+        state.Preset(1,"Store");
+        state.RemoveGear(ModuleType.Hull);
+        if (state.Loadout().Worn.Count() != 2 || state.SalePrice(kit.GetModule(ModuleType.Hull).InstanceId) != 0) return false;
+        state.Preset(1,"Use");
+        return state.Loadout().Worn.Count() == 3 && state.SaveError == "";
+    }
+
+    public bool SettleRiderDrop(GameState state, int clear)
+    {
+        if (!GameState.Smoke || state.ActiveMission is not { } run) return false;
+        var piece = run.Cargo.Single(g => g.Gear != null);
+        if (state.FindGear(piece.Id) != null || piece.Type != RiderGear.Slots[clear-2]) return false;
+        state.CompleteActiveMission(new Dictionary<MineralType,int>(),0);
+        var result = state.LastMissionResult;
+        return state.SaveError == "" && result.Gear.Count + result.Parts.Count == run.GearBudget + 1 &&
+            state.Data.Inventory.Count(g => g.Id == piece.Id) == 1;
+    }
+
+    // Fix only the first cargo roll after the level has been built. Exercise
+    // both outcomes of the normal trick/part roll alongside the bonus piece.
+    public bool StageRideDrop(GameState state, bool loose)
+    {
+        if (!GameState.Smoke || state.ActiveMission is not { GearRolled:0 } run) return false;
+        state.Data.WorkshopUnlocked = true;
+        for (int seed = 731; seed < 831; seed++)
+        {
+            var rng = Campaign.CargoRandom(seed,0);
+            rng.NextDouble();
+            if (Campaign.CargoType(state.Data,run.Power,rng) != (loose ? null : ModuleType.Grab)) continue;
+            run.RunSeed = seed;
+            return true;
+        }
+        return false;
+    }
+
     private static bool LaunchNext(GameState state)
     {
         var site = state.Data.Discoveries.FirstOrDefault(d => state.NextArea(d) >= 0)
@@ -268,6 +323,13 @@ public partial class CampaignFixtures : Node
         RejectInvalid(d => d.TrickKeys[2] = "missing");
         RejectInvalid(d => d.TrickKeys[4] = "missing");
         RejectInvalid(d => d.TrickKeys[5] = "starter-Flip");
+        var visor = new GearItem("invalid",ModuleType.Visor,ModuleRarity.Common,"Azure Visor",[]) {
+            Gear = new(MineralType.Azure,1,[new("azure_damage",6)]) };
+        RejectInvalid(d => d.Inventory.Add(visor with { Type = ModuleType.Hull }));
+        RejectInvalid(d => d.Inventory.Add(visor with { Gear = visor.Gear with { Level = RiderGear.MaxLevel+1 } }));
+        RejectInvalid(d => d.Inventory.Add(visor with { Gear = visor.Gear with { Passives = [new("azure_damage",7)] } }));
+        RejectInvalid(d => d.Inventory.Add(visor with { Synergy = new(SynergyKind.Attunement,MineralType.Solar,Family:ModuleType.Visor) }));
+        RejectInvalid(d => d.Inventory.Add(visor with { Trick = new TrickModule() }));
         RejectInvalid(d => d.Discoveries[0].PrimaryMineral = (MineralType)999);
         RejectInvalid(d => d.Discoveries.Add(d.Discoveries[0]));
         RejectInvalid(d => d.Discoveries[0].Areas[0].Goal = MissionGoal.Boss);
@@ -315,6 +377,7 @@ public partial class CampaignFixtures : Node
         Check(LaunchNext(state) && state.ConfirmLanding(),"discover second mission");
         var failed = state.ActiveMission;
         state.DropEquipment(1);
+        Check(failed.Cargo.Single(g => g.Gear != null).Type == ModuleType.Visor,"provisional rider drop");
         state.FailActiveMission();
         Check(d.Objective == 1 && d.Inventory.Count == before && site.Areas[failed.AreaIndex].Visits == 1 &&
             site.Areas[failed.AreaIndex].Clears == 0,"failed cargo and permanent reveal");
@@ -337,6 +400,7 @@ public partial class CampaignFixtures : Node
             state.CompleteActiveMission(minerals,0);
             Check(CheckStory(state,i%Campaign.Objectives+1),"transmission milestone");
             var result = state.LastMissionResult!;
+            if (i <= 3) Check(result.Gear.Single(g => g.Gear != null).Type == RiderGear.Slots[i-1],"no-kill rider drop");
             Check(result.TotalCollected == 8 + result.MineralBonus && result.Scrap == result.ScrapReward, "extraction rewards");
             if (i is >= 2 and <= 6)
                 Check(result.DrillYield == 2 && result.DrillMineral == site.SecondaryMineral, "drill receipt");

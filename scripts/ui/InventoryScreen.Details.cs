@@ -128,7 +128,7 @@ public partial class InventoryScreen
         var trick = item.Trick;
         var type = item.ModuleType;
         string time = type == ModuleType.Grind ? "Min. time" : "Duration";
-        _timing.Text = $"{type}    Output {trick.Rating(type):0.#}    {time} {trick.Duration(type,stats["trick_speed"]):0.00}s" +
+        _timing.Text = $"{type}    Output {trick.Rating(type):0.#}    {time} {trick.Duration(type,stats.TrickSpeed(type)):0.00}s" +
             (type == ModuleType.Grab ? " + hold" : "");
         BoundLabel(item);
         foreach (var slot in Enum.GetValues<TrickTrigger>())
@@ -161,7 +161,7 @@ public partial class InventoryScreen
             string range = AttackRange(part.Active,slot,type,_detailStats);
             if (range != "") text += "\n" + Paint(range,GameUi.Cyan);
             if (range != "" && slot == TrickTrigger.During)
-                text += "\n" + Paint(AttackTiming(part.Active,type,trick.Duration(type,_detailStats["trick_speed"])),GameUi.Cyan);
+                text += "\n" + Paint(AttackTiming(part.Active,type,trick.Duration(type,_detailStats.TrickSpeed(type)),_detailStats),GameUi.Cyan);
             if (type == ModuleType.Flip && part.Active.Target(slot == TrickTrigger.During) is AttackTarget.Burst or AttackTarget.Orbit)
                 text += slot == TrickTrigger.OnComplete ? "\nFinish the flip near the target." :
                     "\nMove close and start at the target’s height.";

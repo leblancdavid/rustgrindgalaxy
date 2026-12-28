@@ -25,7 +25,7 @@ public partial class PlayerController : CharacterBody2D
 				// Preserve faster trick and rail exits, but stop adding gravity to them.
 				float limit = GroundSpeed * 1.6f;
 				if (velocity.X * slopeAcceleration < 0 || Mathf.Abs(velocity.X) < limit)
-					velocity.X += slopeAcceleration * deltaSeconds;
+					velocity.X += slopeAcceleration * deltaSeconds * (1 + (velocity.X * slopeAcceleration >= 0 ? Stats["downhill_acceleration"] : 0));
 			}
 
 			// Ramp adhesion: pushes player toward floor surface to maintain contact
@@ -54,7 +54,7 @@ public partial class PlayerController : CharacterBody2D
 		var targetSpeed = inputDirection * effectiveSpeed;
 		var acceleration = onFloor ? GetBoostAcceleration(GroundAcceleration) : GetBoostAcceleration(AirAcceleration) * AirControl;
 		acceleration *= 1 + (onFloor ? Stats["ground_acceleration"] : Stats["air_acceleration"] + Buff("jets"));
-		if (inputDirection * velocity.X < 0) acceleration *= 1 + Buff("quickshift");
+		if (inputDirection * velocity.X < 0) acceleration *= 1 + Buff("quickshift") + Stats["reversal_acceleration"];
 
 		if (Mathf.Abs(velocity.X) > Mathf.Abs(targetSpeed) && Mathf.Sign(velocity.X) == Mathf.Sign(inputDirection))
 		{
@@ -87,7 +87,7 @@ public partial class PlayerController : CharacterBody2D
 				_jumpBuffer = JumpBufferSeconds;
 				_bufferedHold = 0;
 			}
-			if (_jumpBuffer > 0 && Input.IsActionPressed("ride_jump")) _bufferedHold += deltaSeconds;
+			if (_jumpBuffer > 0 && Input.IsActionPressed("ride_jump")) _bufferedHold += deltaSeconds * (1 + Stats["ollie_charge"]);
 			_jumpBuffer = Mathf.Max(0, _jumpBuffer - deltaSeconds);
 			return;
 		}
@@ -104,7 +104,7 @@ public partial class PlayerController : CharacterBody2D
 		_jumpBuffer = _bufferedHold = 0;
 		_edgeGrace = _edgeGrace > deltaSeconds + .00001f ? _edgeGrace - deltaSeconds : 0;
 		if (_isChargingJump)
-			_jumpChargeTime = Mathf.Min(_jumpChargeTime + deltaSeconds, MaxJumpHoldTime);
+			_jumpChargeTime = Mathf.Min(_jumpChargeTime + deltaSeconds * (1 + Stats["ollie_charge"]), MaxJumpHoldTime);
 	}
 
 	private bool TryReleaseJump(ref Vector2 velocity, float inputDirection, bool onRail)
@@ -214,7 +214,8 @@ public partial class PlayerController : CharacterBody2D
 		var floorAngle = GetSlopeTangent(GetFloorNormal()).Angle();
 		var error = GetAngleDifference(floorAngle, _airRotation);
 		bool clean = !HasActiveTrick() && Mathf.Abs(error) <= GetLandingToleranceRadians();
-		LastLandingPerfect = clean && _sequence.AirTricks > 0 && Mathf.Abs(error) <= Mathf.DegToRad(PerfectLandingDegrees);
+		LastLandingPerfect = clean && _sequence.AirTricks > 0 &&
+			Mathf.Abs(error) <= Mathf.DegToRad(PerfectLandingDegrees * (1 + Stats["perfect_angle"]));
 		Diagnostics?.Landing(error, clean);
 		if (clean)
 		{
@@ -233,8 +234,8 @@ public partial class PlayerController : CharacterBody2D
 			{
 				_sounds.Play(linked ? GameAudio.Cue.Combo : GameAudio.Cue.Perfect);
 				float headroom = Mathf.Max(0, GroundSpeed * 1.6f - Mathf.Abs(velocity.X));
-				velocity.X += Mathf.Sign(velocity.X) * Mathf.Min(PerfectSpeedBonus, headroom);
-				ChargeUltimate(PerfectChargeBonus);
+				velocity.X += Mathf.Sign(velocity.X) * Mathf.Min(PerfectSpeedBonus * (1 + Stats["perfect_speed"]), headroom);
+				ChargeUltimate(PerfectChargeBonus + Stats["perfect_charge"]);
 				if (Diagnostics != null) Diagnostics.Stats.PerfectLandings++;
 			}
 			float bounce = Consume("bounce");

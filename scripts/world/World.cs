@@ -22,6 +22,7 @@ public partial class World : Node2D
     public Dictionary<MineralType, int> CollectedMinerals { get; } = new();
 
     private GameState _gameState = null!;
+    private MissionView3D _view = null!;
     internal GameAudio Sounds => _gameState.Sounds;
     private bool _nearLockedGate;
     private MissionRunData _mission = null!;
@@ -151,10 +152,10 @@ public partial class World : Node2D
 
         UpdateExtractionState();
         Modulate = new Color(1, 1, 1, 0);
-        var view = new MissionView3D();
-        AddChild(view);
-        view.Initialize(this, _mission);
-        if (_mission.Race != null) PrepareRace(_mission.Race,view);
+        _view = new MissionView3D();
+        AddChild(_view);
+        _view.Initialize(this, _mission);
+        if (_mission.Race != null) PrepareRace(_mission.Race,_view);
         if (!_mission.Practice) _diagnostics = RideDiagnostics.Start(this, _gameState, _mission);
     }
 
@@ -316,11 +317,19 @@ public partial class World : Node2D
         LootPickup.Spawn(ActiveLevel, enemy.GlobalPosition, Player, LootPickupType.Scrap, MineralType.Cinder,
             enemy.Tagged > 0 || GD.Randf() < Player.Stats["extra_scrap"] ? 2 : 1);
         Player.SpreadSpores(enemy);
+        // Campaign finds are provisional; the full-kit fixture banks them directly.
+        var cargo = _gameState.Data.CampaignVersion > 0 ? _mission.Cargo : _gameState.Data.Inventory;
+        var parts = _gameState.Data.CampaignVersion > 0 ? _mission.Parts : _gameState.Data.Loose;
+        int previous = cargo.Count, previousParts = parts.Count;
         var reward = _gameState.DropEquipment(_mission.DifficultyTier);
+        for (int i = previous; i < cargo.Count; i++) _view.RevealGear(cargo[i],enemy.GlobalPosition);
+        for (int i = previousParts; i < parts.Count; i++) _view.RevealPart(parts[i]);
         if (reward.Length > 0 && _gameState.SaveError.Length == 0) Sounds.Play(GameAudio.Cue.Salvage);
         if (enemy is CombatDroneEnemy { IsWarden:true } warden)
             HudLayer.Notify($"{Campaign.Guardians[warden.Sector]} defeated   ·   Extract to claim rewards",3);
-        else if (reward.Length > 0) HudLayer.Notify(reward);
+        else if (reward.Length > 0 && previous == cargo.Count && previousParts == parts.Count) HudLayer.Notify(reward);
+        else if (reward.Length > 0 && _mission.Opening)
+            HudLayer.Notify($"[{_gameState.Settings.InventoryHint}] Equip during the ride   ·   Extract to keep");
     }
 
     public void CollectMineral(MineralType mineral, int amount)
@@ -468,12 +477,14 @@ public partial class World : Node2D
 
         int lostScrap = ScrapCollected / 2;
         ScrapCollected -= lostScrap;
-        // Carry odd units across types so two single minerals still cost one.
-        int lostMinerals = 0, carry = 0;
+        // Carry fractions across types and round down once for the whole pack.
+        decimal lossRate = .5m - (decimal)Player.Stats["mineral_retention"], carry = 0;
+        int lostMinerals = 0;
         foreach (var (type, count) in CollectedMinerals)
         {
-            int loss = (count + carry) / 2;
-            carry = (count + carry) % 2;
+            carry += count * lossRate;
+            int loss = (int)carry;
+            carry -= loss;
             CollectedMinerals[type] -= loss;
             lostMinerals += loss;
         }

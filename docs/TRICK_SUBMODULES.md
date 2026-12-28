@@ -1,6 +1,6 @@
 # Trick modules, submodules and effect catalog
 
-**3D campaign:** Flip, Grab, Grind and Ultimate share three trigger slots. Ollie and older gear retain [original properties](MODULE_PROPERTY_POOLS.md). A new rider starts with Kickflip (Ice Lance on completion) and Grind (Hardlight Shield on entry). The first extraction awards Nose Grab with Chain Lightning. Entering Verdant Rift adds Overclock. The full-kit test fixture starts with all six equipment slots populated.
+**3D campaign:** Flip, Grab, Grind and Ultimate share three trigger slots. Ollie and older gear retain [original properties](MODULE_PROPERTY_POOLS.md). A new rider starts with Kickflip (Ice Lance on completion) and Grind (Hardlight Shield on entry). The first extraction awards Nose Grab with Chain Lightning. Entering Verdant Rift adds Overclock. The full-kit test fixture starts with all six action bindings populated.
 
 The offense rows give live base damage for the 3D campaign. Other rows include design targets; see [playtest priorities](#playtest-priorities) for current approximations.
 
@@ -19,13 +19,13 @@ The offense rows give live base damage for the 3D campaign. Other rows include d
 - **Shatter:** The first pulse chills a fresh target without damaging it. A hit on a chilled enemy consumes the chill for a heavy burst. Watch the **CHILL** timer. For a quick detonation, open with Frost Nova. For a solo attack, hold through 0.65 s of grip or use a long flip. A 0.68 s Double flip pulses twice. At +8% trick speed it takes about 0.63 s, so only the first pulse fires.
 - **Ground storage:** Airborne Afterburner and Lubricant Burst keep the strongest pending value through rail transitions until grounded. Their 1.5 s timers start then. Respawning or dying clears stored effects.
 - **Drops:** [Campaign cargo](CAMPAIGN_LOOP.md#discoveries-and-cargo) scales with mission Power and requires extraction. The full-kit test fixture uses the earlier independent module, loose part and tuner rolls.
-- **[Combo synergies](COMBO_SYNERGIES.md):** Random Flip, Grab and Grind drops have a 5% chance of a bonus line, Ollies 25%. A gold diamond marks the host. Complete the listed condition in a combo to boost matching active sockets, up to +50% per socket. A trick locks in its bonus on start. Passives, Ultimate, base contact attacks and loadout Power are independent of these temporary bonuses.
+- **[Combo synergies](COMBO_SYNERGIES.md):** Random Flip, Grab and Grind drops have a 5% chance of a bonus line, Ollies 25% and rider gear 2%. A gold diamond marks the host. Complete the listed condition in a combo to boost matching active sockets, up to +50% per socket. A trick locks in its bonus on start. Passives, Ultimate, base contact attacks and loadout Power are independent of these temporary bonuses.
 - **Augments:** Complete a mission, then unlock the station for Rocket Kick, one extractor and two installers. Craft replacement tools at the Foundry for three and two scrap respectively. Keep at least one submodule installed. The starter Ice Lance and Hardlight Shield stay installed. Salvage destroys a submodule for one scrap. Extracted items retain rank, identity and original rolls.
-- **Plasma:** Refine one raw mineral into one matching plasma. The first ten ranks are Focus 1–10, with the original prices and bonuses. Triad, Pentad and Convergence each add ten more levels. Chromatic continues indefinitely. See [recipes](COMBO_SYNERGIES.md#five-submodule-upgrade-tiers) and [gains per level](COMBO_SYNERGIES.md#strength-per-level). Aggregate limits include 35% dodge, 60% critical chance, 15% life leech, 50% trick speed and 50% passive damage reduction. Other stats have an 85% safety limit. The ship's core governs reactor and armor capacity.
+- **Plasma:** Refine one raw mineral into one matching plasma. The first ten ranks are Focus 1–10, with the original prices and bonuses. Triad, Pentad and Convergence each add ten more levels. Chromatic continues indefinitely. See [recipes](COMBO_SYNERGIES.md#five-submodule-upgrade-tiers) and [gains per level](COMBO_SYNERGIES.md#strength-per-level). Aggregate limits include 35% dodge, 60% critical chance, 15% life leech, 50% trick speed and 50% passive damage reduction. The default limit is 85%; some [shared bonuses](RIDER_GEAR.md#new-shared-passives) have lower caps. The ship's core governs reactor and armor capacity.
 
 ## Ultimate tricks
 
-Only a module of type **Ultimate** fits the last equipment slot. The submodules inside it use the ordinary inventory, extraction, installation and plasma rules. **The host grants the multiplier.** Moving a submodule out removes the Ultimate scaling and keeps its rank.
+Only a module of type **Ultimate** fits the last action slot. The submodules inside it use the ordinary inventory, extraction, installation and plasma rules. **The host grants the multiplier.** Moving a submodule out removes the Ultimate scaling and keeps its rank.
 
 | Parameter | First playtest value |
 | --- | --- |
@@ -42,7 +42,7 @@ Starter Overclock opens with **Blast Furnace**, sustains **Halo Blades**, and fi
 
 - [SubmoduleCatalog.cs](../scripts/modules/SubmoduleCatalog.cs) exposes the pools, quality rules, roll generation, trigger descriptions and mineral damage calculation. `Roll` accepts a seeded `System.Random` for repeatable effect choices and values; each physical item gets a fresh ID.
 - [Active definitions](../scripts/modules/SubmoduleCatalog.Actives.cs) have permanent IDs, a role, a mineral, one-shot and sustained descriptions, and a During mode. Pulses fire on entry and repeat at the listed interval. Reactive intervals limit how often a response can fire. Per-target effects remember affected objects until the trick ends. Distance effects measure travel in pixels.
-- [Passive definitions](../scripts/modules/SubmoduleCatalog.Passives.cs) specify signed roll ranges, steps and units. `BaseDamageMultiplier` handles generic and matching elemental bonuses only. Apply conditional stats separately when the hit context is known.
+- [PassiveCatalog](../scripts/modules/PassiveCatalog.cs) specifies minerals, roles, signed roll ranges, steps, units and limits for both submodules and rider gear. `BaseDamageMultiplier` handles generic and matching elemental bonuses only. Combat also checks the originating trick family and conditions at impact.
 - Keep IDs stable when editing names or tuning. [TrickModule](../scripts/modules/TrickModule.cs) stores placement, variant, level and tuning. [Workshop operations](../scripts/game/GameState.Workshop.cs) handle transfers and save validation. [Trigger timing](../scripts/player/PlayerController.Sockets.cs) and [combat handlers](../scripts/player/PlayerController.SocketCombat.cs) drive the rider.
 
 Build the .NET project, then run the catalog checks independently of the playable mission:
@@ -54,6 +54,8 @@ godot --headless --script res://tools/TrickSmoke.gd -- --mission-smoke --catalog
 Expect `SUBMODULE CATALOG PASSED`. The check uses the isolated mission smoke save.
 
 ## What the player equips
+
+**[Visor, Hull and Board](RIDER_GEAR.md)** each occupy a dedicated passive slot. They roll 1–5 bonuses from the same catalog as submodules. Only rider gear restricts the eligible categories by slot. Compare the [submodule pools](RIDER_GEAR.md#submodule-rolls) and [damage and speed by trick family](RIDER_GEAR.md#trick-family-damage-and-speed).
 
 The rider equips a **trick module** to perform a specific trick. Each trick drops with one to three **submodules**, one per occupied trigger slot. The slot sets **when** the active fires. The submodule sets **what** happens. Moving a submodule requires the [terminal technology and appropriate items](#loot-and-terminal-modification). Its rolls and upgrades travel with it.
 
@@ -124,8 +126,7 @@ Use authored timing for the difficulty modifier. A speed bonus lets the player p
 
 ### Trick speed and optional tuning item
 
-- **Required passive: +X% trick speed.** As a character-wide bonus, it shortens flip execution and grab reach/release. It should apply to timed grind actions where relevant. It does not increase travel speed, shorten the player's chosen hold, or accelerate the grab channel clock. Proposed formula: `effective time = authored time / (1 + speed bonus)`.
-- Solar Movement rolls +4–8% trick speed in place of reversal acceleration.
+- **Trick speed:** Add Solar's +4–8% general speed to the matching Flip, Grab or Grind speed bonus. `Effective time = tuned time / (1 + min(0.50, combined speed))`. This shortens flip execution, grab reach and release, and the minimum grind time. Travel speed and grip time stay independent. Ultimate attack speed changes only its timed offensive During intervals.
 - **Tuner:** move one step toward more power and slower execution or less power and faster execution. Each step changes both power and duration by 15% of base, up to two steps in either direction. Reversing a step uses another tuner.
 
 ## Grabs as channeled skills
@@ -135,7 +136,7 @@ A grab's **During** slot should have a greater overall impact when the rider com
 - Start the channel clock when the grip is established. Exclude reach, release recovery, paused time and time spent queuing the grab. Reset on release or interruption. A tap that never establishes the grip earns no channel benefit.
 - Give immediate value on entering the hold, then increase the strength of subsequent ticks or the sustained effect. On Start and On Complete remain single events. Passives stay constant throughout.
 - For a flamethrower, ramp damage per second. For healing, ramp life restored per second. For a reflective shield such as **Mirror Coil**, increase the amount it can block or return as the hold continues. A long hold should outperform a series of taps at the same total hold time.
-- **Proposed curve:** start at normal strength, ramp to a capped multiplier, then sustain it. Use elapsed seconds and integrate over time so frame rate cannot change the result. Avoid increasing both tick rate and tick strength by default. Keep the hold bonus separate from the trick's authored difficulty rating.
+- **Grip curve:** `1 + min(1, grip seconds × (1 + held grab power buildup))`. A +20% buildup bonus reaches 2× after 0.83 seconds. Pulse intervals and Hold Fast's grip requirement stay fixed.
 - For movement and utility effects, select a useful scaling dimension per effect. Respect per-target limits and avoid unlimited rewards. Test how often players choose utility over damage, defense or movement, and whether it changes a route, prevents a hit or improves recovery.
 
 ## Storing movement gains
@@ -171,9 +172,9 @@ An occupied slot must be cleared before installation. A failed operation preserv
 ## Rolling and reading the catalog
 
 - **72 actives:** six minerals × four roles × three choices. Choose the mineral, then the role, then one of that role's three actives. Start with equal weights within each pool.
-- **72 passives:** six minerals × four stat categories × three bonuses. Draw from **all 12** bonuses of the item's mineral, without replacement. Active role places no restriction on passive categories. For example, a defensive item can roll three offensive bonuses.
-- **Proposed quality mapping:** Common and Uncommon roll one passive; Rare and Epic roll two; Legendary and Unique roll three. Quality belongs to the submodule. Each passive range is independent of the active. Roll uniformly in whole numbers, or tenths where a range shows decimals. If a quality has special rules later, preserve the one-to-three limit.
-- **Stacking:** Add matching bonuses across installed items. Keep fractional life and damage internally; round the final displayed total. `pp` means percentage points added to a chance. Proposed caps: 35% dodge, 60% critical chance, 50% total damage reduction, 50% cooldown reduction. Changing maximum life must not refill missing life for free.
+- **110 passives:** Draw without replacement from the item's mineral, regardless of active role. Each mineral has 21 choices; Cinder, Solar and Umbra have 19 until sector three. The tables below list the original 12 per mineral. The [full passive tables](RIDER_GEAR.md#passive-pools) include the other nine choices per mineral, including four family bonuses.
+- **Submodule quality:** Common and Uncommon roll one passive; Rare and Epic roll two; Legendary and Unique roll three. Each value uses its catalog range and step. A defensive active can roll three offensive bonuses.
+- **Stacking:** Add matching bonuses across equipped pieces and installed parts. Keep fractional life and damage internally; round the final displayed total. `pp` means percentage points. Caps include 35% dodge, 60% critical chance, 50% total passive damage reduction and 50% cooldown reduction. Changing maximum life during a ride preserves the current hull percentage.
 - **One-shot** means On Start or On Complete. Unless specified, temporary one-shot buffs last 1.5 seconds. **During** effects run while the trick is active. Pulses fire on entry and repeat at the listed interval (default 0.75 s). Refresh a matching temporary effect instead of stacking copies. Limit repair, extra loot and free charge from repeated activations to once per target or reward event as described below.
 - **Targeting:** In the tables, nearest means the closest living enemy within a base range of 345 px with a clear line of sight. Nearby means within 80 px. No valid target means no shot and no cost. Forward follows travel direction, falling back to facing when stationary. A marked enemy is visibly tagged for the specified effect.
 - **Movement:** Preserve steering, collision and rail attachment. Apply forward speed along the rail tangent while grinding. Vertical assists wait for the next voluntary launch if grounded or grinding, expire after two seconds, and never stack extra jumps. During vertical assists on a grind apply to the rail exit. No effect forces the rider off a rail.
@@ -181,7 +182,7 @@ An occupied slot must be cleared before installation. A failed operation preserv
 
 ### Mineral damage bonuses
 
-Each mineral's 12-passive pool includes a bonus to its own damage type. It rolls like any other passive. For the same roll, the mineral bonus is **50% stronger** than generic damage. Roll the generic value first and multiply by 1.5, keeping fractions.
+Each mineral's passive pool includes a bonus to its own damage type. For the same roll, the mineral bonus is **50% stronger** than generic damage. Roll the generic value first and multiply by 1.5, keeping fractions.
 
 | Generic damage | +3% | +4% | +5% | +6% |
 | --- | --- | --- | --- | --- |

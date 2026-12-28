@@ -350,7 +350,7 @@ public partial class TrickFixtures : Node
                 new[] { new PassiveRoll("target_range",10) });
         rider.SetLoadout(new PlayerLoadout(rider.Loadout.Ollie,kit[ModuleType.Grind].Build(),
             kit[ModuleType.Flip].Build(),kit[ModuleType.Grab].Build()));
-        return gear.Trick.Duration(type,rider.Stats["trick_speed"]);
+        return gear.Trick.Duration(type,rider.Stats.TrickSpeed(type));
     }
 
     public bool CheckGrip(MissionView3D view,PlayerController rider)
@@ -391,7 +391,9 @@ public partial class TrickFixtures : Node
             if (!ok) throw new InvalidOperationException(message);
         }
 
-        Check(SubmoduleCatalog.Actives.Count == 72 && SubmoduleCatalog.Passives.Count == 72, "Catalog size");
+        Check(SubmoduleCatalog.Actives.Count == 72 && PassiveCatalog.All.Count == 110 &&
+            PassiveCatalog.All.Sum(p => p.Minerals.Count) == 126, "Shared catalog size");
+        CheckRiderGear();
         var random = new Random(42);
         foreach (var active in SubmoduleCatalog.Actives)
         {
@@ -443,12 +445,11 @@ public partial class TrickFixtures : Node
                 foreach (var roll in item.Passives)
                 {
                     var stat = SubmoduleCatalog.Passive(roll.Id);
-                    Check(stat.Mineral == mineral && roll.Value >= stat.Minimum && roll.Value <= stat.Maximum &&
-                        (roll.Value - stat.Minimum) % stat.Step == 0, stat.Id);
+                    Check(stat.Accepts(mineral,roll.Value), stat.Id);
                     observed.Add(stat.Id);
                 }
             }
-            Check(observed.Count == 12, $"Incomplete passive pool for {mineral} {role}");
+            Check(observed.Count == 21, $"Incomplete passive pool for {mineral} {role}");
         }
         var flame = new SubmoduleItem("example1", ModuleRarity.Rare, "flamethrower",
             new PassiveRoll[] { new("all_damage", 5), new("max_life", 8) });
@@ -474,11 +475,11 @@ public partial class TrickFixtures : Node
         hostTrick.Slots.Clear();
         foreach (var stat in SubmoduleCatalog.Passives)
         {
-            var active = SubmoduleCatalog.Actives.First(a => a.Mineral == stat.Mineral);
+            var active = SubmoduleCatalog.Actives.First(a => stat.Minerals.Contains(a.Mineral));
             var roll = new PassiveRoll(stat.Id, stat.Minimum);
             hostTrick.Slots[TrickTrigger.OnStart] = new("probe", ModuleRarity.Common, active.Id, new[] { roll }) { Rank = 5 };
             stats.Resolve(test);
-            Check(Mathf.IsEqualApprox(stats[stat.Id], (float)(stat.Minimum * .014m)) &&
+            Check(Mathf.IsEqualApprox(stats[stat.Id], Mathf.Clamp((float)(stat.Minimum * .014m), -stat.Limit, stat.Limit)) &&
                 stats.Sources(stat.Id).Single().Host == test.TrickFor(1), $"Passive / rank / duplicate: {stat.Id}");
         }
         return true;
@@ -513,15 +514,22 @@ public partial class TrickFixtures : Node
             Near(rider.Life, 4.8f, "projectile mitigation");
             rider.ConfigureRider(gear, data);
             Near(rider.Life, 4.8f, "no free heal on recalculation");
-            void Hit(MineralType mineral, bool periodic, float expected)
+            void Hit(MineralType mineral, bool periodic, float expected, ModuleType family = ModuleType.Ollie)
             {
                 float hp = target.CurrentHealth - target.DamageRemainder;
-                rider.HitMob(target, 8, mineral, periodic);
+                rider.HitMob(target, 8, mineral, periodic, family:family);
                 Near(hp - target.CurrentHealth + target.DamageRemainder, expected, mineral.ToString());
             }
             Hit(MineralType.Azure, false, 9);
             Hit(MineralType.Solar, false, 8.4f);
             Hit(MineralType.Verdant, true, 9.2f);
+            var visor = new GearItem("visor",ModuleType.Visor,ModuleRarity.Common,"Lumen Visor",[]) {
+                Gear = new(MineralType.Lumen,1,[new("flip_damage",10)]) };
+            rider.SetLoadout(gear.WithModule(visor.Build()));
+            Hit(MineralType.Azure, false, 9.8f, ModuleType.Flip);
+            // The Grab tick gets +5% generic and +10% periodic. Only the delayed mark gets +10% Flip.
+            target.ApplyJudgment(2, 2, ModuleType.Flip);
+            Hit(MineralType.Verdant, true, 11.5f, ModuleType.Grab);
             return true;
         }
         finally { rider.Free(); }
@@ -530,7 +538,7 @@ public partial class TrickFixtures : Node
     public int CheckCatalog()
     {
         var seen = new HashSet<TrickEffect>();
-        foreach (var type in Enum.GetValues<ModuleType>().Where(t => t != ModuleType.Ultimate))
+        foreach (var type in new[] { ModuleType.Ollie, ModuleType.Grind, ModuleType.Flip, ModuleType.Grab })
         {
             foreach (var def in ModulePropertyCatalog.GetDefinitions(type))
             {

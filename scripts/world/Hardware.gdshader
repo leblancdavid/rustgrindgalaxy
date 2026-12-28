@@ -23,11 +23,12 @@ void fragment() {
     float detail = 1.-smoothstep(.09,.46,length(fwidth(p)));
     float brush = grain(floor(p*vec2(1.5,11.)));
     float scratch = grain(floor(vec2(p.x*.65,(p.y-.32*p.x)*8.)));
+    float layer = round(COLOR.a*255.);
     vec3 paint = pow(COLOR.rgb,vec3(2.2));
+    if (layer != COPPER) paint = rider_paint(paint);
     float polish = detail*smoothstep(.959,1.,scratch);
     ALBEDO = mix(paint*(1.+detail*.27*(brush-.5)),vec3(.45,.51,.54),.38*polish);
     ROUGHNESS = .48+detail*(brush-.5)*.21-polish*.24;
-    float layer = round(COLOR.a*255.);
     METALLIC = layer == CARBON ? .04 : .32+.36*polish;
     float pitch = layer == CARBON ? 12. : 23.;
     vec3 tint = surface_finish(p/pitch,layer,.72,VERTEX,ALBEDO,NORMAL,ROUGHNESS);

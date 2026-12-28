@@ -26,17 +26,16 @@ public partial class GameState
             if (!ids.Add(sub.InstanceId) || sub.Rank is < 0 or int.MaxValue ||
                 sub.Passives.Length != SubmoduleCatalog.PassiveCount(sub.Quality) ||
                 sub.Passives.DistinctBy(p => p.Id).Count() != sub.Passives.Length ||
-                sub.Passives.Any(p =>
-                {
-                    var stat = SubmoduleCatalog.Passive(p.Id);
-                    return stat.Mineral != sub.Mineral || p.Value < stat.Minimum || p.Value > stat.Maximum ||
-                        (p.Value - stat.Minimum) % stat.Step != 0;
-                }))
+                sub.Passives.Any(p => !PassiveCatalog.Get(p.Id).Accepts(sub.Mineral, p.Value)))
                 throw new JsonException("Invalid submodule.");
         }
         foreach (var gear in data.Inventory.Concat(data.StarterTricks))
         {
-            if (!ids.Add(gear.Id)) throw new JsonException("Repeated equipment ID.");
+            if (!ids.Add(gear.Id) || !Enum.IsDefined(gear.Type)) throw new JsonException("Invalid equipment ID or type.");
+            if (RiderGear.Supports(gear.Type) != (gear.Gear != null) ||
+                gear.Gear is { } piece && (gear.Trick != null || gear.Rolls.Length != 0 ||
+                !piece.ValidFor(gear.Type, gear.Rarity) || gear.Synergy != null && gear.Synergy.Source != piece.Mineral))
+                throw new JsonException("Invalid rider gear.");
             if (gear.Synergy != null && !gear.Synergy.ValidFor(gear.Type)) throw new JsonException("Invalid combo synergy.");
             // Pre-socket gear retains its original rolls as intrinsic bonuses.
             if (SubmoduleCatalog.Supports(gear.Type))

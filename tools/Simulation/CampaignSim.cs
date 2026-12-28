@@ -1,4 +1,4 @@
-enum Strategy { Balanced, ReactorFirst, ArmorFirst, NoDrops, SpendFirst, RefineAll, CompareGear }
+enum Strategy { Balanced, ReactorFirst, ArmorFirst, NoDrops, SpendFirst, RefineAll, CompareTricks, CompareGear }
 
 record SectorResult(int Sector, double Hours, int EntryPower, int BossPower, int Failures, int Finds, int Revisits,
     bool RangedAirTrick);
@@ -107,13 +107,21 @@ static class CampaignSim
 
                 int before = power;
                 int budget = Campaign.GearBudget(mission,runSeed,revisit ? 0 : d.Objective+1);
-                result.Finds += budget;
+                var piece = Campaign.RiderDrop(result.Clears + result.Revisits, mission, runSeed, goal == MissionGoal.Boss, d.Sector >= 2);
+                result.Finds += budget + (piece == null ? 0 : 1);
                 if (goal == MissionGoal.Boss)
                     result.Sectors.Add(new(d.Sector, result.Seconds / 3600, entry, power,
                         result.Failures - failures, result.Finds - finds, result.Revisits - revisits, kit.HasRangedAirTrick));
                 if (strategy != Strategy.NoDrops)
                 {
-                    bool compare = strategy == Strategy.CompareGear;
+                    // CompareTricks makes the same host choices, leaving the three passive slots empty.
+                    bool compare = strategy is Strategy.CompareTricks or Strategy.CompareGear;
+                    if (strategy == Strategy.CompareGear && piece != null)
+                    {
+                        var candidate = kit.WithModule(piece.Build());
+                        int rating = Campaign.Rating(d,candidate);
+                        if (rating >= power) (kit,power) = (candidate,rating);
+                    }
                     for (int i = 0; i < budget; i++)
                     {
                         var loot = Campaign.CargoRandom(runSeed,i);
@@ -121,7 +129,7 @@ static class CampaignSim
                         bool first = result.Clears == 0 && i == 0;
                         var type = first ? ModuleType.Grab : Campaign.CargoType(d, mission, loot);
                         if (type == null || !compare && type != ModuleType.Flip) continue;
-                        var item = (first ? Campaign.FirstGrab(loot) : Campaign.Host(mission,type.Value,loot)).Build();
+                        var item = (first ? Campaign.FirstGrab(loot) : Campaign.Host(mission,type.Value,loot,ultimatesUnlocked:d.Sector >= 2)).Build();
                         var (key,rating) = compare ? Campaign.BestSwap(d,kit,item) :
                             (1,Campaign.Rating(d,kit.WithModule(item)));
                         // Follow the opening hint even though Chain Lightning

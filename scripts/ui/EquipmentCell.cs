@@ -20,6 +20,7 @@ internal partial class EquipmentCell : Button
         1 => item.ModuleType == ModuleType.Grind,
         >= 2 and < EquipmentArt.UltimateSlot => item.ModuleType is ModuleType.Flip or ModuleType.Grab,
         EquipmentArt.UltimateSlot => item.ModuleType == ModuleType.Ultimate,
+        >= EquipmentArt.FirstGearSlot => item.Gear != null && SlotIndex == EquipmentArt.GearIndex(item.ModuleType),
         _ => false
     };
 

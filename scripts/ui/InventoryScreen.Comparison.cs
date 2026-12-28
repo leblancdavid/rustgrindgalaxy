@@ -15,6 +15,7 @@ public partial class InventoryScreen
     private (PlayerLoadout Before, int Slot)? _lastSwap;
     private int? _pinnedView;
     private int _target = -1, _dragSlot = -1;
+    private bool _comparingSelection;
     private bool _explicitTarget;
     private int _originalKey = -1;
     private static readonly Color Loss = new("ff9984");
@@ -79,10 +80,12 @@ public partial class InventoryScreen
 
     private void ResetComparison()
     {
+        _hovered = null;
         _detailHost = null;
         ShowView(-1);
         if (_target >= 0) _slots.GetChild<Control>(_target).QueueRedraw();
         _target = -1;
+        _comparingSelection = false;
     }
 
     private void PreviewDrop(ModuleInstance item,int slot)
@@ -150,6 +153,26 @@ public partial class InventoryScreen
         Column(row,delta == 0 ? "— " : $"{delta:+0.##;-0.##}{unit} ",tint,59);
     }
 
+    // Speed on a Board or a socket can change a different equipped trick.
+    private void CompareTiming(ModuleInstance host, RiderStats before, RiderStats after)
+    {
+        var type = host.ModuleType;
+        var trick = host.Trick;
+        var attack = trick.Slots.GetValueOrDefault(TrickTrigger.During)?.Active;
+        if (type == ModuleType.Ultimate)
+        {
+            if (attack?.TimedAttack == true && before["ultimate_trick_speed"] != after["ultimate_trick_speed"])
+                Column(_changes,$"{attack.Name} interval: {attack.TickInterval(type,before):0.###}s → {attack.TickInterval(type,after):0.###}s",GameUi.Cyan);
+            return;
+        }
+        float start = trick.Duration(type,before.TrickSpeed(type)), end = trick.Duration(type,after.TrickSpeed(type));
+        if (Mathf.IsEqualApprox(start,end)) return;
+        string label = EquipmentArt.Name(host) + (type == ModuleType.Grind ? " minimum" : type == ModuleType.Grab ? " excl. hold" : "");
+        Change(label,start,end,"s",null);
+        if (type == ModuleType.Flip && attack?.TimedAttack == true && attack.FlipTicks(start) != attack.FlipTicks(end))
+            Column(_changes,$"{attack.Name} pulses: {attack.FlipTicks(start)} → {attack.FlipTicks(end)}",Gold);
+    }
+
     // Use the same loadouts the rider uses: one host on several keys still contributes only once.
     private void Compare(PlayerLoadout before,PlayerLoadout after,RiderStats totals,int slot,bool applied)
     {
@@ -169,7 +192,7 @@ public partial class InventoryScreen
         {
             var label = Column(page,"",applied ? GameUi.Mint : GameUi.Cyan);
             GameUi.FollowInput(label,_state.Settings,() =>
-                label.Text = $"{(applied ? "Equipped" : "Preview")}  [{Keys[slot]}]   {from} → {EquipmentArt.Name(item)}");
+                label.Text = $"{(applied ? "Equipped" : "Preview")}  [{SlotLabel(slot)}]   {from} → {EquipmentArt.Name(item)}");
         }
         Title(_changes);
         var header = Line(_changes,true);
@@ -185,8 +208,8 @@ public partial class InventoryScreen
             Change("Output",MathF.Round(current.Rating(old.ModuleType),1),MathF.Round(next.Rating(item.ModuleType),1));
             string timing = item.ModuleType == ModuleType.Grind ? "Min. grind time" :
                 old.ModuleType == ModuleType.Grab || item.ModuleType == ModuleType.Grab ? "Time excl. hold" : "Duration";
-            float oldTime = current.Duration(old.ModuleType,stats["trick_speed"]);
-            float newTime = next.Duration(item.ModuleType,totals["trick_speed"]);
+            float oldTime = current.Duration(old.ModuleType,stats.TrickSpeed(old.ModuleType));
+            float newTime = next.Duration(item.ModuleType,totals.TrickSpeed(item.ModuleType));
             Change(timing,oldTime,newTime,"s",null);
             if (item.ModuleType is ModuleType.Flip or ModuleType.Grab && old.ModuleType is ModuleType.Flip or ModuleType.Grab)
                 Change("Output / second",MathF.Round(current.Rating(old.ModuleType)/oldTime,1),
@@ -205,8 +228,18 @@ public partial class InventoryScreen
                     Change(property.DisplayName,a[property.Effect],b[property.Effect],"×");
         }
 
-        if (item.Trick != null || old?.Trick != null)
+        if (item.Trick != null || old?.Trick != null || item.Gear != null)
         {
+            if (item.Gear != null)
+            {
+                if (old?.Synergy != null) Column(_changes,"Out: " + old.Synergy.Describe(null,before),Loss);
+                if (item.Synergy != null) Column(_changes,"In: " + item.Synergy.Describe(null,after),Gold);
+            }
+            foreach (var host in after.GetAllModules())
+                if (host.Trick != null && host.InstanceId != item.InstanceId) CompareTiming(host,stats,totals);
+            if (!totals.TimedUltimate && totals["ultimate_trick_speed"] > 0 &&
+                (stats.TimedUltimate || totals["ultimate_trick_speed"] != stats["ultimate_trick_speed"]))
+                Column(_changes,"Ultimate attack speed inactive · needs a timed During attack.",Gold);
             bool keep = old != null && after.GetAllModules().Any(m => m.InstanceId == old.InstanceId);
             bool shared = before.GetAllModules().Any(m => m.InstanceId == item.InstanceId);
             if (item.Trick is { } trick)
@@ -214,7 +247,7 @@ public partial class InventoryScreen
                 if (old?.Trick == null)
                 {
                     string hold = item.ModuleType == ModuleType.Grab ? " + hold" : "";
-                    Column(_changes,$" {item.ModuleType}   ·   {trick.Duration(item.ModuleType,totals["trick_speed"]):0.00}s{hold}" +
+                    Column(_changes,$" {item.ModuleType}   ·   {trick.Duration(item.ModuleType,totals.TrickSpeed(item.ModuleType)):0.00}s{hold}" +
                         $"   ·   Output {trick.Rating(item.ModuleType):0.#}",GameUi.Paper);
                 }
                 if (item.ModuleType == ModuleType.Grab) Column(_changes," "+GrabTiming(item,totals),Gold);
@@ -230,13 +263,13 @@ public partial class InventoryScreen
                     {
                         Column(_changes,$"   {range}",GameUi.Paper);
                         if (trigger == TrickTrigger.During)
-                            Column(_changes,"   "+AttackTiming(incoming,item.ModuleType,trick.Duration(item.ModuleType,totals["trick_speed"])),Muted);
+                            Column(_changes,"   "+AttackTiming(incoming,item.ModuleType,trick.Duration(item.ModuleType,totals.TrickSpeed(item.ModuleType)),totals),Muted);
                     }
                 }
             }
             Title(_parts);
             bool changed = false, points = false;
-            foreach (var stat in SubmoduleCatalog.Passives)
+            foreach (var stat in PassiveCatalog.All)
             {
                 var id = stat.Id;
                 var outgoing = stats.Sources(id).Where(s => s.Host.InstanceId == old?.InstanceId).ToArray();
@@ -265,15 +298,16 @@ public partial class InventoryScreen
         _views.GetChild<Button>(1).Visible = _parts.GetChildCount() > 1;
         // Moving the pointer across another slot should not close the selected item's Details or Parts tab.
         bool pinned = _dragSlot < 0 && item == _selected && slot == TargetSlot(item);
+        _comparingSelection = pinned && !applied;
         ShowView(pinned && _pinnedView.HasValue ? _pinnedView.Value : old == null && !PowerSort ? 2 : 0);
     }
 
-    private void Part(RiderStats.Contribution source,SubmodulePassive stat,bool adding,bool alreadyActive)
+    private void Part(RiderStats.Contribution source,PassiveDefinition stat,bool adding,bool alreadyActive)
     {
-        var part = source.Item;
         var row = Line(_parts);
-        string name = $"{(adding ? "In" : "Out")}   ·   {part.Active.Name}   /   {Trigger(source.Slot)}";
-        Prefix(Column(row,name,Mineral(part.Mineral)),part.Mineral.ToString(),18);
+        string name = (adding ? "In" : "Out") + "   ·   " + (source.Item == null ? EquipmentArt.Name(source.Host) :
+            $"{source.Item.Active.Name}   /   {Trigger(source.Slot.Value)}");
+        Prefix(Column(row,name,Mineral(source.Mineral)),source.Mineral.ToString(),18);
         decimal amount = adding ? source.Percent : -source.Percent;
         if (alreadyActive) Column(row,"Shared ",Muted,59);
         else Column(row,$"{amount:+0.##;-0.##}{Unit(stat)} ",ChangeColor((float)amount,stat.Maximum < 0),59);

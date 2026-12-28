@@ -7,17 +7,24 @@ public sealed record GearItem(string Id, ModuleType Type, ModuleRarity Rarity, s
 {
     public TrickModule Trick { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public RiderGear? Gear { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public ComboSynergy? Synergy { get; init; }
 
     public ModuleInstance Build()
     {
-        var module = new ModuleInstance(Id, Type, Rarity, Rolls, Name) { Trick = Trick, Synergy = Synergy };
+        var module = new ModuleInstance(Id, Type, Rarity, Rolls, Name) { Trick = Trick, Synergy = Synergy, Gear = Gear };
         ModuleCategoryResolver.UpdateCategory(module);
         return module;
     }
 
     public static GearItem Roll(ModuleType type, Random? rng = null)
     {
+        if (RiderGear.Supports(type))
+        {
+            rng ??= Random.Shared;
+            return RiderGear.Roll(type, (MineralType)rng.Next(6), Campaign.Quality(100,rng), 1, rng);
+        }
         if (type == ModuleType.Ultimate) return TrickModule.Drop(type, 1, rng ?? Random.Shared);
         var chance = rng?.NextSingle() ?? GD.Randf();
         var rarity = chance < 0.4f ? ModuleRarity.Uncommon : chance < 0.85f ? ModuleRarity.Rare : ModuleRarity.Epic;
@@ -46,6 +53,9 @@ public sealed record GearItem(string Id, ModuleType Type, ModuleRarity Rarity, s
     public static string Describe(ModuleInstance module)
     {
         string synergy = module.Synergy is { } line ? $"\nSynergy · {line.Describe(module.Trick)}" : "";
+        if (module.Gear is { } gear)
+            return $"{module.DisplayName} · Lv {gear.Level} · {module.Rarity}{synergy}\n" +
+                string.Join("\n", gear.Passives.Select(p => PassiveCatalog.Get(p.Id).Describe(gear.Scaled(p))));
         if (module.Trick is { } trick)
         {
             var type = module.ModuleType;

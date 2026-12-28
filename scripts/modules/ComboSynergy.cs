@@ -9,7 +9,7 @@ using static MineralTier;
 public enum SynergyKind
 {
     Resonance, Catalyst, Spectrum, Handoff, Counterattack, HoldFast, CleanExit,
-    Stockpile, Variety, Encore, Closer, HeadStart, FullCharge, SecondWind, RailTransfer
+    Stockpile, Variety, Encore, Closer, HeadStart, FullCharge, SecondWind, RailTransfer, Attunement
 }
 
 public sealed record ComboSynergy(SynergyKind Kind, MineralType? Source = null, MineralType? Center = null,
@@ -26,16 +26,17 @@ public sealed record ComboSynergy(SynergyKind Kind, MineralType? Source = null, 
     {
         HoldFast => "Hold Fast", CleanExit => "Clean Exit", HeadStart => "Head Start",
         FullCharge => "Full Charge", SecondWind => "Second Wind", RailTransfer => "Rail Transfer",
+        Attunement => $"{Family} attunement",
         _ => Kind.ToString()
     };
     [JsonIgnore] public int Percent => Kind switch
     {
         Resonance or FullCharge or Closer => 15, Catalyst or Counterattack => 20, Spectrum => 8,
-        Handoff or Variety or HeadStart => 12, Stockpile => 10, Encore or RailTransfer => 30,
+        Handoff or Variety or HeadStart => 12, Stockpile or Attunement => 10, Encore or RailTransfer => 30,
         HoldFast or CleanExit or SecondWind => 25, _ => throw new ArgumentOutOfRangeException()
     };
     [JsonIgnore] internal bool Payoff => Kind is Stockpile or Variety or Encore or Closer;
-    [JsonIgnore] internal bool SingleUse => Kind is Counterattack or HoldFast or CleanExit or HeadStart or SecondWind or RailTransfer;
+    [JsonIgnore] internal bool SingleUse => Kind is Counterattack or HoldFast or CleanExit or HeadStart or SecondWind or RailTransfer or Attunement;
 
     public bool Covers(MineralType mineral) => Reach == Convergence ||
         Center is { } center && MineralWheel.Includes(center, Reach, mineral);
@@ -56,12 +57,16 @@ public sealed record ComboSynergy(SynergyKind Kind, MineralType? Source = null, 
     {
         Resonance or Catalyst or Spectrum or FullCharge => Covers(part.Mineral),
         Counterattack => part.Active.Role == SubmoduleRole.Offense,
+        Attunement => part.Active.Role == RiderGear.Role(Family.Value),
         Closer => slot == TrickTrigger.OnComplete,
         _ => true
     };
 
     public bool ValidFor(ModuleType type)
     {
+        if (Kind == Attunement)
+            return RiderGear.Supports(type) && Family == type && Source.HasValue && Enum.IsDefined(Source.Value) &&
+                !Center.HasValue && Reach == Focus;
         if (!Enum.IsDefined(Kind) || Reach is < Focus or > Convergence ||
             Source.HasValue && !Enum.IsDefined(Source.Value) || Center.HasValue && !Enum.IsDefined(Center.Value) ||
             Family.HasValue && !Families.Contains(Family.Value)) return false;
@@ -85,9 +90,21 @@ public sealed record ComboSynergy(SynergyKind Kind, MineralType? Source = null, 
     public static bool HasRole(TrickModule trick, SubmoduleRole role) =>
         trick.Slots.Values.Any(s => s.Active.Role == role);
 
+    internal bool CanAttune(ModuleInstance item) => Kind == Attunement && item?.Trick != null &&
+        TargetsFamily(item.ModuleType) && item.Trick.Slots.Values.Any(p => p.Mineral == Source);
+
     // Re-check removable requirements every time the item is inspected or used.
-    public string Missing(TrickModule trick, TrickTrigger? removing = null)
+    public string Missing(TrickModule trick, TrickTrigger? removing = null, PlayerLoadout loadout = null)
     {
+        if (Kind == Attunement)
+        {
+            if (loadout == null) return "";
+            var kit = loadout.GetAllModules();
+            if (!kit.Any(CanAttune)) return $"{Source} socket on a flip, grab or grind";
+            var role = RiderGear.Role(Family.Value);
+            return kit.Any(m => m?.Trick != null && TargetsFamily(m.ModuleType) && HasRole(m.Trick,role))
+                ? "" : $"{role} socket on a flip, grab or grind";
+        }
         if (Source.HasValue && !trick.Slots.Any(s => s.Key != removing && s.Value.Mineral == Source)) return $"{Source} socket";
         if (Kind == Counterattack && !trick.Slots.Any(s => s.Key != removing && s.Value.Active.Role == SubmoduleRole.Defense))
             return "Defense socket";
@@ -99,7 +116,7 @@ public sealed record ComboSynergy(SynergyKind Kind, MineralType? Source = null, 
     private string Group => Reach == Convergence ? "Convergence (all minerals)" :
         $"{Center} {Reach}" + (Reach == Focus ? "" : $" ({string.Join(", ", MineralWheel.Order.Where(Covers))})");
 
-    public string Describe(TrickModule trick)
+    public string Describe(TrickModule trick, PlayerLoadout loadout = null)
     {
         string rule = Kind switch
         {
@@ -117,9 +134,10 @@ public sealed record ComboSynergy(SynergyKind Kind, MineralType? Source = null, 
             FullCharge => $"Fully charge an ollie → later {Group} effects",
             SecondWind => "After takeoff → second aerial trick",
             RailTransfer => "Ollie out of a completed grind → next grind",
+            Attunement => $"Finish a trick with {Source} → next trick with {RiderGear.Role(Family.Value)} boosts those sockets once per combo",
             _ => throw new ArgumentOutOfRangeException()
         };
-        string missing = Missing(trick);
+        string missing = Missing(trick,loadout:loadout);
         return $"{Name}  +{Percent}%  ·  {rule}" + (missing == "" ? "" : $"\nInactive · needs {missing}");
     }
 

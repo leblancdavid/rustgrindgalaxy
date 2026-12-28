@@ -69,6 +69,8 @@ public sealed class ModuleGenerator
 
     public ModuleInstance Generate(ModuleType moduleType, ModuleRarity rarity)
     {
+        if (RiderGear.Supports(moduleType))
+            return RiderGear.Roll(moduleType,(MineralType)_rng.RandiRange(0,5),rarity,1,new Random((int)_rng.Randi())).Build();
         if (moduleType == ModuleType.Ultimate)
             return (TrickModule.Drop(moduleType, 1, new Random((int)_rng.Randi())) with { Rarity = rarity }).Build();
         var properties = rarity == ModuleRarity.Unique

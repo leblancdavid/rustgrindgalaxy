@@ -81,7 +81,7 @@ public partial class BombBot : EnemyBase
                 _glowVisual.Visible = true;
         }
 
-        _activationTimer -= delta * AttackRate;
+        _activationTimer -= delta * WarningRate;
         if (_activationTimer <= 0)
         {
             ReleaseArea(GlobalPosition,ExplosionRadius);

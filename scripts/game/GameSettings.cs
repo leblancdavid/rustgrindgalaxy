@@ -80,6 +80,11 @@ public sealed class GameSettings
         _ => b.ToString()
     };
     public string NameOf(int index) => Pad < 0 ? KeyName(Keys[index]) : ButtonName(Buttons[index]);
+
+    public static bool QuickAction(InputEvent input) => input is
+        InputEventJoypadButton { Pressed:true, ButtonIndex:JoyButton.X } or
+        InputEventKey { Pressed:true, Echo:false, Keycode:Key.F };
+
     public void Device(InputEvent e)
     {
         int pad = e switch

@@ -39,7 +39,7 @@ public partial class CombatFeedback
         else if (!_settings.ReducedMotion)
         {
             var (start,control,_,power) = _rider.SteeringJet();
-            if (power>0) lights.Offer(start.Lerp(control,.55f),Ion,48,3.9f*power);
+            if (power>0) lights.Offer(start.Lerp(control,.55f),_rider.BoardTint,48,3.9f*power);
         }
     }
 
@@ -69,7 +69,8 @@ public partial class CombatFeedback
     {
         var side = Vector3.Zero;
         var data = new Vector2((float)Brush.Ribbon,near ? .1f : .65f);
-        var ice = new Color("a2fbff");
+        var tint = _rider.BoardTint;
+        var ice = tint.Lightened(.58f);
         for (int i=_wake.Count-1;i>0;i--)
         {
             var a = near ? _wake[i].Near : _wake[i].Far;
@@ -84,7 +85,7 @@ public partial class CombatFeedback
             float end = (1-v)*_wake[i-1].Strength*(near ? 1 : .7f);
             var left = side*(3.2f*start);
             var right = next*(3.2f*end);
-            Quad(a-left,a+left,b+right,b-right,Fade(Ion,.58f*start),Fade(Ion,.58f*end),u,v,data);
+            Quad(a-left,a+left,b+right,b-right,Fade(tint,.58f*start),Fade(tint,.58f*end),u,v,data);
             Quad(a-left*.21f,a+left*.21f,b+right*.21f,b-right*.21f,
                 Fade(ice,.77f*start),Fade(ice,.77f*end),u,v,default);
             side = next;
@@ -134,12 +135,13 @@ public partial class CombatFeedback
                 var b = Plane(end);
                 var offset = (bend-a.Lerp(b,.5f))*.5f;
                 float opacity = (_settings.ReducedFlash ? .46f : .91f)*Mathf.Sqrt(power);
-                Sweep(a,bend,b,4.5f,Fade(new Color("347bff"),opacity),.5f);
-                Sweep(a,a.Lerp(bend,.87f),Bow(a,b,offset,.87f),3.2f,Fade(Ion,opacity),.62f);
+                var tint = _rider.BoardTint;
+                Sweep(a,bend,b,4.5f,Fade(tint.Darkened(.32f),opacity),.5f);
+                Sweep(a,a.Lerp(bend,.87f),Bow(a,b,offset,.87f),3.2f,Fade(tint,opacity),.62f);
                 Sweep(a,a.Lerp(bend,.68f),Bow(a,b,offset,.68f),1.8f,Fade(Hot,opacity),.78f);
                 float travel = Mathf.PosMod(_time*5,1);
                 var spark = Bow(a,b,offset,.74f+travel*.4f);
-                Mote(spark,1.5f-travel,Fade(Ion,opacity*(1-travel)));
+                Mote(spark,1.5f-travel,Fade(tint,opacity*(1-travel)));
             }
         }
         bool reduced = _settings.ReducedMotion;

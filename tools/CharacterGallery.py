@@ -35,6 +35,22 @@ def console_gallery():
     strip.save(output / "HullIntegrity.png", optimize=True)
 
 
+def gear_gallery():
+    """GearSmoke --campaign --1080p: neutral kit, preview and three equipped minerals."""
+    sheet = Image.new("RGB", (1824, 1420), "#0a1121")
+    for i, (name, caption, slot) in enumerate([
+        ("default", "No rider gear", "Visor"),
+        ("visor", "Azure Visor preview", "Hull"),
+        ("inventory", "Azure Visor · Verdant Hull · Umbra Board", "Board"),
+    ]):
+        x = 612*i
+        label(sheet, x+300, 26, caption)
+        sheet.paste(shot("gear-"+name).crop((606, 116, 1206, 944)), (x, 52))
+        label(sheet, x+300, 906, slot+" drop")
+        sheet.paste(shot("gear-"+slot+"Drop").crop((510, 150, 1110, 638)), (x, 932))
+    sheet.save(output / "RiderGear.jpg", quality=94, subsampling=0)
+
+
 def opening_gallery():
     sheet = Image.new("RGB", (1280, 1146), "#111b2b")
     sheet.paste(shot("menu-title").resize((1280, 720), Image.Resampling.LANCZOS))

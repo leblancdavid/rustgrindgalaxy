@@ -145,7 +145,10 @@ public sealed partial class PlaceholderModels
         _finishes.TryGetValue(FinishMap.Grate,out var deck);
         _lighting.UpdateFixtures(focus,lightTime,weather,deck);
         if (deck != null && weather.Rain > .001f)
+        {
             deck.SetShaderParameter("board",rider.BoardReflection);
+            deck.SetShaderParameter("board_tint",rider.BoardTint);
+        }
         // Wrap a camera-sized band. Keep particles behind actors and smaller than pickups.
         static Vector2 Drift(Biome region) => region switch
         {

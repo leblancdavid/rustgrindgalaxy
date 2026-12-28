@@ -6,7 +6,6 @@ using System.Text.Json.Serialization;
 public enum SubmoduleRole { Offense, Defense, Movement, Utility }
 public enum TrickTrigger { OnStart, During, OnComplete }
 public enum DuringMode { Continuous, Pulse, Distance, PerTarget, Reactive }
-public enum BonusUnit { Percent, PercentagePoints }
 internal enum AttackTarget { None, Ranged, Burst, Contact, Orbit, Trail, Ahead }
 
 public sealed record SubmoduleActive(
@@ -22,6 +21,9 @@ public sealed record SubmoduleActive(
     };
 
     internal float TickSeconds => IntervalSeconds > 0 ? IntervalSeconds : .15f;
+    internal bool TimedAttack => Role == SubmoduleRole.Offense && Mode is DuringMode.Continuous or DuringMode.Pulse;
+    internal float TickInterval(ModuleType type, RiderStats stats) =>
+        type == ModuleType.Ultimate && TimedAttack ? TickSeconds / (1 + stats["ultimate_trick_speed"]) : TickSeconds;
     internal int FlipTicks(float duration) => Math.Max(1,(int)MathF.Ceiling(duration / TickSeconds - .0001f));
     internal float AimScale => Id == "prism_beam" ? 1.2f : 1;
     internal float BurstScale => Id == "frost_nova" ? 1.25f : 1;
@@ -40,21 +42,6 @@ public sealed record SubmoduleActive(
     };
 }
 
-// Values are signed percentages or percentage points, e.g. -10 means a 10% reduction.
-public sealed record SubmodulePassive(
-    string Id, MineralType Mineral, SubmoduleRole Role, string Stat,
-    decimal Minimum, decimal Maximum, decimal Step, BonusUnit Unit,
-    DamageType DamageFilter = DamageType.None)
-{
-    public decimal RollValue(Random random)
-    {
-        int count = (int)((Maximum - Minimum) / Step) + 1;
-        return Minimum + random.Next(count) * Step;
-    }
-}
-
-public sealed record PassiveRoll(string Id, decimal Value);
-
 // Placement belongs to the trick. Moving this item to another trigger preserves its rolls.
 public sealed record SubmoduleItem(
     string InstanceId, ModuleRarity Quality, string ActiveId, PassiveRoll[] Passives)
@@ -64,8 +51,7 @@ public sealed record SubmoduleItem(
     [JsonIgnore] public string UpgradeLabel => MineralWheel.Label(Rank);
     public decimal Upgraded(PassiveRoll roll) => roll.Value * (1 + .08m * MineralWheel.EffectiveRanks(Rank));
     public string Describe() => $"{Mineral} · {Quality} · {Active.Name} · {UpgradeLabel}\n" +
-        string.Join("\n", Passives.Select(p => $"{SubmoduleCatalog.Passive(p.Id).Stat}: {Upgraded(p):+0.##;-0.##;0}" +
-            (SubmoduleCatalog.Passive(p.Id).Unit == BonusUnit.Percent ? "%" : " pp")));
+        string.Join("\n", Passives.Select(p => PassiveCatalog.Get(p.Id).Describe(Upgraded(p))));
     [JsonIgnore] public SubmoduleActive Active => SubmoduleCatalog.Active(ActiveId);
     [JsonIgnore] public MineralType Mineral => Active.Mineral;
 }
@@ -80,30 +66,18 @@ public static partial class SubmoduleCatalog
     internal const float UltimateReach = 1.8f, OrbitRadius = 46, WakeRadius = 40, WellRadius = 72, WellOffset = 45;
     internal const float ContactRange = 30, DischargeRange = 32;
     internal const float MortarFlight = .25f, MortarLifetime = .55f;
-    private const decimal GenericDamageMin = 3, GenericDamageMax = 6, MineralScale = 1.5m;
     private static readonly Dictionary<string, SubmoduleActive> ActiveById = new(StringComparer.Ordinal);
-    private static readonly Dictionary<string, SubmodulePassive> PassiveById = new(StringComparer.Ordinal);
     private static readonly Dictionary<(MineralType, SubmoduleRole), IReadOnlyList<SubmoduleActive>> ActivePools = new();
-    private static readonly Dictionary<MineralType, IReadOnlyList<SubmodulePassive>> PassivePools = new();
 
     public static IReadOnlyCollection<SubmoduleActive> Actives => ActiveById.Values;
-    public static IReadOnlyCollection<SubmodulePassive> Passives => PassiveById.Values;
+    public static IReadOnlyCollection<PassiveDefinition> Passives => PassiveCatalog.All;
     public static SubmoduleActive Active(string id) => ActiveById[id];
-    public static SubmodulePassive Passive(string id) => PassiveById[id];
+    public static PassiveDefinition Passive(string id) => PassiveCatalog.Get(id);
     public static IReadOnlyList<SubmoduleActive> ActivePool(MineralType mineral, SubmoduleRole role) => ActivePools[(mineral, role)];
-    public static IReadOnlyList<SubmodulePassive> PassivePool(MineralType mineral) => PassivePools[mineral];
+    public static IReadOnlyList<PassiveDefinition> PassivePool(MineralType mineral) => PassiveCatalog.Pool(mineral);
     public static bool Supports(ModuleType trick) => trick is ModuleType.Flip or ModuleType.Grab or ModuleType.Grind or ModuleType.Ultimate;
 
-    public static DamageType Element(MineralType mineral) => mineral switch
-    {
-        MineralType.Cinder => DamageType.Fire,
-        MineralType.Verdant => DamageType.Acid,
-        MineralType.Azure => DamageType.Cold,
-        MineralType.Solar => DamageType.Shock,
-        MineralType.Lumen => DamageType.Radiant,
-        MineralType.Umbra => DamageType.Void,
-        _ => throw new ArgumentOutOfRangeException(nameof(mineral))
-    };
+    public static DamageType Element(MineralType mineral) => PassiveCatalog.Element(mineral);
 
     public static int PassiveCount(ModuleRarity quality) => quality switch
     {
@@ -116,43 +90,28 @@ public static partial class SubmoduleCatalog
     static SubmoduleCatalog()
     {
         DefineActives();
-        DefinePassives();
         foreach (var mineral in Enum.GetValues<MineralType>())
+        foreach (var role in Enum.GetValues<SubmoduleRole>())
         {
-            var stats = Passives.Where(p => p.Mineral == mineral).ToArray();
-            PassivePools.Add(mineral, Array.AsReadOnly(stats));
-            if (stats.Count(p => p.DamageFilter == Element(mineral)) != 1)
-                throw new InvalidOperationException($"Expected one {mineral} damage bonus.");
-            foreach (var role in Enum.GetValues<SubmoduleRole>())
-            {
-                var choices = Actives.Where(a => a.Mineral == mineral && a.Role == role).ToArray();
-                if (choices.Length != 3 || stats.Count(p => p.Role == role) != 3)
-                    throw new InvalidOperationException($"Incomplete {mineral} {role} pool.");
-                ActivePools.Add((mineral, role), Array.AsReadOnly(choices));
-            }
+            var choices = Actives.Where(a => a.Mineral == mineral && a.Role == role).ToArray();
+            if (choices.Length != 3) throw new InvalidOperationException($"Incomplete {mineral} {role} pool.");
+            ActivePools.Add((mineral, role), Array.AsReadOnly(choices));
         }
     }
 
-    public static SubmoduleItem Roll(ModuleRarity quality, Random random)
+    public static SubmoduleItem Roll(ModuleRarity quality, Random random, bool ultimatesUnlocked = true)
     {
         var minerals = Enum.GetValues<MineralType>();
         var roles = Enum.GetValues<SubmoduleRole>();
-        return Roll(quality, minerals[random.Next(minerals.Length)], roles[random.Next(roles.Length)], random);
+        return Roll(quality, minerals[random.Next(minerals.Length)], roles[random.Next(roles.Length)], random, ultimatesUnlocked);
     }
 
-    public static SubmoduleItem Roll(ModuleRarity quality, MineralType mineral, SubmoduleRole role, Random random)
+    public static SubmoduleItem Roll(ModuleRarity quality, MineralType mineral, SubmoduleRole role, Random random,
+        bool ultimatesUnlocked = true)
     {
         var pool = ActivePool(mineral, role);
         var active = pool[random.Next(pool.Count)];
-        var available = PassivePool(mineral).ToList();
-        var rolls = new PassiveRoll[PassiveCount(quality)];
-        for (int i = 0; i < rolls.Length; i++)
-        {
-            int index = random.Next(available.Count);
-            var stat = available[index];
-            available.RemoveAt(index);
-            rolls[i] = new PassiveRoll(stat.Id, stat.RollValue(random));
-        }
+        var rolls = PassiveCatalog.Draw(PassiveCatalog.Pool(mineral, ultimatesUnlocked), PassiveCount(quality), random);
         return new SubmoduleItem(Guid.NewGuid().ToString("N"), quality, active.Id, rolls);
     }
 

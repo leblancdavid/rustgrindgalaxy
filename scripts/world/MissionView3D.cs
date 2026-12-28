@@ -16,6 +16,7 @@ public partial class MissionView3D : Node3D
     private readonly PlaceholderModels _models = new();
     private RobotPaint? _robotColors;
     private readonly Dictionary<Node2D, Node3D> _moving = new();
+    private readonly List<PickupModel> _absorbing = new();
     private readonly Dictionary<EnemyBase, MeshInstance3D> _status = new();
     private readonly Dictionary<EnemyBase, MeshInstance3D> _warnings = new();
     private readonly Dictionary<EnemyBase, int> _armorHealth = new();
@@ -296,6 +297,22 @@ public partial class MissionView3D : Node3D
             model.QueueFree();
     }
 
+    // The mission already holds this cargo. Its model has no area or pickup callback.
+    internal void RevealGear(GearItem item, Vector2 at)
+    {
+        var module = item.Build();
+        var name = module.Trick == null ? item.Type.ToString() : EquipmentArt.Name(module);
+        _feedback.ShowDrop(name,item.Rarity,module.CategoryMinerals);
+        if (item.Gear == null) return;
+        var piece = _models.GearDrop(item);
+        AddChild(piece);
+        piece.Reveal(Point(at,18),_rider.Pack);
+        _absorbing.Add(piece);
+    }
+
+    internal void RevealPart(SubmoduleItem part) =>
+        _feedback.ShowDrop(part.Active.Name,part.Quality,[part.Mineral]);
+
     public override void _Process(double delta)
     {
         _time += (float)delta;
@@ -304,6 +321,14 @@ public partial class MissionView3D : Node3D
         if (playing) _wearTime += (float)delta;
         _models.CoolArmor(_wearTime,_preferences.ReducedFlash,player.IsDead ? _rider.Frame : null);
         _rider.Update(player,_time,_feedback);
+        _models.SetSalvageLight(_wearTime,_preferences);
+        for (int i = _absorbing.Count-1; playing && i >= 0; i--)
+        {
+            var pickup = _absorbing[i];
+            if (!player.IsDead && pickup.Absorb(_rider.Pack,(float)delta,_models.Transport,_feedback,_preferences)) continue;
+            pickup.QueueFree();
+            _absorbing.RemoveAt(i);
+        }
         var visibleCenter = new Vector2(_rider.Position.X,-_rider.Position.Y);
         _combatLights.Rider = Point(visibleCenter);
         UpdateSectorRig(player.CanProcess());

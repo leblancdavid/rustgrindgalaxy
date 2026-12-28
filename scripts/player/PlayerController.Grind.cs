@@ -67,7 +67,7 @@ public partial class PlayerController : CharacterBody2D
 		{
 			_sounds?.RailJoint(rail.RenderedFinish, _railSpeed);
 			_balanceValue = Mathf.Clamp(
-				_balanceValue + entryCurve * BalanceMaxOffset * JunctionBalanceJerkRatio,
+				_balanceValue + entryCurve * BalanceMaxOffset * JunctionBalanceJerkRatio * (1 + Stats["joint_shift"]),
 				-BalanceMaxOffset,
 				BalanceMaxOffset);
 		}
@@ -120,7 +120,8 @@ public partial class PlayerController : CharacterBody2D
 		}
 
 		if (newGrind && _railSpeed < MaxRailSpeed)
-			_railSpeed = Mathf.Min(MaxRailSpeed, _railSpeed + _resolvedEffects.RailSpeedBonus);
+			_railSpeed = Mathf.Min(MaxRailSpeed, _railSpeed + _resolvedEffects.RailSpeedBonus +
+				Mathf.Max(0, playerSpeed - _railSpeed) * Stats["rail_retention"]);
 		_railSpeed *= _grindDirection;
 		_railSpeed = RestoreMomentum(_railSpeed);
 		var boardRotation = GetRailBoardAngle(rail);
@@ -164,6 +165,7 @@ public partial class PlayerController : CharacterBody2D
 			RegisterCompletedTrickName(GetInstalledTrickName(ModuleType.Grind));
 			FireSlot(ModuleType.Grind, TrickTrigger.OnComplete);
 		}
+		_normal.Source = null;
 		_railSpeed = 0.0f;
 		_railAttachCooldownRemaining = RailAttachCooldownSeconds;
 		_railRotationOffset = 0.0f;
@@ -206,7 +208,7 @@ public partial class PlayerController : CharacterBody2D
 			}
 
 			float strain = rail.Strain;
-			if (transitionCount == 0 && !rail.GrindThrough(deltaSeconds))
+			if (transitionCount == 0 && !rail.GrindThrough(deltaSeconds / (1 + Stats["rail_durability"])))
 			{
 				_sounds?.Play(GameAudio.Cue.Snap);
 				velocity = rail.Tangent * _railSpeed;

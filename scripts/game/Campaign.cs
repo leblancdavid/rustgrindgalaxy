@@ -91,12 +91,14 @@ public static class Campaign
             if (host.Trick is not { } trick) continue;
             double output = trick.Rating(host.ModuleType) / 100d;
             double damage = 0, strongest = 0;
-            foreach (var part in trick.Slots.Values)
+            foreach (var (slot, part) in trick.Slots)
             {
                 double strength = output * part.Strength;
                 if (part.Active.Role == SubmoduleRole.Offense)
                 {
-                    double hit = strength * (1 + stats.DamageBonus(part.Mineral));
+                    double hit = strength * (1 + stats.DamageBonus(part.Mineral) + stats.FamilyDamage(host.ModuleType));
+                    if (host.ModuleType == ModuleType.Ultimate && slot == TrickTrigger.During && part.Active.TimedAttack)
+                        hit *= 1 + stats["ultimate_trick_speed"];
                     damage += hit;
                     strongest = Math.Max(strongest,hit);
                 }
@@ -112,13 +114,13 @@ public static class Campaign
                 // Compare equal airtime. Longer moves and stronger tuning already
                 // multiply per-hit output by the corresponding increase in duration.
                 double reference = TrickModule.Technique(host.ModuleType,0).Seconds;
-                attack = Math.Max(attack, damage * reference / trick.Duration(host.ModuleType));
+                attack = Math.Max(attack, damage * reference / trick.Duration(host.ModuleType) *
+                    (1 + stats.TrickSpeed(host.ModuleType) * .5));
             }
         }
         // Only one aerial trick can run at once. Treat rail and charged attacks as intermittent.
         if (attack + special == 0) return 0;
-        double offense = (attack + special) * (1 + .08 * d.Reactor) *
-            (1 + stats["critical_chance"] * .5) * (1 + stats["trick_speed"] * .5);
+        double offense = (attack + special) * (1 + .08 * d.Reactor) * (1 + stats["critical_chance"] * .5);
         double survival = Hull(d) / 100d * (1 + stats["max_life"]) *
             (1 + Math.Min(1, defense * .1)) / 1.1 /
             Math.Max(.25, (1 - stats["dodge"]) * (1 - stats.Reduction(false,false,false,false,false)));
@@ -161,6 +163,17 @@ public static class Campaign
 
     public static Random CargoRandom(long seed, int roll) => new(unchecked((int)seed + 7919 * roll));
 
+    // Independent of normal cargo: revisiting a seed cannot displace a trick or part.
+    public static GearItem? RiderDrop(int clears, int power, long seed, bool guardian, bool ultimatesUnlocked)
+    {
+        if (clears == 0) return null; // Keep the first Nose grab lesson focused.
+        var rng = new Random(unchecked((int)seed ^ 0x52494445));
+        bool introductory = clears <= RiderGear.Slots.Count;
+        if (!introductory && rng.NextDouble() >= (guardian ? .75 : .35)) return null;
+        var slot = RiderGear.Slots[introductory ? clears - 1 : rng.Next(RiderGear.Slots.Count)];
+        return Host(power, slot, rng, ultimatesUnlocked:ultimatesUnlocked);
+    }
+
     public static GearItem FirstGrab(Random rng)
     {
         var item = Host(100,ModuleType.Grab,rng,guaranteed:true);
@@ -199,11 +212,17 @@ public static class Campaign
         return power >= 180 && rng.NextDouble() < .08 ? ModuleType.Ollie : type;
     }
 
-    public static GearItem Host(int power, ModuleType type, Random rng, bool guaranteed = false)
+    public static GearItem Host(int power, ModuleType type, Random rng, bool guaranteed = false, bool ultimatesUnlocked = true)
     {
         if (type == ModuleType.Ollie)
             return GearItem.Roll(type, rng) with { Synergy = guaranteed ? null : ComboSynergy.Roll(type, null, power, rng) };
         int level = power < 120 ? 1 : Math.Max(1, 1 + (power - 100) / 20 + rng.Next(-1,2));
+        if (RiderGear.Supports(type))
+        {
+            var piece = RiderGear.Roll(type, (MineralType)rng.Next(6), Quality(power,rng),
+                Math.Min(level, RiderGear.MaxLevel), rng, ultimatesUnlocked);
+            return guaranteed ? piece with { Synergy = null } : piece;
+        }
         var trick = TrickModule.RollTechnique(type,level,rng);
         double p = Math.Clamp((power - 100) / 400d, 0, 1.2);
         double roll = rng.NextDouble();
@@ -212,8 +231,8 @@ public static class Campaign
         {
             var quality = Quality(power, rng);
             var part = trick.Slots.Count == 0 && type is ModuleType.Flip or ModuleType.Grab
-                ? SubmoduleCatalog.Roll(quality,(MineralType)rng.Next(6),SubmoduleRole.Offense,rng)
-                : SubmoduleCatalog.Roll(quality, rng);
+                ? SubmoduleCatalog.Roll(quality,(MineralType)rng.Next(6),SubmoduleRole.Offense,rng,ultimatesUnlocked)
+                : SubmoduleCatalog.Roll(quality, rng,ultimatesUnlocked);
             trick.Slots.Add(slot, part);
         }
         return new GearItem(Guid.NewGuid().ToString("N"),type,(ModuleRarity)(count - 1),

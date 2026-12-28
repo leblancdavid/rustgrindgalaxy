@@ -39,6 +39,15 @@ public partial class BulletProjectile : Area2D
 
     public override void _Process(double delta)
     {
+        // Species-specific trajectories are assigned after Initialize. Sample once
+        // on launch, even if the shooter is destroyed while the shot is in flight.
+        if (_totalTime == 0 && ArcGravity == 0 && Weave == 0 && ReverseAfter == 0 &&
+            SeekTarget == null && IsInstanceValid(Shooter))
+        {
+            float scale = Shooter!.BulletSpeedScale;
+            Speed *= scale;
+            MaxLifetime /= scale;
+        }
         var dt = (float)delta;
         _totalTime += dt;
 

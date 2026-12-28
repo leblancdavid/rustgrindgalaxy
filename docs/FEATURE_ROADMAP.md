@@ -11,6 +11,7 @@ The [3D campaign](../README.md) is the sole development target. Use this checkli
 | Articulated rider, energy board, layered scenery, weather and seeded lighting | Check silhouettes, warnings and rail wear at speed in each [environment](ENVIRONMENT_INVENTORY.md). |
 | [Five listening presets, ship machinery, board feedback, weapon and armor sounds, spatial patrols, biome acoustics and radio voices](SFX_PLAN.md) | With the score on, can a new player follow a patrol behind terrain, distinguish an armor crack from a hull hit, recognize the sisters and jump on the Keeper’s last tick? Check long rides on headphones, a television and small speakers. |
 | Three air tricks, grind, Ultimate, socketed equipment, workshop, enemy variants and cargo recovery | Check full power after landing or switching tricks, concurrent Ultimate effects and cargo settlement with the [playtest guide](GAMEPLAY_REVIEW.md). |
+| [Visor, Hull and Board](RIDER_GEAR.md), mineral colors and shared passive rolls | Check whether the first three pieces help a starter kit. Compare time between useful swaps with the projected drop rates. |
 | [Combo synergies and the mineral wheel](COMBO_SYNERGIES.md) | Track clears between drops, time to Focus 10, shortages by mineral and the cost of later Chromatic levels. |
 | [Windows x64 export and packaged campaign check](GAMEPLAY_REVIEW.md#windows-release-check) | Verify distribution on a clean machine, including low-end GPU performance, startup, save paths and controller prompts. |
 

@@ -31,6 +31,8 @@ public sealed class ModuleInstance
 
     public string InstanceId { get; }
     public TrickModule Trick { get; init; }
+    public RiderGear? Gear { get; init; }
+    public int Level => Gear?.Level ?? Trick?.Level ?? 0;
     public ComboSynergy? Synergy { get; init; }
 
     public ModuleType ModuleType { get; }

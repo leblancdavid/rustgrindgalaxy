@@ -198,6 +198,7 @@ public partial class PlayerController : CharacterBody2D
 			_pendingBoostImpulse.X += Mathf.Sign(Velocity.X) * _flipEffects.FlipSpeedBonus;
 		}
 		RegisterCompletedTrick(_activeTrick);
+		_normal.Source = null;
 		_activeTrick = TrickKind.None;
 		_activeTrickPhase = TrickPhase.None;
 		_trickElapsed = 0.0f;
@@ -211,7 +212,11 @@ public partial class PlayerController : CharacterBody2D
 	private void CancelActiveTrick()
 	{
 		if (PracticeFeedback && HasActiveTrick()) RecordPracticeTrick(false);
-		if (HasActiveTrick()) StopChannel();
+		if (HasActiveTrick())
+		{
+			StopChannel();
+			_normal.Source = null;
+		}
 		_activeTrick = TrickKind.None;
 		_activeTrickPhase = TrickPhase.None;
 		_trickElapsed = 0.0f;

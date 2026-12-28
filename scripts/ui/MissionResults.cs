@@ -156,7 +156,9 @@ public partial class MissionResults : Control
 		{
 			var item = gear.Build();
 			int gain = Campaign.BestSwap(_gameState.Data,kit,item).Power - power;
-			string detail = gear.Trick is { Slots.Count: > 0 } trick
+			string detail = gear.Gear is { } piece
+				? $"Lv {piece.Level}  /  {gear.Rarity}  /  {piece.Passives.Length} passive{(piece.Passives.Length == 1 ? "" : "s")}"
+				: gear.Trick is { Slots.Count: > 0 } trick
 				? $"Lv {trick.Level}  /  {trick.Slots.OrderBy(s => s.Key).First().Value.Active.Name}" +
 					(trick.Slots.Count > 1 ? $" +{trick.Slots.Count-1}" : "")
 				: $"{gear.Rarity}   /   {gear.Type}";

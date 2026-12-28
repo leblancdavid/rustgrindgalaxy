@@ -6,12 +6,17 @@ public partial class PlayerController
 {
     public RiderStats Stats { get; } = new();
     private readonly EffectTimers _timers = new();
+    private readonly Dictionary<string, ModuleType> _storedFamily = new();
     // Ultimate runs alongside the current trick. Keep timers, barriers and hit history separate.
     private sealed class Channel
     {
         public readonly Dictionary<string, float> Held = new();
         public readonly HashSet<ulong> Affected = new();
         public SubmoduleItem Item;
+        // A swap can happen between Start and Complete, including after a
+        // held channel stops. The original host owns the rest of that action.
+        public ModuleInstance? Source;
+        public float Duration;
         public ModuleType Host;
         public bool Ran, Gripped;
         public int Attacks;
@@ -63,10 +68,16 @@ public partial class PlayerController
     public bool DischargeReady => Timed("discharge") > 0 || _normal.Item?.ActiveId == "static_discharge"
         || _ultimate.Item?.ActiveId == "static_discharge";
     private float Intensity(Channel c) => c.Item == null ? 0 : Output(c.Host, c.Item)
-        * (c.Host == ModuleType.Grab ? 1 + Mathf.Min(1, c.Time) : 1);
-    private ModuleInstance Host(ModuleType type) => type is ModuleType.Flip or ModuleType.Grab && ActiveTrickKey > 0
-        ? Loadout?.TrickFor(ActiveTrickKey) : Loadout?.GetModule(type);
-    private float TrickSeconds(ModuleType type) => Host(type)?.Trick?.Duration(type, Stats["trick_speed"]) ?? 0;
+        * (c.Host == ModuleType.Grab ? 1 + Mathf.Min(1, c.Time * (1 + Stats["grip_buildup"])) : 1);
+    private ModuleInstance Host(ModuleType type)
+    {
+        if (type == ModuleType.Ultimate) return _ultimate.Source ?? Loadout?.Ultimate;
+        if (_normal.Source?.ModuleType == type) return _normal.Source;
+        return type is ModuleType.Flip or ModuleType.Grab && ActiveTrickKey > 0
+            ? Loadout?.TrickFor(ActiveTrickKey) : Loadout?.GetModule(type);
+    }
+    private float TrickSeconds(ModuleType type) => _normal.Source?.ModuleType == type
+        ? _normal.Duration : Host(type)?.Trick?.Duration(type, Stats.TrickSpeed(type)) ?? 0;
     private float GrabPhaseTime(bool release = false) =>
         TrickModule.GrabPhase(Host(ModuleType.Grab)?.Trick == null ? .22f : TrickSeconds(ModuleType.Grab),release);
     public int RepeatSlot => _sequence.RepeatSlot;
@@ -77,8 +88,12 @@ public partial class PlayerController
     private float Timed(string id) => _timers.Value(id);
     private float Sustained(string id) => Mathf.Max(_normal.Held.GetValueOrDefault(id), _ultimate.Held.GetValueOrDefault(id));
     private float Buff(string id) => Mathf.Max(Timed(id), Sustained(id));
-    private void Store(string id, float value, float seconds = 1.5f) =>
+    private void Store(string id, float value, float seconds = 1.5f, ModuleType? family = null)
+    {
+        // Timers keep the strongest live application. Keep its originating trick too.
+        if (family.HasValue && value >= Timed(id)) _storedFamily[id] = family.Value;
         _timers.Store(id, value, seconds, !_castingUltimate && _sequence.Power < 1);
+    }
     private float Consume(string id) => _timers.Consume(id);
 
     private void ClearSockets()
@@ -87,8 +102,10 @@ public partial class PlayerController
         ResetSynergies();
         StopChannel();
         _ultimate.Stop();
+        _normal.Source = _ultimate.Source = null;
         _overclockRemaining = 0;
         _timers.Clear();
+        _storedFamily.Clear();
         _pendingGround.Clear();
         _zones.Clear();
         _acidDrops.Clear();
@@ -116,14 +133,14 @@ public partial class PlayerController
             _bonuses = _chain.Start(Host(type));
         }
         var item = Host(type)?.Trick?.Slots.GetValueOrDefault(slot);
-        if (item != null) Activate(item.Active, Output(type, item), false, 0,
+        if (item != null) Activate(type, item.Active, Output(type, item), false, 0,
             type == ModuleType.Ultimate ? default : _bonuses[slot]);
         if (slot == TrickTrigger.OnComplete && type != ModuleType.Ultimate)
         {
             var host = Host(type);
             if (_normal.Ran && _bonuses.During.Percent > 0)
                 FinishAssistance(host);
-            _chain.Complete(host, _normal.Time, Mathf.Abs(GrindBalance) < .5f);
+            _chain.Complete(host, _normal.Time, Mathf.Abs(GrindBalance) < .5f, Loadout);
         }
     }
 
@@ -168,18 +185,17 @@ public partial class PlayerController
             || a.Id is "thermal_scan" or "trajectory_lens" or "survey_pulse" or "prospector" or "breach_charge")
         {
             if (c.Time + .00001f < c.NextTick) return;
-            c.NextTick += a.TickSeconds;
+            c.NextTick += a.TickInterval(c.Host, Stats);
         }
         float power = Intensity(c);
         // A slower flip already gets more ticks. Divide its fixed attack budget between them.
-        if (c.Host == ModuleType.Flip && a.Role == SubmoduleRole.Offense &&
-            a.Mode is DuringMode.Pulse or DuringMode.Continuous)
+        if (c.Host == ModuleType.Flip && a.TimedAttack)
         {
             power *= Mathf.Ceil(.5f / a.TickSeconds) / a.FlipTicks(TrickSeconds(c.Host));
         }
         // Contact checks run every physics frame. Count only new contacts.
         if (a.Role == SubmoduleRole.Offense && a.Mode != DuringMode.PerTarget) CountDuringAttack();
-        Activate(a, power, true, dt, c == _normal ? _bonuses.During : default);
+        Activate(c.Host, a, power, true, dt, c == _normal ? _bonuses.During : default);
         c.Ran = true;
     }
 
@@ -215,7 +231,7 @@ public partial class PlayerController
         if (Timed("flame") > 0 && _clock >= _flameTick)
         {
             _flameTick = _clock + .15f;
-            Attack(SubmoduleCatalog.Active("flamethrower"), Timed("flame"), true);
+            Attack(_storedFamily["flame"], SubmoduleCatalog.Active("flamethrower"), Timed("flame"), true);
         }
         if (Timed("discharge") > 0 && Nearby(SubmoduleCatalog.DischargeRange)
             .MinBy(e => GlobalPosition.DistanceSquaredTo(e.GlobalPosition)) is { } contact)
@@ -226,7 +242,7 @@ public partial class PlayerController
             foreach (var target in Nearby(55, contact.GlobalPosition))
                 HitMob(target, (target == contact ? 2.8f : 1.6f) * p, MineralType.Solar,
                     incoming: target == contact ? RiderCenter.DirectionTo(point) : point.DirectionTo(AimPoint(target)),
-                    ability: "static_discharge");
+                    ability: "static_discharge", family: _storedFamily["discharge"]);
         }
         if (_clock >= _scanTick)
         {
@@ -404,7 +420,7 @@ public partial class PlayerController
         return destination;
     }
 
-    private void Activate(SubmoduleActive a, float power, bool held, float dt, SocketBonus bonus)
+    private void Activate(ModuleType family, SubmoduleActive a, float power, bool held, float dt, SocketBonus bonus)
     {
         if (_castingUltimate && a.Role != SubmoduleRole.Offense && (!held || _ultimate.Time >= _nextFlare))
         {
@@ -419,9 +435,9 @@ public partial class PlayerController
         var direction = GetVisualTravelDirection();
         Node2D? destination = null;
         _firstHit = 0;
-        if (a.Role == SubmoduleRole.Offense) Attack(a, power, held, bonus.Factor);
+        if (a.Role == SubmoduleRole.Offense) Attack(family, a, power, held, bonus.Factor);
         else if (a.Role == SubmoduleRole.Movement) MoveEffect(a.Id, power, held, dt, bonus);
-        else if (a.Role == SubmoduleRole.Defense) Protection(a.Id, power, held, dt, bonus);
+        else if (a.Role == SubmoduleRole.Defense) Protection(family, a.Id, power, held, dt, bonus);
         else destination = Utility(a.Id, power, held, bonus);
         if (bonus.Percent > 0 && (!held || !Running.Ran) &&
             (a.Id != "ghost_descent" || held || !IsGrinding && Velocity.Y > 0))

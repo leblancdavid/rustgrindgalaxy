@@ -8,6 +8,15 @@ instance uniform vec4 impact_v = vec4(0.);
 instance uniform vec3 impact_state = vec3(0.); // coverage, residual heat, mineral + 1
 varying vec2 impact_uv;
 
+// Set only on the courier. Preserve steel, ivory stripes, brass and status lamps.
+instance uniform vec3 hull_tint = vec3(0.);
+vec3 rider_paint(vec3 paint) {
+    if (hull_tint != vec3(0.) && paint.r > paint.g*2.1 && paint.r > paint.b*2.) {
+        return hull_tint*paint.r*1.18;
+    }
+    return paint;
+}
+
 vec2 impact_coords(vec3 point) {
     vec4 v = vec4(point,1.);
     return vec2(dot(impact_u,v),dot(impact_v,v));

@@ -24,9 +24,9 @@ static class PowerBench
         if ((lance != null && lance.ActiveId != "ice_lance") || shield.ActiveId != "hardlight_shield")
             throw new InvalidOperationException("Update the benchmark for the new campaign kit.");
 
-        double duration = flip.Duration(ModuleType.Flip, stats["trick_speed"]);
+        double duration = flip.Duration(ModuleType.Flip, stats.TrickSpeed(ModuleType.Flip));
         double hit = lance == null ? 0 : SubmoduleCatalog.LanceDamage * Campaign.AttackScale(data) * lance.Strength * flip.Rating(ModuleType.Flip) / 100
-            * (1 + stats.DamageBonus(lance.Mineral));
+            * (1 + stats.DamageBonus(lance.Mineral) + stats.FamilyDamage(ModuleType.Flip));
         double hp = Campaign.Hull(data) * (1 + stats["max_life"]);
         double taken = 0, barrier = 0;
         int completions = 0;
@@ -92,6 +92,16 @@ static class PowerBench
         var defense = Test("Armor +3", new() { Armor = 3 }, kit);
         Check(offense.Power > 100 && offense.Dps > baseline.Dps && offense.EffectiveHp == baseline.EffectiveHp, "reactor");
         Check(defense.Power > 100 && defense.Dps == baseline.Dps && defense.EffectiveHp > baseline.EffectiveHp, "armor");
+        static ModuleInstance Piece(ModuleType slot, MineralType mineral, string stat, int value, int level = 1) =>
+            new GearItem($"test-{slot}",slot,ModuleRarity.Common,$"{mineral} {slot}",[])
+                { Gear = new(mineral,level,[new(stat,value)]) }.Build();
+        var worn = kit.WithModule(Piece(ModuleType.Visor,MineralType.Azure,"flip_damage",10,11))
+            .WithModule(Piece(ModuleType.Hull,MineralType.Cinder,"max_life",10))
+            .WithModule(Piece(ModuleType.Board,MineralType.Solar,"flip_trick_speed",12));
+        var rider = Test("Rider gear", data, worn);
+        Check(rider.Power > baseline.Power && Math.Abs(rider.Dps - 14) < .001 &&
+            Math.Abs(rider.EffectiveHp - baseline.EffectiveHp * 1.1) < .001 &&
+            Math.Abs(rider.CycleDps - 62.72) < .001, "three passive slots and level scaling");
         foreach (int tune in new[] { -2, 2 })
         {
             var tuned = Kit();

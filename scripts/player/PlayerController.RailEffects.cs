@@ -22,7 +22,7 @@ public partial class PlayerController
         CombatPulse?.Invoke(RiderCenter, 108, Colors.SkyBlue);
         foreach (var node in GetTree().GetNodesInGroup("mobs"))
             if (node is EnemyBase target && target.AirTarget && GlobalPosition.DistanceTo(target.GlobalPosition) <= 108)
-                HitMob(target, Mathf.Max(1, 1.5f * Power(CryoRailArc)), MineralType.Azure);
+                HitMob(target, Mathf.Max(1, 1.5f * Power(CryoRailArc)), MineralType.Azure, family:ModuleType.Grind);
     }
 
     private void TickRailEffects(float dt)
@@ -39,7 +39,7 @@ public partial class PlayerController
                 {
                     _railPulse = 0.65f;
                     if (Mathf.Abs(GrindBalance) < 0.5f)
-                        Burst(1.5f * Power(RadiantEdgeRail), 72, Colors.LightYellow, MineralType.Lumen);
+                        Burst(1.5f * Power(RadiantEdgeRail), 72, Colors.LightYellow, MineralType.Lumen, family:ModuleType.Grind);
                     if (Power(CryoRailArc) > 0) CryoArc();
                 }
                 if (Power(CorrosiveRailWake) > 0 && (_wakeDelay -= dt) <= 0)
@@ -59,7 +59,7 @@ public partial class PlayerController
             _wake[i] = (point, life - dt);
             foreach (var node in mobs)
                 if (node is EnemyBase enemy && point.DistanceTo(enemy.GlobalPosition) <= 24)
-                    enemy.Corrode(Mathf.Max(1, Mathf.RoundToInt(Power(CorrosiveRailWake) * 2)));
+                    enemy.ApplyCorrosion(null,1,Mathf.Max(1, Mathf.RoundToInt(Power(CorrosiveRailWake) * 2)),.35f,ModuleType.Grind);
         }
     }
 

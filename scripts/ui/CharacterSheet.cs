@@ -20,7 +20,7 @@ public partial class CharacterSheet : Control
         var title = Title(live == null ? "Rider stats" : "Rider stats   /   Paused",20);
         title.Position = new(20,12);
         AddChild(title);
-        var power = Heading($"Power {Campaign.Rating(data,loadout)}     Hull Lv {data.HullLevel}     Ollie Lv {data.OllieLevel}",14);
+        var power = Heading($"Power {Campaign.Rating(data,loadout)}    Base hull Lv {data.HullLevel}    Ollie Lv {data.OllieLevel}",14);
         power.Position = new(304,17);
         Prefix(power,"Power");
         AddChild(power);
@@ -161,6 +161,7 @@ public partial class CharacterSheet : Control
     private void Overview(PlayerLoadout gear,RiderStats s,Label[] keys)
     {
         var page = _pages[0];
+        page.AddThemeConstantOverride("separation",2);
         var top = Row(page,23,true);
         Cell(top,"Key",Muted,60);
         Cell(top,"   Equipped",Paper,0,true);
@@ -195,12 +196,24 @@ public partial class CharacterSheet : Control
                 sockets.Draw += () => SynergyMark(sockets,new(9,12));
             }
             Cell(row,trick == null ? "—" : $"{trick.Rating(m.ModuleType):0.#}",Paper,67,true);
-            string duration = trick == null ? "—" : $"{trick.Duration(m.ModuleType,s["trick_speed"]):0.00}s" +
+            string duration = trick == null ? "—" : $"{trick.Duration(m.ModuleType,s.TrickSpeed(m.ModuleType)):0.00}s" +
                 (m.ModuleType == ModuleType.Grab ? " + hold" : "");
             Cell(row,duration+"   ",Paper,108);
         }
-        Note(page,"100 output = 1× active strength before rank bonuses. Grind time is the minimum to finish.");
-        page.AddChild(Heading("DAMAGE BONUS",15));
+        Note(page,"100 output = 1× strength before ranks. Grind time is the minimum.");
+        var worn = Row(page,43,true);
+        foreach (var type in RiderGear.Slots)
+        {
+            var piece = gear.GetModule(type);
+            var tile = new Control { CustomMinimumSize = new(36,0) };
+            worn.AddChild(tile);
+            tile.Draw += () => Symbol(tile,SlotIcon(type),tile.Size/2,31,piece == null ? Muted : Accent(piece));
+            var label = Cell(worn,piece == null ? $"{type}\nEmpty" : $"{EquipmentArt.Name(piece)}\n{piece.Rarity} · Lv {piece.Level}",
+                piece == null ? Muted : Accent(piece));
+            label.MouseFilter = MouseFilterEnum.Stop;
+            if (piece != null) label.TooltipText = GearItem.Describe(piece);
+        }
+        page.AddChild(Heading("DAMAGE BONUS   /   ALL DAMAGE + MINERAL",15));
         var grid = new GridContainer { Columns = 3 };
         page.AddChild(grid);
         foreach (var mineral in MineralWheel.Order)
@@ -212,7 +225,6 @@ public partial class CharacterSheet : Control
             float amount = s.DamageBonus(mineral);
             Cell(tile,Bonus(amount)+"  ",amount == 0 ? Muted : Mint,1,true);
         }
-        Note(page,"Includes all-damage bonuses. Temporary and conditional effects are excluded.");
     }
 
     private void Passives(SubmoduleRole role,RiderStats s)
@@ -220,7 +232,7 @@ public partial class CharacterSheet : Control
         var page = _pages[(int)role+1];
         if (role == SubmoduleRole.Defense)
         {
-            page.AddChild(Heading("DAMAGE REDUCTION   /   ABOVE HALF HP",15));
+            page.AddChild(Heading("DAMAGE REDUCTION   /   50–79% HP · BASE SPEED",15));
             foreach (string mode in new[] { "Ground", "Air", "Rail" })
             {
                 var line = Row(page);
@@ -229,7 +241,7 @@ public partial class CharacterSheet : Control
                 Cell(line,$"Projectile  {s.Reduction(mode=="Rail",mode=="Air",true,false,false):0.#%}   ",Cyan,180);
             }
         }
-        var stats = SubmoduleCatalog.Passives.Where(a => a.Role == role).OrderByDescending(a => Math.Abs(s[a.Id])).ToArray();
+        var stats = PassiveCatalog.All.Where(a => a.Role == role).OrderByDescending(a => Math.Abs(s[a.Id])).ToArray();
         var top = Row(page,25,true);
         Cell(top,$"  {role.ToString().ToUpperInvariant()}   /   {stats.Count(a => s[a.Id] != 0)} equipped",Amber,0,true);
         Cell(top,"Total",Paper,80);
@@ -253,12 +265,15 @@ public partial class CharacterSheet : Control
             foreach (var source in s.Sources(stat.Id))
             {
                 var detail = Row(page,22);
-                var mineral = source.Item.Mineral;
-                var text = $"{EquipmentArt.Name(source.Host)}   /   {Trigger(source.Slot)}   ·   {source.Item.Active.Name}";
+                var mineral = source.Mineral;
+                var text = EquipmentArt.Name(source.Host) + (source.Item == null ? $"   /   Lv {source.Host.Level}" :
+                    $"   /   {Trigger(source.Slot.Value)}   ·   {source.Item.Active.Name}");
                 Prefix(Cell(detail,text,Mineral(mineral)),mineral.ToString(),19);
                 Cell(detail,$"{source.Percent:+0.##;-0.##}{unit}",Mint,80);
                 Cell(detail,"",Muted,84);
             }
+            if (total != 0 && stat.Id == "ultimate_trick_speed" && !s.TimedUltimate)
+                Cell(page,"   Inactive · needs a timed During attack on the Ultimate",Amber);
             if (Math.Abs(s.Raw(stat.Id)) > cap)
                 Cell(page,$"   Capped from {Bonus(s.Raw(stat.Id),unit)}",Amber);
         }

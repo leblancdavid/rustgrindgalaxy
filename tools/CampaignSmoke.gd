@@ -133,7 +133,10 @@ func run():
 	var invalid = loadout.find_child("Slot1",true,false)
 	assert(loadout.find_child("TargetSlot",true,false).item_count == 3)
 	assert(not loadout.find_child("Slot5",true,false)._can_drop_data(Vector2.ZERO,source))
-	assert(not loadout.find_child("Slot6",true,false))
+	for i in range(6,9):
+		var passive = loadout.find_child("Slot%d" % i,true,false)
+		assert(passive and not passive._can_drop_data(Vector2.ZERO,source))
+	assert(not loadout.find_child("Slot9",true,false))
 	var target = loadout.find_child("Slot4",true,false)
 	assert(not invalid._can_drop_data(Vector2.ZERO,source))
 	assert(target._can_drop_data(Vector2.ZERO,source))

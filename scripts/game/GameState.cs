@@ -86,6 +86,13 @@ public partial class GameState : Node
 
     public PlayerLoadout Loadout()
     {
+        PlayerLoadout WithGear(PlayerLoadout kit)
+        {
+            foreach (var slot in RiderGear.Slots)
+                if (Data.Equipped.TryGetValue(slot, out var id) && FindGear(id) is { Gear: not null } piece)
+                    kit.Wear(piece.Build());
+            return kit;
+        }
         if (Data.CampaignVersion > 0)
         {
             ModuleInstance Equipped(ModuleType type) => Data.Inventory.FirstOrDefault(g =>
@@ -96,7 +103,7 @@ public partial class GameState : Node
             foreach (var (key, id) in Data.TrickKeys)
                 if (key is >= 1 and <= PlayerLoadout.TrickCount && FindGear(id) is { Type: ModuleType.Flip or ModuleType.Grab } gear)
                     kit.BindTrick(key, gear.Build());
-            return kit;
+            return WithGear(kit);
         }
         var starter = ModuleGenerator.CreateStarterLoadout();
         ModuleInstance Slot(ModuleType type) => Data.Inventory.FirstOrDefault(item =>
@@ -106,7 +113,7 @@ public partial class GameState : Node
         foreach (var (key, id) in Data.TrickKeys)
             if (key is >= 1 and <= PlayerLoadout.TrickCount && FindGear(id) is { Type: ModuleType.Flip or ModuleType.Grab } gear)
                 loadout.BindTrick(key, gear.Build());
-        return loadout;
+        return WithGear(loadout);
     }
 
     public ModuleInstance BasicJump() => Data.CampaignVersion == 0 ? ModuleGenerator.CreateStarterLoadout().Ollie :
@@ -127,6 +134,32 @@ public partial class GameState : Node
             SaveShipChange(() => Data.Equipped[item.ModuleType] = item.InstanceId, "Equipped.");
         else if (item.InstanceId == $"starter-{item.ModuleType}")
             SaveShipChange(() => Data.Equipped.Remove(item.ModuleType), "Equipped.");
+    }
+
+    internal void RemoveGear(ModuleType slot)
+    {
+        if (ActiveMission != null || _unreadable || !RiderGear.Supports(slot)) return;
+        SaveShipChange(() => Data.Equipped.Remove(slot), "Unequipped.");
+    }
+
+    internal bool EquipForRide(PlayerController rider, ModuleInstance item, int key, bool remove)
+    {
+        if (_unreadable || ActiveMission is not { Practice:false, ArrivalPending:false } run ||
+            rider.Loadout is not { } kit || rider.IsDead || rider.CanProcess()) return false;
+        var type = item.ModuleType;
+        var owned = FindGear(item.InstanceId) ?? run.Cargo.FirstOrDefault(g => g.Id == item.InstanceId);
+        var module = owned?.Build() ?? (item.InstanceId == "starter-Ollie" ? BasicJump() : null);
+        if (module == null || module.ModuleType != type) return false;
+        if (remove && (!RiderGear.Supports(type) || kit.GetModule(type)?.InstanceId != item.InstanceId)) return false;
+        if (type is ModuleType.Flip or ModuleType.Grab)
+        {
+            if (key is < 1 or > PlayerLoadout.TrickCount) return false;
+            run.TrickChanges[key] = module.InstanceId;
+        }
+        else run.EquipmentChanges[type] = remove || owned == null || Data.StarterTricks.Contains(owned) ? null : module.InstanceId;
+        rider.SwapLoadout(remove ? kit.WithoutGear(type) : kit.WithModule(module,key));
+        Sounds.Play(GameAudio.Cue.Equip);
+        return true;
     }
 
     public void AwardGear(GearItem gear)
@@ -312,6 +345,12 @@ public partial class GameState : Node
         }
 
         if (Data.CampaignVersion > 0) SettleContract(ActiveMission, LastMissionResult);
+        foreach (var (key,id) in ActiveMission.TrickChanges) Data.TrickKeys[key] = id;
+        foreach (var (slot,id) in ActiveMission.EquipmentChanges)
+        {
+            if (id == null) Data.Equipped.Remove(slot);
+            else Data.Equipped[slot] = id;
+        }
         Data.CompletedMissionCount += 1;
         Data.RideSeconds += ActiveMission.RideSeconds;
         ActiveMission = null;

@@ -94,7 +94,7 @@ public abstract partial class EnemyBase
                 Velocity.Y+GetGravity().Y*GravityScale*delta);
         }
         MoveAndSlide();
-        if (_stateTimer >= .4f)
+        if (_stateTimer >= _staggerSeconds)
         {
             FallDirection = 0;
             SetState(EnemyState.Patrol);

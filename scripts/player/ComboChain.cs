@@ -47,12 +47,16 @@ internal sealed class ComboChain
         Revision++;
     }
 
-    public void Complete(ModuleInstance item, float gripSeconds = 0, bool balanced = false)
+    public void Complete(ModuleInstance item, float gripSeconds = 0, bool balanced = false, PlayerLoadout loadout = null)
     {
         if (item == null || item.ModuleType is ModuleType.Ollie or ModuleType.Ultimate) return;
         _completed.Add(item);
         if (item.ModuleType != ModuleType.Grind) _aerials++;
         Revision++;
+        if (loadout != null && item.Trick != null)
+            foreach (var piece in loadout.Worn)
+                if (piece.Synergy is { } rule && rule.CanAttune(item) && _granted.Add(piece.InstanceId))
+                    _setups.Add(rule);
         if (item.Synergy is not { Payoff: false } s || s.Missing(item.Trick) != "" ||
             s.Kind == HoldFast && gripSeconds + .00001f < ComboSynergy.GripSeconds ||
             s.Kind == CleanExit && !balanced || !_granted.Add(item.InstanceId)) return;
@@ -72,9 +76,10 @@ internal sealed class ComboChain
             if (!s.SingleUse || !Ready(s)) continue;
             // An empty Practice trick still spends a next-trick bonus. Counterattack
             // specifically waits for a trick with an offensive socket.
-            if (s.Kind == Counterattack)
+            if (s.Kind is Counterattack or Attunement)
             {
-                if (item.Trick == null || !ComboSynergy.HasRole(item.Trick, SubmoduleRole.Offense)) continue;
+                var role = s.Kind == Counterattack ? SubmoduleRole.Offense : RiderGear.Role(s.Family.Value);
+                if (item.Trick == null || !ComboSynergy.HasRole(item.Trick, role)) continue;
             }
             else if (!s.TargetsFamily(item.ModuleType)) continue;
             _setups.RemoveAt(i);

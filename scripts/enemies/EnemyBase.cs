@@ -37,6 +37,9 @@ public abstract partial class EnemyBase : CharacterBody2D
         * (1 + (Player?.Stats["detection_range"] ?? 0));
     internal float DamageRemainder;
     internal float Tagged, LockRemaining, Curse, Dread, Infected, SporePower;
+    internal ModuleType SporeFamily, JudgmentFamily;
+    private ModuleType _acidFamily;
+    private float _staggerSeconds = .4f;
     internal float Marked => Mathf.Max(LockRemaining, _judgmentRemaining);
     private float _judgmentRemaining;
     internal float Judgment { get; private set; }
@@ -45,6 +48,8 @@ public abstract partial class EnemyBase : CharacterBody2D
     internal float CurseStrength, DreadStrength;
     internal float WindupSlow;
     protected float AttackRate => 1 - WindupSlow;
+    protected float WarningRate => AttackRate / (1 + (Player?.Stats["enemy_windup"] ?? 0));
+    internal float BulletSpeedScale => this is CombatDroneEnemy { IsGuardian:true } ? 1 : 1 + (Player?.Stats["bullet_speed"] ?? 0);
     internal void Thaw() => SlowRemaining = 0;
     public bool AirTarget => IsHoverMover() || !IsOnFloor();
     public float SlowRemaining { get; private set; }
@@ -62,10 +67,11 @@ public abstract partial class EnemyBase : CharacterBody2D
         if (CurrentState == EnemyState.Attack) SetState(EnemyState.Chase);
     }
     // Target Lock also counts as a mark, but can't keep a detonation alive.
-    internal void ApplyJudgment(float power, float duration)
+    internal void ApplyJudgment(float power, float duration, ModuleType family = default)
     {
         if (power < Judgment) return;
         Judgment = power;
+        JudgmentFamily = family;
         _judgmentRemaining = duration;
     }
 
@@ -79,7 +85,7 @@ public abstract partial class EnemyBase : CharacterBody2D
     private float _acidInterval;
     public void Corrode(int ticks, float interval = .35f) => ApplyCorrosion(null, 1, ticks, interval);
 
-    internal void ApplyCorrosion(string? source, float power, int ticks, float interval = 1f / 3)
+    internal void ApplyCorrosion(string? source, float power, int ticks, float interval = 1f / 3, ModuleType family = default)
     {
         // Repeats and secondary infections share one timer. A weaker application
         // cannot replace or extend a stronger dose, or take its damage credit.
@@ -87,6 +93,7 @@ public abstract partial class EnemyBase : CharacterBody2D
         if (AcidTicks == 0) _acidTimer = interval;
         _acidPower = power;
         _acidSource = source;
+        _acidFamily = family;
         _acidInterval = interval;
         AcidTicks = ticks;
     }
@@ -162,7 +169,7 @@ public abstract partial class EnemyBase : CharacterBody2D
         {
             AcidTicks--;
             _acidTimer += _acidInterval;
-            Player?.HitMob(this, _acidPower > 0 ? _acidPower : 1, MineralType.Verdant, true, ability: _acidSource);
+            Player?.HitMob(this, _acidPower > 0 ? _acidPower : 1, MineralType.Verdant, true, ability: _acidSource, family:_acidFamily);
             if (AcidTicks == 0) { _acidPower = 0; _acidSource = null; }
             if (CurrentHealth <= 0) return;
         }
@@ -193,7 +200,11 @@ public abstract partial class EnemyBase : CharacterBody2D
             return;
         }
 
-        if (CurrentState != EnemyState.Stagger) FallDirection = 0;
+        if (CurrentState != EnemyState.Stagger)
+        {
+            FallDirection = 0;
+            _staggerSeconds = .4f * (1 + (periodic ? 0 : Player?.Stats["stagger_duration"] ?? 0));
+        }
         ApplyKnockback(incoming.Normalized(), (float)loss/MaxHealth, periodic);
         SetState(EnemyState.Stagger);
     }

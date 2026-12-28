@@ -1,5 +1,6 @@
 shader_type spatial;
 uniform vec3 sky_tint : source_color = vec3(.48,.8,1.);
+uniform vec3 mineral : source_color = vec3(0.);
 uniform float travel;
 varying vec2 glass;
 void vertex() {
@@ -20,11 +21,13 @@ void fragment() {
     float highlight = smoothstep(.17,.38,h-ridge*.47)*(1.-gasket);
     float strip = 1.-smoothstep(.022,.135,abs(h+.035));
     float lip = 1.-smoothstep(.02,.055,abs(h+.26));
-    ALBEDO = mix(vec3(.043,.016,.009),vec3(.52,.19,.025),horizon)*(1.-.85*gasket);
-    METALLIC = .58;
+    bool equipped = dot(mineral,mineral) > 0.;
+    // Bare glass stays black, with a narrow reflection across the bevel.
+    ALBEDO = (equipped ? mineral*(.043+.48*horizon) : vec3(.002+.009*horizon))*(1.-.85*gasket);
+    METALLIC = equipped ? .58 : .88;
     ROUGHNESS = .19;
-    EMISSION = vec3(1.,.37,.035)*(.09+.25*horizon+.52*sky+1.65*strip+.25*lip)
-             + vec3(1.3,1.14,.82)*glint*horizon
-              + sky_tint*highlight*1.45;
+    EMISSION = mineral*(.09+.25*horizon+.52*sky+1.65*strip+.25*lip)
+              + vec3(equipped ? 1.14 : .14)*glint*horizon
+              + sky_tint*highlight*(equipped ? .63 : .032);
     EMISSION *= 1.-.84*gasket;
 }

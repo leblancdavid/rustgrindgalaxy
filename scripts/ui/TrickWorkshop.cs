@@ -218,7 +218,7 @@ public partial class TrickWorkshop : ScrollContainer
         var loadout = _state.Loadout();
         var stats = new RiderStats();
         stats.Resolve(loadout);
-        var speed = stats["trick_speed"];
+        var speed = stats.TrickSpeed(type);
         _module.Text = $"{trick.Technique(type).Name}   Lv {trick.Level}    /    Output {trick.Rating(type):0}   ·   {trick.Duration(type, speed):0.00}s" +
             (type == ModuleType.Grab ? " + hold" : "");
         _stock.Text = $"{EquipmentArt.Inline("Extractor",22)} Extractors  {Data.Extractors}      " +
@@ -266,7 +266,7 @@ public partial class TrickWorkshop : ScrollContainer
             text += $"\n[b][color=#79eff4]{EquipmentArt.Trigger(_slot).ToUpperInvariant()}   /   {shown.Active.Name}[/color][/b]\n{shown.Active.Describe(_slot)}";
             if (type == ModuleType.Grab && _slot == TrickTrigger.During)
             {
-                string timing = EquipmentArt.AttackTiming(shown.Active,type,trick.Duration(type,speed));
+                string timing = EquipmentArt.AttackTiming(shown.Active,type,trick.Duration(type,speed),stats);
                 text += "\n[color=#ffcf82]Hold through reach." + (timing == "" ? "" : " "+timing+".") + "[/color]";
             }
             if (shown.Passives.Length > 0) text += "\n[b][color=#8aefbb]PASSIVE BONUSES[/color][/b]";

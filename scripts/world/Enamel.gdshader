@@ -166,6 +166,7 @@ void fragment() {
 		float bevel = step(.02,min(axis.z,max(axis.x,axis.y)));
 		float wear = max(edge,bevel)*smoothstep(3.,10.,min(span.x,span.y));
 		float chip = wear*smoothstep(.69,.98,grain);
+		if (layer != COPPER && lamp == 0.) base = rider_paint(base);
 		vec3 coat = base*mix(vec3(.59,.69,.84),vec3(1.26,1.17,1.06),up)*(.91+.18*grain);
 		// Recessed panel breaks and paired fasteners on large fabricated faces.
 		if (layer < BASALT && span.x > 36. && span.y > 11.) {

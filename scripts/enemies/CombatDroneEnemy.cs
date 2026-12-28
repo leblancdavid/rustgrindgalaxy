@@ -197,7 +197,7 @@ public partial class CombatDroneEnemy : EnemyBase
         }
         else Position = _anchor;
         FaceDirection(offset.X);
-        if ((_burstTimer -= dt*AttackRate) <= 0)
+        if ((_burstTimer -= dt*(_burstTimer <= BurstLead ? WarningRate : AttackRate)) <= 0)
         {
             FireBullet();
             _burstTimer = IsBounty ? 1.7f : 1.15f;
@@ -313,7 +313,7 @@ public partial class CombatDroneEnemy : EnemyBase
 
         if (!_isFiring)
         {
-            _burstTimer -= delta * AttackRate;
+            _burstTimer -= delta * (_burstTimer <= BurstLead ? WarningRate : AttackRate);
             if (_burstTimer <= 0)
             {
                 _isFiring = true;

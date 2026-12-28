@@ -143,7 +143,7 @@ public partial class PlayerController : CharacterBody2D
 
 	private TrickDefinition GetTrickDefinition(TrickKind trick)
 	{
-		if (Loadout?.TrickFor((int)trick)?.Trick is { } host)
+		if (Host(ModuleType.Flip)?.Trick is { } host)
 		{
 			var f = host.Technique(ModuleType.Flip);
 			int turns = new TrickDefinition(f.X, f.Y, f.Z).MaxHalfTurns;
@@ -242,7 +242,7 @@ public partial class PlayerController : CharacterBody2D
 	public float OverclockFraction => _overclockRemaining / _ultimateDuration;
 	private float _ultimateDuration = 4f, _nextFlare;
 	public event System.Action<Vector2, MineralType, SubmoduleRole, bool> UltimateFlare;
-	public bool OverclockImmune => OverclockActive && (Loadout?.Ultimate?.Trick?.Variant ?? 0) == 0;
+	public bool OverclockImmune => OverclockActive && (Host(ModuleType.Ultimate)?.Trick?.Variant ?? 0) == 0;
 	private float _overclockRemaining;
 
 	private void ChargeUltimate(float amount)
@@ -286,6 +286,7 @@ public partial class PlayerController : CharacterBody2D
 				{
 					StopChannel();
 					FireSlot(ModuleType.Ultimate, TrickTrigger.OnComplete);
+					_ultimate.Source = null;
 				}
 			}
 		}
@@ -391,22 +392,42 @@ public partial class PlayerController : CharacterBody2D
 		FloorMaxAngle = Mathf.DegToRad(FloorMaxAngleDegrees);
 	}
 
-	public void SetLoadout(PlayerLoadout loadout)
+	public void SetLoadout(PlayerLoadout loadout) => ApplyLoadout(loadout, false);
+
+	// Swapping in the pause menu must not restart an action, heal a damaged
+	// rider, or clear the combo's once-only bonuses.
+	internal void SwapLoadout(PlayerLoadout loadout) => ApplyLoadout(loadout, true);
+
+	private void ApplyLoadout(PlayerLoadout loadout, bool riding)
 	{
 		if (_baseHealth == 0) _baseHealth = MaxHealth;
 		float missing = _capacity - _life;
+		float integrity = _capacity > 0 ? _life / _capacity : 1;
 		bool dead = _capacity > 0 && IsDead;
+		if (riding)
+		{
+			if ((HasActiveTrick() || IsGrinding) && _normal.Source == null)
+			{
+				var type = IsGrinding ? ModuleType.Grind : IsGrabbing ? ModuleType.Grab : ModuleType.Flip;
+				_normal.Duration = TrickSeconds(type);
+				_normal.Source = Host(type);
+			}
+			if (OverclockActive) _ultimate.Source ??= Loadout?.Ultimate;
+		}
+		else
+		{
+			ResetSynergies();
+			_flipEffects = _grabEffects = new();
+		}
 		Loadout = loadout;
-		ResetSynergies();
 		Stats.Resolve(loadout);
 		_resolvedEffects = ModuleEffectResolver.Resolve(loadout);
 		for (int key = 1; key <= PlayerLoadout.TrickCount; key++)
 			_trickEffects[key - 1] = loadout.TrickFor(key) is { } item ? ModuleEffectResolver.ResolveModule(item) : new();
-		_flipEffects = _grabEffects = new();
 		_resolvedEffects.LaunchHeightBonus += 16f * _ollieLevel;
 		_capacity = (_baseHealth + _hullLevel) * (1 + Stats["max_life"]);
 		MaxHealth = Mathf.CeilToInt(_capacity);
-		_life = dead ? 0 : Mathf.Max(0, _capacity - missing);
+		_life = riding ? _capacity * integrity : dead ? 0 : Mathf.Max(0, _capacity - missing);
 	}
 
 	public void SetNearbyRail(GrindRail rail)
@@ -527,7 +548,8 @@ public partial class PlayerController : CharacterBody2D
 
 		velocity = Velocity;
 		// Only walking off terrain grants grace. Jump and rail exits return earlier.
-		if (wasOnFloor && !IsOnFloor() && incoming.Y >= 0) _edgeGrace = CoyoteSeconds;
+		if (wasOnFloor && !IsOnFloor() && incoming.Y >= 0)
+			_edgeGrace = CoyoteSeconds * (1 + (_isChargingJump ? Stats["edge_grace"] : 0));
 
 		if (RejectInvalidLanding(wasOnFloor, incoming, ref velocity))
 		{
@@ -578,7 +600,9 @@ public partial class PlayerController : CharacterBody2D
 		// Compare to the same hit without active defenses. Passive damage reduction
 		// and the rider's separate knockback stat still apply independently.
 		bool contact = source != null && !bullet && !explosion;
-		float passive = 1 - Stats.Reduction(IsGrinding, !IsOnFloor(), bullet, contact, _life * 2 < _capacity);
+		float passive = 1 - Stats.Reduction(IsGrinding, !IsOnFloor(), bullet, contact, _life * 2 < _capacity,
+			explosion, Velocity.Length() > MoveSpeed, source != null && GlobalPosition.DistanceSquaredTo(source.GlobalPosition) <= 80*80,
+			source?.AirTarget == true, _life >= .8f * _capacity);
 		float exposed = Mathf.RoundToInt(amount * _hitScale) * passive;
 		int remaining = amount - LegacyArmor;
 		MineralType? guard = null;

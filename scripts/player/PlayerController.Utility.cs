@@ -20,7 +20,8 @@ public partial class PlayerController : CharacterBody2D
 
 	private bool IsWithinGrindEntryTolerance(float surfaceAngle)
 	{
-		return Mathf.Abs(GetAngleDifference(surfaceAngle, GetBoardAngle())) <= Mathf.DegToRad(Mathf.Max(0.0f, GrindEntryToleranceDegrees + 8 * Power(TrickEffect.GlideTransfer)));
+		return Mathf.Abs(GetAngleDifference(surfaceAngle, GetBoardAngle())) <= Mathf.DegToRad(Mathf.Max(0.0f,
+			GrindEntryToleranceDegrees * (1 + Stats["rail_angle"]) + 8 * Power(TrickEffect.GlideTransfer)));
 	}
 
 	private static float GetAngleDifference(float targetAngle, float currentAngle)

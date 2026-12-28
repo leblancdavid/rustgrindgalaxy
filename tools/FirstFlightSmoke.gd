@@ -155,7 +155,11 @@ func run():
 	await finish("FIRSTFLIGHT SMOKE PASSED")
 
 func compare_reward():
-	var card = current_scene.find_child("Loot",true,false).get_child(0)
+	# The second clear includes both the bonus Visor and the seeded Gorilla grab.
+	var cards = current_scene.find_child("Loot",true,false).get_children()
+	assert(cards.any(func(c): return c.tooltip_text.contains("Visor")))
+	var card = cards.filter(func(c): return c.tooltip_text.contains("Gorilla")).front()
+	assert(card and card.has_node("PowerGain"))
 	var badge = card.get_node("PowerGain")
 	assert(card.get_global_rect().encloses(badge.get_global_rect()))
 	assert(not badge.get_global_rect().intersects(card.get_child(0).get_global_rect()))
@@ -183,6 +187,7 @@ func compare_reward():
 	search.text = "Close range"
 	search.text_changed.emit(search.text)
 	grid.get_child(0).grab_focus()
+	var grab_id = grid.get_child(0).get_meta("id")
 	assert(target.selected == 2)
 	var state = root.get_node("GameState")
 	var power = state.Power
@@ -190,7 +195,8 @@ func compare_reward():
 	await tap(KEY_ENTER)
 	assert(state.Power == power + gain)
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-	assert(saved.TrickKeys["2"] == saved.Inventory[0].Id and saved.TrickKeys["3"] == saved.Inventory[1].Id)
+	assert(saved.TrickKeys["2"] == saved.Inventory[0].Id and saved.TrickKeys["3"] == grab_id)
+	assert(saved.Inventory.any(func(item): return item.Id == grab_id and item.Name == "Gorilla"))
 	# Copy Gorilla to key 2. Only replacing Kickflip now would remove the last ranged trick.
 	target.select(1)
 	target.item_selected.emit(1)

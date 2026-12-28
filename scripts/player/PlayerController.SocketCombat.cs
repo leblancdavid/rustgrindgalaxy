@@ -61,10 +61,20 @@ public partial class PlayerController
     // Both bonuses require strictly less than 30%, even at 60 / 200 HP.
     private static bool InExecutionRange(EnemyBase e) => 10L * e.CurrentHealth < 3L * e.MaxHealth;
 
-    private float ScaleHit(EnemyBase e, float damage, float elementalBonus, bool periodic, out bool critical)
+    private float ScaleHit(EnemyBase e, float damage, float sourceBonus, bool periodic, out bool critical)
     {
-        float bonus = Stats["all_damage"] + elementalBonus;
+        float bonus = Stats["all_damage"] + sourceBonus;
         if (periodic) bonus += Stats["damage_over_time"];
+        else
+        {
+            float distance = GlobalPosition.DistanceSquaredTo(e.GlobalPosition);
+            if (distance <= 80 * 80) bonus += Stats["close_damage"];
+            if (distance >= 200 * 200) bonus += Stats["distant_damage"];
+            if (IsGrinding) bonus += Stats["grinding_damage"];
+            else if (!IsOnFloor()) bonus += Stats["airborne_damage"];
+            if (Stats["group_damage"] > 0 || Stats["isolated_damage"] > 0)
+                bonus += Stats[Nearby(80, e.GlobalPosition).Any(other => other != e) ? "group_damage" : "isolated_damage"];
+        }
         if (e.SlowRemaining > 0) bonus += Stats["chilled_damage"];
         if (e.AcidTicks > 0) bonus += Stats["corroded_damage"];
         if (e.AirTarget) bonus += Stats["air_target_damage"];
@@ -77,7 +87,7 @@ public partial class PlayerController
         critical = Stats["critical_chance"] > 0 && GD.Randf() < Stats["critical_chance"];
         if (critical)
             damage *= 1.5f + Stats["critical_damage"];
-        float extra = e.ConsumeJudgment() * (1 + Stats.DamageBonus(MineralType.Lumen));
+        float extra = e.ConsumeJudgment() * (1 + Stats.DamageBonus(MineralType.Lumen) + Stats.FamilyDamage(e.JudgmentFamily));
         float hit = damage * (1 + bonus);
         if (PracticeFeedback && _firstHit == 0) _firstHit = hit * _attackScale;
         return hit + extra;
@@ -89,6 +99,7 @@ public partial class PlayerController
         public float Next, Damage, Radius, Pull;
         public int Ticks;
         public SubmoduleActive Attack;
+        public ModuleType Family;
     }
     private readonly List<Zone> _zones = new();
     private void TickZones()
@@ -106,7 +117,7 @@ public partial class PlayerController
                 if (gravity && e.CanProcess() && e.KnockbackResistance < 1)
                     e.MoveAndCollide((z.Point - e.GlobalPosition).LimitLength(12 * z.Pull * (1 - e.KnockbackResistance)));
                 HitMob(e, z.Damage, z.Attack.Mineral, periodic: gravity, incoming: gravity
-                    ? AimPoint(e).DirectionTo(z.Point) : z.Point.DirectionTo(AimPoint(e)), ability: z.Attack.Id);
+                    ? AimPoint(e).DirectionTo(z.Point) : z.Point.DirectionTo(AimPoint(e)), ability: z.Attack.Id, family: z.Family);
             }
         }
     }
@@ -116,12 +127,12 @@ public partial class PlayerController
         if (dead.Infected <= 0) return;
         foreach (var other in Nearby(105, dead.GlobalPosition))
         {
-            other.ApplyCorrosion("spore_bloom", .3f * dead.SporePower, 6);
+            other.ApplyCorrosion("spore_bloom", .3f * dead.SporePower, 6, family:dead.SporeFamily);
             ShowAttack("spore_bloom", AimPoint(dead), AimPoint(other), relayed: true);
         }
     }
 
-    private void Attack(SubmoduleActive a, float normal, bool held, float factor = 1, string? source = null)
+    private void Attack(ModuleType family, SubmoduleActive a, float normal, bool held, float factor = 1, string? source = null)
     {
         float p = normal * factor;
         var mineral = a.Mineral;
@@ -133,7 +144,7 @@ public partial class PlayerController
         float missingHull = 1 - _life / _capacity;
         void Hit(EnemyBase e, float amount, Vector2? origin = null)
         {
-            HitMob(e, strike * amount, mineral, incoming: origin?.DirectionTo(AimPoint(e)), ability: source ?? a.Id);
+            HitMob(e, strike * amount, mineral, incoming: origin?.DirectionTo(AimPoint(e)), ability: source ?? a.Id, family:family);
         }
         switch (a.Target(held))
         {
@@ -163,7 +174,7 @@ public partial class PlayerController
                 }
                 return;
             case AttackTarget.Contact:
-                if (!held) { Store("discharge", p); return; }
+                if (!held) { Store("discharge", p, family:family); return; }
                 foreach (var e in Nearby(SubmoduleCatalog.ContactRange))
                     if (_affected.Add(e.GetInstanceId()))
                     {
@@ -179,7 +190,7 @@ public partial class PlayerController
                 foreach (var e in Nearby(orbit)) Hit(e, .6f);
                 return;
             case AttackTarget.Trail:
-                StartCausticWake(p, reach, held);
+                StartCausticWake(p, reach, held, family);
                 return;
             case AttackTarget.Ahead: case AttackTarget.Ranged when a.Id == "gravity_well":
                 var center = held ? GlobalPosition + Vector2.Right * GetVisualTravelDirection() * SubmoduleCatalog.WellOffset
@@ -192,12 +203,12 @@ public partial class PlayerController
                 float zoneRadius = SubmoduleCatalog.WellRadius * reach;
                 ShowAttack(a.Id, RiderCenter, center.Value, zoneRadius, held ? .19f : 1);
                 _zones.Add(new Zone { Point = center.Value, Attack = a, Damage = .5f * p, Ticks = held ? 1 : 5,
-                    Pull = normal * (held ? .75f : 1), Radius = zoneRadius, Next = _clock });
+                    Pull = normal * (held ? .75f : 1), Radius = zoneRadius, Next = _clock, Family = family });
                 return;
         }
         if (a.Id == "flamethrower" && !held)
         {
-            Store("flame", p, .4f);
+            Store("flame", p, .4f, family);
             _flameTick = _clock + a.TickSeconds;
         }
         var target = a.Id switch
@@ -254,10 +265,10 @@ public partial class PlayerController
                 var impact = target.GlobalPosition + target.Velocity.LimitLength(200) * SubmoduleCatalog.MortarFlight;
                 ShowAttack(a.Id, RiderCenter, impact, radius * .8f, SubmoduleCatalog.MortarLifetime);
                 _zones.Add(new Zone { Point = impact, Attack = a, Radius = radius * .8f, Damage = strike * 2.25f,
-                    Next = _clock + SubmoduleCatalog.MortarFlight, Ticks = 1 });
+                    Next = _clock + SubmoduleCatalog.MortarFlight, Ticks = 1, Family = family });
                 break;
             case "acid_spit":
-                target.ApplyCorrosion(a.Id, .3f * strike, 9);
+                target.ApplyCorrosion(a.Id, .3f * strike, 9, family:family);
                 ShowAttack(a.Id, RiderCenter, AimPoint(target), life: .36f);
                 Hit(target, 1);
                 break;
@@ -266,6 +277,7 @@ public partial class PlayerController
                 {
                     target.Infected = 3;
                     target.SporePower = strike;
+                    target.SporeFamily = family;
                 }
                 ShowAttack(a.Id, RiderCenter, AimPoint(target), life: .36f);
                 Hit(target, 1.8f);
@@ -297,7 +309,7 @@ public partial class PlayerController
                 Hit(target, held ? .8f + .4f * speed : 1 + 1.5f * speed);
                 break;
             case "judgment_mark":
-                target.ApplyJudgment(3.5f * strike, 3 * (1 + Stats["mark_duration"]));
+                target.ApplyJudgment(3.5f * strike, 3 * (1 + Stats["mark_duration"]), family);
                 ShowAttack(a.Id, RiderCenter, AimPoint(target), life: .48f, target: target);
                 break;
             case "executioner":
@@ -318,7 +330,7 @@ public partial class PlayerController
         ReadyGuard("ice_aegis") || ReadyGuard("capacitor_guard");
     internal bool ShowShield => GuardsRounds || Sustained("kiln_plating")>0;
 
-    private void Protection(string id, float normal, bool held, float dt, SocketBonus bonus)
+    private void Protection(ModuleType family, string id, float normal, bool held, float dt, SocketBonus bonus)
     {
         float p = normal * bonus.Factor;
         float capacity = _capacity * (held && id == "adaptive_shell" ? normal : p) * (1 + Stats["shield_capacity"]);
@@ -333,7 +345,7 @@ public partial class PlayerController
                 if (!held)
                 {
                     _shield = Mathf.Max(_shield, capacity * (hard ? .2f : .12f));
-                    Store("barrier", 1, hard ? 2 : 3);
+                    Store("barrier", 1, (hard ? 2 : 3) * (1 + Stats["shield_duration"]));
                 }
                 else if (!hard) Running.Shield = Mathf.Min(capacity * .2f,
                     Running.Shield + capacity * .05f * dt * (1 + Stats["shield_recharge"]) * bonus.Factor);
@@ -394,7 +406,7 @@ public partial class PlayerController
                 break;
             default:
                 if (held) _held[id] = p;
-                else Store(id, p, id == "phase_skin" ? .4f * p : 1.5f);
+                else Store(id, p, id == "phase_skin" ? .4f * p : 1.5f, family);
                 break;
         }
     }
@@ -426,6 +438,7 @@ public partial class PlayerController
             bool once = Timed(id) > 0;
             float p = once ? Consume(id) : Buff(id);
             var owner = _ultimate.Held.GetValueOrDefault(id) > _normal.Held.GetValueOrDefault(id) ? _ultimate : _normal;
+            var family = once ? _storedFamily.GetValueOrDefault(id) : owner.Host;
             float factor = owner == _normal ? _bonuses.During.Factor : 1;
             if (!once && id != "capacitor_guard") StartCooldown(id, owner.Item.Active.IntervalSeconds);
             float blocked = once || id is "ice_aegis" or "backdraft" ? damage :
@@ -451,10 +464,10 @@ public partial class PlayerController
             if (id == "mirror_coil" && source != null)
             {
                 float reflected = blocked / _hitScale * p * (once ? 1 : factor) * (1 + Stats["reflection_damage"]);
-                Callable.From(() => { if (IsInstanceValid(source)) HitMob(source, reflected, MineralType.Solar, ability: id); }).CallDeferred();
+                Callable.From(() => { if (IsInstanceValid(source)) HitMob(source, reflected, MineralType.Solar, ability: id, family:family); }).CallDeferred();
             }
             if (id == "backdraft")
-                Callable.From(() => Attack(SubmoduleCatalog.Active("blast_furnace"), p, false, source: id)).CallDeferred();
+                Callable.From(() => Attack(family, SubmoduleCatalog.Active("blast_furnace"), p, false, source: id)).CallDeferred();
             if (damage <= 0) return 0;
         }
         damage *= passive;
