@@ -22,7 +22,9 @@ public partial class GameState : Node
         {
             var data = ReadSlot(path);
             var date = System.IO.File.GetLastWriteTimeUtc(ProjectSettings.GlobalizePath(path));
-            return (date.Ticks, $"{Campaign.Sectors[data.Sector]}   ·   {data.CompletedMissionCount} clears   ·   {date.ToLocalTime():g}");
+            string clears = data.CompletedMissionCount == 1 ? "1 extraction" : $"{data.CompletedMissionCount} extractions";
+            string progress = data.ProloguePending ? "Rill   ·   Tutorial" : $"{Campaign.Sectors[data.Sector]}   ·   {clears}";
+            return (date.Ticks, $"{progress}   ·   {date.ToLocalTime():g}");
         }
         catch (Exception) { return (-1, "Unreadable · file protected"); }
     }
@@ -43,7 +45,7 @@ public partial class GameState : Node
         if (!FileAccess.FileExists(SavePath))
         {
             if (!create) return false;
-            Data = FreshCampaign();
+            Data = FreshCampaign(prologue:true);
             SaveData();
         }
         else
@@ -109,6 +111,8 @@ public partial class GameState : Node
         foreach (var slot in RiderGear.Slots)
             if (Data.Equipped.TryGetValue(slot,out var id) && FindGear(id) is { Gear: not null } piece)
                 kit.Wear(piece.Build());
+        if (ActiveMission?.Prologue == true)
+            kit.BindTrick(2, TrickModule.PracticeSample(ModuleType.Grab,0));
         return kit;
     }
 
@@ -186,7 +190,7 @@ public partial class GameState : Node
         segments.Add(flat);
         foreach (var tile in TraversalTile.Lines.First(line => line.Length == 2))
             segments.Add(new(flat.Zone,tile.Name,tile.Floor,false,tile));
-        segments.Add(flat);
+        segments.Add(flat with { Wall = true });
         ActiveMission = run;
         return true;
     }

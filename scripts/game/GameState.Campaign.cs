@@ -8,7 +8,35 @@ public partial class GameState
     private static bool LegacyFixture => Smoke && OS.IsDebugBuild()
         && !OS.GetCmdlineUserArgs().Contains("--campaign");
     internal bool FullKit => Data.CampaignVersion == 0 && LegacyFixture;
-    private static GameData FreshCampaign() => new() { CampaignVersion = 1, StarterTricks = TrickModule.CampaignKit() };
+    private static GameData FreshCampaign(bool prologue = false) => new()
+    {
+        CampaignVersion = 1, StarterTricks = TrickModule.CampaignKit(), ProloguePending = prologue
+    };
+
+    // The mine uses the same unbanked rules as Practice. It has no chart
+    // coordinate and never consumes a probe, survey seed or first extraction.
+    internal void StartPrologue()
+    {
+        ActiveMission = new MissionRunData
+        {
+            Practice = true, Prologue = true, MissionTitle = "Rill  /  Shaft Nine",
+            Power = Power, RunSeed = 9, Route = MissionRoute.Mine(),
+            RobotColors = Faction.IronVow.Paint, SecondaryMineral = MineralType.Umbra
+        };
+    }
+
+    internal bool FinishPrologue()
+    {
+        Data.ProloguePending = false;
+        SaveData();
+        if (SaveError.Length > 0)
+        {
+            Data.ProloguePending = true;
+            return false;
+        }
+        EndPractice();
+        return true;
+    }
 
     public bool StartNewCampaign()
     {
@@ -24,7 +52,7 @@ public partial class GameState
             return false;
         }
         var previous = Data;
-        Data = FreshCampaign();
+        Data = FreshCampaign(prologue:true);
         SaveData();
         if (SaveError.Length == 0)
         {

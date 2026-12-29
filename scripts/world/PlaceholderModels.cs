@@ -271,6 +271,19 @@ public sealed partial class PlaceholderModels
                 if (rail.GetParent() is LevelTile tile)
                 {
                     var mounts = new Scenery();
+                    if (tile.Wall?.Rail == rail)
+                    {
+                        // Suspended induction coils leave the lower routes visible.
+                        for (float x=42-rail.Width/2; x<rail.Width/2; x+=96)
+                        {
+                            mounts.Part(new(x,-10,0),new(40,9,13),Ink,finish:FinishMap.Radiator);
+                            mounts.Part(new(x,-15,0),new(24,3,9),WallLight,lit:true);
+                            for (int s=-1;s<=1;s+=2)
+                                mounts.Part(new(x+s*18,-11,0),new(4,8,15),Gold,-s*.36f);
+                        }
+                        mounts.Attach(root,Casting,"SkyCoils");
+                        break;
+                    }
                     float angle = rail.Angle;
                     foreach (var (_,center,length) in RailPosts(tile,rail))
                     {
@@ -331,7 +344,7 @@ public sealed partial class PlaceholderModels
         return root;
     }
 
-    // Also used by the opening convoy, which has no mission lighting rig.
+    // Also used by the opening raid, which has no mission lighting rig.
     internal MobShell MobModel(MobSpecies species,RobotPaint? colors=null)
     {
         var shell = new MobShell { Name = "Shell" };
@@ -405,6 +418,7 @@ public sealed partial class PlaceholderModels
         var region = MissionRoute.Regions[(int)tile.Zone];
         var surface = new Color(region.Ground);
         var trim = new Color(region.Accent);
+        if (tile.Wall != null) BuildRideWall(view,tile);
         if (tile.Event == RideEvent.Lockdown)
         {
             for (int side = -1; side <= 1; side += 2)
@@ -450,10 +464,15 @@ public sealed partial class PlaceholderModels
                 var local = MissionRoute.Regions[(int)zone];
                 var tint = new Color(local.Accent);
                 var foot = new Vector3(tile.Position.X+640+s*320,-tile.Position.Y-tile.LeftGroundY,-125);
-                border.Draw(Signature(zone),foot+Vector3.Down*25,1.19f,new Color(local.Ground).Darkened(.32f),tint);
+                // The climbing prop occupies the old landmark's patch of ground.
+                // Move the outgoing silhouette to the approach, clear of its face.
+                bool approachSide = s<0 && tile.Wall!=null;
+                var basePoint = foot+Vector3.Down*25;
+                if (approachSide) basePoint.X = tile.Position.X+55;
+                border.Draw(Signature(zone),basePoint,approachSide ? .8f : 1.19f,new Color(local.Ground).Darkened(.32f),tint);
                 for (int i=0;i<3;i++)
                 {
-                    var post = foot+new Vector3(-s*(90+i*36),0,65);
+                    var post = foot+new Vector3(approachSide ? 224+i*30 : -s*(90+i*36),0,65);
                     border.Part(post+Vector3.Up*24,new(9,56,9),Ink);
                     border.Part(post+Vector3.Up*51,new(12,10,12),tint);
                 }

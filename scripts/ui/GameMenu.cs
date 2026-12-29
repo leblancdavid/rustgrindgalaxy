@@ -212,15 +212,18 @@ public partial class GameMenu : CanvasLayer
         if (_pause)
         {
             bool riding = _state.ActiveMission != null;
-            string info = GetParent() is World w ? $"{w.Objective()}   ·   {w.GetTotalCollectedMinerals()} minerals   ·   {w.ScrapCollected} scrap" :
+            bool mine = _state.ActiveMission?.Prologue == true;
+            string info = mine ? "Rill   ·   Find your family in the loading yard" :
+                GetParent() is World w ? $"{w.Objective()}   ·   {w.GetTotalCollectedMinerals()} minerals   ·   {w.ScrapCollected} scrap" :
                 Campaign.Title(_state.Data);
             Page("Paused", $"Slot {_state.Slot}   /   {info}", Resume);
             Add("Resume", Resume, true);
             Add("Settings", () => Options());
             if (GetParent() is World world)
                 Add("Photo mode",() => OpenPhoto(world)).Name = "Photo";
-            var warning = riding ? MenuWarning.FailMission : MenuWarning.None;
-            if (riding) Add("Return to ship", () => Leave("Return to ship",ShipScene),warning:warning);
+            var warning = riding && !mine ? MenuWarning.FailMission : MenuWarning.None;
+            if (mine) Add("Skip tutorial", () => Leave("Skip tutorial",ShipScene));
+            else if (riding) Add("Return to ship", () => Leave("Return to ship",ShipScene),warning:warning);
             else Add("Save game", () => _message.Text = _state.SaveCampaign() ? $"Saved to slot {_state.Slot}." : _state.SaveError);
             Add(riding ? "Return to title" : "Save and return to title", () => Leave("Return to title",TitleScene),warning:warning);
             Add(riding ? "Exit game" : "Save and exit", () => Leave("Exit game",null),warning:warning);
@@ -229,7 +232,7 @@ public partial class GameMenu : CanvasLayer
         }
         var (latest,preview) = Enumerable.Range(1,3).Select(i => (i,save: _state.Preview(i))).MaxBy(pair => pair.save.Time);
         bool saved = preview.Time > 0;
-        Page("Main menu", saved ? $"Slot {latest}   /   {preview.Summary}" : "Start a campaign to explore the first sector.", null);
+        Page("Main menu", saved ? $"Slot {latest}   /   {preview.Summary}" : "Wake up in the mines of Rill. Find your family.", null);
         if (saved) Add("Continue", () => Start(latest,false,preview.Time), true);
         Add("New game", () => Slots(true), !saved);
         Add("Load game", () => Slots(false));
@@ -240,7 +243,7 @@ public partial class GameMenu : CanvasLayer
 
     private void Slots(bool create, Action? returnHome = null)
     {
-        Page(create ? "New game" : "Load game", create ? "Choose a slot. Progress saves automatically." : "Choose a campaign to resume aboard ship.",returnHome ?? BackTo(Home));
+        Page(create ? "New game" : "Load game", create ? "Choose a slot. Progress saves automatically." : "Choose a campaign to resume.",returnHome ?? BackTo(Home));
         Button? first = null;
         for (int i = 1; i <= 3; i++)
         {
@@ -268,14 +271,31 @@ public partial class GameMenu : CanvasLayer
     {
         if (_state.OpenSlot(slot,create,expectedTime))
         {
-            if (create) OpeningSequence.Play(this, () => GetTree().ChangeSceneToFile(ShipScene),Portrait);
-            else GetTree().ChangeSceneToFile(ShipScene);
+            if (create) OpeningSequence.Play(this,Portrait);
+            else OpeningSequence.EnterCampaign(this,_state);
         }
         else _message.Text = _state.SaveError.Length > 0 ? _state.SaveError : "Could not open or back up this slot. Choose another.";
     }
 
     private void Leave(string action, string? scene)
     {
+        if (_state.ActiveMission?.Prologue == true)
+        {
+            bool skip = scene == ShipScene;
+            Page(action + "?", skip ? "Beam up now and start the search from your ship?" :
+                "Continue will restart the ride at Shaft Nine.",BackTo(Home));
+            Add("Cancel",_back!,true);
+            Add(action,() =>
+            {
+                if (skip && !_state.FinishPrologue()) { _message.Text = _state.SaveError; return; }
+                if (!skip) _state.EndPractice();
+                GetTree().Paused = false;
+                if (scene == null) GetTree().Quit();
+                else GetTree().ChangeSceneToFile(scene);
+            });
+            LinkMenu();
+            return;
+        }
         bool abandon = _state.ActiveMission != null;
         Page(action + "?", abandon ? "Leaving counts as a failed mission. Unextracted cargo will be lost. Your campaign will be saved." :
             $"Save your progress to slot {_state.Slot} before leaving?",BackTo(Home));
@@ -339,13 +359,24 @@ public partial class GameMenu : CanvasLayer
         var display = Grid();
         var sound = Grid();
         Bindings(bindings);
+        var style = SettingChoice(bindings,"Manual / wall ride mode",["Toggle","Hold"],Settings.ToggleStyle ? 0 : 1);
+        style.Name = "RideStyleMode";
+        void StyleHelp() => _message.Text = style.Selected == 0
+            ? "Press once to start. Press again to stop. Stays on through jumps."
+            : "Keep the button down to manual or ride a wall. Release to stop.";
+        style.FocusEntered += StyleHelp;
+        style.ItemSelected += _ => StyleHelp();
         Func<bool>? applyDisplay = null, applySound = null;
         Action? resetDisplay = null;
         var restore = SettingsActions(() =>
         {
             bool ok = true;
-            if (bindings.Visible || !_draft.SequenceEqual(Settings.Keys) || !_padDraft.SequenceEqual(Settings.Buttons))
+            if (bindings.Visible || Settings.ToggleStyle != (style.Selected == 0) ||
+                !_draft.SequenceEqual(Settings.Keys) || !_padDraft.SequenceEqual(Settings.Buttons))
+            {
+                Settings.ToggleStyle = style.Selected == 0;
                 ok = Settings.Bind((Key[])_draft.Clone(),(JoyButton[])_padDraft.Clone());
+            }
             if (applyDisplay != null) ok &= applyDisplay();
             if (applySound != null) ok &= applySound();
             _message.Text = ok ? "Settings saved." : "Applied for this session only. Could not write settings.";
@@ -356,6 +387,7 @@ public partial class GameMenu : CanvasLayer
             {
                 if (_padPage) _padDraft = GameSettings.PadDefaults();
                 else _draft = GameSettings.Defaults();
+                style.Select(0);
                 RefreshKeys();
             }
             _message.Text = "Apply to save defaults.";

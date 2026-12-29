@@ -5,6 +5,8 @@ public sealed class MissionRunData
     // Optional visual override for the entire patrol, including reinforcements.
     internal RobotPaint? RobotColors { get; set; }
     public bool Practice { get; set; }
+    internal bool Prologue { get; init; }
+    internal bool TrainingDeck => Practice && !Prologue && Race == null;
     internal GhostRace? Race;
     internal readonly RideStyle Style = new();
     internal double RideSeconds;

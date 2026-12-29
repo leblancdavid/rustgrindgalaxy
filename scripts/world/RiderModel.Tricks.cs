@@ -83,7 +83,7 @@ internal sealed partial class RiderModel
         _rush = Mathf.Lerp(_rush,drive,1-Mathf.Exp(-12*dt));
         _idle = riding && speed < 2 && player.JumpCharge == 0 && player.GetParent() is ShipDeck
             ? _idle+dt : 0;
-        if (player.IsGrinding || player.IsFlipping || player.IsGrabbing) return;
+        if (player.IsGrinding || player.IsFlipping || player.IsGrabbing || player.IsManual || player.IsWallRiding) return;
 
         float spring = Mathf.Sin(_spring*Mathf.Pi);
         float duck = .8f*_rush+charge;
@@ -132,6 +132,38 @@ internal sealed partial class RiderModel
         _thrust = player.BoosterThrust;
         _turn = player.BoostersActive ? _thrust.X : player.TurnThrust;
         if (player.IsRecovering || player.IsDead) return;
+        if (_bank>0)
+        {
+            float weight = Mathf.SmoothStep(0,1,_bank);
+            float rise = _wallPitch*player.RideFacing;
+            float reach = player.VisualForm(ModuleType.Grind).Grind.Reach;
+            float sweep = motion*(.09f*Mathf.Sin(time*8)+.3f*rise);
+            _torso.Position += new Vector3(-2,-1,-4*player.RideFacing)*weight;
+            _torso.Rotation += new Vector3(.48f*player.RideFacing,.25f,.22f*rise-.08f)*weight;
+            _head.Rotation += new Vector3(-.35f*player.RideFacing,-.19f,.18f*rise)*weight;
+            for (int i=0;i<2;i++)
+            {
+                float side = 2*i-1;
+                Bend(i,side*(reach+.35f)+sweep,side*.38f-sweep,.24f*side,weight);
+            }
+            _beamBend = -2*weight;
+            return;
+        }
+        if (player.IsManual)
+        {
+            float offset = _balance*player.RideFacing;
+            float lean = .46f+.23f*offset;
+            _torso.Rotation += Vector3.Back*lean;
+            _torso.Position += new Vector3(-3-2*offset,2,0);
+            _head.Rotation -= Vector3.Back*(lean*.7f);
+            for (int i=0;i<2;i++)
+            {
+                float side = i*2-1;
+                Bend(i,side*1.35f-offset*.75f,side*.3f,.26f*side,1);
+            }
+            _beamBend = 2*offset;
+            return;
+        }
         if (player.IsGrinding || _release>0)
         {
             var grind = player.VisualForm(ModuleType.Grind).Grind;

@@ -127,6 +127,16 @@ public sealed partial class PlaceholderModels
 
     private ShaderMaterial _beaconBeam;
 
+    internal MeshInstance3D SignalBeam(Vector3 position)
+    {
+        // The camera's up axis projects straight up, even on a descent.
+        _beaconBeam ??= new ShaderMaterial { Shader=GD.Load<Shader>("res://scripts/world/BeaconBeam.gdshader") };
+        return new MeshInstance3D {
+            Name="Beam", Position=position, Basis=MissionView3D.RideBasis,
+            Mesh=new QuadMesh { Size=new(32,1600), CenterOffset=Vector3.Up*800 },
+            MaterialOverride=_beaconBeam, CastShadow=GeometryInstance3D.ShadowCastingSetting.Off };
+    }
+
     private RouteSignal Checkpoint()
     {
         var post = new RouteSignal { Name = "Checkpoint" };
@@ -163,13 +173,7 @@ public sealed partial class PlaceholderModels
         Fit(post,frame.Bake());
         Strip(post,new(0,23,0),new(14,2,15.5f),Cyan);
         Strip(post.On,new(0,24,0),new(7,2,7),Ice);
-        // Anchor the bottom to the lens. The camera's up axis projects
-        // straight up and recedes behind Ren, even on the steepest descent.
-        _beaconBeam ??= new ShaderMaterial { Shader=GD.Load<Shader>("res://scripts/world/BeaconBeam.gdshader") };
-        post.On.AddChild(post.Beam = new MeshInstance3D {
-            Name="Beam", Position=new(0,24,0), Basis=MissionView3D.RideBasis,
-            Mesh=new QuadMesh { Size=new(32,1600), CenterOffset=Vector3.Up*800 },
-            MaterialOverride=_beaconBeam, CastShadow=GeometryInstance3D.ShadowCastingSetting.Off });
+        post.On.AddChild(post.Beam = SignalBeam(new(0,24,0)));
         Halo(post,Cyan,48,40,21);
         Halo(post.On,Cyan,47,46,25);
         SignalLight(post.On,new(0,27,16),Cyan,82);

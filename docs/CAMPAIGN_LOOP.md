@@ -1,10 +1,10 @@
 # Campaign and ship terminal
 
-**Playable campaign, first balance pass.** A skippable animated prologue introduces Ren and Iva. The first extraction includes contextual lessons, a stationary practice target and guidance for equipping the first Grab.
+**Playable campaign, first balance pass.** New campaigns open on Rill with four animated shots and a [playable ride through Shaft Nine](GAMEPLAY_REVIEW.md#shaft-nine). The green gate teleports Ren to his ship. His first probe is free, and the first Extraction awards his permanent Nose grab.
 
 ## Story progression
 
-Ren delivered the orders that let raiders board the mining fleet. The captains trusted Ren’s seal. When a familiar pair of knocks comes through the hull, Ren takes a board out onto the freight lines to find Iva and learn who sent those orders.
+Ren, a mining robot, was finishing his shift on the remote planet Rill when the Iron Vow brought down the ore lift. He wakes up alone and salvages the coils from his crushed legs to turn his old skateboard into a hoverboard. Two taps on a pipe, a pause, then two more: his sister Iva’s signal for “wait for me.” Ren follows the sound through the mine, looking for Iva, Ma and Pa. In the loading yard he finds a recorder playing the knocks on a loop and tracks leading to an empty berth.
 
 **Bridge → Log** shows the latest message and a newest-first archive. Each sector has an arrival message, then transmissions on story clears 1, 7, 14, 20 and 21. The first biome change on each guardian approach brings a short radio hint about the upcoming attack. Side jobs, failures and prestige never advance the story. The archive derives all 36 messages and the prologue transcript from saved sector and objective progress, so an existing campaign can catch up without replaying missions.
 
@@ -13,20 +13,20 @@ Ren delivered the orders that let raiders board the mining fleet. The captains t
 
 | Sector | What changes |
 | --- | --- |
-| Rust Belt | Ren follows a frequency hidden in salvage receipts and learns that someone is still signing orders with the stolen seal. |
-| Glass Reach | Iva answers. Miners pass knocks along the rails to warn the fleet. Two tugs are missing. |
-| Verdant Rift | Both crews escape the Spore Engine. Ren chooses to stay and help Iva protect the colonies. |
-| Solar Foundry | Foundry workers redirect a solar weapon while keeping the colony heaters running. |
-| Hollow Crown | The siblings use a physical signal to expose the decoy fleet. Ren tells the captains the truth about the raid. |
-| Last Orbit | Ren destroys the master seal. Two knocks mean wait, as they did when the sisters were children. Three release the docks under local control. |
+| Rust Belt | Iva’s survey spike leads Ren to a transport record. The flight recorder confirms that the Vow took his family along with forty other miners. |
+| Glass Reach | Iva gets a minute on the drill radio. The Vow forces the miners to work for charge and has split the family across three crews. |
+| Verdant Rift | Ren cuts two prison tugs free of the Spore Engine. Iva joins him at the helm. |
+| Solar Foundry | Pa turns the furnace mirrors away from the welders. Ren breaks the last latch and brings Pa and the crew aboard. |
+| Hollow Crown | Six ships broadcast Ma’s voice. The family uses knocks to find the real lift crew and learns what the Vow is rebuilding. |
+| Last Orbit | Ma goes back for the night shift while Ren breaks the Crown of Rust. Three taps mean “open up.” The cages open and the family returns home together. |
 
 </details>
 
 ## Current build
 
-Select a [save slot](GAMEPLAY_REVIEW.md#menus-and-saves) at the title screen. Aboard the 3D ship, ride to a station and press **E**. The Bridge opens Discovery when you have no local destination. Otherwise it highlights an unfinished landing when available. The Campaign log shows progress, sector conditions and medals.
+After the ride on Rill, move between stations aboard the 3D ship and press **E** to use one. The Bridge opens Discovery when you have no local destination. Otherwise it highlights an unfinished landing when available. The Campaign log shows progress, sector conditions and medals.
 
-On return from extraction, watch the Hangar unload while maintenance robots work overhead. The crew comments on deliveries; later exchanges include Iva. Reactor and armor upgrades add lit coils at Systems. Guardian medals put miniature trophies above the deck. The signal landing shows tactical advice for that guardian and suggests a ranged trick from the kit or inventory when available. Inspect the proposed swap before launching.
+On return from extraction, watch the Hangar unload while maintenance robots work overhead. The crew comments on deliveries. Each family member joins the conversation after their rescue. Reactor and armor upgrades add lit coils at Systems. Guardian medals put miniature trophies above the deck. The signal landing shows tactical advice for that guardian and suggests a ranged trick from the kit or inventory when available. Inspect the proposed swap before launching.
 
 Successful extractions bank [style records and trick mastery](GAMEPLAY_REVIEW.md#style-and-arcade) and unlock solo courses under **Inventory → Arcade**. A daily sprint is available even before the first clear. Solo attempts leave cargo, visits, objectives, expeditions and riding time unchanged.
 

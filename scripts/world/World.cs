@@ -25,6 +25,7 @@ public partial class World : Node2D
     private MissionView3D _view = null!;
     internal GameAudio Sounds => _gameState.Sounds;
     internal bool SoloTrial => _mission.Race is { Solo:true };
+    internal bool InMine => _mission.Prologue;
     private bool _nearLockedGate;
     private MissionRunData _mission = null!;
     private float _deathTimer;
@@ -43,7 +44,7 @@ public partial class World : Node2D
     private Node2D _movingTarget;
     public string EventStatus() => Player.BoostersActive && !Player.IsDead ?
         $"ZERO G   ·   Boosters   ·   [{_gameState.Settings.NameOf(3)}] brake" :
-        _mission.Race != null ? "" : _mission.Practice ?
+        _mission.Race != null || InMine ? "" : _mission.Practice ?
         $"Practice   ·   {_gameState.Settings.PauseHint} to return   ·   No rewards" :
         CanRetrace ? $"[{_gameState.Settings.InteractHint}] Return to unfinished task" : Events.Status;
     public int SegmentIndex => Mathf.Clamp((int)(Player.Position.X / MissionRoute.Width), 0, _mission.Route.Segments.Count-1);
@@ -51,6 +52,12 @@ public partial class World : Node2D
     private string ObjectiveText(bool onHud)
     {
         if (_mission.Race is { } race) return RaceClock(race);
+        if (InMine) return SegmentIndex switch
+        {
+            < 3 => "Find your family   /   Follow the knocks",
+            < 6 => "Search the loading yard",
+            _ => "Reach the green gate to beam up"
+        };
         if (_mission.Practice) return $"{_practiceDamage} damage   ·   {_practiceDamage / Mathf.Max(.1f,_practiceTime):0.0} DPS";
         if (TimedOut) return _mission.Goal == MissionGoal.Escape ? "Shockwave caught you" : "Time expired";
         var goal = _mission.Goal;
@@ -74,6 +81,7 @@ public partial class World : Node2D
     {
         var route = _mission.Route;
         var zone = route.Segments[SegmentIndex].Zone;
+        if (InMine) return $"Rill   /   {(zone == Biome.Caves ? "Shaft Nine" : "Loading yard")}   {SegmentIndex+1}/{route.Segments.Count}";
         // Leave room for the objective beside the guardian bar on the longest region name.
         string region = zone == Biome.Station && IsInstanceValid(ActiveLevel.Boss) && ActiveLevel.Boss.ShowArena
             ? "Station" : MissionRoute.Regions[(int)zone].Name;
@@ -137,12 +145,15 @@ public partial class World : Node2D
         if (_mission.Practice)
         {
             Player.GodMode = true;
-            Player.PracticeFeedback = _mission.Race == null;
-            if (_mission.Race == null) _movingTarget = ActiveLevel.GetNode<Node2D>("SpawnedActors/MovingTarget");
-            Player.DamageDealt += (_,_,amount,_,_,_,_,_,_) => _practiceDamage += amount;
+            if (_mission.TrainingDeck)
+            {
+                Player.PracticeFeedback = true;
+                _movingTarget = ActiveLevel.GetNode<Node2D>("SpawnedActors/MovingTarget");
+                Player.DamageDealt += (_,_,amount,_,_,_,_,_,_) => _practiceDamage += amount;
+            }
         }
         else Player.DamageDealt += (enemy,_,amount,_,_,_,_,_,_) => Events.Damage(enemy,amount);
-        if (_mission.Opening) HudLayer.StartTutorial();
+        if (InMine || _mission.Opening) HudLayer.StartTutorial();
         if (_mission.AreaIndex >= 0)
         {
             string name = _mission.Goal == MissionGoal.Boss ? Campaign.Guardians[_mission.Sector] :
@@ -172,6 +183,7 @@ public partial class World : Node2D
     public override void _Input(InputEvent e)
     {
         if (_mission.Race != null) { RaceInput(e); return; }
+        if (InMine) return; // Fixed tutorial kit, including a temporary grab.
         if (_diagnostics != null && !_inventoryOpen && e is InputEventKey { Keycode: Key.F3, Pressed: true, Echo: false }
             && !_gameState.Settings.Keys.Contains(Key.F3))
         {
@@ -206,6 +218,11 @@ public partial class World : Node2D
     public override void _Process(double delta)
     {
         FinishImpact((float)delta);
+        if (InMine && _missionComplete)
+        {
+            if (_gameState.SaveError.Length > 0 && Input.IsActionJustPressed("ui_accept")) BeamUp();
+            return;
+        }
         if (_mission.Race != null && !_racing) return;
         if (_inventoryOpen || _closedInventory)
         {
@@ -224,7 +241,7 @@ public partial class World : Node2D
             if (locked && !_nearLockedGate) Sounds.Play(GameAudio.Cue.Denied);
             _nearLockedGate = locked;
         }
-        if (_mission.Practice && _mission.Race == null)
+        if (_mission.TrainingDeck)
         {
             if (_practiceDamage > 0) _practiceTime += (float)delta;
             if (IsInstanceValid(_movingTarget))
@@ -241,7 +258,7 @@ public partial class World : Node2D
         if (!Player.IsDead && !_missionComplete && Input.IsActionJustPressed("ride_pause"))
         {
             RestoreSpeed();
-            if (_mission.Practice) LeavePractice();
+            if (_mission.TrainingDeck) LeavePractice();
             else GameMenu.Pause(this);
             return;
         }
@@ -310,6 +327,7 @@ public partial class World : Node2D
 
     public void EnemyDefeated(EnemyBase enemy)
     {
+        if (InMine) { HudLayer.Notify("Sentry offline",1.6f); return; }
         if (_mission.Practice) return;
         if (_missionComplete || TimedOut) return;
         if (_gameState.ActiveMission == null) return;
@@ -349,6 +367,7 @@ public partial class World : Node2D
 
     public void CollectMineral(MineralType mineral, int amount)
     {
+        if (InMine) { Sounds.Play(GameAudio.Cue.Mineral); return; }
         if (_mission.Practice) return;
         if (_missionComplete || Player.IsDead) return;
         CollectedMinerals[mineral] = CollectedMinerals.GetValueOrDefault(mineral) + amount;
@@ -398,10 +417,40 @@ public partial class World : Node2D
         GetTree().ChangeSceneToFile("res://scenes/game/MissionTerminal.tscn");
     }
 
+    private void BeamUp()
+    {
+        SetSimulationEnabled(false);
+        Sounds.StopRide();
+        if (!_gameState.FinishPrologue())
+        {
+            HudLayer.Notify($"Couldn’t save. Check disk space, then press [{_gameState.Settings.AcceptHint}] to retry.",float.PositiveInfinity);
+            return;
+        }
+        Sounds.Play(GameAudio.Cue.Reform);
+        if (_gameState.Settings.ReducedMotion) { LeavePractice(); return; }
+        HudLayer.MineDeparture();
+        _view.BeamUp();
+        var fade = new ColorRect { Color = GameUi.Ink, Modulate = new Color(Colors.White,0) };
+        HudLayer.AddChild(fade);
+        fade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        var tween = CreateTween();
+        tween.TweenProperty(fade,"modulate",Colors.White,.32).SetDelay(.28);
+        tween.TweenCallback(Callable.From(LeavePractice));
+    }
+
     public void TryCompleteMission()
     {
         if (_mission.Race != null) return; // Races use the same finish plane at any jump height.
-        if (_mission.Practice) { LeavePractice(); return; }
+        // Crossing the gate runs inside Area2D.BodyEntered. Remove the ride
+        // after the physics server has finished dispatching contacts.
+        if (InMine)
+        {
+            if (_missionComplete || Player.IsDead) return;
+            _missionComplete = true;
+            Callable.From(BeamUp).CallDeferred();
+            return;
+        }
+        if (_mission.Practice) { Callable.From(LeavePractice).CallDeferred(); return; }
         if (_missionComplete || Player.IsDead || CanExtract() == false)
         {
             return;

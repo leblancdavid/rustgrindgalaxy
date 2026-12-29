@@ -684,10 +684,10 @@ public sealed partial class PlaceholderModels
         public Scenery Crowns => _crowns ??= new(_foliage,FinishMap.Leaf);
         private Scenery Stems => _stems ??= new(_foliage,FinishMap.Leaf);
         private Scenery Sprigs => _sprigs ??= new(_foliage,FinishMap.Moss);
-        private Scenery Sponges => _sponges ??= new(_foliage,FinishMap.Polyp);
-        private Scenery Limbs => _limbs ??= new(_foliage,FinishMap.Bark);
+        public Scenery Sponges => _sponges ??= new(_foliage,FinishMap.Polyp);
+        public Scenery Limbs => _limbs ??= new(_foliage,FinishMap.Bark);
         public Scenery Vessels => _vessels ??= new(_foliage,FinishMap.Panel);
-        private Scenery Caps => _caps ??= new(_foliage,FinishMap.Spore);
+        public Scenery Caps => _caps ??= new(_foliage,FinishMap.Spore);
         private Scenery Blades => _blades ??= new(_foliage,FinishMap.Leaf);
         public Scenery Rocks => _rocks ??= new(_foliage,FinishMap.Basalt);
 

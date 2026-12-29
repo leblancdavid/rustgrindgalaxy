@@ -70,6 +70,27 @@ public partial class TileLevelIndustrial : MissionLevel
             PlaceOverlook(mission,null,pickup);
             return;
         }
+        if (mission.Prologue)
+        {
+            // Lead the rider out of the shaft, then trace the high ore line.
+            void Crystal(int stretch, int x, int y)
+            {
+                var sample = pickup.Instantiate<MineralPickup>();
+                sample.Mineral = stretch == 0 ? MineralType.Umbra : MineralType.Cinder;
+                sample.Position = generator.ActiveTiles[stretch].Position + new Vector2(x,y);
+                actors.AddChild(sample);
+            }
+            foreach (int x in new[] { 350, 460, 570 }) Crystal(0,x,148);
+            foreach (int x in new[] { 420, 570, 720, 870 }) Crystal(2,x,100);
+            var sentry = raider.Instantiate<RaiderEnemy>();
+            sentry.Name = "DamagedSentry";
+            sentry.Position = generator.ActiveTiles[1].Position + new Vector2(930,164);
+            sentry.MaxHealth = 1;
+            sentry.ContactDamage = 0;
+            sentry.MoveSpeed = sentry.ChaseSpeed = sentry.DetectionRange = 0;
+            actors.AddChild(sentry);
+            return;
+        }
         if (mission.Practice)
         {
             foreach (int x in new[] { 240, 660 })

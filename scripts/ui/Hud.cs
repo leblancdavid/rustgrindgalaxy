@@ -117,7 +117,7 @@ public partial class Hud : CanvasLayer
         _notice.AddThemeStyleboxOverride("normal",Readout(GameUi.Rust));
         AddChild(_cargo);
         _cargo.Visible = state.ActiveMission?.Practice != true;
-        if (state.ActiveMission is { Practice:true, Race:null })
+        if (state.ActiveMission?.TrainingDeck == true)
         {
             _practiceTricks = new Label { Name = "PracticeTricks", Position = new(14,12),
                 MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
@@ -194,7 +194,9 @@ public partial class Hud : CanvasLayer
         _guide.VisibilityChanged += PlaceNotice;
         _guide.Resized += PlaceNotice;
         PlaceNotice();
-        GetParent<World>().Player.LandedTricks += _ => _landed = true;
+        var world = GetParent<World>();
+        if (world.InMine) StartMineGuide(world.Player);
+        else world.Player.LandedTricks += _ => _landed = true;
     }
 
     private void PlaceNotice()
@@ -210,6 +212,7 @@ public partial class Hud : CanvasLayer
         int segment = world.SegmentIndex;
         if (world.IsMissionComplete() || player.IsDead) return "";
         if (player.IsRecovering) return "Finish your trick and level the board before landing.";
+        if (world.InMine) return MineLesson(world,player);
         string flip = EquipmentArt.KickflipKey(player.Loadout);
         if (world.Events.Locked)
         {
@@ -279,10 +282,16 @@ public partial class Hud : CanvasLayer
     {
         // Give riders leaving a fast descent time to charge before the first jump.
         int next = _lastSegment + 1;
-        if (!_controls.Hints || world.SoloTrial || next >= _segments || next == _previewed || _remaining > 0) return;
+        if (!_controls.Hints || world.InMine || world.SoloTrial || next >= _segments || next == _previewed || _remaining > 0) return;
         var tile = world.ActiveLevel.TileGenerator.ActiveTiles[next];
         if (tile.Position.X-world.Player.Position.X > 420 || !world.Events.Pending(next)) return;
         _previewed = next;
+        if (tile.Wall != null)
+        {
+            Notify(world.Player.StyleEnabled ? "Wall ride ready   /   Jump toward the violet arrows" :
+                $"Wall ride ahead   /   {_controls.StylePrompt} in the air by the violet arrows");
+            return;
+        }
         if (tile == world.ActiveLevel.Fork && world.ActiveLevel.UpperCache is { } upper)
         {
             Notify($"Choose one cache   /   Upper rail: {upper.Mineral} + scrap   ·   Lower deck: {world.ActiveLevel.LowerCache.Mineral}");
@@ -367,7 +376,8 @@ public partial class Hud : CanvasLayer
                         "Gravity offline   /   Boosters online";
                 if (!world.SoloTrial && tile.Event == RideEvent.Lockdown && world.Events.Pending(_lastSegment))
                     hint = "Force field ahead   •   Prepare to fight";
-                if (tile.Transition) hint = world.EnterRegion(tile.Zone);
+                if (world.InMine) MineTransmission(world);
+                else if (tile.Transition) hint = world.EnterRegion(tile.Zone);
                 if (hint.Length > 0) Notify(hint, hint.Length > 60 ? 4f : 2.6f);
             }
             if (!eventActive && !player.IsDead) PreviewChallenge(world);

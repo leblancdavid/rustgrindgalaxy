@@ -282,7 +282,7 @@ def terminals():
 
 
 def dialogue():
-    # Share an oscillator family between the sisters. Each gesture specifies
+    # Share an oscillator family between Ren and Iva. Each gesture specifies
     # onset, duration, start and end pitch, and accent; punctuation is silence.
     phrases = {
         "Ren": [(0,.11,274,360,1), (.137,.076,369,331,.81), (.24,.19,311,211,.84)],
@@ -649,7 +649,7 @@ def reactions():
                                           (.12, .29*steel(628+i*44, .56))))
 
     # Short mechanical signatures beneath the arena alarm. Keep clear of the
-    # first charge and never use the sisters' knock pattern or a warning tick.
+    # first charge and never use Iva's knock pattern or a warning tick.
     render("KeeperDrive", mix(foley("metalLatch", .58), (.12, impact("Metal_heavy", 1, .48)),
                               (.16, 1.2*jet(.64, 80, 870))))
     render("FangDrive", mix(impact("Glass_light", 3, .57), .52*steel(381, .7),

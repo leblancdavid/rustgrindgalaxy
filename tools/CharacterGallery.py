@@ -142,7 +142,7 @@ def gear_gallery():
 def opening_gallery():
     sheet = Image.new("RGB", (1280, 1146), "#111b2b")
     sheet.paste(shot("menu-title").resize((1280, 720), Image.Resampling.LANCZOS))
-    for i, name in enumerate(["prologue", "prologue-convoy", "prologue-hull", "prologue-signal"]):
+    for i, name in enumerate(["prologue", "prologue-raid", "prologue-repair", "prologue-signal"]):
         frame = shot(name).crop((0, 0, 1920, 620))
         sheet.paste(frame.resize((636, 205), Image.Resampling.LANCZOS), (644*(i%2), 728+213*(i//2)))
     sheet.save(output / "Opening.jpg", quality=94)
@@ -180,6 +180,12 @@ def panel_gallery(frames, filename):
 def overdrive_gallery():
     """Settings, discovery, equipment and the ride from Menu, Campaign and Ui smoke runs."""
     panel_gallery(OVERDRIVE_FRAMES, "Overdrive.jpg")
+
+
+def mine_gallery():
+    """PrologueSmoke --campaign --540p: follow the pipe from the mine to the ship."""
+    panel_gallery(("mine-start", "mine-grind", "mine-bays", "mine-wall",
+                   "mine-ledge", "mine-grab", "mine-transfer", "mine-ship"), "ShaftNine.jpg")
 
 
 def discovery_gallery():

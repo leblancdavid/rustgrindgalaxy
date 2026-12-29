@@ -15,6 +15,8 @@ instance uniform bool end_intake = false;
 instance uniform bool hazard_stripes = false;
 // Linear lens color and SignalMark: forward, launch, locked, up, check or caution.
 instance uniform vec4 signal_mark = vec4(0.);
+// Lower left and span in mission units. Only rideable scenery carries arrows.
+instance uniform vec4 ride_face = vec4(0.);
 uniform vec2 breeze = vec2(0.);
 // World XY, signed strength, radius. Shared by all flexible trackside batches.
 uniform vec4 board_wake = vec4(0.);
@@ -33,6 +35,22 @@ float slipstream(vec2 root, vec4 wake) {
 
 float stroke_distance(vec2 p, vec2 end) {
 	return length(p-end*clamp(dot(p,end)/dot(end,end),0.,1.));
+}
+
+// A drifting pattern shared across adjacent meshes. The scenery clock
+// stops with the game and is zero under Reduced Motion.
+void ride_arrows(vec3 world, float grain, inout vec3 paint, inout vec3 glow) {
+	vec2 p = world.xy-ride_face.xy;
+	p.y -= world.z*.231; // compensate the riding camera's pitch
+	vec2 edge = min(p,ride_face.zw-p);
+	float fade = smoothstep(0.,19.,edge.x)*smoothstep(0.,28.,edge.y);
+	float pitch = ride_face.z/5.;
+	float stagger = mod(floor(p.x/pitch),2.)*29.;
+	vec2 tip = vec2(abs(mod(p.x,pitch)-.5*pitch),mod(p.y-breeze.x*14.+stagger,58.)-31.);
+	float d = stroke_distance(tip,vec2(7.,-4.6));
+	float ink = fade*(1.-smoothstep(.35,1.6,d))*(.52+.38*grain);
+	paint *= 1.-.46*fade*(1.-smoothstep(1.,2.5,d));
+	glow = mix(glow,vec3(.39,.22,.82),ink);
 }
 
 // Fit whole slashes to a moving deck. Short collars carry a group of three.
@@ -88,7 +106,7 @@ void vertex() {
 		extent = vec3(1.);
 	}
 	face = NORMAL;
-	if (scenery && breeze.y > 0. && INSTANCE_CUSTOM.w != 0.) {
+	if (scenery && breeze.y > 0. && INSTANCE_CUSTOM.w != 0. && INSTANCE_CUSTOM.y > 0.) {
 		// Work relative to the plant's foot so parallax never moves the wave.
 		vec4 plant = INSTANCE_CUSTOM;
 		mat3 model = mat3(MODEL_MATRIX);
@@ -290,6 +308,8 @@ void fragment() {
 				ALBEDO *= .75+.36*smoothstep(.11,.15,fract(down*6.+.39*tint.g));
 			}
 		}
+		if (ride_face.w > 0.)
+			ride_arrows((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz,tint.g,ALBEDO,EMISSION);
 	} else {
 		vec2 border = (.5-abs(uv))*span;
 		float edge = 1.-smoothstep(.15,1.12,min(border.x,border.y));

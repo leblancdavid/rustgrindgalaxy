@@ -138,6 +138,21 @@ def prop_gallery():
     sheet.save(output.with_name("RegionalProps.jpg"), quality=95, subsampling=0)
 
 
+def ride_wall_gallery():
+    """The two routes through the RideWallSmoke fixture, in biome order."""
+    sheet = Image.new("RGB", (1712, 11*322), "#111b2b")
+    pen = ImageDraw.Draw(sheet)
+    for i, name in enumerate(regions):
+        x, y = (i % 2)*864, (i // 2)*322
+        pen.text((x+424, y+21), name.upper(), font=font, anchor="mm", fill="#ffc572")
+        for visit in (1, 2):
+            with Image.open(source / f"smoke-wall-{i:02}-{visit}.png") as frame:
+                assert frame.size == (960, 540)
+                crop = frame.crop((74, 0, 782, 472))
+                sheet.paste(crop.resize((420, 280), Image.Resampling.LANCZOS), (x+428*(visit-1), y+42))
+    sheet.save(output.with_name("RideWalls.jpg"), quality=92, subsampling=0)
+
+
 def wildlife_comparison(before):
     """Match the two full-size portrait cameras, keeping the original model scale."""
     pairs = json.loads((source / "wildlife.json").read_text(encoding="utf8"))
@@ -282,6 +297,11 @@ if "--wildlife-only" in sys.argv:
 
 if "--props-only" in sys.argv:
     prop_gallery()
+    sys.exit(0)
+
+
+if "--walls-only" in sys.argv:
+    ride_wall_gallery()
     sys.exit(0)
 
 

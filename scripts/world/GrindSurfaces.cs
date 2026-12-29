@@ -252,7 +252,8 @@ public sealed partial class PlaceholderModels
             case Beam.Neon:
                 Run(-7,0,9,9,Ink,FinishMap.Carbon);
                 Run(-10,0,2,12,face,FinishMap.Rail);
-                Box(root,new(0,-6,0),new(w,1.55f,10),Cyan);
+                bool sky = rail.GetParent() is LevelTile tile && tile.Wall?.Rail == rail;
+                Box(root,new(0,-6,0),new(w,sky ? 2.7f : 1.55f,10),sky ? WallLight : Cyan);
                 for (float x=left+15; x<right-8; x+=37)
                 {
                     parts.Part(new(x,-7,0),new(12,8,13),bright,.1f,finish:FinishMap.Enamel,striped:!rail.IsWorn);

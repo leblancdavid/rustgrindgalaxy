@@ -19,6 +19,14 @@ public partial class PlayerController : CharacterBody2D
 			return;
 		}
 
+		// Ease out of the wall ride on the way down. Steering still
+		// moves the rider horizontally; a new trick restores air rotation.
+		if (_coastToDeck)
+		{
+			_airRotation = Mathf.RotateToward(_airRotation, 0, 8 * deltaSeconds);
+			return;
+		}
+
 		float currentDirection = rotationInput > 0.0f ? 1.0f : (rotationInput < 0.0f ? -1.0f : 0.0f);
 		if (currentDirection != 0.0f && currentDirection == _airRotationRampDirection)
 		{
@@ -91,7 +99,12 @@ public partial class PlayerController : CharacterBody2D
 			var hoverBob = Mathf.Sin(_hoverTime * HoverBobSpeed + 1.7f) * BoardHoverBobAmplitude;
 			_boardVisual.Position = _boardVisualBasePosition + new Vector2(0.0f, hoverBob);
 
-			if (_isChargingJump)
+			if (IsManual)
+			{
+				targetTilt = -GetVisualTravelDirection() * .27f + GrindBalance * .105f;
+				responseSpeed = 15;
+			}
+			else if (_isChargingJump)
 			{
 				var chargeRatio = MaxJumpHoldTime <= 0.0f
 					? 1.0f
@@ -100,9 +113,8 @@ public partial class PlayerController : CharacterBody2D
 			}
 
 			// Nose follows vertical speed: up while rising, centered at the apex,
-			// down while falling. Skipped while tricks/flips own the rotation and
-			// during failed landings, which carry their own board tilt.
-			var airPitch = IsOnFloor() == false
+			// down while falling. Skipped while tricks own the rotation.
+			var airPitch = IsOnFloor() == false && !IsWallRiding
 				&& !HasActiveTrick()
 				&& !_isFailedLandingFalling
 				&& _airRotationRamp < FlipRotateRampThreshold;

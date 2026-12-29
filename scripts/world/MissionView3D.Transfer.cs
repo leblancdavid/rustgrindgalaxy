@@ -7,6 +7,21 @@ public partial class MissionView3D
     private bool _metGuardian;
     private Vector3 _defeatCenter;
     private float _defeatTime = 1;
+    private bool _beamingUp;
+
+    internal void BeamUp()
+    {
+        var beam = _models.SignalBeam(_rider.Position + new Vector3(0,-26,15));
+        beam.Name = "TugBeam";
+        beam.Scale = new(5,1,1);
+        beam.SetInstanceShaderParameter("dim",_preferences.ReducedFlash);
+        AddChild(beam);
+        CreateTween().TweenMethod(Callable.From<float>(age =>
+        {
+            beam.SetInstanceShaderParameter("age",age);
+            _beamingUp = age > .10f;
+        }),0f,.6f,.6);
+    }
 
     // No elapsed time is taken from the controller, even on timed routes.
     // Frame the handoff while the existing landing/results prompt is active.

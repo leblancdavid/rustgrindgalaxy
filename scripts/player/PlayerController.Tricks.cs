@@ -28,7 +28,7 @@ public partial class PlayerController : CharacterBody2D
 
 	private void UpdateTrickState(float deltaSeconds, bool wasOnFloor)
 	{
-		if (!IsGrinding && _sequence.Expired(deltaSeconds, Buff("combo_keeper"))) ClearCurrentCombo();
+		if (!IsGrinding && !_coastToDeck && _sequence.Expired(deltaSeconds, Buff("combo_keeper"))) ClearCurrentCombo();
 		CaptureQueuedTrickInput(wasOnFloor);
 
 		if (HasActiveTrick())
@@ -248,7 +248,7 @@ public partial class PlayerController : CharacterBody2D
 				continue;
 			}
 			// A takeoff press belongs to the jump. Only a fresh press in the air is a trick.
-			if (action == GameSettings.SharedJumpTrick && (wasOnFloor || IsGrinding || _isChargingJump) &&
+			if (action == GameSettings.SharedJumpTrick && (wasOnFloor || IsGrinding || IsWallRiding || _wallGrace>0 || _isChargingJump) &&
 				(Input.IsActionPressed("shared_jump") || Input.IsActionJustPressed("shared_jump"))) continue;
 			if (!_isChargingJump && (wasOnFloor || _activeRail != null))
 			{
@@ -274,6 +274,7 @@ public partial class PlayerController : CharacterBody2D
 
 		int key = (int)_queuedTrick;
 		if (Loadout != null && Loadout.TrickFor(key) == null) { ClearQueuedTrick(); return false; }
+		_coastToDeck = false;
 		if (Loadout?.TrickFor(key)?.ModuleType == ModuleType.Grab)
 		{
 			_grabKey = key;
@@ -344,6 +345,7 @@ public partial class PlayerController : CharacterBody2D
 
 	private void FailCurrentCombo()
 	{
+		BreakLine();
 		ClearCurrentCombo();
 		LastLandedComboSummary = string.Empty;
 		LandedComboDisplayTimeRemaining = 0.0f;
@@ -369,6 +371,8 @@ public partial class PlayerController : CharacterBody2D
 
 	private void ResetComboAndFallState()
 	{
+		BreakLine();
+		_waitForStyleRelease = false;
 		ResetRecovery();
 		ClearCurrentCombo();
 		LastLandedComboSummary = string.Empty;

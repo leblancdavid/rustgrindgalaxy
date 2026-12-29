@@ -20,7 +20,8 @@ public sealed class GameSettings
         ("ultimate", "Ultimate", Key.Key4, JoyButton.LeftShoulder),
         ("interact", "Use station / gate", Key.E, JoyButton.DpadDown),
         ("inventory", "Inventory", Key.I, JoyButton.Back),
-        ("stats", "Character stats", Key.C, JoyButton.RightStick)
+        ("stats", "Character stats", Key.C, JoyButton.RightStick),
+        ("ride_style", "Manual / wall ride", Key.Ctrl, JoyButton.RightShoulder)
     };
     public static readonly Vector2I[] Sizes = { new(960,540), new(1280,720), new(1600,900), new(1920,1080), new(2560,1440) };
     public static readonly int[] Limits = { 0, 30, 60, 90, 120, 144, 240 };
@@ -80,6 +81,9 @@ public sealed class GameSettings
     public string InteractHint => NameOf(8);
     public string InventoryHint => NameOf(9);
     public string StatsHint => NameOf(10);
+    internal string StyleHint => NameOf(11);
+    internal bool ToggleStyle { get; set; } = true;
+    internal string StylePrompt => $"{(ToggleStyle ? "Tap" : "Hold")} [{StyleHint}]";
     internal string EquipKickflipHint => $"Open Inventory [{InventoryHint}]. Select Kickflip, then a trick slot to use Ice Lance.";
     internal event Action? PromptsChanged;
     private bool _sony;
@@ -194,6 +198,7 @@ public sealed class GameSettings
             Contrast = Read("contrast",0,1) == 1;
             Hints = Read("hints",1,1) == 1;
             Chirps = Read("chirps",1,1) == 1;
+            ToggleStyle = Read("toggle_style",1,1) == 1;
             int preset = _file.GetValue("settings","listening",0).AsInt32();
             Preset = Enum.IsDefined((ListeningPreset)preset) ? (ListeningPreset)preset : ListeningPreset.Balanced;
             for (int i=0;i<Mix.Length;i++) Mix[i] = Read(Buses[i],Mix[i],100);
@@ -257,6 +262,13 @@ public sealed class GameSettings
             Move("ultimate",JoyButton.LeftStick);
             _file.EraseSectionKey("pad",retired);
         }
+        // A rider may already have put another action on Ctrl or RB. Pick a
+        // free binding for the new action before checking for duplicates.
+        int style = Array.FindIndex(Controls,c => c.Action == "ride_style");
+        if (!_file.HasSectionKey("keys","ride_style") && Keys.Take(style).Contains(Keys[style]))
+            Keys[style] = Enumerable.Range((int)Key.A,26).Select(k => (Key)k).First(k => !Keys.Contains(k));
+        if (!_file.HasSectionKey("pad","ride_style") && !CanAssign(Buttons,style,Buttons[style]))
+            Buttons[style] = Enum.GetValues<JoyButton>().First(b => Allowed(b) && CanAssign(Buttons,style,b));
     }
 
     public static bool Allowed(Key key) => key is not (Key.None or Key.Unknown or Key.Escape or Key.Tab or Key.Enter or Key.KpEnter)
@@ -308,6 +320,7 @@ public sealed class GameSettings
         _thrustDown = BindJet("thrust_down",Key.Down,Key.S,JoyButton.DpadDown,1,_thrustUp);
         UpdateEquipmentKeys();
         if (keys == null && pad == null) return true;
+        _file.SetValue("settings","toggle_style",ToggleStyle ? 1 : 0);
         PromptsChanged?.Invoke();
         return _file.Save(Path) == Error.Ok;
     }

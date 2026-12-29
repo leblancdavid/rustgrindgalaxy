@@ -371,7 +371,9 @@ public partial class PlayerController : CharacterBody2D
 	internal float GroundDegrees => Mathf.RadToDeg(_groundTilt);
 	public override void _Ready()
 	{
-		_sounds = GetNode<GameState>("/root/GameState").Sounds;
+		var state = GetNode<GameState>("/root/GameState");
+		_sounds = state.Sounds;
+		_controls = state.Settings;
 		// A continuous socket refreshes its visual several times. Only the
 		// first activation gets the accent; attack pulses still feed the mix.
 		AttackShown += cue =>
@@ -492,7 +494,10 @@ public partial class PlayerController : CharacterBody2D
 		PassageTile? passage = null;
 		if (GetParent() is World ride)
 		{
-			passage = ride.ActiveLevel.TileGenerator.ActiveTiles[ride.SegmentIndex] as PassageTile;
+			UpdateRideStyle();
+			var tile = ride.ActiveLevel.TileGenerator.ActiveTiles[ride.SegmentIndex];
+			if (RideWallStep(tile.Wall, velocity, inputDirection, deltaSeconds,gravity)) return;
+			passage = tile as PassageTile;
 			if (passage?.InsideOutage(Position.X) == true)
 			{
 				Fly(passage,velocity,inputDirection,deltaSeconds);
@@ -514,10 +519,12 @@ public partial class PlayerController : CharacterBody2D
 		}
 		// Start rail sweeps at the destination after an instant phase transfer.
 		var previousBoardContactPoint = GetRailContactPoint();
+		if (wasOnFloor && !IsGrinding) BalanceManual(ref velocity, ref inputDirection, deltaSeconds);
 		UpdateGrindIntent();
 		UpdateTravelIntent(inputDirection, velocity.X);
 		UpdateJumpCharge(deltaSeconds, wasOnFloor, _activeRail != null);
 		if (wasOnFloor || _exitSteering != Mathf.Sign(inputDirection)) _exitSteering = 0;
+		if (_coastToDeck && _exitSteering != 0) inputDirection = 0;
 		UpdateRotationInput(_exitSteering == 0 ? inputDirection : 0, deltaSeconds, wasOnFloor);
 		UpdateTrickState(deltaSeconds, wasOnFloor);
 		UpdateStrikes();
@@ -587,6 +594,7 @@ public partial class PlayerController : CharacterBody2D
 		}
 
 		velocity = Velocity;
+		if (IsManual && !IsOnFloor()) EndManual();
 		// Only walking off terrain grants grace. Jump and rail exits return earlier.
 		if (wasOnFloor && !IsOnFloor() && incoming.Y >= 0)
 		{
@@ -670,6 +678,7 @@ public partial class PlayerController : CharacterBody2D
 		if (IsDead) _sounds?.Play(GameAudio.Cue.Break, 0, .74f);
 		else if (before > _capacity*.25f && _life <= _capacity*.25f) _sounds?.Play(GameAudio.Cue.LowHull);
 		bool braced = !IsDead && (source != null || bullet) && Buff("safety_net") > 0;
+		if (!braced) BreakLine();
 		// The impact listener needs the final hull state to identify a lethal hit.
 		HullImpact?.Invoke(new(incoming, element, round, through, guard, braced));
 		HullFeedback?.Invoke(before - _life, "hit");

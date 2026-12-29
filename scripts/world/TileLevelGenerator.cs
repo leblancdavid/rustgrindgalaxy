@@ -271,6 +271,7 @@ public partial class TileLevelGenerator : Node2D
         if (segment != null)
         {
             tile.Zone = segment.Zone;
+            if (segment.Wall) tile.Wall = new RideWall(tile);
             tile.Event = segment.Traversal?.Event ?? RideEvent.None;
             tile.Transition = segment.Transition;
             tile.CrossingHint = segment.Traversal?.Hint ?? "";
@@ -293,7 +294,7 @@ public partial class TileLevelGenerator : Node2D
             throw new System.InvalidOperationException($"Invalid deck connectors: {segment.Kind}");
 
         if (segment?.Traversal is { } traversal)
-            traversal.Build(tile, _activeTiles[^1]);
+            traversal.Build(tile, _activeTiles.Count > 0 ? _activeTiles[^1] : null);
         else if (!tile.NaturalGround)
             tile.BuildRailChains(entry.Scene == null ? "BiomeProfile" : entry.Name);
 

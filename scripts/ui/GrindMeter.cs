@@ -5,7 +5,7 @@ internal static class GrindMeter
 {
     internal static void Draw(CanvasItem canvas, Camera3D camera, PlayerController player, Vector2 rider, GameSettings settings)
     {
-        if (!player.IsGrinding || player.IsDead) return;
+        if ((!player.IsGrinding && !player.IsManual) || player.IsDead) return;
         var view = canvas.GetViewportRect().Size;
         var p = camera.UnprojectPosition(new Vector3(rider.X,-rider.Y,6));
         p.X = Mathf.Clamp(p.X,87,view.X-87);
@@ -14,6 +14,11 @@ internal static class GrindMeter
         var offset = Mathf.Clamp(player.GrindBalance,-1,1);
         var ink = GameUi.Ink;
         var warning = GameUi.Warning;
+        if (player.IsManual)
+        {
+            GameUi.Slab(canvas,new(p+new Vector2(-39,10),78,18),ink,4);
+            canvas.DrawString(GameUi.Italic,p+new Vector2(-39,23),"MANUAL",HorizontalAlignment.Center,78,12,GameUi.Mint);
+        }
         Vector2[] rim = [p+new Vector2(-81,0),p+new Vector2(-72,-10),p+new Vector2(72,-10),
             p+new Vector2(81,0),p+new Vector2(72,10),p+new Vector2(-72,10),p+new Vector2(-81,0)];
         canvas.DrawColoredPolygon(rim,ink);

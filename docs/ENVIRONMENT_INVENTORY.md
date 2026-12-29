@@ -16,13 +16,17 @@ Use `MissionView3D.Point`'s mapping `(x, y) → (x, -y, z)` when matching meshes
 
 ### Title and opening shots
 
-![The title, Ren on the ore rail, the fleet, the stripped ship and Iva's signal](art/Opening.jpg)
+![The title, Ren waking under the ore lift, the Iron Vow attack, the hoverboard repair and Iva’s knock signal](art/Opening.jpg)
 
 `OverdriveMenu` frames Ren against a striped sunset on the title screen. Pause keeps the right side of the ship or mission in view. `MenuArt.Sunset` also backs Ren in settings and inventory. `GameUi.PortraitView` uses its own camera and lights. Title art renders once. The visible inventory portrait turns at up to 24 frames per second, with a still pose under Reduced Motion.
 
 The [Overdrive interface](art/Overdrive.jpg) uses a 960×540 logical canvas. `GameUi` shares the fonts, palette, focus styles, angular frames and segmented meters across stations, equipment, results and the HUD. `EquipmentArt` supplies the mineral colors, module symbols and quality markers. `GameUi.FollowInput` updates open screens when the player changes devices or remaps a control. Standard buttons still handle navigation and activation, including those with custom faces.
 
-`OpeningSequence` reuses the cover pose, Hangar mining ship and Storm Carrier. The stripped ship shares the convoy's hull mesh, with the damage shader applied and the drive lights removed. In the final shot, the trace follows the four intervals in `GameAudio.KnockIntervals`, even with sound muted. **Steady camera and reduce motion** shows the complete trace from the start. **Reduce impact flashes** removes the expanding rings. Run `MenuSmoke.gd` windowed followed by `python -B -c "from tools.CharacterGallery import opening_gallery; opening_gallery()"` to refresh this image.
+`OpeningSequence` shows Shaft Nine before and after the raid. `RiderModel.MinePortrait` renders Ren and the skateboard separately so he can wake up without the board and power it up under him. The raid uses the Hangar mining ship and an Iron Vow Storm Carrier. In the final shot, the trace follows the four intervals in `GameAudio.KnockIntervals`, even with sound muted. **Steady camera and reduce motion** shows the complete trace from the start. **Reduce impact flashes** removes the expanding rings. Run `MenuSmoke.gd` windowed followed by `python -B -c "from tools.CharacterGallery import opening_gallery; opening_gallery()"` to refresh this image.
+
+The [playable mine](GAMEPLAY_REVIEW.md#shaft-nine) uses eight stretches in `MissionRoute.Mine()`. An ore line crosses a shallow bowl in Caves. The Industrial loading yard has a rideable wall, a hidden sky rail, rising ledges, a checkpoint and two pads. `MineYard` anchors the shaft sign, empty charging bays, recorder and berth to the deck heights. These props have no collisions. The green gate reuses the checkpoint beam at Ren’s crossing height and transfers him directly to the ship. Reduced Motion makes the transfer immediate.
+
+[View the ride from Shaft Nine to the Bridge](art/ShaftNine.jpg). To refresh the gallery, run `PrologueSmoke.gd` windowed at 60 fixed FPS with `-- --mission-smoke --campaign --540p`, then `python -B -c "from tools.CharacterGallery import mine_gallery; mine_gallery()"`.
 
 ### Crew deck equipment
 
@@ -36,7 +40,7 @@ Run `ShipSmoke.gd` windowed at 16:9 with `--fixed-fps 60` and `-- --mission-smok
 
 ![Bridge previews of a frozen planet, rocky planet, abandoned ship and abandoned station](art/Destinations.jpg)
 
-`OrbitPreview` reuses two planet views, the opening's stripped mining ship, a station docking ring, an asteroid cluster and a warship for each fleet. The orbital map renders a seeded hemisphere. The main mineral tints the highlands, the secondary tints the coasts and a third deposit, when present, colors the summits. Barren planets keep their cratered surface. Rocky, barren and derelict planets have a small companion. The points and labels are selectable together. A ring marks the selection, filled points mark visits and mint checks mark cleared areas. The guardian signal appears at the center of the sector's first discovery after 20 area clears. The scanner, planet outside the ship, rings, atmosphere and reflected light change color with sector travel. In the Hangar, the expedition and drill previews follow their own selections.
+`OrbitPreview` reuses two planet views, a damaged mining ship, a station docking ring, an asteroid cluster and a warship for each fleet. The orbital map renders a seeded hemisphere. The main mineral tints the highlands, the secondary tints the coasts and a third deposit, when present, colors the summits. Barren planets keep their cratered surface. Rocky, barren and derelict planets have a small companion. The points and labels are selectable together. A ring marks the selection, filled points mark visits and mint checks mark cleared areas. The guardian signal appears at the center of the sector's first discovery after 20 area clears. The scanner, planet outside the ship, rings, atmosphere and reflected light change color with sector travel. In the Hangar, the expedition and drill previews follow their own selections.
 
 `CampaignSmoke.gd` ends with four test sites in memory. It checks preview reuse on the Bridge, independent Hangar selections and that browsing leaves the saved campaign unchanged. To refresh the previews, run it windowed at `--fixed-fps 60` with `-- --mission-smoke --campaign --1080p`, then `python -B -c "from tools.CharacterGallery import destination_gallery; destination_gallery()"`.
 
@@ -495,6 +499,18 @@ The upper right panel uses a low test sun on the planet only. `ShipSmoke.gd` res
 Rain, snow and airborne sand build up on surfaces and linger as a front passes. Sun dries metal and melts snow faster; rain clears dust. Deposits last within the ride and do not affect traction. High passes near birds or fish scatter the group. A three-ship relief convoy flies by every 91 seconds on exposed routes. A fast rider can keep the escorts in view longer. Reduced Motion holds wildlife steady and suppresses the flyover.
 
 At a region change, paired landmarks and marker lights show both landscapes. On longer routes, look for the gold arrows leading up to an **overlook**. Jump to the high rail to reveal a concealed pickup worth three secondary minerals. The magnet cannot pull it down to the lower path. Solo races keep the rail and omit the pickup. [See the overlook, convoy and cache](art/ArcadeRide.jpg).
+
+### Rideable scenery
+
+[Rideable scenery in all 22 regions](art/RideWalls.jpg) · [Practice and sky rail controls](GAMEPLAY_REVIEW.md#manuals-and-wall-rides)
+
+The last Practice straight and each region change after the opening ride have a climbable feature behind the deck. Each incoming region has two designs. For example, the jungle has a buttressed tree and a palm-covered ledge, the launch bay has stacked freight and loading shutters, and the drive core has heat exchangers and coolant tanks. The landscape seed and stretch select a design and its details. Returning to the same spot on the same route preserves both.
+
+`RideWallModel.cs` uses the regional scenery meshes, finishes, plants and machinery. `Enamel.gdshader` projects staggered violet arrows across each face. They rise at 14 px/s on the scenery clock and hold still under Reduced Motion. `RideWall` defines the same surface for the shader and controller: 156–472 px from the left of the tile and 8–216 px above the deck. The rider can enter from either side while rising or falling. Decorative meshes have no blocking collider. A high trick after a wall jump adds the configured `SkyRail` at 190 px above the deck. Its hanging coils leave the overlook, surface rail and cargo visible below.
+
+The gallery uses a test route through both variants of every biome with the HUD hidden. Run `RideWallSmoke.gd` windowed at `--fixed-fps 60` with `-- --mission-smoke --540p`, then `python -B tools/EnvironmentGallery.py --walls-only`.
+
+### Weather cycles
 
 `MissionWeather.cs` uses the destination seed to choose the starting point and a 19–26 second interval. The final five seconds of each interval blend into the next condition. A complete cycle takes 76–104 seconds. During a biome transition the two regions sample the same clock and blend according to the rider's position.
 

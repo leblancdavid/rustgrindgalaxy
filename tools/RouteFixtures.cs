@@ -409,6 +409,26 @@ public partial class RouteFixtures : Node
 
     public bool PrepareGallery(GameState state) => PrepareLandscape(state,57);
 
+    public bool PrepareRideWalls(GameState state)
+    {
+        if (!PrepareGallery(state)) return false;
+        var mission = state.ActiveMission;
+        mission.Practice = true;
+        mission.Modifiers.Clear();
+        var route = mission.Route.Segments;
+        route.Clear();
+        var flat = new MissionRoute.Segment(Biome.Hills,"FlatRun",LevelTile.GetDefaultFloorSegments("FlatRun"),false);
+        // An odd stride flips the tile seed parity on the second circuit.
+        for (int pass=0;pass<2;pass++)
+        {
+            route.Add(flat);
+            foreach (var zone in Enum.GetValues<Biome>())
+                route.Add(flat with { Zone = zone, Transition = true, Wall = true });
+        }
+        route.Add(flat);
+        return true;
+    }
+
     public bool PrepareWildlife(GameState state)
     {
         if (!PrepareGallery(state)) return false;

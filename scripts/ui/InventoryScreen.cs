@@ -81,7 +81,7 @@ public partial class InventoryScreen : ColorRect
     {
         _state = state;
         _mission = current != null;
-        _practice = _mission && state.ActiveMission is { Practice:true, Race:null };
+        _practice = _mission && state.ActiveMission.TrainingDeck;
         _player = current;
         _loadout = current?.Loadout ?? state.Loadout();
         _statsFirst = stats;
@@ -655,9 +655,7 @@ public partial class InventoryScreen : ColorRect
             for (int index=0;index<TrickModule.Count(family);index++)
             {
                 string id = $"practice-{family}-{index}";
-                var sample = equipped.GetValueOrDefault(id)
-                    ?? new ModuleInstance(id,family,ModuleRarity.Common,Array.Empty<RolledModuleProperty>(),
-                        TrickModule.Technique(family,index).Name) { IsPracticeSample = true, Trick = new() { Variant = index } };
+                var sample = equipped.GetValueOrDefault(id) ?? TrickModule.PracticeSample(family,index);
                 spares.Add(new(sample,null));
             }
             _items = spares.ToArray();

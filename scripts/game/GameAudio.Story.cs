@@ -68,7 +68,7 @@ public partial class GameAudio
             var speaker = message.Split(" / ", 2)[0];
             string clip = speaker switch
             {
-                "Ren" when sector == 4 && objective == 0 => "Decoy",
+                "Ren" when sector == 4 && objective == 0 && owner is not ShipDeck => "Decoy",
                 "Ren" when approach => "RenShort",
                 "Ren" => objective switch { 7 or 14 => "RenQuiet", 1 or 20 => "RenShort", _ => "Ren" },
                 "Iva" when approach => "IvaQuick",
@@ -78,7 +78,9 @@ public partial class GameAudio
                 "Fleet channel" => "Fleet",
                 _ => "Crew"
             };
-            Line(owner, clip, speaker == "Iva" && sector < 3 || clip == "Crew");
+            bool remote = speaker == "Iva" && sector < 3 && owner is not ShipDeck ||
+                clip == "Crew" && speaker is not ("Ma" or "Pa");
+            Line(owner, clip, remote);
         }
         if (!approach) { Speak(); return; }
         Signal(owner, false, Speak);

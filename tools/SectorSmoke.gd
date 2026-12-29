@@ -198,7 +198,20 @@ func run():
 	await scene_changed
 	await frames(8)
 	assert(FileAccess.get_file_as_string(SAVE) == before)
-	assert(state.StartNewCampaign())
+	# Restart from the Bridge and skip the mine before exercising the chapter.
+	await open_bridge()
+	current_scene.get_node(MENU+"Navigation/Log").pressed.emit()
+	await frames()
+	var logbook = current_scene.find_children("*","AcceptDialog",true,false)[0]
+	logbook.custom_action.emit("restart")
+	await frames()
+	var confirm = current_scene.find_children("*","ConfirmationDialog",true,false).back()
+	confirm.get_ok_button().pressed.emit()
+	await frames()
+	assert(current_scene.has_node("Prologue/Signal"))
+	await tap(KEY_ESCAPE)
+	await frames()
+	assert(current_scene.name=="MissionTerminal")
 	for i in 21:
 		if i == 20:
 			state.LoadData()
@@ -432,7 +445,8 @@ func run():
 	change_scene_to_file("res://scenes/ui/MissionResults.tscn")
 	await scene_changed
 	await frames()
-	assert(current_scene.find_child("SummaryLabel",true,false).text.contains("I waited"))
+	var finale = current_scene.find_child("SummaryLabel",true,false).text
+	assert(finale.contains("I waited") and finale.contains("Ma rode up") and finale.contains("All four of us"))
 	await frames(20)
 	if DisplayServer.get_name() != "headless":
 		assert(current_scene.get_node("RailSignal").playing)
@@ -445,5 +459,12 @@ func run():
 			assert(card.get_global_rect().encloses(label.get_global_rect()),
 				"%s: %s outside %s" % [label.text,label.get_global_rect(),card.get_global_rect()])
 	await capture("epilogue")
+	await tap(KEY_ENTER)
+	await frames(62)
+	assert(current_scene.name=="MissionTerminal")
+	if DisplayServer.get_name() != "headless":
+		assert(current_scene.get_node("Deck/Dialogue").stream.resource_path.ends_with("Crew.wav"))
+		assert(not current_scene.has_node("Deck/Receiver"))
+	await capture("family-home")
 	fixtures.queue_free()
 	await finish("SECTOR SMOKE PASSED")

@@ -336,7 +336,7 @@ public partial class MissionTerminal : Control
                 "Replace current progress with a new campaign?\nA backup will be saved in the Godot user folder.\nRestoring that backup requires a manual file copy.",
                 "Start new campaign",() =>
             {
-                if (_gameState.StartNewCampaign()) OpeningSequence.Play(this, () => GetTree().ReloadCurrentScene());
+                if (_gameState.StartNewCampaign()) OpeningSequence.Play(this);
                 else _statusLabel.Text = "Could not back up or save. Current campaign kept.";
             });
         };
@@ -462,7 +462,7 @@ public partial class MissionTerminal : Control
         {
             intro.Text = Campaign.Title(d) + (HasLocalSite || ProbeShortfall > 0 ? "" : "    /    Launch a probe");
             if (d.CompletedMissionCount == 0)
-                intro.Text = discovery ? (d.Discoveries.Count == 0 ? "First flight   /   Your first probe is free. Basic is the easiest start."
+                intro.Text = discovery ? (d.Discoveries.Count == 0 ? "Trace the Iron Vow ship   /   First probe free. Basic is easiest."
                     : "First flight   /   Open Missions to land at your discovery.")
                     : d.Discoveries.Any(site => site.TimesVisited > 0)
                         ? "First flight   /   Retry your landing for free. Extract to unlock the other areas."

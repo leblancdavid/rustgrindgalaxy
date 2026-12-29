@@ -2,7 +2,7 @@
 
 See the [feature roadmap](FEATURE_ROADMAP.md) for integration priorities, design decisions and gaps between the plans and the playable build.
 
-Run the [3D project](../README.md) in Godot 4.6 .NET. Start a new game, ride to the **Bridge**, press **E**, send your free first probe and choose an **Unknown** area. Basic is the easiest start. Landing reveals the objective.
+Run the [3D project](../README.md) in Godot 4.6 .NET. Start a new game and follow the knocks out of [Shaft Nine](#shaft-nine). Once aboard your ship, press **E** at the **Bridge**, send your free first probe and choose an **Unknown** area. Basic is the easiest start. Landing reveals the objective.
 
 ## Menus and saves
 
@@ -25,7 +25,9 @@ Run the [3D project](../README.md) in Godot 4.6 .NET. Start a new game, ride to 
 
 The shortcut strip follows the current selection. Where available, inventory and stats bindings take priority if you remap them to a shortcut. While assigning a control, finish or cancel the edit first. With a mouse, click either arrow to step through options or click the value to see the full list.
 
-New campaigns start with [four animated shots](ENVIRONMENT_INVENTORY.md#title-and-opening-shots). Enter, A or a left click advances; Esc, B or Start skips to the ship. Each shot advances automatically after eight seconds. The closing signal is visible with sound off. Continue and Load go directly to the ship. Read the transcript and unlocked messages in **Bridge → Log**. Scroll with Up/Down. The active riding clock counts time in settled missions, including failures and side jobs. It excludes menus, the ship, Practice and races. Older saves begin counting from their first ride after the update.
+New campaigns start with [four animated shots](ENVIRONMENT_INVENTORY.md#title-and-opening-shots). Enter, A or a left click advances. Each shot advances automatically after eight seconds. The closing signal is visible with sound off. **E / D-pad down** starts the ride immediately. **Esc / B / Start** skips the entire opening to the ship. Read the transcript and unlocked messages in **Bridge → Log**. Scroll with Up/Down. The active riding clock counts time in settled missions, including failures and side jobs. It excludes the tutorial on Rill, menus, the ship, Practice and races.
+
+If you leave before reaching the ship, the slot reads **Rill · Tutorial**. Continue or Load restarts at the mine entrance with the board ready. **Pause → Skip tutorial** takes you to the ship after confirmation. Completed, skipped and older campaigns open aboard ship.
 
 **Continue** opens the most recently saved readable campaign. **New game** and **Load game** show three slots with sector, clears and timestamp. Files are `user://savegame.json`, `user://savegame-2.json` and `user://savegame-3.json`. Replacing a campaign creates a timestamped `.bak` beside that slot. Unreadable files are protected. Save on the ship; leaving a mission forfeits unbanked cargo. There is no mid-ride resume.
 
@@ -33,7 +35,7 @@ Settings are shared across slots in `user://settings.cfg`. Open a category, then
 
 Settings highlights **Keyboard** or **Controller** based on the device you used to open it. Select an action and press the new key or button. Assigning an occupied control swaps the bindings. Press Esc or Start to cancel capture. **Display and volume** includes window mode and size, VSync, frame limit, MSAA, 3D render scale and master volume. Use Left/Right to change a choice or A to cycle forward. Controls below use defaults.
 
-**Controller:** Ride with the left stick or D-pad. On the ground or a rail, hold A to charge a jump and release to take off. In the air, press A again for trick 1, B for trick 2 or X for trick 3. Hold Y to grind. Press LB for Ultimate. D-pad down operates stations, View opens inventory, R3 opens stats and Start pauses. B goes back in menus. Button prompts follow the active device and saved bindings.
+**Controller:** Ride with the left stick or D-pad. On the ground or a rail, hold A to charge a jump and release to take off. On a wall, A jumps again. In free flight, press A for trick 1, B for trick 2 or X for trick 3. Hold Y to grind and tap RB to toggle [manuals and wall rides](#shaft-nine). Press LB for Ultimate. D-pad down operates stations, View opens inventory, R3 opens stats and Start pauses. B goes back in menus. Button prompts follow the active device and saved bindings.
 
 Jump can share a controller button with any one air trick. A fresh press in midair uses that trick, including on descent. You can still release a charged jump just after riding off an edge. With Rebound equipped, keep A held after a flip to bounce on a clean landing. To buffer a regular jump just before landing, assign jump its own button or use Space. Rebinding one action to an unused button separates the pair. Swapping occupied buttons moves both actions together.
 
@@ -57,6 +59,23 @@ Press **F6** on a simple menu to cycle **Overdrive → Orbit → Ticket → Orig
 
 [Compare the title screens](art/MenuCandidates.jpg) · [Choosing a slot](art/MenuSlots.jpg) · [Pausing a mission](art/MenuPause.jpg)
 
+## Shaft Nine
+
+Ren wakes up in the wreckage of the ore lift. Follow his sister’s knock signal [from the caves to the loading yard](art/ShaftNine.jpg). His radio captions stay visible with hints off. With hints on, the guide above the trick bar follows your bindings and a checklist marks the moves you try. You can turn back to retry a move or take the lower path all the way to the gate.
+
+| Stretch | What to try |
+| --- | --- |
+| 1–2 · Mine | Ride right through the crystals. Hold **Space / A** for half a second and release to ollie. Coast by releasing direction. Tap **1 / A** in the air to Kickflip. Finish near the damaged sentry to fire Ice Lance. Its guns are offline. |
+| 3 · Ore line | Jump toward the high rail. Hold **Shift / Y** as you descend. Release direction, then tap left or right to center the balance needle. |
+| 4 · Charging bays | While moving, tap **Ctrl / RB** to manual. Balance as on a rail. Ollie or tap again to stop. |
+| 5 · Violet wall | Jump toward the arrows and turn on **Ctrl / RB** in the air. Press **Space / A** again to kick off. Finish a high trick to reveal a sky rail and hold **Shift / Y** to catch it. |
+| 6 · Wall grinds | Jump to the first glowing ledge and hold **Shift / Y** to grind along the wall. Jump between ledges. Watch for the blue checkpoint. |
+| 7–8 · Berth | Ride over the launch pad, release direction and briefly hold **2 / B** to try a Nose grab. Release before landing. The speed pad leads to the green gate. Cross at any height to teleport to the ship automatically. |
+
+There is no time limit or required trick count. Damage is disabled. The practice crystals and temporary grab stay on Rill. The ride leaves inventory, minerals, mission counts and mastery unchanged.
+
+The game saves as you cross the gate. If the save fails, free up space and press **Enter / A** to retry without riding the course again. With **Steady camera and reduce motion** on, the ship appears immediately after the save.
+
 ## First flight
 
 Whichever coordinate you choose first, you land on a short Extraction route. The guide above the trick bar uses your assigned keys. Try a fully charged jump and tap **1** as you rise. The first raider is a stationary, harmless practice target. Finish the flip before landing, hold **Shift** to catch a rail, and cross the gap. The lessons are optional. If you leave before extracting, the Bridge keeps that landing selected for a free retry. Extract to unlock the other areas.
@@ -67,7 +86,7 @@ On the results screen, press **I** or **View** to return to the ship with **Inve
 
 ### First-hour playtest
 
-Start a fresh slot and let the player find the Bridge without directions. Record elapsed time to the first landing, extraction, equipment change, second mission discovery and first paid probe. Note which came first: exploring another area on the first planet or launching another probe. If the player runs out of scrap, watch whether they can find a free revisit.
+Start a fresh slot. Watch whether the player follows the knocks, sees the wall prompt in time and distinguishes a wall ride from a ledge grind. Record time to the ship and whether they skipped either part of the opening. Let them find the Bridge without directions. Record elapsed time to the first landing, extraction, equipment change, second mission discovery and first paid probe. Note which came first: exploring another area on the first planet or launching another probe. If the player runs out of scrap, watch whether they can find a free revisit.
 
 After the session, ask the player to point out an unvisited area, a known but unfinished mission and a cleared area. Check whether they can predict which ones advance the campaign. Compare elapsed time with the riding clock in **Bridge → Log** and, when enabled, the [ride log](#ride-diagnostics). The [simulation](SIMULATION.md#current-forecast) estimates time aboard ship and cannot measure how long learning the controls takes.
 
@@ -83,9 +102,10 @@ Require `FIRSTFLIGHT SMOKE PASSED` and no errors. Repeat with `738` for Time tri
 
 | Input | Action |
 | --- | --- |
-| Left / Right | Accelerate, rotate in the air, or correct balance on a rail. Release to coast. |
+| Left / Right | Accelerate, rotate in the air, or correct balance during a grind or manual. Release to coast. |
 | Space | Hold up to half a second on ground or rail, then release to ollie. Release up to 0.10 s after riding off an edge. Press up to 0.12 s before landing to queue the next jump. |
 | Shift | Hold while descending onto a glowing edge for 3 extra pixels of catch range above and below it. Keep the white needle centered. Ollie to leave early. |
+| Ctrl / RB | Toggle manuals and wall rides. Rebind **Manual / wall ride** or switch to **Hold** under Settings → Keyboard or Controller. |
 | Arrows / left stick in zero gravity | Thrust in two axes. Release to drift. Hold the grind control (Shift / Y by default) to brake. |
 | 1–3 | Tap for a flip. Follow the grab’s **TAP** or **HOLD** cue. Release and level the board before landing. |
 | 4 | Trigger the equipped Ultimate when the gold bar is full. |
@@ -136,6 +156,14 @@ On a steep ramp or freight lift, watch a treetop on the [ridge behind the track]
 The last slot holds the equipped Ultimate. Before bonuses, a clean landing earns 15% for one completed aerial trick, 35% for two, 60% for three. **Perfect landing** means completing at least one aerial trick and touching down within 5° of the slope. It adds 5 percentage points of base Ultimate charge and up to 18 px/s in the direction of travel, once per landing. The boost stops at 1.6× ground speed and preserves higher speeds. A plain jump earns no combo charge. Trick damage also fills the meter, and moving grinds add 12% per second.
 
 Newly awarded Overclock grants 10% more charge while equipped. A single clean trick without a perfect landing or a hit earns 16.5% with this bonus. Activate Overclock for four seconds of damage immunity and contact attacks. The bar drains in cyan during activation.
+
+### Manuals and wall rides
+
+**Manual:** Tap **Ctrl / RB** while moving at least **60 px/s** to lift the nose. Release direction and tap left or right to balance. Tap the same button again to stop. In **Hold** mode, release it to stop.
+
+**Wall ride:** On the last straight in **Practice**, look for small violet arrows drifting up the machinery. After your opening ride, watch for the same marks on [local scenery at region changes](art/RideWalls.jpg). With **Ctrl / RB** on, jump into any part of the face from either side. The board banks into the wall. You keep your speed and can reverse direction, climb or descend under reduced gravity. Ride off an edge to continue your arc, or press **Space / A** for one extra jump. You have **0.10 s** of grace after leaving an edge with wall rides still enabled. The deck and lower rails stay open.
+
+**Sky rail:** Jump off the wall and finish a flip or grab at least **190 px** above the deck to reveal a neon rail. On a controller, press **A** to jump, then **A** again for trick 1. You can also queue a trick on a separate button during the ride. Hold **Shift / Y** to catch the rail and balance for **160 px** to get a speed boost. Each sky rail pays **three primary minerals** once in a mission. Practice and races give no cargo.
 
 ## Trick combat and loot
 
@@ -623,7 +651,7 @@ Use the [windowed audio tests](SFX_PLAN.md#recording-the-game-mix) to check list
 
 `GhostSmoke --campaign` rides both turns, checks the overlap fade, the recorded pack and finger motion through a flip and a left-right reversal, checks the winner after delaying P2 and compares the save before and after. Add `--gear` to equip the staged Azure visor, Verdant hull and Umbra board before racing. The test compares the ghost’s board mesh with P1’s and checks the hologram material on all four types of fitting. For the [gallery](art/GhostRace.jpg), run `GhostSmoke.gd` in a window at `--fixed-fps 60` with `-- --mission-smoke --campaign --gear --1080p`, then `python -B -c "from tools.CharacterGallery import ghost_gallery; ghost_gallery()"`.
 
-`MenuSmoke` advances and skips the prologue. `CampaignSmoke` checks the contract milestones and prestige archive, and `SectorSmoke` checks the final message on the results screen.
+`MenuSmoke` advances the shots and skips to the ship. `PrologueSmoke` rides from Shaft Nine through the loading yard, checks the transfer and launches the first free probe. `CampaignSmoke` checks the contract milestones and prestige archive, and `SectorSmoke` checks the final message on the results screen.
 
 `MenuSmoke.gd -- --mission-smoke --menu-preview` cycles all four designs and checks button bounds, return focus, settings tabs, pending edits, quick Apply, arrow choices, mouse list cancellation and remapped inventory and stats shortcuts. It uses mouse, keyboard and simulated controller input. Windowed comparisons use 960×540. Add `--1080p` and run `python -B -c "from tools.CharacterGallery import menu_gallery; menu_gallery()"` to refresh the [menu previews](#menu-design-previews-debug-only).
 
@@ -681,6 +709,8 @@ godot --headless --fixed-fps 60 --script res://tools/CampaignSmoke.gd -- --missi
 | `OffenseBenchmark.gd` | `--mission-smoke --campaign`, optional `--center` | [Run the situational benchmark](SIMULATION.md#situational-benchmark) separately, headless at 60 Hz. Compare all 18 attacks in [48 controlled encounters](OFFENSE_BALANCE.md), including partial cover, changes of direction and campaign HP thresholds. |
 | `OffenseBenchmark.gd` | `--mission-smoke --campaign --positioning`, optional `--center` | [Measure positioning difficulty](SIMULATION.md#positioning-difficulty). Vary takeoff by 15 px across five target setups. Compare reach and damage when coasting, delaying, steering and shortening a jump in the [positioning report](OFFENSE_POSITIONING.md). |
 | `OffenseBenchmark.gd` | `--mission-smoke --campaign --execution`, optional `--center` | [Measure execution difficulty](SIMULATION.md#execution-difficulty) in 16 normal-gravity encounters. Vary the approach, grab timing and release. Check actual damage, completed landings and projectile interruptions in the [jump report](OFFENSE_EXECUTION.md). |
+| `PrologueSmoke.gd` | `--mission-smoke --campaign` | Skip, older slot, lower path, Reduced Motion, blocked save and retry, interrupted tutorial, keyboard and pad inputs, wall kick, sky rail, wall grind, temporary grab, automatic teleport and first probe. Allow 7,500 frames. Windowed runs capture the lessons and beam. |
+| `RideWallSmoke.gd` | `--mission-smoke` | Stages both rideable props in each of the 22 regions. Checks the marked area, forward and reverse travel, ascent, descent, board banking and the extra jump. Windowed runs also check depth, verify that Reduced Motion stops the arrow animation and capture the [scenery gallery](art/RideWalls.jpg). |
 | `CampaignSmoke.gd`, `EventSmoke.gd`, `SaveSmoke.gd`, `TutorialSmoke.gd` | `--mission-smoke --campaign` | Opening, extraction totals, station navigation, destination choices, prestige, events, write failures and onboarding. Windowed Campaign runs also check all six quality colors in the empty bag. |
 | `GearSmoke.gd` | `--mission-smoke --campaign` | Uses staged items to check animated and still previews, quick equip, drag-and-drop, removal, presets and save reload. Checks the arrival shuttle, three drops, labels, mid-flip swaps, loose parts, failure and extraction. Compares the dropped board with the preview. Run windowed with `--fixed-fps 60` and `--1080p` after the campaign flag for the shader checks and [gallery](art/RiderGear.jpg), then run `python -B -c "from tools.CharacterGallery import gear_gallery; gear_gallery()"`. Require `GEAR SMOKE PASSED`. |
 | `MenuSmoke.gd` | `--mission-smoke --keep-menu`, then `--mission-smoke --verify-menu` | Saves and settings across restarts |

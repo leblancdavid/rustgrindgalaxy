@@ -16,12 +16,12 @@
 
 ### Voices, first ride and patrols
 
-[Listen to the opening and first ride](audio/SoundCheck.mp3).
+[Listen to the opening shots and first Extraction](audio/SoundCheck.mp3). This recording skips the playable mine.
 
 | Time | Listen for |
 | --- | --- |
 | 0:00 | Ren’s clipped reply, Iva’s rising voice, then a crew radio. |
-| 0:03 | The ore rail, the convoy raid and a failing drive. Listen for the two pairs of knocks at 0:28. |
+| 0:03 | The ore rail, the Iron Vow raid and a failing drive. Listen for the two pairs of knocks at 0:28. |
 | 0:30 | A probe and launch, charged jump, Kickflip with Ice Lance and rail contact. Compare the shield block at 0:35 with the hull hit and low double pulse at 0:37. |
 | 0:39 | The signal and Iva’s warning. The Keeper's latch closes under the alarm at 0:41.79. Listen for the three ticks at 0:45 and the jump just before the press lands. |
 
@@ -53,7 +53,7 @@
 
 ## What should the game sound like?
 
-Start with a length of steel rail. Drag a bolt along it for the grind, snap a clamp shut for the board catch, then tap the steel with a wrench for Iva's signal. The first time Ren hears those taps through the hull, the player should recognize the material from the opening ride.
+Start with a length of steel rail. Drag a bolt along it for the grind, snap a clamp shut for the board catch, then tap the steel with a wrench for Iva's signal. Ren hears the same taps through the mine pipes and on the recorder in the loading yard.
 
 Let the machinery sound old enough to need repairs. Give the board a smooth electric drive underneath the loose fittings. Save the clearest electronic sounds for things the player needs to understand: a shield catching a shot, a weapon about to fire, a familiar voice on the radio.
 
@@ -84,7 +84,8 @@ Each [caption or transmission](../scripts/game/CampaignStory.cs) appears in full
 | Speaker | Sound |
 | --- | --- |
 | Ren | Warm, slightly rough buzz. Quick pickup, clipped falling finish. |
-| Iva | Same underlying tone as Ren with a smooth upward bend and a longer, rounded release. The radio noise clears when the sisters reunite. |
+| Iva | Same underlying tone as Ren with a smooth upward bend and a longer, rounded release. The radio noise clears once she joins her brother on the ship. |
+| Pa and Ma | The crew chirp without radio static. Listen for their exchanges with Ren as the Hangar unloads after each rescue. |
 | Tug and dock crews | Short, uneven bursts through a narrow radio filter, with a little static as the channel opens. |
 | Fleet channel and records | Evenly spaced pulses for fleet traffic. A paper feed and a single stop for a yard receipt. |
 | The Hollow | On arrival in the decoy fleet, Ren's voice comes back twice with the same piece missing. |
@@ -93,12 +94,12 @@ The opening, new sector arrivals, guardian approaches and milestone results play
 
 ### The four opening shots
 
-1. **Ore rail:** Hear the clamp bite and the grind settle under Ren's first phrase. A tug engine passes in the distance.
-2. **Raid:** The seal gets a reassuring confirmation sound. The same sound spreads through the convoy as the carrier arrives. Then the hull buckles.
-3. **Stripped ship:** The drive winds down unevenly. A loose cable brushes the hull. Leave the last beat empty.
-4. **Signal:** Just steel: *tap tap … tap tap*. The sound and [visible trace](../scripts/ui/OpeningSequence.cs) share `GameAudio.KnockIntervals`. The score returns on the ship.
+1. **Waking under the lift:** The ore rail grinds under Ren's first phrase. A tug engine passes in the distance.
+2. **Raid:** A series of electronic calls precedes the impact as an Iron Vow carrier hits the lift.
+3. **First hover:** A damaged drive winds down and a loose cable scrapes metal as Ren salvages his leg coils.
+4. **Signal:** Just steel: *tap tap … tap tap*. The sound and [visible trace](../scripts/ui/OpeningSequence.cs) share `GameAudio.KnockIntervals`. Ride music starts in the mine.
 
-Reserve that rhythm for “wait for me.” Keep the finale's three taps for “open the line,” then let distant dock latches release in succession. Avoid either knock pattern in ordinary menu and reward sounds.
+The two pairs mean “wait for me.” Listen for them on the high ore line and at the recorder in the loading yard. Each clue plays once per ride, even if Ren turns back. Crossing the green gate plays the reform sound as the tug beams him up. The finale's three taps mean “open up,” followed by the latches releasing in succession.
 
 ## Riding and combat
 
@@ -311,7 +312,7 @@ The four recorded laps covered steel, stone and fiber. They ranged from −25.7 
 
 ## Remaining listening tests
 
-- Ask a new player to distinguish block, partial block and hull damage, recognize the sisters by sound and jump on Iva's cue. Check real reaction time and audio latency on headphones, a television and small speakers, including mono.
+- Ask a new player to distinguish block, partial block and hull damage, recognize Ren and Iva by sound and jump on Iva's cue. Check real reaction time and audio latency on headphones, a television and small speakers, including mono.
 - Approach a mixed pack in each direction with the score on. Listen for an offscreen rotor, the first few footfalls and the transition into a warning. Repeat on a long rail, at a border and with reflections at zero.
 - Repeat a grind for several minutes in Practice. Skip each shot, stagger a drone mid-charge, pause mid-attack and respawn during a guardian fight. Listen for fatigue, clicks, lingering loops and warnings that no longer match a threat.
 - Compare the effects with music muted, the live score, [Furnace Teeth](music/02b.mp3) and [Low Gravity Dub](music/04d.mp3) at matched levels. The two reference tracks remain outside the game.

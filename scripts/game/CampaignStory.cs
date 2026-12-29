@@ -5,11 +5,24 @@ internal static class CampaignStory
 {
     internal static readonly string[] Opening =
     {
-        "My sister Iva taught me to ride the ore rails. Two taps on the steel meant “wait for me.”",
-        "The night the Crown took our fleet, I was the courier who delivered its orders. Every captain saw my seal and let the raiders dock.",
-        "They stripped my jump drive. Left me a board and a ship too slow to chase them. Then, through the hull, I heard it.",
-        "Two taps. A pause. Two more.\nHang on, Iva. I’m coming."
+        "Iva? Ma? Pa? Can anybody hear me?\nMy optics come back on. I’m under the ore lift. Both my legs are crushed.",
+        "I was drilling the last hole of my shift when the Iron Vow shot out the lift cables. Why raid Rill? We’re a handful of mining bots on a backwater planet.",
+        "Both leg coils still work. I bolt them under my old skateboard and wire them to my hip sockets. Easy now… I’m hovering.",
+        "Two taps. A pause. Two more. My sister Iva’s signal for “wait for me.”\nIt’s coming through the pipes from the loading yard."
     };
+
+    // One short caption per stretch. The pipe has no voice, just the knocks.
+    internal static readonly string[] MineRadio =
+    [
+        "Ren / Iva? I’m following the pipe to the yard.",
+        "Ren / A Vow sentry. Its guns are wrecked.",
+        "Pipe / Tap tap … tap tap.",
+        "Ren / All three charging bays are cold.",
+        "Ren / Iva? I’m in the yard. Where are you?",
+        "Ren / Someone wired a recorder to the pipe. It’s looping.",
+        "Ren / Three sets of tracks. They stop at Berth Six.",
+        "Ren / Our tug’s still in orbit. I can beam up from here."
+    ];
 
     private static readonly int[] Milestones = { 0, 1, 7, 14, 20, 21 };
     // Short messages for the ride into a guardian arena. The log and the
@@ -28,57 +41,57 @@ internal static class CampaignStory
     {
         new[]
         {
-            "Ren / The raiders sold my jump drive for scrap. The Scrap Keeper runs the yard. I’ll ride in under its scanners.",
-            "Ren / Iva’s board clamp was in the haul. Still has the crooked tooth I filed into it so she could grind the old freight lines.",
-            "Yard receipt / Sixteen tugs. Forty-three crew. All listed as salvage. I know the clerk’s handwriting. It’s Iva’s.",
-            "Ren / Read the weights down the left side and you get a frequency. She used to hide race times in our repair bills.",
-            "Iva / Ren, if you hear this, get the flight recorder off the Keeper. Don’t let it melt down the original orders.",
-            "Ren / The recorder has my seal stamped on orders sent three days after the raid. Somebody’s still signing my name."
+            "Ren / The ship left a hot trail across the Rust Belt. If I can get a probe out ahead of it, I might find my family.",
+            "Ren / I know that survey spike. Iva scratched our names into it the day we struck water under Nine. There’s a yard number on it now.",
+            "Yard receipt / Iron Vow transport 6. Forty-three miners taken from Rill. Three from Shaft Nine: surveyor, welder, lift mechanic.",
+            "Ren / Iva, Pa, Ma. All three on the same ship. Someone punched a radio frequency into the margin with a survey spike.",
+            "Iva / Ren? I left the knocks on repeat in case you woke up. The Scrap Keeper has our flight recorder. Get it before the press does.",
+            "Ren / I saw them on the recorder. The Vow marched my family into a freight hold and welded the doors shut. Next stop: Glass Reach."
         },
         new[]
         {
-            "Ren / The signal’s bouncing off the ice in Glass Reach. Glass Fang is drilling out the echoes, one shaft at a time.",
-            "Iva / I’m alive. I stole a minute on the drill radio. You still owe me a rematch on the blue line.",
-            "Ren / I answered with the two taps. A dozen miners tapped back. They’ve turned the rails into a switchboard.",
-            "Iva / The Crown copied your seal from the courier network. Every ship that trusts it is delivering itself to the yards.",
-            "Ren / Glass Fang has the list of ships still listening. I need that list before I can warn them.",
-            "Fleet channel / Fourteen captains acknowledged. Two silent. Both tugs went down in Verdant Rift. Iva was aboard the second."
+            "Ren / The ice carries sound for miles. I’m picking up the shift whistle from home. Somebody brought the whole rig here.",
+            "Iva / I’m alive. Stole a minute on the drill radio. The Vow locks us in the pits until we cut our quota. They even meter our charge.",
+            "Ren / I tapped twice on a drill pipe. A dozen miners answered in turn, all the way down to the bottom of the ice.",
+            "Iva / They need crews who can work hot seams. They’ve split us up. Pa went to a foundry. They put Ma on a lift as big as a town.",
+            "Ren / Glass Fang stamps every work order with the next crew transfer. I can catch Iva’s tug if I get that stamp.",
+            "Fleet channel / Two prison tugs down in Verdant Rift. Survey crew aboard the second. Iron Vow salvage teams inbound."
         },
         new[]
         {
-            "Ren / Vines have swallowed the freight lines. The Spore Engine keeps pulling wrecks under the canopy.",
-            "Tug Nine / We’re breathing through the garden filters. Tell whoever planted mint in the vents we forgive them.",
-            "Ren / Found the first crew. They cut a path to the other tug with kitchen knives and a welding torch.",
-            "Iva / We can leave when the roots let go. I’ve got a worse problem. The Crown ordered every colony to shut off its shields.",
-            "Ren / Both crews are on the tow line. One good hit on the Spore Engine and the winches can pull them free.",
-            "Iva / All forty-three accounted for. You came for me. Will you stay for the people who still think those orders came from you?"
+            "Ren / The Spore Engine’s pulling the wrecks under the canopy. I can still see a survey light blinking between the roots.",
+            "Tug Nine / We’ve got the doors off. Your sister’s outside with a saw. She says to tell you she’s winning.",
+            "Ren / Found the first crew. They’ve been feeding power down the tow cable to keep the other tug’s batteries alive.",
+            "Iva / I marked a line through the roots. When you see my light, duck. I remember how tall you are.",
+            "Ren / We’ve got both crews on the winch. The Spore Engine’s wound itself around the cable. One good hit should do it.",
+            "Iva / You got us out. Look at you, little brother. Is that the board I gave you? Scoot over. I know where they sent Pa."
         },
         new[]
         {
-            "Ren / I gave Iva the captain’s chair. We’re going to the Solar Foundry to find out what’s aimed at those colonies.",
-            "Iva / Found a bill for six focusing mirrors, all marked as kitchen supplies. That must be one hell of an oven.",
-            "Ren / Sun Eater is charging a beam off the foundry grid. Cutting its power would kill the colony heaters too.",
-            "Foundry crew / Bring us the regulator plans. We can turn the mirrors out to space if you keep the patrols busy.",
+            "Ren / Iva’s at the helm. We’re following a shipment of heat shields to the Solar Foundry. Every weld ends in a little hook. Pa’s work.",
+            "Iva / Pa billed the Vow for six focusing mirrors under kitchen supplies. That must be one hell of an oven.",
+            "Ren / The mirrors feed Sun Eater. The welders work inside the furnace, and the guards keep the cooling suits on the other side of the door.",
+            "Foundry crew / Your pa rigged the mirrors to swing out into space. Get us the regulator plans and we can cool the whole floor.",
             "Iva / Mirrors turned. Sun Eater’s holding the last latch shut. Get clear of the lens when it breaks.",
-            "Ren / For eleven seconds the night side had a sunrise. Then the heaters came back. The kids on the maintenance channel cheered."
+            "Ren / Pa came out last, carrying two welders on his back. He checked my wiring, tightened one bolt and held on to me all the way to orbit."
         },
         new[]
         {
-            "Ren / The Crown’s relay is somewhere inside this decoy fleet. Every ship out here is broadcasting my apology. I haven’t made it yet.",
-            "Iva / Your double gets my name wrong. Let’s see what else it can’t copy.",
-            "Ren / The Hollow can fake a voice and a seal. It can’t feel a knock on a rail. We’re sending riders out to every dock.",
-            "Dock crews / Two taps to wait. Three to open the line. We’ve got hands on the switches in five sectors.",
+            "Ren / Ma’s on the radio. She says she’s safe and I should go home. Six ships are sending the same message, down to the little cough.",
+            "Iva / The Hollow copied her voice off a shift report. Listen. That cough is Pa dropping a wrench.",
+            "Ren / Ma built every lift on Rill. Three taps on the cage meant “open up.” The Hollow can fake her voice. Let’s try steel.",
+            "Dock crews / We passed your knocks along the mooring lines. One ship answered. Its lift crew just cut the guards’ power.",
             "Iva / The Hollow keeps moving the relay. Follow the one ship that goes quiet when the miners knock.",
-            "Ren / The relay’s ours. I told them exactly what I delivered that night. Nobody spoke for a long time. Then a captain asked for my route."
+            "Ren / We have the relay. Pa found Ma’s plans. The Vow took our crews to rebuild the Crown of Rust. Her lift feeds every load of ore into its heart."
         },
         new[]
         {
-            "Ren / Last Orbit. The fleet’s behind us. The Crown of Rust has one order left: bring every tug into the furnace.",
-            "Iva / I pulled the receiver out of our ship. Best use I’ve found for a crowbar in years.",
-            "Fleet channel / Engines cold. Tugs moored. We’re holding the line by hand until your board reaches the central switch.",
-            "Ren / I can take the Crown’s master seal or break it. I know what it costs to trust one courier with everyone’s doors.",
-            "Iva / I’ll hold the switch. You break the Crown. And Ren? This time, when I tap twice, please actually wait.",
-            "Ren / I waited. Iva climbed onto the back of my board. Together we tapped three times, and every dock in the galaxy opened from the inside."
+            "Ren / Last Orbit. The Crown controls the locks on every pit in the Vow’s fleet. Ma’s been building a second switch underneath the lift.",
+            "Iva / Pa just got a real voice through. Ma wants to know if you put a fuse on that board. Please tell me you put a fuse on it.",
+            "Fleet channel / Welders on the doors. Survey crews on the rails. Every miner from Rill is listening for the all clear.",
+            "Ren / There’s Ma, down on the last cage. Two taps, a pause, two more. She’s going back for the night shift. I’ll wait.",
+            "Iva / I’ve got the switch. Break the Crown, Ren. Then wait for Ma to knock.",
+            "Ren / I waited. Three taps. Every cage opened. Ma rode up with the night shift. Back on Rill, we plugged in around our kitchen table. All four of us."
         }
     };
 
@@ -94,6 +107,7 @@ internal static class CampaignStory
             for (int i = Milestones.Length-1; i >= 0; i--)
                 if (sector < data.Sector || Milestones[i] <= data.Objective)
                     yield return ($"{Campaign.Sectors[sector]}   /   {(i == 0 ? "Arrival" : $"Clear {Milestones[i]}")}", Chapters[sector][i]);
-        yield return ("Ren   /   Before the raid",string.Join(" ",Opening));
+        yield return ("Ren   /   Rill, Shaft Nine",string.Join("\n",Opening) +
+            "\nThe knocks led me to a recorder wired to a pipe. Three sets of tracks ended at an empty berth. I beamed up to our tug to follow the trail.");
     }
 }

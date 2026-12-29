@@ -11,6 +11,13 @@ public partial class World
         var settings = _gameState.Settings;
         var style = _mission.Style;
         Player.TravelReset += style.ResetTravel;
+        Player.WallCaught += () =>
+        {
+            HudLayer.Style("WALL RIDE",GameUi.Cyan);
+            settings.BoardPulse(.16f,.21f,.12f);
+            if (settings.Hints && !InMine) HudLayer.Notify($"Jump again [{settings.NameOf(2)}]   ·   Finish a high trick for the sky rail",1.7f);
+        };
+        Player.WallKicked += () => settings.BoardPulse(.54f,.13f,.13f);
         Player.Boosted += () => settings.BoardPulse(.68f,.16f,.18f);
         Player.TouchedDown += weight =>
         {
@@ -23,6 +30,11 @@ public partial class World
             var text = style.Complete(id);
             HudLayer.Style(text,style.Chain>1 ? GameUi.Amber : GameUi.Cyan);
             Sounds.Chain(style.Chain);
+            if (Player.WallLaunch?.Reveal(Player.GlobalPosition) == true)
+            {
+                Sounds.Play(GameAudio.Cue.Ready,-2,1.27f);
+                HudLayer.Notify(settings.Hints ? $"Sky rail open   /   Hold [{settings.NameOf(3)}] to grind" : "Sky rail open");
+            }
         };
         Player.ComboCleared += style.Clear;
         Player.RailStarted += () =>
@@ -32,7 +44,16 @@ public partial class World
         };
         Player.RailTravelled += distance =>
         {
-            if (!style.Grind(distance)) return;
+            bool longGrind = style.Grind(distance);
+            if (Player.ActiveRail is { } rail && rail.GetParent() is LevelTile tile &&
+                tile.Wall?.Claim(rail,style.RailDistance) == true)
+            {
+                Player.ApplyGrindBoost(1.3f,1.2f,55);
+                CollectMineral(_mission.PrimaryMineral,3);
+                string reward = _mission.Practice ? "" : $"   ·   +3 {_mission.PrimaryMineral}";
+                HudLayer.Notify($"Sky rail   /   Speed boost{reward}");
+            }
+            if (!longGrind) return;
             HudLayer.Style($"LONG GRIND   /   {RideStyle.LongGrind} px",GameUi.Amber);
             Sounds.Landed(2,true);
             Sounds.Play(GameAudio.Cue.Combo,pitch:1.2f);

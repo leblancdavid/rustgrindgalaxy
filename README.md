@@ -10,7 +10,7 @@
 
 [Armor and board before and after](docs/art/ArmorComparison.jpg) · [Scenery and ship before and after](docs/art/WorldComparison.jpg) · [Models from six angles](docs/art/ModelTurntable.jpg) · [Watch Ren and enemies turn at quarter speed](docs/art/Turning.webp) · [Compare turn poses](docs/art/Turning.jpg)
 
-[Opening](docs/art/Opening.jpg) · [Overdrive menus and HUD](docs/art/Overdrive.jpg) · [Destinations](docs/art/Destinations.jpg) · [Mineral worlds, rival ships and zero gravity](docs/art/Frontier.jpg) · [Original ten biomes](docs/art/EnvironmentGallery.jpg) · [Props from all 22 biomes](docs/art/RegionalProps.jpg) · [Plants and rocks](docs/art/Groves.jpg) · [Terrain and bridges](docs/art/Terrain.jpg) · [Piers](docs/art/Piers.jpg) · [Passages](docs/art/Passages.jpg) · [Trick effects](docs/art/TrickEffects.jpg) · [Guardians](docs/art/GuardianGallery.jpg)
+[Opening](docs/art/Opening.jpg) · [Shaft Nine to the ship](docs/art/ShaftNine.jpg) · [Overdrive menus and HUD](docs/art/Overdrive.jpg) · [Destinations](docs/art/Destinations.jpg) · [Mineral worlds, rival ships and zero gravity](docs/art/Frontier.jpg) · [Original ten biomes](docs/art/EnvironmentGallery.jpg) · [Props from all 22 biomes](docs/art/RegionalProps.jpg) · [Plants and rocks](docs/art/Groves.jpg) · [Terrain and bridges](docs/art/Terrain.jpg) · [Piers](docs/art/Piers.jpg) · [Passages](docs/art/Passages.jpg) · [Trick effects](docs/art/TrickEffects.jpg) · [Guardians](docs/art/GuardianGallery.jpg)
 
 [Parallax](docs/art/Parallax.jpg) · [Buildings and machinery](docs/art/Structures.jpg) · [Moving landmarks](docs/art/LandmarkMotion.jpg) · [Grind surfaces](docs/art/GrindSurfaces.jpg) · [Grind routes](docs/art/GrindLines.jpg) · [Enemy silhouettes](docs/art/MobGallery.jpg) · [Robot paint tests](docs/art/RobotPaint.jpg)
 
@@ -34,7 +34,11 @@ godot --headless --path . --import
 godot --path .
 ```
 
-Run the import step on a fresh checkout or when assets change. Alternatively, open `project.godot` in the .NET editor and press **F5**. The project starts at `scenes/ui/GameMenu.tscn`. Choose **New game**, pick a slot, ride to the **Bridge** and press **E** or **D-pad down**. Launch your free first probe. Basic gives the easiest start.
+Run the import step on a fresh checkout or when assets change. Alternatively, open `project.godot` in the .NET editor and press **F5**. The project starts at `scenes/ui/GameMenu.tscn`. Choose **New game** and pick a slot.
+
+Ren is a mining robot on Rill. He wakes under a wrecked lift after an Iron Vow raid. His legs are crushed, his family is missing, and someone is knocking on the pipes. With the coils from his legs and an old skateboard, he builds his first hoverboard.
+
+Follow the knocks through [Shaft Nine](docs/GAMEPLAY_REVIEW.md#shaft-nine). Try the tricks, rails and wall grinds or take the lower path. Ride through the green gate to teleport aboard your ship. During the opening shots, **E / D-pad down** goes straight to the ride and **Esc / B / Start** skips to the ship. On board, press **E / D-pad down** at the **Bridge** to launch your free first probe. Basic gives the easiest start.
 
 **Menu controls:** Move the amber highlight with the D-pad, left stick or arrow keys. **A / Enter** selects and **B / Esc** goes back. Switch tabs with **LB/RB** or **Q/E** and switch sides with **LT / Tab**. On fields with arrows, press **Left/Right** to change the value in place. The shortcut strip shows when the shoulder buttons turn inventory pages or switch comparison tabs.
 
@@ -66,7 +70,9 @@ You can also open **Inventory** mid-ride. Look for the icon and colored diamond 
 
 After one clear, unlock **Augments** for a free part and tools. The **Foundry** crafts [socket parts and tools](docs/CAMPAIGN_LOOP.md#materials-and-spending) from scrap and minerals. Install a part at Augments to see its trick-specific bonus adapt to the host. Upgrades at Augments and Systems spend stored minerals directly.
 
-Play as Ren, a rail courier whose seal let raiders board the mining fleet. Follow a signal from Ren’s missing sister Iva through six sectors. **Bridge → Log** keeps the transmissions you’ve uncovered.
+**Wall rides:** Look for [rising violet arrows](docs/art/RideWalls.jpg) in the loading yard on Rill, on the final Practice straight and at region changes after the first Extraction. With **Ctrl / RB** on, jump onto any part of the marked surface from either direction. You can also switch it on in midair. Press **Space / A** to jump again. Finish a high flip or grab, then hold **Shift / Y** to catch the hidden sky rail.
+
+Follow the trail of Ren’s sister Iva and their parents through six sectors. **Bridge → Log** keeps the transmissions you’ve uncovered.
 
 To try all 72 riding techniques, choose **Inventory → Practice** aboard ship. Press **I → Trick library**, pick a flip, grab or grind and equip it. These copies have empty sockets and disappear when you leave Practice. Switch to **My gear** to test your own abilities against stationary and moving targets.
 

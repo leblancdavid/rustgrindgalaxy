@@ -94,7 +94,7 @@ internal partial class MenuPreview : OverdriveMenu
             DrawLine(new(48,319+i*8),new(442,228+i*8),Ink,4,true);
         DrawRect(new(48,431,394,48),Ink);
         GameUi.Stripes(this,new(64,461),8,Orange);
-        Type(this,"RAIL COURIER",173,461,17,Paper);
+        Type(this,"RILL MINER",173,461,17,Paper);
         GameUi.Stripes(this,new(351,461),8,Orange);
         DrawTextureRect(Rider,new(72,118,336,336),false,new Color(Ink,.94f));
         DrawTextureRect(Rider,new(72,111,336,336),false);

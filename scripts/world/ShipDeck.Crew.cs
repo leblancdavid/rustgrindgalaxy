@@ -6,6 +6,7 @@ public partial class ShipDeck
     private readonly Node3D[] _crates = new Node3D[3], _coils = new Node3D[6];
     private float _unloadedAt = -100;
     private string _radio = "";
+    private (string Call, string Reply) _delivery;
 
     private void BuildServiceDeck()
     {
@@ -65,7 +66,27 @@ public partial class ShipDeck
             _coils[i].Visible = (i%2==0 ? d.Armor : d.Reactor)>i/2;
     }
 
-    internal void Unload() => _unloadedAt = _time;
+    internal void Unload()
+    {
+        _unloadedAt = _time;
+        var d = _state.Data;
+        bool even = d.CompletedMissionCount%2 == 0;
+        // The crew can change before the next sector opens. Start speaking
+        // on the ride home from the guardian that freed each miner.
+        int cleared = d.Sector + (d.Objective == Campaign.Objectives ? 1 : 0);
+        _delivery = cleared switch
+        {
+            6 when d.Prestige == 0 || even => ("Ma / You left the porch light on, Ren.",
+                "Ren / I wanted you to see the house from orbit."),
+            >=4 when d.Sector == 3 || d.CompletedMissionCount%3 == 0 => ("Pa / That left coil pulls a little. Want me to straighten it?",
+                "Ren / Leave it. That’s how I turn."),
+            >=3 when even => ("Iva / Your coil’s still hot. Did you race the shuttle?", "Ren / Beat it by half a board."),
+            >=3 => ("Ren / That little mechanic keeps stealing my bolts.", "Iva / Check your board. It fixed the clamp."),
+            _ when d.CompletedMissionCount > 1 => (even ? "Dock crew / Cargo on the belt. Mind the forks." :
+                "Ren / Leave the blue crate by my bunk.", ""),
+            _ => ("","")
+        };
+    }
 
     private void ServiceDeck()
     {
@@ -91,15 +112,10 @@ public partial class ShipDeck
             box.Position = new(x,still ? -267 : -267-47*Mathf.SmoothStep(2.6f,3.2f,t),14);
         }
         var d = _state.Data;
-        bool contact = d.Sector>=3 || d.Sector==2 && d.Objective>=Campaign.Objectives;
         string line = elapsed switch
         {
-            >=.8f and <3.8f when contact => d.CompletedMissionCount%2==0 ?
-                "Iva / Your seal’s still warm. Did you race the shuttle?" : "Ren / That little mechanic keeps stealing my bolts.",
-            >=4 and <7 when contact => d.CompletedMissionCount%2==0 ?
-                "Ren / Beat it by half a board." : "Iva / Check your board. It fixed the clamp.",
-            >=.8f and <4.1f when d.CompletedMissionCount>1 => d.CompletedMissionCount%2==0 ?
-                "Dock crew / Cargo on the belt. Mind the forks." : "Ren / Leave the blue crate by my bunk.",
+            >=.8f and <3.8f => _delivery.Call,
+            >=4 and <7 => _delivery.Reply,
             _ => ""
         };
         if (_radio==line) return;

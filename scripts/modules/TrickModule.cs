@@ -89,6 +89,10 @@ public sealed partial class TrickModule
         < 90 => ModuleRarity.Epic, < 98 => ModuleRarity.Legendary, _ => ModuleRarity.Unique
     };
 
+    internal static ModuleInstance PracticeSample(ModuleType family, int index) =>
+        new($"practice-{family}-{index}",family,ModuleRarity.Common,Array.Empty<RolledModuleProperty>(),
+            Technique(family,index).Name) { IsPracticeSample = true, Trick = new() { Variant = index } };
+
     public static List<GearItem> CampaignKit()
     {
         GearItem Make(ModuleType type, TrickTrigger slot, string active, string stat, int value)

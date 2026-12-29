@@ -199,6 +199,7 @@ public partial class MissionView3D : Node3D
         AddChild(_gate);
         _gate.Position = Point(world.ExtractionZone.Position);
         _models.ReserveSignal(_gate.Position.X,29);
+        if (mission.Prologue) _models.BuildMineYard(this,tiles);
         _focus = Point(world.Player.Position);
 
         var actorXs = new List<float>();
@@ -369,7 +370,7 @@ public partial class MissionView3D : Node3D
         int segment = _world.SegmentIndex;
         var tile = tiles[segment];
         var gate = tile is PassageTile { Kind:Passage.Portal or Passage.GateFalls } portal ? portal : null;
-        bool inTransit = gate is { PhaseFlight:<1 } && !_preferences.ReducedMotion && !player.IsDead;
+        bool inTransit = _beamingUp || gate is { PhaseFlight:<1 } && !_preferences.ReducedMotion && !player.IsDead;
         if (playing) _wearTime += (float)delta;
         _models.CoolArmor(_wearTime,_preferences.ReducedFlash,player.IsDead ? _rider.Frame : null);
         _rider.Update(player,_time,_feedback,inTransit);

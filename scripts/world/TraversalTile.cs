@@ -185,7 +185,7 @@ public sealed record TraversalTile(string Name, FloorSegment[] Floor, Vector2 Pr
         return choices[rng.Next(choices.Length)];
     }
 
-    public void Build(LevelTile tile, LevelTile previous)
+    public void Build(LevelTile tile, LevelTile? previous)
     {
         foreach (var (first,last) in Chains)
             tile.AddRailChain(first,last,42,220,0);
@@ -228,6 +228,7 @@ public sealed record TraversalTile(string Name, FloorSegment[] Floor, Vector2 Pr
         if (BoostX > 0) tile.AddChild(new BoostPad { Position = new(BoostX,159) });
         if (GrindX > 0) tile.AddChild(new GrindBoost { Position = new(GrindX,tile.GetGroundYAt(GrindX)-42) });
 
+        if (previous == null) return; // An authored route can start here.
         foreach (var incoming in tile.GetChildren().OfType<GrindRail>())
         {
             if (Mathf.Abs(incoming.StartPoint.X-tile.GlobalPosition.X) > .02f) continue;

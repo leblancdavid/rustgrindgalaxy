@@ -67,6 +67,7 @@ internal sealed partial class RiderModel
     private float _landing, _landAge, _pace, _drive, _brace, _helmetLag, _aerialLag;
     private float _charge, _spring, _rush, _idle, _landingBias;
     private bool _perfect;
+    private float _bank, _wallPitch;
     private Vector2 _drift, _driftRate, _rock, _rockRate;
     private Transform3D _lastFloat = Transform3D.Identity;
     private float _freePitch, _freeTime = -1, _packSwing;
@@ -276,10 +277,10 @@ internal sealed partial class RiderModel
     private void FloatDeck(PlayerController player, Basis carrier, float dt, ref Vector3 position, ref Basis basis)
     {
         if (_settings.ReducedMotion || player.IsDead || player.IsRecovering ||
-            player.IsGrabbing || player.IsFlipping || player.IsGrinding)
+            player.IsGrabbing || player.IsFlipping || player.IsGrinding || player.IsManual || player.IsWallRiding)
         {
             _drift = _driftRate = _rock = _rockRate = default;
-            if (_settings.ReducedMotion || player.IsDead || player.IsRecovering || player.IsGrinding) _freeTime = -1;
+            if (!player.IsGrabbing && !player.IsFlipping || _settings.ReducedMotion || player.IsDead || player.IsRecovering) _freeTime = -1;
             return;
         }
         bool ground = player.IsOnFloor();
@@ -339,6 +340,17 @@ internal sealed partial class RiderModel
         if (!player.IsGrabbing) _gripDirection = 0;
         if (player.IsGrinding)
             return (center,GrindDeck(player,carrier,center));
+        if (_bank>0)
+        {
+            // Roll the underside into the background, then follow the line
+            // across the face. The helmet stays upright in both directions.
+            float weight = Mathf.SmoothStep(0,1,_bank);
+            var bank = new Basis(Vector3.Back,_wallPitch) * new Basis(Vector3.Right,1.24f);
+            basis = basis.Slerp(bank,weight);
+            position = position.Lerp(new(player.GlobalPosition.X,-player.GlobalPosition.Y+9,-13),weight);
+        }
+        if (player.IsManual)
+            position += carrier.Y * (16 * Mathf.Abs(Mathf.Sin(_deck.Rotation)));
         if (player.IsFlipping && player.VisualForm(ModuleType.Flip).Z!=0)
         {
             // Let an end-over-end spin pass in front of the nozzle.
@@ -441,6 +453,26 @@ internal sealed partial class RiderModel
 
     // Title art is static. Inventory also advances this portrait at preview rate.
     internal static Texture2D Portrait(Node parent, bool title = false) => Portrait(parent, out _, title);
+
+    // Separate the two halves for the repair on Rill. The title portrait
+    // remains intact, including its hover beam, for the ride and the menus.
+    internal static Texture2D MinePortrait(Node parent, bool deck)
+    {
+        var image = Portrait(parent,out var model,true);
+        model._rider.Visible = !deck;
+        model._board.Visible = deck;
+        model._board.Position = new(2,-5,0);
+        model._board.RotationDegrees = new(-14,0,0);
+        foreach (var ring in model._rings) ring.Hide();
+        model._torso.Position = new(2,-5,0);
+        model._torso.Rotation = new(0,StanceYaw,-.32f);
+        model._head.Rotation = new(0,-.09f-StanceYaw,-.22f);
+        model._arms[0].Rotation = new(-.12f,0,-.48f);
+        model._elbows[0].Rotation = new(0,0,.33f);
+        model._arms[1].Rotation = new(.12f,0,.63f);
+        model._elbows[1].Rotation = new(0,0,.42f);
+        return image;
+    }
 
     internal static Texture2D Portrait(Node parent, out RiderModel model, bool title = false)
     {
@@ -790,11 +822,18 @@ internal sealed partial class RiderModel
         // Keep posing the active trick while the gate pulse represents the rider.
         _rider.Visible = !inTransit;
         _clock = time;
-        _release = player.IsGrinding || player.IsOnFloor() || player.IsDead || player.IsRecovering
+        _release = player.IsGrinding || player.IsWallRiding || player.IsOnFloor() || player.IsDead || player.IsRecovering
             || player.IsFlipping || player.IsGrabbing || _lastRailTime<0
             ? 0 : 1-Mathf.SmoothStep(0,.13f,time-_lastRailTime);
         float dt = (float)_rider.GetProcessDeltaTime();
         bool supported = player.IsGrinding || player.IsOnFloor();
+        if (player.IsRecovering || player.IsDead || supported || player.IsGrabbing || player.IsFlipping) _bank = 0;
+        else _bank = Mathf.MoveToward(_bank,player.IsWallRiding ? 1 : 0,dt*8);
+        if (player.IsWallRiding)
+        {
+            float pitch = Mathf.Atan2(-player.Velocity.Y*player.RideFacing,Mathf.Max(95,Mathf.Abs(player.Velocity.X)));
+            _wallPitch = Mathf.LerpAngle(_wallPitch,pitch,1-Mathf.Exp(-21*dt));
+        }
         if (supported && !_supported)
         {
             _landing = Mathf.Clamp((_fallSpeed-58)/325,0,1);
@@ -827,12 +866,12 @@ internal sealed partial class RiderModel
         _pace = Mathf.Lerp(_pace,player.Velocity.X,1-Mathf.Exp(-6*dt));
         float thrust = Mathf.Clamp((player.Velocity.X-_pace)*player.RideFacing/105,-1,1);
         _drive = Mathf.Lerp(_drive,thrust,ease);
-        _balance = Mathf.Lerp(_balance,player.IsGrinding ? Mathf.Clamp(player.GrindBalance,-1,1) : 0,ease);
+        _balance = Mathf.Lerp(_balance,player.IsGrinding || player.IsManual ? Mathf.Clamp(player.GrindBalance,-1,1) : 0,ease);
         _tuck = Mathf.Lerp(_tuck,player.IsFlipping ? 1 : 0,ease);
         _lean = Mathf.Lerp(_lean,speed,ease);
         _lift = Mathf.Lerp(_lift,Mathf.Clamp(-player.Velocity.Y/380,-1,1),ease);
         _reach = Mathf.Lerp(_reach,player.IsGrabbing ? 1 : 0,ease);
-        _crouch = Mathf.Lerp(_crouch,player.IsGrinding ? .65f : Mathf.Max(player.JumpCharge,_reach),ease);
+        _crouch = Mathf.Lerp(_crouch,player.IsGrinding || player.IsWallRiding ? .65f : Mathf.Max(player.JumpCharge,_reach),ease);
         float motionTime = _settings.ReducedMotion ? 0 : time;
         float sway = .082f*Mathf.Sin(motionTime*4.3f)+.031f*Mathf.Sin(motionTime*7.1f);
         float drive = _settings.ReducedMotion ? 0 : _drive;

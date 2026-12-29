@@ -19,6 +19,7 @@ public partial class PlayerController : CharacterBody2D
 		float height = passage.Position.Y + passage.LeftGroundY - Position.Y;
 		if (!BoostersActive)
 		{
+			BreakLine();
 			BoostersActive = true;
 			if (_activeRail != null) ExitRail();
 			CancelJumpCharge();
@@ -199,6 +200,11 @@ public partial class PlayerController : CharacterBody2D
 		}
 
 		bool fullyCharged = _jumpChargeTime >= MaxJumpHoldTime;
+		if (IsManual)
+		{
+			EndManual();
+			_exitSteering = Mathf.Sign(RideAxis());
+		}
 		var chargedJumpVelocity = GetChargedJumpVelocity() * Mathf.Sqrt(1 + Stats["launch_height"]);
 		CancelJumpCharge();
 
@@ -293,11 +299,15 @@ public partial class PlayerController : CharacterBody2D
 			CompleteActiveTrick();
 		// Resolve any last-frame hit at its original strength, then reset even on a failed landing.
 		_sequence.ResetRepeat();
+		bool dismount = _coastToDeck;
+		_coastToDeck = false;
+		_wall = WallLaunch = _lastWall = null;
+		_wallGrace = 0;
 		// MoveAndSlide has already switched GetBoardAngle to the previous ground tilt.
 		var floorAngle = GetSlopeTangent(GetFloorNormal()).Angle();
 		var error = GetAngleDifference(floorAngle, _airRotation);
 		float tolerance = GetLandingToleranceRadians();
-		bool clean = !HasActiveTrick() && Mathf.Abs(error) <= tolerance;
+		bool clean = !HasActiveTrick() && (dismount || Mathf.Abs(error) <= tolerance);
 		// Preserve the signed approach angle for the rider's follow-through.
 		// The controller levels the board in UpdateGroundRotationState.
 		LandingBias = clean ? error / Mathf.Max(.001f, tolerance) : 0;
@@ -313,6 +323,8 @@ public partial class PlayerController : CharacterBody2D
 				TouchedDown?.Invoke(impact);
 			}
 			bool linked = _sequence.AirTricks >= 2;
+			if (dismount) StopStyle();
+			else StartManual(velocity.X);
 			FinalizeSuccessfulLandingCombo();
 			ClearFailedLandingState();
 			if (Mathf.Abs(_approachSpeed) > Mathf.Abs(velocity.X) && _approachSpeed * velocity.X >= 0)

@@ -26,15 +26,16 @@ try {
     if ($LASTEXITCODE) { throw 'Rider logic checks failed' }
     $failed = @()
     # These cases share one isolated save. Keep restart immediately after keep-menu.
-    foreach ($case in 'Menu --keep-menu','Menu --verify-menu','Save --campaign','Discovery --campaign','Tutorial --campaign',
+    foreach ($case in 'Menu --keep-menu','Menu --verify-menu','Save --campaign','Discovery --campaign','Prologue --campaign','Tutorial --campaign',
         'FirstFlight --survey-seed=736','FirstFlight --survey-seed=738','Keeper --starter','Keeper --all-guardians',
         'Keeper --compare-flips','Keeper --ranged-flips','Keeper --close-flips','Keeper --tap-grabs','Keeper --hold-grabs',
-        'Practice --campaign','Offense --campaign',
+        'Practice --campaign','RideWall','Offense --campaign',
         'Campaign --campaign','Frontier --campaign','Gear --campaign','Event --campaign','Arcade --campaign',
         'Replay --campaign','Sector --campaign','Ghost --campaign','Mission','Ui','Trick','Technique','Socket --all-effects','Synergy --campaign','Ship','Mob','CombatArt','Recovery','Respawn','Salvage','Salvage --campaign','Passage',
         'Riding','Lighting','Motion','Defense','Crossing','Downhill','Route','Route --ride','Environment','Wildlife','Weather') {
         $test,$flag = $case.Split(' ')
         $frames = switch ($case) {
+            'Prologue --campaign' { 7500 }
             'Weather' { 8000 }
             'Wildlife' { 11000 }
             'Passage' { 8000 }

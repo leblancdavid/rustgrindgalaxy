@@ -337,7 +337,7 @@ public partial class ShipDeck : Node2D
         var d = _state.Data;
         string tip = $"{K(0)} / {K(1)}  Ride      {_state.Settings.InventoryHint}  Inventory      {_state.Settings.StatsHint}  Stats      {_state.Settings.PauseHint}  Menu";
         if (d.CampaignVersion > 0 && d.CompletedMissionCount == 0)
-            tip = $"Ride with {K(0)} / {K(1)} to the Bridge. Press [{_state.Settings.InteractHint}] to plan your first flight.";
+            tip = $"Find your family   /   Ride {K(0)} / {K(1)} to the Bridge. Press [{_state.Settings.InteractHint}] to trace the ship.";
         else if (d.CampaignVersion > 0 && d.CompletedMissionCount == 1 && d.Inventory.Exists(g => g.Name == "Nose grab" && !d.TrickKeys.ContainsValue(g.Id)))
             tip = $"Open [{_state.Settings.InventoryHint}] Inventory and equip Nose grab on a second key to alternate attacks.";
         else if (d.CampaignVersion > 0 && !d.WorkshopUnlocked && d.CompletedMissionCount <= 3)

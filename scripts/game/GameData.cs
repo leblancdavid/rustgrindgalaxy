@@ -18,6 +18,8 @@ public sealed class GameData : IJsonOnDeserialized
     public HashSet<string> Favorites { get; set; } = new();
     public HashSet<string> Locked { get; set; } = new();
     public int CampaignVersion { get; set; }
+    // Missing in older slots, which already start aboard ship.
+    public bool ProloguePending { get; set; }
     public int Sector { get; set; }
     public int Objective { get; set; }
     public int Prestige { get; set; }

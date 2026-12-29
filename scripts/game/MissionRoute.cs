@@ -41,7 +41,7 @@ public sealed class MissionRoute
         new("Verdant grove", "113637", "38634a", "b3ff67", "Taproot", [36,126,-44],MineralType.Verdant)
     };
     public record Segment(Biome Zone, string Kind, FloorSegment[] Floor, bool Transition,
-        TraversalTile? Traversal = null, bool Downhill = false, bool Trail = false);
+        TraversalTile? Traversal = null, bool Downhill = false, bool Trail = false, bool Wall = false);
     public readonly List<Segment> Segments = new();
     public readonly Biome[] Zones;
     public readonly int LandscapeSeed;
@@ -148,6 +148,30 @@ public sealed class MissionRoute
         return new Random(d.ChartSeed).Next(2) == area%2
             ? [Biome.Station,Biome.Industrial] : [Biome.Industrial,Biome.Station];
     }
+
+    // Authored stretches keep the starting mine clear of random launches,
+    // hazards and drops. Every optional upper line has a continuous floor.
+    private MissionRoute()
+    {
+        Planet = true;
+        LandscapeSeed = 9;
+        Owner = Faction.IronVow;
+        Zones = [Biome.Caves, Biome.Industrial];
+        var straight = new TraversalTile("MineDeck", [new(0,Width,164,164)], default, [], []);
+        void Add(Biome zone, TraversalTile line, bool wall = false) =>
+            Segments.Add(new(zone,line.Name,line.Floor,Segments.Count > 0 && Segments[^1].Zone != zone,line,Wall:wall));
+
+        Add(Biome.Caves,straight);
+        Add(Biome.Caves,straight);
+        Add(Biome.Caves,TraversalTile.Grind with { Event = RideEvent.None });
+        Add(Biome.Industrial,straight);
+        Add(Biome.Industrial,straight,wall:true);
+        Add(Biome.Industrial,TraversalTile.WallRun);
+        Add(Biome.Industrial,straight with { LaunchX = 560 });
+        Add(Biome.Industrial,straight with { BoostX = 390 });
+    }
+
+    internal static MissionRoute Mine() => new();
 
     public MissionRoute(DiscoveryRecord destination, long seed, bool opening = false,
         MissionGoal goal = MissionGoal.Extraction, int area = 0)
@@ -267,7 +291,7 @@ public sealed class MissionRoute
             elevation += (int)(floor[^1].EndY - floor[0].StartY);
             recent.Enqueue(kind);
             if (recent.Count > 4) recent.Dequeue();
-            Segments.Add(new(zone,kind,floor,change,Trail:trail));
+            Segments.Add(new(zone,kind,floor,change,Trail:trail,Wall:change && !opening));
         }
         if (!opening) AddPassages(rng,gap);
 

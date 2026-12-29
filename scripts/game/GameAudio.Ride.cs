@@ -146,7 +146,7 @@ public partial class GameAudio
         float pitch = .78f + drive*(.94f - .1f*tuning) + charge*.24f;
         Blend(_motor, riding ? motorDb - tuning : -70, k, pitch*(1 - .056f*board*drive));
         float motion = Mathf.SmoothStep(.07f, .55f, speed);
-        float rise = rail ? -rider.Velocity.Y : rider.IsOnFloor() ? -rider.GetRealVelocity().Y : 0;
+        float rise = rail || rider.IsWallRiding ? -rider.Velocity.Y : rider.IsOnFloor() ? -rider.GetRealVelocity().Y : 0;
         float climb = motion * Mathf.SmoothStep(12, 155, rise);
         Blend(_strain, climb > .01f ? -22 + Mathf.LinearToDb(climb) - _duck : -70, k, .86f + drive*.42f);
         Blend(_coils, tuning*motion > .01f ? -25 + Mathf.LinearToDb(motion*Mathf.Sqrt(tuning)) - _duck : -70,
@@ -170,7 +170,7 @@ public partial class GameAudio
         };
         _chatter = Mathf.PosMod(_chatter + dt * (38 + 32*_speed), Mathf.Tau);
         float shake = Mathf.SmoothStep(.47f, .93f, Mathf.Abs(rider.GrindBalance));
-        Blend(_unsteady, rail && !_press && shake > .01f ? -21 + Mathf.LinearToDb(shake) - _duck : -70,
+        Blend(_unsteady, (rail || rider.IsManual) && !_press && shake > .01f ? -21 + Mathf.LinearToDb(shake) - _duck : -70,
             k, .8f + shake*.48f);
         _railHold = rail ? Mathf.Min(1, _railHold + dt) : 0;
         float friction = -19 + _speed*6 - 2*_railHold - shake*(2 + 4*Mathf.Sin(_chatter)) - _duck;

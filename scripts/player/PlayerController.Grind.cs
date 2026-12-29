@@ -56,6 +56,7 @@ public partial class PlayerController : CharacterBody2D
 	private void EnterRail(GrindRail rail, float travelDirection, float railProgress)
 	{
 		var newGrind = _activeRail == null;
+		if (IsManual) EndManual();
 		// Captured before the _activeRail swap so junctions score against the rail being departed.
 		var entryAngleDiff = GetAngleDifference(rail.Angle, GetBoardAngle());
 		var entryRatio = Mathf.Clamp(Mathf.Abs(entryAngleDiff) / Mathf.Max(Mathf.DegToRad(GrindEntryToleranceDegrees), 0.0001f), 0.0f, 1.0f);
@@ -80,6 +81,8 @@ public partial class PlayerController : CharacterBody2D
 		ClearQueuedTrick();
 		if (newGrind)
 		{
+			_coastToDeck = false;
+			WallLaunch = null;
 			CancelJumpCharge();
 			_struck.Clear();
 			_olliePending = false;
@@ -150,7 +153,12 @@ public partial class PlayerController : CharacterBody2D
 	{
 		bool completed = !failed && _channelTime >= TrickSeconds(ModuleType.Grind);
 		if (!failed) _sounds?.Play(GameAudio.Cue.Leave);
-		if (failed) _chain.Clear();
+		if (failed)
+		{
+			_grindIntentTimeRemaining = 0;
+			_chain.Clear();
+			BreakLine();
+		}
 		StopChannel();
 		BreakNearby(Power(TrickEffect.FurnaceExit));
 		ControlFor(0.55f * Power(TrickEffect.GlideTransfer));
@@ -197,8 +205,18 @@ public partial class PlayerController : CharacterBody2D
 	{
 		Velocity = velocity;
 		if (!alreadyMoved) MoveAndSlide();
-		// A rail can end on the floor, even in the sweep that caught it.
-		if (!IsGrinding && IsOnFloor()) _sequence.ResetRepeat();
+		// A low rail or fast wall descent can reach the deck in this same
+		// step. The next physics tick would already consider us grounded.
+		if (!IsGrinding && IsOnFloor())
+		{
+			if (_coastToDeck)
+			{
+				_landingSpeed = velocity.Y;
+				var landed = Velocity;
+				if (!RejectInvalidLanding(false, velocity, ref landed)) UpdateGroundRotationState();
+			}
+			else _sequence.ResetRepeat();
+		}
 		_previousBoardContactPoint = GetRailContactPoint();
 		UpdateVisualRotation(deltaSeconds, GetTargetRotation());
 		UpdateBoardAnimationTilt(deltaSeconds);

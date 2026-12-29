@@ -74,6 +74,7 @@ internal sealed class RideStyle
         foreach (var id in _air) Track(id,Chain,perfect);
         Score += 100*Chain + 50*Math.Max(0,Chain-1) + (perfect ? 75 : 0);
     }
+    internal float RailDistance => _rail;
     internal void StartRail() => _rail = 0;
     internal bool Grind(float distance)
     {

@@ -5,6 +5,7 @@ public partial class LevelTile : Node2D
 {
     public Biome Zone { get; set; }
     public bool Transition { get; set; }
+    internal RideWall? Wall;
     public bool Downhill { get; set; }
     public bool NaturalGround { get; set; }
     public RideEvent Event { get; set; }

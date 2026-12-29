@@ -269,7 +269,7 @@ public partial class CampaignFixtures : Node
         first = state.Data.Discoveries[0];
         (first.Areas[0].Goal,first.Areas[1].Goal) = (MissionGoal.Hunt,MissionGoal.Extraction);
         Check(state.FundingLanding() == (first,0),"blind landing on migrated chart");
-        return state.StartNewCampaign();
+        return state.StartNewCampaign() && state.FinishPrologue();
     }
 
     public bool CheckStory(GameState state, int cleared)

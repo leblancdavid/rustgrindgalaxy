@@ -96,7 +96,7 @@ public partial class World
         RideFeedback((float)delta);
         if (_mission.Race is not {} race)
         {
-            if (!_mission.Practice && !_missionComplete && !_inventoryOpen && !Player.IsDead &&
+            if (!_mission.TrainingDeck && !_missionComplete && !_inventoryOpen && !Player.IsDead &&
                 Player.Position.X >= ExtractionZone.Position.X && Player.Position.Y <= ExtractionZone.Position.Y+18)
                 TryCompleteMission();
             return;

@@ -1,21 +1,33 @@
 using Godot;
-using System;
 
 internal partial class OpeningSequence : Control
 {
-    private Action _finish = null!;
+    private static readonly string[] Locations = ["RILL   /   SHAFT NINE", "EARLIER   /   END OF SHIFT", "SHAFT NINE   /   FIRST HOVER", "RILL   /   THE LOADING LINE"];
     private int _shot;
     private float _age;
     private GameState _state = null!;
-    private Texture2D _sky, _planet, _ship, _wreck, _carrier, _rider;
+    private Texture2D _sky, _planet, _ship, _carrier, _rider, _miner, _board;
     private readonly Label _caption = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart };
 
-    internal static void Play(Node host, Action finish, Texture2D rider = null)
+    internal static void EnterCampaign(Node host, GameState state)
+    {
+        var tree = host.GetTree();
+        if (state.Data.ProloguePending)
+        {
+            state.StartPrologue();
+            if (tree.ChangeSceneToFile("res://scenes/world/World.tscn") == Error.Ok) return;
+            state.EndPractice();
+            GD.PushError("Could not load the mine ride.");
+        }
+        tree.ChangeSceneToFile("res://scenes/game/MissionTerminal.tscn");
+    }
+
+    internal static void Play(Node host, Texture2D rider = null)
     {
         var layer = new CanvasLayer { Layer = 120, Name = "Prologue", ProcessMode = ProcessModeEnum.Always };
         host.ProcessMode = ProcessModeEnum.Disabled;
         host.AddChild(layer);
-        layer.AddChild(new OpeningSequence { Name = "Signal", _finish = finish, _rider = rider });
+        layer.AddChild(new OpeningSequence { Name = "Signal", _rider = rider });
     }
 
     public override void _Ready()
@@ -26,6 +38,8 @@ internal partial class OpeningSequence : Control
         _sky = GameUi.Nebula;
         _planet = GameUi.PlanetTexture(this,new("86deff"),1152);
         _rider ??= RiderModel.Portrait(this,true);
+        _miner = RiderModel.MinePortrait(this,false);
+        _board = RiderModel.MinePortrait(this,true);
         var models = new PlaceholderModels();
         var hull = new Node3D { Position = new(-3,-2,0) };
         var mesh = ShipDeck.MiningShip();
@@ -33,8 +47,7 @@ internal partial class OpeningSequence : Control
         models.Hull(hull,new(-20,0,0),new(2,8,9),new("33eeff"));
         models.Hull(hull,new(8,4,0),new(7,1.5f,11),new("33eeff"));
         _ship = GameUi.Craft(this,hull,26);
-        _wreck = GameUi.Craft(this,GameUi.Wreck(models,mesh),26,1024);
-        var carrier = models.MobModel(MobRoster.Carrier);
+        var carrier = models.MobModel(MobRoster.Carrier,Faction.IronVow.Paint);
         carrier.RotationDegrees = new(0,24,6);
         _carrier = GameUi.Craft(this,carrier,34);
         AddChild(_caption);
@@ -54,19 +67,27 @@ internal partial class OpeningSequence : Control
         _state.Sounds.Opening(this, _shot);
     }
 
-    private void Advance(bool skip)
+    private void Advance(bool skip, bool ride = false)
     {
-        if (!skip && _shot + 1 < CampaignStory.Opening.Length) { _shot++; ShowShot(); return; }
+        if (!skip && !ride && _shot + 1 < CampaignStory.Opening.Length) { _shot++; ShowShot(); return; }
+        if (skip && !_state.FinishPrologue())
+        {
+            _caption.Text = "Couldn’t save. Check disk space and try skipping again, or ride from Shaft Nine.";
+            _age = 0;
+            return;
+        }
         ProcessMode = ProcessModeEnum.Disabled;
-        _finish();
+        EnterCampaign(this,_state);
     }
 
     public override void _Input(InputEvent e)
     {
-        if (!e.IsActionPressed("ui_cancel") && !e.IsActionPressed("ui_accept") &&
+        bool skip = e.IsActionPressed("ui_cancel");
+        bool ride = !skip && e.IsActionPressed("interact") && !e.IsActionPressed("ui_accept");
+        if (!ride && !skip && !e.IsActionPressed("ui_accept") &&
             e is not InputEventMouseButton { Pressed:true, ButtonIndex:MouseButton.Left }) return;
         GetViewport().SetInputAsHandled();
-        Advance(e.IsActionPressed("ui_cancel"));
+        Advance(skip,ride);
     }
 
     public override void _Process(double delta)
@@ -76,7 +97,7 @@ internal partial class OpeningSequence : Control
         QueueRedraw();
     }
 
-    private void Miner(Vector2 p, float scale, Color flame)
+    private void Tug(Vector2 p, float scale, Color flame)
     {
         var nozzle = p+new Vector2(-67,6)*scale;
         var tail = nozzle+Vector2.Left*97*scale;
@@ -84,6 +105,87 @@ internal partial class OpeningSequence : Control
             [new(flame,.64f),new(flame,0),new(flame,.64f)]);
         DrawLine(nozzle.Lerp(tail,.54f),nozzle,flame,3*scale,true);
         DrawTextureRect(_ship,new Rect2(p-new Vector2(78,39)*scale,new Vector2(156,78)*scale),false);
+    }
+
+    private void Shaft(float t)
+    {
+        // The broken hoist hangs over the same track in both views of the mine.
+        var ink = GameUi.Ink;
+        var steel = new Color("344361");
+        DrawTextureRect(_planet,new(410-t*2,-168,630,472),false,new Color("a2accf"));
+        DrawRect(new(0,0,960,264),new Color(ink,.43f));
+        for (int i=0;i<17;i++)
+        {
+            float x = i*63-30;
+            float h = 46+Mathf.PosMod(i*81,55);
+            DrawColoredPolygon([new(x-53,265),new(x,265-h),new(x+33,283-h),new(x+65,265)],new("19263c"));
+        }
+        for (int i=0;i<3;i++)
+        {
+            float x = 93+i*335;
+            DrawLine(new(x-164,262),new(x+29,9),ink,20,true);
+            DrawLine(new(x,0),new(x,265),ink,32);
+            DrawLine(new(x+13,0),new(x+13,265),steel,4);
+            for (int j=0;j<5;j++) GameUi.Slab(this,new(x-13,74+j*15,22,7),new("986141"));
+        }
+        DrawLine(new(0,4),new(880,38),ink,42,true);
+        DrawLine(new(0,23),new(873,57),steel,4,true);
+        if (_shot == 1) return;
+        for (int i=0;i<3;i++)
+        {
+            var socket = new Vector2(590+i*27,30);
+            var end = socket+new Vector2(13*Mathf.Sin(t+i),79+i*17);
+            Vector2[] cable = [socket, socket+new Vector2(-7,39),end+new Vector2(-8,-14),end];
+            DrawPolyline(cable,ink,7,true);
+            DrawPolyline(cable,new("617899"),2,true);
+            DrawLine(end,end+new Vector2(2,7),GameUi.Amber,3,true);
+        }
+        for (int i=0;i<44;i++)
+        {
+            float f = Mathf.PosMod(i*.41f+t*.26f,1);
+            var dust = new Vector2(617+Mathf.Sin(i*12)*f*280,124+f*149);
+            DrawLine(dust,dust+new Vector2(1,3+i%4),new Color(GameUi.Amber,(1-f)*.8f),2,true);
+        }
+    }
+
+    // The copper windings on the miner's actuators reappear under the deck.
+    private void Coil(float x, float y, Color glow)
+    {
+        GameUi.Faceplate(this,new(x-9,y-12,18,24),3,new("273646"));
+        for (int i=-2;i<=2;i++)
+            DrawLine(new(x-8,y+i*4+1),new(x+8,y+i*4-1),glow,2.6f,true);
+        DrawLine(new(x-4,y-10),new(x-4,y+9),new Color(Colors.White,.36f),2);
+    }
+
+    private void Shift(float t)
+    {
+        float drop = Mathf.SmoothStep(1,2.2f,t);
+        var steel = new Color("62758c");
+        var left = new Vector2(157,86);
+        var right = new Vector2(354-4*drop,86+38*drop);
+        DrawLine(new(157,21),left,steel,6);
+        DrawLine(new(354,28),new(354,77),steel,6);
+        DrawLine(right,new(354+9*drop,77+32*drop),steel,6,true);
+        DrawLine(left,right,GameUi.Ink,38,true);
+        DrawLine(left,right,steel,24,true);
+        for (int i=0;i<10;i++)
+        {
+            var p = left.Lerp(right,(i+.5f)/10);
+            DrawLine(p+new Vector2(-5,9),p+new Vector2(5,-9),GameUi.Ink,7,true);
+        }
+        DrawLine(left+Vector2.Down*16,right+Vector2.Down*16,GameUi.Amber,3,true);
+        foreach (int x in new[] { 211,239 })
+        {
+            DrawLine(new(x,209),new(x,258),steel,13);
+            Coil(x,241,GameUi.Amber);
+            GameUi.Faceplate(this,new(x-12,253,32,12),3,steel,GameUi.Ink);
+        }
+        float drill = 208+1.4f*Mathf.Sin(t*31);
+        DrawLine(new(255,drill),new(278,drill),steel,8);
+        DrawLine(new(278,drill),new(278,264),steel,7);
+        GameUi.Faceplate(this,new(265,drill-8,26,36),5,GameUi.Amber,GameUi.Rust);
+        for (int i=0;i<3;i++) DrawLine(new(273,drill+6*i),new(285,drill+6*i),GameUi.Ink,3);
+        DrawTextureRect(_miner,new(146,110,158,158),false);
     }
 
     private void Signal(float time, Color ice)
@@ -121,48 +223,52 @@ internal partial class OpeningSequence : Control
         switch (_shot)
         {
             case 0:
-                DrawTextureRect(_planet,new(393-t*3,-44,650,487),false);
-                Miner(new(423+t*9,79),.55f,ice);
-                // Rotate the cover pose just enough to meet the horizontal ore rail.
-                float x = 189+t*22;
-                DrawSetTransformMatrix(canvas*new Transform2D(.223f,new(x,177)));
-                DrawTextureRect(_rider,new(-118,-118,236,236),false);
+                Shaft(t);
+                float wake = Mathf.SmoothStep(0,2.2f,t);
+                DrawSetTransformMatrix(canvas*new Transform2D(-.58f+.47f*wake,new(308,180)));
+                DrawTextureRect(_miner,new(-148,-148,296,296),false);
                 DrawSetTransformMatrix(canvas);
-                for (int i=0;i<16;i++)
-                {
-                    float f = Mathf.PosMod(t*2.4f+i*.37f,1);
-                    var spark = new Vector2(x-36-f*140,262-f*(1-f)*(19+i*5));
-                    DrawLine(spark,spark+Vector2.Left*(4+i),new Color(amber,1-f),1.6f,true);
-                }
+                DrawRect(new(0,0,960,265),new Color(night,.72f*(1-wake)));
+                GameUi.Faceplate(this,new(546,174,256,64),10,new("171e30"),GameUi.Rust);
+                DrawString(GameUi.Italic,new(574,199),"REN   /   MINING UNIT 09",fontSize:16,modulate:amber);
+                DrawString(GameUi.Body,new(571,222),wake < .6f ? "Optics restarting…" : "Leg drives offline",fontSize:17,modulate:GameUi.Paper);
                 break;
             case 1:
-                DrawTextureRect(_planet,new(-50-t*3,-119,486,365),false,tint);
-                for (int i=0;i<7;i++)
-                    Miner(new(86+i*84+t*13,72+i%3*65),.46f+.13f*(i%3),amber);
+                Shaft(t);
+                Tug(new(57+t*10,127),.67f,ice);
+                Shift(t);
+                var hit = new Vector2(354,77);
+                var muzzle = new Vector2(695-t*13,135);
+                DrawLine(muzzle,hit,new Color(GameUi.Rust,.38f),15,true);
+                DrawLine(muzzle,hit,amber,3,true);
+                for (int i=0;i<32;i++)
+                {
+                    float f = Mathf.PosMod(i*.24f+t*.84f,1);
+                    var p = hit+new Vector2((i-16)*f*12,f*f*182-f*(1-f)*(73+i%9*34));
+                    DrawLine(p,p.Lerp(hit,.06f),new Color(amber,1-f),2+i%4,true);
+                }
                 DrawSetTransformMatrix(canvas*new Transform2D(new(-1,0),new(0,1),new(960,0)));
-                DrawTextureRect(_carrier,new(136+t*12,4,177,89),false,new Color("db91a1"));
-                DrawTextureRect(_carrier,new(-66+t*19,64,432,216),false);
+                DrawTextureRect(_carrier,new(368+t*9,26,165,83),false,new Color("e7b3b4"));
+                DrawTextureRect(_carrier,new(-13+t*13,25,440,220),false);
                 DrawSetTransformMatrix(canvas);
                 break;
             case 2:
-                DrawTextureRect(_planet,new(635-t*2,-48,317,238),false);
-                for (int i=0;i<23;i++)
-                {
-                    var p = new Vector2(313-i*13-t*(2+i%6),163+69*Mathf.Sin(i*1.73f));
-                    var dir = Vector2.FromAngle(i+t*.35f)*(6+i%5*2);
-                    DrawLine(p,p+dir,i%3==0 ? amber : new("8c99ae"),2+i%4,true);
-                }
-                // Severed lines hang from the empty drive collar.
+                Shaft(t);
+                float lift = Mathf.SmoothStep(.45f,3,t);
+                float bob = lift*4*Mathf.Sin(t*2);
+                float center = 526-98*lift;
+                DrawSetTransformMatrix(canvas*new Transform2D(.23f,new(center,232-11*lift+bob)));
+                var copper = amber.Lerp(ice,lift);
+                Coil(-61,28,copper);
+                Coil(61,10,copper);
+                DrawTextureRect(_board,new(-166,-166,332,332),false,new Color("596a88").Lerp(Colors.White,lift));
+                DrawSetTransformMatrix(canvas);
                 for (int i=0;i<3;i++)
                 {
-                    var socket = new Vector2(298+t*3,143+i*26);
-                    var end = socket+new Vector2(-52-i*13,17*Mathf.Sin(t+i*2)+i*10);
-                    Vector2[] cable = [socket,socket+new Vector2(-29,-5+i*6),end+new Vector2(13,7),end];
-                    DrawPolyline(cable,night,5,true);
-                    DrawPolyline(cable,new("647891"),2,true);
-                    DrawLine(end,end+new Vector2(-6,-2),amber,2,true);
+                    float w = (12+6*i)*lift;
+                    DrawLine(new(center-w,179+i*13+bob),new(center+w,179+i*13+bob),new Color(ice,lift),4,true);
                 }
-                DrawTextureRect(_wreck,new(259+t*3,45,422,211),false,new Color("a3b8d8"));
+                DrawTextureRect(_miner,new(198+102*lift,67-83*lift+bob,242,242),false);
                 break;
             case 3:
                 DrawTextureRect(_planet,new(-192-t*4,-184,800,600),false,new Color("7295b2"));
@@ -174,7 +280,7 @@ internal partial class OpeningSequence : Control
         DrawRect(new Rect2(0,265,960,45),new Color(night,.87f));
         for (int i=0;i<17;i++)
         {
-            float x = Mathf.PosMod(i*63-t*79,1071)-70;
+            float x = i*63;
             DrawLine(new(x,265),new(x-35,340),new Color("23364b"),11,true);
             DrawRect(new Rect2(x-6,270,12,14),new Color("435978"));
             DrawCircle(new(x,277),3,night);
@@ -186,9 +292,14 @@ internal partial class OpeningSequence : Control
         DrawRect(new Rect2(0,310,960,230),night);
         void Text(string s,int x,int y,Color c) => DrawString(GameUi.Italic,new(x,y),s,HorizontalAlignment.Left,-1,15,c);
         GameUi.Stripes(this,new(86,342),3,GameUi.Rust);
-        Text("REN   /   RUST BELT",120,342,amber);
+        Text(Locations[_shot],120,342,amber);
         Text($"0{_shot+1}   /   04",808,342,amber);
-        Text($"[{_state.Settings.AcceptHint}]   Next       [{_state.Settings.BackHint}]   Skip",86,501,ice);
+        var settings = _state.Settings;
+        string advance = _shot == CampaignStory.Opening.Length-1 ? "Ride" : "Next";
+        if (advance == "Next" && settings.InteractHint != settings.AcceptHint && settings.InteractHint != settings.BackHint &&
+            !(settings.Pad < 0 && settings.Keys[8] == Key.Space))
+            advance += $"       [{settings.InteractHint}]   Ride now";
+        Text($"[{settings.AcceptHint}]   {advance}       [{settings.BackHint}]   Skip to ship",86,501,ice);
         GameUi.Meter(this,new(86,462,788,5),4,_shot+_age/8,ice);
     }
 }
