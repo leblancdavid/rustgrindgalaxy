@@ -7,10 +7,17 @@ uniform bool molten;
 uniform float clock;
 uniform float phase;
 uniform float burst;
+uniform vec2 rider;
+uniform vec2 extent;
 
 // The lower third is a headwind. Taller, lighter ribbons run with the rider.
 vec4 sand_bands(vec2 uv) {
     float y = uv.y*3.;
+    // Bend both wind bands around the board. The lower eddy stays anchored
+    // to the deck while the upper, faster current can follow a jump.
+    vec2 d = (vec2(uv.x,y)-rider)*extent;
+    float wake = 1.-smoothstep(4.,86.,length(d*vec2(.65,1.)));
+    y += wake*(.18*sin(d.x*.07-clock*5.)+.32*clamp(d.x/32.,-1.,1.));
     float high = smoothstep(.93,1.07,y);
     float x = uv.x*10.+clock*mix(2.4,-3.7,high);
     float wave = noise_at(vec2(x*.63,y*1.6));
@@ -23,7 +30,8 @@ vec4 sand_bands(vec2 uv) {
     vec2 fleck = fract(streak);
     float tail = smoothstep(.1,.8,fleck.x)*(1.-smoothstep(.8,.86,fleck.x));
     float tip = tail*(1.-smoothstep(.01,.09,abs(fleck.y-.22-.56*hash(floor(streak)))));
-    float veil = (1.-high)*(.18+.36*billow)+stream*(.67-.21*high)+tip*.87;
+    float rim = exp(-abs(length(d)-28.)*.12);
+    float veil = (1.-high)*(.18+.36*billow)+stream*(.67-.21*high)+tip*.87+.34*rim;
     vec3 dust = mix(vec3(.61,.19,.038),vec3(1.3,.82,.34),billow*.72+stream*.54);
     dust = mix(dust,vec3(.61,.94,1.),high);
     return vec4(dust+tip*.38,min(1.,veil)*(1.-smoothstep(1.52,2.97,y))*smoothstep(0.,.045,min(uv.x,1.-uv.x)));

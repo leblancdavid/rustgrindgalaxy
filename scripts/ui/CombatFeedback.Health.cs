@@ -17,7 +17,8 @@ public partial class CombatFeedback
                         var start = Project(rail.StartPoint,PlaceholderModels.RailDepth);
                         var end = Project(rail.EndPoint,PlaceholderModels.RailDepth);
                         DrawLine(start,end,Ink,6);
-                        DrawLine(start,end,rail.IsSticky ? new Color("ff8ade") : rail.IsWorn ? Colors.OrangeRed : Colors.Yellow,3);
+                        DrawLine(start,end,rail.Mineral is { } mineral ? GrindRail.Inlay(mineral) :
+                            rail.IsWorn ? Colors.OrangeRed : Colors.Silver,3);
                     }
         }
         foreach (var (enemy, until) in _bars)

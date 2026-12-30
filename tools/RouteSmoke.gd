@@ -14,7 +14,7 @@ func ride(player, gaps, grind_only := false):
 		if gap.y-gap.x>700:
 			if distance<250 and player.position.x<gap.y+160:
 				grind = true
-				charge = player.CourseLine in [1,2] and player.RailRemaining<195 and player.RailRemaining>58
+				charge = player.TransferAhead and player.RailRemaining<195 and player.RailRemaining>58
 			continue
 		# At boost speed a full jump can overshoot the middle island.
 		# Charge over one gap width for the first hop, then use the runway.

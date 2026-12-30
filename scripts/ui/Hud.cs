@@ -25,13 +25,23 @@ public partial class Hud : CanvasLayer
         _momentum.DrawString(GameUi.Italic,new(7,74),state,HorizontalAlignment.Center,96,12,
             rider.StyleEnabled ? GameUi.Cyan : GameUi.Paper);
     }
+    internal const float StyleTop = 307;
     private float _styleAge;
-    private bool _airFlip;
+    private bool _railAward, _airFlip;
+    internal void RailAward(string text)
+    {
+        if (_railAward && _styleAge<.38f) text = _style.Text+"\n"+text;
+        _railAward = false;
+        Style(text,GameUi.Amber);
+        _railAward = true;
+    }
     internal void Style(string text,Color accent,bool airFlip = false)
     {
+        if (_railAward && _styleAge<.82f) return;
         // A timed finisher can follow the rotation by only a few frames.
         if (_airFlip && _styleAge<.38f) text = _style.Text+"\n"+text;
         _airFlip = airFlip;
+        _railAward = false;
         _style.Text = text;
         _style.AddThemeStyleboxOverride("normal",Readout(accent));
         _style.Modulate = Colors.White;
@@ -291,7 +301,7 @@ public partial class Hud : CanvasLayer
         if (_style.Visible)
         {
             _styleAge += (float)delta;
-            _style.Position = new(15,307+(_controls.ReducedMotion ? 0 : 11*(1-Mathf.SmoothStep(0,.16f,_styleAge))));
+            _style.Position = new(15,StyleTop+(_controls.ReducedMotion ? 0 : 11*(1-Mathf.SmoothStep(0,.16f,_styleAge))));
             _style.Modulate = new Color(Colors.White,1-Mathf.SmoothStep(.9f,1.3f,_styleAge));
             if (_styleAge>=1.3f) _style.Hide();
         }
@@ -303,8 +313,22 @@ public partial class Hud : CanvasLayer
     public void ShowRespawnMessage()
     {
         var world = GetParent<World>();
-        var hint = world.ActiveLevel.TileGenerator.ActiveTiles[world.SegmentIndex].CrossingHint;
+        var hint = CrossingCue(world.ActiveLevel.TileGenerator.ActiveTiles[world.SegmentIndex]);
         Notify(hint.Length > 0 ? hint : "Respawned", 2.6f);
+    }
+
+    private string CrossingCue(LevelTile tile)
+    {
+        if (!tile.IsRailCourse) return tile.CrossingHint;
+        if (!_controls.Hints) return tile.Course.Name;
+        var grind = _controls.NameOf(3);
+        var jump = _controls.NameOf(2);
+        return tile.CourseVariant switch
+        {
+            RailCourse.Split => $"Hold [{grind}]   •   Release [{jump}] on gold at {RailCourse.HighCharge:0%}+ for High Road",
+            RailCourse.Breakaway => $"Rail collapsing   •   Hold [{grind}] and release [{jump}] on gold",
+            _ => $"Hold [{grind}]   •   Charge [{jump}] and release on gold"
+        };
     }
 
     private void PreviewChallenge(World world)
@@ -317,7 +341,7 @@ public partial class Hud : CanvasLayer
         if (tile.IsRailCourse)
         {
             _previewed = next;
-            Notify($"Sticky rails ahead   /   Hold [{_controls.NameOf(3)}] to catch the pink line");
+            Notify($"{tile.Course.Name} ahead   /   Hold [{_controls.NameOf(3)}] to catch the rail");
             return;
         }
         if (world.SoloTrial || !world.Events.Pending(next)) return;
@@ -335,6 +359,8 @@ public partial class Hud : CanvasLayer
         }
         string hint = tile.Event switch
         {
+            RideEvent.Parkour when tile.GetChildren().OfType<GrindRail>().Any(r=>r.IsSticky) =>
+                $"Parkour ahead   •   Hold [{_controls.NameOf(3)}] to catch black rails between rings",
             RideEvent.Parkour => $"Parkour ahead   •   Charge [{_controls.NameOf(2)}] for the rings",
             RideEvent.Grind => $"Grind line ahead   •   Jump and hold [{_controls.NameOf(3)}] to catch the rail",
             RideEvent.Freestyle => "Freestyle ahead   •   Use the launch pad for tricks",
@@ -408,9 +434,7 @@ public partial class Hud : CanvasLayer
                 _segments = world.ActiveLevel.TileGenerator.ActiveTiles.Count;
                 _regionTint = new Color(MissionRoute.Regions[(int)tile.Zone].Accent);
                 _objective.QueueRedraw();
-                var hint = tile.CrossingHint;
-                if (tile.IsRailCourse)
-                    hint = _controls.Hints ? $"Hold [{_controls.NameOf(3)}]   •   Charge [{_controls.NameOf(2)}] and release on gold" : "Sticky rails";
+                var hint = CrossingCue(tile);
                 if (tile is PassageTile { Kind:Passage.ZeroG })
                     hint = _controls.Hints ? $"Gravity offline   /   {_controls.ThrustHint} to thrust   ·   Release to drift" :
                         "Gravity offline   /   Boosters online";

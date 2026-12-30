@@ -104,6 +104,8 @@ internal partial class MobShell : Node3D
         _climb = Mathf.Lerp(_climb,Mathf.Clamp(-mob.Velocity.Y/127,-1,1),1-Mathf.Exp(-9*dt));
         _bank = Mathf.Lerp(_bank,-speed*.00083f-.14f*_thrust,1-Mathf.Exp(-7*dt));
         float bank = mob.IsFlyer && !reduced ? .045f*breathe+_bank+.24f*_climb : 0;
+        if (mob.RailPatrol && mob.IsFlyer && !reduced)
+            bank += .23f*_climb-.14f*_thrust+surge*.32f*_aim;
         float walkBob = !reduced && body is MobBody.Beast or MobBody.Crab or MobBody.Beetle or MobBody.SiegeWalker
             ? .82f*motion*Mathf.Cos(2*stride)*size : 0;
         bool leaping = species.Attack is MobAttack.Pounce or MobAttack.Stomp or MobAttack.Backflip;
@@ -131,6 +133,12 @@ internal partial class MobShell : Node3D
         Scale = Vector3.One*size;
         float heave = mob.IsFlyer ? 1.18f*breathe+.57f*scan : walkBob+.28f*breathe;
         float sink = load+2.26f*land-.85f*kick;
+        if (mob.Grinding && !reduced)
+        {
+            float crouch = Mathf.Max(charge,mob.Transferring ? .57f : 0);
+            Scale = new Vector3(1+.08f*crouch,1-.2f*crouch,1)*size;
+            sink += 1.64f*crouch;
+        }
         Position = new Vector3(-1.6f*brace-2.3f*kick+.92f*surge,reduced ? 0 : heave/size-sink,0)*size;
         Pose(MobJoint.Sensor,new(1,2),_aim*.36f-bank-.18f*hit-.14f*rise,
             charge*1.3f-kick+.74f*scan-.81f*hit,-.55f*charge+.38f*breathe+.48f*land);

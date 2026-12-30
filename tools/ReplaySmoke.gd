@@ -10,14 +10,14 @@ func layout():
 			result.append([tile.position, tile.Zone, tile.CrossingHint, tile.GetGroundYAt(600)])
 			for rail in tile.get_children():
 				if "IsSticky" in rail:
-					result.append([rail.global_position, rail.IsSticky, rail.IsWorn])
+					result.append([rail.global_position, rail.MineralId, rail.IsWorn])
 	for actor in level.get_node("SpawnedActors").get_children():
 		result.append([actor.scene_file_path, actor.position])
 	return result
 
 func optional_rails():
 	return get_nodes_in_group("grind_rails").filter(func(r):
-		return r.IsSticky and r.CourseLine == 0 and not r.PrevRail).size()
+		return r.MineralId>=0 and r.CourseLine == 0 and not r.PrevRail).map(func(r): return [r.global_position,r.MineralId])
 
 func run():
 	var state = root.get_node("GameState")
@@ -26,7 +26,7 @@ func run():
 	await scene_changed
 	var original = layout()
 	var variants = optional_rails()
-	assert(variants > 0)
+	assert(not variants.is_empty())
 	await frames(40)
 	var panel = current_scene.get_node("Hud/RideDebug")
 	assert(panel.visible and panel.text.contains(SEED))

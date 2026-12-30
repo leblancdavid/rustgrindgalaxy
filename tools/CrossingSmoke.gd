@@ -87,7 +87,8 @@ func rail_gallery(fixtures):
 		seam += 1
 	assert(seam >= 18)
 	assert(roundi(strands.get_instance_color(0).a*255) == 23)
-	assert(gallery.get_node("Timber/GrindEdge").get_instance_shader_parameter("section").y == 22)
+	# Local timber and rope supports carry the common brushed metal strip.
+	assert(gallery.get_node("Timber/GrindEdge").get_instance_shader_parameter("section").y == 4)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 236
 	for page in 2:

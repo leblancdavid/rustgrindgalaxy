@@ -11,8 +11,11 @@ public sealed class TrialRecord
     public int Day { get; set; }
     public int Ticks { get; set; }
     public bool ExpandedRoute { get; set; }
+    public bool NewCrossings { get; set; }
+    public bool MineralRails { get; set; }
     public Guid Recording { get; set; }
-    internal bool Valid => Day>=0 && Day<=DateOnly.MaxValue.DayNumber && Ticks>0 && Ticks<=MaxTicks && Recording!=Guid.Empty;
+    internal bool Valid => Day>=0 && Day<=DateOnly.MaxValue.DayNumber && Ticks>0 && Ticks<=MaxTicks && Recording!=Guid.Empty &&
+        (!NewCrossings || ExpandedRoute) && (!MineralRails || NewCrossings);
 }
 
 public partial class GameState
@@ -60,7 +63,9 @@ public partial class GameState
         // Older recordings can predate regional passages or use the flat gravity pocket.
         run.Route = new MissionRoute(site,seed,training,area?.Goal ?? MissionGoal.Extraction,index,
             biomePassages:area?.TrialBiomePassages ?? record?.ExpandedRoute ?? true,gravityDrop:area?.TrialGravityDrop ?? true,
-            expanded:area?.TrialExpandedRoute ?? record?.ExpandedRoute ?? true);
+            expanded:area?.TrialExpandedRoute ?? record?.ExpandedRoute ?? true,
+            newCrossings:area?.TrialNewCrossings ?? record?.NewCrossings ?? true,
+            mineralRails:area?.TrialMineralRails ?? record?.MineralRails ?? true);
         run.Sector = site.Sector;
         run.GravityScale = training ? 1 : run.GravityScale*(site.Sector==1 ? .85f : 1);
         run.Modifiers.Clear();
@@ -83,7 +88,8 @@ public partial class GameState
         if (race.FirstTicks>0 && ticks>=race.FirstTicks) return ticks==race.FirstTicks ? "Matched best" : "Finished";
         if (ticks>TrialRecord.MaxTicks || race.Trace.Count!=ticks+1) return "Recording unavailable";
         var record = new TrialRecord { Ticks = ticks, Day = race.Day,
-            ExpandedRoute = ActiveMission.Route.Expanded, Recording = Guid.NewGuid() };
+            ExpandedRoute = ActiveMission.Route.Expanded, NewCrossings = ActiveMission.Route.NewCrossings,
+            MineralRails = ActiveMission.Route.MineralRails, Recording = Guid.NewGuid() };
         string before = JsonSerializer.Serialize(Data);
         if (race.Area!=null) race.Area.Trial = record;
         else Data.Daily = record;

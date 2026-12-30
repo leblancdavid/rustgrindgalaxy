@@ -30,6 +30,10 @@ On return from extraction, watch the Hangar unload while maintenance robots work
 
 Successful extractions bank [style records and trick mastery](GAMEPLAY_REVIEW.md#style-and-arcade) and unlock solo courses under **Inventory → Arcade**. A daily sprint is available even before the first clear. Solo attempts leave cargo, visits, objectives, expeditions and riding time unchanged.
 
+After the opening extraction, a gap in Caves or Umbra depths always gets a [powered rail crossing](ENVIRONMENT_INVENTORY.md#grind-segments). Other regions have a one-in-three chance. Its two guards scale with the patrol. A fall returns you to the entrance beacon. On High Road, catching the upper branch earns two units of the mineral opposite the mission's primary mineral on the wheel. The bonus goes into cargo once per crossing and follows normal extraction rules.
+
+Solo trials keep the layout and [mineral rails](ENVIRONMENT_INVENTORY.md#mineral-rails) and omit patrols, random wear and payouts. A first clear saves `TrialExpandedRoute`, `TrialNewCrossings` and `TrialMineralRails` with the course seed. Earlier recordings retain their original crossing selection and optional sticky placements. The black Umbra finish applies to those sticky rails too.
+
 | Station | Current functions |
 | --- | --- |
 | Foundry | Craft a Common socket part, extractor, installer or tuner with scrap and minerals. |

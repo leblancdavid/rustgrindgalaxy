@@ -410,6 +410,9 @@ public partial class PlayerController : CharacterBody2D
 		ClearSockets();
 		_guard = _evade = _control = _threat = _salvage = _railCharge = _touchdownRecovery = 0;
 		_wake.Clear();
+		_frostWaves.Clear();
+		_onPrismLine = false;
+		_prismSeconds = 0;
 		_pendingBoostImpulse = Vector2.Zero;
 		_activeRail = null;
 		_grindIntentTimeRemaining = 0;

@@ -318,15 +318,28 @@ public partial class MissionView3D : Node3D
 
     private void Unregister(Node node)
     {
+        bool tumble = node is BiomeMob { Grinding:true, CurrentHealth:<=0 } && !_preferences.ReducedMotion;
         if (node is EnemyBase enemy)
         {
             enemy.AreaReleased -= OnAreaReleased;
+            if (tumble)
+            {
+                if (_warnings.TryGetValue(enemy,out var warning)) warning.Hide();
+                if (_status.TryGetValue(enemy,out var ring)) ring.Hide();
+                if (_enemyPoses.TryGetValue(enemy,out var pose)) pose.Contact.Hide();
+            }
             _status.Remove(enemy);
             _warnings.Remove(enemy);
             _armorHealth.Remove(enemy);
             _enemyPoses.Remove(enemy);
         }
         if (node is not Node2D source || !_moving.Remove(source,out var model) || !IsInstanceValid(model)) return;
+        if (tumble && model.IsInsideTree())
+        {
+            var hull = model.GetChild<MobShell>(0);
+            _ejected.Add((model,hull,model.Transform,hull.GlobalTransform,_wearTime,((BiomeMob)source).Facing));
+            return;
+        }
         // The unchosen cache, expired loot and event cleanup also remove areas.
         // Keep only a confirmed pickup's mesh for the last part of the pull.
         if (!_preferences.ReducedMotion && model is PickupModel pickup &&
@@ -372,6 +385,7 @@ public partial class MissionView3D : Node3D
         var gate = tile is PassageTile { Kind:Passage.Portal or Passage.GateFalls } portal ? portal : null;
         bool inTransit = _beamingUp || gate is { PhaseFlight:<1 } && !_preferences.ReducedMotion && !player.IsDead;
         if (playing) _wearTime += (float)delta;
+        DropRivals();
         _models.CoolArmor(_wearTime,_preferences.ReducedFlash,player.IsDead ? _rider.Frame : null);
         _rider.Update(player,_time,_feedback,inTransit);
         _models.SetSalvageLight(_wearTime,_preferences);
@@ -489,7 +503,7 @@ public partial class MissionView3D : Node3D
                 _replay!.Playback(sample,visibleCenter);
             }
         }
-        _models.UpdatePassages(_wearTime);
+        _models.UpdatePassages(_wearTime,player);
         var previous = tiles[Mathf.Max(0,segment-1)].Zone;
         float blend = tile.Transition ? Mathf.SmoothStep(0, MissionRoute.Width, player.Position.X - tile.Position.X) : 1;
         _feedback.RideWeather = _models.UpdateLandscape(cameraCenter, _rider, player.Velocity.X, _time, _wearTime, previous, tile, blend);

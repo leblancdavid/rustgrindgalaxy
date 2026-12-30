@@ -72,7 +72,7 @@ func run():
 	await frames()
 	assert(fixtures.SurveyFrontier(state))
 	var sites = JSON.parse_string(FileAccess.get_file_as_string(SAVE)).Discoveries
-	var sticky = 0
+	var specials = 0
 	var borders = 0
 	var worn = 0
 	for index in [0,1,2,3,4,5,7]:
@@ -82,13 +82,17 @@ func run():
 		for rail in get_nodes_in_group("grind_rails"):
 			if rail.CourseLine: continue
 			var tile = rail.get_parent()
-			assert(not (rail.IsSticky and rail.IsWorn))
+			assert(not (rail.MineralId>=0 and rail.IsWorn))
+			assert(rail.IsSticky==(rail.MineralId==5))
+			if tile.Event==5 and tile.Zone in [7,19]:
+				assert(rail.IsSticky)
+				continue
 			if tile.position.x == 0 or tile.Event or tile.CrossingHint or rail.name == "Overlook":
-				assert(not rail.IsSticky)
+				assert(rail.MineralId<0)
 			if rail.PrevRail: continue
 			if rail.IsWorn: worn += 1
-			if rail.IsSticky:
-				sticky += 1
+			if rail.MineralId>=0:
+				specials += 1
 				if tile.Transition: borders += 1
 		var mobs = get_nodes_in_group("mobs")
 		var patrol = mobs.filter(func(m): return m.name != "Guardian" and not m.is_in_group("mission_targets"))
@@ -115,7 +119,7 @@ func run():
 			assert(fast_burst.y<base_burst.y and fast_burst.z<base_burst.z*.85)
 			await check_heavy(shooting)
 		state.FailActiveMission()
-	print("Optional lines: ",sticky," sticky (",borders," at biome boundaries), ",worn," worn")
-	assert(sticky > borders and borders > 0 and worn > 0)
+	print("Optional lines: ",specials," mineral (",borders," at biome boundaries), ",worn," worn")
+	assert(specials > borders and borders > 0 and worn > 0)
 	fixtures.queue_free()
 	await finish("PATROL SMOKE PASSED")

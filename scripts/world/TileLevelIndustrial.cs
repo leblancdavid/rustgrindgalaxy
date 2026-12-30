@@ -24,22 +24,39 @@ public partial class TileLevelIndustrial : MissionLevel
         _ => PropPalettes.Industrial
     };
 
-    // Roll once per connected line, before adding hidden rails. Solo trials
-    // keep the campaign's sticky layout but omit random wear.
+    // One draw per connected line, before hidden rails. Solo trials use the
+    // campaign's mineral sequence and omit random wear.
+    private static MineralType? RailMineral(MissionRunData mission,IReadOnlyList<LevelTile> tiles,int index,int roll)
+    {
+        if (roll>=8) return null;
+        MineralType? Local(int i) => mission.LocalMineral(tiles[i].Zone) ?? MissionRoute.Regions[(int)tiles[i].Zone].Mineral;
+        var home = Local(index);
+        // Six local draws and two that can borrow from a different region at
+        // the seam. Never introduce a mineral from elsewhere on the planet.
+        if (roll>=6)
+        {
+            int other = index>0 && tiles[index-1].Zone!=tiles[index].Zone ? index-1 : index+1;
+            if (other<tiles.Count && tiles[other].Zone!=tiles[index].Zone) return Local(other) ?? home;
+        }
+        return home;
+    }
+
     private static void RollRailVariants(MissionRunData mission, IReadOnlyList<LevelTile> tiles)
     {
         if (mission.Opening || mission.Practice && mission.Race?.Solo != true) return;
-        var sticky = new System.Random((int)mission.RunSeed ^ 0x50494e4b);
+        var variants = new System.Random((int)mission.RunSeed ^ 0x50494e4b);
         using var wear = new RandomNumberGenerator { Seed = (ulong)mission.RunSeed ^ 0x57454152UL };
-        foreach (var tile in tiles.Skip(1))
+        for (int index=1;index<tiles.Count;index++)
         {
+            var tile = tiles[index];
             if (tile.CrossingHint.Length > 0 || tile.Event != RideEvent.None) continue;
             foreach (var rail in tile.GetChildren().OfType<GrindRail>())
             {
                 if (rail.PrevRail != null || rail.IsWorn) continue;
-                // Advance the wear sequence even if sticky takes precedence.
                 bool worn = !mission.Practice && wear.Randf() < .18f;
-                if (mission.Route.Expanded && sticky.Next(5) == 0) rail.MakeSticky();
+                var mineral = mission.Route.MineralRails ? RailMineral(mission,tiles,index,variants.Next(24)) :
+                    mission.Route.Expanded && variants.Next(5)==0 ? MineralType.Umbra : (MineralType?)null;
+                if (mineral.HasValue) rail.MakeMineral(mineral.Value);
                 else if (worn) rail.MarkWorn();
             }
         }
@@ -151,11 +168,13 @@ public partial class TileLevelIndustrial : MissionLevel
                 if (tile.IsRailCourse && mission.EnemyDensity>0)
                 {
                     var pair = MobRoster.RailPatrol(tile.Zone);
-                    foreach (var span in tile.GetChildren().OfType<GrindRail>())
+                    var middle = tile.CourseEntry.Landing;
+                    var last = middle;
+                    while (last.Landing!=null) last = last.Landing;
+                    foreach (var span in new[] { middle,last })
                     {
-                        if (span.PrevRail!=null || span.CourseLine<2) continue;
                         var rival = mobScene.Instantiate<BiomeMob>();
-                        bool flyer = span.CourseLine==3;
+                        bool flyer = span==last;
                         rival.Configure(flyer ? pair.Flyer : pair.Rider,flyer,mission.Power);
                         rival.GuardTransfer(span);
                         rival.ConfigurePatrol(mission.PatrolRank);

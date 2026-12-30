@@ -7,6 +7,7 @@ uniform float clock;
 uniform float phase;
 uniform float burst;
 uniform vec2 contact;
+uniform vec2 rider;
 
 varying float age;
 varying float seed;
@@ -40,6 +41,9 @@ void vertex() {
         } else if (molten) {
             shape *= vec2(.84+1.5*b,1.8+3.*b);
         } else {
+            vec2 away = pos-rider;
+            float wake = 1.-smoothstep(0.,102.,length(away));
+            pos += (away*.85+vec2(side*9.,14.))*wake;
             shape *= (1.25+4.25*b*b)*(1.+.72*age)*vec2(1.06+.08*wobble,1.-.08*wobble);
         }
     } else {

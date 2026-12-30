@@ -192,16 +192,36 @@ public sealed partial class PlaceholderModels
                 if (mob.RailPatrol)
                 {
                     var trim = new Color(mob.Species.Shell);
+                    var zone = mob.GuardedTile.Zone;
+                    var stripe = mob.PatrolAccent;
                     var rig = new Scenery();
                     if (mob.Grinding)
                     {
                         root.Position = new(0,0,RailDepth);
                         rig.Part(new(0,-10,0),new(33,4,13),Ink,finish:FinishMap.Carbon);
-                        rig.Part(new(0,-12,0),new(27,2,14),new("ff56cf"),lit:true);
+                        rig.Part(new(0,-12,0),new(27,2,14),stripe,lit:true);
                         for (int i=-1;i<=1;i+=2)
                         {
                             rig.Part(new(17*i,-8,0),new(9,3,14),trim,i*.52f);
                             rig.Part(new(i*8,-10,0),new(5,3,15),Gold,lit:true);
+                            var fin = new Vector3(16*i,-7,5);
+                            switch (zone)
+                            {
+                                case Biome.Mountain or Biome.IceFjord or Biome.Caves or Biome.Abyss:
+                                    rig.Shards.Part(fin,new(5,14,5),stripe,-i*.89f,lit:true);
+                                    break;
+                                case Biome.Jungle or Biome.Hills or Biome.Wildwood or Biome.Underwater:
+                                    rig.Leaves.Part(fin,new(7,17,4),stripe,-i*1.18f,lit:true);
+                                    break;
+                                case Biome.Desert or Biome.Barrens or Biome.SunDunes or Biome.Caldera:
+                                    rig.Part(fin,new(14,4,4),stripe,i*.45f,lit:true);
+                                    rig.Part(fin+Vector3.Up*3,new(10,2,3),trim,i*.58f);
+                                    break;
+                                default:
+                                    rig.Part(fin,new(12,6,6),Steel,finish:FinishMap.Radiator);
+                                    for (int j=-1;j<=1;j++) rig.Part(fin+new Vector3(3*j,0,3),new(1.6f,5,2),stripe,lit:true);
+                                    break;
+                            }
                         }
                     }
                     else
@@ -210,7 +230,7 @@ public sealed partial class PlaceholderModels
                         {
                             rig.Part(new(-6,3,10*i),new(19,6,5),Ink,finish:FinishMap.Radiator);
                             rig.Part(new(-10,7,10*i),new(16,5,4),trim,-.52f);
-                            rig.Part(new(-16,3,10*i),new(3,4,5),new("ff56cf"),lit:true);
+                            rig.Part(new(-16,3,10*i),new(3,4,5),stripe,lit:true);
                         }
                     }
                     // The board follows the rail normal. Engine pods bank and dive with the hull.
@@ -320,7 +340,7 @@ public sealed partial class PlaceholderModels
                             var at = center+new Vector2(0,y).Rotated(angle);
                             mounts.Part(new(at.X,at.Y,-3),new(width,height,depth),color,angle,finish:map);
                         }
-                        if (NaturalRailMount(mounts,center,rail.RenderedFinish,length,angle)) continue;
+                        if (NaturalRailMount(mounts,center,rail,length,angle)) continue;
                         Part(0,5,length,5,Steel,FinishMap.Alloy);
                         if (length<=17) continue;
                         float foot = -length*.5f+4;
@@ -447,6 +467,7 @@ public sealed partial class PlaceholderModels
         var surface = new Color(region.Ground);
         var trim = new Color(region.Accent);
         if (tile.Wall != null) BuildRideWall(view,tile);
+        if (tile.IsRailCourse) BuildCourseScenery(view,tile);
         if (tile.Event == RideEvent.Lockdown)
         {
             for (int side = -1; side <= 1; side += 2)

@@ -174,7 +174,7 @@ public partial class PlayerController : CharacterBody2D
 		// Preserve an existing charge over an edge. A fresh shared press in the air is a trick.
 		bool pressed = Input.IsActionJustPressed("ride_jump") && (supported || !Input.IsActionJustPressed("shared_jump"));
 		bool canCharge = !HasActiveTrick() && (supported || _edgeGrace > 0);
-		if (supported) _edgeGrace = 0;
+		if (supported) { _edgeGrace = 0; _lateRail = null; }
 		if (!canCharge)
 		{
 			if (_isChargingJump) CancelJumpCharge();
@@ -204,7 +204,7 @@ public partial class PlayerController : CharacterBody2D
 			_jumpChargeTime = Mathf.Min(_jumpChargeTime + deltaSeconds * (1 + Stats["ollie_charge"]), MaxJumpHoldTime);
 	}
 
-	private bool TryReleaseJump(ref Vector2 velocity, float inputDirection, bool onRail, float gravity = 0)
+	private bool TryReleaseJump(ref Vector2 velocity, float inputDirection, bool onRail, float gravity)
 	{
 		// Space may have been released while the inventory paused physics.
 		if (!_isChargingJump || Input.IsActionPressed("ride_jump"))
@@ -220,14 +220,16 @@ public partial class PlayerController : CharacterBody2D
 			_exitSteering = Mathf.Sign(RideAxis());
 		}
 		var chargedJumpVelocity = GetChargedJumpVelocity() * Mathf.Sqrt(1 + Stats["launch_height"]);
+		var late = _lateRail;
 		CancelJumpCharge();
 
-		if (onRail)
+		if (onRail || late!=null)
 		{
-			var rail = _activeRail;
-			var railSpeed = _railSpeed;
-			bool transfer = rail?.CourseLine is 1 or 2 && railSpeed>0 && charge>=.25f &&
-				RailRemaining<=RailCourse.JumpDistance;
+			var rail = _activeRail ?? late;
+			var railSpeed = onRail ? _railSpeed : velocity.X;
+			float remaining = rail?.Landing!=null ? RailRemaining : 0;
+			bool transfer = rail?.Landing!=null && railSpeed>0 && charge>=RailCourse.MinCharge &&
+				remaining<=RailCourse.JumpDistance+RailCourse.Early;
 			var tangent = rail?.Tangent ?? new Vector2(_grindDirection, 0.0f);
 			RegisterCompletedTrickName(GetInstalledTrickName(ModuleType.Ollie));
 			BeginOllie();
@@ -237,7 +239,7 @@ public partial class PlayerController : CharacterBody2D
 			velocity.X = launchVelocity.X;
 			velocity.Y += launchVelocity.Y;
 			StartOllieTakeoffTilt(Mathf.Sign(launchVelocity.X));
-			bool completedGrind = ExitRail(true);
+			bool completedGrind = onRail ? ExitRail(true) : _lateCompleted;
 			if (rail?.CourseLine > 0) _exitSteering = Mathf.Sign(inputDirection);
 			_chain.Takeoff(Loadout?.Ollie, fullyCharged, completedGrind);
 			velocity.Y *= 1 + Consume("launch");
@@ -247,7 +249,11 @@ public partial class PlayerController : CharacterBody2D
 				// on the next airborne tick would overshoot the landing.
 				float boost = Mathf.Clamp(velocity.X+_pendingBoostImpulse.X,rail!.BaseSpeed,rail.BaseSpeed+18);
 				_pendingBoostImpulse = Vector2.Zero;
-				velocity = RailCourse.Launch(boost,gravity,charge);
+				var target = rail.Target(charge);
+				var course = rail.GetParent<LevelTile>().Course;
+				velocity = course.Launch(boost,gravity,charge,rail,target,GlobalPosition.X,late!=null);
+				if (late?.IsSticky==true) MagneticExit?.Invoke(late.EndPoint);
+				TransferLaunched?.Invoke(target,remaining is >=RailCourse.PerfectNear and <=RailCourse.PerfectFar);
 			}
 			return true;
 		}
@@ -307,6 +313,7 @@ public partial class PlayerController : CharacterBody2D
 
 	private void CancelJumpCharge()
 	{
+		_lateRail = null;
 		_edgeGrace = _jumpBuffer = _bufferedHold = 0;
 		_isChargingJump = false;
 		_jumpChargeTime = 0.0f;

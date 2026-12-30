@@ -7,6 +7,7 @@ instance uniform bool sticky = false;
 instance uniform vec2 miter;
 instance uniform vec4 section; // distance at start, finish layer, exposed left and right ends
 instance uniform vec3 substrate;
+instance uniform vec3 inlay = vec3(0.);
 varying vec3 edge;
 varying vec2 ends;
 
@@ -60,15 +61,21 @@ void fragment() {
         ALBEDO *= 1.-.88*crack;
         EMISSION = EMISSION*(1.-crack)+vec3(.34,.11,.04)*rim;
     }
-    vec3 honey = vec3(1.,.61,.11);
+    vec3 trim = worn ? vec3(1.,.43,.08) : vec3(.72,.8,.87);
     float sparkle = (.8+.36*grain.g)*(.85+.31*glint);
-    EMISSION += honey*(sparkle*(.74*line+.32*falloff)+stamp*1.1);
-    EMISSION += vec3(1.,.91,.58)*line*(.72*glint+.42*(1.-smoothstep(0.,16.,dist)));
-    if (sticky) {
+    EMISSION += trim*(sparkle*(.74*line+.32*falloff)+stamp*1.1);
+    EMISSION += trim*line*(.72*glint+.42*(1.-smoothstep(0.,16.,dist)));
+    if (dot(inlay,inlay)>0.) {
         float flux = pow(.5+.5*cos(.086*x-clock*5.),5.);
-        float rim = 1.-smoothstep(.32,.82,abs(edge.y-3.9));
-        vec3 pink = vec3(1.,.013,.53);
-        ALBEDO = pink*(.31+.29*flux);
-        EMISSION = pink*(.57+.38*flux+.83*rim)+vec3(1.,.51,.92)*(line+stamp);
+        if (sticky) {
+            // Keep a broad black face and trace the two rims in silver.
+            float rim = 1.-smoothstep(.19,.74,abs(edge.y-5.9));
+            METALLIC = .08;
+            ROUGHNESS = .78;
+            EMISSION = inlay*((1.1+.43*flux)*line+.54*rim+stamp);
+        } else {
+            ALBEDO = inlay*(.36+.23*polish);
+            EMISSION = inlay*(.62+.45*flux+.64*line)+vec3(.62)*stamp;
+        }
     }
 }

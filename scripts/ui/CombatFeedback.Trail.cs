@@ -16,7 +16,11 @@ public partial class CombatFeedback
     private static readonly Color Ion = new("47eaff");
     private static readonly Color Ember = new("ff681d"), Gold = new("ffcd42"), Dust = new("d5c6b2");
 
-    private (Chip Kind,Color Tint) Friction => _player.GrindFinish switch
+    private (Chip Kind,Color Tint) Friction => _player.ActiveRail?.Mineral is { } mineral ?
+        (mineral switch {
+            MineralType.Umbra => Chip.Arc, MineralType.Azure => Chip.Ice,
+            MineralType.Verdant => Chip.Leaf, MineralType.Lumen => Chip.Shard, _ => Chip.Filing
+        },GrindRail.Inlay(mineral)) : _player.GrindFinish switch
     {
         GrindRail.Surface.IceShelf => (Chip.Ice,new("a1e6ff")),
         GrindRail.Surface.Neon or GrindRail.Surface.Induction => (Chip.Arc,Ion),

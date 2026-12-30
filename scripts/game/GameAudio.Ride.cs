@@ -149,8 +149,9 @@ public partial class GameAudio
         float rise = rail || rider.IsWallRiding ? -rider.Velocity.Y : rider.IsOnFloor() ? -rider.GetRealVelocity().Y : 0;
         float climb = motion * Mathf.SmoothStep(12, 155, rise);
         Blend(_strain, climb > .01f ? -22 + Mathf.LinearToDb(climb) - _duck : -70, k, .86f + drive*.42f);
-        Blend(_coils, tuning*motion > .01f ? -25 + Mathf.LinearToDb(motion*Mathf.Sqrt(tuning)) - _duck : -70,
-            k, .8f + .39f*drive + .16f*tuning);
+        bool magnetic = rail && rider.StickyGrind;
+        Blend(_coils, magnetic ? -19 - _duck : tuning*motion > .01f ? -25 + Mathf.LinearToDb(motion*Mathf.Sqrt(tuning)) - _duck : -70,
+            k, magnetic ? .82f+.35f*drive+.38f*_railHold+.18f*charge : .8f + .39f*drive + .16f*tuning);
         bool damaged = riding && rider.Life <= rider.Capacity*.25f && !_press;
         Blend(_rattle, damaged && motion > .01f ? -27 + Mathf.LinearToDb(motion) - _duck : -70, k, .73f + .55f*drive);
         Blend(_overdrive, riding && rider.OverclockActive ? -18 - _duck : -70, k, .94f + .32f*_speed);
@@ -174,6 +175,7 @@ public partial class GameAudio
             k, .8f + shake*.48f);
         _railHold = rail ? Mathf.Min(1, _railHold + dt) : 0;
         float friction = -19 + _speed*6 - 2*_railHold - shake*(2 + 4*Mathf.Sin(_chatter)) - _duck;
+        if (magnetic) friction -= 4;
         for (int i = 0; i < _rails.Length; i++)
             Blend(_rails[i], rail && i == surface && speed > .025f ? friction : -70, k, .7f + _speed*.71f);
         _torch = riding ? Mathf.Max(0, _torch-dt) : 0;

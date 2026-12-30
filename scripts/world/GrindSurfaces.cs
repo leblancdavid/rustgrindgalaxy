@@ -5,12 +5,12 @@ using Beam = GrindRail.Surface;
 public sealed partial class PlaceholderModels
 {
     internal const float RailDepth = -5, CapWidth = 9;
-    private static (Color Tint,FinishMap Map) GrindMaterial(Beam style,Color tint) => style switch
+    private static (Color Tint,FinishMap Map) GrindMaterial(Beam style,Color tint,bool sticky=false) => style switch
     {
         Beam.Timber => (new Color("aa6937").Lerp(tint,.16f),FinishMap.Timber),
         Beam.Vine => (new Color("548748").Lerp(tint,.29f),FinishMap.Bark),
         Beam.Spine => (new("d4b58f"),FinishMap.Reef),
-        Beam.Geode => (new("9074cb"),FinishMap.Crystal),
+        Beam.Geode => (sticky ? new("253443") : new("9074cb"),FinishMap.Crystal),
         Beam.IceShelf => (new("88bede"),FinishMap.Ice),
         Beam.Stone or Beam.Wall => (tint.Lerp(new Color("b8a393"),.42f),FinishMap.Masonry),
         Beam.Rope => (new("c6965f"),FinishMap.Braid),
@@ -125,12 +125,12 @@ public sealed partial class PlaceholderModels
         }
     }
 
-    private void RailCap(Node3D root,GrindRail rail,float offset,Color tint,FinishMap finish)
+    private void RailCap(Node3D root,GrindRail rail,float offset)
     {
         _railCap ??= SurfaceMaps.Bind(new ShaderMaterial {
             Shader = GD.Load<Shader>("res://scripts/world/RailCap.gdshader")
         },FinishMap.Rail);
-        float height = rail.IsWorn ? 5.7f : rail.IsSticky ? 5 : 3.5f;
+        float height = rail.IsWorn ? 5.7f : rail.IsSticky ? 7 : rail.Mineral.HasValue ? 5.5f : 3.5f;
         float Slope(GrindRail other) => other == null ? 0 : Mathf.Tan((other.GlobalRotation-rail.GlobalRotation)*.5f);
         var miter = new Vector2(Slope(rail.PrevRail),Slope(rail.NextRail));
         var cap = new MeshInstance3D {
@@ -142,18 +142,64 @@ public sealed partial class PlaceholderModels
         cap.SetInstanceShaderParameter("worn",rail.IsWorn);
         cap.SetInstanceShaderParameter("sticky",rail.IsSticky);
         cap.SetInstanceShaderParameter("miter",miter);
-        cap.SetInstanceShaderParameter("section",new Vector4(offset,(int)finish,
+        cap.SetInstanceShaderParameter("section",new Vector4(offset,(int)FinishMap.Rail,
             rail.PrevRail == null ? 1 : 0,rail.NextRail == null ? 1 : 0));
-        var linear = tint.SrgbToLinear();
-        cap.SetInstanceShaderParameter("substrate",new Vector3(linear.R,linear.G,linear.B));
+        // Keep local wood, rope, stone and crystal supports below a steel running strip.
+        var steel = (rail.IsSticky ? new Color("10131b") : new Color("989ca1")).SrgbToLinear();
+        cap.SetInstanceShaderParameter("substrate",new Vector3(steel.R,steel.G,steel.B));
+        if (rail.Mineral is { } mineral)
+        {
+            var glow = GrindRail.Inlay(mineral).SrgbToLinear();
+            cap.SetInstanceShaderParameter("inlay",new Vector3(glow.R,glow.G,glow.B));
+        }
+    }
+
+    // Recessed plaques with a distinct silhouette for each effect. Their tops
+    // stay below the contact surface, including on slopes and suspended spans.
+    private static void MineralMarks(Scenery parts,GrindRail rail,float offset,MineralType mineral)
+    {
+        var tint = GrindRail.Inlay(mineral);
+        float start = Mathf.PosMod(26-offset,52);
+        for (float at=start;at<rail.Width-10;at+=52)
+        {
+            if (at<10) continue;
+            float x = at-rail.Width*.5f;
+            parts.Part(new(x,-8.5f,6),new(19,11,6),Ink,finish:FinishMap.Carbon);
+            void Mark(float dx,float dy,float w,float h,float angle=0) =>
+                parts.Part(new(x+dx,-8.5f+dy,9.5f),new(w,h,2),tint,angle,lit:true);
+            switch (mineral)
+            {
+                case MineralType.Cinder:
+                    for (int i=-1;i<=1;i++) Mark(i*5,0,2.7f,i==0 ? 9 : 6,-.27f);
+                    break;
+                case MineralType.Verdant:
+                    Mark(0,0,10,3);
+                    Mark(0,0,3,9);
+                    break;
+                case MineralType.Azure:
+                    for (int i=0;i<3;i++) Mark(0,0,2,10,Mathf.Pi*i/3);
+                    break;
+                case MineralType.Solar:
+                    for (int i=-1;i<=1;i+=2)
+                    {
+                        Mark(i*3.5f,1.8f,6.3f,2.2f,-.65f);
+                        Mark(i*3.5f,-1.8f,6.3f,2.2f,.65f);
+                    }
+                    break;
+                case MineralType.Lumen:
+                    Mark(0,0,6.8f,6.8f,Mathf.Pi/4);
+                    parts.Part(new(x,-8.5f,10.6f),new(3,3,1),Ink,Mathf.Pi/4);
+                    break;
+            }
+        }
     }
 
     // Long sections have square ends. Put bevels on the short pieces only,
     // or the chamfer would grow to several meters on a long straight.
     private void BuildGrindProfile(Node3D root,Scenery parts,GrindRail rail,Beam style,Color tint,float offset)
     {
-        var (face,map) = GrindMaterial(style,tint);
-        RailCap(root,rail,offset,face,map);
+        var (face,map) = GrindMaterial(style,tint,rail.IsSticky);
+        RailCap(root,rail,offset);
         float w = rail.Width, left = -w*.5f, right = w*.5f;
         var core = new Scenery();
         var round = new Scenery();
@@ -169,19 +215,19 @@ public sealed partial class PlaceholderModels
                     parts.Part(new(x+i*3,-5,0),new(2,8,14),Ice,.18f,lit:true);
             if (rail.CourseLine>0)
             {
-                var coil = new Color("ff49c7");
                 for (float x=left+20; x<right-14; x+=62)
                 {
                     parts.Part(new(x,-14,0),new(30,10,12),Ink,finish:FinishMap.Radiator);
                     for (int j=-2;j<=2;j++)
-                        parts.Part(new(x+5*j,-15,0),new(2.8f,9,14),coil,lit:true);
+                        parts.Part(new(x+5*j,-15,0),new(2.8f,9,14),GrindRail.StickyTint,lit:true);
                     parts.Part(new(x,-20,0),new(24,2,10),Cyan,lit:true);
                 }
-                if (rail.NextRail==null && rail.CourseLine<3)
-                    for (int j=0;j<4;j++)
-                        parts.Part(new(right-(j+.5f)*RailCourse.JumpDistance/4,-4,0),new(9,6,16),Gold,lit:true);
             }
         }
+        else if (rail.Mineral is { } mineral) MineralMarks(parts,rail,offset,mineral);
+        if (rail.NextRail==null && rail.Landing!=null)
+            for (int j=0;j<4;j++)
+                parts.Part(new(right-(j+.5f)*RailCourse.JumpDistance/4,-4,0),new(9,6,16),Gold,lit:true);
         void Run(float y,float z,float height,float depth,Color color,FinishMap finish) =>
             core.Part(new(0,y,z),new(w,height,depth),color,finish:finish);
         void Tube(float x,float y,float z,float length,float diameter,Color color,FinishMap finish) =>
@@ -324,7 +370,7 @@ public sealed partial class PlaceholderModels
                     float tilt = rng.NextSingle()*1.16f-.58f;
                     var axis = new Vector3(Mathf.Sin(tilt),-Mathf.Cos(tilt),0);
                     var site = new Vector3(x,-6,0);
-                    parts.Shards.Part(site+axis*h*.46f,new(rng.Next(8,16),h,10),face.Lerp(Cyan,rng.NextSingle()*.59f),
+                    parts.Shards.Part(site+axis*h*.46f,new(rng.Next(8,16),h,10),face.Lerp(rail.IsSticky ? Steel : Cyan,rng.NextSingle()*.59f),
                         Mathf.Pi+tilt,yaw:x);
                     if (rng.Next(3)!=0)
                         parts.Shards.Part(new(x+3,-10,4),new(6,h*.59f,6),bright,Mathf.Pi+tilt-.42f);
@@ -401,11 +447,12 @@ public sealed partial class PlaceholderModels
         }
     }
 
-    private static bool NaturalRailMount(Scenery posts,Vector2 center,Beam style,float length,float angle)
+    private static bool NaturalRailMount(Scenery posts,Vector2 center,GrindRail rail,float length,float angle)
     {
+        var style = rail.RenderedFinish;
         bool wood = style is Beam.Vine or Beam.Timber;
         if (!wood && style is not (Beam.Spine or Beam.Geode or Beam.Stone or Beam.IceShelf or Beam.Wall)) return false;
-        var (color,map) = GrindMaterial(style,new Color("7d6955"));
+        var (color,map) = GrindMaterial(style,new Color("7d6955"),rail.IsSticky);
         Vector3 At(float x,float h) => new Vector3(center.X,center.Y,-6) + new Vector3(x,h-length*.5f,0).Rotated(Vector3.Back,angle);
         posts.Part(At(0,length*.5f),new(wood ? 8 : 13,length,9),color.Darkened(.28f),angle,finish:map);
         if (length<24) return true;

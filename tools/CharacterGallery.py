@@ -838,13 +838,45 @@ def regional_gallery(motion=False):
                  realtime_counts=[105, 108, 60, 60])
 
 
+def mineral_gallery():
+    """MineralRailSmoke --campaign: compare strip markings and the live grind cues."""
+    rows = [
+        (306, [("rail-verdant", "Verdant   /   Repair hull", (170, 267, 1250, 726)),
+               ("rail-umbra", "Umbra   /   Automatic balance and traction", (152, 269, 1232, 728))]),
+        (306, [("rail-cinder", "Cinder   /   Strike nearby enemies", (276, 295, 1356, 754)),
+               ("rail-azure", "Azure   /   Chill enemies ahead", (251, 266, 1331, 725))]),
+        (306, [("rail-solar", "Solar   /   Carry speed into a jump", (144, 267, 1224, 726)),
+               ("rail-lumen", "Lumen   /   Block one projectile", (352, 267, 1432, 726))]),
+        (306, [("rail-steel", "Steel   /   Balance with left and right", (178, 267, 1258, 726)),
+               ("rail-parkour", "Umbra Parkour   /   Catch between rings", (411, 145, 1851, 757))]),
+    ]
+    sheet = Image.new("RGB", (1452, sum(height+52 for height, _ in rows)), "#0a1121")
+    visual_rows(sheet, rows, source, 0, 0, sheet.width)
+    sheet.save(output / "MineralRails.jpg", quality=94, subsampling=0)
+
+
+def powered_gallery():
+    """TransferSmoke --polish: takeoff, landings and stacked awards in live play."""
+    rows = [
+        (324, [("course-3-101", "Helix   /   Follow the lit rail", (356, 144, 1796, 792)),
+               ("course-4-66", "Breakaway   /   Release over gold", (306, 154, 1746, 802))]),
+        (324, [("course-5-101", "High Road   /   Upper branch at 90% charge", (356, 133, 1796, 781)),
+               ("course-6-101", "Steam Lift   /   Jump through the plume", (356, 145, 1796, 793))]),
+        (324, [("course-7-174", "Cascade   /   Three downhill transfers", (480, 178, 1920, 826)),
+               ("course-3-140", "Helix   /   Kickflip into a Perfect Transfer", (0, 398, 920, 812))]),
+    ]
+    sheet = Image.new("RGB", (1452, sum(height+52 for height, _ in rows)), "#0a1121")
+    visual_rows(sheet, rows, source, 0, 0, sheet.width)
+    sheet.save(output / "PoweredCrossings.jpg", quality=94, subsampling=0)
+
+
 def transfer_gallery(motion=False):
     """TransferSmoke's rail crossing and three terrain hazards."""
     rows = [
-        (312, [("transfer-74", "Sticky rail   /   Charge before the gold bars", (368, 178, 1748, 776)),
+        (312, [("transfer-74", "Umbra rail   /   Charge before the gold bars", (368, 178, 1748, 776)),
                ("transfer-105", "First jump   /   Ice Carver pulse warning", (368, 178, 1748, 776))]),
-        (312, [("transfer-140", "Second rail   /   Charge on the climb", (368, 178, 1748, 776)),
-               ("transfer-180", "Peak Harrier   /   Dive warning", (368, 135, 1748, 733))]),
+        (312, [("transfer-140", "Second rail   /   Charge on the climb", (0, 145, 1440, 769)),
+               ("transfer-180", "Peak Harrier   /   Dive warning", (480, 135, 1860, 733))]),
         (262, [(key, title, (170, 122, 1328, 764)) for key, title in
                [("avalanche", "Snow peaks   /   Avalanche"), ("landslide", "Basalt wastes   /   Landslide"),
                 ("roots", "Verdant grove   /   Thorn roots")]]),
@@ -853,7 +885,7 @@ def transfer_gallery(motion=False):
     visual_rows(sheet, rows, source, 0, 0, sheet.width)
     sheet.save(output / "RailTransfers.jpg", quality=94, subsampling=0)
     if motion:
-        playback("transfer", "TransferPlayback", ["Sticky rails  /  High Step", "Avalanche", "Landslide", "Thorn roots"],
+        playback("transfer", "TransferPlayback", ["Umbra rails  /  High Step", "Avalanche", "Landslide", "Thorn roots"],
                  realtime_counts=[132, 70, 70, 70])
 
 
@@ -964,6 +996,10 @@ if __name__ == "__main__":
         daylight_gallery()
         if (source / "smoke-sand-tailwind.png").exists():
             regional_gallery()
+    if all((source / f"smoke-course-{i}-174.png").exists() for i in range(3, 8)):
+        powered_gallery()
+    if (source / "smoke-rail-parkour.png").exists():
+        mineral_gallery()
     if all((source / f"smoke-{name}-on.png").exists() for name in ("rail-glow", "flame-light")):
         lighting_gallery()
     if (source / "smoke-debris.png").exists():

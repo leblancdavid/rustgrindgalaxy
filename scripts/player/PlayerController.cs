@@ -569,7 +569,7 @@ public partial class PlayerController : CharacterBody2D
 			return;
 		}
 
-		if (TryReleaseJump(ref velocity, inputDirection, false))
+		if (TryReleaseJump(ref velocity, inputDirection, false, gravity))
 		{
 			Velocity = velocity;
 			MoveAndSlide();

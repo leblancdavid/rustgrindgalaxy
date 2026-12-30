@@ -28,6 +28,10 @@ Paired [guardian input tests](SIMULATION.md#guardian-inputs) compare tapping and
 
 An unaided campaign still needs testing. Check whether players can find recent gear, loose parts and stored tools after extraction. Watch for missed **During** attacks and the warning when replacing the last ranged flip or grab. Test controller navigation on hardware and sustained audio comfort. [Simulation results](SIMULATION.md#current-forecast) show that mineral spending and equipment choice can both put a build far above guardian Power. Compare manual guardian fights with the scripted inputs before changing health or route length.
 
+## Mineral rail playtest
+
+The [six mineral rails](ENVIRONMENT_INVENTORY.md#mineral-rails) are live. Check whether riders can spot green Verdant repairs and black Umbra catches before committing to a jump. Try the Parkour rings with and without the two optional Umbra rails. Compare the value of a hull repair, a one-shot prism and a faster exit on runs with starter and late-game equipment.
+
 ## Archived integration review
 
 Everything below records earlier recommendations and assumptions. Current behavior and priorities are described above.

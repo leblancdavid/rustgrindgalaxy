@@ -11,6 +11,8 @@ public partial class LevelTile : Node2D
     public RideEvent Event { get; set; }
     public string CrossingHint { get; set; } = "";
     internal GrindRail CourseEntry;
+    internal RailCourse Course;
+    public int CourseVariant => Course?.Variant ?? -1;
     public bool IsRailCourse => CourseEntry != null;
     [Export] public float TileWidth = 1280.0f;
     [Export] public float LeftGroundY = 164.0f;

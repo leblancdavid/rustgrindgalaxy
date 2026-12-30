@@ -100,6 +100,36 @@ public partial class ArcadeFixtures : Node
         return true;
     }
 
+    public bool CheckTrialCompatibility(GameState state)
+    {
+        if (!GameState.Smoke || state.Data.Daily is not { MineralRails:true, NewCrossings:true, ExpandedRoute:true } best) return false;
+        // Retain both generations of sticky-only trials (three and eight layouts).
+        best.MineralRails = false;
+        try
+        {
+            foreach (bool eight in new[] { false,true })
+            {
+                best.NewCrossings = eight;
+                if (!state.StartTrial() || state.ActiveMission.Route is not { Expanded:true, MineralRails:false } route ||
+                    route.NewCrossings!=eight) return false;
+                state.EndPractice();
+            }
+        }
+        finally
+        {
+            if (state.ActiveMission!=null) state.EndPractice();
+            best.NewCrossings = true;
+            best.MineralRails = true;
+        }
+        if (!state.StartTrial()) return false;
+        try
+        {
+            var race = state.ActiveMission.Race;
+            return state.ActiveMission.Route.MineralRails && race.Previous.Count==best.Ticks+1;
+        }
+        finally { state.EndPractice(); }
+    }
+
     public bool Revisit(GameState state) => GameState.Smoke && state.PrepareMission(state.Data.Discoveries[0].Id);
 
     public void StageDrop(World world,bool loose)

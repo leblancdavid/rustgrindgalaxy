@@ -4,10 +4,13 @@ using System.Collections.Generic;
 public sealed partial class PlaceholderModels
 {
     private readonly List<System.Action<float>> _passageMotion = new();
+    private Vector3 _fieldRider;
     internal static Vector3 PhaseCenter(Vector2 floor) => new(floor.X,40-floor.Y,-12);
 
-    public void UpdatePassages(float time)
+    public void UpdatePassages(float time,PlayerController rider)
     {
+        _fieldRider = rider.IsDead || rider.IsRecovering || _weather.ReducedMotion ?
+            new Vector3(-10000,0,0) : MissionView3D.Point(rider.RailPivot);
         // The car and door follow the simulation even with motion reduced.
         foreach (var animate in _passageMotion) animate(_weather.ReducedMotion ? 0 : time);
     }
@@ -337,6 +340,8 @@ public sealed partial class PlaceholderModels
         }
         void Vent(float x)
         {
+            if (lava) LavaCracks(root,new(x,floor+1,0));
+            else ReefSchool(root,new(x,floor,-46));
             var tint = lava ? new Color("ff651b") : new Color("58faff");
             float height = lava ? PassageTile.GeyserHeight : PassageTile.JetHeight;
             var column = Flow(x,PassageTile.JetRadius*2.5f,height*1.56f);
@@ -384,6 +389,11 @@ public sealed partial class PlaceholderModels
                 mouth.SetShaderParameter("burst",burst);
                 spray.SetShaderParameter("clock",time);
                 spray.SetShaderParameter("burst",burst);
+                if (!lava)
+                {
+                    var local = _fieldRider-root.Position;
+                    spray.SetShaderParameter("rider",new Vector2(local.X-x,local.Y-floor));
+                }
                 if (burst>0) spray.SetShaderParameter("contact",tile.VentContact);
             });
             for (int j=-4;j<=4;j++)
@@ -404,7 +414,13 @@ public sealed partial class PlaceholderModels
         foreach (var (start,end,line) in tile.Gusts)
         {
             var wind = Flow((start+end)*.5f,end-start,line*3);
-            _passageMotion.Add(time => wind.SetShaderParameter("clock",time));
+            _passageMotion.Add(time =>
+            {
+                wind.SetShaderParameter("clock",time);
+                var local = _fieldRider-root.Position;
+                wind.SetShaderParameter("rider",new Vector2((local.X-start)/(end-start),(local.Y-floor)/line));
+                wind.SetShaderParameter("extent",new Vector2(end-start,line));
+            });
             // Wind socks at the edges show the opposing flows even when frozen.
             foreach (float x in new[] { start,end })
             {
@@ -442,6 +458,7 @@ public sealed partial class PlaceholderModels
         }
         if (hazard.Roots)
         {
+            SplitSoil(root,foot,hazard,stone);
             var wood = new Color("965134");
             for (int j=-1;j<=1;j++)
             {
@@ -462,14 +479,18 @@ public sealed partial class PlaceholderModels
         }
         else
         {
+            LooseBank(root,foot,hazard,shell,crown);
             // The bank of loose material descends from the back of the trail.
             // The debris reaches the riding plane as its damage window opens.
             for (int i=0;i<14;i++)
             {
                 float t = i/13f;
-                var p = foot+new Vector3(125+64*t,115*t*t-8,-33-90*t);
-                ground.Rocks.Part(p,new(91,56,66),stone.Darkened(.26f),i,yaw:i);
-                ground.Rocks.Part(p+new Vector3(-15,23,0),new(74,28,51),shell,i*.12f,yaw:i);
+                foreach (int side in new[] {-1,1})
+                {
+                    var p = foot+new Vector3(side*(125+64*t),115*t*t-8,-33-90*t);
+                    ground.Rocks.Part(p,new(91,56,66),stone.Darkened(.26f),i,yaw:i);
+                    ground.Rocks.Part(p+new Vector3(-side*15,23,0),new(74,28,51),shell,i*.12f,yaw:i);
+                }
             }
             for (int j=-2;j<=2;j++)
             {
@@ -607,8 +628,11 @@ public sealed partial class PlaceholderModels
                     float u = Mathf.PosMod(t*.33f,1);
                     height = rim+19+4*u*(1-u)*(upper ? 78 : 121);
                 }
-                debris.Position = new(center.X+26*Mathf.Sin(.63f*t),height,center.Z+12*Mathf.Cos(t));
-                debris.Rotation = new(.38f*Mathf.Sin(t),.36f*t,phase+.51f*time*Mathf.Cos(phase));
+                var p = new Vector3(center.X+26*Mathf.Sin(.63f*t),height,center.Z+12*Mathf.Cos(t));
+                var drift = root.Position+p-_fieldRider;
+                float wake = 1-Mathf.SmoothStep(58,202,drift.Length());
+                debris.Position = p + new Vector3(drift.X*.48f,38,-44)*wake;
+                debris.Rotation = new(.38f*Mathf.Sin(t),.36f*t+1.3f*wake,phase+.51f*time*Mathf.Cos(phase)+wake);
             });
         }
     }

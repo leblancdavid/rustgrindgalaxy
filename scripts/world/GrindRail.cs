@@ -45,13 +45,56 @@ public partial class GrindRail : Node2D
     private float _wear;
     private float _repair;
     public bool IsWorn => _wornRoot != null;
-    public bool IsSticky { get; internal set; }
-    // 1–3 are the powered jumps over a gap. Ordinary sticky lines have no motor.
-    public int CourseLine { get; internal set; }
-    internal void MakeSticky()
+    // Black Umbra steel uses a cool silver rim so the catch point stays visible
+    // against both the caves and the sky. This is also the board's arc color.
+    internal static readonly Color StickyTint = new("b7dafa");
+    internal static Color Inlay(MineralType mineral) => mineral switch
     {
+        MineralType.Cinder => new("ff491c"),
+        MineralType.Verdant => new("36ff58"),
+        MineralType.Azure => new("36beff"),
+        MineralType.Solar => new("ffdf14"),
+        MineralType.Lumen => new("fffde7"),
+        _ => StickyTint
+    };
+    internal MineralType? Mineral { get; private set; }
+    public int MineralId => Mineral.HasValue ? (int)Mineral.Value : -1;
+    public bool IsSticky => Mineral==MineralType.Umbra;
+    // Numbered within this crossing. Ordinary sticky lines have no motor.
+    public int CourseLine { get; internal set; }
+    internal GrindRail Landing, HighLanding;
+    public bool Upper { get; internal set; }
+    internal GrindRail Target(float charge) => HighLanding!=null && charge>=RailCourse.HighCharge ? HighLanding : Landing;
+    // Progress belongs to the entire line. Joints, reverse travel and catching
+    // the same line again cannot grant fresh repairs or another prism.
+    private GrindRail _mineralRoot;
+    private float _nextPulse;
+    private int _charges;
+    private const float ChargeDistance = 60;
+    internal bool Spent => _mineralRoot?._charges==0;
+    internal float ChargeFraction => !Spent && Mineral is MineralType.Lumen or MineralType.Verdant
+        ? 1-_mineralRoot._nextPulse/ChargeDistance : 0;
+    internal void MakeMineral(MineralType mineral)
+    {
+        if (IsWorn || Mineral.HasValue) return;
+        _charges = mineral switch { MineralType.Verdant => 5, MineralType.Lumen => 1, _ => -1 };
+        _nextPulse = mineral is MineralType.Cinder or MineralType.Azure ? 36 : ChargeDistance;
         for (var span = this; span != null; span = span.NextRail)
-            span.IsSticky = true;
+        {
+            span.Mineral = mineral;
+            span._mineralRoot = this;
+        }
+    }
+
+    internal bool AdvanceMineral(float distance)
+    {
+        if (_mineralRoot is not { } line || line._charges==0 || Mineral is MineralType.Umbra or MineralType.Solar)
+            return false;
+        line._nextPulse -= distance;
+        if (line._nextPulse>0) return false;
+        if (line._charges>0) line._charges--;
+        line._nextPulse += Mineral switch { MineralType.Cinder => 80, MineralType.Azure => 150, _ => ChargeDistance };
+        return true;
     }
     public bool IsCollapsed => _wornRoot is { _repair: > 0 };
     public float Strain => (_wornRoot?._wear ?? 0) / WearSeconds;
@@ -63,7 +106,7 @@ public partial class GrindRail : Node2D
     // One budget for the entire line, including bends and cross-tile links.
     internal void MarkWorn()
     {
-        if (IsSticky) return;
+        if (Mineral.HasValue) return;
         for (var span = this; span != null; span = span.NextRail)
             span._wornRoot = this;
     }
@@ -74,10 +117,18 @@ public partial class GrindRail : Node2D
         if (IsCollapsed) return false;
         root._wear += seconds;
         if (root._wear < WearSeconds) return true;
-        root._repair = RepairSeconds;
+        Collapse();
+        return false;
+    }
+
+    internal void Collapse()
+    {
+        if (_wornRoot is not { } root || IsCollapsed) return;
+        // The Breakaway lead-in must be ready again after a missed crossing.
+        root._wear = WearSeconds;
+        root._repair = CourseLine>0 ? 1f : RepairSeconds;
         root.SetLineAvailable(false);
         root.SetPhysicsProcess(true);
-        return false;
     }
 
     private void SetLineAvailable(bool available)

@@ -56,7 +56,9 @@ In a new Rust Belt campaign, probes **2–5** find Cinder vents and Solar storms
 
 **[Regional passages](docs/art/RegionalPassages.jpg):** Follow bouncing cargo off an asteroid ledge, ride rising bubbles above a reef, or launch through a lava geyser. In a sandstorm, watch the windsocks and jump above the dusty headwind to catch a tailwind. [Watch all four in motion.](docs/art/RegionalPlayback.webp) Listen for cracking rock and watch for moving snow, falling boulders and sprouting thorn roots. Charge a jump or brake until the trail clears.
 
-**[Sticky rails](docs/art/RailTransfers.jpg):** After the opening ride, optional rails can randomly turn up pink with paired white clamps. They balance the board for the whole grind. At a powered crossing, hold **Shift / Y** before the first rail, charge **Space / A** and release over the gold bars. Keep holding grind to catch each powered line. Watch for a rival on the middle rail and an interceptor above the last jump. [Watch a crossing and three dodges.](docs/art/TransferPlayback.webp)
+**[Mineral rails](docs/ENVIRONMENT_INVENTORY.md#mineral-rails):** After the first extraction, watch the strip on top of each rail. Gray steel is a normal grind. Green crosses repair your hull, yellow chevrons build speed, red vents throw sparks, blue snowflakes chill enemies and white diamonds charge a projectile shield. **Black Umbra rails** with silver edges and paired clamps keep the board balanced, even uphill.
+
+**[Powered crossings](docs/art/PoweredCrossings.jpg):** Hold **Shift / Y** before the first rail. Charge **Space / A**, release over gold and keep holding grind to catch the rail under the arrows. Aim for the mint center to score a Perfect Transfer. [Eight crossing layouts](docs/ENVIRONMENT_INVENTORY.md#grind-segments) include a collapsing runway, an upper path with extra minerals and a downhill triple jump. A rival can jump alongside you and an interceptor guards the last landing. [Watch a crossing and three dodges.](docs/art/TransferPlayback.webp)
 
 The [lighting](docs/ENVIRONMENT_INVENTORY.md#planet-lighting) cycles through dawn, day, sunset and night during the ride.
 

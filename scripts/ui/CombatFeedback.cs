@@ -51,6 +51,8 @@ public partial class CombatFeedback : Node2D
         _boss = player.GetParentOrNull<World>()?.ActiveLevel.Boss;
         player.HullFeedback += Hull;
         player.HullImpact += OnHullImpact;
+        player.MagneticExit += MagneticBurst;
+        player.CinderBurst += ThrowSparks;
         player.Intercepted += OnIntercepted;
         player.AttackShown += OnCast;
         player.ChillApplied += ShowHealth;
@@ -67,6 +69,8 @@ public partial class CombatFeedback : Node2D
         _player.LandedTricks -= Touchdown;
         _player.HullFeedback -= Hull;
         _player.HullImpact -= OnHullImpact;
+        _player.MagneticExit -= MagneticBurst;
+        _player.CinderBurst -= ThrowSparks;
         _player.Intercepted -= OnIntercepted;
     }
 
@@ -450,6 +454,8 @@ public partial class CombatFeedback : Node2D
         _building = false;
         Vector2 rider = RiderPosition;
         DrawBoardTrail(passage);
+        DrawMineralEffects();
+        DrawMagnetism(lights);
         DrawCausticWake();
         bool visibleRider = !_player.IsDead && _rider.Frame.Visible;
         if (_player.DischargeReady && visibleRider)
@@ -464,7 +470,8 @@ public partial class CombatFeedback : Node2D
         }
         // Keep the rider visible throughout hit protection, including mid-flip.
         if (visibleRider && _player.ShowShield)
-            Shield(rider, ShieldRadius, Fade(Ion, _player.IsGrinding ? .37f : .47f),true);
+            Shield(rider, ShieldRadius, _player.PrismReady ? Fade(GrindRail.Inlay(MineralType.Lumen),.74f) :
+                Fade(Ion, _player.IsGrinding ? .37f : .47f),true);
         else if (visibleRider && _player.InvulnerabilityTimeRemaining > 0)
             Shield(rider, 25, Fade(Ion, .52f*Mathf.SmoothStep(0,.14f,_player.InvulnerabilityTimeRemaining)),true);
         foreach (var shot in _shots)

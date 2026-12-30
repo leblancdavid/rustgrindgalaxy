@@ -214,7 +214,7 @@ The multi-seed comparisons from **Earlier routes** through **Guardian inputs** p
 
 On 738 with `--ride-third`, the pilot bought the third probe with earned scrap and kept the same equipment. It rode past every enemy on the asteroid and extracted with 19 minerals. Patrols dealt 145 damage and hazards dealt another 10.
 
-On the funded `PatrolSmoke` chart (731), the third Basic destination had 23 patrol enemies. Only three had 25 HP or less. The ground guard had 56 HP and the scout had 34 HP. Across seven missions, the test found 24 random sticky lines, including two at biome boundaries, and 22 worn lines.
+On the funded `PatrolSmoke` chart (731), the third Basic destination had 23 patrol enemies. Only three had 25 HP or less. The ground guard had 56 HP and the scout had 34 HP. Across seven missions, the test found 23 optional [mineral lines](ENVIRONMENT_INVENTORY.md#mineral-rails), including one at a biome boundary, and 24 worn lines.
 
 To isolate attack timing, the test starts the rider 21 m to the left of the shooter, then brakes on the first shot. Times below are physics ticks at 60 Hz. Repeat measures the time between the first shots of consecutive attacks, including all rounds in a volley. The rank 3 Sun Idol held its aim fixed throughout the 0.50 s warning.
 

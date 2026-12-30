@@ -76,6 +76,7 @@ internal sealed class RideStyle
     }
     internal float RailDistance => _rail;
     internal void StartRail() => _rail = 0;
+    internal void RailBonus(int points) => Score += points;
     internal bool Grind(float distance)
     {
         float before = _rail;

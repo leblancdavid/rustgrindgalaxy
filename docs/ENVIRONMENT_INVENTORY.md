@@ -707,25 +707,53 @@ The pad tops provide a second cue alongside the glowing arrows. Boost pads have 
 
 ![Sixteen grind profiles at the same scale and two live examples showing board contact and a worn crossing](art/GrindSurfaces.jpg)
 
-Look for a thin amber glint along the top and paired marks at exposed ends. **Highlight rails** outlines ordinary rails in yellow, worn rails in orange-red and sticky rails in pink. The ship practice rail uses the same rendering path. Wall faces, braces, crystal tips and hanging details are decorative.
+Look for a brushed gray metal strip and paired marks at exposed ends. **Highlight rails** outlines ordinary rails in silver, worn rails in orange-red and mineral rails in their effect color. Black rails use a cool silver rim. The ship practice rail uses the same rendering path. Wall faces, braces, crystal tips and hanging details are decorative.
 
-**Sticky rails** have a bright pink cap, paired white clamps and an infinity indicator. Once caught, a sticky line keeps its speed through climbs and centers balance until the rider jumps, reaches an end or leaves the ride. All connected spans share the property. The line cannot wear out. After the opening ride, each optional line eligible for random wear has a 20% chance to be sticky, including ordinary rails at biome boundaries. The roll skips the spawn, events, gap crossings, hidden rails and authored worn lines. Campaign and solo runs use the same draw order.
-
-Small branching cracks cross the lip of worn lines. Grinding adds strain across connected spans and repeat landings. Only the line under the board shakes, by up to 0.55 px. Jumping off stops the motion and preserves the strain. After 1.1 seconds of total contact the line drops, then returns after four seconds with its wear timer reset. Reduced Motion stops shaking; either Reduced Motion or Reduced Flash steadies the glow. Outside the guaranteed worn platforms, optional lines have an 18% seeded chance of wear, excluding sticky lines, the start, gap crossings and event tiles.
+Small branching cracks cross the lip of worn lines. Grinding adds strain across connected spans and repeat landings. Only the line under the board shakes, by up to 0.55 px. Jumping off stops the motion and preserves the strain. After 1.1 seconds of total contact the line drops, then returns after four seconds with its wear timer reset. Reduced Motion stops shaking; either Reduced Motion or Reduced Flash steadies the glow. Outside the guaranteed worn platforms, optional lines have an 18% seeded chance of wear, excluding mineral lines, the start, gap crossings and event tiles.
 
 `RailCap.gdshader` uses distance along the connected line for the glint and cracks. The lower corners meet at a miter through bends; the upper edge follows `GrindRail` exactly. Supports stand upright on the sampled floor. Their tops sit lower on steeper slopes so the downhill corner stays below the board. `Ravine` and `CableCrossing` use eight linked sloping spans between flat approaches. The rider follows the 88 px or 56 px dip respectively, with the pickup above the low point.
 
 `GrindSurfaces.cs` fits whole pairs of forged links to a chain span. Rope and vine share a three-strand twist, with matching cross sections at each repeat. Wrapped ends, inset stone diamonds and metal collars distinguish the materials. Pipe drains, truss plates and cable saddles sit below the contact line. Biome fittings follow the distance along the crossing and skip bends that would cut through the plate. Leaves, coral forks and crystal clusters grow at irregular intervals within those clearances.
 
-Center each collar on its beam. The wall and ledge sit farther back than the grind cap. On intact industrial and neon lines, `Scenery.Part` with `striped:true` paints three slashes on both faces of a fitting. Omit this paint on worn lines. `RailCap.gdshader` draws the amber contact line and the cracks independently of the fittings.
+Center each collar on its beam. The wall and ledge sit farther back than the grind cap. On intact industrial and neon lines, `Scenery.Part` with `striped:true` paints three slashes on both faces of a fitting. Omit this paint on worn lines. `RailCap.gdshader` draws the contact strip and the cracks independently of the fittings.
+
+### Mineral rails
+
+![Live grinds on six mineral rails and plain steel, plus the optional Umbra catches between Parkour rings](art/MineralRails.jpg)
+
+After the opening ride, one in three eligible lines rolls a mineral. Most match the region. On the tile immediately before or after a biome change, one in four mineral rolls borrows the neighboring region’s mineral if available. Basalt wastes and planetary relay bases use the primary and secondary deposits respectively. A region with no local or neighboring mineral keeps its steel rails.
+
+| Strip and marking | What the grind does | Home regions |
+|---|---|---|
+| **Cinder** · red-orange vents | After 1.8 m, then every 4 m, throw sparks that hit enemies within 5 m, including flyers. | Industrial, Cinder vents |
+| **Verdant** · green crosses | Repair 2% of maximum hull per 3 m while damaged. Five repairs per line. Full hull preserves charges. | Jungle, Rolling hills, Verdant grove |
+| **Azure** · ice-blue snowflakes | After 1.8 m, then every 7.5 m, a frost wave travels 10 m ahead. Chill slows enemies by 40% for two seconds and sets up [Shatter](TRICK_SUBMODULES.md). | Snow peaks, Underwater, Azure fjord |
+| **Solar** · yellow chevrons | Accelerate toward 120% of the usual rail speed limit. Carry the speed into an ollie or off the end. | Sky city, Solar storm |
+| **Lumen** · pearl-white diamonds | After 3 m, a prism blocks one projectile. It lasts until used or one second after leaving the line. Contact and hazards bypass it. | Desert, Ancient ruins, Lumen dunes |
+| **Umbra** · black with silver edges and paired clamps | Sticky traction holds the board uphill and keeps balance centered. Arcs link the board to the rail. Look for the infinity symbol. | Caves, Umbra depths |
+
+The whole connected line shares one effect and its remaining charges. Passing a joint, turning back, remounting or returning from a checkpoint never refills a spent line. Mineral lines cannot wear out. The random roll skips the starting tile, events, crossings, hidden rails and authored worn lines. Campaign and solo trials use the same placement sequence; solo trials skip random wear. In Caves and Umbra depths, the Parkour event adds two black rails between the three rings. The deck route remains open.
 
 ### Grind segments
 
 ![A rail crossing and three jumps over regional hazards](art/RailTransfers.jpg)
 
-One third of standard passes roll **High Step**, **Switchback** or **Long Jump** in the crossing slot. `RailCourse` uses a different combination of heights, banks and rail material for each of 22 biomes. A checkpoint precedes the 39.2 m gap. Hold grind to mount the flat entry from the deck. The three disconnected lines each boost on capture. Pink coils mark powered rails. Charge on approach to the end of the first two lines and release on the four gold bars. At a quarter charge or more, the last 3.4 m of each takeoff regulates the launch for local gravity and incoming speed. Keep holding grind to catch the next line. Steering, tricks and early jumps use the normal controls.
+![The five new powered courses, a charged takeoff and three simultaneous transfer bonuses](art/PoweredCrossings.jpg)
 
-`MobRoster.RailPatrol` pairs a board rider on the middle line with a flying interceptor over the last transfer. The rival follows the same joints and slopes as the board, including through attack warnings and stagger. The interceptor sweeps the landing, climbs back after a pass and can break formation to attack. Each region has its own pair, paint, equipment and attack combination. Solo races omit both enemies.
+Gaps in Caves and Umbra depths always get a powered crossing on new routes. Elsewhere the chance is one in three. `RailCourse` supplies eight layouts in each of 22 biomes. The powered lines use black Umbra traction and a motor tuned for each jump. Hold grind to mount the entry from the deck. The lines boost on capture. A checkpoint precedes the 39.2 m gap (43.7 m on Cascade). The white needle tracks distance to takeoff; the upper bar shows jump charge. At a quarter charge or more, release over the last 3.4 m marked in gold. The launch accounts for gravity, speed and the next landing. Keep holding grind through the gap. Steering and tricks still use the normal controls.
+
+| Powered crossing | What to watch for |
+|---|---|
+| High Step | Climb to a higher landing, then follow the local bank. |
+| Switchback | A dip or rise leads to a higher final step. |
+| Long Jump | A faster motor carries the board over two wider gaps. |
+| Helix | Two blue ribbons spiral behind the bank. Only the black rails catch the board. |
+| Breakaway | The worn entry shakes and drops as you leave it. Catch the sticky rail beyond it. |
+| High Road | At 90% charge the blue landing arrows switch to gold above the upper rail. Catch it for two extra minerals. Both paths rejoin at the last jump. |
+| Steam Lift | Geysers erupt through both gaps as the rider approaches. The gold strip sets the arc; the spray adds no second impulse. |
+| Cascade | Four lines descend from a high crest. Charge again on each landing for three jumps. |
+
+`MobRoster.RailPatrol` pairs a board rider on the second line with a flying interceptor over the last transfer. The rival follows the actual joints, crouches to attack and can jump to the next rail alongside the player. A committed warning keeps its position through release. Twin exhaust trails follow the interceptor's banking pods. The defeated rival and board tumble separately after combat settles. Each region has its own pair, paint, equipment and attack combination. Solo races omit both enemies.
 
 Each standard mission gets one of the following [eight layouts, shown at ride distance](art/GrindLines.jpg). It uses a spare terrain slot after the regional profile or takes the late traversal slot. The introductory mission keeps its training sequence. Every layout has a continuous lower deck and a mineral on the elevated route.
 
@@ -746,7 +774,9 @@ Authored surfaces take priority over the ordinary biome pool. Biome details incl
 
 After the opening mission, `MissionRoute.AddPassages` fills up to two ordinary terrain slots per ride. It leaves at least two segments between passages and keeps the long descent, events, crossings and grinding challenges intact. Rival warships reserve the first pick for a gravity outage. `PassageTile` owns the collision surfaces and rider transfers. `PassageModels` renders them in the mission view.
 
-Regional passages avoid the tiles immediately before events and on either side of a crossing. Asteroids prioritize a Gravity Pocket. Other eligible slots have a 75% chance of their regional passage. Each of the seven effects has three layouts. A first clear records `TrialBiomePassages`, `TrialExpandedRoute` and, if the course includes the asteroid drop, `TrialGravityDrop`. Earlier trials retain the corresponding generation rules. A same-day sprint record also keeps its course version.
+Regional passages avoid the tiles immediately before events and on either side of a crossing. Asteroids prioritize a Gravity Pocket. Other eligible slots have a 75% chance of their regional passage. Each of the seven effects has three layouts. A first clear records `TrialBiomePassages`, `TrialExpandedRoute`, `TrialNewCrossings`, `TrialMineralRails` and, if the course includes the asteroid drop, `TrialGravityDrop`. Earlier trials retain the corresponding generation rules. A same-day sprint record also keeps its course version.
+
+The first snow and shale slide from the back of the slope on the warning clock. Soil splits before thorn roots rise. Reef fish scatter, bubbles part and floating salvage lifts away as the board approaches. The lava seams warm up near a vent and the two wind bands curl around the rider. These reactions add no collision shapes. Reduced Motion keeps the playable wave, emergence and landing markers visible.
 
 | Passage | Cue and effect |
 | --- | --- |
@@ -766,7 +796,9 @@ Regional passages avoid the tiles immediately before events and on either side o
 
 To refresh these samples, run `BiomeSmoke.gd` and `WeatherSmoke.gd` in sequence with `--windowed --fixed-fps 60` and `-- --mission-smoke --1080p --survey-seed=731`. Add `--motion` to the Biome run, then run `python -B -c "from tools.CharacterGallery import regional_gallery; regional_gallery(motion=True)"`. The first four panels use a test route. The last row shows the starting hours on the Hills course.
 
-Run `TransferSmoke.gd` twice with the same options, once for stills and once with `--motion`. Run `python -B -c "from tools.CharacterGallery import transfer_gallery; transfer_gallery(motion=True)"` to refresh the rail and hazard samples. These clips use the full-kit fixture with damage disabled on the crossing. The separate `--campaign` test uses starter gear and leaves incoming damage enabled.
+Run `TransferSmoke.gd` with the same options for [rail and hazard stills](art/RailTransfers.jpg), then with `--motion` for playback and `--polish` for the five newer courses. Run `python -B -c "from tools.CharacterGallery import transfer_gallery, powered_gallery; transfer_gallery(motion=True); powered_gallery()"` to refresh the samples. The clips use the full-kit fixture with damage disabled on the crossing. `--polish` also injects a hull hit on Steam Lift to check the clean retry. The separate `--campaign` test uses starter gear and leaves incoming damage enabled.
+
+For the mineral comparison, run `MineralRailSmoke.gd` windowed at `--fixed-fps 60` with `-- --mission-smoke --campaign --1080p`, then run `python -B -c "from tools.CharacterGallery import mineral_gallery; mineral_gallery()"`. Its test route places the six local lines side by side, followed by steel, a borrowed mineral and two Parkour events.
 
 ![Lifts, gates, cascade, inverter, Crystal Hollow, river rapids, lava, frozen lake and Powder Falls](art/Passages.jpg)
 

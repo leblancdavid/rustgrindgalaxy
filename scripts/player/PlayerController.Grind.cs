@@ -3,8 +3,14 @@ using Godot;
 public partial class PlayerController : CharacterBody2D
 {
 	internal event System.Action<float>? RailTravelled;
+	internal event System.Action<GrindRail,bool> TransferLaunched;
+	internal event System.Action<Vector2> MagneticExit;
 	public bool StickyGrind => _activeRail?.IsSticky == true;
 	public int CourseLine => _activeRail?.CourseLine ?? 0;
+	public bool TransferAhead => _activeRail?.Landing != null && _railSpeed>0;
+	public bool OnHighRoad => _activeRail?.Upper == true;
+	private GrindRail? _lateRail;
+	private bool _lateCompleted;
 	public float RailRemaining
 	{
 		get
@@ -92,7 +98,7 @@ public partial class PlayerController : CharacterBody2D
 		}
 
 		_activeRail = rail;
-		if (rail.IsSticky) _balanceValue = 0;
+		if (rail.IsSticky || rail.CourseLine>0) _balanceValue = 0;
 		ClearQueuedTrick();
 		if (newGrind)
 		{
@@ -100,7 +106,16 @@ public partial class PlayerController : CharacterBody2D
 			_airRotationRamp = _airRotationRampDirection = 0;
 			_coastToDeck = false;
 			WallLaunch = null;
+			// Keep a held press from the final moments of a descending transfer.
+			// A released tap must never kick the board off a fresh catch.
+			float held = rail.Landing!=null && _jumpBuffer>0 && Input.IsActionPressed("ride_jump")
+				? _bufferedHold : 0;
 			CancelJumpCharge();
+			if (held>0)
+			{
+				_isChargingJump = true;
+				_jumpChargeTime = Mathf.Min(held,MaxJumpHoldTime);
+			}
 			_struck.Clear();
 			_olliePending = false;
 			PublishTrickStart(GetInstalledTrickName(ModuleType.Grind));
@@ -127,7 +142,7 @@ public partial class PlayerController : CharacterBody2D
 		var tangentSpeed = Velocity.Dot(rail.Tangent);
 		var playerSpeed = Velocity.Length();
 
-		if (rail.IsSticky && Mathf.Abs(Velocity.X)>15)
+		if ((rail.IsSticky || rail.CourseLine>0) && Mathf.Abs(Velocity.X)>15)
 			_grindDirection = Mathf.Sign(Velocity.X);
 		else if (!Mathf.IsZeroApprox(tangentSpeed))
 		{
@@ -175,7 +190,14 @@ public partial class PlayerController : CharacterBody2D
 
 	private bool ExitRail(bool jumping = false, bool failed = false)
 	{
+		_onPrismLine = false;
 		bool completed = !failed && _channelTime >= TrickSeconds(ModuleType.Grind);
+		if (jumping && StickyGrind) MagneticExit?.Invoke(RailPivot);
+		if (_activeRail is { CourseLine:>0, IsWorn:true, IsCollapsed:false } brittle)
+		{
+			brittle.Collapse();
+			_sounds?.Play(GameAudio.Cue.Snap);
+		}
 		if (!failed) _sounds?.Play(GameAudio.Cue.Leave);
 		if (failed)
 		{
@@ -276,7 +298,7 @@ public partial class PlayerController : CharacterBody2D
 			if (strain < .61f && rail.Strain >= .61f) _sounds?.Play(GameAudio.Cue.Creak);
 
 			_grindElapsedTime += deltaSeconds;
-			if (rail.IsSticky) _balanceValue = 0;
+			if (rail.IsSticky || rail.CourseLine>0) _balanceValue = 0;
 			else UpdateGrindBalance(deltaSeconds, inputDirection);
 
 			if (_balanceIndicator.Visible && (Mathf.Abs(_balanceValue) >= BalanceMaxOffset - 0.001f))
@@ -304,8 +326,15 @@ public partial class PlayerController : CharacterBody2D
 			_railSpeed += _balanceValue * BalancePhysicsForce * deltaSeconds;
 			var maxRailSpeed = RailSpeedLimit * (1 + MomentumBonus) + MaxRailSpeed * Buff("afterburner");
 			if (HasGrindBoost) maxRailSpeed *= _boostMultiplier;
+			if (rail.Mineral==MineralType.Solar)
+			{
+				// Accelerate along the grind. The existing exit and ollie paths
+				// inherit that velocity, without a second impulse or a pad timer.
+				maxRailSpeed = Mathf.Max(maxRailSpeed,1.2f*RailSpeedLimit*(1+MomentumBonus));
+				_railSpeed += _grindDirection*SolarAcceleration*deltaSeconds;
+			}
 			_railSpeed = Mathf.Clamp(_railSpeed, -maxRailSpeed, maxRailSpeed);
-			if (rail.IsSticky)
+			if (rail.IsSticky || rail.CourseLine>0)
 			{
 				// Keep traction through climbs. Powered transfers govern downhill
 				// speed too, leaving time to charge the next jump even after a dive.
@@ -314,7 +343,7 @@ public partial class PlayerController : CharacterBody2D
 			}
 			float from = _railProgress;
 			_railProgress += (_railSpeed * deltaSeconds) / Mathf.Max(rail.Length, 0.001f);
-			RailTravelled?.Invoke(Mathf.Abs(Mathf.Clamp(_railProgress, 0, 1) - from) * rail.Length);
+			TravelRail(Mathf.Abs(Mathf.Clamp(_railProgress, 0, 1) - from) * rail.Length);
 
 			if (_railProgress <= 0.0f || _railProgress >= 1.0f)
 			{
@@ -332,9 +361,9 @@ public partial class PlayerController : CharacterBody2D
 						// The frame's movement is already integrated. Carry only the distance past the joint.
 						float speed = _railSpeed;
 						EnterRail(nextRail, transitionDir, nextProgress + overshoot / nextRail.Length);
-						RailTravelled?.Invoke(Mathf.Abs(_railProgress - nextProgress) * nextRail.Length);
 						_railSpeed = speed;
-						Velocity = velocity = nextRail.Tangent * speed;
+						TravelRail(Mathf.Abs(_railProgress - nextProgress) * nextRail.Length);
+						Velocity = velocity = nextRail.Tangent * _railSpeed;
 						return;
 					}
 					EnterRail(nextRail, transitionDir, nextProgress);
@@ -346,7 +375,14 @@ public partial class PlayerController : CharacterBody2D
 				GlobalPosition = rail.GetPointAtProgress(_railProgress) - boardOffset;
 				velocity = rail.Tangent * _railSpeed;
 				if (rail.CourseLine>0) _exitSteering = Mathf.Sign(inputDirection);
-				ExitRail();
+				bool charged = TransferAhead && _isChargingJump && JumpCharge>=RailCourse.MinCharge;
+				bool completed = ExitRail();
+				if (charged)
+				{
+					_lateRail = rail;
+					_lateCompleted = completed;
+					_edgeGrace = RailCourse.LateSeconds;
+				}
 				return;
 			}
 
@@ -356,6 +392,14 @@ public partial class PlayerController : CharacterBody2D
 			velocity = rail.Tangent * _railSpeed;
 			break;
 		}
+	}
+
+	private void TravelRail(float distance)
+	{
+		if (_activeRail is { Mineral: { } mineral } rail && distance>0 &&
+			(mineral!=MineralType.Verdant || Life<Capacity) && rail.AdvanceMineral(distance))
+			PulseMineral(rail,mineral);
+		RailTravelled?.Invoke(distance);
 	}
 
 	private void UpdateGrindIntent()
@@ -385,10 +429,10 @@ public partial class PlayerController : CharacterBody2D
 	private bool TryStartBufferedGrinding(Vector2 fromBoardContactPoint, Vector2 toBoardContactPoint, ref Vector2 velocity, float inputDirection, float deltaSeconds, float gravity, bool wasOnFloor)
 	{
 		// Only the flat lead-in to a powered crossing offers a ground mount.
-		// All other spans, including the two transfers, require an air catch.
+		// All other spans require an air catch.
 		if (wasOnFloor && Input.IsActionPressed(GrindAction) && !_isChargingJump && !IsRecovering &&
 			GetParent() is World ride && ride.ActiveLevel.TileGenerator.ActiveTiles[ride.SegmentIndex].CourseEntry is { } start &&
-			GlobalPosition.X >= start.StartPoint.X && GlobalPosition.X < start.EndPoint.X && velocity.X>0 &&
+			!start.IsCollapsed && GlobalPosition.X >= start.StartPoint.X && GlobalPosition.X < start.EndPoint.X && velocity.X>0 &&
 			CanStartGrinding(false))
 		{
 			EnterRail(start,1,start.GetProgressAtPoint(GlobalPosition));
@@ -422,7 +466,9 @@ public partial class PlayerController : CharacterBody2D
 
 		float snap = 1 + Stats["rail_snap"] + Buff("rail_magnet");
 		float extra = Velocity.Y > 0 && Input.IsActionPressed(GrindAction) ? RailCatchExtraPixels : 0;
-		if (_nearbyRail != null && _nearbyRail.TryGetSweepSnap(fromBoardContactPoint, toBoardContactPoint, out railProgress, snap, extra))
+		// Don't catch the underside of High Road on the way out of its lower lane.
+		bool CanCatch(GrindRail span) => !span.Upper || GetParent() is not World { TransferTarget: { Upper:false } };
+		if (_nearbyRail != null && CanCatch(_nearbyRail) && _nearbyRail.TryGetSweepSnap(fromBoardContactPoint, toBoardContactPoint, out railProgress, snap, extra))
 		{
 			rail = _nearbyRail;
 			return true;
@@ -430,7 +476,7 @@ public partial class PlayerController : CharacterBody2D
 
 		foreach (var node in GetTree().GetNodesInGroup(GrindRail.RailGroupName))
 		{
-			if (node is not GrindRail candidate || candidate == _nearbyRail)
+			if (node is not GrindRail candidate || candidate == _nearbyRail || !CanCatch(candidate))
 			{
 				continue;
 			}

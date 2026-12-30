@@ -336,7 +336,7 @@ public partial class CampaignFixtures : Node
             legacy.Remove("Style");
             legacy.Remove("Daily");
             foreach (var landing in legacy["Discoveries"]![0]!["Areas"]!.AsArray())
-                foreach (string key in new[] { "TrialSeed", "TrialOpening", "TrialBiomePassages", "TrialGravityDrop", "TrialExpandedRoute", "Trial" })
+                foreach (string key in new[] { "TrialSeed", "TrialOpening", "TrialBiomePassages", "TrialGravityDrop", "TrialExpandedRoute", "TrialNewCrossings", "TrialMineralRails", "Trial" })
                     landing!.AsObject().Remove(key);
             System.IO.File.WriteAllText(path,legacy.ToJsonString());
             Check(state.Preview(1).Time > 0 && state.OpenSlot(1,false,0), "load four-key save");
@@ -394,6 +394,8 @@ public partial class CampaignFixtures : Node
         RejectInvalid(d => d.Style.Paint = 1);
         RejectInvalid(d => d.Discoveries[0].Areas[0].TrialGravityDrop = true);
         RejectInvalid(d => d.Discoveries[0].Areas[0].TrialExpandedRoute = true);
+        RejectInvalid(d => d.Discoveries[0].Areas[0].TrialNewCrossings = true);
+        RejectInvalid(d => d.Discoveries[0].Areas[0].TrialMineralRails = true);
         RejectInvalid(d => d.Style.Mastered.Add(200));
         RejectInvalid(d => { d.Style.Best[100] = 299; d.Style.Mastered.Add(100); });
         RejectInvalid(d => d.Daily = new() { Day = GameState.Today, Ticks = TrialRecord.MaxTicks+1, Recording = Guid.NewGuid() });

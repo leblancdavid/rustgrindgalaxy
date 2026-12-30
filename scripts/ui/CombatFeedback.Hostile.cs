@@ -9,12 +9,14 @@ public partial class CombatFeedback
     private readonly List<(Vector2 Point, Vector2 Axis, float Power, bool Punch)> _lunges = new();
     private readonly List<(Vector2 Point, Vector2 Axis, float Born, BulletProjectile Shot)> _muzzles = new();
     private readonly List<(Vector2 From, Vector2 Point, float Radius, float Born, bool Press)> _areas = new();
+    private readonly List<(Vector2 Port, Vector2 End, Color Tint,float Charge)> _engines = new();
 
     private void BeginHostileFrame()
     {
         _sparks.Clear();
         _tracers.Clear();
         _lunges.Clear();
+        _engines.Clear();
         for (int i=_muzzles.Count-1;i>=0;i--)
             if (_time-_muzzles[i].Born>=.16f) _muzzles.RemoveAt(i);
         for (int i=_areas.Count-1;i>=0;i--)
@@ -24,12 +26,64 @@ public partial class CombatFeedback
     internal void ReleaseArea(EnemyBase source, Vector2 center, float radius)
     {
         _areas.Add((source.GlobalPosition,center,radius,_time,source is CombatDroneEnemy));
+        if (source is BiomeMob { RailPatrol:true } guard) PatrolBurst(guard,center,Vector2.Zero);
+    }
+
+    // Leave the red danger outline intact. Only the material thrown out by
+    // the blast comes from the biome, including the two flying attack pods.
+    private static Chip PatrolChip(Biome zone) => zone switch
+    {
+        Biome.IceFjord or Biome.Mountain => Chip.Ice,
+        Biome.Wildwood or Biome.Jungle or Biome.Hills => Chip.Leaf,
+        Biome.SunDunes or Biome.Desert or Biome.Barrens or Biome.Ruins or Biome.Asteroid => Chip.Rock,
+        Biome.Caldera or Biome.GunDeck or Biome.Hangar => Chip.Filing,
+        Biome.Abyss or Biome.Caves or Biome.Underwater => Chip.Shard,
+        _ => Chip.Arc
+    };
+
+    private void PatrolBurst(BiomeMob guard,Vector2 at,Vector2 axis)
+    {
+        if (_settings.ReducedMotion) return;
+        var chip = PatrolChip(guard.GuardedTile.Zone);
+        int count = axis==Vector2.Zero ? 10 : 5;
+        for (int j=0;j<count;j++)
+        {
+            var direction = axis==Vector2.Zero ? Vector2.FromAngle(Mathf.Tau*j/count) : axis.Rotated((j-2)*.39f);
+            var speed = direction*(84+29*(j%4))+Vector2.Up*38;
+            _trail.Add((at,speed,_time,chip==Chip.Arc ? .13f : .28f,chip,guard.PatrolAccent,0));
+        }
     }
 
     internal void Spark(Vector2 point, Vector2 axis, float progress) => _sparks.Add((point,axis,progress));
 
     internal void TrackAttack(EnemyBase enemy, Node3D model, CombatLighting lights)
     {
+        if (enemy is BiomeMob { RailPatrol:true, CurrentHealth:>0 } guard && _camera.IsPositionInFrustum(model.Position))
+        {
+            var shell = model.GetChild<MobShell>(0);
+            var accent = guard.PatrolAccent;
+            if (!guard.Grinding && !_settings.ReducedMotion)
+            {
+                // Both pods are fixed to the turning shell. Trail in the direction
+                // of the previous motion even when the interceptor flies backward.
+                for (int s=-1;s<=1;s+=2)
+                {
+                    var nozzle = shell.ToGlobal(new(-17,3,10*s));
+                    var port = Plane(nozzle);
+                    var end = Plane(nozzle-14*shell.GlobalBasis.X)-guard.Velocity*.13f;
+                    _engines.Add((port,end,accent,guard.Lunging ? 1 : guard.Charge));
+                }
+            }
+            if (guard.Telegraphing && !_settings.ReducedFlash)
+                lights.Offer(shell.GlobalPosition,accent,62,3.5f*guard.Charge);
+            if (guard.Charge>.12f && !_settings.ReducedMotion && EmitAt(26))
+            {
+                var edge = Vector2.FromAngle(_time*17)*22;
+                var p = Plane(shell.GlobalPosition);
+                _trail.Add((p+edge,-edge*6,_time,.16f,PatrolChip(guard.GuardedTile.Zone),accent,0));
+            }
+            if (guard.Lunging && EmitAt(12)) PatrolBurst(guard,Plane(shell.GlobalPosition),-guard.Velocity.Normalized());
+        }
         // Damaged hulls vent through a seam above the engine. Leave the optic
         // and the approaching attack clear while a warning is active.
         if (enemy.CurrentHealth>0 && enemy.CurrentHealth<=enemy.MaxHealth*.28f && !enemy.Telegraphing &&
@@ -63,6 +117,7 @@ public partial class CombatFeedback
         {
             var shell = model.GetChild<MobShell>(0);
             port = shell.Muzzle(mob.Species.Body,axis);
+            if (mob.RailPatrol) PatrolBurst(mob,Plane(port),axis);
             if (!_settings.ReducedMotion) shell.Fire();
         }
         else if (model is OrdnanceRig gunner)
@@ -144,6 +199,12 @@ public partial class CombatFeedback
     {
         float alpha = _settings.ReducedFlash ? .49f : 1;
         bool still = _settings.ReducedMotion;
+        foreach (var (port,end,color,charge) in _engines)
+        {
+            var turn = port.Lerp(end,.58f)+Vector2.Up*4;
+            Sweep(port,turn,end,4+charge*3,Fade(color,.78f*alpha),1);
+            Sweep(port,turn,port.Lerp(end,.77f),1.8f,Fade(Hot,alpha),1);
+        }
         foreach (var round in _tracers) DrawFlightPath(round,alpha);
         foreach (var (point,axis,born,shot) in _muzzles)
         {

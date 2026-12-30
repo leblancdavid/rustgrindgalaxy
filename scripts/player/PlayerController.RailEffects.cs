@@ -4,17 +4,78 @@ using static TrickEffect;
 
 public partial class PlayerController
 {
+    [Export] public float SolarAcceleration = 410;
+    [Export] public float VerdantRepairFraction = .02f;
+    [Export] public float CinderSparkDamage = 1.5f;
+    internal const float SparkRadius = 100, FrostRange = 200, FrostWidth = 62;
+    internal readonly record struct FrostWave(Vector2 From,Vector2 Axis,float Distance);
+    private readonly List<FrostWave> _frostWaves = new();
+    internal IReadOnlyList<FrostWave> FrostWaves => _frostWaves;
+    internal event System.Action<Vector2> CinderBurst;
+    private float _prismSeconds;
+    private bool _onPrismLine;
+    public bool PrismReady => _prismSeconds>0;
     private float _railCharge, _railPulse, _wakeDelay;
     private readonly List<(Vector2 Point, float Life)> _wake = new();
 
     private void StartRailEffects()
     {
+        if (_activeRail?.Mineral==MineralType.Solar) _sounds?.Play(GameAudio.Cue.Boost,-4,1.2f);
         _railCharge = _wakeDelay = 0;
         _railPulse = 0.35f;
         _railArmorTimeRemaining = _resolvedEffects.RailEntryArmorSeconds;
         _evade = Mathf.Max(_evade, 0.2f * Power(VoltageBuffer));
         Guard(0.4f * Power(TemperedSparks));
         if (Power(CryoRailArc) > 0) CryoArc();
+    }
+
+    private void PulseMineral(GrindRail rail,MineralType mineral)
+    {
+        var contact = rail.GetPointAtProgress(_railProgress);
+        switch (mineral)
+        {
+            case MineralType.Cinder:
+                CinderBurst?.Invoke(contact);
+                _sounds?.Play(GameAudio.Cue.Ignite,-6,1.24f);
+                foreach (var node in GetTree().GetNodesInGroup("mobs"))
+                    if (node is EnemyBase target && contact.DistanceSquaredTo(AimPoint(target))<=SparkRadius*SparkRadius)
+                        HitMob(target,CinderSparkDamage,MineralType.Cinder,ability:"cinder_rail",family:ModuleType.Grind);
+                break;
+            case MineralType.Azure:
+                _frostWaves.Add(new(contact+Vector2.Up*15,rail.Tangent*Mathf.Sign(_railSpeed),0));
+                _sounds?.Play(GameAudio.Cue.IceTrail,-5);
+                break;
+            case MineralType.Verdant:
+                Repair(_capacity*VerdantRepairFraction);
+                _sounds?.Play(GameAudio.Cue.BloomPop,-7,1.28f);
+                break;
+            case MineralType.Lumen:
+                _prismSeconds = 1;
+                _onPrismLine = true;
+                _sounds?.Play(GameAudio.Cue.Light,-3);
+                break;
+        }
+    }
+
+    private void MoveFrostWaves(float dt)
+    {
+        if (_frostWaves.Count==0) return;
+        var mobs = GetTree().GetNodesInGroup("mobs");
+        for (int i=_frostWaves.Count-1;i>=0;i--)
+        {
+            var wave = _frostWaves[i];
+            float next = Mathf.Min(FrostRange,wave.Distance+dt*840);
+            foreach (var node in mobs)
+            {
+                if (node is not EnemyBase enemy || enemy.CurrentHealth<=0 || enemy.IsQueuedForDeletion()) continue;
+                var delta = AimPoint(enemy)-wave.From;
+                float along = delta.Dot(wave.Axis);
+                if (along>=wave.Distance && along<next && Mathf.Abs(delta.Cross(wave.Axis))<=FrostWidth)
+                    Chill(enemy,2*(1+Stats["chill_duration"]));
+            }
+            if (next>=FrostRange) _frostWaves.RemoveAt(i);
+            else _frostWaves[i] = wave with { Distance = next };
+        }
     }
 
     private void CryoArc()
@@ -27,6 +88,8 @@ public partial class PlayerController
 
     private void TickRailEffects(float dt)
     {
+        if (!_onPrismLine) _prismSeconds = Mathf.Max(0,_prismSeconds-dt);
+        MoveFrostWaves(dt);
         if (IsGrinding)
         {
             _threat = Mathf.Max(_threat, Power(ThreatBlur) * 0.6f);

@@ -77,6 +77,10 @@ Under **Settings → Sound and accessibility**, **Hear Ren** previews Ren, Iva a
 
 Two controls fine-tune **SFX**. **Motor & grind** starts at 75% and covers drive, Overclock, held charge, rail joints and sustained rail friction. Lower it to keep the brief latch, release and rail failure cues clear on long rides. **Reverb & echo** starts at 70%. At zero, you can still hear the original impacts and the direction of approaching enemies. Muting SFX silences both groups. Existing settings keep their saved volumes.
 
+On a black Umbra rail, listen for a low clamp and a short electrical crackle on attachment. The board coils rise in pitch through the first second of contact and with jump charge. A joint keeps the hum going. A new catch repeats the clamp and controller pulse. Releasing in the mint zone plays the higher Perfect note when the next rail catches the board. Breakaway uses the rail snap as the entrance drops.
+
+On [mineral lines](ENVIRONMENT_INVENTORY.md#mineral-rails), listen for Solar’s rising boost on entry, Cinder’s ignition and Azure’s icy sweep as the board travels. Each Verdant repair plays a soft pop. Lumen chimes once when the prism is ready. Crossing a joint keeps the current charge.
+
 ## Talking and cutscenes
 
 Each [caption or transmission](../scripts/game/CampaignStory.cs) appears in full. A speaker gets a phrase of two to four electronic syllables, usually under a second. Iva's “I'm alive” gets an upward scoop, a breath of silence and a softer chirp. Her joke about the oven gets a long, dry falling note. The rest of the reading time stays quiet.

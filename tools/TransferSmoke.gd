@@ -1,5 +1,7 @@
 extends "res://tools/RouteSmoke.gd"
 
+var saw_rival_jump = false
+
 func start(rider,tile,x):
 	for action in ["ride_jump","ui_left","ui_right","grind"]: hold(action,false)
 	rider.ResetTransientState()
@@ -73,6 +75,20 @@ func wait_out(rider,tile):
 func recording():
 	return "--motion" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless"
 
+func check_sticky_caps(tiles):
+	var expected = 0
+	for tile in tiles:
+		for span in tile.get_children():
+			if "IsSticky" in span and span.IsSticky: expected+=1
+	var count = 0
+	for cap in root.get_camera_3d().get_parent().find_children("GrindEdge","MeshInstance3D",true,false):
+		if not cap.get_instance_shader_parameter("sticky"): continue
+		var tint = cap.get_instance_shader_parameter("substrate")
+		var rim = cap.get_instance_shader_parameter("inlay")
+		assert(tint.length()<.035 and rim.x>.4 and rim.z>.85,str([tint,rim]))
+		count+=1
+	assert(count==expected and count>0,str([count,expected]))
+
 func catch_sticky(rider,tile,rail):
 	await start(rider,tile,165)
 	rider.position = rail.StartPoint+Vector2(30,-12)
@@ -92,6 +108,7 @@ func long_grind(rider,tile):
 		if not rider.IsGrinding: break
 		assert(rider.StickyGrind and is_zero_approx(rider.GrindBalance) and rider.velocity.x>180)
 		length+=1
+		if length==87 and not recording(): await capture("sticky-rail")
 		await physics_frame
 	hold("ui_right",false)
 	print("Optional sticky grind: ",length," ticks")
@@ -117,6 +134,7 @@ func miss_transfer(rider,tile):
 		assert(rider.CourseLine<=1 and not rider.IsDead)
 		if rider.CourseLine==1: mounted = true
 		if local.y>340:
+			if tile.CourseVariant==4 and not dropped: assert(tile.get_node("Transfer1_1").IsCollapsed)
 			dropped = true
 			hold("ui_right",false)
 			hold("grind",false)
@@ -124,43 +142,99 @@ func miss_transfer(rider,tile):
 			assert(mounted and absf(local.x-40)<1 and not rider.IsGrinding)
 			await frames(20)
 			assert(rider.is_on_floor())
+			if tile.CourseVariant==4: assert(not tile.get_node("Transfer1_1").IsCollapsed)
 			print("Missed transfer: respawned at ",local)
 			return
 	assert(false,"No return to the entrance beacon")
 
-func cross(rider,tile,fixtures,first,record,retry):
+func cross(rider,tile,fixtures,first,record,retry,mode=""):
 	if not rider.GodMode: rider.ReviveAt(tile.position+Vector2(21,160))
 	await start(rider,tile,21)
 	var before = rider.CurrentHealth
 	if first: assert(fixtures.CheckPatrol(current_scene,tile))
 	if retry: await miss_transfer(rider,tile)
 	var late = "--late" in OS.get_cmdline_user_args()
+	var last = 4 if tile.CourseVariant==7 else 3
+	var bonus = current_scene.TransferPoints
+	var cargo = fixtures.HighRoadCargo(current_scene)
+	var jumped = false
+	var high = false
+	var overhang = 0
 	var patrol = get_nodes_in_group("mobs").filter(func(m):
-		return "RailPatrol" in m and m.RailPatrol and m.position.x>=tile.position.x and m.position.x<tile.position.x+1280)
+		return "RailPatrol" in m and m.RailPatrol and m.GuardedTile==tile)
 	var warnings = {}
 	var lines = []
 	var route = []
 	var x = 0.
 	var jumps = 0
+	var perfect = mode in ["perfect","repeat"]
+	var trick = perfect and tile.CourseVariant==3
+	var damage = mode=="perfect" and tile.CourseVariant==6
+	var buffered = mode=="perfect" and tile.CourseVariant==7
+	var held = false
+	var air = 0
 	hold("grind",true)
 	hold("ui_right",true)
 	for tick in 340:
 		for mob in patrol:
-			if is_instance_valid(mob) and mob.Charge>0: warnings[mob.Grinding] = true
+			if not is_instance_valid(mob): continue
+			if mob.Charge>0: warnings[mob.Grinding] = true
+			if mob.Transferring:
+				jumped = true
+				saw_rival_jump = true
+		if tile.CourseVariant==5 and mode!="" and lines==[1] and rider.CourseLine!=2:
+			# Exclude loose ore pulled in during the approach to the branch.
+			cargo = fixtures.HighRoadCargo(current_scene)
 		if rider.CourseLine:
-			if rider.CourseLine==3 and not late: hold("grind",false)
-			assert(rider.StickyGrind and is_zero_approx(rider.GrindBalance))
+			if rider.CourseLine==last and not late: hold("grind",false)
+			var brittle = tile.CourseVariant==4 and rider.CourseLine==1
+			assert(rider.StickyGrind!=brittle and is_zero_approx(rider.GrindBalance))
+			if rider.OnHighRoad: high = true
 			if not lines.has(rider.CourseLine):
 				assert(rider.HasGrindBoost)
+				if rider.CourseLine==2:
+					if tile.CourseVariant==4: assert(tile.get_node("Transfer1_1").IsCollapsed)
+					if buffered: assert(held and rider.JumpCharge>0,str([held,rider.JumpCharge,route]))
+					if tile.CourseVariant==5 and mode!="":
+						assert(fixtures.HighRoadCargo(current_scene)-cargo==(2 if mode=="perfect" else 0),str([mode,high,cargo,current_scene.GetCollectedMineralSummary()]))
 				lines.append(rider.CourseLine)
 				route.append(["caught",rider.CourseLine,roundi(x)])
 			if first and rider.CourseLine==1 and rider.RailRemaining>210:
 				assert(fixtures.CheckPatrol(current_scene,tile))
-		var charge = rider.CourseLine in [1,2] and rider.RailRemaining<(140 if late else 195) and rider.RailRemaining>(12 if late else 58)
+			if damage and rider.CourseLine==1 and rider.RailRemaining<108 and rider.CurrentHealth==before:
+				rider.GodMode = false
+				rider.TakeDamage(3)
+				rider.GodMode = true
+				assert(rider.CurrentHealth<before and not rider.IsDead,str([before,rider.CurrentHealth,rider.TrickArmor,rider.InvulnerabilityTimeRemaining]))
+		var release = 12 if late else 58
+		if perfect: release = 36
+		elif mode=="early": release = 78
+		elif mode=="overhang": release = 0
+		var charge = rider.TransferAhead and rider.RailRemaining<(90 if mode=="overhang" else 140 if late else 195) and rider.RailRemaining>release
+		if buffered and jumps==1 and not rider.IsGrinding and rider.velocity.y>0:
+			held = rider.position.y>tile.get_node("Transfer2_1").StartPoint.y-44
+			charge = held
+		if mode=="overhang" and not rider.IsGrinding and Input.is_action_pressed("ride_jump"):
+			overhang += 1
+			charge = overhang<3
 		if not charge and Input.is_action_pressed("ride_jump"):
 			jumps+=1
-			route.append(["jump",roundi(x),snappedf(rider.JumpCharge,.01)])
+			overhang = 0
+			route.append(["jump",roundi(x),snappedf(rider.JumpCharge,.01),roundi(rider.RailRemaining)])
 		hold("ride_jump",charge)
+		if trick:
+			if jumps==1 and not rider.IsGrinding: air+=1
+			hold("trick_flip",air in [2,3,4])
+		if "--trace-rail" in OS.get_cmdline_user_args() and tick%4==0 and x>320 and x<1060:
+			print(tile.CourseVariant," ",mode," ",tick," ",(rider.position-tile.position).round()," ",rider.velocity.round()," line=",rider.CourseLine," ch=",snappedf(rider.JumpCharge,.01))
+		if mode=="repeat" and tick==66: await capture("highlight-rail-"+str(tile.CourseVariant))
+		if mode=="perfect" and (tick in [66,101,140,174] or tile.CourseVariant==4 and tick==81):
+			await capture("course-"+str(tile.CourseVariant)+"-"+str(tick))
+			if DisplayServer.get_name()!="headless":
+				var feedback = current_scene.get_node("Hud/CombatFeedback")
+				var style = current_scene.get_node("Hud/Style")
+				for label in feedback.find_children("DropLabel*","Control",false,false):
+					assert(not style.visible or not style.get_global_rect().intersects(label.get_global_rect()))
 		if record and tick in [74,105,140,180] and not recording():
 			await capture("transfer-"+str(tick))
 		if record and recording() and tick<264 and tick%2==0:
@@ -169,8 +243,19 @@ func cross(rider,tile,fixtures,first,record,retry):
 		x = rider.position.x-tile.position.x
 		if record and recording() and tick<263: continue
 		if x>1210 and rider.is_on_floor() or x>1500 or rider.position.y-tile.position.y>265: break
-	for action in ["ride_jump","ui_right","grind"]: hold(action,false)
-	var passed = lines==[1,2,3] and jumps==2 and x>1210 and rider.is_on_floor() and not rider.IsRecovering
+	for action in ["ride_jump","ui_right","grind","trick_flip"]: hold(action,false)
+	var passed = lines==range(1,last+1) and jumps==last-1 and x>1210 and rider.is_on_floor() and not rider.IsRecovering
+	if mode!="":
+		print("Layout ",tile.CourseVariant," ",mode," high=",high," rival jump=",jumped," bonus=",current_scene.TransferPoints-bonus)
+		if mode=="perfect" and passed:
+			var expected = 125+100*(last-1)+(0 if damage else 200)+(150 if trick else 0)
+			assert(current_scene.TransferPoints-bonus==expected)
+			assert(high==(tile.CourseVariant==5))
+		if mode in ["early","overhang"]: assert(not high)
+		if mode!="perfect":
+			# A clean retry can earn the missed Rail Surfer once.
+			var missed = 200 if mode=="early" and tile.CourseVariant==6 else 0
+			assert(current_scene.TransferPoints-bonus==missed)
 	if record: assert(warnings.has(true) and warnings.has(false),"Both guards should telegraph an attack")
 	if not passed or record or not rider.GodMode:
 		print("Crossing ",tile.Zone," g=",rider.GravityScale," ",route," end=",rider.position-tile.position," damage=",before-rider.CurrentHealth)
@@ -185,6 +270,7 @@ func run():
 	var sweep = -1
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--course="): sweep=int(arg.get_slice("=",1))
+		if arg=="--polish": sweep=-2
 	assert(fixtures.PrepareTransfers(root.get_node("GameState"),sweep))
 	change_scene_to_file("res://scenes/world/World.tscn")
 	await scene_changed
@@ -194,7 +280,8 @@ func run():
 		func(t): return t.has_method("GetGroundYAt"))
 	var courses = tiles.filter(func(t): return t.IsRailCourse)
 	assert(fixtures.CheckDeck(current_scene))
-	if sweep<0:
+	if DisplayServer.get_name()!="headless": check_sticky_caps(tiles)
+	if sweep==-1:
 		var labels = ["avalanche","landslide","roots"]
 		for dodge in [true,false]:
 			for i in labels.size(): await avoid(rider,tiles[1+i],labels[i],dodge)
@@ -207,10 +294,19 @@ func run():
 	for gravity in ([1.,1.05,.595] if sweep<0 else [1.05,.595]):
 		rider.GravityScale = gravity
 		for tile in courses:
-			if not await cross(rider,tile,fixtures,count<courses.size(),count==0 and sweep<0,count==2 and sweep<0): failures+=1
+			var mode = ["perfect","early","overhang"][floori(float(count)/courses.size())] if sweep==-2 else ""
+			var retry = count==2 and sweep==-1 or count==1 and sweep==-2
+			if not await cross(rider,tile,fixtures,count<courses.size(),count==0 and sweep==-1,retry,mode): failures+=1
+			count+=1
+	if sweep==-2:
+		assert(saw_rival_jump)
+		rider.GravityScale = 1
+		fixtures.HighlightTransfers()
+		for tile in [courses[0],courses[2]]:
+			if not await cross(rider,tile,fixtures,false,false,false,"repeat"): failures+=1
 			count+=1
 	print("Rail courses cleared: ",count-failures,"/",count)
 	assert(failures==0)
-	if sweep<0: await long_grind(rider,tiles[-2])
+	if sweep==-1: await long_grind(rider,tiles[-2])
 	fixtures.queue_free()
 	await finish("TRANSFER SMOKE PASSED")

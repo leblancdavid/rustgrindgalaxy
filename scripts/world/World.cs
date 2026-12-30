@@ -343,6 +343,9 @@ public partial class World : Node2D
         }
         UpdateExtractionState();
         if (Player.IsDead) return;
+        if (enemy is BiomeMob { Grinding:true } rival && _crossing!=null &&
+            rival.GuardedTile==_crossing && (Player.CourseLine!=0 || TransferTarget!=null))
+            RailAward(_crossing,0,Feat.Rival,"KING OF THE RAILS",125);
         Events.Defeated(enemy);
         LootPickup.Spawn(ActiveLevel, enemy.GlobalPosition, Player, LootPickupType.Scrap, MineralType.Cinder,
             enemy.Tagged > 0 || GD.Randf() < Player.Stats["extra_scrap"] ? 2 : 1);

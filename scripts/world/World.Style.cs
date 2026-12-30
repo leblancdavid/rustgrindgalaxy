@@ -11,6 +11,15 @@ public partial class World
         var settings = _gameState.Settings;
         var style = _mission.Style;
         Player.TravelReset += style.ResetTravel;
+        Player.TravelReset += EndCrossing;
+        Player.HullImpact += hit => { if (hit.Through>0) _cleanCrossing = false; };
+        Player.MagneticExit += _ => settings.BoardPulse(.48f,.09f,.085f);
+        Player.TransferLaunched += (target,perfect) =>
+        {
+            TransferTarget = target;
+            _perfectTransfer = perfect;
+            _transferTrick = false;
+        };
         Player.WallCaught += () =>
         {
             HudLayer.Style("WALL RIDE",GameUi.Cyan);
@@ -21,6 +30,7 @@ public partial class World
         Player.Boosted += () => settings.BoardPulse(.68f,.16f,.18f);
         Player.TouchedDown += weight =>
         {
+            EndCrossing();
             settings.BoardPulse(.09f,.11f+.4f*weight,.055f+.045f*weight);
             if (weight>.58f) _view?.Kick(weight*2.5f);
         };
@@ -33,6 +43,7 @@ public partial class World
         };
         Player.AirCompleted += id =>
         {
+            if (TransferTarget!=null) _transferTrick = true;
             var text = style.Complete(id);
             HudLayer.Style(text,style.Chain>1 ? GameUi.Amber : GameUi.Cyan);
             Sounds.Chain(style.Chain);
@@ -47,6 +58,14 @@ public partial class World
         {
             style.StartRail();
             _grindPulse = 0;
+            if (Player.StickyGrind)
+            {
+                _grindPulse = .19f;
+                Sounds.Play(GameAudio.Cue.Catch,4,.76f);
+                Sounds.Play(GameAudio.Cue.Shock,-7,1.42f);
+                settings.BoardPulse(.26f,.57f,.12f);
+            }
+            CatchTransfer(Player.ActiveRail);
         };
         Player.RailTravelled += distance =>
         {
@@ -88,7 +107,8 @@ public partial class World
         if (Player.IsGrinding && (_grindPulse-=dt)<=0)
         {
             _grindPulse = .14f;
-            settings.BoardPulse(.18f,.025f,.055f);
+            if (Player.StickyGrind) settings.BoardPulse(.07f,.11f,.075f);
+            else settings.BoardPulse(.18f,.025f,.055f);
         }
         if (!settings.Hints) { HudLayer.Edge(""); return; }
         if ((_edgeCheck-=dt)>0) return;
@@ -96,7 +116,7 @@ public partial class World
         string edge = "";
         if (Player.IsGrinding)
         {
-            if (Player.NearRailEnd() && Player.CourseLine is not (1 or 2)) edge = "RAIL END";
+            if (Player.NearRailEnd() && !Player.TransferAhead) edge = "RAIL END";
         }
         else if (Player.IsOnFloor() && Mathf.Abs(Player.Velocity.X)>45 &&
             ActiveLevel.TileGenerator.ActiveTiles[SegmentIndex] is { } tile &&

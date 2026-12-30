@@ -46,6 +46,8 @@ public sealed class MissionRoute
     public readonly Biome[] Zones;
     public readonly int LandscapeSeed;
     internal readonly bool Expanded;
+    internal readonly bool NewCrossings;
+    internal readonly bool MineralRails;
     public readonly EnvironmentTheme Theme;
     internal readonly Faction? Owner;
     internal readonly bool Boarding;
@@ -176,9 +178,12 @@ public sealed class MissionRoute
 
     public MissionRoute(DiscoveryRecord destination, long seed, bool opening = false,
         MissionGoal goal = MissionGoal.Extraction, int area = 0,
-        bool biomePassages = true, bool gravityDrop = true, bool expanded = true)
+        bool biomePassages = true, bool gravityDrop = true, bool expanded = true, bool newCrossings = true,
+        bool mineralRails = true)
     {
         Expanded = !opening && biomePassages && expanded;
+        NewCrossings = Expanded && newCrossings;
+        MineralRails = NewCrossings && mineralRails;
         var variety = new Random((int)(seed ^ (seed >> 32)) ^ 0x53544943);
         Zones = Geography(destination,area);
         Owner = Faction.Owner(destination,area);
@@ -197,8 +202,12 @@ public sealed class MissionRoute
         // Keep a normal approach after a biome change and a recovery tile after the gap.
         int gap = rng.Next(8,10);
         while ((gap-2)*Zones.Length/count != gap*Zones.Length/count) gap++;
+        var gapZone = Zones[gap*Zones.Length/count];
         if (Expanded && variety.Next(3)==0)
-            crossing = RailCourse.Design(Zones[gap*Zones.Length/count],variety.Next(3));
+            crossing = RailCourse.Design(gapZone,variety.Next(NewCrossings ? RailCourse.Count : 3));
+        else if (MineralRails && Regions[(int)gapZone].Mineral==MineralType.Umbra)
+            // Give Umbra its signature crossing without changing the passage rolls.
+            crossing = RailCourse.Design(gapZone,new Random((int)(seed ^ (seed>>32)) ^ 0x554d4252).Next(RailCourse.Count));
         var bonuses = TraversalTile.BonusEvents;
         var bonus = goal switch
         {
@@ -241,6 +250,8 @@ public sealed class MissionRoute
             };
             if (challenge != null)
             {
+                if (MineralRails && challenge.Event==RideEvent.Parkour && region.Mineral==MineralType.Umbra)
+                    challenge = TraversalTile.UmbraParkour;
                 Segments.Add(new(zone,challenge.Name,challenge.Floor,false,challenge));
                 continue;
             }

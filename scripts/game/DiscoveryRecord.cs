@@ -10,6 +10,8 @@ public sealed class LandingArea
     public bool TrialBiomePassages { get; set; }
     public bool TrialGravityDrop { get; set; }
     public bool TrialExpandedRoute { get; set; }
+    public bool TrialNewCrossings { get; set; }
+    public bool TrialMineralRails { get; set; }
     public TrialRecord Trial { get; set; }
 }
 

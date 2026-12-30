@@ -319,13 +319,13 @@ public partial class PlayerController
         }
     }
 
-    private bool Shielded => _shield + _normal.Shield + _ultimate.Shield > 0 || Buff("mirror_coil") > 0 ||
+    private bool Shielded => PrismReady || _shield + _normal.Shield + _ultimate.Shield > 0 || Buff("mirror_coil") > 0 ||
         Buff("kiln_plating") > 0 || Buff("backdraft") > 0 || Buff("ice_aegis") > 0;
 
     // Only stop the visible round at a shield that can respond to it. A held
     // guard may be recharging, and sustained plating only covers contact.
     private bool ReadyGuard(string id) => Timed(id)>0 || Sustained(id)>0 && Cooldown(id)<=0;
-    internal bool GuardsRounds => Evading || OverclockImmune || LegacyArmor>0 || Barrier>0 ||
+    internal bool GuardsRounds => PrismReady || Evading || OverclockImmune || LegacyArmor>0 || Barrier>0 ||
         Timed("kiln_plating")>0 || ReadyGuard("mirror_coil") || ReadyGuard("backdraft") ||
         ReadyGuard("ice_aegis") || ReadyGuard("capacitor_guard");
     internal bool ShowShield => GuardsRounds || Sustained("kiln_plating")>0;
@@ -424,6 +424,13 @@ public partial class PlayerController
         if (!hazard && dodge > 0 && GD.Randf() < Mathf.Min(.35f, dodge))
         {
             guard = MineralType.Solar;
+            return 0;
+        }
+        // Spend the line's prism before consuming a socket or draining a barrier.
+        if (PrismReady && bullet && !hazard && !OverclockImmune && raw>0)
+        {
+            _prismSeconds = 0;
+            guard = MineralType.Lumen;
             return 0;
         }
         float damage = raw;

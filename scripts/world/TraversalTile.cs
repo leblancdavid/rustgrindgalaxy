@@ -42,6 +42,10 @@ public sealed record TraversalTile(string Name, FloorSegment[] Floor, Vector2 Pr
         Deck((0,164),(200,164),(280,206),(380,164),(550,164),(640,226),(730,164),
             (910,164),(1000,206),(1090,164),(1280,164)),
         default, [], [], Event: RideEvent.Parkour);
+    // Optional catches between hoops. The ordinary three-jump route stays open underneath.
+    public static readonly TraversalTile UmbraParkour = Parkour with {
+        Platforms = [(354,557,122),(714,917,122)], Finishes = [Surface.Geode]
+    };
     public static readonly TraversalTile Grind = new("GrindLine",
         Deck((0,164),(290,164),(520,268),(780,268),(1040,164),(1280,164)),
         default, [], [(165,1110,116)], Event: RideEvent.Grind, Finishes: [Surface.Induction]);
@@ -229,6 +233,7 @@ public sealed record TraversalTile(string Name, FloorSegment[] Floor, Vector2 Pr
             }
             Span(new(right,y));
             if (WornPlatforms) firstSpan!.MarkWorn();
+            if (this==UmbraParkour) firstSpan!.MakeMineral(MineralType.Umbra);
         }
         if (LaunchX > 0) tile.AddChild(new LaunchPad { Position = new(LaunchX,159), LaunchVelocity = -540 });
         if (BoostX > 0) tile.AddChild(new BoostPad { Position = new(BoostX,159) });

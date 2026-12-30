@@ -93,6 +93,9 @@ public partial class RouteFixtures : Node
             for (int j = 0; j < route.Segments.Count; j++)
             {
                 var s = route.Segments[j];
+                bool umbra = MissionRoute.Regions[(int)s.Zone].Mineral==MineralType.Umbra;
+                if (s.Traversal?.Event==RideEvent.Parkour && (s.Traversal==TraversalTile.UmbraParkour)!=umbra ||
+                    umbra && s.Traversal is { IsCrossing:true, Course:null }) return false;
                 if (s.Traversal is { Passage: not Passage.None } line)
                 {
                     if (line.Passage>=Passage.LowGravity)
@@ -122,6 +125,14 @@ public partial class RouteFixtures : Node
                 else if (s.Traversal is { Course:not null } course)
                 {
                     courses.Add((s.Zone,course.Variant));
+                    var recorded = new MissionRoute(d,i+10,goal:goal,area:area,newCrossings:false);
+                    var recent = new MissionRoute(d,i+10,goal:goal,area:area,mineralRails:false);
+                    if (recent.MineralRails || recorded.MineralRails ||
+                        (recent.Segments[j].Traversal?.Course!=null
+                            ? recorded.Segments[j].Traversal is not { Course:not null, Variant:<3 } || recent.Segments[j].Kind!=s.Kind
+                            : !umbra || !TraversalTile.Crossings.Contains(recorded.Segments[j].Traversal)) ||
+                        !route.Segments.Where((_,index)=>index!=j).Select(t=>t.Kind)
+                            .SequenceEqual(recorded.Segments.Where((_,index)=>index!=j).Select(t=>t.Kind))) return false;
                     var old = new MissionRoute(d,i+10,goal:goal,area:area,expanded:false);
                     if (old.Segments.Any(t=>t.Traversal?.Course!=null || t.Traversal?.Passage>=Passage.Avalanche ||
                         t.Traversal?.Variant>0) || !TraversalTile.Crossings.Contains(old.Segments[j].Traversal)) return false;
@@ -161,7 +172,8 @@ public partial class RouteFixtures : Node
         GD.Print("Grind biomes: ",string.Join(", ",grindZones),"; missing: ",
             string.Join(", ",TraversalTile.GrindLines.Where(t => !kinds.Contains(t.Name)).Select(t => t.Name)));
         return zones.Count == Enum.GetValues<Biome>().Length && grindZones.SetEquals(zones) && kinds.Count == 127 &&
-            fields.Count==21 && courses.Count==zones.Count*3 &&
+            fields.Count==21 && courses.Select(c=>c.Item1).Distinct().Count()==zones.Count &&
+            courses.Select(c=>c.Item2).Distinct().Count()==RailCourse.Count &&
             designs.SetEquals(TraversalTile.RegionalLines.Values) &&
             eventKinds.Count == Enum.GetValues<RideEvent>().Length-1 &&
             rapids.SetEquals([Biome.Jungle,Biome.Hills,Biome.Caves,Biome.Wildwood,Biome.Mountain,Biome.Caldera,Biome.IceFjord]) &&
@@ -448,6 +460,32 @@ public partial class RouteFixtures : Node
         return true;
     }
 
+    public bool PrepareMineralRails(GameState state)
+    {
+        // These eight real placement rolls give six local lines, plain steel
+        // and a borrowed Lumen line at the desert / snow boundary.
+        if (!GameState.Smoke || !state.PrepareReplay(false,"817089")) return false;
+        var run = state.ActiveMission;
+        run.GravityScale = 1;
+        run.Modifiers.Clear();
+        run.EnemyDensity = 0;
+        var segments = run.Route.Segments;
+        segments.Clear();
+        var flat = new MissionRoute.Segment(Biome.Industrial,"FlatRun",LevelTile.GetDefaultFloorSegments("FlatRun"),false);
+        segments.Add(flat);
+        var line = new TraversalTile("Mineral test",
+            [new(0,160,164,164),new(160,240,164,164),new(240,600,164,164),
+                new(600,1120,164,164),new(1120,1280,164,164)],new(1100,86),[(1,3)],[]);
+        foreach (var zone in new[] { Biome.Caldera,Biome.Wildwood,Biome.IceFjord,Biome.Dynamo,
+            Biome.SunDunes,Biome.Abyss,Biome.Desert,Biome.Mountain })
+            segments.Add(new(zone,line.Name,line.Floor,false,line));
+        var rings = TraversalTile.UmbraParkour;
+        segments.Add(new(Biome.Caves,rings.Name,rings.Floor,false,rings));
+        segments.Add(new(Biome.Abyss,rings.Name,rings.Floor,false,rings));
+        segments.Add(flat);
+        return true;
+    }
+
     public bool PrepareTransfers(GameState state,int sweep)
     {
         if (OS.GetCmdlineUserArgs().Contains("--campaign"))
@@ -463,7 +501,13 @@ public partial class RouteFixtures : Node
         void Flat(Biome zone) => segments.Add(new(zone,"FlatRun",LevelTile.GetDefaultFloorSegments("FlatRun"),false));
         void Add(Biome zone,TraversalTile line) => segments.Add(new(zone,line.Name,line.Floor,false,line));
         Flat(Biome.Mountain);
-        if (sweep<0)
+        if (sweep==-2)
+        {
+            foreach (var (zone,variant) in new[] { (Biome.City,RailCourse.Helix),(Biome.Barrens,RailCourse.Breakaway),
+                (Biome.Jungle,RailCourse.Split),(Biome.Caldera,RailCourse.Vents),(Biome.IceFjord,RailCourse.Cascade) })
+                Add(zone,RailCourse.Design(zone,variant));
+        }
+        else if (sweep<0)
         {
             foreach (var zone in new[] { Biome.Mountain,Biome.Barrens,Biome.Wildwood })
                 Add(zone,PassageTile.Design(PassageTile.LocalField(zone),zone,variant:FieldVariant));
@@ -472,12 +516,12 @@ public partial class RouteFixtures : Node
         }
         else foreach (var zone in Enum.GetValues<Biome>())
             Add(zone,RailCourse.Design(zone,sweep));
-        if (sweep<0)
+        if (sweep==-1)
         {
             // The first optional line rolls sticky with seed 5. Include
             // both banks and a standard deck under the whole chain.
             run.RunSeed = 5;
-            Add(Biome.City,new TraversalTile("Long grind",
+            Add(Biome.Abyss,new TraversalTile("Long grind",
                 [new(0,100,164,164),new(100,352,164,164),new(352,656,164,80),new(656,922,80,164),
                     new(922,1180,164,164),new(1180,1280,164,164)],new(1120,108),[(1,4)],[]));
         }
@@ -485,17 +529,28 @@ public partial class RouteFixtures : Node
         return true;
     }
 
+    public int HighRoadCargo(World world) =>
+        world.CollectedMinerals.GetValueOrDefault(MineralWheel.Opposite(GetNode<GameState>("/root/GameState").ActiveMission.PrimaryMineral));
+
+    public void HighlightTransfers()
+    {
+        if (!GameState.Smoke) return;
+        var settings = GetNode<GameState>("/root/GameState").Settings;
+        settings.Contrast = settings.ReducedMotion = settings.ReducedFlash = true;
+    }
+
     public bool CheckPatrol(World world,LevelTile tile)
     {
         var guards = world.ActiveLevel.GetNode("SpawnedActors").GetChildren().OfType<BiomeMob>()
-            .Where(m=>m.RailPatrol && m.Position.X>=tile.Position.X && m.Position.X<tile.GetTileRightX()).ToArray();
+            .Where(m=>m.GuardedTile==tile).ToArray();
         var (rider,flyer) = MobRoster.RailPatrol(tile.Zone);
         if (guards.Length!=2 || !guards.Any(g=>g.Species==flyer && g.IsFlyer && g.AirTarget) ||
             guards.SingleOrDefault(g=>g.Grinding) is not { } mob || mob.Species!=rider || mob.AirTarget) return false;
         var foot = mob.GroundContact().Foot;
         var rails = tile.GetChildren().OfType<GrindRail>().ToArray();
-        return rails.Length==9 && rails.All(r=>r.IsSticky && !r.IsWorn) && rails.Any(r=>r.CourseLine==2 &&
-            foot.DistanceTo(r.GetPointAtProgress(r.GetProgressAtPoint(foot)))<.02f);
+        return rails.Length==(tile.CourseVariant is RailCourse.Split or RailCourse.Cascade ? 12 : 9) &&
+            rails.All(r=>r.IsWorn==(tile.CourseVariant==RailCourse.Breakaway && r.CourseLine==1) && r.IsSticky!=r.IsWorn) &&
+            rails.Any(r=>r.CourseLine==2 && foot.DistanceTo(r.GetPointAtProgress(r.GetProgressAtPoint(foot)))<.02f);
     }
 
     // Compare the same take, pitch and gain in every gallery biome.
@@ -635,15 +690,22 @@ public partial class RouteFixtures : Node
     public bool CheckDeck(World world)
     {
         var tiles = world.ActiveLevel.TileGenerator.ActiveTiles;
+        var run = GetNode<GameState>("/root/GameState").ActiveMission;
+        var route = run.Route;
+        MineralType? Deposit(int i) => i<0 || i>=tiles.Count ? null :
+            run.LocalMineral(tiles[i].Zone) ?? MissionRoute.Regions[(int)tiles[i].Zone].Mineral;
         var space = world.GetWorld2D().DirectSpaceState;
         int seams = 0;
-        foreach (var t in tiles)
+        for (int i=0;i<tiles.Count;i++)
         {
+            var t = tiles[i];
             foreach (var rail in t.GetChildren().OfType<GrindRail>())
             {
-                if (rail.IsSticky && rail.IsWorn) return false;
+                if (rail.Mineral.HasValue && rail.IsWorn) return false;
+                if (route.MineralRails && rail.PrevRail==null && rail.CourseLine==0 && rail.Mineral is { } mineral &&
+                    mineral!=Deposit(i) && mineral!=Deposit(i-1) && mineral!=Deposit(i+1)) return false;
                 if (rail.NextRail is not { } next) continue;
-                if (rail.IsSticky!=next.IsSticky) return false;
+                if (rail.Mineral!=next.Mineral) return false;
                 if (next.PrevRail != rail || next.StartPoint.DistanceTo(rail.EndPoint) > .02f) return false;
                 if (next.GetParent() != t) seams++;
             }
@@ -655,7 +717,6 @@ public partial class RouteFixtures : Node
                 if (hit.Count == 0 || ((Vector2)hit["position"]).DistanceTo(p) > .1f) return false;
             }
         }
-        var route = GetNode<GameState>("/root/GameState").ActiveMission.Route;
         for (int i=1;i<tiles.Count;i++)
         {
             if (tiles[i].CrossingHint.Length==0) continue;

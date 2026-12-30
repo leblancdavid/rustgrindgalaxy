@@ -61,16 +61,32 @@ public partial class CombatFeedback
         // The shuttle collects the case directly over the pack at extraction.
         bool beside = top < 84 || _player.GetParent() is World world && world.IsMissionComplete();
         if (beside) top = Mathf.Max(84,rider.Y-65);
+        bool crossing = _player.GetParent() is World ride && !ride.IsMissionComplete() &&
+            ride.ActiveLevel.TileGenerator.ActiveTiles[ride.SegmentIndex].IsRailCourse;
+        // Reserve the left column between the cast captions and style awards,
+        // including when several awards arrive on the same catch.
+        float scale = 1;
+        if (crossing)
+        {
+            float first = GetParent<Hud>().CastCaptionTop+20*_captions.Count+6;
+            float bottom = Hud.StyleTop-6;
+            scale = Mathf.Min(1,(bottom-first)/(29*_drops.Count));
+            foreach (var drop in _drops)
+                scale = Mathf.Min(scale,Mathf.Max(140,rider.X-108)/drop.Label.Size.X);
+            top = bottom-29*_drops.Count*scale;
+        }
         top = Mathf.Min(top,size.Y-101-29*_drops.Count);
         for (int i = _drops.Count-1; i >= 0; i--)
         {
             var (label,until,quality) = _drops[i];
             float age = 2.4f-(until-_time);
+            float width = 1;
             if (!_settings.ReducedMotion && age<.45f)
             {
-                label.Scale = new Vector2(.86f+.14f*Mathf.SmoothStep(0,.09f+.04f*(int)quality,age),1);
+                width = .86f+.14f*Mathf.SmoothStep(0,.09f+.04f*(int)quality,age);
                 if (quality>=ModuleRarity.Legendary) { label.SetMeta("age",age); label.QueueRedraw(); }
             }
+            label.Scale = new Vector2(width,1)*scale;
             if (_time >= until || _player.IsDead)
             {
                 label.QueueFree();
@@ -79,7 +95,8 @@ public partial class CombatFeedback
             }
             float x = rider.X-label.Size.X/2;
             if (beside) x = rider.X < size.X/2 ? rider.X+62 : rider.X-62-label.Size.X;
-            label.Position = new Vector2(Mathf.Clamp(x,10,size.X-label.Size.X-10),top+29*i).Round();
+            if (crossing) x = 16;
+            label.Position = new Vector2(Mathf.Clamp(x,10,size.X-label.Size.X-10),top+29*scale*i).Round();
             label.Modulate = Fade(Colors.White,(until-_time)*4);
         }
     }

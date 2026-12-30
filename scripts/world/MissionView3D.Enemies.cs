@@ -1,7 +1,30 @@
 using Godot;
+using System.Collections.Generic;
 
 public partial class MissionView3D
 {
+    private readonly List<(Node3D Board,MobShell Rider,Transform3D Deck,Transform3D Hull,float Born,int Side)> _ejected = new();
+
+    private void DropRivals()
+    {
+        // The encounter is already settled. Only the discarded model remains.
+        for (int i=_ejected.Count-1;i>=0;i--)
+        {
+            var (board,rider,deck,hull,born,side) = _ejected[i];
+            float t = _wearTime-born;
+            if (t>1.08f || _preferences.ReducedMotion)
+            {
+                board.QueueFree();
+                _ejected.RemoveAt(i);
+                continue;
+            }
+            board.Transform = new(new Basis(Vector3.Back,side*t*8)*deck.Basis,
+                deck.Origin+new Vector3(side*90,40-548*t,-29)*t);
+            rider.GlobalTransform = new(new Basis(Vector3.Back,-side*t*5.5f)*hull.Basis,
+                hull.Origin+new Vector3(-side*104,134-510*t,-65)*t);
+        }
+    }
+
     private void UpdateMobWarning(BiomeMob mob)
     {
         var warning = _warnings[mob];

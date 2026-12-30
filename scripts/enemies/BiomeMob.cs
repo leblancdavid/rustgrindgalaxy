@@ -24,13 +24,20 @@ public partial class BiomeMob : EnemyBase
     private int _direction = -1;
     public bool RailPatrol => _line!=null;
     public bool Grinding => RailPatrol && !_air;
+    public LevelTile GuardedTile { get; private set; }
+    internal Color PatrolAccent { get; private set; }
+    public bool Transferring => _hopTo!=null;
+    private GrindRail _hopTo;
+    private Vector2 _hopStart, _hopNormal;
+    private float _hop;
     internal Vector2 RailNormal { get; private set; } = Vector2.Up;
     internal const float RideHeight = 13;
     internal void GuardTransfer(GrindRail first)
     {
-        _line = first;
+        GuardedTile = first.GetParent<LevelTile>();
+        PatrolAccent = new(MissionRoute.Regions[(int)GuardedTile.Zone].Accent);
+        SetLine(first);
         DetectionRange = .58f;
-        for (var part=first;part!=null;part=part.NextRail) _length += part.Length;
         _along = _length*.64f;
         if (_air) Position = first.StartPoint+new Vector2(118,-125);
         else
@@ -38,6 +45,50 @@ public partial class BiomeMob : EnemyBase
             KnockbackResistance = 1;
             SlideLine(0);
         }
+    }
+
+    private void SetLine(GrindRail first)
+    {
+        _line = first;
+        _length = 0;
+        for (var part=first;part!=null;part=part.NextRail) _length += part.Length;
+    }
+
+    // Commit to a real landing after the attack. Never drag the center of
+    // a live pulse or a locked shot along with the jump.
+    private bool ChaseAcrossGap(float dt)
+    {
+        if (_hopTo==null)
+        {
+            if (Player==null || Player.IsDead || CurrentState is not (EnemyState.Chase or EnemyState.Patrol)) return false;
+            var home = GuardedTile.CourseEntry.Landing;
+            if (_line!=home && Player.Position.X<home.StartPoint.X-285)
+                _hopTo = home;
+            else if (_line.Landing!=null && (Player.ActiveRail?.Landing==_line.Landing && Player.RailRemaining<145 ||
+                Player.GetParent() is World ride && ride.TransferTarget==_line.Landing))
+                _hopTo = _line.Landing;
+            else return false;
+            _hop = 0;
+            _hopStart = Position;
+            _hopNormal = RailNormal;
+            Facing = _hopTo==home ? -1 : 1;
+        }
+        _hop = Mathf.Min(1,_hop+dt/.68f);
+        float arc = 4*_hop*(1-_hop);
+        var previous = Position;
+        var end = _hopTo.StartPoint+new Vector2(37,-RideHeight);
+        Position = _hopStart.Lerp(end,_hop)+Vector2.Up*(arc*74);
+        RailNormal = _hopNormal.Slerp(Vector2.Up,_hop).Rotated((.5f-_hop)*arc*Facing);
+        Velocity = (Position-previous)/Mathf.Max(dt,.001f);
+        if (_hop>=1)
+        {
+            SetLine(_hopTo);
+            _hopTo = null;
+            _along = 37;
+            _direction = 1;
+            SlideLine(0);
+        }
+        return true;
     }
 
     // Follow actual rail length through both joints. Do not let separation
@@ -138,8 +189,8 @@ public partial class BiomeMob : EnemyBase
             if (CurrentState == EnemyState.Attack) SetState(EnemyState.Patrol);
         }
         bool stagger = Grinding && CurrentState==EnemyState.Stagger;
-        base.UpdateState(dt);
-        if (stagger) SlideLine(0);
+        if (stagger || !Grinding || !ChaseAcrossGap(dt)) base.UpdateState(dt);
+        if (stagger && !Transferring) SlideLine(0);
         FaceDirection(Facing);
         FacingNode!.Modulate = IsHurtFlashing ? Colors.Red : Colors.White.Lerp(Colors.OrangeRed, Charge);
         QueueRedraw();
@@ -273,7 +324,7 @@ public partial class BiomeMob : EnemyBase
                 // A dive or strafe can break formation until recovery.
                 float x = _line.StartPoint.X;
                 float patrol = chasing ? Player.Position.X+Player.Velocity.X*.26f : x+75+135*wave;
-                dx = Mathf.Clamp(patrol,x-146,x+270)-GlobalPosition.X;
+                dx = Mathf.Clamp(patrol,x-146,Mathf.Min(x+270,GuardedTile.GetTileRightX()-32))-GlobalPosition.X;
                 height = _home.Y + (chasing ? 34 : 20)*wave;
             }
             float response = Species.Body switch { MobBody.Carrier or MobBody.Ray => 4, MobBody.Rotor => 12, _ => 7 };

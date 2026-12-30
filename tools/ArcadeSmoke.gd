@@ -311,6 +311,7 @@ func run():
 			await frames(10)
 			state.LoadData()
 			assert(state.SaveError.is_empty())
+	assert(fixtures.CheckTrialCompatibility(state))
 	# A stale, truncated or missing file must leave the time and career intact.
 	var path = SAVE+".daily.ghost"
 	var bytes = FileAccess.get_file_as_bytes(path)

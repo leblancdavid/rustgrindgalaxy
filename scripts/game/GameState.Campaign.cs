@@ -84,6 +84,8 @@ public partial class GameState
                     area.TrialBiomePassages && (area.Clears==0 || area.TrialSeed==null) ||
                     area.TrialGravityDrop && !area.TrialBiomePassages ||
                     area.TrialExpandedRoute && (!area.TrialBiomePassages || area.TrialOpening) ||
+                    area.TrialNewCrossings && !area.TrialExpandedRoute ||
+                    area.TrialMineralRails && !area.TrialNewCrossings ||
                     area.Trial is { } trial && (!trial.Valid || trial.Day!=0 || area.Clears==0))
                     throw new System.Text.Json.JsonException("Invalid landing area.");
             }
@@ -241,6 +243,8 @@ public partial class GameState
                 area.TrialBiomePassages = true;
                 area.TrialGravityDrop = run.Route.Segments.Any(s => s.Traversal?.Passage==Passage.LowGravity);
                 area.TrialExpandedRoute = run.Route.Expanded;
+                area.TrialNewCrossings = run.Route.NewCrossings;
+                area.TrialMineralRails = run.Route.MineralRails;
             }
             area.Clears++;
             bool best = run.RideSeconds > 0 && (area.BestSeconds == 0 || run.RideSeconds < area.BestSeconds);
