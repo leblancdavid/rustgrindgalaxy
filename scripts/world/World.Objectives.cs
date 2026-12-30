@@ -21,6 +21,9 @@ public partial class World
     internal float WaveX => _mission.Goal == MissionGoal.Escape
         ? ExtractionZone.Position.X * (1 - Remaining / (MissionRoute.TimeLimit(_mission.Goal,_mission.DifficultyTier)-12f))
         : float.NegativeInfinity;
+    // The threat can still be in the previous region after the rider crosses.
+    internal int WaveSegment => SegmentAt(WaveX);
+    private string WaveName => EscapeFront.NameOf(_mission.Route.Segments[WaveSegment].Zone);
 
     private bool TasksDone => _mission.Goal switch
     {

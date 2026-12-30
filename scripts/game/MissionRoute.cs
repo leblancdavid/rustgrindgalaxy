@@ -113,7 +113,7 @@ public sealed class MissionRoute
         MissionGoal.Courier => $"Deliver the case in {TimeLimit(goal,tier)/60}:{TimeLimit(goal,tier)%60:00} · Avoid hits for up to +5 scrap",
         MissionGoal.Freestyle => $"Score {Targets(goal,tier)} · {RideStyle.FreestyleHint} · Perfect +1",
         MissionGoal.RailRush => $"Grind {RideUnits.Distance(Targets(goal,tier))} in total",
-        MissionGoal.Escape => "Outrun the shockwave to the extraction gate",
+        MissionGoal.Escape => "Outrun each region’s hazard to the extraction gate",
         _ => "Reach the extraction gate"
     };
 

@@ -534,16 +534,6 @@ public partial class CombatFeedback : Node2D
                     HorizontalAlignment.Center,70,13,GameUi.Amber);
                 DrawColoredPolygon([point+new Vector2(-6,6),point+new Vector2(6,6),point+new Vector2(0,13)],GameUi.Amber);
             }
-            if (float.IsFinite(world.WaveX))
-            {
-                // The wave catches the board at its current elevation, even far downhill.
-                float front = Project(new(world.WaveX,_player.GlobalPosition.Y),0).X;
-                if (front > 0)
-                {
-                    DrawRect(new Rect2(0,0,front,viewport.Y),new Color(GameUi.Warning,.32f));
-                    DrawLine(new(front,0),new(front,viewport.Y),GameUi.Warning,5);
-                }
-            }
         }
         var bounds = GetViewportRect().Size;
         var rider = Project(RiderPosition);

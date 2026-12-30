@@ -28,6 +28,7 @@ public partial class MissionView3D : Node3D
     private RiderModel _rider = null!;
     private readonly CombatFeedback _feedback = new() { Name = "CombatFeedback" };
     private CombatLighting _combatLights;
+    private EscapeFront? _escape;
     private RouteSignal _gate = null!;
     private Vector3 _focus, _speedLead;
     private GameSettings _preferences;
@@ -176,6 +177,7 @@ public partial class MissionView3D : Node3D
         world.Sounds.Listen(this, _models.SoundSites, mission.RunSeed);
         var tiles = world.ActiveLevel.TileGenerator.ActiveTiles;
         _models.BuildSky(this,mission,tiles);
+        if (mission.Goal == MissionGoal.Escape) _escape = new EscapeFront(this,mission.RunSeed);
         if (!mission.Practice && mission.Race == null)
             _shuttle = _models.BuildTransfer(this,Point(world.Player.GlobalPosition));
         if (mission.Power > 0 && !mission.Practice) BuildSectorRig(mission);
@@ -485,6 +487,7 @@ public partial class MissionView3D : Node3D
         if (!_preferences.ReducedMotion && _kickAge<.18f)
             cameraCenter += Vector3.Down*(_kick*Mathf.Sin(43*_kickAge)*Mathf.Exp(-15*_kickAge));
         _camera.Position = cameraCenter + _camera.Basis.Z * RideDistance;
+        _escape?.Update(_world,tiles,cameraCenter,_camera.Size,_preferences,_combatLights);
         // Use this frame's sightline when bringing the pickup in front of the pack.
         for (int i = _absorbing.Count-1; playing && i >= 0; i--)
         {

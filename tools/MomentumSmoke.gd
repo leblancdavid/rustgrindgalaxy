@@ -39,7 +39,7 @@ func flip():
 func land():
 	for tick in 135:
 		await physics_frame
-		assert(not rider.IsRecovering)
+		assert(not rider.IsRecovering,str([rider.position,rider.LastLandingGrade,rider.LandingErrorDegrees,tick]))
 		if rider.is_on_floor(): return
 	assert(false,"Missed deck")
 
@@ -57,14 +57,16 @@ func manuals():
 	await setup(deck)
 	for i in 5:
 		await charge(20 if i<2 else 16)
+		assert(not rider.StyleEnabled)
 		var takeoff = rider.velocity.x
 		await flip()
+		ride_button(JOY_BUTTON_RIGHT_SHOULDER,true)
 		if i==0:
-			ride_button(JOY_BUTTON_RIGHT_SHOULDER,true)
 			left = "ride_left"
 			right = "ride_right"
-			await frames(4)
-			ride_button(JOY_BUTTON_RIGHT_SHOULDER,false)
+		await frames(4)
+		ride_button(JOY_BUTTON_RIGHT_SHOULDER,false)
+		if i==0:
 			var first = rider.Momentum
 			assert(first>0 and first<13 and rider.velocity.x>takeoff)
 			await frames(6)
@@ -131,6 +133,32 @@ func manuals():
 	assert(rider.Momentum>0 and rider.Momentum<initial)
 	await frames(54)
 	assert(rider.Momentum==0 and not rider.IsManual)
+	# A manual links the next trick even when the rider chooses to land
+	# normally. Neither a latched toggle nor a held button can start another.
+	for toggle in [true,false]:
+		kit.StyleToggle(rider,toggle)
+		await setup(deck)
+		await charge(22)
+		await flip()
+		Input.action_press("ride_style")
+		await land()
+		if toggle: Input.action_release("ride_style")
+		assert(rider.IsManual)
+		await charge(22)
+		assert(not rider.StyleEnabled)
+		await flip()
+		await land()
+		await frames(3)
+		assert(not rider.IsManual and not rider.StyleEnabled and rider.LastLandingPerfect)
+		assert(current_scene.get_node("Hud/Style").text.contains("MANUAL LINK"))
+		Input.action_release("ride_style")
+		await charge(22)
+		await flip()
+		Input.action_press("ride_style")
+		await land()
+		assert(rider.IsManual and not current_scene.get_node("Hud/Style").text.contains("MANUAL LINK"))
+		Input.action_release("ride_style")
+		await frames(2)
 	kit.StyleToggle(rider,false)
 	await setup(deck)
 	await charge(24)
@@ -140,8 +168,9 @@ func manuals():
 	Input.action_release("ride_style")
 	await frames(2)
 	assert(not rider.IsManual and not rider.StyleEnabled)
-	# In Hold mode, keeping the button down after a slip must not start
-	# another manual. A fresh press can start a new line.
+	# Start the slip and second takeoff on a fresh stretch of flat deck.
+	# Keeping Hold down after a slip must not start another manual.
+	await setup(deck)
 	await charge(24)
 	await flip()
 	Input.action_press("ride_style")
@@ -160,6 +189,9 @@ func manuals():
 	assert(rider.IsManual)
 	await charge(24)
 	await flip()
+	Input.action_release("ride_style")
+	await frames(2)
+	Input.action_press("ride_style")
 	await land()
 	assert(rider.IsManual and not current_scene.get_node("Hud/Style").text.contains("MANUAL LINK"))
 	Input.action_release("ride_style")
@@ -350,11 +382,11 @@ func interruptions():
 				pad.position = rider.position+Vector2(56,-1)
 				current_scene.add_child(pad)
 				await frames(14)
-				assert(not rider.is_on_floor() and rider.velocity.y<0 and not rider.IsManual)
+				assert(not rider.is_on_floor() and rider.velocity.y<0 and not rider.IsManual and not rider.StyleEnabled)
 				pad.queue_free()
 				await flip()
 				await land()
-				assert(rider.Momentum>50 and not current_scene.get_node("Hud/Style").text.contains("MANUAL LINK"))
+				assert(rider.Momentum>50 and not rider.IsManual and not current_scene.get_node("Hud/Style").text.contains("MANUAL LINK"))
 			"fall":
 				await charge(20)
 				await frames(36)

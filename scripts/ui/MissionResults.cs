@@ -143,7 +143,8 @@ public partial class MissionResults : Control
 		if (campaign && result.Succeeded) ShowLoot(result);
 		else
 		{
-			_detailsLabel.Text = result.Succeeded ? $"Mods: {result.ModifierSummary}" : "Unbanked cargo lost.";
+			_detailsLabel.Text = result.Succeeded ? $"Mods: {result.ModifierSummary}" :
+				result.Failure.Length>0 ? result.Failure : "Unbanked cargo lost.";
 			_detailsLabel.AddThemeColorOverride("font_color",result.Succeeded ? GameUi.Muted : GameUi.Warning);
 		}
 		if (result.Transmission.Length > 0)

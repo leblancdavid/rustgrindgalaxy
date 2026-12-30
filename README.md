@@ -50,11 +50,15 @@ After the opening ride, check **Patrol** in the landing brief. Higher ranks brin
 
 Your first landing teaches Extraction. Other landings can uncover a chase, a trick challenge, a vault or another [objective](docs/GAMEPLAY_REVIEW.md#mission-discovery). The Bridge remembers each one, even after a failed ride. Revisits are free. Further probes cost **5 / 15 / 25 scrap** for Basic, Survey and Deep. Clear 20 different areas in a sector to locate its guardian signal.
 
+**[Escape](docs/art/EscapePlayback.webp):** Outrun a rolling sandstorm in the Desert, a riptide underwater or a lava surge in Cinder vents. The hazard changes as it crosses each region. Watch the distance behind you on the HUD. [See all 22 hazards](docs/art/Escape.jpg).
+
 In a new Rust Belt campaign, probes **2–5** find Cinder vents and Solar storms, an asteroid field, a barren planet and a rival warship. Probes **6 and 8** reveal the other [mineral worlds](docs/GAMEPLAY_REVIEW.md#mineral-worlds-and-rival-ships). Basic probes work for all of them.
 
 **[Front flips and backflips](docs/COMBO_SYNERGIES.md#air-flips):** Fully charge a jump and hold Left or Right to spin. Release as the board comes level. One full turn gives **×2 active power**, two give **×3** for the rest of the combo. Try a Kickflip near the top of your jump to double its Ice Lance on the way down.
 
-**[Link your jumps](docs/GAMEPLAY_REVIEW.md#manuals-momentum-and-wall-rides):** Tap **Ctrl / RB** to turn on manuals and wall rides. Tap again to turn them off, or choose **Hold** in Keyboard or Controller settings. Land a moving trick, balance with Left/Right and ollie into the next trick. The [momentum meter](docs/art/Momentum.jpg) builds during tricks and rides, adding up to **24% speed**. Aim for a [level landing](docs/art/Landings.jpg) to earn more. Slipping out of a manual or grind, or coasting down a wall, ends the combo and preserves momentum.
+**[Link your jumps](docs/GAMEPLAY_REVIEW.md#manuals-momentum-and-wall-rides):** Tap **Ctrl / RB** before landing a moving trick to start a manual. Balance with Left/Right and ollie into the next trick. The jump ends the manual and keeps the link. For another manual, tap **Ctrl / RB** again before landing. In **Hold** mode, release and hold again.
+
+The [momentum meter](docs/art/Momentum.jpg) builds during tricks and rides, adding up to **24% speed**. Aim for a [level landing](docs/art/Landings.jpg) to earn more. Slipping out of a manual or grind, or coasting down a wall, ends the combo and preserves momentum.
 
 **[Rapids and high falls](docs/art/Passages.jpg):** Stay on the rushing water, lava or ice to gain speed downhill. On High Falls Lift, Plunge Gate and Powder Falls, hold right as you roll off the ledge for a level landing. Release and press a direction again to rotate. [Watch the board splash through water, skim lava and ice, and kick up snow.](docs/art/PassagePlayback.webp)
 

@@ -535,6 +535,21 @@ Rain, snow and airborne sand build up on surfaces and linger as a front passes. 
 
 At a region change, a low sign names the destination. Paired landmarks and the bands around the bollards show the colors of the outgoing and incoming regions. `RouteMarkers.cs` places the sign halfway along the stretch and leaves the deck clear. The cyan checkered posts and paired deck strips mark `RideEvents.GateX` on event stretches outside Lockdown. On longer routes, look for the gold arrows leading up to an **overlook**. Jump to the high rail to reveal a concealed pickup worth three secondary minerals. The magnet cannot pull it down to the lower path. Solo races keep the rail and omit the pickup. [See the overlook, convoy and cache](art/ArcadeRide.jpg).
 
+### Escape hazards
+
+[All 22 regional hazards](art/Escape.jpg) · [Watch the sandstorm, riptide, lava surge and arc storm at riding speed](art/EscapePlayback.webp)
+
+In Escape, the first flecks blow in from the left while the hazard is still offscreen. As it gains on Ren, large curls roll over smaller eddies and shed loose material. Sand streaks ahead, bubbles rise through the current and embers lift off the molten crust. The run seed varies the timing of the gusts. The spray is harmless.
+
+`World.WaveX` sets the catch point and selects the region for both the HUD and `EscapeFront`. The old and new effects blend over the first 128 px of the incoming region. The shader keeps the crest at the catch point at board height, including on jumps and descents. The effect uses one collision-free surface on the riding plane and the mission countdown drives its motion. Pausing freezes it. Reduced Motion holds the folds steady and removes the spray while the pursuit continues. Reduced Flash dims the crest and disables its local light.
+
+The test route has a straight in each biome followed by a descent. To refresh both previews:
+
+```sh
+godot --windowed --fixed-fps 60 --script res://tools/EscapeSmoke.gd -- --mission-smoke --survey-seed=731 --540p --motion
+python -B tools/EnvironmentGallery.py --escape-only --motion
+```
+
 ### Rideable scenery
 
 [Rideable scenery in all 22 regions](art/RideWalls.jpg) · [Practice and sky rail controls](GAMEPLAY_REVIEW.md#manuals-momentum-and-wall-rides)

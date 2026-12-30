@@ -605,6 +605,17 @@ public partial class RouteFixtures : Node
         return true;
     }
 
+    public bool PrepareEscape(GameState state)
+    {
+        // One uninterrupted chase through every biome and onto a descent.
+        if (!PrepareWildlife(state)) return false;
+        var mission = state.ActiveMission;
+        mission.Practice = false;
+        mission.Goal = MissionGoal.Escape;
+        mission.EnemyDensity = 0;
+        return true;
+    }
+
     public bool PrepareLandscape(GameState state,int seed)
     {
         if (!OS.GetCmdlineUserArgs().Contains("--mission-smoke")) return false;

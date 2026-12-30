@@ -47,7 +47,8 @@ public partial class World : Node2D
         _mission.Race != null || InMine ? "" : _mission.Practice ?
         $"Practice   ·   {_gameState.Settings.PauseHint} to return   ·   No rewards" :
         CanRetrace ? $"[{_gameState.Settings.InteractHint}] Return to unfinished task" : Events.Status;
-    public int SegmentIndex => Mathf.Clamp((int)(Player.Position.X / MissionRoute.Width), 0, _mission.Route.Segments.Count-1);
+    private int SegmentAt(float x) => Mathf.Clamp((int)(x / MissionRoute.Width), 0, _mission.Route.Segments.Count-1);
+    public int SegmentIndex => SegmentAt(Player.Position.X);
     public string Objective() => ObjectiveText(false);
     private string ObjectiveText(bool onHud)
     {
@@ -59,11 +60,11 @@ public partial class World : Node2D
             _ => "Reach the green gate to beam up"
         };
         if (_mission.Practice) return $"{_practiceDamage} damage   ·   {_practiceDamage / Mathf.Max(.1f,_practiceTime):0.0} DPS";
-        if (TimedOut) return _mission.Goal == MissionGoal.Escape ? "Shockwave caught you" : "Time expired";
+        if (TimedOut) return _mission.Goal == MissionGoal.Escape ? $"{WaveName} caught you" : "Time expired";
         var goal = _mission.Goal;
         string clock = MissionRoute.Timed(goal) ? $"  {TimeSpanText(Remaining)}" : "";
         if (goal == MissionGoal.Courier) return $"Deliver case  ·  +{_mission.CourierTip} scrap" + clock;
-        if (goal == MissionGoal.Escape) return $"Shockwave  ·  {RideUnits.Meters(Mathf.Max(0,Player.Position.X-WaveX)):0.#} m behind" + clock;
+        if (goal == MissionGoal.Escape) return $"{WaveName}  ·  {RideUnits.Meters(Mathf.Max(0,Player.Position.X-WaveX)):0.#} m behind" + clock;
         if (CanExtract()) return "Reach extraction" + clock;
         if (!TasksDone) return TaskHint() + clock;
         if (_mission.HasBoss && ActiveLevel.Boss is { } boss && IsInstanceValid(boss))
@@ -527,6 +528,14 @@ public partial class World : Node2D
         if (!missionSucceeded)
         {
             _gameState.FailActiveMission();
+            if (_mission.Goal == MissionGoal.Escape && _gameState.LastMissionResult is { Succeeded:false } result)
+            {
+                int distance = Mathf.Max(0,Mathf.CeilToInt(ExtractionZone.Position.X-Player.Position.X));
+                string tip = "Grind the crossings and skip detours to build a bigger lead.";
+                result.RideSummary = $"{Objective()}   /   {_mission.RideSeconds:0.0}s   ·   {RideUnits.Distance(distance)} to gate   ·   {Defeated} defeats";
+                result.Failure = $"Lost: {ScrapCollected} scrap, {GetTotalCollectedMinerals()} minerals, " +
+                    $"{_mission.Cargo.Count+_mission.Parts.Count} items, {_mission.Tuners} tuners.\n{tip}";
+            }
         }
 
         var targetScene = ReturnScene ?? GD.Load<PackedScene>("res://scenes/ui/MissionResults.tscn");

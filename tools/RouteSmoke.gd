@@ -116,6 +116,7 @@ func run():
 		var extra = generator.get_children().filter(func(t): return "IsRailCourse" in t and t.IsRailCourse and (roundi(t.position.x/1280)+1)%generator.BeaconInterval!=0)
 		assert(beacons.size() == regular + extra.size() + int(arena))
 		assert(gate.monitoring == (choice in [0,1,11,14]))
+		assert(root.get_camera_3d().get_parent().has_node("EscapeFront") == (choice == 14))
 		var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 		if choice == 0 and "--ride" in OS.get_cmdline_user_args():
 			player.GodMode = true
@@ -372,8 +373,10 @@ func run():
 			for action in ["grind","ui_left","ui_right"]: Input.action_release(action)
 			player.ResetTransientState()
 		if choice == 14 and data.CompletedMissionCount == 15:
+			var hazard = world.Objective().get_slice("  ·  ",0)
 			world._process(16.0)
 			assert(world.TimedOut and world.Remaining > 0 and not world.CanExtract())
+			assert(world.Objective() == hazard+" caught you")
 			await accept()
 			assert(current_scene.name == "MissionResults")
 			continue
@@ -383,6 +386,7 @@ func run():
 		player.velocity = Vector2(240,0) if choice == 0 else Vector2.ZERO
 		await frames()
 		assert(world.IsMissionComplete())
+		if choice == 14: assert(not root.get_camera_3d().get_parent().get_node("EscapeFront").visible)
 		var result = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 		assert(result.Scrap > data.Scrap)
 		print("Completed scenario ",choice)

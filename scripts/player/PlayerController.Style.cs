@@ -157,6 +157,9 @@ public partial class PlayerController
     {
         if (IsManual)
         {
+            // An ollie carries the score into the next jump, but each manual
+            // needs a fresh press, even if Hold is still down at takeoff.
+            StopStyle();
             IsManual = false;
             _grindElapsedTime = _balanceValue = 0;
         }
@@ -184,7 +187,6 @@ public partial class PlayerController
             ChangeMomentum(Mathf.Abs(velocity.X)*dt*.01f*ManualMomentumPer100,ref velocity.X);
             return;
         }
-        StopStyle();
         EndManual();
         _sounds.Play(GameAudio.Cue.Leave);
     }

@@ -156,6 +156,27 @@ def ride_wall_gallery():
     sheet.save(output.with_name("RideWalls.jpg"), quality=92, subsampling=0)
 
 
+def escape_gallery():
+    """EscapeSmoke records the HUD names in biome order and four close chases."""
+    captions = json.loads((source / "escape.json").read_text(encoding="utf8"))
+    shots = [(f"{i:02}", *pair) for i, pair in enumerate(captions)]
+    shots += [("transition", "Desert → Snow peaks", "At the border"),
+              ("dim", "Cinder vents", "Reduced flash + contrast")]
+    sheet = Image.new("RGB", (4*520-8, 6*398), "#111b2b")
+    pen = ImageDraw.Draw(sheet)
+    for i, (key, zone, name) in enumerate(shots):
+        x, y = i%4*520, i//4*398
+        pen.text((x+10, y+21), zone.upper(), font=font, anchor="lm", fill="#ffc572")
+        pen.text((x+502, y+21), name, font=font, anchor="rm", fill="#e0e9ef")
+        with Image.open(source / f"smoke-escape-{key}.png") as frame:
+            assert frame.size == (960, 540)
+            sheet.paste(frame.crop((0, 56, 512, 412)), (x, y+42))
+    sheet.save(output.with_name("Escape.jpg"), quality=93, subsampling=0)
+    if "--motion" in sys.argv:
+        from CharacterGallery import playback
+        playback("pursuit", "EscapePlayback", ["  /  ".join(captions[i]) for i in (4, 6, 16, 17)], [54]*4)
+
+
 def wildlife_comparison(before):
     """Match the two full-size portrait cameras, keeping the original model scale."""
     pairs = json.loads((source / "wildlife.json").read_text(encoding="utf8"))
@@ -305,6 +326,11 @@ if "--props-only" in sys.argv:
 
 if "--walls-only" in sys.argv:
     ride_wall_gallery()
+    sys.exit(0)
+
+
+if "--escape-only" in sys.argv:
+    escape_gallery()
     sys.exit(0)
 
 

@@ -399,6 +399,8 @@ public partial class Hud : CanvasLayer
         if (flip != "" && !_landed && segment < 5) return $"Charge {Key(2)} fully. Release, tap [{flip}] and land level.";
         if (segment == 3) return "Collect crystals as you ride. Extraction banks your cargo.";
         if (segment == 6) return "A fall returns you to a beacon. Destruction costs half your carried resources.";
+        if (segment == 7) return $"{_controls.StylePrompt} to manual. Ollie to link. " +
+            (_controls.ToggleStyle ? "Tap again for another manual." : "Release and hold again for another manual.");
         return "";
     }
 
