@@ -72,19 +72,21 @@ Short on scrap? **Bridge → Discovery** points you to a free landing, even in a
 
 From extraction results, press **I** or **View** to open Inventory. **Newest** puts the latest gear and loose parts together at the front of the bag. Switch to **By type** to group them. Mint underlines mark recent finds, including anything you already equipped on the ride. Scrap, minerals and tools are in **Materials**.
 
-[Read the item icons](docs/GAMEPLAY_REVIEW.md#reading-item-icons): the bag names each trick below its disc. The diamond shows **level by number** and **quality by color**. A star inside a chip’s diamond means it reached Chromatic. Inspect it for the exact level. Equip round modules, install chips at Augments and match rider gear to the three slots below Ren.
+[Read the item icons](docs/GAMEPLAY_REVIEW.md#reading-item-icons): the bag names each trick below its disc. The diamond shows **level by number** and **quality by color**. A star inside a chip’s diamond means it reached Chromatic. Inspect it for the exact level. Chips carry a sword for Attack, a shield for Defense, a wrench for Utility or double chevrons for Movement.
 
-[Inventory examples](docs/art/ItemIcons.png) · [All 72 techniques and 72 chips](docs/art/TrickAndChipIcons.png)
+[Compare replacements](docs/art/InventorySwap.jpg) · [Upgrade a module or chip](docs/art/TrickSockets.jpg) · [Item icons](docs/art/ItemIcons.png) · [All 72 techniques and 72 chips](docs/art/TrickAndChipIcons.png)
 
 Select your first **Nose grab**, then select an open trick slot with **A**, **Enter** or a click. Tap its button in the air to fire Chain Lightning. Every grab takes time to reach, grip and release the board. Hold to extend the grip. Finish before landing for combo credit. Check **Changes** for Power and **Details** for attack range and timing. [Try tapping and holding in Practice](docs/art/PracticeTricks.jpg) to compare casts and damage.
 
-**LT / Tab** jumps between the bag and the rider. To unequip, select a worn item and place it on a **+** in the bag. To scrap a spare aboard ship, press **Y / Delete** or right-click it. Review the payout and any parts that will be destroyed. **X / F** confirms and **B / Esc** cancels.
+**LT / Tab** jumps between the bag and the rider. Press **A / Enter** on either side to [start a swap](docs/GAMEPLAY_REVIEW.md#swapping-equipment). Amber marks the active section and item. Cyan marks the original selection. Check **Current → Proposed** on the right, then press **A / Enter** to confirm or **B / Esc** to back out. To remove a worn item, choose **Unequip** above the replacements.
+
+**RT / R** opens the inspector. **LB/RB or Q/E** turns bag pages, cycles comparison tabs or previews sockets, as shown along the bottom. Aboard ship, **Y / Delete** or right-click reviews a spare’s scrap value and any parts you’ll lose. **X / F** confirms the sale and **B / Esc** cancels. Equipped items and their chips are protected.
 
 The next three extractions award a **Visor**, **Hull** and **Board** in order. Highlight a piece in the bag to [preview the shapes and colors](docs/art/RiderGear.jpg). Each mineral has a distinct profile, and rarer pieces add trim. Each piece adds passive bonuses. Removing it restores the black visor, gray armor or white board and hover beam for that slot.
 
 You can also open **Inventory** mid-ride. Look for the icon and colored diamond beside each drop’s name. Equip a trick or piece of rider gear immediately with **F**, **X** or drag-and-drop. Extract to keep your finds and changes.
 
-After one clear, select a trick at **Augments** to unlock a free chip and tools. Choose a trick in the bag or on Ren to [upgrade the main module or an individual chip](docs/GAMEPLAY_REVIEW.md#managing-chips). **Details** shows combined passive bonuses. Highlight a chip for its effect and timing. In the ship’s Inventory, **X / F** on an equipped trick goes straight to its sockets.
+After one clear, press **X / F** on a trick in the ship’s Inventory to unlock a free chip and tools. Use **Up/Down** to [upgrade the main module or an individual chip](docs/GAMEPLAY_REVIEW.md#managing-chips). The same actions are available at **Augments**. For a loose chip, press **A / Enter** to install or **X / F** to upgrade it in the bag.
 
 Select a loose chip to preview where it fits. **Extract** keeps the chip and its upgrades. **Swap chip…** compares a replacement before you spend an extractor and an installer. The **Foundry** crafts [chips and tools](docs/CAMPAIGN_LOOP.md#materials-and-spending) from scrap and minerals. Upgrades at Augments and Systems spend stored minerals directly.
 
@@ -92,11 +94,11 @@ Select a loose chip to preview where it fits. **Extract** keeps the chip and its
 
 Follow the trail of Ren’s sister Iva and their parents through six sectors. **Bridge → Log** keeps the transmissions you’ve uncovered. On the seventh and fourteenth campaign clears in each sector, follow [Iva’s rings](docs/CAMPAIGN_LOOP.md#story-progression) in order for extra scrap and a medal. Missed a ring? You can still extract and try again on a revisit.
 
-To try all 72 riding techniques, choose **Inventory → Practice** aboard ship. Press **I → Trick library**, pick a flip, grab or grind and equip it. These copies have empty sockets and disappear when you leave Practice. Switch to **My gear** to test your own abilities against stationary and moving targets.
+To try all 72 riding techniques, choose **Bridge → Arcade → Practice** aboard ship. Press **I → Trick library**, pick a flip, grab or grind and equip it. These copies have empty sockets and disappear when you leave Practice. Switch to **My gear** to test your own abilities against stationary and moving targets.
 
-Open **Inventory → Race** aboard ship to take turns racing a friend’s ghost. **Manage** stores five loadouts and protects favorite items. See the [playtest guide](docs/GAMEPLAY_REVIEW.md) for controls and accessibility options.
+Open **Bridge → Arcade → Local race** aboard ship to take turns racing a friend’s ghost. **Manage** stores five loadouts and protects favorite items. See the [playtest guide](docs/GAMEPLAY_REVIEW.md) for controls and accessibility options.
 
-For a solo run, open **Inventory → [Arcade](docs/GAMEPLAY_REVIEW.md#style-and-arcade)**. Chase your best time on a cleared course or ride the daily sprint. Perfect landings and long grinds in campaign missions unlock paint and trails when you extract. For a close look at your setup, choose **3D view** in Inventory, or pause a mission and open **Photo mode**.
+For a solo run, open **Bridge → [Arcade](docs/GAMEPLAY_REVIEW.md#style-and-arcade)**. Chase your best time on a cleared course or ride the daily sprint. Perfect landings and long grinds in campaign missions unlock paint and trails when you extract. For a close look at your setup, choose **3D view** in Inventory, or pause a mission and open **Photo mode**.
 
 [Weapons and ship machinery, before and after](docs/audio/DeckCheck.mp3) · [Compare the five presets](docs/audio/PresetCheck.mp3) · [Patrols, five biomes and cover](docs/audio/SpaceCheck.mp3) · [Mountain encounter, surfaces and guardians](docs/audio/FieldCheck.mp3) · [Opening and first ride](docs/audio/SoundCheck.mp3) · [Starter ride comparison](docs/audio/MixComparison.mp3).
 

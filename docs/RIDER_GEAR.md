@@ -8,11 +8,11 @@
 | Hull | Defense | Gray armor | Shoulder guards, a frame around the chest seal and mineral paint on the suit |
 | Board | Movement and agility | White board and hover beam | Curved deck, nozzle housings, energy pattern, steering exhaust and matching light |
 
-Open **Inventory** aboard ship or during a mission. Highlight a visor, hull or board in the bag to see Ren turn in the proposed kit and compare the bonuses. **By type** groups the spares by slot. Reduced Motion holds the preview still. Select the piece with **A**, **Enter** or a click. Focus moves to its matching slot under **Rider gear**. Select the slot to equip, or press **B / Esc** to cancel. **X / F** and drag-and-drop are shortcuts.
+Open **Inventory** aboard ship or during a mission. Highlight a visor, hull or board in the bag to see Ren turn in the proposed kit. **By type** groups the spares by slot. Reduced Motion holds the preview still. Select the piece with **A**, **Enter** or a click. Focus moves to its matching slot under **Rider gear** and the inspector compares the bonuses. Select the slot to equip, or press **B / Esc** to cancel. Drag-and-drop also works. During rides, **X / F** quick-equips a spare.
 
 Choose **3D view** to rotate an individual find, including onboard cargo during a ride. On a controller, use **RT** to focus the inspector, then **Up** from its top row for **3D view**. Stop the turntable or step it by 30° in either direction. [Arcade paint and trails](GAMEPLAY_REVIEW.md#style-and-arcade) change the suit color and board wake independently. Choose **Original** and **Mineral** to follow your kit’s colors again. Cosmetics stay with the campaign slot when switching presets.
 
-Use **LT / Tab** to switch between the bag and the rider. Select a worn piece, then choose a **+** in the bag to restore that slot’s original appearance. Other slots keep their fittings. Aboard ship, **Manage** saves the three pieces with each loadout. The permanent hull and armor upgrades at Systems still affect base HP.
+Use **LT / Tab** to switch between the bag and the rider. Select a worn piece to browse matching spares, or choose **Unequip** above the grid to restore the slot’s original appearance. Other slots keep their fittings. Aboard ship, **Manage** saves the three pieces with each loadout. The permanent hull and armor upgrades at Systems still affect base HP.
 
 The mineral sets the profile. Compare the thin, low Azure deck with Umbra’s tall tips. Rare and Epic pieces gain extra trim, Legendary pieces add brass and Unique pieces have additional fins, plates or higher kicktails. These details are cosmetic. The listed passives and synergies determine the gameplay bonuses.
 

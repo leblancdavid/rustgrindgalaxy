@@ -169,7 +169,7 @@ func run():
 	await tap(KEY_E)
 	var augments = current_scene.get_node("Augments")
 	assert(augments.find_child("Slot2",true,false).has_focus())
-	assert(augments.find_child("Workshop",true,false).text == "Unlock Augments")
+	assert(augments.find_child("Workshop",true,false).text.begins_with("Unlock upgrades"))
 	await tap(KEY_ENTER)
 	var bench = current_scene.get_node("Augments/TrickWorkshop")
 	assert(bench.find_child("Unlock",true,false).has_focus())
@@ -185,12 +185,13 @@ func run():
 	await pad(JOY_BUTTON_DPAD_UP)
 	await pad(JOY_BUTTON_DPAD_UP)
 	# The first Nose grab has one chip. A swap can keep that socket occupied.
-	var host = bench.find_child("Host",true,false)
-	var original = host.selected
-	for i in host.item_count:
-		if host.text.contains("Nose grab"): break
-		await pad(JOY_BUTTON_DPAD_RIGHT)
-	assert(host.text.contains("Nose grab"))
+	await pad(JOY_BUTTON_B)
+	var nose = augments.find_children("*","Button",true,false).filter(func(b): return b.accessibility_name == "Nose grab").front()
+	nose.grab_focus()
+	await pad(JOY_BUTTON_X)
+	bench = augments.get_node("TrickWorkshop")
+	assert(bench.find_child("HostName",true,false).text == "Nose grab")
+	await pad(JOY_BUTTON_DPAD_DOWN)
 	assert(bench.find_child("Extract",true,false).disabled and bench.find_child("Salvage",true,false).disabled)
 	await pad(JOY_BUTTON_A)
 	assert(bench.find_child("Replace",true,false).has_focus())
@@ -198,9 +199,11 @@ func run():
 	assert(bench.find_child("Swap",true,false).has_focus())
 	await pad(JOY_BUTTON_B)
 	assert(bench.find_child("Start",true,false).has_focus())
-	for i in host.item_count:
-		if host.selected == original: break
-		await pad(JOY_BUTTON_DPAD_LEFT)
+	await pad(JOY_BUTTON_B)
+	augments.find_child("Slot2",true,false).grab_focus()
+	await pad(JOY_BUTTON_A)
+	bench = augments.get_node("TrickWorkshop")
+	await pad(JOY_BUTTON_DPAD_DOWN)
 	await pad(JOY_BUTTON_A)
 	assert(bench.find_child("Install",true,false).has_focus())
 	assert(JSON.parse_string(FileAccess.get_file_as_string(SAVE)).Installers == 2)

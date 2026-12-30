@@ -16,10 +16,13 @@ func run():
 		var grid = bag.find_child("SpareItems",true,false)
 		for slot in [14,15,16]:
 			grid.get_children().filter(func(b): return b.get_meta("category",-1)==slot).back().grab_focus()
-			await tap(KEY_F)
+			await tap(KEY_ENTER)
+			await tap(KEY_ENTER)
 		original = FileAccess.get_file_as_string(SAVE)
 		assert(JSON.parse_string(original).Equipped.size()==3)
-	var race = bag.find_child("Race",true,false)
+	assert(not bag.find_child("Race",true,false))
+	await open_arcade()
+	var race = current_scene.find_child("Race",true,false)
 	var first_board
 	race.pressed.emit()
 	await scene_changed

@@ -56,8 +56,18 @@ internal static partial class EquipmentArt
     public static void Symbol(CanvasItem canvas, string name, Vector2 center, int size = 20, Color? tint = null) =>
         canvas.DrawTextureRect(Icon(name),new Rect2(center-Vector2.One*(size*.5f),size,size),false,tint);
 
+    // BBCode uses the imported texture, while drawn icons use a mipmapped
+    // copy. Keep the original alive as the inspector replaces its text.
+    private static string InlinePath(string name)
+    {
+        string key = "Inline:" + name;
+        if (!Icons.TryGetValue(key,out var icon))
+            Icons[key] = icon = GD.Load<Texture2D>($"res://assets/ui/icons/{name}.svg");
+        return icon.ResourcePath;
+    }
+
     public static string Inline(string name, int size = 18) =>
-        $"[img={size}x{size}]res://assets/ui/icons/{name}.svg[/img]";
+        $"[img={size}x{size}]{InlinePath(name)}[/img]";
 
     public static void AddChoice(OptionButton field, Texture2D icon, string text)
     {
@@ -155,13 +165,13 @@ internal static partial class EquipmentArt
         {
             var stat = PassiveCatalog.Get(roll.Id);
             Bars = roll.Grade;
-            string Amount(decimal value) => $"{value:0.###}{Unit(stat)}";
+            string Amount(decimal value) => $"{value*stat.BonusSign:0.###}{Unit(stat)}";
             Hint = $"Base roll: {Amount(roll.Value)}   ·   Low: {Amount(stat.Weakest)}   ·   Best: {Amount(stat.Strongest)}";
         }
 
         internal string Inline(string line) =>
             $"[hint={Hint}][img width={Width} height={Height} region=0,{Top},{Width*Scale},{Height*Scale} alt=\"Roll {Bars} of 5\"]" +
-            $"res://assets/ui/icons/PassiveRoll.svg[/img]  {line}[/hint]";
+            $"{InlinePath("PassiveRoll")}[/img]  {line}[/hint]";
 
         internal void Attach(Label cell)
         {

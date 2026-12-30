@@ -30,7 +30,8 @@ func run():
 	await frames()
 	assert(details.get_parsed_text().contains("Level 41 · Chromatic 1"))
 	await capture("synergy-chromatic")
-	bag.find_child("Train",true,false).pressed.emit()
+	await open_arcade()
+	current_scene.find_child("Train",true,false).pressed.emit()
 	await scene_changed
 	var rider = current_scene.get_node("Player")
 	await frames(40)

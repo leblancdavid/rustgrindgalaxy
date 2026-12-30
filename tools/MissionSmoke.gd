@@ -289,6 +289,13 @@ func open_bridge():
 	await tap(KEY_E)
 	assert(current_scene.get_node("Panel").visible)
 
+func open_arcade():
+	if current_scene.has_node("Loadout"): await tap(KEY_I)
+	await open_bridge()
+	current_scene.get_node(MENU + "Navigation/Arcade").grab_focus()
+	await tap(KEY_ENTER)
+	assert(current_scene.get_node("ArcadePage").find_child("Daily",true,false).has_focus())
+
 func inspect_actor(actor, label, size := 62.0, offset := Vector3.ZERO):
 	if DisplayServer.get_name() == "headless": return
 	var main = root.get_camera_3d()
@@ -593,15 +600,16 @@ func run():
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	assert((saved.Equipped.values() + saved.TrickKeys.values()).has(recovered.Inventory[-1].Id))
 	root.get_node("GameState").LoadData()
-	assert(not actions.get_node("Equip").visible)
+	assert(actions.get_node("Equip").text.contains("Swap"))
 	# Restore the displaced starter before checking the fixed six-HP hull.
 	# Random socket passives can change maximum life, dodge and jump height.
 	var spares = screen.find_child("SpareItems", true, false).get_children()
 	var original = spares.filter(func(b): return b.get_meta("id", "").begins_with("starter-") and b.get_meta("id") != "starter-Tail")
 	assert(original.size() == 1)
 	original[0].grab_focus()
-	await tap(KEY_F)
-	assert(not actions.get_node("Equip").visible)
+	await tap(KEY_ENTER)
+	await tap(KEY_ENTER)
+	assert(actions.get_node("Equip").text.contains("Swap"))
 	actions.get_node("Back").pressed.emit()
 	await frames()
 	assert(recovered.Scrap >= 50)

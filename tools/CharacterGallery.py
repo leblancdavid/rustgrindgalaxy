@@ -20,10 +20,22 @@ def label(sheet, x, y, text):
     ImageDraw.Draw(sheet).text((x, y), text, fill="#e0e9ef", font=font, anchor="mm")
 
 
+def inventory_gallery():
+    """UiSmoke's two swap directions and the choices for an individual module or chip."""
+    for name, views in [
+        ("InventorySwap", ("swap", "replace-equipped", "swap-parts", "swap-chip")),
+        ("TrickSockets", ("mixed", "sockets", "module", "loose-upgrade")),
+    ]:
+        sheet = Image.new("RGB", (1928, 1088), "#0a1121")
+        for i, view in enumerate(views):
+            frame = shot("ui-" + view).resize((960, 540), Image.Resampling.LANCZOS)
+            sheet.paste(frame, (968 * (i % 2), 548 * (i // 2)))
+        sheet.save(output / f"{name}.jpg", quality=95, subsampling=0)
+
+
 def console_gallery():
     """UiSmoke's full-kit ride and the equipment behind it."""
-    shot("ui-swap-parts").save(output / "InventorySwap.jpg", quality=95, subsampling=0)
-    shot("ui-sockets").save(output / "TrickSockets.jpg", quality=95, subsampling=0)
+    inventory_gallery()
     sheet = Image.new("RGB", (1920, 1628), "#0a1121")
     sheet.paste(shot("ui-correction"))
     for i, name in enumerate(["ui-mixed", "ui-overview"]):

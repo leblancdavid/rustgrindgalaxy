@@ -26,7 +26,7 @@ The offense rows give live base damage for the 3D campaign. Other rows include d
 - **Drops:** [Campaign cargo](CAMPAIGN_LOOP.md#discoveries-and-cargo) scales with mission Power and requires extraction. The full-kit test fixture uses the earlier independent module, loose part and tuner rolls.
 - **[Combo synergies](COMBO_SYNERGIES.md):** Random Flip, Grab and Grind drops have a 5% chance of a bonus line, Ollies 25% and rider gear 2%. Linked gold rings mark the host. Complete the listed condition in a combo to boost matching active sockets, up to +50% per socket. A trick locks in its bonus on start. Passives, Ultimate, base contact attacks and loadout Power are independent of these temporary bonuses.
 - **Augments:** Complete a mission, then select a trick at the station to unlock Rocket Kick, one extractor and two installers. [Upgrade the main module or an individual chip](GAMEPLAY_REVIEW.md#managing-chips). A **Common · Module level 3** trick can carry level 0 chips: mission Power determines the starting module level, and the chips start unupgraded. Raising the main module increases the output rating for every socket. Raising one chip increases only that chip’s output and passives.
-- **Transfers:** [Craft tools and Common socket parts](CAMPAIGN_LOOP.md#materials-and-spending) at the Foundry. Keep at least one submodule installed. The starter Ice Lance and Hardlight Shield stay installed. Salvage destroys a submodule for one scrap. Extracted items retain rank, identity and original rolls.
+- **Transfers:** [Craft tools and Common socket parts](CAMPAIGN_LOOP.md#materials-and-spending) at the Foundry. Keep at least one submodule installed. The starter Ice Lance and Hardlight Shield stay installed. You can scrap a loose chip or a removable chip on an unequipped trick for one scrap. Extracted items retain rank, identity and original rolls.
 - **Minerals:** Focus 1–10 costs 80 matching minerals in total. Triad, Pentad and Convergence each add ten more levels. Chromatic continues indefinitely. See [recipes](COMBO_SYNERGIES.md#five-submodule-upgrade-tiers) and [gains per level](COMBO_SYNERGIES.md#strength-per-level). Aggregate limits include 35% dodge, 60% critical chance, 15% life leech, 50% trick speed and 50% passive damage reduction. The default limit is 85%; some [shared bonuses](RIDER_GEAR.md#new-shared-passives) have lower caps. The ship's core governs reactor and armor capacity.
 
 ## Ultimate tricks
@@ -114,7 +114,7 @@ The [riding catalog](../scripts/modules/TrickModule.Forms.cs) has **24 flips, 24
 | [Grab](art/GrabLibrary.jpg) | Hand, grip point, lean, lift, tilt, roll and yaw. Compare a rear-hand Indy with a lead-hand Weddle, or try both hands on the nose in Rocket air. | 0.34–0.62 s minimum, including 0.17–0.31 s at full grip. Hold to extend. |
 | [Grind or slide](art/GrindLibrary.jpg) | Contact point, pitch, yaw, roll and counterbalance. Compare the level 50-50, a crooked nose, a sideways slide and the inverted Darkslide. | 0.30–0.48 s minimum for Complete. Keep balancing as long as the line lasts. |
 
-These are base times before tuning and speed bonuses. To compare poses without socket effects, open **Inventory → Practice** on the ship, then **I → Trick library**. Choose a family and page through its techniques. Bind a sample to a numbered key or the Grind slot. **My gear** returns to owned spares. The library is confined to Practice; its temporary copies cannot be sold, upgraded, saved into presets or brought into a race.
+These are base times before tuning and speed bonuses. To compare poses without socket effects, open **Bridge → Arcade → Practice** on the ship, then **I → Trick library**. Choose a family and page through its techniques. Bind a sample to a numbered key or the Grind slot. **My gear** returns to owned spares. The library is confined to Practice; its temporary copies cannot be sold, upgraded, saved into presets or brought into a race.
 
 **Movement references.** [Skatephone](https://skatephone.com/skateboard-trick-list), [SkateboardHere](https://skateboardhere.com/skateboard-trick-list.html) and [Fillow](https://fillow.net/en/tricks) informed the choices of spin direction, flip combinations, grind contact and slide entries. The [FIS snowboard trick list](https://www.fis-ski.com/DB/v2/tricks?discipline=SB&event=HP) and [Whitelines grab guide](https://whitelines.com/snowboarding-advice/basics/indys-tindys-essential-guide-grabs) informed hand and edge placement. Ren rides a hovering deck: the nozzle and arms provide body counterweight, telescoping forearms cover the long reaches, and rail contact moves along the underside where a skateboard would use its trucks.
 
@@ -177,12 +177,12 @@ Players can equip a found trick with its existing contents. Unlocking modificati
 
 | Operation | Requires | Result |
 | --- | --- | --- |
-| Salvage | An occupied slot and explicit destruction confirmation | Destroy the installed submodule and free the slot. Recover one scrap. |
+| Scrap | A removable chip on an unequipped trick and explicit confirmation | Destroy the installed submodule and free the slot. Recover one scrap. |
 | Extract | An occupied slot and an extractor | Free the slot and return the intact submodule to inventory with its rolls and upgrades. |
 | Install | An empty slot, a loose chip and one installer | Move the chip into the selected slot. Its active now uses that trigger and its passives contribute while the trick is equipped. |
 | Swap | An occupied slot, a loose chip, one extractor and one installer | Preview both chips on the same trick, then return the installed chip intact to the bag and fit the replacement in one transaction. |
 
-Extraction and salvage must leave at least one chip installed. Swapping keeps the socket occupied, so it also works on a trick with just one chip. The campaign’s starter Ice Lance and Hardlight Shield stay fixed. A failed operation preserves the original equipment and materials.
+Extraction and scrapping must leave at least one chip installed. Swapping keeps the socket occupied, so it also works on a trick with just one chip. The campaign’s starter Ice Lance and Hardlight Shield stay fixed. A failed operation preserves the original equipment and materials.
 
 ## Rolling and reading the catalog
 

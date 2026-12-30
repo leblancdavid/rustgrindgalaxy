@@ -31,7 +31,7 @@ func run():
 	assert(grid.get_child(0).get_meta("id") == "prism_beam")
 	grid.get_child(0).grab_focus()
 	# Replace the starter flip and keep Frost Nova and Shatter on keys 2 and 3.
-	kit.find_child("InspectorViews",true,false).get_node("Details").pressed.emit()
+	assert(not kit.find_child("InspectorViews",true,false).visible)
 	await frames()
 	var details = kit.find_child("ItemDetails",true,false)
 	assert(details.is_visible_in_tree())
@@ -54,7 +54,8 @@ func run():
 	assert(details.get_parsed_text().contains("Frost Nova") and details.get_parsed_text().contains("Move close"))
 	await capture("chill-details")
 	var before = FileAccess.get_file_as_string(SAVE)
-	kit.find_child("Train",true,false).pressed.emit()
+	await open_arcade()
+	current_scene.find_child("Train",true,false).pressed.emit()
 	await scene_changed
 	await frames(35)
 	var player = current_scene.get_node("Player")

@@ -55,8 +55,23 @@ public sealed record PassiveDefinition(
         _ => Stat
     };
 
+    // Roll values stay signed in saves and gameplay. In the UI, more
+    // protection should read as a larger bonus everywhere, including tooltips.
+    internal int BonusSign => Maximum < 0 ? -1 : 1;
+    internal string BonusName(bool loose = false) => Id switch
+    {
+        "damage_taken" => "Damage reduction",
+        "landing_recovery" => "Shorter landing recovery",
+        "harmful_duration" => "Shorter harmful effects",
+        "cooldown_time" => "Shorter chip cooldowns",
+        "knockback_received" => "Less knockback",
+        "fall_gravity" => "Less gravity while falling",
+        _ when Maximum < 0 => "Less " + char.ToLowerInvariant(Stat[0]) + Stat[1..],
+        _ => loose ? LooseStat : Stat
+    };
+
     public string Describe(decimal value, bool loose = false) =>
-        $"{(loose ? LooseStat : Stat)}: {value:+0.###;-0.###;0}{(Unit == Percent ? "%" : " pp")}";
+        $"{BonusName(loose)}: {value*BonusSign:0.###}{(Unit == Percent ? "%" : " pp")}";
 }
 
 public static class PassiveCatalog

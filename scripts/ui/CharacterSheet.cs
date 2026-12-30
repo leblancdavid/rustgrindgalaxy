@@ -11,7 +11,7 @@ public partial class CharacterSheet : Control
     private readonly VBoxContainer[] _pages = new VBoxContainer[6];
     private readonly ScrollContainer _scroll = new() { Name = "StatScroll",
         HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-    private static string Bonus(float value, string unit = "%") => $"{value * 100:+0.##;-0.##;0}{unit}";
+    private static string Bonus(float value, string unit = "%") => $"{Math.Abs(value) * 100:0.##}{unit}";
 
     public void Open(PlayerController live, PlayerLoadout loadout, GameData data, Action inventory, Action close)
     {
@@ -41,7 +41,7 @@ public partial class CharacterSheet : Control
             int page = i;
             _tabs[i] = Add(labels[i],20+i*155,61,145,() => Choose(page));
             _tabs[i].ToggleMode = true;
-            Tab(_tabs[i]);
+            InspectorTab(_tabs[i]);
             _tabs[i].FocusEntered += () => Choose(page);
             _tabs[i].GuiInput += ScrollStats;
         }
@@ -280,7 +280,8 @@ public partial class CharacterSheet : Control
                 page.AddChild(Heading("NOT EQUIPPED",14));
             }
             var row = Row(page,25);
-            var name = Cell(row,"  "+stat.Stat,total == 0 ? Muted : Paper);
+            int sign = stat.BonusSign;
+            var name = Cell(row,"  "+stat.BonusName(),total == 0 ? Muted : Paper);
             if (total != 0 && cap > 0)
                 name.Draw += () =>
                 {
@@ -288,8 +289,8 @@ public partial class CharacterSheet : Control
                     float fraction = Math.Abs(total)/cap;
                     Meter(name,new(name.Size.X-98,10,96,6),10,10*fraction,fraction >= 1 ? Amber : Mint);
                 };
-            Cell(row,Bonus(total,unit),total == 0 ? Muted : Mint,80,true);
-            Cell(row,$"{(stat.Maximum < 0 ? -cap : cap)*100:0}{unit}   ",Muted,84);
+            Cell(row,Bonus(total,unit),ChangeColor(total*sign),80,true);
+            Cell(row,$"{cap*100:0}{unit}   ",Muted,84);
             foreach (var source in s.Sources(stat.Id))
             {
                 var detail = Row(page,22);
@@ -298,7 +299,7 @@ public partial class CharacterSheet : Control
                     source.Item == null ? $"   /   Lv {source.Host.Level}" :
                     $"   /   {Trigger(source.Slot.Value)}   ·   {source.Item.Active.Name}");
                 Prefix(Cell(detail,text,Mineral(mineral)),mineral.ToString(),19);
-                new RollBadge(source.Roll).Attach(Cell(detail,$"{source.Percent:+0.##;-0.##}{unit}",Mint,80));
+                new RollBadge(source.Roll).Attach(Cell(detail,$"{source.Percent*sign:0.##}{unit}",ChangeColor((float)source.Percent*sign),80));
                 Cell(detail,"",Muted,84);
             }
             if (total != 0 && stat.Id == "ultimate_trick_speed" && !s.TimedUltimate)

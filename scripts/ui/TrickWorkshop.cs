@@ -8,6 +8,8 @@ using static EquipmentArt;
 public partial class TrickWorkshop : ScrollContainer
 {
     private readonly OptionButton _picker = new() { Name = "Host", AccessibilityName = "Trick" };
+    private readonly Label _hostName = GameUi.Heading("",18);
+    private readonly Label _title = GameUi.Title("");
     private readonly OptionButton _loose = new() { Name = "Loose", AccessibilityName = "Chip from bag" };
     private readonly Label _module = GameUi.Heading("",14);
     private readonly Label _tuning = GameUi.Heading("",14);
@@ -66,7 +68,7 @@ public partial class TrickWorkshop : ScrollContainer
         AddChild(rows);
         var top = new HBoxContainer();
         rows.AddChild(top);
-        top.AddChild(GameUi.Title("Upgrades"));
+        top.AddChild(_title);
         top.AddChild(_stock);
         _back = Add(top,"Back","",close);
         _back.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
@@ -75,13 +77,24 @@ public partial class TrickWorkshop : ScrollContainer
         rows.AddChild(columns);
         var left = Column(columns,344);
         var right = Column(columns,0);
+        var viewport = GetViewport();
+        void Focus(Control focus)
+        {
+            GameUi.HighlightSection(columns.GetChild<Control>(0),left.IsAncestorOf(focus));
+            GameUi.HighlightSection(columns.GetChild<Control>(1),right.IsAncestorOf(focus));
+        }
+        viewport.GuiFocusChanged += Focus;
+        TreeExiting += () => viewport.GuiFocusChanged -= Focus;
+        _hostName.Name = "HostName";
+        left.AddChild(_hostName);
         left.AddChild(_picker);
         left.AddChild(_module);
         var kit = state.Loadout();
         var equipped = RideOrder.Select(i => Slot(kit,i)).Where(m => m?.Trick != null).Select(m => m.InstanceId).ToArray();
-        var tricks = Data.Inventory.AsEnumerable().Reverse().Concat(Data.StarterTricks)
-            .Where(g => g.Trick != null).ToDictionary(g => g.Id);
-        _hosts = equipped.Concat(tricks.Keys).Distinct().ToArray();
+        // Only a loose chip without a destination needs the trick picker.
+        var tricks = id != null ? new Dictionary<string,GearItem> { [id] = state.FindGear(id) } :
+            Data.Inventory.AsEnumerable().Reverse().Concat(Data.StarterTricks).Where(g => g.Trick != null).ToDictionary(g => g.Id);
+        _hosts = id != null ? [id] : equipped.Concat(tricks.Keys).Distinct().ToArray();
         foreach (var key in _hosts)
         {
             var host = tricks[key];
@@ -90,7 +103,6 @@ public partial class TrickWorkshop : ScrollContainer
         }
         id ??= _hosts.FirstOrDefault(key => tricks[key].Trick.Slots.Count < 3) ?? _hosts[0];
         _picker.Select(Array.IndexOf(_hosts,id));
-        GameUi.SetEnabled(_picker,_hosts.Length > 1);
         _picker.ItemSelected += _ => ChangeTrick();
         _main = Add(left,"MainModule","",() =>
         {
@@ -125,7 +137,7 @@ public partial class TrickWorkshop : ScrollContainer
                 SocketAction()?.GrabFocus();
             };
         }
-        GameUi.InlineChoice(_picker,() => Selection.GrabFocus(),[_main,.. _tabs.Values]);
+        if (_hosts.Length > 1) GameUi.InlineChoice(_picker,() => Selection.GrabFocus(),[_main,.. _tabs.Values]);
 
         right.AddChild(_sockets);
         right.AddChild(_tools);
@@ -171,7 +183,7 @@ public partial class TrickWorkshop : ScrollContainer
         });
         _replace.FocusEntered += () => Guidance(_replace.TooltipText);
         ActionButton(actions,Work.Extract,"Extract");
-        ActionButton(actions,Work.Salvage,"Salvage…");
+        ActionButton(actions,Work.Salvage,"Scrap…");
         _actions = actions.GetChildren().Cast<Button>().ToArray();
         right.AddChild(_guidance);
         _guidance.AddThemeFontSizeOverride("font_size",13);
@@ -181,7 +193,7 @@ public partial class TrickWorkshop : ScrollContainer
         var title = GameUi.Heading("MAIN MODULE",16);
         Prefix(title,"Power",20);
         _tools.AddChild(title);
-        _tools.AddChild(new Label { Text = "+10 base power per level. Timing, chip levels and passives stay the same.",
+        _tools.AddChild(new Label { Text = "Each level adds 10 base power to every socket.",
             AutowrapMode = TextServer.AutowrapMode.WordSmart });
         _tools.AddChild(_output);
         GameUi.StripeRows(_output);
@@ -232,6 +244,7 @@ public partial class TrickWorkshop : ScrollContainer
 
     private void UpdateLabels()
     {
+        _title.Text = _fromBag ? "Install chip" : "Upgrades";
         _back.Text = _station ? "Items" : "Inventory";
         string binding = string.Join(" + ",_bindings.Select(SlotLabel));
         _module.Text = (binding == "" ? "IN BAG" : $"EQUIPPED   {binding}") +
@@ -314,7 +327,7 @@ public partial class TrickWorkshop : ScrollContainer
         if (focus == _picker) return "Select";
         if (focus == _loose) return FitButton() == null ? "Sockets" : "Review";
         if (focus == _replace) return "Preview swap";
-        if (focus == _buttons[Work.Salvage]) return "Review salvage";
+        if (focus == _buttons[Work.Salvage]) return "Review scrap";
         if (focus == _buttons[Work.Install]) return "Install";
         if (focus == _buttons[Work.Swap]) return "Swap";
         if (focus == _buttons[Work.LevelUp]) return "Upgrade module";
@@ -333,8 +346,9 @@ public partial class TrickWorkshop : ScrollContainer
             focus == _loose ? $"Chip  {_loose.Selected+1}/{_loose.ItemCount}" :
             focus?.GetParent() == _replace.GetParent() && _actions.Count(b => b.Visible && !b.Disabled) > 1 ? "Action" : "";
         return [(settings.AcceptHint,AcceptAction(focus,action)),("↑ ↓",socket ? "Select" : ""),("← →",horizontal),
+            (settings.MenuKey(Key.Delete,JoyButton.Y),focus == Socket && CanScrapChip ? "Scrap chip" : ""),
             (settings.SideHint,!left ? "Back" : _loose.IsVisibleInTree() ? "Choose chip" : action == null ? "" : "Switch side"),
-            (_station ? settings.TabHint : settings.PageHint,Data.WorkshopUnlocked ? OnModule ? "Chips" : "Main module" : ""),
+            (_station ? settings.TabHint : settings.PageHint,_main.Visible ? OnModule ? "Chips" : "Main module" : ""),
             (settings.Pad >= 0 ? "RS" : "PgUp / PgDn",_readout.GetVScrollBar().IsVisibleInTree() ? "Scroll" : ""),
             (settings.BackHint,socket || !Data.WorkshopUnlocked ? _back.Text : "Back")];
     }
@@ -344,6 +358,8 @@ public partial class TrickWorkshop : ScrollContainer
         var focus = GetViewport().GuiGetFocusOwner();
         int step = _station ? GameSettings.TabStep(input) : GameSettings.PageStep(input);
         if (input.IsActionPressed("ui_cancel") && focus != Selection && Data.WorkshopUnlocked) Selection.GrabFocus();
+        else if (GameSettings.ScrapAction(input) && focus == Socket && CanScrapChip &&
+            !input.IsActionPressed("inventory") && !input.IsActionPressed("stats")) Run(Work.Salvage);
         else if (GameSettings.SwitchSide(input))
         {
             if (focus != Selection && focus != _picker) Selection.GrabFocus();
@@ -351,7 +367,11 @@ public partial class TrickWorkshop : ScrollContainer
             else if (_loose.IsVisibleInTree()) _loose.GrabFocus();
             else SocketAction()?.GrabFocus();
         }
-        else if (step != 0 && Data.WorkshopUnlocked)
+        else if (_picker.Disabled && focus == Selection && GameSettings.MenuPress(input,"ui_right"))
+        {
+            (OnModule ? ModuleAction() : SocketAction())?.GrabFocus();
+        }
+        else if (step != 0 && _main.Visible)
         {
             if (_tools.Visible) FocusSocket();
             else _main.GrabFocus();
@@ -364,6 +384,13 @@ public partial class TrickWorkshop : ScrollContainer
         else return;
         GetViewport().SetInputAsHandled();
     }
+
+    private bool CanScrapChip => _buttons[Work.Salvage].IsVisibleInTree() && !_buttons[Work.Salvage].Disabled;
+
+    internal static void ConfirmChipScrap(Control owner, SubmoduleItem chip, Action apply) =>
+        GameUi.Confirm(owner,"Scrap chip",
+            $"Destroy {chip.Active.Name} for 1 scrap?\nAll upgrades on this chip will be lost.\nExtract it instead to keep it in your bag.",
+            "Scrap",apply);
 
     private void Run(Work op)
     {
@@ -393,10 +420,7 @@ public partial class TrickWorkshop : ScrollContainer
             else Socket.GrabFocus();
             Guidance(result);
         }
-        if (op == Work.Salvage)
-            GameUi.Confirm(GetParent<Control>(),"Salvage chip",
-                $"Destroy {prior.Active.Name} for 1 scrap?\nAll upgrades on this chip will be lost.\nExtract it instead to keep it in your bag.",
-                "Salvage",Apply);
+        if (op == Work.Salvage) ConfirmChipScrap(GetParent<Control>(),prior,Apply);
         else Apply();
     }
 
@@ -416,7 +440,7 @@ public partial class TrickWorkshop : ScrollContainer
         b.DrawTextureRect(TechniqueIcon(gear.Type,gear.Trick.Variant),new Rect2(12,b.Size.Y/2-21,42,42),false);
         b.DrawString(GameUi.Italic,new(63,24),"MAIN MODULE",fontSize:14,modulate:b.HasFocus() ? GameUi.Amber : GameUi.Cyan);
         b.DrawString(GameUi.Display,new(63,24),$"Lv {gear.Trick.Level}",HorizontalAlignment.Right,b.Size.X-76,14,GameUi.Paper);
-        b.DrawString(GameUi.Body,new(63,45),$"Output {gear.Trick.Rating(gear.Type):0.#}    ·    Upgrade & tune",
+        b.DrawString(GameUi.Body,new(63,45),$"Output {gear.Trick.Rating(gear.Type):0.#}",
             HorizontalAlignment.Left,b.Size.X-73,14,GameUi.Paper);
     }
 
@@ -439,7 +463,8 @@ public partial class TrickWorkshop : ScrollContainer
         b.DrawString(GameUi.Italic,new(86,mid-15),Trigger(slot).ToUpperInvariant(),fontSize:13,modulate:tint);
         if (part != null)
             b.DrawString(GameUi.Body,new(63,mid-15),$"Chip Lv {part.Rank}",HorizontalAlignment.Right,width,13,QualityColor(part.Quality));
-        b.DrawString(GameUi.Display,new(63,mid+5),part?.Active.Name ?? "Empty socket",HorizontalAlignment.Left,width,15,
+        if (part != null) Symbol(b,RoleIcon(part.Active.Role),new(73,mid),19);
+        b.DrawString(GameUi.Display,new(part == null ? 63 : 87,mid+5),part?.Active.Name ?? "Empty socket",HorizontalAlignment.Left,width-24,15,
             part == null ? GameUi.Muted : Mineral(part.Mineral));
         b.DrawString(GameUi.Body,new(63,mid+25),When(gear.Type,slot),HorizontalAlignment.Left,width,13,GameUi.Paper);
     }
@@ -460,22 +485,28 @@ public partial class TrickWorkshop : ScrollContainer
         }
     }
 
-    private bool ShowRecipe(SubmoduleItem part)
+    internal static (string Text,bool Affordable) RecipeText(SubmoduleItem part,GameData data)
     {
-        var recipe = MineralWheel.NextRecipe(part,Data.TotalMinerals);
+        var recipe = MineralWheel.NextRecipe(part,data.TotalMinerals);
         string text = "[b][color=#ffcf82]UPGRADE COST[/color][/b]   ·   Stored / required";
         if (recipe == null) text += "\nInsufficient minerals for this Chromatic level.";
         int column = 0;
         foreach (var (mineral,cost) in recipe ?? [])
         {
-            var have = Data.RecoveredMinerals.GetValueOrDefault(mineral);
+            var have = data.RecoveredMinerals.GetValueOrDefault(mineral);
             text += (column++ % 2 == 0 ? "\n" : "       ") + $"{Inline(mineral.ToString())} {mineral} " +
                 $"[color=#{(have >= cost ? "8aefbb" : "ff9680")}]{have} / {cost}[/color]";
         }
-        _recipe.Text = text;
+        return (text,recipe != null && recipe.All(pair => data.RecoveredMinerals.GetValueOrDefault(pair.Key) >= pair.Value));
+    }
+
+    private bool ShowRecipe(SubmoduleItem part)
+    {
+        var recipe = RecipeText(part,Data);
+        _recipe.Text = recipe.Text;
         _wheel.QueueRedraw();
         _wheel.TooltipText = _recipe.GetParsedText();
-        return recipe != null && recipe.All(pair => Data.RecoveredMinerals.GetValueOrDefault(pair.Key) >= pair.Value);
+        return recipe.Affordable;
     }
 
     private void ShowChip(SubmoduleItem shown, bool fitting, RiderStats stats, bool equipped)
@@ -499,8 +530,8 @@ public partial class TrickWorkshop : ScrollContainer
         string text = $"[b][color=#ffcf82]{heading}   /   {Trigger(_slot)}[/color][/b]     " +
             (fitting && current != null ? $"{current.Active.Name} → " : "") +
             $"[b][color=#{Mineral(shown.Mineral).ToHtml(false)}]{shown.Active.Name}[/color][/b]\n" +
-            $"[color=#{QualityColor(shown.Quality).ToHtml(false)}]{shown.Quality}[/color]   ·   {shown.Mineral}   ·   {shown.Active.Role}   ·   {shown.LevelLabel}\n" +
-            $"{Inline("Plasma",16)} [b][color=#6cf9ee]ACTIVE[/color][/b]   {When(type,_slot)}\n{shown.Active.Describe(_slot)}";
+            $"[color=#{QualityColor(shown.Quality).ToHtml(false)}]{shown.Quality}[/color]   ·   {shown.Mineral}   ·   {shown.LevelLabel}\n" +
+            $"[b][color=#6cf9ee]{RoleName(shown.Active.Role).ToUpperInvariant()}[/color][/b]   {When(type,_slot)}\n{shown.Active.Describe(_slot)}";
         string range = AttackRange(shown.Active,_slot,type,stats);
         if (range != "") text += $"\n[color=#6cf9ee]{range}[/color]";
         if (_slot == TrickTrigger.During)
@@ -543,15 +574,16 @@ public partial class TrickWorkshop : ScrollContainer
         AddCell(_output,"Active output",GameUi.Cyan);
         AddCell(_output,$"Lv {level}",GameUi.Muted,true);
         AddCell(_output,max ? "Max" : $"Lv {level+1}",GameUi.Cyan,true);
-        void Row(string name,float strength)
+        void Row(string name,float strength, SubmoduleActive chip = null)
         {
-            AddCell(_output,name,GameUi.Paper);
+            var label = AddCell(_output,name,GameUi.Paper);
+            if (chip != null) Prefix(label,RoleIcon(chip.Role),17);
             AddCell(_output,$"{rating*strength:0.#}",GameUi.Muted,true);
             AddCell(_output,$"{next*strength:0.#}",GameUi.Mint,true);
         }
         Row("Module rating",1);
         foreach (var (trigger,chip) in trick.Slots.OrderBy(p => p.Key))
-            Row($"{Trigger(trigger)}   /   {chip.Active.Name}",chip.Strength);
+            Row($"{Trigger(trigger)}   /   {chip.Active.Name}",chip.Strength,chip.Active);
         long cost = Campaign.ModuleCost(level);
         var stock = Data.TotalMinerals;
         string color = stock >= cost ? "8aefbb" : "ff9680";
@@ -576,9 +608,9 @@ public partial class TrickWorkshop : ScrollContainer
         if (compare) Cell("Current",GameUi.Muted,true);
         Cell(upgrade ? "Upgraded" : compare ? "After swap" : current == null ? "On install" : "Current",GameUi.Cyan,true);
         string Output(SubmoduleItem chip) => $"{chip.Strength * trick.Rating(type):0.#}";
-        Prefix(Cell("Active output",GameUi.Paper),"Plasma",16);
+        Prefix(Cell("Active output",GameUi.Paper),RoleIcon(next.Active.Role),18);
         if (compare) Cell(Output(current),GameUi.Muted,true);
-        Cell(Output(next),GameUi.Paper,true);
+        Cell(Output(next),compare ? ChangeColor(next.Strength-current.Strength) : GameUi.Paper,true);
         var before = current?.PassivesFor(type).ToDictionary(r => r.Id,r => (Roll:r, Amount:current.FittedValue(r,type))) ?? [];
         var after = next.PassivesFor(type).ToDictionary(r => r.Id,r => (Roll:r, Amount:next.FittedValue(r,type)));
         foreach (var key in before.Keys.Union(after.Keys))
@@ -589,22 +621,21 @@ public partial class TrickWorkshop : ScrollContainer
             var proposed = after.GetValueOrDefault(key);
             void Value((PassiveRoll Roll, decimal Amount) bonus, Color tint, bool showRoll)
             {
-                var cell = Cell(bonus.Roll == null ? "—" : $"{bonus.Amount:+0.##;-0.##;0}{unit}",tint,true);
+                var cell = Cell(bonus.Roll == null ? "—" : $"{bonus.Amount*stat.BonusSign:0.##}{unit}",tint,true);
                 if (showRoll && bonus.Roll != null) new RollBadge(bonus.Roll).Attach(cell);
             }
-            string label = stat.Stat;
+            string label = stat.BonusName();
             float cap = RiderStats.Limit(key);
             float gain = (float)((proposed.Amount-prior.Amount)/100);
             if (equipped && gain != 0 && (Math.Abs(stats.Raw(key)+gain) > cap || Math.Abs(stats.Raw(key)) > cap))
             {
-                float change = Math.Clamp(stats.Raw(key)+gain,-cap,cap)-stats[key];
-                label += $"   ·   Capped change {change*100:+0.##;-0.##;0}{unit}";
+                gain = Math.Clamp(stats.Raw(key)+gain,-cap,cap)-stats[key];
+                label += $"   ·   Capped change {gain*100*stat.BonusSign:+0.##;-0.##;0}{unit}";
             }
             Prefix(Cell(label,GameUi.Paper),"Socket",16);
             // An upgrade keeps the same roll. A swap can compare two different ones.
             if (compare) Value(prior,GameUi.Muted,true);
-            bool loss = stat.Maximum < 0 ? gain > 0 : gain < 0;
-            Value(proposed,loss ? GameUi.Warning : GameUi.Mint,!upgrade);
+            Value(proposed,ChangeColor(gain*stat.BonusSign),!upgrade);
         }
     }
 
@@ -642,10 +673,11 @@ public partial class TrickWorkshop : ScrollContainer
         }
         if (_state.RemovalBlock(Gear.Trick,part) is { Length: > 0 } block) return block;
         if (Data.Extractors == 0) return "Craft an extractor at the Foundry to remove or swap this chip.";
-        if (_buttons[Work.Salvage].Disabled) return "Protected from salvage. Extract keeps the chip and all upgrades.";
+        if (_bindings.Length > 0) return "Equipped chips are protected. Extract to keep this chip and its upgrades.";
+        if (_buttons[Work.Salvage].Disabled) return "Protected from scrap. Extract keeps the chip and all upgrades.";
         if (Data.Loose.Count == 0) return "Extract keeps this chip. To swap, recover a loose chip or craft one at the Foundry.";
         if (Data.Installers == 0) return "Craft an installer at the Foundry to swap. Extract keeps this chip.";
-        return "Extract uses 1 extractor and keeps the chip. Salvage destroys it for 1 scrap.";
+        return "Extract keeps the chip. Scrapping destroys it for 1 scrap.";
     }
 
     private void Refresh()
@@ -663,10 +695,14 @@ public partial class TrickWorkshop : ScrollContainer
         _bindings = RideOrder.Where(i => Slot(kit,i)?.InstanceId == HostId).ToArray();
         stats.Resolve(_bindings.Length > 0 ? kit : kit.WithModule(Gear.Build()));
         _picker.SetItemText(_picker.Selected,HostTitle(Gear,_bindings.Length > 0));
+        _picker.Visible = _hosts.Length > 1 && _fromBag;
+        GameUi.SetEnabled(_picker,_picker.Visible);
+        _hostName.Visible = !_picker.Visible;
+        _hostName.Text = trick.Technique(type).Name;
         UpdateLabels();
         _stock.Text = $"[center]{Inline("Installer",22)} Installers  {Data.Installers}       " +
             $"{Inline("Extractor",22)} Extractors  {Data.Extractors}       {Inline("Tuner",22)} Tuners  {Data.Tuners}[/center]";
-        _main.Visible = !locked;
+        _main.Visible = !locked && !_fromBag;
         _main.AccessibilityName = $"Main module: {trick.Technique(type).Name}, level {trick.Level}";
         _main.AccessibilityDescription = $"Output {trick.Rating(type):0.#}. Upgrade the module or tune its speed and output.";
         _main.QueueRedraw();
@@ -674,11 +710,11 @@ public partial class TrickWorkshop : ScrollContainer
         {
             var chip = trick.Slots.GetValueOrDefault(slot);
             tab.AccessibilityName = $"{Trigger(slot)}: {chip?.Active.Name ?? "Empty"}";
-            tab.AccessibilityDescription = $"{When(type,slot)}. {chip?.Describe(type)}";
+            tab.AccessibilityDescription = $"{When(type,slot)}. " + (chip == null ? "" : $"{RoleName(chip.Active.Role)}. {chip.Describe(type)}");
             tab.SetPressedNoSignal(!OnModule && slot == _slot);
             tab.QueueRedraw();
         }
-        _loose.Visible = fitting && !locked && Data.Loose.Count > 1;
+        _loose.Visible = fitting && !_fromBag && !locked && Data.Loose.Count > 1;
         if (OnModule) ShowModule();
         else ShowChip(shown,fitting,stats,_bindings.Length > 0);
         _readout.ScrollVertical = 0;
@@ -699,7 +735,8 @@ public partial class TrickWorkshop : ScrollContainer
         _replace.TooltipText = fitBlock != "" ? fitBlock : "Preview a replacement. A swap returns the current chip to your bag.";
         Set(Work.Inject,_replace.Visible,affordable);
         Set(Work.Extract,_replace.Visible,removable && Data.Extractors > 0);
-        Set(Work.Salvage,_replace.Visible,removable && !_state.Protected(part.InstanceId) && !Data.Locked.Contains(HostId));
+        Set(Work.Salvage,_replace.Visible && _bindings.Length == 0,
+            _replace.Visible && _state.ChipScrapBlock(Gear,part,kit) == "");
         _buttons[Work.Inject].TooltipText = "Spend the listed minerals to upgrade this chip by one level.";
         _buttons[Work.Salvage].TooltipText = "Destroy this chip and all its upgrades for 1 scrap. Requires confirmation.";
         _buttons[Work.Extract].TooltipText = "Spend 1 extractor to return this chip to your bag with all upgrades.";
@@ -710,7 +747,7 @@ public partial class TrickWorkshop : ScrollContainer
             _buttons[Work.Extract].TooltipText += warning;
             _buttons[Work.Salvage].TooltipText += warning;
         }
-        _tuning.Text = $"TUNING {trick.Tune:+0;-0;0}   /   {trick.Duration(type,stats.TrickSpeed(type)):0.00}s" +
+        _tuning.Text = $"TUNING   /   {trick.Duration(type,stats.TrickSpeed(type)):0.00}s" +
             (type == ModuleType.Grab ? " minimum" : "") + "   ·   1 tuner per step";
         foreach (int direction in new[] { -1,1 })
         {

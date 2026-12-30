@@ -7,31 +7,58 @@ public partial class InventoryScreen
 {
     private Control _shortcuts;
     private int _bagIndex, _returnPage, _priorAirSlot, _gearIndex = 2;
-    private Button _returnSlot;
+    private readonly Button _returnSlot = new() { Name = "Unequip", Text = "Unequip", Visible = false };
     private EquipmentCell _linkSlot;
-    private string ReturnHeading => _selected.IsPracticeSample ? "TO LIBRARY" : "TO INVENTORY";
+    private Control _destination, _lastBagTarget;
+    private Spare[] _replacements;
+    private Spare[] PageItems => _replacements ?? _items;
 
     private EquipmentCell DefaultSlot() => _slots.GetChild<EquipmentCell>(2);
+
+    private void HighlightSections(Panel bag, Panel rider, Panel inspector)
+    {
+        var viewport = GetViewport();
+        void Focus(Control focus)
+        {
+            GameUi.HighlightSection(bag,InBag(focus),_placing && !FromRider);
+            GameUi.HighlightSection(rider,focus == _rotate || focus == _stats || focus?.GetParent() == _slots,FromRider);
+            GameUi.HighlightSection(inspector,InInspector(focus));
+            if (!_placing && _chosen != null && _equip.Visible && !_mission) EquipLabel();
+        }
+        viewport.GuiFocusChanged += Focus;
+        TreeExiting += () => viewport.GuiFocusChanged -= Focus;
+    }
 
     private void SetPlacement(bool active)
     {
         if (_placing == active) return;
         _placing = active;
-        // Scope focus and clicks to destinations. The visible Cancel and Scrap
-        // buttons remain clickable; their shortcuts don't need to take focus.
+        _lastSwap = null;
+        _pinnedView = null;
+        _selectedSocket = null;
+        _lastBagTarget = _destination = _linkSlot = null;
+        _replacements = FromRider ? _items.Where(s => _chosen.Accepts(s.Item) && s.Id != _selected?.InstanceId).ToArray() : null;
+        // Limit focus to compatible destinations and the comparison. Never let a
+        // second input act on the source while the player is choosing a target.
         _page.FocusBehaviorRecursive = active ? FocusBehaviorRecursiveEnum.Disabled : FocusBehaviorRecursiveEnum.Inherited;
         _page.MouseBehaviorRecursive = active ? MouseBehaviorRecursiveEnum.Disabled : MouseBehaviorRecursiveEnum.Inherited;
-        foreach (var panel in new Control[] { _grid, _slots })
+        foreach (var panel in new Control[] { _grid, _slots, _returnSlot, _views, _comparison, _info, _sockets })
         {
             panel.FocusBehaviorRecursive = active ? FocusBehaviorRecursiveEnum.Enabled : FocusBehaviorRecursiveEnum.Inherited;
             panel.MouseBehaviorRecursive = active ? MouseBehaviorRecursiveEnum.Enabled : MouseBehaviorRecursiveEnum.Inherited;
         }
+        _prev.MouseBehaviorRecursive = _next.MouseBehaviorRecursive = FromRider ?
+            MouseBehaviorRecursiveEnum.Enabled : MouseBehaviorRecursiveEnum.Inherited;
         foreach (var control in _page.GetChildren().OfType<Control>())
-            if (control != _back && control != _scrap && control is BaseButton)
+            if (control != _back && control != _returnSlot && !(FromRider && (control == _prev || control == _next)) && control is BaseButton)
                 control.Modulate = active ? new Color(.5f,.55f,.65f) : Colors.White;
-        if (!active) { _returnSlot = null; _linkSlot = null; }
-        _placement.Text = active ? Returning ? ReturnHeading : "CHOOSE SLOT" : "";
+        _rotate.Visible = _stats.Visible = !active;
+        _sort.Visible = !FromRider;
+        _returnSlot.Visible = FromRider && _selected != null;
+        _returnSlot.Text = _selected?.IsPracticeSample == true ? "Return sample" : "Unequip";
+        _placement.Text = active ? FromRider ? "CHOOSE ITEM" : "CHOOSE SLOT" : "";
         _equip.Visible = _work.Visible = false;
+        _hint.Size = new(active ? 920 : 434,44);
         UpdateBindings();
         _shortcuts.QueueRedraw();
     }
@@ -40,26 +67,30 @@ public partial class InventoryScreen
     {
         _priorAirSlot = _airSlot;
         _returnPage = _pageIndex;
-        _hovered = null;
         SetPlacement(true);
-        if (Returning)
+        Button first;
+        if (FromRider)
         {
-            // Even an empty bag or a completely full page needs an open slot.
-            ShowPage(_library ? _pageIndex : _items.Length/PageSize);
+            ShowCounts();
+            ShowPage(0);
+            first = PageItems.Length > 0 ? _grid.GetChild<Button>(0) : _returnSlot;
         }
-        else WireCells();
-        var first = Returning ? _returnSlot : _slots.GetChild<Button>(TargetSlot(_selected));
-        if (first is { Disabled:true }) first = _slots.GetChildren().OfType<Button>().FirstOrDefault(b => !b.Disabled);
+        else
+        {
+            WireCells();
+            first = _slots.GetChild<Button>(TargetSlot(_selected));
+            if (first.Disabled) first = _slots.GetChildren().OfType<Button>().FirstOrDefault(b => !b.Disabled);
+        }
         if (first == null) { CancelPlacement(); SetHint("Already equipped."); return; }
         first.GrabFocus();
     }
 
     private void CancelPlacement()
     {
-        bool returning = Returning;
+        bool returning = FromRider;
         _airSlot = _priorAirSlot;
         SetPlacement(false);
-        if (returning) ShowPage(_returnPage);
+        if (returning) { ShowCounts(); ShowPage(_returnPage); }
         else WireCells();
         _chosen.GrabFocus();
         SetHint(GearHint);
@@ -68,49 +99,43 @@ public partial class InventoryScreen
     private void PreviewPlacement(EquipmentCell slot)
     {
         if (slot.Disabled) return;
-        if (Returning)
+        _destination = slot;
+        if (slot.SlotIndex < 0)
+        {
+            _lastBagTarget = slot;
+            _placement.Text = "CHOOSE ITEM";
+            _airSlot = _priorAirSlot;
+            Inspect(slot.Item,null,false,_chosen.SlotIndex);
+            SetHint(_selected == null ? $"Equip {EquipmentArt.Name(slot.Item)} in slot" :
+                $"Replace {EquipmentArt.Name(_selected)} with {EquipmentArt.Name(slot.Item)} in slot",_chosen.SlotIndex);
+            return;
+        }
+        if (FromRider)
         {
             _linkSlot = slot;
             _placement.Text = "LINK TRICK";
         }
         if (slot.SlotIndex is >= 2 and < UltimateSlot) _airSlot = slot.SlotIndex;
         Inspect(_selected,null,false,slot.SlotIndex);
-        string action = Returning ? "Link another key to" : slot.Item == null ? "Equip" : $"Replace {EquipmentArt.Name(slot.Item)} with";
-        SetHint($"{action} {EquipmentArt.Name(_selected)}",slot.SlotIndex);
+        string action = FromRider ? "Link another key to" : slot.Item == null ? "Equip" : $"Replace {EquipmentArt.Name(slot.Item)} with";
+        SetHint($"{action} {EquipmentArt.Name(_selected)} in slot",slot.SlotIndex);
     }
 
-    private void AddReturnSlots(int count)
+    private void PreviewRemoval()
     {
-        string destination = _selected.IsPracticeSample ? "trick library" : "inventory";
-        string action = $"Return {EquipmentArt.Name(_selected)} to {destination}";
-        bool shared = Enumerable.Range(2,PlayerLoadout.TrickCount)
-            .Any(i => i != _chosen.SlotIndex && Slot(_loadout,i)?.InstanceId == _selected.InstanceId);
-        for (int i=count;i<(_library ? 1 : PageSize);i++)
-        {
-            var tile = new Button { Name = $"Return{i}", Text = _library ? $"Return to {destination}" : "+",
-                AccessibilityName = action, CustomMinimumSize = new(59,60) };
-            _returnSlot ??= tile;
-            _grid.AddChild(tile);
-            tile.AddThemeStyleboxOverride("normal",GameUi.Box("102637","397d87"));
-            tile.AddThemeColorOverride("font_color",GameUi.Cyan);
-            tile.AddThemeColorOverride("font_focus_color",GameUi.Ink);
-            if (!_library) tile.AddThemeFontSizeOverride("font_size",22);
-            tile.FocusEntered += () =>
-            {
-                _returnSlot = tile;
-                _placement.Text = ReturnHeading;
-                _airSlot = _priorAirSlot;
-                Inspect(_selected,null);
-                if (_selected.Gear != null) _portrait.ApplyGear(_loadout.WithoutGear(_selected.ModuleType));
-                SetHint(shared ? "Clear this key only. The trick stays equipped on its other keys." :
-                    _library ? action + "." : action + ". Choose any open space.");
-            };
-            tile.GuiInput += input =>
-            {
-                if (input is InputEventMouseMotion && !GameSettings.UsingPad && !tile.HasFocus()) tile.GrabFocus();
-            };
-            tile.Pressed += () => { if (Returning) ChangeSlot(_selected,_chosen.SlotIndex,true); };
-        }
+        if (!FromRider || _selected == null) return;
+        _lastBagTarget = _destination = _returnSlot;
+        _placement.Text = "UNEQUIP";
+        _airSlot = _priorAirSlot;
+        Inspect(_selected,null);
+        var after = _loadout.WithoutModule(_selected.ModuleType,_chosen.SlotIndex-1);
+        if (_selected.Gear != null) _portrait.ApplyGear(after);
+        var stats = new RiderStats();
+        stats.Resolve(after);
+        Compare(_loadout,after,stats,_chosen.SlotIndex,false);
+        bool shared = after.GetAllModules().Any(m => m.InstanceId == _selected.InstanceId);
+        SetHint(shared ? "Clear this key only. The trick stays on its other keys." :
+            $"Return {EquipmentArt.Name(_selected)} to {(_selected.IsPracticeSample ? "the trick library" : "your bag")}.");
     }
 
     private void WireCells()
@@ -119,7 +144,8 @@ public partial class InventoryScreen
         var bag = _grid.GetChildren().OfType<Button>().ToArray();
         foreach (var cell in gear.Concat(bag.OfType<EquipmentCell>()))
         {
-            bool valid = !_placing || cell.Accepts(_selected) && cell.Item?.InstanceId != _selected.InstanceId;
+            bool valid = !_placing || (cell.SlotIndex < 0 ? FromRider :
+                cell.Accepts(_selected) && cell.Item?.InstanceId != _selected.InstanceId);
             GameUi.SetEnabled(cell,valid);
             cell.DragEnabled = !_placing;
             cell.Modulate = valid || cell == _chosen ? Colors.White : new Color(.44f,.48f,.56f);
@@ -130,15 +156,19 @@ public partial class InventoryScreen
             var targets = gear.Where(c => !c.Disabled).ToArray();
             GameUi.FocusLine(false,true,targets);
             GameUi.FocusLine(true,true,targets.Length == 3 ? [targets[0],targets[2],targets[1]] : targets);
-            // The other air keys are also valid destinations for a shared binding.
-            var spaces = bag.Where(b => !b.Disabled).ToArray();
-            if (targets.Length > 0 && spaces.Length > 0)
+            if (FromRider)
             {
-                _linkSlot = targets[0];
-                foreach (var b in spaces)
+                _linkSlot = targets.FirstOrDefault();
+                _returnSlot.FocusNeighborBottom = _returnSlot.GetPathTo(bag.FirstOrDefault() ?? _returnSlot);
+                _returnSlot.FocusNeighborTop = _returnSlot.GetPathTo(_returnSlot);
+                for (int i=0; i<bag.Length; i++)
                 {
-                    if ((b.GetIndex()+1)%_grid.Columns == 0) b.FocusNeighborRight = b.GetPathTo(targets[0]);
-                    b.FocusEntered += () => targets[0].FocusNeighborLeft = targets[0].GetPathTo(b);
+                    var b = bag[i];
+                    int cols = _grid.Columns;
+                    b.FocusNeighborLeft = b.GetPathTo(i > 0 ? bag[i-1] : b);
+                    b.FocusNeighborRight = b.GetPathTo(i+1 < bag.Length ? bag[i+1] : b);
+                    b.FocusNeighborTop = b.GetPathTo(i >= cols ? bag[i-cols] : _returnSlot.Visible ? _returnSlot : b);
+                    b.FocusNeighborBottom = b.GetPathTo((i/cols+1)*cols < bag.Length ? bag[Math.Min(i+cols,bag.Length-1)] : b);
                 }
             }
             return;
@@ -151,13 +181,9 @@ public partial class InventoryScreen
         GameUi.FocusLine(false,false,gear[4],gear[1]);
         GameUi.FocusLine(false,false,gear[0],gear[5]);
         GameUi.FocusLine(false,false,gear[6],gear[7],gear[8]);
-        if (!_mission && !_augments)
-        {
-            var arcade = _page.GetNode<Button>("Arcade");
-            gear[2].FocusNeighborTop = gear[2].GetPathTo(arcade);
-            arcade.FocusNeighborBottom = arcade.GetPathTo(gear[2]);
-            GameUi.FocusLine(false,false,arcade,_rotate);
-        }
+        gear[2].FocusNeighborTop = gear[2].GetPathTo(_stats);
+        _stats.FocusNeighborBottom = _stats.GetPathTo(gear[2]);
+        GameUi.FocusLine(false,false,_stats,_rotate);
         gear[3].FocusNeighborTop = gear[3].GetPathTo(_rotate);
         _rotate.FocusNeighborBottom = _rotate.GetPathTo(gear[3]);
         gear[7].FocusNeighborTop = gear[7].GetPathTo(gear[0]);
@@ -175,20 +201,23 @@ public partial class InventoryScreen
         }
     }
 
+    // A stationary cursor must never redirect a controller press after a page change.
+    private void FollowPointer(Button button, InputEvent input)
+    {
+        if (input is InputEventMouseMotion motion && !GameSettings.UsingPad && !motion.Relative.IsZeroApprox() &&
+            !GetViewport().GuiIsDragging() && !button.HasFocus()) button.GrabFocus();
+    }
+
     private void CellInput(EquipmentCell cell, InputEvent input)
     {
         if (cell.Disabled) return;
-        if (input is InputEventMouseMotion)
-        {
-            if (!_placing) PreviewCell(cell);
-            else if (!GameSettings.UsingPad && !cell.HasFocus()) cell.GrabFocus();
-            return;
-        }
+        FollowPointer(cell,input);
         if (_placing) return;
         if (input is InputEventMouseButton { ButtonIndex:MouseButton.Right, Pressed:true } &&
             !_mission && !_augments && cell.SlotIndex < 0)
         {
-            cell.GrabFocus();
+            if (cell.HasFocus() && _selectedSocket != null) SelectCell(cell);
+            else cell.GrabFocus();
             cell.AcceptEvent();
             ConfirmScrap();
             return;
@@ -222,35 +251,35 @@ public partial class InventoryScreen
 
     private void TurnPage(int step)
     {
-        int pages = (_items.Length+PageSize-1)/PageSize;
-        if (pages < 2) return;
-        int position = _chosen?.GetParent() == _grid ? _chosen.GetIndex() : 0;
+        int pages = (PageItems.Length+PageSize-1)/PageSize;
+        if (pages < 2 || _placing && !FromRider) return;
+        var origin = FromRider ? _lastBagTarget : _chosen;
+        int position = origin?.GetParent() == _grid ? origin.GetIndex() : 0;
         ShowPage((_pageIndex+step+pages)%pages);
-        int last = Math.Min(PageSize,_items.Length-_pageIndex*PageSize)-1;
+        int last = Math.Min(PageSize,PageItems.Length-_pageIndex*PageSize)-1;
         _grid.GetChild<Button>(Math.Min(position,last)).GrabFocus();
-        SetHint(GearHint);
+        if (!_placing) SetHint(GearHint);
     }
 
     private bool InInspector(Control focus) => focus == _comparison || focus == _info ||
         focus?.GetParent() == _views || focus?.GetParent() == _sockets;
 
-    // A pointer preview may be showing a different spare for the same slot.
     private bool CanQuickEquip(Control focus) =>
-        !_placing && _comparingSelection && _chosen?.GetParent() == _grid && _equip.IsVisibleInTree() && !_equip.Disabled &&
+        _mission && !_placing && _chosen?.GetParent() == _grid && _equip.IsVisibleInTree() && !_equip.Disabled &&
         (focus == _chosen || focus == _equip || InInspector(focus));
 
-    private bool CanOpenSockets(Control focus) => !_mission && !_placing && _hovered == null &&
-        focus == _chosen && (_augments || _chosen?.SlotIndex >= 0) && _selected?.Trick != null;
+    private bool CanUpgrade(Control focus) => !_placing && _work.IsVisibleInTree() &&
+        (focus == _chosen || InInspector(focus) || focus == _work || focus == _equip);
+
+    private bool InBag(Control focus) => focus?.GetParent() == _grid ||
+        focus == _sort || focus == _returnSlot || focus == _prev || focus == _next;
+    private bool Paging(Control focus) => _next.Visible && InBag(focus);
 
     private Control ShoulderTabs(Control focus)
     {
-        if (focus == null) return null;
+        if (focus == null || Paging(focus)) return null;
         if (_placing) return _views.Visible ? _views : null;
-        if (focus == _chosen)
-        {
-            if (_next.Visible && focus.GetParent() == _grid) return null;
-        }
-        else if (focus != _equip && !InInspector(focus)) return null;
+        if (focus != _chosen && focus != _equip && !InInspector(focus)) return null;
         return _views.Visible ? _views : _sockets.IsVisibleInTree() ? _sockets : null;
     }
 
@@ -281,22 +310,16 @@ public partial class InventoryScreen
 
     private void HandleShortcut(InputEvent input)
     {
-        // A stationary pointer won't send MouseExited when the player picks up the pad.
-        if (_hovered != null && GameSettings.UsingPad)
-        {
-            Inspect(_selected,_loose);
-            if (GetViewport().GuiGetFocusOwner() == null) _chosen?.GrabFocus();
-            if (GameSettings.QuickAction(input) || input.IsActionPressed("ui_accept") || ScrapInput(input))
-            {
-                GetViewport().SetInputAsHandled();
-                return;
-            }
-        }
         var focus = GetViewport().GuiGetFocusOwner();
         int step = GameSettings.PageStep(input);
         // Moving through the equipped grid changes the item. Let the rider
         // go straight from a spare's inspector to the turntable instead.
-        if (!_placing && !_rotate.Disabled && InInspector(focus) && GameSettings.MenuPress(input,"ui_up") &&
+        if (focus?.GetParent() == _views && input.IsActionPressed("ui_accept"))
+        {
+            GetViewport().SetInputAsHandled();
+            (_comparison.Visible ? _comparison : DetailsFocus).GrabFocus();
+        }
+        else if (!_placing && !_rotate.Disabled && InInspector(focus) && GameSettings.MenuPress(input,"ui_up") &&
             (focus?.GetParent()==_views || !_views.Visible && focus==DetailsFocus && (focus!=_info || InspectorBar.Value==0)))
         {
             GetViewport().SetInputAsHandled();
@@ -313,35 +336,36 @@ public partial class InventoryScreen
             GetViewport().SetInputAsHandled();
             if (_placing)
             {
-                if (_linkSlot != null) (focus is EquipmentCell ? _returnSlot : _linkSlot).GrabFocus();
+                if (InInspector(focus)) _destination.GrabFocus();
+                else if (_linkSlot != null) (focus == _linkSlot ? _lastBagTarget : _linkSlot).GrabFocus();
             }
             else if (_chosen.SlotIndex < 0 || focus is OptionButton)
                 _slots.GetChild<Control>(_gearIndex).GrabFocus();
             else FocusBag();
         }
-        else if (!_placing && GameSettings.InspectItem(input))
+        else if (GameSettings.InspectItem(input))
         {
             GetViewport().SetInputAsHandled();
-            if (InInspector(focus) || focus==_rotate) _chosen.GrabFocus();
+            if (InInspector(focus) || focus==_rotate) (_placing ? _destination : _chosen).GrabFocus();
             else FocusInspector();
         }
         else if (step != 0)
         {
             var tabs = ShoulderTabs(focus);
-            if (tabs == null && (_placing || !_next.Visible)) return;
+            if (tabs == null && !Paging(focus)) return;
             GetViewport().SetInputAsHandled();
             if (tabs != null) SwitchTab(tabs,step,focus);
             else TurnPage(step);
         }
-        else if (ScrapInput(input) && CanScrap(focus))
+        else if (GameSettings.ScrapAction(input) && CanScrap(focus))
         {
             GetViewport().SetInputAsHandled();
             ConfirmScrap();
         }
-        else if (GameSettings.QuickAction(input) && CanOpenSockets(focus))
+        else if (GameSettings.QuickAction(input) && CanUpgrade(focus))
         {
             GetViewport().SetInputAsHandled();
-            Workshop(_selected,null,_selectedSocket ?? _shownSocket);
+            UpgradeItem();
         }
         else if (GameSettings.QuickAction(input) && CanQuickEquip(focus))
         {
@@ -356,28 +380,26 @@ public partial class InventoryScreen
         }
     }
 
-    private static bool ScrapInput(InputEvent input) => input is
-        InputEventKey { Pressed:true, Echo:false, Keycode:Key.Delete } or
-        InputEventJoypadButton { Pressed:true, ButtonIndex:JoyButton.Y };
-
-    private bool CanScrap(Control focus) => _scrap.Visible && _hovered == null &&
-        (focus == _chosen || focus == _scrap || _placing || InInspector(focus));
+    private bool CanScrap(Control focus) => !_placing && _scrap.Visible &&
+        (focus == _chosen || focus == _scrap || InInspector(focus));
 
     private string AcceptAction(Control focus)
     {
         if (focus == null || focus is BaseButton { Disabled:true }) return "";
-        if (_placing && focus is EquipmentCell c) return Returning ? "Link" : c.Item == null ? "Equip here" : "Replace";
-        if (_placing) return _selected.IsPracticeSample ? "Return sample" : "Return to bag";
+        if (_placing && focus is EquipmentCell c)
+            return FromRider && c.SlotIndex >= 0 ? "Link key" : (FromRider ? _selected : c.Item) == null ? "Equip here" : "Swap";
+        if (focus == _returnSlot) return _returnSlot.Text;
         if (focus == _chosen)
         {
             if (_loose != null && !_mission) return "Choose socket";
             if (_augments) return _selected?.Trick != null ? "Upgrades" : "Inspect";
-            if (_selected == null) return "Inspect";
-            return _chosen.SlotIndex < 0 ? "Choose slot" : _selected.IsPracticeSample ? "Return sample" : "Move to bag";
+            if (_selected == null && !CanFillSlot()) return "Inspect";
+            return ItemAction;
         }
-        if (focus.GetParent() == _sockets) return _work.Visible ? _work.Text : "";
-        if (focus.GetParent() == _views || focus == _info || focus == _comparison) return "";
-        if (focus == _equip) return _equip.Text;
+        if (focus.GetParent() == _sockets) return _work.Visible ? "Edit socket" : "";
+        if (focus.GetParent() == _views) return _trickHeader.Visible ? "Sockets" : "Read";
+        if (focus == _info || focus == _comparison) return "";
+        if (focus == _equip) return _mission ? _equip.Text : ItemAction;
         if (focus == _sort) return _grid.GetChildCount() > 0 ? "First item" : "";
         return focus == _scrap ? "Scrap" : "Select";
     }
@@ -387,21 +409,25 @@ public partial class InventoryScreen
         var settings = _state.Settings;
         bool socket = focus?.GetParent() == _sockets;
         bool view = focus?.GetParent() == _views;
-        string horizontal = _placing ? Returning || _selected.ModuleType is ModuleType.Flip or ModuleType.Grab ? "Choose slot" : "" :
+        string horizontal = _placing && !InInspector(focus) ? "" :
             focus == _sort ? (_library ? "Family" : "Sort") :
             socket ? "Socket" : view ? "View" : "";
         var tabs = ShoulderTabs(focus);
-        string shoulders = tabs == _views ? "Tabs" : tabs == _sockets ? "Cycle socket" : !_placing && _next.Visible ? "Page" : "";
+        string shoulders = tabs == _views ? "Tabs" : tabs == _sockets ? "Cycle socket" : Paging(focus) ? "Page" : "";
         string scroll = !InspectorBar.Visible ? "" : focus == _info || focus == _comparison ? "↑ ↓" :
             settings.Pad >= 0 ? "RS" : _placing ? "PgUp / PgDn" : "";
-        string equip = CanOpenSockets(focus) ? "Sockets" : "";
-        if (focus != _equip && CanQuickEquip(focus)) equip = EquipmentArt.Slot(_loadout,_target) == null ? "Equip" : "Replace";
-        return [(settings.AcceptHint,AcceptAction(focus)),(settings.MenuKey(Key.F,JoyButton.X),equip),
-            (settings.MenuKey(Key.Delete,JoyButton.Y),CanScrap(focus) ? "Scrap" : ""),
-            (settings.SideHint,_placing ? _linkSlot == null ? "" : focus is EquipmentCell ? "Inventory" : "Link key" :
-                _chosen?.SlotIndex < 0 || focus is OptionButton ? "Equipped" : "Inventory"),
-            (settings.InspectHint,!_placing && focus == _chosen ? "Inspect" : ""),
+        string quick = focus != _equip && CanQuickEquip(focus) ? Slot(_loadout,_target) == null ? "Equip" : "Replace" : "";
+        bool actionsShown = !_mission && !_augments && !_placing && (focus == _chosen || focus == _equip);
+        return [(settings.AcceptHint,actionsShown && _equip.Visible ? "" : AcceptAction(focus)),
+            (settings.MenuKey(Key.F,JoyButton.X),quick),
+            ("↑",FromRider && focus is EquipmentCell { SlotIndex: < 0 } && focus.GetIndex() < _grid.Columns &&
+                _returnSlot.Visible ? _returnSlot.Text : ""),
+            (settings.SideHint,_placing ? _linkSlot == null || InInspector(focus) ? "" : focus == _linkSlot ? "Bag" : "Link key" :
+                _chosen?.SlotIndex < 0 || focus is OptionButton ? "Equipped" : "Bag"),
+            (settings.InspectHint,_placing && focus == _destination && _views.Visible ? "Compare" :
+                !_placing && focus == _chosen ? "Inspect" : ""),
             ("← →",horizontal),(scroll,"Scroll"),
-            (settings.PageHint,shoulders),(settings.BackHint,_placing ? "Cancel" : InInspector(focus) ? "Back" : "Close")];
+            (settings.PageHint,shoulders),(settings.BackHint,InInspector(focus) || !_placing && _selectedSocket != null && focus == _chosen
+                ? "Back" : _placing ? "Cancel" : "Close")];
     }
 }

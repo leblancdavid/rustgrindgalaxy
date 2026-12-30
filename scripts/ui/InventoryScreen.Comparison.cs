@@ -7,6 +7,10 @@ using static EquipmentArt;
 public partial class InventoryScreen
 {
     private readonly HBoxContainer _views = new() { Name = "InspectorViews" };
+    private readonly Control _pair = new() { Name = "SwapPreview", MouseFilter = MouseFilterEnum.Ignore };
+    private ModuleInstance _outgoing, _incoming;
+    private int _compareSlot;
+    private bool _applied;
     private readonly ScrollContainer _comparison = new() { Name = "Comparison", FocusMode = FocusModeEnum.All,
         HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
     private readonly VBoxContainer _changes = new() { Name = "Totals", SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -14,12 +18,12 @@ public partial class InventoryScreen
     private (PlayerLoadout Before, int Slot)? _lastSwap;
     private int? _pinnedView;
     private int _target = -1, _dragSlot = -1;
-    private bool _comparingSelection;
     private VScrollBar InspectorBar => _comparison.Visible ? _comparison.GetVScrollBar() : _info.GetVScrollBar();
-    private static readonly Color Loss = new("ff9984");
 
     private void AddComparison()
     {
+        Place(_pair,629,67,300,58);
+        _pair.Draw += DrawPair;
         Place(_views,629,InspectorTop,300,30);
         // A mouse can still read the comparison while the pad stays on destinations.
         _views.MouseBehaviorRecursive = _comparison.MouseBehaviorRecursive = _info.MouseBehaviorRecursive = MouseBehaviorRecursiveEnum.Enabled;
@@ -27,7 +31,7 @@ public partial class InventoryScreen
         foreach (string name in new[] { "Changes","Parts","Details" })
         {
             var button = new Button { Text = name, Name = name, ToggleMode = true, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            GameUi.Tab(button);
+            GameUi.InspectorTab(button);
             _views.AddChild(button);
             button.FocusEntered += () => PinView(button.GetIndex());
             button.Pressed += () => PinView(button.GetIndex());
@@ -45,6 +49,28 @@ public partial class InventoryScreen
             GameUi.StickScroll(bar,_state.Settings);
             bar.VisibilityChanged += () => _shortcuts?.QueueRedraw();
         }
+    }
+
+    private void DrawPair()
+    {
+        void Card(int x, ModuleInstance item, string status, Color tint)
+        {
+            GameUi.Faceplate(_pair,new(x,0,142,58),6,new("152640"),tint);
+            if (item != null) Glyph(_pair,new(x+23,29),item,34);
+            else Symbol(_pair,"EmptySocket",new(x+23,29),32);
+            _pair.DrawString(GameUi.Italic,new(x+44,15),status,HorizontalAlignment.Left,96,12,tint);
+            string name = item == null ? "Empty" : EquipmentArt.Name(item);
+            int size = GameUi.Body.GetStringSize(name,fontSize:14).X > 95 ? 12 : 14;
+            if (item != null && GameUi.Body.GetStringSize(name,fontSize:size).X > 95)
+                name = SlotName(item);
+            _pair.DrawString(GameUi.Body,new(x+44,33),name,HorizontalAlignment.Left,96,size,GameUi.Paper);
+            if (item == null) return;
+            string level = item.IsPracticeSample ? "Practice" : item.Level > 0 ? $"Lv {item.Level}" : item.Rarity.ToString();
+            _pair.DrawString(GameUi.Body,new(x+44,50),level,HorizontalAlignment.Left,95,13,QualityColor(item.Rarity));
+        }
+        Card(0,_outgoing,_applied ? "BEFORE" : "CURRENT",Muted);
+        Card(158,_incoming,_applied ? "EQUIPPED" : "PROPOSED",_applied ? GameUi.Mint : GameUi.Cyan);
+        _pair.DrawPolyline([new(147,23),new(153,29),new(147,35)],GameUi.Cyan,2,true);
     }
 
     private void ScrollInspector(InputEvent input,VScrollBar bar)
@@ -76,6 +102,9 @@ public partial class InventoryScreen
         _changes.Visible = index == 0;
         _parts.Visible = index == 1;
         _comparison.Visible = _changes.Visible || _parts.Visible;
+        _pair.Visible = _comparison.Visible;
+        _previewIcon.Visible = !_pair.Visible && (_previewItem != null || _previewPart != null);
+        _inspect.Visible = _kind.Visible = _grade.Visible = _motion.Visible = !_pair.Visible;
         _info.Visible = !_comparison.Visible;
         LayoutDetails();
         for (int i=0;i<_views.GetChildCount();i++)
@@ -90,12 +119,10 @@ public partial class InventoryScreen
 
     private void ResetComparison()
     {
-        _hovered = null;
         _detailHost = null;
         ShowView(-1);
         if (_target >= 0) _slots.GetChild<Control>(_target).QueueRedraw();
         _target = -1;
-        _comparingSelection = false;
         _shortcuts.QueueRedraw();
     }
 
@@ -140,20 +167,25 @@ public partial class InventoryScreen
         return cell;
     }
 
-    private static Color ChangeColor(float delta,bool lowerIsBetter) =>
-        Mathf.IsZeroApprox(delta) ? Muted : (delta < 0) == lowerIsBetter ? GameUi.Mint : Loss;
-
-    private void Change(string label,float before,float after,string unit = "",bool? lowerIsBetter = false,bool parts = false)
+    private void Change(string label,float before,float after,string unit = "",bool neutral = false,bool parts = false,bool power = false)
     {
-        float delta = MathF.Round(after,2)-MathF.Round(before,2);
-        var tint = lowerIsBetter is bool lower ? ChangeColor(delta,lower) : GameUi.Cyan;
-        var row = Line(parts ? _parts : _changes,parts);
-        Column(row," "+label,parts ? Gold : GameUi.Paper);
+        float delta = MathF.Round(MathF.Round(after,2)-MathF.Round(before,2),2);
+        if (delta == 0 && !power && !parts) return;
+        var tint = neutral ? GameUi.Cyan : ChangeColor(delta);
+        var row = Line(parts ? _parts : _changes,parts || power);
+        if (power) row.Name = "Power";
+        Column(row," "+label,parts || power ? Gold : GameUi.Paper);
         if (parts) Column(row,$"{before:0.##}{unit} → {after:0.##}{unit}",GameUi.Paper,1);
         else
         {
-            Column(row,$"{before:0.##}{unit}",Muted,49);
-            Column(row,$"{after:0.##}{unit}",delta==0 ? GameUi.Paper : tint,49);
+            Column(row,$"{before:0.##}{unit}",Muted,54);
+            if (!power) Column(row,"→",Muted,16);
+            Column(row,$"{after:0.##}{unit}",delta==0 ? GameUi.Paper : tint,54);
+            if (!power)
+            {
+                Column(row,neutral ? "" : delta > 0 ? "▲ " : "▼ ",tint,18);
+                return;
+            }
         }
         var change = Column(row,delta == 0 ? "— " : $"{delta:+0.##;-0.##}{unit} ",tint,59);
         if (delta != 0)
@@ -179,9 +211,10 @@ public partial class InventoryScreen
         float start = trick.Duration(type,before.TrickSpeed(type)), end = trick.Duration(type,after.TrickSpeed(type));
         if (Mathf.IsEqualApprox(start,end)) return;
         string label = EquipmentArt.Name(host) + (type is ModuleType.Grind or ModuleType.Grab ? " minimum" : "");
-        Change(label,start,end,"s",null);
+        Change(label,start,end,"s",neutral:true);
         if (type == ModuleType.Flip && attack?.TimedAttack == true && attack.FlipTicks(start) != attack.FlipTicks(end))
-            Column(_changes,$"{attack.Name} pulses: {attack.FlipTicks(start)} → {attack.FlipTicks(end)}",Gold);
+            Column(_changes,$"{attack.Name} pulses: {attack.FlipTicks(start)} → {attack.FlipTicks(end)}",
+                ChangeColor(attack.FlipTicks(end)-attack.FlipTicks(start)));
     }
 
     // Use the same loadouts the rider uses: one host on several keys still contributes only once.
@@ -189,107 +222,118 @@ public partial class InventoryScreen
     {
         var old = Slot(before,slot);
         var item = Slot(after,slot);
-        var stats = new RiderStats();
-        stats.Resolve(before);
-        foreach (var page in new[] { _changes, _parts })
-            foreach (Node child in page.GetChildren()) { page.RemoveChild(child); child.QueueFree(); }
         if (!applied)
         {
             _target = slot;
             _slots.GetChild<Control>(slot).QueueRedraw();
         }
+        _outgoing = old;
+        _incoming = item;
+        _compareSlot = slot;
+        _applied = applied;
+        _pair.QueueRedraw();
+        UpdatePairLabel();
+        // Keep the selected comparison tab as the player moves between candidates.
+        int view = _dragSlot < 0 && _pinnedView.HasValue ? _pinnedView.Value :
+            old == null && !_placing && _dragSlot < 0 ? 2 : 0;
+        BuildComparison(before,after,totals,slot);
+        ShowView(view == 1 && !_views.GetChild<Button>(1).Visible ? 0 : view);
+    }
+
+    private void UpdatePairLabel()
+    {
+        _pair.AccessibilityName = $"{(_applied ? "Equipped" : "Preview")}  [{SlotLabel(_compareSlot)}]   " +
+            $"{(_outgoing == null ? "Empty" : EquipmentArt.Name(_outgoing))} → {(_incoming == null ? "Empty" : EquipmentArt.Name(_incoming))}";
+    }
+
+    private void BuildComparison(PlayerLoadout before,PlayerLoadout after,RiderStats totals,int slot)
+    {
+        var old = Slot(before,slot);
+        var item = Slot(after,slot);
+        var stats = new RiderStats();
+        stats.Resolve(before);
+        foreach (var page in new[] { _changes, _parts })
+            foreach (Node child in page.GetChildren()) { page.RemoveChild(child); child.QueueFree(); }
         string from = old == null ? "Empty" : EquipmentArt.Name(old);
-        void Title(Container page)
-        {
-            var label = Column(page,"",applied ? GameUi.Mint : GameUi.Cyan);
-            GameUi.FollowInput(label,_state.Settings,() =>
-                label.Text = $"{(applied ? "Equipped" : "Preview")}  [{SlotLabel(slot)}]   {from} → {EquipmentArt.Name(item)}");
-        }
-        Title(_changes);
-        var header = Line(_changes,true);
-        Column(header," Stat",Gold);
-        Column(header,"Before",Muted,49);
-        Column(header,"After",GameUi.Paper,49);
-        Column(header,"Change ",GameUi.Paper,59);
-        Change("Rider power",Campaign.Rating(_state.Data,before),Campaign.Rating(_state.Data,after));
+        Change("Rider power",Campaign.Rating(_state.Data,before),Campaign.Rating(_state.Data,after),power:true);
         if (before.HasRangedAirTrick && !after.HasRangedAirTrick)
-            Column(_changes,"No ranged attack left on flips or grabs.",Gold);
+            Column(_changes,"No ranged attack left on flips or grabs.",Loss);
         if (!before.HasRangedAirTrick && after.HasRangedAirTrick)
             Column(_changes,"Adds a ranged air attack.",GameUi.Mint);
-        if (old?.Trick is { } current && item.Trick is { } next)
+        if (old?.Trick is { } current && item?.Trick is { } next)
         {
             Change("Output",MathF.Round(current.Rating(old.ModuleType),1),MathF.Round(next.Rating(item.ModuleType),1));
             string timing = item.ModuleType == ModuleType.Grind ? "Min. grind time" :
                 old.ModuleType == ModuleType.Grab || item.ModuleType == ModuleType.Grab ? "Min. time" : "Duration";
             float oldTime = current.Duration(old.ModuleType,stats.TrickSpeed(old.ModuleType));
             float newTime = next.Duration(item.ModuleType,totals.TrickSpeed(item.ModuleType));
-            Change(timing,oldTime,newTime,"s",null);
+            Change(timing,oldTime,newTime,"s",neutral:true);
             if (item.ModuleType is ModuleType.Flip or ModuleType.Grab && old.ModuleType is ModuleType.Flip or ModuleType.Grab)
                 Change("Output / second",MathF.Round(current.Rating(old.ModuleType)/oldTime,1),
                     MathF.Round(next.Rating(item.ModuleType)/newTime,1));
             if (item.ModuleType == ModuleType.Ultimate && (current.Variant == 0 || next.Variant == 0))
                 Change("Damage immunity",current.Variant == 0 ? oldTime : 0,next.Variant == 0 ? newTime : 0,"s");
         }
-        if (old?.Properties.Count > 0 || item.Properties.Count > 0)
+        if (old?.Properties.Count > 0 || item?.Properties.Count > 0)
         {
             // Intrinsic rolls on flips and grabs apply to the individual key.
             var a = old == null ? new ResolvedModuleEffects() : ModuleEffectResolver.ResolveModule(old);
-            var b = ModuleEffectResolver.ResolveModule(item);
-            var rolls = (old?.Properties ?? Array.Empty<RolledModuleProperty>()).Concat(item.Properties);
+            var b = item == null ? new ResolvedModuleEffects() : ModuleEffectResolver.ResolveModule(item);
+            var rolls = (old?.Properties ?? Array.Empty<RolledModuleProperty>()).Concat(item?.Properties ?? Array.Empty<RolledModuleProperty>());
             foreach (var property in rolls.Select(p => ModulePropertyCatalog.GetDefinition(p.PropertyId)).DistinctBy(p => p.Effect))
                 if (!Mathf.IsEqualApprox(a[property.Effect],b[property.Effect]))
                     Change(property.DisplayName,a[property.Effect],b[property.Effect],"×");
         }
 
-        if (item.Trick != null || old?.Trick != null || item.Gear != null || item.OllieBonus != null || old?.OllieBonus != null)
+        if (item?.Trick != null || old?.Trick != null || item?.Gear != null || old?.Gear != null ||
+            item?.OllieBonus != null || old?.OllieBonus != null)
         {
-            if (item.Gear != null)
+            if (item?.Gear != null || old?.Gear != null)
             {
                 if (old?.Synergy != null) Column(_changes,"Out: " + old.Synergy.Describe(null,before),Loss);
-                if (item.Synergy != null) Column(_changes,"In: " + item.Synergy.Describe(null,after),Gold);
+                if (item?.Synergy != null) Column(_changes,"In: " + item.Synergy.Describe(null,after),Gold);
             }
             foreach (var host in after.GetAllModules())
-                if (host.Trick != null && host.InstanceId != item.InstanceId) CompareTiming(host,stats,totals);
+                if (host.Trick != null && host.InstanceId != item?.InstanceId) CompareTiming(host,stats,totals);
             if (!totals.TimedUltimate && totals["ultimate_trick_speed"] > 0 &&
                 (stats.TimedUltimate || totals["ultimate_trick_speed"] != stats["ultimate_trick_speed"]))
                 Column(_changes,"Ultimate attack speed inactive · needs a timed During attack.",Gold);
             bool keep = old != null && after.GetAllModules().Any(m => m.InstanceId == old.InstanceId);
-            bool shared = before.GetAllModules().Any(m => m.InstanceId == item.InstanceId);
-            Title(_parts);
+            bool shared = item != null && before.GetAllModules().Any(m => m.InstanceId == item.InstanceId);
             bool changed = false, points = false;
             foreach (var stat in PassiveCatalog.All)
             {
                 var id = stat.Id;
                 var outgoing = stats.Sources(id).Where(s => s.Host.InstanceId == old?.InstanceId).ToArray();
-                var incoming = totals.Sources(id).Where(s => s.Host.InstanceId == item.InstanceId).ToArray();
+                var incoming = totals.Sources(id).Where(s => s.Host.InstanceId == item?.InstanceId).ToArray();
                 if (outgoing.Length + incoming.Length == 0) continue;
-                string label = stat.Stat + (Math.Abs(totals.Raw(id)) > RiderStats.Limit(id) ? " (capped)" : "");
-                if (!Mathf.IsEqualApprox(stats.Raw(id),totals.Raw(id)))
+                string label = stat.BonusName() + (Math.Abs(totals.Raw(id)) > RiderStats.Limit(id) ? " (capped)" : "");
+                // All rolls for a given passive have the same polarity. Show
+                // protection as a magnitude, including zero when it goes away.
+                float start = Math.Abs(stats[id])*100, end = Math.Abs(totals[id])*100;
+                if (!Mathf.IsEqualApprox(stats[id],totals[id]))
                 {
                     if (!changed) ComparisonHeading("PASSIVE TOTALS","Socket",GameUi.Mint);
                     changed = true;
                     points |= stat.Unit == BonusUnit.PercentagePoints;
-                    Change(label,stats[id]*100,totals[id]*100,Unit(stat),stat.Maximum < 0);
+                    Change(label,start,end,Unit(stat));
                 }
                 // Keep both sources beside their net result, even if their triggers differ or they cancel out.
-                Change(label,stats[id]*100,totals[id]*100,Unit(stat),stat.Maximum < 0,parts:true);
+                Change(label,start,end,Unit(stat),parts:true);
                 foreach (var source in outgoing) Part(source,stat,false,keep);
                 foreach (var source in incoming) Part(source,stat,true,shared);
             }
-            if (!changed) Column(_changes,"Equipped passive totals stay the same.",Muted);
             if (points) Column(_changes,"pp = percentage points",Muted);
             if (keep) Column(_changes,$"{from} stays on another key. Its bonuses remain active.",Muted);
             if (shared) Column(_changes,$"{EquipmentArt.Name(item)} already contributes its bonuses on another key.",Muted);
             if (keep || shared) Column(_parts,"Shared parts stay active on another key and count once.",Muted);
             if (shared) Column(_changes,"Both keys share repeat power. Land or switch tricks for full strength.",Gold);
-            if (item.Trick != null) CompareActives(old,item,totals);
+            if (item?.Trick != null) CompareActives(old,item,totals);
+            else if (!keep && old?.Trick != null)
+                foreach (var (trigger,part) in old.Trick.Slots.OrderBy(p => p.Key))
+                    Prefix(Column(_changes,$"{Trigger(trigger)}   /   {part.Active.Name} → Empty",Loss),RoleIcon(part.Active.Role),18);
         }
         _views.GetChild<Button>(1).Visible = _parts.GetChildCount() > 1;
-        // Moving the pointer across another slot should not close the selected item's Details or Parts tab.
-        bool pinned = _dragSlot < 0 && item == _selected && slot == TargetSlot(item);
-        _comparingSelection = pinned && !applied;
-        int view = pinned && _pinnedView.HasValue ? _pinnedView.Value : old == null ? 2 : 0;
-        ShowView(view == 1 && !_views.GetChild<Button>(1).Visible ? 0 : view);
     }
 
     private void ComparisonHeading(string title,string icon,Color tint)
@@ -319,7 +363,9 @@ public partial class InventoryScreen
             var incoming = trick.Slots.GetValueOrDefault(trigger)?.Active;
             if (prior == null && incoming == null) continue;
             string change = prior == null || prior == incoming ? "" : $"{prior.Name} → ";
-            Column(_changes,$"{Trigger(trigger)}   /   {change}{incoming?.Name ?? "Empty"}",GameUi.Cyan);
+            var label = Column(_changes,$"{Trigger(trigger)}   /   {change}{incoming?.Name ?? "Empty"}",
+                incoming == null ? Loss : GameUi.Paper);
+            Prefix(label,incoming == null ? "EmptySocket" : RoleIcon(incoming.Role),18);
             string range = incoming == null ? "" : AttackRange(incoming,trigger,type,totals);
             if (range != "") Column(_changes,$"   {range}",GameUi.Paper);
         }
@@ -331,9 +377,9 @@ public partial class InventoryScreen
         string name = (adding ? "In" : "Out") + "   ·   " + (source.Item == null ? EquipmentArt.Name(source.Host) :
             $"{source.Item.Active.Name}   /   {Trigger(source.Slot.Value)}");
         Prefix(Column(row,name,Mineral(source.Mineral)),source.Mineral.ToString(),18);
-        decimal amount = adding ? source.Percent : -source.Percent;
+        decimal amount = (adding ? source.Percent : -source.Percent)*stat.BonusSign;
         var value = alreadyActive ? Column(row,"Shared ",Muted,80) :
-            Column(row,$"{amount:+0.##;-0.##}{Unit(stat)} ",ChangeColor((float)amount,stat.Maximum < 0),80);
+            Column(row,$"{amount:+0.##;-0.##}{Unit(stat)} ",ChangeColor((float)amount),80);
         new RollBadge(source.Roll).Attach(value);
     }
 }

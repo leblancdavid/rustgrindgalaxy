@@ -126,6 +126,10 @@ public sealed class GameSettings
         InputEventJoypadButton { Pressed:true, ButtonIndex:JoyButton.X } or
         InputEventKey { Pressed:true, Echo:false, Keycode:Key.F };
 
+    public static bool ScrapAction(InputEvent input) => input is
+        InputEventJoypadButton { Pressed:true, ButtonIndex:JoyButton.Y } or
+        InputEventKey { Pressed:true, Echo:false, Keycode:Key.Delete };
+
     public void Device(InputEvent e)
     {
         int pad = e switch

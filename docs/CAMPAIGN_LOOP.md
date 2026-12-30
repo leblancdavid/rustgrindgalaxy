@@ -41,7 +41,7 @@ After the ride on Rill, move between stations aboard the 3D ship and press **E**
 
 On return from extraction, watch the Hangar unload while maintenance robots work overhead. The crew comments on deliveries. Each family member joins the conversation after their rescue. Reactor and armor upgrades add lit coils at Systems. Guardian medals put miniature trophies above the deck. The signal landing shows tactical advice for that guardian and suggests a ranged trick from the kit or inventory when available. Inspect the proposed swap before launching.
 
-Successful extractions bank [style records and trick mastery](GAMEPLAY_REVIEW.md#style-and-arcade) and unlock solo courses under **Inventory → Arcade**. A daily sprint is available even before the first clear. Solo attempts leave cargo, visits, objectives, expeditions and riding time unchanged.
+Successful extractions bank [style records and trick mastery](GAMEPLAY_REVIEW.md#style-and-arcade) and unlock solo courses under **Bridge → Arcade**. A daily sprint is available even before the first clear. Solo attempts leave cargo, visits, objectives, expeditions and riding time unchanged.
 
 After the opening extraction, a gap in Caves or Umbra depths always gets a [powered rail crossing](ENVIRONMENT_INVENTORY.md#grind-segments). Other regions have a one-in-three chance. Its two guards scale with the patrol. A fall returns you to the entrance beacon. On High Road, catching the upper branch earns two units of the mineral opposite the mission's primary mineral on the wheel. The bonus goes into cargo once per crossing and follows normal extraction rules.
 
@@ -209,7 +209,7 @@ Keep both starters recoverable and protected from sale, salvage and extraction o
 
 The robot starts at the bridge and returns there after mission results. Use the arrow keys to ride, Space to jump and Shift to grind. Approach a station on the deck and press E, then Esc to return. Inventory (I) and Stats (C) also work anywhere on deck.
 
-The [stations](#current-build) are listed left to right. Open Inventory to compare, equip or scrap gear. Select an item, then its destination on the rider or a **+** in the bag. **Scrap** (Y / Delete) shows the payout and asks for confirmation. Loose parts pay one scrap; gear pays one plus its installed part count. Starter items, equipped gear, favorites, locks, saved bindings and hosts containing protected parts cannot be scrapped. **Manage** (L3 / M) protects items and saves presets.
+The [stations](#current-build) are listed left to right. Open Inventory to compare, equip or scrap gear. Select a spare and its destination, or select a worn item and choose a replacement or **Unequip**. **Upgrade** (X / F) opens the selected trick or chip. **Scrap** (Y / Delete) shows the payout and asks for confirmation. Loose parts pay one scrap; gear pays one plus its installed part count. Starter items, equipped gear and its chips, favorites, locks, saved bindings and hosts containing protected parts cannot be scrapped. **Manage** (L3 / M) protects items and saves presets.
 
 The first pass uses a flat deck with an optional overhead rail. Station lights show workshop unlock and robot upgrades. The hangar shows whether the ship is docked. Dispatch is free and locks in 2 primary minerals plus 1 per [mining ship upgrade](#materials-and-spending). One successful mission anywhere brings the ship back. Failed attempts leave it away. Collect before dispatching again. Mission-count timing is a prototype for the longer industry loop below.
 

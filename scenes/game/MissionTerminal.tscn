@@ -103,6 +103,12 @@ layout_mode = 2
 size_flags_horizontal = 3
 text = "Stats [C]"
 
+[node name="Arcade" type="Button" parent="Panel/Margin/Scroll/VBox/Navigation"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Arcade"
+tooltip_text = "Practice, local races, time trials, mastery and colors"
+
 [node name="Log" type="Button" parent="Panel/Margin/Scroll/VBox/Navigation"]
 layout_mode = 2
 size_flags_horizontal = 3

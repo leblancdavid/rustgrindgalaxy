@@ -3,6 +3,31 @@ using System;
 
 internal static partial class EquipmentArt
 {
+    // Independent of mineral and rarity. Use the same four marks at bag and socket sizes.
+    public static string RoleName(SubmoduleRole role) => role == SubmoduleRole.Offense ? "Attack" : role.ToString();
+
+    public static string RoleIcon(SubmoduleRole role)
+    {
+        string key = "Role" + role;
+        if (Icons.ContainsKey(key)) return key;
+        var (color,path) = role switch
+        {
+            SubmoduleRole.Offense => ("ff8264","M9 46L16 39L11 34L16 29L21 34L43 12L55 9L52 21L30 43L35 48L30 53L25 48L18 55Z"),
+            SubmoduleRole.Defense => ("62d6ff","M11 15L32 8L53 15V30Q52 46 32 56Q12 46 11 30Z M32 16V47Q45 39 45 29V20Z"),
+            SubmoduleRole.Movement => ("7bf2ab","M7 13H19L33 32L19 51H7L21 32Z M30 13H42L56 32L42 51H30L44 32Z"),
+            _ => ("ffce62","M49 8L38 19L45 26L56 15Q61 35 41 36L21 56Q10 60 8 46L28 26Q28 6 49 8Z M14 47A3 3 0 1 0 20 47A3 3 0 1 0 14 47Z")
+        };
+        Icons[key] = RenderIcon(key,$"""
+            <rect x="1" y="1" width="62" height="62" rx="16" fill="#091327"/>
+            <path fill="#{color}" fill-rule="evenodd" d="{path}"/>
+            """);
+        return key;
+    }
+
+    public static readonly Color Loss = new("ff6b76");
+    public static Color ChangeColor(float delta) => Mathf.IsZeroApprox(delta) ? GameUi.Muted :
+        delta > 0 ? GameUi.Mint : Loss;
+
     // The contacts belong to every submodule, including installed ones. The
     // outline identifies the role and the center carries the effect symbol.
     public static Texture2D PartIcon(SubmoduleActive active)

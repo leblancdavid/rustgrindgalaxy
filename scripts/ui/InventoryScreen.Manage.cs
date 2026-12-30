@@ -4,6 +4,61 @@ using System.Linq;
 
 public partial class InventoryScreen
 {
+    private void UpgradeLoose(SubmoduleItem chip)
+    {
+        var dialog = new AcceptDialog { Name = "ChipUpgrade", Title = "Upgrade chip" };
+        AddChild(dialog);
+        GameUi.Dialog(dialog);
+        const int width = 435;
+        var rows = new VBoxContainer { CustomMinimumSize = new(width,0) };
+        rows.AddThemeConstantOverride("separation",9);
+        dialog.AddChild(rows);
+        var title = GameUi.Heading($"{chip.Active.Name}   /   {chip.LevelLabel}",17);
+        EquipmentArt.Prefix(title,EquipmentArt.RoleIcon(chip.Active.Role),23);
+        rows.AddChild(title);
+        var next = chip with { Rank = chip.Rank+1 };
+        var stats = new GridContainer { Columns = 3 };
+        rows.AddChild(stats);
+        GameUi.StripeRows(stats);
+        void Row(string name,string before,string after,PassiveRoll roll = null,bool heading = false)
+        {
+            var label = new Label { Text = name, SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                Modulate = heading ? GameUi.Cyan : Colors.White };
+            if (roll != null) new EquipmentArt.RollBadge(roll).Attach(label);
+            stats.AddChild(label);
+            foreach (var value in new[] { before,after })
+                stats.AddChild(new Label { Text = value, Modulate = value == before ? Muted : heading ? GameUi.Cyan : GameUi.Mint,
+                    CustomMinimumSize = new(75,0), HorizontalAlignment = HorizontalAlignment.Right });
+        }
+        Row("Chip bonuses","Current","Upgraded",heading:true);
+        Row("Active output",$"×{chip.Strength:0.##}",$"×{next.Strength:0.##}");
+        foreach (var roll in chip.Passives)
+        {
+            var stat = PassiveCatalog.Get(roll.Id);
+            string Value(SubmoduleItem item) => $"{item.Upgraded(roll)*stat.BonusSign:0.##}{EquipmentArt.Unit(stat)}";
+            Row(stat.BonusName(true),Value(chip),Value(next),roll);
+        }
+        var recipe = TrickWorkshop.RecipeText(chip,_state.Data);
+        // Measure wrapped recipes at the dialog width before PopupCentered sizes the window.
+        var cost = new RichTextLabel { BbcodeEnabled = true, Size = new(width,0), FitContent = true, ScrollActive = false };
+        rows.AddChild(cost);
+        cost.Text = recipe.Text;
+        var upgrade = new Button { Name = "Upgrade", Text = $"Upgrade to {next.UpgradeLabel}" };
+        rows.AddChild(upgrade);
+        GameUi.Primary(upgrade);
+        GameUi.SetEnabled(upgrade,recipe.Affordable);
+        upgrade.Pressed += () =>
+        {
+            var message = _state.UpgradeLooseChip(chip.InstanceId);
+            dialog.Hide();
+            Populate(chip.InstanceId,reveal:true);
+            SetHint(message);
+        };
+        dialog.PopupCentered();
+        GameUi.FocusLine(true,true,upgrade,dialog.GetOkButton());
+        (recipe.Affordable ? upgrade : dialog.GetOkButton()).GrabFocus();
+    }
+
     private void Manage()
     {
         string id = _selected?.InstanceId ?? _loose?.InstanceId;

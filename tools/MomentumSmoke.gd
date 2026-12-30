@@ -557,7 +557,7 @@ func run():
 	await scene_changed
 	await frames()
 	await tap(KEY_ENTER)
-	await tap(KEY_I)
+	await open_arcade()
 	current_scene.find_child("Train",true,false).pressed.emit()
 	await scene_changed
 	await frames(35)

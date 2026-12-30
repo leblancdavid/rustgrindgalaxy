@@ -3,133 +3,71 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-public partial class InventoryScreen
+public partial class ArcadeScreen : ColorRect
 {
-    private readonly Button _rotate = new() { Name = "View3D", Text = "3D view" };
-    private Control _showcase, _origin;
-    private Node3D _sample;
+    private readonly Control _showcase = new() { Size = new(960,540) };
     private RiderModel _artist;
-    private SubViewport _turntable;
-    private bool _spin;
-    private Action _switchArcadeSide;
+    private GameState _state;
+    private Action _switchArcadeSide, _close;
 
-    private void RevealPage(Control page)
+    public override void _Process(double delta)
     {
-        if (_state.Settings.ReducedMotion) return;
-        page.Modulate = new Color(Colors.White,.6f);
-        page.CreateTween().TweenProperty(page,"modulate",Colors.White,.14);
+        if (!_state.Settings.ReducedMotion) _artist.TurnPreview((float)delta,_state.Settings.ReducedFlash);
     }
 
-    private T At<T>(T node,int x,int y,int w,int h) where T:Control
+    public override void _Input(InputEvent input)
     {
-        _showcase.AddChild(node);
-        node.Position = new(x,y);
-        node.Size = new(w,h);
-        return node;
+        if (GameSettings.SwitchSide(input)) _switchArcadeSide();
+        else if (input.IsActionPressed("ui_cancel")) Close();
+        else return;
+        GetViewport().SetInputAsHandled();
     }
-    private Button ActionButton(string id,string text,int x,int y,int width,Action action)
+
+    private void Close()
     {
-        var button = At(new Button { Name = id, Text = text },x,y,width,35);
-        button.Pressed += action;
-        return button;
+        Hide();
+        QueueFree();
+        _close();
     }
-    private void Showcase(string name,string title)
+
+    internal void Open(GameState state,Action close)
     {
-        _origin = GetViewport().GuiGetFocusOwner();
-        _page.Hide();
-        _showcase = new Control { Name = name, Size = new(960,540) };
+        _state = state;
+        _close = close;
+        Color = GameUi.Ink;
+        GameUi.Deck(this);
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(_showcase);
         _showcase.SetAnchorsAndOffsetsPreset(LayoutPreset.Center,LayoutPresetMode.KeepSize);
-        RevealPage(_showcase);
-        At(GameUi.Title(title,25),25,13,740,39);
-        var back = ActionButton("Back","Back",804,12,132,CloseShowcase);
-        GameUi.FollowInput(back,_state.Settings,() => back.Text = $"Back   [{_state.Settings.BackHint}]");
-        GameUi.Frame(At(new Panel(),20,62,325,456));
-        GameUi.Frame(At(new Panel(),358,62,581,456));
-    }
-    private void CloseShowcase()
-    {
-        _showcase.Hide();
-        _showcase.QueueFree();
-        _showcase = null;
-        _switchArcadeSide = null;
-        _sample = null;
-        _artist = null;
-        _page.Show();
-        RevealPage(_page);
-        _portrait.ColorsFor(_state.Data.Style);
-        if (IsInstanceValid(_origin)) _origin.GrabFocus();
-        else _chosen?.GrabFocus();
-    }
-    private void TurnModel(float dt)
-    {
-        if (_sample!=null && _spin)
+        T At<T>(T node,int x,int y,int w,int h) where T:Control
         {
-            _sample.RotateY(dt*1.14f);
-            _turntable.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+            _showcase.AddChild(node);
+            node.Position = new(x,y);
+            node.Size = new(w,h);
+            return node;
         }
-        if (_artist!=null && !_state.Settings.ReducedMotion) _artist.TurnPreview(dt,_state.Settings.ReducedFlash);
-    }
-
-    private void InspectModel()
-    {
-        var item = _selected;
-        var part = _loose;
-        if (item==null && part==null || _placing) return;
-        var gear = item?.Gear==null ? null : _state.FindGear(item.InstanceId) ??
-            _state.ActiveMission?.Cargo.FirstOrDefault(g => g.Id==item.InstanceId);
-        if (item?.Gear!=null && gear==null) return;
-        Showcase("ItemViewer","INSPECT   /   "+(part?.Active.Name ?? EquipmentArt.Name(item)));
-        var picture = At(new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize },34,111,296,296);
-        var models = new PlaceholderModels();
-        _turntable = GameUi.PortraitView(picture,new(640,640));
-        _sample = gear!=null ? models.GearDrop(gear) : models.ModuleCase(item,part);
-        _turntable.AddChild(_sample);
-        if (_sample is PickupModel pickup) pickup.Glow.Hide();
-        _sample.RotationDegrees = new(0,-25,0);
-        _turntable.AddChild(new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = 54,
-            Position = new(0,23,100), RotationDegrees = new(-13,0,0) });
-        _turntable.AddChild(new DirectionalLight3D { RotationDegrees = new(-33,-22,0), LightEnergy = 2 });
-        _turntable.AddChild(new DirectionalLight3D { RotationDegrees = new(-15,139,0), LightColor = GameUi.Cyan });
-        picture.Texture = _turntable.GetTexture();
-        var grade = part?.Quality ?? item.Rarity;
-        bool practice = item?.IsPracticeSample == true;
-        var heading = At(GameUi.Heading($"{(practice ? "Practice" : grade.ToString())}    /    {part?.Mineral.ToString() ?? item.ModuleType.ToString()}",19),383,87,519,32);
-        heading.AddThemeColorOverride("font_color",practice ? Gold : EquipmentArt.QualityColor(grade));
-        var description = At(new RichTextLabel { BbcodeEnabled = true, HintUnderlined = false,
-            Text = ItemSummary(item,part), FocusMode = FocusModeEnum.All },
-            383,137,532,352);
-        GameUi.StickScroll(description.GetVScrollBar(),_state.Settings);
-        At(GameUi.Heading("ROTATE MODEL",14),44,86,230,25);
-        _spin = !_state.Settings.ReducedMotion;
-        Button toggle = null;
-        void Turn(int direction)
+        Button ActionButton(string id,string text,int x,int y,int width,Action action)
         {
-            _spin = false;
-            toggle.Text = "Spin";
-            _sample.RotateY(direction*Mathf.Pi/6);
-            _turntable.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+            var button = At(new Button { Name = id, Text = text },x,y,width,35);
+            button.Pressed += action;
+            return button;
         }
-        var left = ActionButton("Left","−30°",36,451,82,() => Turn(-1));
-        toggle = ActionButton("Spin",_spin ? "Stop" : "Spin",123,451,114,() =>
-        {
-            _spin = !_spin;
-            toggle.Text = _spin ? "Stop" : "Spin";
-        });
-        var right = ActionButton("Right","+30°",242,451,82,() => Turn(1));
-        GameUi.FocusLine(false,false,left,toggle,right);
-        toggle.GrabFocus();
-    }
-
-    private void OpenArcade()
-    {
-        if (_mission || _placing) return;
-        Showcase("ArcadePage","ARCADE   /   PERSONAL RECORDS");
+        At(GameUi.Title("ARCADE",25),25,13,400,39);
+        var back = ActionButton("Back","Back",804,12,132,Close);
+        GameUi.BackHint(back,state.Settings,"Bridge");
+        var courses = At(new Panel(),20,62,325,456);
+        var records = At(new Panel(),358,62,581,456);
+        GameUi.Frame(courses);
+        GameUi.Frame(records);
         var data = _state.Data;
         var style = data.Style;
         string Time(TrialRecord record) => record==null ? "No time yet" : $"Best  {record.Ticks/(double)Engine.PhysicsTicksPerSecond:0.000}s";
-        var explanation = At(new Label { Text = "Race your best ghost with your current gear. No enemies or rewards. Use pause to leave.",
-            AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = Muted },39,280,282,73);
+        var explanation = At(new Label { Text = "No campaign rewards. Pause to leave.",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = GameUi.Muted },39,326,282,38);
+        var train = ActionButton("Train","Practice",37,283,139,() => Start(state.StartPractice()));
+        var race = ActionButton("Race","Local race",182,283,145,() => Start(state.StartRace()));
+        race.TooltipText = "Two riders take turns racing a ghost on the same course.";
+        train.TooltipText = "Test your gear or try any trick in the practice library.";
         var date = At(GameUi.Heading("",17),40,79,282,29);
         date.Name = "SprintDay";
         var sprint = ActionButton("Daily","",37,113,290,() => Launch());
@@ -172,9 +110,10 @@ public partial class InventoryScreen
             GameUi.SetEnabled(trial,false);
         }
         else { routes.ItemSelected += UpdateRoute; UpdateRoute(0); }
-        void Launch(DiscoveryRecord site = null,int index = 0)
+        void Launch(DiscoveryRecord site = null,int index = 0) => Start(_state.StartTrial(site,index));
+        void Start(bool ready)
         {
-            if (_state.StartTrial(site,index))
+            if (ready)
             {
                 if (GetTree().ChangeSceneToFile("res://scenes/world/World.tscn")==Error.Ok) return;
                 _state.EndPractice();
@@ -185,7 +124,7 @@ public partial class InventoryScreen
         At(new Label { Text = $"Style      {style.HighScore:N0} pts\nAir           {style.AirSeconds:0.00} s\nGrind      {RideUnits.Distance(style.RailPixels)}" },40,391,275,93);
 
         var families = new[] { ModuleType.Flip,ModuleType.Grab,ModuleType.Grind };
-        At(GameUi.Heading($"MASTERY   /   {style.Mastered.Count} of 72",17),380,80,225,28).Modulate = Gold;
+        At(GameUi.Heading($"MASTERY   /   {style.Mastered.Count} of 72",17),380,80,225,28).Modulate = GameUi.Amber;
         var family = At(new OptionButton { Name = "Family", AccessibilityName = "Trick type" },619,77,119,32);
         foreach (var type in families) family.AddItem(type.ToString());
         GameUi.InlineChoice(family);
@@ -216,7 +155,7 @@ public partial class InventoryScreen
         At(GameUi.Heading("TRAIL",15),381,374,85,28).Modulate = GameUi.Cyan;
         var picture = At(new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize },793,330,113,167);
         picture.Texture = RiderModel.Portrait(picture,out _artist);
-        _artist.ApplyGear(_loadout);
+        _artist.ApplyGear(state.Loadout());
         var swatch = At(new ColorRect(),782,488,132,3);
         var paint = At(new OptionButton { Name = "Paint", AccessibilityName = "Paint" },478,332,267,33);
         var trail = At(new OptionButton { Name = "Trail", AccessibilityName = "Trail" },478,372,267,33);
@@ -233,9 +172,11 @@ public partial class InventoryScreen
         paint.ItemSelected += PreviewColor;
         trail.ItemSelected += PreviewColor;
         PreviewColor(0);
-        var note = At(new Label { Text = "Earn colors at 1, 3 and 6 mastered tricks.", Modulate = Muted },381,407,373,34);
+        var note = At(new Label { Text = "Earn colors at 1, 3 and 6 mastered tricks.", Modulate = GameUi.Muted },381,407,373,34);
         var apply = ActionButton("ApplyColors","Apply colors",380,452,179,() => note.Text = _state.Repaint(paint.Selected,trail.Selected));
-        GameUi.FocusLine(true,false,sprint,routes,trial);
+        GameUi.FocusLine(true,false,sprint,routes,trial,train);
+        GameUi.FocusLine(false,false,train,race);
+        race.FocusNeighborTop = race.GetPathTo(trial.Disabled ? sprint : trial);
         GameUi.FocusLine(true,false,_showcase.GetNode<Button>("Back"),family,grid,paint,trail,apply);
         grid.ItemActivated += _ => paint.GrabFocus();
         sprint.FocusNeighborRight = sprint.GetPathTo(family);
@@ -243,12 +184,16 @@ public partial class InventoryScreen
         apply.FocusNeighborLeft = apply.GetPathTo(sprint);
         var hint = At(new Label { Modulate = GameUi.Cyan, HorizontalAlignment = HorizontalAlignment.Right },578,17,204,26);
         GameUi.FollowInput(hint,_state.Settings,() => hint.Text = $"[{_state.Settings.SideHint}]   Switch side");
-        _switchArcadeSide = () =>
+        bool InCourses(Control focus) => focus==sprint || focus==routes || focus==trial || focus==train || focus==race;
+        var viewport = GetViewport();
+        void Focus(Control focus)
         {
-            var focus = GetViewport().GuiGetFocusOwner();
-            if (focus==sprint || focus==routes || focus==trial) family.GrabFocus();
-            else sprint.GrabFocus();
-        };
+            GameUi.HighlightSection(courses,InCourses(focus));
+            GameUi.HighlightSection(records,focus!=back && !InCourses(focus));
+        }
+        viewport.GuiFocusChanged += Focus;
+        TreeExiting += () => viewport.GuiFocusChanged -= Focus;
+        _switchArcadeSide = () => (InCourses(viewport.GuiGetFocusOwner()) ? (Button)family : sprint).GrabFocus();
         sprint.GrabFocus();
     }
 }

@@ -31,7 +31,11 @@ public partial class InventoryScreen
         _previewIcon.Draw += () =>
         {
             if (_previewItem != null) Glyph(_previewIcon,new(27,27),_previewItem,54);
-            else if (_previewPart != null) DrawPart(_previewIcon,new(27,27),_previewPart.Active,54);
+            else if (_previewPart != null)
+            {
+                DrawPart(_previewIcon,new(27,27),_previewPart.Active,50);
+                Symbol(_previewIcon,RoleIcon(_previewPart.Active.Role),new(9,44),21);
+            }
         };
         Place(_inspect,691,67,162,22);
         _inspect.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
@@ -116,8 +120,16 @@ public partial class InventoryScreen
             {
                 _selectedSocket = slot;
                 ShowSocket(slot);
+                UpdateScrap();
             }
             button.FocusEntered += Select;
+            button.GuiInput += input =>
+            {
+                if (input is not InputEventMouseButton { ButtonIndex:MouseButton.Right, Pressed:true } || _placing) return;
+                button.GrabFocus();
+                button.AcceptEvent();
+                ConfirmScrap();
+            };
             button.Pressed += () =>
             {
                 Select();
@@ -146,6 +158,7 @@ public partial class InventoryScreen
             center.X = 43;
             DrawPart(button,center,part.Active,boosted ? 30 : 33);
             if (boosted) button.DrawCircle(center,18,Gold,false,1.5f,true);
+            Symbol(button,RoleIcon(part.Active.Role),new(14,38),20);
             new LevelBadge(part).Draw(button,new(77,37));
         }
     }
@@ -164,9 +177,20 @@ public partial class InventoryScreen
         _info.Position = new(629,top);
         _info.Size = new(300,454-top);
         _info.FocusNeighborTop = _trickHeader.Visible ? _info.GetPathTo(DetailsFocus) : "";
-        _work.Text = !_state.Data.WorkshopUnlocked ? _state.Data.CompletedMissionCount > 0 ? "Unlock Augments" : "Augments" :
-            _loose != null ? "Choose socket" : _selectedSocket == null ? "Upgrades" :
-            _selected?.Trick?.Slots.ContainsKey(_selectedSocket.Value) == true ? "Upgrade chip" : "Choose chip…";
+        WorkLabel();
+    }
+
+    private void WorkLabel()
+    {
+        if (!_work.Visible) return;
+        var shortcut = _state.Settings.MenuKey(Key.F,JoyButton.X);
+        var title = !_state.Data.WorkshopUnlocked && _state.Data.CompletedMissionCount > 0 ? "Unlock upgrades" :
+            _loose != null ? "Upgrade chip" : _selectedSocket == null ? "Upgrade" :
+            _selected?.Trick?.Slots.ContainsKey(_selectedSocket.Value) == true ? "Edit chip" : "Install chip";
+        _work.Text = shortcut.Length == 0 ? title : $"{title} [{shortcut}]";
+        _work.AddThemeFontSizeOverride("font_size",title.Length > 13 ? 14 : 16);
+        _work.TooltipText = _loose == null ? "Upgrade or tune this module and manage its chips." :
+            "Preview the next level of this loose chip.";
     }
 
     private void BoundLabel(ModuleInstance item)
@@ -193,7 +217,7 @@ public partial class InventoryScreen
             var label = button.GetNode<Label>("PartName");
             label.Text = part?.Active.Name ?? "Empty";
             button.AccessibilityName = $"{Trigger(slot)}: {label.Text}" +
-                (part == null ? "" : $". {part.Quality}, {part.LevelLabel}");
+                (part == null ? "" : $". {RoleName(part.Active.Role)}, {part.Quality}, {part.LevelLabel}");
             button.AccessibilityDescription = button.TooltipText = When(type,slot) +
                 (part == null ? "" : $"\n{part.Active.Describe(slot)}\n{part.Describe(type)}");
             label.AddThemeColorOverride("font_color",part == null ? Muted : Mineral(part.Mineral));
@@ -221,10 +245,10 @@ public partial class InventoryScreen
             var sources = _detailStats.Sources(id).Where(s => s.Host.InstanceId == item.InstanceId).ToArray();
             // A sum of several chips has no single roll. Inspect each socket for its meter.
             if (sources.Length == 1) text += "\n" + Passive(sources[0].Roll,sources[0].Percent);
-            else text += "\n" + Paint($"{sources.Sum(s => s.Percent):+0.##;-0.##;0}{Unit(stat)}",GameUi.Mint) + "  " + stat.Stat;
+            else text += "\n" + Paint($"{sources.Sum(s => s.Percent)*stat.BonusSign:0.##}{Unit(stat)}",GameUi.Mint) + "  " + stat.BonusName();
             if (id == "ultimate_trick_speed" && !_detailStats.TimedUltimate) text += Paint("  ·  Inactive",Gold);
             else if (_detailStats.Raw(id) != _detailStats[id])
-                text += Paint($"  ·  Rider cap {_detailStats[id]*100:+0.##;-0.##;0}{Unit(stat)}",Gold);
+                text += Paint($"  ·  Rider cap {_detailStats[id]*100*stat.BonusSign:0.##}{Unit(stat)}",Gold);
         }
         if (trick.Slots.Count == 0)
             text += Paint(item.IsPracticeSample ? "\nPractice copy · no chips. Extract this trick to customize it." :
@@ -237,7 +261,7 @@ public partial class InventoryScreen
         {
             string range = AttackRange(chip.Active,trigger,type,_detailStats);
             text += $"\n{Inline(chip.Mineral.ToString(),14)} " + Paint(Trigger(trigger),Muted) + "   " +
-                Paint(chip.Active.Name,Mineral(chip.Mineral)) + "   " + (range == "" ? chip.Active.Role.ToString() : range);
+                Paint(chip.Active.Name,Mineral(chip.Mineral)) + "   " + (range == "" ? RoleName(chip.Active.Role) : range);
             if (trick.Slots.Count == 1) text += "\n" + chip.Active.Describe(trigger);
         }
         _info.Text = text + Properties(item);
@@ -254,7 +278,7 @@ public partial class InventoryScreen
         string text;
         if (trick.Slots.TryGetValue(slot,out var part))
         {
-            text = $"{Inline("Plasma",16)} " + Section("ACTIVE",GameUi.Cyan) + "   " + When(type,slot) +
+            text = Section(RoleName(part.Active.Role).ToUpperInvariant(),GameUi.Cyan) + "   " + When(type,slot) +
                 "\n" + part.Active.Describe(slot);
             string range = AttackRange(part.Active,slot,type,_detailStats);
             if (range != "") text += "\n" + Paint(range,GameUi.Cyan);
@@ -273,7 +297,7 @@ public partial class InventoryScreen
                 (type == ModuleType.Ultimate ? Paint("   ·   2× included",Gold) : "");
             foreach (var roll in part.PassivesFor(type)) text += "\n" + Passive(roll,part.FittedValue(roll,type));
             text += "\n" + Paint(part.Quality.ToString(),QualityColor(part.Quality)) + $" · {part.LevelLabel}" +
-                "\n" + Paint(part.Mineral.ToString(),Mineral(part.Mineral)) + $" · {part.Active.Role} · Output {trick.Rating(type)*part.Strength:0.#}";
+                "\n" + Paint(part.Mineral.ToString(),Mineral(part.Mineral)) + $" · Output {trick.Rating(type)*part.Strength:0.#}";
             var matches = PotentialSources(_detailLoadout,_detailHost).Where(s => s.Targets(type,slot,part)).Select(s => s.Name).Distinct();
             string sources = string.Join(", ",matches);
             if (sources.Length > 0) text += Paint($"\nCan gain: {sources}",Gold);
@@ -282,7 +306,7 @@ public partial class InventoryScreen
         {
             text = Section($"{Trigger(slot)}   /   Empty",GameUi.Cyan) + $"\n{When(type,slot)}.\n";
             text += Paint(_detailHost.IsPracticeSample ? "Practice copies have empty sockets. Extract the trick as cargo to customize it." :
-                _mission ? "Install parts at Augments aboard ship." :
+                _mission ? "Install chips aboard ship." :
                 !_state.Data.WorkshopUnlocked ? "Unlock Augments after your first clear." :
                 $"Loose parts: {_state.Data.Loose.Count}    Installers: {_state.Data.Installers}    Cost: 1 installer",Muted);
         }

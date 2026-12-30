@@ -205,7 +205,7 @@ func run():
 	find("Slot2").grab_focus()
 	await frames()
 	await press(JOY_BUTTON_DPAD_UP)
-	assert(find("Arcade").has_focus())
+	assert(root.gui_get_focus_owner().name == "Stats")
 	await press(JOY_BUTTON_DPAD_RIGHT)
 	assert(find("View3D").has_focus())
 	await press(JOY_BUTTON_A)
@@ -221,9 +221,11 @@ func run():
 	assert(transform==sample.transform)
 	await press(JOY_BUTTON_B)
 	assert(find("View3D").has_focus())
-	await press(JOY_BUTTON_DPAD_LEFT)
+	await press(JOY_BUTTON_B)
+	await open_arcade()
+	await press(JOY_BUTTON_B)
+	assert(find("Arcade").has_focus())
 	await press(JOY_BUTTON_A)
-	await frames()
 	assert(find("Daily").has_focus())
 	await move_axis(JOY_AXIS_TRIGGER_LEFT)
 	assert(find("Family").has_focus())
@@ -262,9 +264,7 @@ func run():
 		var layout
 		for attempt in 2:
 			if id!="Trial" or attempt>0:
-				await tap(KEY_I)
-				find("Arcade").pressed.emit()
-				await frames()
+				await open_arcade()
 			if id=="Daily" and attempt==1:
 				var date = find("SprintDay").text
 				var day = int(saved().Daily.Day)
@@ -330,9 +330,7 @@ func run():
 			var file = FileAccess.open(path,FileAccess.WRITE)
 			file.store_buffer(FileAccess.get_file_as_bytes(SAVE+".0-0.ghost") if fault=="stale" else bytes.slice(0,bytes.size()/2))
 			file.close()
-		await tap(KEY_I)
-		find("Arcade").pressed.emit()
-		await frames()
+		await open_arcade()
 		find("Daily").pressed.emit()
 		await scene_changed
 		await frames()

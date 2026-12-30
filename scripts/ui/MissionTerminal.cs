@@ -124,6 +124,18 @@ public partial class MissionTerminal : Control
         nav.GetNode<Button>("Upgrades").Pressed += OpenSystems;
         nav.GetNode<Button>("Gear").Pressed += () => OpenGear(false);
         nav.GetNode<Button>("Stats").Pressed += () => OpenGear(true);
+        var arcade = nav.GetNode<Button>("Arcade");
+        arcade.Pressed += () =>
+        {
+            _panel.Hide();
+            var screen = new ArcadeScreen { Name = "ArcadePage" };
+            AddChild(screen);
+            screen.Open(_gameState,() =>
+            {
+                _panel.Show();
+                arcade.GrabFocus();
+            });
+        };
         nav.GetNode<Button>("Return").Pressed += ReturnToDeck;
         nav.GetNode<Button>("Log").Pressed += () => OpenLog();
         _travel = GetNode<Button>($"{ContentRoot}/Travel");

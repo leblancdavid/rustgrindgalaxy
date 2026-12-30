@@ -46,10 +46,10 @@ func equip_spare(state,sector,mode):
 		var spare = grid.get_children().filter(func(b): return b.get_meta("id","") == id).front()
 		assert(spare.get_meta("category") == (3 if grab else 2))
 		spare.grab_focus()
-		kit.find_child("InspectorViews",true,false).get_node("Changes").pressed.emit()
+		await tap(KEY_ENTER)
 		await frames()
 		var preview = kit.find_child("Comparison",true,false).get_node("Totals")
-		var gain = int(preview.get_child(2).get_child(3).text)
+		var gain = int(preview.get_node("Power").get_child(3).text)
 		assert(gain > 0)
 		if mode == "--ranged-flips":
 			assert(preview.find_children("*","Label",true,false).any(func(l): return l.text.contains("Ranged · ")))
@@ -58,7 +58,6 @@ func equip_spare(state,sector,mode):
 		print(mode,": +",gain," Power   ",spare.accessibility_name,"   ",spare.accessibility_description)
 		await capture(("guardian-grab-" if grab else "guardian-flip-")+str(sector+1))
 		var before = state.Power
-		await tap(KEY_ENTER)
 		assert(kit.find_child("Slot4",true,false).has_focus())
 		await tap(KEY_ENTER)
 		assert(state.Power == before+gain and kit.find_child("Slot4",true,false).get_meta("id") == id)

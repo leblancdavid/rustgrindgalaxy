@@ -259,7 +259,7 @@ public partial class MissionResults : Control
 			}
 			string record = medals.Length>0 ? "Medal   /   "+result.NewMedals[0]+(result.NewMedals.Count>1 ? $"  +{result.NewMedals.Count-1}" : "") :
 				style.Record.Length > 0 ? style.Record.Split("   /   ")[0] :
-				_inventory.Visible ? "Records   /   Inventory → Arcade" : "";
+				_inventory.Visible ? "Records   /   Bridge → Arcade" : "";
 			podium.DrawString(GameUi.Body,new(72,79),record,HorizontalAlignment.Left,203,13,GameUi.Mint);
 		};
 		if (!_gameState.Settings.ReducedMotion)

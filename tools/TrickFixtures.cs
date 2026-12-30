@@ -64,6 +64,7 @@ public partial class TrickFixtures : Node
         var data = state.Data;
         data.Installers = 1;
         data.Extractors = 2;
+        data.RecoveredMinerals[MineralType.Solar] = 6;
         state.FindGear("starter-Flip").Trick.Slots[TrickTrigger.OnStart].Rank = 1;
         data.Loose.Add(new("swap-chain",ModuleRarity.Common,"chain_lightning",[new("critical_chance",3)]));
         data.Loose.Add(new("swap-lance",ModuleRarity.Rare,"ice_lance",
@@ -225,8 +226,12 @@ public partial class TrickFixtures : Node
         Check(Run(GameState.Work.Salvage,grab,confirm:true).Contains("protection") &&
             state.FindGear(grab).Trick.Slots[slot].InstanceId == protectedId, "Favorite chip cannot be salvaged");
         data.Favorites.Remove(protectedId);
+        Check(Run(GameState.Work.Salvage,grab,confirm:true).Contains("Unequip") &&
+            state.FindGear(grab).Trick.Slots[slot].InstanceId == protectedId, "Equipped chip cannot be scrapped");
+        state.Unequip(state.Loadout().TrickFor(2),2);
         Run(GameState.Work.Salvage, grab, confirm: true);
         Run(GameState.Work.Install, grab, sub.InstanceId);
+        state.Equip(state.FindGear(grab).Build(),2);
         Check(data.Loose.Count == 0 && data.Installers == 1 && data.Extractors == 0, "Transfer costs");
         Check(sub.PassivesFor(ModuleType.Grab).Single().Id == "grab_trick_speed" &&
             sub.PassivesFor(ModuleType.Grind).Single() == new PassiveRoll("grind_speed",6), "Transfer keeps original roll");
@@ -659,9 +664,9 @@ public partial class TrickFixtures : Node
             Check(EquipmentArt.BagName(RiderGear.Roll(slot,MineralType.Solar,ModuleRarity.Common,1,new Random(731)).Build()) == "",
                 $"Icon only: {slot}");
         var adaptive = chip with { Passives = [new("grab_damage",9),new("grab_trick_speed",9)], Rank = 1 };
-        Check(adaptive.Describe().Contains("Trick damage: +9.72%") && adaptive.Describe().Contains("Trick speed: +9.72%") &&
-            adaptive.Describe(ModuleType.Grind).Contains("Grind completion speed: +16.2%") &&
-            adaptive.Describe(ModuleType.Ultimate).Contains("Ultimate charge earned: +17.28%"), "Loose rolls and fitted bonuses");
+        Check(adaptive.Describe().Contains("Trick damage: 9.72%") && adaptive.Describe().Contains("Trick speed: 9.72%") &&
+            adaptive.Describe(ModuleType.Grind).Contains("Grind completion speed: 16.2%") &&
+            adaptive.Describe(ModuleType.Ultimate).Contains("Ultimate charge earned: 17.28%"), "Loose rolls and fitted bonuses");
         Check(PassiveCatalog.Get("trick_speed").LooseStat == "General trick speed" &&
             PassiveCatalog.Get("ultimate_charge").LooseStat == "Ultimate charge earned", "Distinct speed and charge rolls");
         Check(new EquipmentArt.LevelBadge(ModuleRarity.Common,41).Text == "41" &&

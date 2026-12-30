@@ -114,6 +114,16 @@ internal static class GameUi
         };
     }
 
+    // Frame gives each panel its own border, with fixed content margins.
+    internal static void HighlightSection(Control panel, bool focused, bool source = false)
+    {
+        var frame = (StyleBoxFlat)panel.GetThemeStylebox("panel");
+        int width = focused ? 3 : source ? 2 : 1;
+        if (frame.BorderWidthTop == width) return;
+        frame.BorderColor = focused ? Amber : source ? Cyan : new Color("465e7b88");
+        frame.SetBorderWidthAll(width);
+    }
+
     internal static Color Band(int index, bool heading = false) =>
         heading ? new("243953") : index%2 == 0 ? new("14243b") : new("0e1c31");
 
@@ -161,6 +171,14 @@ internal static class GameUi
 
     internal static void Primary(Button button) => button.ThemeTypeVariation = "Primary";
     internal static void Tab(Button button) => button.ThemeTypeVariation = "Navigation";
+    // These tabs activate on focus. Keep the pressed text legible inside the focus outline.
+    internal static void InspectorTab(Button button)
+    {
+        Tab(button);
+        var focus = Box("19304a","ffcc44");
+        focus.SetBorderWidthAll(2);
+        button.AddThemeStyleboxOverride("focus",focus);
+    }
     internal static void Danger(Button button) => button.ThemeTypeVariation = "Danger";
 
     internal static void SetEnabled(BaseButton button, bool enabled)
