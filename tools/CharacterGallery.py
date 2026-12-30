@@ -390,6 +390,22 @@ def riding_gallery():
         sheet.save(output / "TrackLighting.jpg", quality=97)
 
 
+def biome_trails(motion=False):
+    """BiomeTrailSmoke: compare a steady ride and a drop in every region."""
+    route = (output.parents[1] / "scripts/game/MissionRoute.cs").read_text(encoding="utf-8")
+    names = re.findall(r'new\("([^"]+)", "[0-9a-f]{6}"', route)
+    sheet = Image.new("RGB", (1952, 288*((len(names)+1)//2)), "#111b2b")
+    for i, name in enumerate(names):
+        x, y = 8+976*(i%2), 288*(i//2)
+        for col, (phase, left) in enumerate([("ride", 214), ("land", 474)]):
+            crop = shot(f"biome-{phase}-{i}").crop((left, 350, left+600, 650))
+            sheet.paste(crop.resize((478, 239), Image.Resampling.LANCZOS), (x+482*col, y))
+        label(sheet, x+480, y+262, name)
+    sheet.save(output / "BiomeTrails.jpg", quality=94, subsampling=0)
+    if motion:
+        playback("biome", "BiomeTrails", [names[i] for i in (6, 16, 2, 4)], [45]*4)
+
+
 def lighting_gallery():
     """LightingSmoke: matched pairs, with the simulation paused between exposures."""
     pairs = [

@@ -184,6 +184,17 @@ python -B -c "from tools.CharacterGallery import motion_gallery, air_flip_playba
 
 The ship and missions use the same 3D board effects. Both keep the hidden board pivot and skip the old sprite glow and particle pool. `CombatFeedback.Trail.cs` samples both board edges. As [momentum](art/Momentum.jpg) builds, the wake brightens and lengthens from 0.15 to 0.23 seconds. It narrows and contracts to 0.055 seconds during a spin. Each ribbon tapers along its own path, with a continuous texture through turns and rolls. The board's own exhaust runs on surfaces. Landing spray follows the floor normal and scales with descent speed. Rain produces droplets, snow and sand tint the dust, and wind carries it sideways. Each particle keeps the finish at emission: filings, ice chips, splinters, leaves, rock, geode shards or arcs. Reduced Motion removes the wake and thins the spray; Reduced Flash steadies the contact glow and dims sparks.
 
+**[Biome trails at riding speed](art/BiomeTrails.webp).** In missions, `CombatFeedback.Biomes.cs` uses the same region blend as the scenery. Underwater, the backpack and the underside of the board release bubbles at independent intervals, even at rest. On land, the board samples the ground every 7–12 pixels. Leaves turn at different speeds, embers cool to soot and gusts carry sand sideways. Look for occasional rock chips in the Desert and glints of crystal in the Lumen dunes. Hard landings scatter a low spray beneath the higher arcs. Rails and flowing surfaces keep their own contact effects.
+
+Up to 64 loose particles share the attack mesh. They fade near Ren’s visor, torso and board, following the pose through flips. Clouds vary in size, rise and lifetime and use the existing smoke pool behind the rider. Reduced Motion or disabling `UseDustFx` stops the biome trails. Reduced Flash dims them.
+
+[Compare all 22 biomes](art/BiomeTrails.jpg). Each pair shows riding on the left and a hard landing on the right. To rebuild the comparison and the four clips on the flat test route:
+
+```sh
+godot --windowed --fixed-fps 60 --script res://tools/BiomeTrailSmoke.gd -- --mission-smoke --1080p --survey-seed=731 --motion
+python -B -c "from tools.CharacterGallery import biome_trails; biome_trails(motion=True)"
+```
+
 `RiderModel` banks the board into a wall and pitches it along the rider's path. The shoulders and hands use the installed grind's reach. On the deck, [landing poses](art/Landings.jpg) use the signed angle at contact to follow the first edge down. Reduced Motion skips the extra sway and rebound.
 
 The violet wall markings brighten near the live board. A kick leaves a pulse, and the revealed sky rail gets a row of downward chevrons along its actual span. Iva’s signal rings have numbered move labels, an icon per move and two paired lights on the next ring. Ordinary parkour rings stay cyan. A successful pass pulses at the ring center. Reduced Motion holds the markers still.

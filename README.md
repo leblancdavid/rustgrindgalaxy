@@ -18,7 +18,7 @@
 
 [Wildlife of all 22 biomes](docs/art/Wildlife.jpg) · [Fur, feathers and shells before and after](docs/art/WildlifeDetails.jpg) · [Wildlife at riding distance](docs/art/WildlifeRide.jpg) · [Watch four critters wander at normal speed](docs/art/WildlifeWalk.webp) · [Watch six animals at half speed](docs/art/Wildlife.webp) · [Watch a cottontail and red panda escape](docs/art/WildlifeEscape.webp)
 
-[Rider poses](docs/art/RidingEffects.jpg) · [Watch four tricks at half speed](docs/art/TrickPlayback.webp) · [Pose sequences](docs/art/TrickMotion.jpg) · [Practice library](docs/art/PracticeLibrary.jpg) · [Enemy movement](docs/art/MobMotion.jpg) · [Salvage and pads](docs/art/Salvage.jpg) · [Wildlife and vehicles](docs/art/Traffic.jpg)
+[Rider poses](docs/art/RidingEffects.jpg) · [Biome trails at riding speed](docs/art/BiomeTrails.webp) · [Watch four tricks at half speed](docs/art/TrickPlayback.webp) · [Pose sequences](docs/art/TrickMotion.jpg) · [Practice library](docs/art/PracticeLibrary.jpg) · [Enemy movement](docs/art/MobMotion.jpg) · [Salvage and pads](docs/art/Salvage.jpg) · [Wildlife and vehicles](docs/art/Traffic.jpg)
 
 [24 flips](docs/art/FlipLibrary.jpg) · [24 grabs](docs/art/GrabLibrary.jpg) · [24 grinds and slides](docs/art/GrindLibrary.jpg) · [Offense](docs/art/OffenseEffects.jpg) · [Defense](docs/art/DefenseEffects.jpg) · [Movement](docs/art/MovementEffects.jpg) · [Utility](docs/art/UtilityEffects.jpg) · [Watch five abilities at half speed](docs/art/CastPlayback.webp) · [Elemental hits](docs/art/ElementalHits.jpg) · [Watch impacts and smoke](docs/art/ImpactPlayback.webp)
 

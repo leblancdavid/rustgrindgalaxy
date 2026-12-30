@@ -145,15 +145,32 @@ public partial class CombatFeedback
         }
     }
 
-    private void KickUp(Vector2 origin, Vector2 velocity, float life, float force = 0)
+    private void KickUp(Vector2 origin,Vector2 outward,Vector2 up,float force = 0,int index = 0)
     {
+        var zone = SampleBiome();
+        if (zone == Biome.Underwater)
+        {
+            if (force>0 && !_settings.ReducedMotion && !_player.IsRecovering)
+                ReleaseBubble(Plane(MissionView3D.Point(origin)),outward*force*_trailRandom.RandfRange(22,73));
+            return;
+        }
+        if (zone is { } biome && !_settings.ReducedMotion && !_player.IsRecovering &&
+            ScatterGround(biome,origin,outward,up,force)) return;
+
+        var velocity = force>0
+            ? (outward*(34+index*9)+up*_trailRandom.RandfRange(12,52))*force
+            : outward*_trailRandom.RandfRange(16,42)+up*_trailRandom.RandfRange(20,42);
+        float life = force>0 ? .24f+index*.018f : _trailRandom.RandfRange(.26f,.42f);
         var tint = Dust.Lerp(new Color("f9bb73"),RideWeather.Sand)
             .Lerp(new Color("e0f5ff"),RideWeather.Snow).Lerp(new Color("96d7ed"),RideWeather.Rain);
         // Rolling dust is sampled by the distance loop below. Rate-limit
         // those samples without requiring an exact frame boundary.
         if (force>0 || _time>=_nextDust)
         {
-            Smoke(origin+Vector2.Up*2,velocity,Fade(tint,(force>0 ? .63f : .37f)*(1-.73f*RideWeather.Rain)),
+            // Overlapping dust catches the track lamps. Leave the bright accents
+            // to the fragments, especially on a landing under a light.
+            var soil = zone is { } region ? tint.Lerp(Accents[(int)region],.22f).Darkened(.24f) : tint;
+            Smoke(origin+Vector2.Up*2,velocity,Fade(soil,(force>0 ? .63f : .37f)*(1-.73f*RideWeather.Rain)),
                 7+force*6,life+.12f,force>0 ? 15 : 7);
             _nextDust = _time+1f/12;
         }
@@ -277,6 +294,7 @@ public partial class CombatFeedback
         if (reset)
         {
             _trail.Clear();
+            _biomeTrail.Clear();
             _wake.Clear();
             _descent = 0;
             _touchTime = -1;
@@ -332,9 +350,7 @@ public partial class CombatFeedback
                 for (int i=0; i<(reduced ? 4 : 10); i++)
                 {
                     var outward = normal.Orthogonal()*(i%2 == 0 ? -1 : 1);
-                    float lift = _trailRandom.RandfRange(12,52);
-                    var kick = outward*(34+i*9)+normal*lift;
-                    KickUp(contact+outward*12,kick*force,.24f+i*.018f,force);
+                    KickUp(contact+outward*12,outward,normal,force,i);
                 }
             }
             _descent = 0;
@@ -342,7 +358,7 @@ public partial class CombatFeedback
         if (moving)
         {
             var direction = _player.Velocity.Normalized();
-            var up = direction.Orthogonal() * Mathf.Sign(direction.X);
+            var up = grind ? direction.Orthogonal() * Mathf.Sign(direction.X) : _player.GetFloorNormal();
             var (kind,cooling) = wall ? (Chip.Arc,new Color("b29bff")) : Friction;
             bool hot = kind is Chip.Arc or Chip.Filing;
             if (grind)
@@ -375,14 +391,14 @@ public partial class CombatFeedback
                 }
                 else
                 {
-                    var velocity = -direction * _trailRandom.RandfRange(16, 42)
-                        + up * _trailRandom.RandfRange(20, 42);
-                    KickUp(origin - direction * 12, velocity, _trailRandom.RandfRange(.26f, .42f));
+                    var back = up.Orthogonal()*Mathf.Sign(direction.X);
+                    KickUp(origin+back*12,back,up);
                     _spacingLeft += reduced ? 20 : _trailRandom.RandfRange(7, 12);
                 }
             }
         }
 
+        DrawBiomeTrail(passage);
         for (int i = _trail.Count - 1; i >= 0; i--)
         {
             var p = _trail[i];

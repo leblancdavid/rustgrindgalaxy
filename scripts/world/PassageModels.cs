@@ -333,6 +333,9 @@ public sealed partial class PlaceholderModels
             root.AddChild(new MeshInstance3D
             {
                 Name = "Current", Position = new(x,floor+height*.5f,-15),
+                // The gust and dust share Z = -15. Sort the tall wind sheet
+                // at its foot so the tilted camera keeps dust in front.
+                SortingOffset = tile.Kind==Passage.Sandstorm ? -height*.5f*MissionView3D.RideBasis.Z.Y : 0,
                 Mesh = new QuadMesh { Size = new(width,height) }, MaterialOverride = material,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             });

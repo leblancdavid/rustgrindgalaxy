@@ -33,7 +33,7 @@ try {
         'Campaign --campaign','Frontier --campaign','Gear --campaign','Event --campaign','Arcade --campaign','Mastery --campaign',
         'Replay --campaign','Sector --campaign','Ghost --campaign','Mission','Ui','Trick','Technique','Socket --all-effects','Synergy --campaign','Ship','Mob','CombatArt','Recovery','Respawn','Salvage','Salvage --campaign','Passage',
         'Riding','Lighting','Motion','Defense','Crossing','Downhill','Route','Route --ride','Environment','Wildlife','Weather',
-        'Patrol --campaign','MineralRail --campaign','Biome','Biome --layout=1','Biome --layout=2',
+        'Patrol --campaign','MineralRail --campaign','Biome','Biome --layout=1','Biome --layout=2','BiomeTrail',
         'Transfer','Transfer --campaign','Transfer --layout=1','Transfer --layout=2',
         'Transfer --polish','Transfer --polish --campaign') {
         $test,$flag = $case.Split(' ')

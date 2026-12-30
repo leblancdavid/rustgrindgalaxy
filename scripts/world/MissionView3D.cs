@@ -508,6 +508,7 @@ public partial class MissionView3D : Node3D
         _models.UpdatePassages(_wearTime,player);
         var previous = tiles[Mathf.Max(0,segment-1)].Zone;
         float blend = tile.Transition ? Mathf.SmoothStep(0, MissionRoute.Width, player.Position.X - tile.Position.X) : 1;
+        _feedback.RideBiomes = (previous,tile.Zone,blend);
         _feedback.RideWeather = _models.UpdateLandscape(cameraCenter, _rider, player.Velocity.X, _time, _wearTime, previous, tile, blend);
 
         _gate.ShowGate(_world.CanExtract(),_world.IsMissionComplete(),(float)delta,_preferences);
