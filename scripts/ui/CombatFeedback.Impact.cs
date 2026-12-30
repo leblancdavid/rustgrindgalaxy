@@ -57,6 +57,22 @@ public partial class CombatFeedback
         _chips.Add(chip);
     }
 
+    // Cast debris uses the same wind, deck bounces and cooling as hit debris.
+    // Leave room for actual contacts when several sockets fire together.
+    private void Shed(Vector2 at, Vector2 direction, Color tint, int count, float speed, bool ice = false)
+    {
+        if (_settings.ReducedMotion || _chips.Count+count>ChipLimit-24) return;
+        float seed = at.X*.037f+at.Y*.021f+_time*3.7f;
+        for (int i=0;i<count;i++)
+        {
+            float f = Mathf.PosMod(seed+i*.618f,1);
+            var axis = direction.Rotated((f-.5f)*1.32f);
+            var velocity = axis*(speed*(.72f+.33f*Mathf.Sin(seed+i*4)))+Vector2.Up*(39+45*f);
+            float width = (ice ? 1.52f : .87f)*(.86f+.52f*f);
+            AddChip(new(at,velocity,_time,.22f+.17f*f,9+f*14,width,tint,ice,!ice,false));
+        }
+    }
+
     private void OnHullImpact(PlayerController.HullStrike hit)
     {
         if (hit.Through<1 || hit.Braced)

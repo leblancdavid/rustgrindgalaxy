@@ -18,7 +18,7 @@
 
 [Rider poses](docs/art/RidingEffects.jpg) · [Watch four tricks at half speed](docs/art/TrickPlayback.webp) · [Pose sequences](docs/art/TrickMotion.jpg) · [Practice library](docs/art/PracticeLibrary.jpg) · [Enemy movement](docs/art/MobMotion.jpg) · [Salvage and pads](docs/art/Salvage.jpg) · [Wildlife and vehicles](docs/art/Traffic.jpg)
 
-[24 flips](docs/art/FlipLibrary.jpg) · [24 grabs](docs/art/GrabLibrary.jpg) · [24 grinds and slides](docs/art/GrindLibrary.jpg) · [Offense](docs/art/OffenseEffects.jpg) · [Defense](docs/art/DefenseEffects.jpg) · [Movement](docs/art/MovementEffects.jpg) · [Utility](docs/art/UtilityEffects.jpg) · [Elemental hits](docs/art/ElementalHits.jpg) · [Watch impacts and smoke](docs/art/ImpactPlayback.webp)
+[24 flips](docs/art/FlipLibrary.jpg) · [24 grabs](docs/art/GrabLibrary.jpg) · [24 grinds and slides](docs/art/GrindLibrary.jpg) · [Offense](docs/art/OffenseEffects.jpg) · [Defense](docs/art/DefenseEffects.jpg) · [Movement](docs/art/MovementEffects.jpg) · [Utility](docs/art/UtilityEffects.jpg) · [Watch five abilities at half speed](docs/art/CastPlayback.webp) · [Elemental hits](docs/art/ElementalHits.jpg) · [Watch impacts and smoke](docs/art/ImpactPlayback.webp)
 
 [Watch a landing, cooling armor, Flamethrower and grind sparks](docs/art/LightingPlayback.webp) · [Lighting and shadow comparisons](docs/art/LightAndShadow.jpg) · [Scorched armor as it cools](docs/art/BattleWear.jpg) · [Wet deck reflections](docs/art/CombatLighting.jpg)
 

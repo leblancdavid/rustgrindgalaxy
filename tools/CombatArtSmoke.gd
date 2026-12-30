@@ -20,6 +20,56 @@ func check_smoke(layer):
 	print("Smoke comparison: ",changed," visible samples")
 	assert(changed>120)
 
+# A single Start socket isolates the release from the next pulse or completion.
+# Kiln Plating has no target here: all filings and smoke must come from the suit.
+func check_casts(camera,player,fixtures,view,record):
+	var kit = load("res://tools/TrickFixtures.cs").new()
+	current_scene.add_child(kit)
+	var debris = view.get_node("ImpactGeometry").mesh
+	var smoke = view.get_node("SmokeGeometry").mesh
+	var rendered = DisplayServer.get_name()!="headless"
+	var ids = ["ice_lance","kiln_plating","rocket_kick","overcharger","cinder_mortar"]
+	player.GravityScale = .001
+	for take in range(ids.size()+2):
+		var active: String = ids[take] if take<ids.size() else "kiln_plating"
+		var steady = take==ids.size()
+		var dim = take==ids.size()+1
+		fixtures.SetFeedback(steady,dim)
+		player.ResetTransientState()
+		kit.EquipGuard(player,active,"",false)
+		player.position = Vector2(450,-295)
+		player.velocity = Vector2.ZERO
+		await frames(29)
+		assert(debris.get_surface_count()==0 and smoke.get_surface_count()==0,active)
+		var aimed = active in ["ice_lance","cinder_mortar"]
+		var target = dummy(player,Vector2(139,0),500) if aimed else null
+		camera.size = 185 if active=="cinder_mortar" else 141 if aimed or active=="rocket_kick" else 111
+		var offset = Vector3(72 if aimed else 0,5 if active=="cinder_mortar" else 23,0)
+		camera.position = Vector3(player.position.x,-player.position.y,0)+offset+camera.basis.z*500
+		for tick in 60:
+			if tick==4: Input.action_press("trick_grab")
+			if tick==9: Input.action_release("trick_grab")
+			if record and take<ids.size() and tick%2==0: await motion_frame("cast",take,tick)
+			await physics_frame
+			# Only Ice Lance has hit anything yet. Check the other four
+			# emitters before mortar touchdown, including the smokeless arcs.
+			if tick==16 and active!="ice_lance":
+				assert(debris.get_surface_count()==int(not steady),active)
+				assert(smoke.get_surface_count()==int(not steady and active!="overcharger"),active)
+				if rendered and not steady:
+					if smoke.get_surface_count():
+						assert(smoke.surface_get_material(0).get_shader_parameter("dim")==dim)
+					assert(debris.surface_get_material(0).get_shader_parameter("dim")==dim)
+					var brushes = debris.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+					assert(Array(brushes).any(func(uv): return is_equal_approx(uv.x,9)),active)
+			if tick==11 and aimed:
+				assert((target.CurrentHealth<500)==(active=="ice_lance"))
+		if aimed:
+			assert(target.CurrentHealth<500)
+			target.queue_free()
+	fixtures.SetVisualOptions(false)
+	kit.queue_free()
+
 # Optional live reference: a second of each cast or destruction at 60 Hz.
 func record_impacts(camera,player,fixtures,actors,carrier):
 	var kit = load("res://tools/TrickFixtures.cs").new()
@@ -304,8 +354,10 @@ func run():
 		assert(smoke.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size()==96*6)
 	await frames(66)
 	assert(smoke.get_surface_count()==0 and impacts.get_surface_count()==0)
-	if DisplayServer.get_name()!="headless" and "--motion" in OS.get_cmdline_user_args():
-		# Keep the previous recoil targets out of range of the follow-up casts.
-		for victim in victims: victim.queue_free()
+	# Keep the previous recoil targets out of range of the follow-up casts.
+	for victim in victims: victim.queue_free()
+	var record = DisplayServer.get_name()!="headless" and "--motion" in OS.get_cmdline_user_args()
+	await check_casts(camera,player,fixtures,view,record)
+	if record:
 		await record_impacts(camera,player,fixtures,actors,carrier)
 	await finish("COMBATART SMOKE PASSED")

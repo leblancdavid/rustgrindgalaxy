@@ -141,11 +141,11 @@ internal sealed partial class RiderModel
             float lift = id is "blast_lift" or "updraft" or "spring_tendon" or "rebound" or "ghost_descent" ? 1 : 0;
             float lean = id is "air_brake" or "quickshift" ? -.9f : 1-lift;
             _torso.Rotation -= Vector3.Back*(weight*.23f*lean);
-            _torso.Position += new Vector3(lean,-1.8f*lift,0)*weight;
+            _torso.Position += new Vector3(lean,-1.8f*lift,0)*(weight+.72f*kick);
             for (int i=0;i<2;i++)
             {
                 float s = i*2-1;
-                _vanes[i].Rotation += Vector3.Back*((s*.44f-lean*.51f)*weight);
+                _vanes[i].Rotation += Vector3.Back*((s*.44f-lean*.51f)*weight+s*.48f*kick);
                 _arms[i].Rotation += Vector3.Back*((s*.75f*lift-.55f*lean)*weight);
             }
             return;

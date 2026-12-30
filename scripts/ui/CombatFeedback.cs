@@ -189,7 +189,11 @@ public partial class CombatFeedback : Node2D
             float age = _time-cast.Started, duration = Mathf.Min(.46f,cue.Lifetime);
             float weight = 1-Mathf.SmoothStep(duration*.56f,duration,_time-cast.Born);
             if (cue.Activation) weight *= Mathf.SmoothStep(0,.075f,age);
-            float kick = _settings.ReducedMotion ? 0 : Mathf.Sin(Mathf.Min(age/.17f,1)*Mathf.Pi);
+            // Snap back on release, then let the wrist and vanes settle more slowly.
+            float kick = _settings.ReducedMotion ? 0 :
+                Mathf.SmoothStep(0,.052f,age)*(1-Mathf.SmoothStep(.052f,.21f,age));
+            if (cue.Id is "cinder_mortar" or "velocity_cannon") kick *= 1.45f;
+            else if (cast.Role==SubmoduleRole.Utility || cue.Miss) kick *= .48f;
             _rider.Perform(cue.Id,cast.Role,cast.End,cast.Hand,weight*(_settings.ReducedMotion ? .62f : 1),kick*weight);
         }
     }
@@ -282,7 +286,8 @@ public partial class CombatFeedback : Node2D
                 case "ice_lance": case "velocity_cannon": case "acid_spit": case "spore_bloom": case "cinder_mortar":
                     // Follow the same animated point as the projectile artwork.
                     lights.Offer(Point(shot.Crest),cue.Tint,84,energy);
-                    lights.Offer(Point(shot.Mouth),cue.Tint,66,energy*.66f);
+                    float glow = 1-Mathf.SmoothStep(.05f,.2f,_time-shot.Born);
+                    if (glow>0) lights.Offer(Point(shot.Mouth),cue.Tint,66,energy*.66f*glow);
                     if (cue.Id != "cinder_mortar" || _time-shot.Born >= SubmoduleCatalog.MortarFlight)
                         lights.Offer(Point(shot.End),cue.Tint,cue.Id=="cinder_mortar" ? cue.Radius+47 : 92,
                             energy*(cue.Id=="cinder_mortar" ? 1.35f : .82f));
@@ -582,7 +587,7 @@ public partial class CombatFeedback : Node2D
         if (dir == Vector2.Zero) dir = Vector2.Right;
         Vector2 side = dir.Orthogonal();
         float size = cue.Ultimate ? 1.65f : 1;
-        float alpha = Mathf.Min(1, (1 - t) * (cue.Follow ? 4.5f : 2.6f));
+        float alpha = 1-Mathf.SmoothStep(cue.Follow ? .7f : .46f,1,t);
         if (_settings.ReducedFlash) alpha *= .6f;
         // Keep fading at the normal rate while holding each decorative pose still.
         if (_settings.ReducedMotion) t = .5f;
@@ -601,7 +606,7 @@ public partial class CombatFeedback : Node2D
         }
         if (!cue.Relayed && cue.Id is not ("burst" or "strike" or "halo_blades"))
         {
-            float flash = alpha*(cue.Follow ? .75f : 1-Mathf.SmoothStep(.1f,.75f,t));
+            float flash = alpha*(cue.Follow ? .75f : 1-Mathf.SmoothStep(.07f,.55f,t));
             Puff(a,13*size,Fade(color,flash));
             Stamp(Brush.Flash,a,new Vector2(14,9)*size,Fade(color,flash*.81f),dir.Angle());
             Glint(a,7*size,Fade(core,flash),dir.Angle());
@@ -618,7 +623,12 @@ public partial class CombatFeedback : Node2D
                 Flame(a, b, dir, cue.Miss ? .42f : size, cue.Miss ? alpha * .48f : alpha);
                 break;
             case "static_discharge": case "chain_lightning":
-                Lightning(a, b, size, color, core);
+                // The whole path is live on contact. The hot pulse follows the
+                // first bolt into the branches a fraction of a second later.
+                float delay = cue.Relayed ? .074f : 0;
+                Lightning(a,b,size,color,core,(_time-cast.Born-delay)/.118f);
+                if (Crossed(cast.Born+delay))
+                    Shed(a+dir*5,dir,Gold,cue.Relayed ? 2 : 5,196);
                 if (cue.Id == "static_discharge")
                     for (int i = 0; i < 4; i++)
                     {
@@ -633,20 +643,25 @@ public partial class CombatFeedback : Node2D
                 {
                     var tint = Fade(sign == 1 ? Ion : new Color("ff7bd7"),alpha);
                     var bend = side*(sign*span*size*(7+4*Mathf.Sin(phase)));
-                    Stream(a,b,bend,2*size,tint,Mathf.PosMod(phase+sign*.27f,1),1.8f*sign);
+                    float crest = Mathf.PosMod(phase+sign*.27f,1);
+                    Stream(a,b,bend,2*size,tint,crest,1.8f*sign,glint:1.32f*size);
                 }
                 Sweep(a,a.Lerp(b,.5f)+side*(span*5),b,8*size,Fade(color,alpha*.73f),.7f,.4f);
                 Stream(a,b,side*(span*2),2.4f*size,core,Mathf.PosMod(phase,1),1.1f);
                 break;
             case "ice_lance":
-                cast.Crest = a.Lerp(b,Mathf.Min(t*1.3f,1));
-                IceLance(a,b,dir,size,t,color);
+                IceLance(cast,size,t,color);
                 break;
             case "velocity_cannon":
                 var launch = cast.Launch;
                 var slugAxis = launch.DirectionTo(b);
                 var bow = slugAxis.Orthogonal()*Mathf.Min(8,launch.DistanceTo(b)*.09f);
                 float speed = 1-Mathf.Pow(1-t,4);
+                if (Crossed(cast.Born))
+                {
+                    Shed(launch,slugAxis,Gold,7,244);
+                    Smoke(launch,slugAxis*110,Fade(Ash,.67f),16*size,.44f,28);
+                }
                 Stream(launch,b,bow,4*size,color,speed,drift:a-launch);
                 var slug = cast.Crest = Bow(launch,b,bow,speed);
                 var breadth = slugAxis.Orthogonal()*(6*size);
@@ -672,18 +687,27 @@ public partial class CombatFeedback : Node2D
                 {
                     Vector2 last = b, half = default;
                     var tint = Fade(core,.4f*alpha);
+                    float turn = arm*2.094f+(_settings.ReducedMotion ? 0 : _time*8);
+                    float pull = Mathf.PosMod((_time-cast.Born)*2.3f+arm*.37f,1);
                     for (int j = 1; j <= 32; j++)
                     {
                         float f = j / 32f;
-                        var p = b + Vector2.FromAngle(arm * 2.094f + f * 4 + (_settings.ReducedMotion ? 0 : _time * 8)) * (radius * f);
+                        var p = b + Vector2.FromAngle(turn+f*4) * (radius * f);
                         var next = last.DirectionTo(p).Orthogonal()*((3.2f-3*f)*size);
                         var rim = Fade(core.Lerp(color,Mathf.SmoothStep(0,.5f,f)),alpha*(1-f*f)*(.45f+.5f*Mathf.SmoothStep(.05f,.4f,f)));
                         Paint(last,p,half*1.4f,next*1.4f,tint,rim,Brush.Ribbon,(j-1f)/32,f,arm*.28f);
-                        if (j==17) Glint(p,4*size,core);
+                        if (_settings.ReducedMotion && j==17) Glint(p,4*size,core);
                         tint = rim;
                         half = next;
                         last = p;
                     }
+                    if (_settings.ReducedMotion) continue;
+                    float orbit = .96f-.8f*pull;
+                    var axis = Vector2.FromAngle(turn+orbit*4);
+                    var grain = b+axis*(radius*orbit);
+                    Glint(grain,6*size,Fade(core,alpha*Mathf.Sin(pull*Mathf.Pi)),turn);
+                    if (EmitAt(4,arm*.37f))
+                        Smoke(grain,-axis*125,Fade(color,.47f*alpha),12*size,.33f,0);
                 }
                 break;
             case "halo_blades":
@@ -715,16 +739,18 @@ public partial class CombatFeedback : Node2D
                     }
                     Crescent(blade,axis,3,16*size,8*size,color);
                     Crescent(blade,axis,5,15*size,2*size,core);
+                    if (alpha>.3f && EmitAt(6,i*.37f)) Shed(blade,axis,color,1,124);
                 }
                 break;
             case "judgment_mark": case "executioner":
                 Stream(a,b,side*(cue.Id == "executioner" ? -16 : 13),2,color,t*1.3f,1);
+                float lockOn = 1-Mathf.Pow(1-t,3);
                 for (int i = 0; i < 4; i++)
                 {
-                    Vector2 axis = Vector2.FromAngle(i * Mathf.Pi / 2 + (cue.Id == "executioner" ? .785f : 0));
+                    Vector2 axis = Vector2.FromAngle(i * Mathf.Pi / 2 + (cue.Id == "executioner" ? .785f : 0) + (1-lockOn)*.68f);
                     if (cue.Id=="executioner")
-                        Sweep(b+axis*(42-16*t),b+axis.Orthogonal()*13,b-axis*6,4*size,Fade(color,alpha*.8f));
-                    else Crescent(b,axis,(36-18*t)*size,12*size,5*size,color);
+                        Sweep(b+axis*(42-16*lockOn),b+axis.Orthogonal()*13,b-axis*6,4*size,Fade(color,alpha*.8f));
+                    else Crescent(b,axis,(36-18*lockOn)*size,12*size,5*size,color);
                 }
                 break;
             case "burst":
@@ -735,18 +761,22 @@ public partial class CombatFeedback : Node2D
                 for (int i=0;i<7;i++)
                 {
                     var axis = Vector2.FromAngle(i*Mathf.Tau/7+t);
-                    var edge = b+axis*radius;
+                    var edge = b+axis*radius*(_settings.ReducedMotion ? 1 : .54f+.46f*Mathf.SmoothStep(0,.29f,t));
                     float width = Mathf.Min(radius*.08f,7)*size;
                     Sweep(edge,b+axis.Rotated(.85f)*radius,b+axis*19,width*1.24f,color);
                     Sweep(edge,b+axis.Rotated(.82f)*radius,b+axis*19,width*.37f,Fade(Ink,alpha*.84f));
+                    if (Crossed(cast.Born+.11f))
+                        Smoke(edge,-axis*103,Fade(color,.53f*alpha),16*size,.47f,8);
                 }
                 break;
             case "blast_furnace": case "frost_nova": case "shatter":
-                Erupt(b,radius,t,color,cue.Id != "blast_furnace");
+                float waveRadius = Erupt(b,radius,t,color,cue.Id != "blast_furnace");
                 for (int i=0;i<9;i++)
                 {
                     var axis = Vector2.FromAngle(i*2.4f);
-                    var p = b+axis*radius*(_settings.ReducedMotion ? .87f : .38f+.55f*Mathf.Sin(t*2.2f));
+                    var p = b+axis*(_settings.ReducedMotion ? radius*.87f : waveRadius-5*size);
+                    if (cue.Id!="blast_furnace" && i%2==0 && Crossed(cast.Born+.12f))
+                        Shed(p,axis,Glacier,2,156,ice:true);
                     if (cue.Id == "shatter")
                         Lightning(p,p-axis*radius*.29f,.54f,color,core);
                     else if (cue.Id == "blast_furnace")
@@ -757,28 +787,50 @@ public partial class CombatFeedback : Node2D
         }
     }
 
-    private void IceLance(Vector2 start, Vector2 end, Vector2 dir, float size, float t, Color color)
+    private void IceLance(Cast cast, float size, float t, Color color)
     {
+        var start = cast.Launch;
+        var end = cast.End;
+        var dir = start.DirectionTo(end);
         var side = dir.Orthogonal();
         float distance = start.DistanceTo(end);
-        var root = end - dir*Mathf.Min(53,distance*.78f);
-        var shoulder = end - dir*Mathf.Min(28,distance*.38f);
-        var tip = end + dir*12;
-        var edge = side*(size*Mathf.Min(6,distance*.12f)*(1-.62f*t));
+        // The path hits instantly. Send the shard and its light down the
+        // release line together, leaving the hand free to finish the trick.
+        const float flight = .7f;
+        float travel = _settings.ReducedMotion ? 1 : 1-Mathf.Pow(Mathf.Max(0,1-t/flight),2);
+        var head = cast.Crest = start.Lerp(end,travel);
+        float reach = distance*travel;
+        var root = head - dir*Mathf.Min(53,reach*.78f);
+        var shoulder = head - dir*Mathf.Min(28,reach*.38f);
+        var tip = head + dir*12;
+        var edge = side*(size*Mathf.Min(6,reach*.12f)*(1-.62f*t));
         var frost = Fade(new Color("e6ffff"),color.A);
         var blue = Fade(new Color("3c85f6"),color.A);
         // The central ridge divides the lit and shaded facets of one piercing shard.
         for (int s=-1;s<=1;s+=2)
-            Stream(start,end,side*(s*Mathf.Min(9,distance*.1f)),2.4f*size,s==1 ? color : blue,t*1.3f,s*1.5f);
+            Stream(start,end,side*(s*Mathf.Min(9,distance*.1f)),2.4f*size,s==1 ? color : blue,travel,s*1.5f,cast.Mouth-start);
         Stamp(Brush.Halo,shoulder,new Vector2(54,17)*size,Fade(color,.5f*color.A),dir.Angle());
         Paint(root,shoulder,default,edge,Fade(blue,.32f*color.A),color,Brush.Crystal,0,.48f);
         Paint(shoulder,tip,edge,default,color,frost,Brush.Crystal,.48f,1);
         Strip(root,shoulder,default,edge*.26f,Fade(frost,0),frost);
         if (_settings.ReducedMotion || distance < 60) return;
+        // Invert the easing curve to space the mist along the path, including
+        // when the fast first frame spans several samples.
+        int samples = Mathf.Clamp(Mathf.CeilToInt(distance/14),4,16);
+        for (int i=1;i<samples;i++)
+        {
+            float u = (float)i/samples;
+            float arrival = flight*(1-Mathf.Sqrt(1-u));
+            if (!Crossed(cast.Born+arrival*cast.Cue.Lifetime)) continue;
+            var p = start.Lerp(end,u)+side*(3*Mathf.Sin(i*2.4f));
+            Smoke(p,dir*46,Fade(Glacier,.42f*color.A),(14+i%4)*size,.39f,11);
+            if (i%3==1) Shed(p,dir,Glacier,1,143,ice:true);
+        }
         for (int i=0; i<6; i++)
         {
-            var p = root.Lerp(shoulder,.18f+i*.14f) + side*((i%2 == 0 ? 1 : -1)*(4+t*(12+i)));
-            Crystal(p,dir,6+i,size*1.6f,color);
+            float sign = i%2==0 ? 1 : -1;
+            var p = root.Lerp(shoulder,.18f+i*.14f) + side*(sign*(4+t*(12+i)));
+            Crystal(p,dir.Rotated(-sign*t*.52f),6+i,size*1.6f,color);
         }
     }
 
@@ -825,16 +877,16 @@ public partial class CombatFeedback : Node2D
                 half = next;
                 tint = fire;
             }
-            float age = Mathf.PosMod(i*.43f+time*2.7f,1);
-            var spark = last + (dir*.36f+Vector2.Up*.62f)*width*age;
-            if (i>2 && EmitAt(5,i*.618f))
-                Smoke(last,dir*79+Vector2.Up*33,Fade(Soot,alpha*.68f),Mathf.Min(19,width*.71f),.54f,46,true);
-            Spike(spark,spark-dir*(4+6*age),1.4f*size,Fade(Gold,alpha*(1-age)));
-            Mote(spark,(2-age)*size,Fade(Hot,alpha*(1-age)));
+            if (i>2 && alpha>.23f && EmitAt(6,i*.618f))
+            {
+                var exhaust = (dir+side*spread*.39f).Normalized();
+                Smoke(last,exhaust*95+Vector2.Up*33,Fade(Soot,alpha*.74f),Mathf.Min(21,width*.95f),.57f,46,true);
+                if (size>=1) Shed(last,exhaust,Gold,1,182);
+            }
         }
     }
 
-    private void Lightning(Vector2 a, Vector2 b, float size, Color color, Color core)
+    private void Lightning(Vector2 a, Vector2 b, float size, Color color, Color core, float travel = -1)
     {
         var dir = a.DirectionTo(b);
         var normal = dir.Orthogonal();
@@ -842,6 +894,7 @@ public partial class CombatFeedback : Node2D
         float distance = a.DistanceTo(b);
         int steps = Mathf.Clamp((int)(distance / 10), 3, 24);
         float amplitude = Mathf.Min(10,distance*.14f);
+        bool pulse = travel is >=0 and <1 && !_settings.ReducedMotion && !_settings.ReducedFlash;
         var width = normal*size;
         Vector2 last = a;
         for (int i = 1; i <= steps; i++)
@@ -853,6 +906,12 @@ public partial class CombatFeedback : Node2D
             Glow(last,p,normal*8*size,Fade(color,color.A*.34f));
             Paint(last,p,width*1.4f,next*1.4f,color,color,Brush.Ribbon,(i-1f)/steps,(float)i/steps);
             Strip(last,p,width*.47f,next*.47f,core,core);
+            if (pulse && i==1+(int)(travel*steps))
+            {
+                var head = last.Lerp(p,travel*steps-(i-1));
+                Puff(head,18*size,color);
+                Glint(head,9*size,core,last.AngleToPoint(p));
+            }
             if (distance > 65 && i%5 == 3 && i+2 < steps)
             {
                 var branch = normal*(i%2 == 0 ? 1 : -1);
@@ -865,7 +924,7 @@ public partial class CombatFeedback : Node2D
         }
     }
 
-    private void Erupt(Vector2 center, float radius, float t, Color color, bool ice)
+    private float Erupt(Vector2 center, float radius, float t, Color color, bool ice)
     {
         // Keep the center open around Ren. The luminous edge decelerates at the
         // attack radius; only the small embers and ice chips travel beyond it.
@@ -891,7 +950,7 @@ public partial class CombatFeedback : Node2D
                 Beam(a,b,i%8 < 3 ? core : color,2.2f-1.2f*t);
             axis = next;
         }
-        if (_settings.ReducedMotion) return;
+        if (_settings.ReducedMotion) return rim;
         int count = radius > 115 ? 26 : 16;
         for (int i = 0; i < count; i++)
         {
@@ -915,5 +974,6 @@ public partial class CombatFeedback : Node2D
                 Mote(tip+dir*(4*t),width,color);
             }
         }
+        return rim;
     }
 }

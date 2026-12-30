@@ -6,6 +6,8 @@ public partial class CombatFeedback
     // bend, so filaments and fractures don't restart at segment boundaries.
     private enum Brush { Plain, Ribbon, Fire, Crystal, Wave, Shield, Bubble, Flash, Halo, Spark, Foam }
 
+    private bool Crossed(float when) => _previousTime<=when && when<_time && !_settings.ReducedMotion;
+
     private void Filament(Vector2 tail,Vector2 head,float width,Color tint)
     {
         var axis = tail.DirectionTo(head);
@@ -51,7 +53,7 @@ public partial class CombatFeedback
     // Quadratic brush stroke with a raised, tapered center and feathered edges.
     // The same cross section is shared by both segments at a bend.
     private void Sweep(Vector2 a, Vector2 control, Vector2 b, float width, Color color,
-        float root = .1f, float tip = 0, int steps = 10, Brush brush = Brush.Ribbon)
+        float root = .1f, float tip = 0, int steps = 10, Brush brush = Brush.Ribbon, float trace = -1)
     {
         var last = a;
         var half = a.DirectionTo(control).Orthogonal()*(width*root);
@@ -66,6 +68,11 @@ public partial class CombatFeedback
             Paint(last,p,half,next,color,color,brush,(i-1f)/steps,u);
             last = p;
             half = next;
+        }
+        if (trace>0 && trace<1 && !_settings.ReducedMotion)
+        {
+            var bend = (control-a.Lerp(b,.5f))*.5f;
+            TraceLight(Bow(a,b,bend,Mathf.Max(0,trace-.19f)),Bow(a,b,bend,trace),trace,color);
         }
     }
 
@@ -82,6 +89,12 @@ public partial class CombatFeedback
         Sweep(foot,middle,tip,7*size,tint,0,0,9,Brush.Fire);
         Sweep(foot,p+radial*9,p+tangent*8,2.3f*size,Fade(Hot,tint.A),0,0,6);
         Sweep(p+radial*4,middle+tangent*8,tip+radial*(6+4*Mathf.Cos(phase)),3.6f*size,tint,0,0,7,Brush.Fire);
+        if (tint.A>.31f && EmitAt(3.6f,index*.618f))
+        {
+            var drift = axis.Rotated(-.65f);
+            Shed(tip,drift,Gold,1,126);
+            if (index%2==0) Smoke(tip,drift*59,Fade(Soot,.61f*tint.A),14*size,.51f,36,true);
+        }
     }
 
     private void Crescent(Vector2 center, Vector2 axis, float radius, float span, float width, Color color)
@@ -124,6 +137,13 @@ public partial class CombatFeedback
     private static Vector2 Bow(Vector2 a, Vector2 b, Vector2 bend, float u) =>
         a.Lerp(b,u)+bend*(4*u*(1-u));
 
+    private void TraceLight(Vector2 tail, Vector2 head, float t, Color color, float size = 1)
+    {
+        float fade = color.A*Mathf.Sin(t*Mathf.Pi);
+        Filament(tail,head,1.28f*size,Fade(color,fade));
+        Glint(head,4.5f*size,Fade(Hot,fade),tail.AngleToPoint(head));
+    }
+
     // The tail follows the glove. Its displacement falls to zero at the
     // projectile, which keeps the trajectory it had at release.
     private static Vector2 WakePoint(Vector2 a, Vector2 b, Vector2 bend, float u, float travel, Vector2 drift)
@@ -135,7 +155,7 @@ public partial class CombatFeedback
     // Trace the whole path at release. The crest shows the predicted flight
     // for a mortar shell and follows the hit for instant attacks.
     private void Stream(Vector2 a, Vector2 b, Vector2 bend, float width, Color color, float t,
-        float turns = 0, Vector2 drift = default)
+        float turns = 0, Vector2 drift = default, float glint = 0)
     {
         var normal = a.DirectionTo(b).Orthogonal();
         float phase = _settings.ReducedMotion || _settings.ReducedFlash ? 0 : _time*13;
@@ -143,6 +163,7 @@ public partial class CombatFeedback
         var half = normal*(width*.52f);
         var previous = color;
         int steps = Mathf.Clamp((int)(a.DistanceTo(b)*.135f),turns==0 ? 12 : 24,44);
+        int highlight = glint>0 && t is >0 and <1 && !_settings.ReducedMotion ? 1+(int)(steps*t) : -1;
         for (int i=1;i<=steps;i++)
         {
             float u = (float)i/steps;
@@ -154,6 +175,11 @@ public partial class CombatFeedback
             var tint = Fade(color.Lerp(Hot,crest*.8f),color.A*(.34f+.52f*crest+.14f*envelope));
             Paint(last,p,half*1.35f,next*1.35f,previous,tint,Brush.Ribbon,(i-1f)/steps,u,turns);
             Strip(last,p,half*.29f,next*.29f,Fade(Hot,previous.A),Fade(Hot,tint.A));
+            if (i==highlight)
+            {
+                var head = last.Lerp(p,t*steps-(i-1));
+                TraceLight(head-last.DirectionTo(p)*(10*glint),head,t,color,glint);
+            }
             last = p;
             half = next;
             previous = tint;
@@ -184,6 +210,21 @@ public partial class CombatFeedback
 
             alpha *= 1 - Mathf.SmoothStep(drop.Lifetime-.35f,drop.Lifetime,drop.Age);
             var a = Plane(MissionView3D.Point(drop.Point+drop.Surface[0]));
+            if (!_settings.ReducedMotion && drop.Surface.Count>1 && drop.Age<.3f)
+            {
+                var center = Plane(MissionView3D.Point(drop.Point));
+                var tangent = drop.Surface[0].DirectionTo(drop.Surface[^1]);
+                var up = tangent.Orthogonal();
+                if (drop.Age<.17f && EmitAt(6))
+                    Smoke(center,up*58,Fade(green,.42f*alpha),13*scale,.49f,23);
+                float splash = drop.Age/.3f;
+                for (int i=0;i<4;i++)
+                {
+                    float along = (i%2==0 ? 1 : -1)*(11+i*3);
+                    var p = center+tangent*along*splash+up*((47+12*(i%3))*splash*(1-splash));
+                    Stamp(Brush.Bubble,p,Vector2.One*(2.7f*scale),Fade(green,alpha*(1-splash*splash)));
+                }
+            }
             for (int i = 1; i < drop.Surface.Count; i++)
             {
                 var b = Plane(MissionView3D.Point(drop.Point+drop.Surface[i]));
@@ -217,25 +258,54 @@ public partial class CombatFeedback
             fire ? age/SubmoduleCatalog.MortarFlight : 1-Mathf.Pow(1-t,5);
         var ball = cast.Crest = Bow(a,b,bend,travel);
         var core = Fade(Hot,color.A);
-        Stream(a,b,bend,(fire ? 3.8f : spore ? 1.9f : 2.7f)*size,color,travel,spore ? 1.6f : 0,drift);
+        if (landed)
+        {
+            // Let the arc burn out at touchdown. Only the explosion and its
+            // detached embers remain at the predicted point, even on a miss.
+            float elapsed = age-SubmoduleCatalog.MortarFlight;
+            if (Crossed(cast.Born+SubmoduleCatalog.MortarFlight))
+            {
+                for (int i=-1;i<=1;i++)
+                {
+                    if (i!=0) Shed(b,new Vector2(i,-.48f).Normalized(),Gold,4,218);
+                    Smoke(b,new Vector2(105*i,-72),Fade(Soot,.78f*color.A),22*size,.65f,38,true);
+                }
+            }
+            if (elapsed<.095f)
+                Stream(a,b,bend,2.4f*size,Fade(color,color.A*(1-elapsed/.095f)),1,drift:drift);
+            Erupt(b,r,_settings.ReducedMotion ? .5f : elapsed/(cast.Cue.Lifetime-SubmoduleCatalog.MortarFlight),color,false);
+            return;
+        }
+        Stream(a,b,bend,(fire ? 2.4f : spore ? 1.9f : 2.7f)*size,color,travel,spore ? 1.6f : 0,drift);
         Puff(ball,14*size,color);
         if (fire)
         {
-            Stamp(Brush.Flash,ball,new Vector2(10,9)*size,color,t*3);
-            Mote(ball,3*size,core);
+            // The molten wake turns over the apex with the shell. Pull the
+            // cooler edges up into the smoke as they peel away from the core.
+            var tangent = (b-a+bend*(4-8*travel)).Normalized();
+            var tail = WakePoint(a,b,bend,Mathf.Max(0,travel-.26f),travel,drift);
+            var control = ball-tangent*(.54f*ball.DistanceTo(tail));
+            Sweep(ball,control,tail,8*size,color,.89f,0,8,Brush.Fire);
+            for (int s=-1;s<=1;s+=2)
+            {
+                var curl = tangent.Orthogonal()*(s*size*(7+3*Mathf.Sin(13*t+s)));
+                Sweep(ball,control+curl,tail.Lerp(ball,.26f)+curl+Vector2.Up*8,4*size,color,.68f,0,6,Brush.Fire);
+            }
+            Stamp(Brush.Flash,ball,new Vector2(14,10)*size,color,tangent.Angle());
+            Mote(ball,3.6f*size,core);
+            if (Crossed(cast.Born))
+                Shed(a,(b-a+bend*4).Normalized(),Gold,5,177);
+            if (EmitAt(40)) Smoke(ball,Vector2.Up*31,Fade(Soot,color.A*.8f),16*size,.5f,32,true);
+            return;
         }
-        else
-        {
-            Stamp(Brush.Bubble,ball,Vector2.One*((8-3*travel)*size),color);
-            Puff(ball+Vector2.Up*2,4*size,core);
-        }
-        if (fire && EmitAt(26)) Smoke(ball,Vector2.Up*31,Fade(Soot,color.A*.83f),13*size,.47f,32,true);
+        Stamp(Brush.Bubble,ball,Vector2.One*((8-3*travel)*size),color);
+        Puff(ball+Vector2.Up*2,4*size,core);
+        if (travel<.94f && EmitAt(18))
+            Smoke(ball,Vector2.Up*33,Fade(color,.39f*color.A),11*size,.46f,spore ? 32 : 12);
         for (int i=0;i<6;i++)
         {
             float u = Mathf.Max(0,travel-.055f*(i+1));
             var p = WakePoint(a,b,bend,u,travel,drift)+Vector2.FromAngle(i*2.4f+t*4)*(i+2);
-            if (fire && i%2==0)
-                Sweep(p,p+Vector2.Up*9,p+new Vector2(i-3,-13-i),5,Fade(Ember,color.A*.8f),0,0,6,Brush.Fire);
             if (spore)
             {
                 var petal = Vector2.FromAngle(t*4+i*Mathf.Tau/6);
@@ -243,16 +313,9 @@ public partial class CombatFeedback
                 Glint(p+petal*9,4,core);
                 continue;
             }
-            if (fire) Mote(p,(3-i*.34f)*size,i%3==0 ? core : color);
-            else Stamp(Brush.Bubble,p,Vector2.One*((4-i*.42f)*size),color);
+            Stamp(Brush.Bubble,p,Vector2.One*((4-i*.42f)*size),color);
         }
-        if (fire)
-        {
-            if (landed)
-                Erupt(b,r,_settings.ReducedMotion ? .5f :
-                    (age-SubmoduleCatalog.MortarFlight)/(cast.Cue.Lifetime-SubmoduleCatalog.MortarFlight),color,false);
-        }
-        else for (int i=0;i<7;i++)
+        for (int i=0;i<7;i++)
         {
             var axis = Vector2.FromAngle(i*2.4f);
             var splash = b+axis*(6+t*(23+i))+(spore ? Vector2.Up*14*t : Vector2.Down*26*t*t);

@@ -62,13 +62,20 @@ public partial class CombatFeedback
             (shift*Mathf.SmoothStep(-6,0,closing));
     }
 
-    private void Shield(Vector2 center, float radius, Color color,bool resting = false)
+    private void Shield(Vector2 center, float radius, Color color, bool resting = false, float progress = 1)
     {
         Stamp(Brush.Shield,center,Vector2.One*radius,Fade(color,color.A*(_settings.ReducedFlash ? .38f : .73f)*(resting ? .42f : 1)));
         for (int i=0;i<ShieldPanels;i++)
         {
             float angle = i*Mathf.Tau/ShieldPanels;
-            if (!resting) ShieldPanel(center,radius,angle,color,0);
+            if (!resting)
+            {
+                // Close from below the deck up to the crown, in two halves.
+                float delay = .13f*(1-Mathf.Sin(angle));
+                float closed = Mathf.SmoothStep(delay,delay+.21f,progress);
+                float charge = _settings.ReducedFlash ? 0 : 4*closed*(1-closed);
+                ShieldPanel(center,radius+8*(1-closed),angle,Fade(color,color.A*closed),charge);
+            }
             else
             {
                 // Thin, separated arcs keep the visor and underside of the board clear.
@@ -132,12 +139,16 @@ public partial class CombatFeedback
         if (IsInstanceValid(cue.Target))
         {
             if (cue.Id == "mirror_coil") Lightning(source,cast.End,size,color,Fade(Hot,color.A));
-            else Stream(source,cast.End,Vector2.Up*15,1.8f*size,Fade(color,color.A*.74f),t,1.4f);
+            else
+            {
+                float travel = 1-(1-t)*(1-t);
+                Stream(source,cast.End,Vector2.Up*15,1.8f*size,Fade(color,color.A*.74f),travel,1.4f,glint:size);
+            }
         }
         switch (cast.Role)
         {
             case SubmoduleRole.Defense: Defense(cast,center,t,size,color); break;
-            case SubmoduleRole.Movement: Movement(cue.Id,source,forward,t,size,color); break;
+            case SubmoduleRole.Movement: Movement(cast,forward,t,size,color); break;
             case SubmoduleRole.Utility: Utility(cast,center,forward,t,size,color); break;
             case SubmoduleRole.Offense:
                 if (cue.Id == "static_discharge")
@@ -146,6 +157,7 @@ public partial class CombatFeedback
                     var via = center+new Vector2(source.X<center.X ? -26 : 26,10);
                     Lightning(source,via,size*.51f,Fade(color,color.A*.73f),Fade(Hot,color.A*.61f));
                     Lightning(via,terminal,size*.41f,Fade(color,color.A*.63f),Fade(Hot,color.A*.5f));
+                    if (Crossed(cast.Born+.09f)) Shed(terminal,-forward,Gold,4,146);
                 }
                 else for (int s=-1;s<=1;s+=2)
                     Crescent(center,forward*s,32,23,6,color);
@@ -164,17 +176,20 @@ public partial class CombatFeedback
         switch (id)
         {
             case "hardlight_shield":
-                Shield(center,radius,Fade(color,color.A*.52f));
+                Shield(center,radius,Fade(color,color.A*.52f),progress:t);
                 for (int s=-1;s<=1;s+=2)
                     Sweep(center+Vector2.Right*radius*s,center+new Vector2(s,-1)*radius,
-                        center+Vector2.Up*radius,2.3f,Fade(core,core.A*.76f));
+                        center+Vector2.Up*radius,2.3f,Fade(core,core.A*.76f),trace:Mathf.SmoothStep(.17f,.56f,t));
                 break;
             case "repair_nanites":
                 for (int i=0;i<6;i++)
                 {
                     float u = Mathf.PosMod(t+i*.39f,1);
-                    var p = Bow(pack,center+Vector2.Up*12,Vector2.FromAngle(i*2.4f)*31,u);
+                    var bend = Vector2.FromAngle(i*2.4f)*31;
+                    var p = Bow(pack,center+Vector2.Up*12,bend,u);
                     float r = 4*Mathf.Sin(u*Mathf.Pi);
+                    if (!_settings.ReducedMotion)
+                        Filament(Bow(pack,center+Vector2.Up*12,bend,Mathf.Max(0,u-.16f)),p,r*.23f,Fade(color,.66f*color.A));
                     Beam(p-Vector2.Right*r,p+Vector2.Right*r,color,2.6f);
                     Beam(p-Vector2.Up*r,p+Vector2.Up*r,color,2.6f);
                     Mote(p,1,core);
@@ -227,6 +242,7 @@ public partial class CombatFeedback
                 {
                     var axis = Vector2.FromAngle(t*3+i*Mathf.Tau/3);
                     var p = center+axis*radius;
+                    if (color.A>.3f && EmitAt(5,i*.33f)) Shed(p,-axis.Orthogonal(),Gold,1,167);
                     if (id=="mirror_coil")
                     {
                         Crescent(center,axis,radius,24,6,color);
@@ -252,6 +268,11 @@ public partial class CombatFeedback
                     {
                         Crystal(p,axis,11,4,color);
                         Glint(p,7,core,.7f);
+                        if (i%2==0 && Crossed(cast.Born+.11f))
+                        {
+                            Smoke(p,axis*126,Fade(Glacier,.62f*color.A),16,.49f,12);
+                            Shed(p,axis,Glacier,2,174,ice:true);
+                        }
                     }
                     else
                     {
@@ -272,8 +293,25 @@ public partial class CombatFeedback
             case "kiln_plating": case "backdraft": case "adaptive_shell": case "ice_aegis":
                 for (int i=0;i<8;i++)
                 {
-                    var axis = Vector2.FromAngle(i*Mathf.Tau/8+.4f);
-                    var p = center+axis*radius;
+                    // Stagger opposing plates in pairs. Tiny hot filings or
+                    // frost chips escape along the seam as each pair seats.
+                    float delay = (i%4)*.044f;
+                    float lockIn = Mathf.SmoothStep(delay,delay+.23f,t);
+                    var axis = Vector2.FromAngle(i*Mathf.Tau/8+.4f+(1-lockIn)*.39f);
+                    var p = center+axis*(radius+10*(1-lockIn));
+                    if (Crossed(cast.Born+(delay+.23f)*cast.Cue.Lifetime))
+                    {
+                        if (id=="kiln_plating")
+                        {
+                            Shed(p,axis.Rotated(.71f),Gold,2,156);
+                            if (i%2==0) Smoke(p,axis*98,Fade(Soot,.64f*color.A),14,.47f,29,true);
+                        }
+                        else if (id=="ice_aegis")
+                        {
+                            Shed(p,axis,Glacier,1,108,ice:true);
+                            Smoke(p,axis*82,Fade(Glacier,.46f*color.A),12,.48f,8);
+                        }
+                    }
                     if (id=="ice_aegis")
                     {
                         Crystal(p,axis,8+i%3*4,6,color);
@@ -289,8 +327,8 @@ public partial class CombatFeedback
                     }
                     else
                     {
-                        Crescent(center,axis,radius,12,10,Fade(new Color("af3821"),color.A));
-                        Crescent(center,axis,radius+3,12,3,color);
+                        Crescent(p,axis,0,12,10,Fade(new Color("af3821"),color.A));
+                        Crescent(p,axis,3,12,3,color);
                         Mote(p,1.8f,core);
                     }
                 }

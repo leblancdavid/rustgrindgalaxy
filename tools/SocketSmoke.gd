@@ -338,6 +338,7 @@ func run():
 				await capture(samples[active])
 			if i == 10:
 				await capture("trick-utility")
+			var extra = 0
 			if rendered:
 				if active in loops: assert(state.get_node("Sounds/"+loops[active]).playing, active)
 				assert(geometry.get_aabb().is_finite(),active)
@@ -356,9 +357,16 @@ func run():
 				shell.visible = offensive or utility and active in ["target_lock","null_signal","smelter","entropy_tag"]
 				camera.current = true
 				camera.size = 158 if offensive or aimed or active=="sanctuary" else 126
-				# Show a falling drop and a live strip on the same frame.
-				await frames(12 if active=="caustic_wake" else 3)
+				# Leave space for the far edge of the ring or the jet exhaust.
+				if active in ["blast_furnace","frost_nova","shatter","void_rupture","salvage_magnet","blast_lift","gravity_well"]:
+					camera.size = 188
+				# Let the plates close and the sparks separate before the still.
+				if active in ["kiln_plating","ice_aegis","overcharger","breach_charge","quickshift"]:
+					extra = 9
+				await frames(12 if active=="caustic_wake" else 3+extra)
 				var offset = Vector3(-16,-25,0) if active=="caustic_wake" else Vector3(62 if aimed else 0,-6,0)
+				if active=="blast_lift": offset.y = -40
+				if active=="gravity_well": offset = Vector3(30,-23,0)
 				camera.position = view.get_node("Rider").position+camera.basis.z*500+offset
 				if aimed and offensive: assert(fixtures.CheckOrigin(view,mob),"palm "+active)
 				await RenderingServer.frame_post_draw
@@ -367,7 +375,7 @@ func run():
 				frame.save_png("user://smoke-active-%s.png"%active)
 				camera.current = false
 				for layer in layers: layer.show()
-			await frames(32)
+			await frames(32-extra)
 			assert(not player.IsFlipping and player.ChannelPower == 0)
 			if active == "caustic_wake":
 				assert(mob.CurrentHealth < 500)

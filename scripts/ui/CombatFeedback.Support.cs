@@ -2,8 +2,10 @@ using Godot;
 
 public partial class CombatFeedback
 {
-    private void Movement(string id, Vector2 source, Vector2 forward, float t, float size, Color color)
+    private void Movement(Cast cast, Vector2 forward, float t, float size, Color color)
     {
+        string id = cast.Cue.Id;
+        var source = cast.Mouth;
         var board = Plane(BoardPose.Origin);
         var nose = Plane(BoardPose*new Vector3(20,1,0));
         var tail = Plane(BoardPose*new Vector3(-20,1,0));
@@ -11,19 +13,26 @@ public partial class CombatFeedback
         if (deck.Dot(forward)<0) deck = -deck;
         var up = deck.Orthogonal()*Mathf.Sign(forward.X);
         var core = Fade(Hot,color.A);
-        float thrust = size*(.58f+.42f*Mathf.Sin(t*Mathf.Pi));
+        // A short ignition kick, a sustained jet and a taper as the valve closes.
+        float thrust = size*(.32f+.79f*Mathf.SmoothStep(0,.18f,t)-.19f*Mathf.SmoothStep(.18f,.47f,t)
+            -.58f*Mathf.SmoothStep(.61f,1,t));
         switch (id)
         {
             case "rocket_kick": case "blast_lift": case "afterburner":
                 var jet = id == "blast_lift" ? Vector2.Down : -forward;
+                if (Crossed(cast.Born)) Shed(source,jet,Gold,6,252);
                 if (id == "afterburner")
                 {
                     for (int s=-1;s<=1;s+=2)
                     {
                         var port = Plane(BoardPose*new Vector3(0,0,s*7));
-                        Stream(port,source+jet*(76*thrust)+up*s*8,up*(s*6),5*size,color,t,1.3f);
+                        var end = source+jet*(76*thrust)+up*s*8;
+                        Stream(port,end,up*(s*6),5*size,color,t,1.3f);
                         if (EmitAt(8,s*.25f))
-                            Smoke(source+jet*(55*thrust)+up*s*6,jet*94,Fade(Ash,color.A*.65f),12,.47f,25,true);
+                        {
+                            Smoke(end,jet*94,Fade(Ash,color.A*.65f),15,.47f,25,true);
+                            if (color.A>.3f) Shed(end,jet,Gold,1,129);
+                        }
                     }
                 }
                 else Flame(source,source+jet*81*thrust,jet,1.22f*size,color.A);
@@ -31,7 +40,8 @@ public partial class CombatFeedback
                     Crescent(source,jet,(11+i*14)*thrust,6+i*2,3,core);
                 break;
             case "spring_tendon": case "rebound":
-                var low = board+Vector2.Down*(12+19*thrust);
+                float recoil = _settings.ReducedMotion ? 0 : 9*Mathf.Sin(t*12)*Mathf.Exp(-t*2.5f);
+                var low = board+Vector2.Down*(12+19*thrust+recoil);
                 if (id=="spring_tendon")
                     for (int j=0;j<5;j++)
                     {
@@ -60,7 +70,9 @@ public partial class CombatFeedback
                     var root = source+new Vector2(9*s,2);
                     var tip = board+new Vector2((31+11*t)*s,id=="updraft" ? -42 : -12);
                     var wind = board+new Vector2(59*s,37);
-                    Sweep(root,wind,tip,6*size,color,.42f);
+                    Sweep(root,wind,tip,6*size,color,.42f,trace:t);
+                    if (EmitAt(8,s*.25f))
+                        Smoke(tip,wind.DirectionTo(tip)*89,Fade(color,.49f*color.A),14,.41f,22);
                     if (id=="updraft")
                         Crescent(tip,Vector2.Right*s,0,14,3,core);
                     else for (int i=0;i<3;i++)
@@ -74,8 +86,9 @@ public partial class CombatFeedback
                     var tip = source+deck*(reverse*57*thrust)+up*s*(15+5*thrust);
                     var bend = source+deck*(reverse*33*thrust)+up*s*(reverse>0 ? -13 : 24);
                     Sweep(source,bend,tip,6*size,color,.65f);
-                    Sweep(source,bend,tip,2*size,core);
-                    Glint(Bow(source,tip,(bend-source.Lerp(tip,.5f))*.5f,t),4,core);
+                    Sweep(source,bend,tip,2*size,core,trace:t);
+                    if (EmitAt(9,s*.25f))
+                        Smoke(tip,bend.DirectionTo(tip)*114,Fade(Glacier,.62f*color.A),13,.43f,9);
                 }
                 if (reverse>0) Crescent(board,deck,37,30,7,color);
                 break;
@@ -83,6 +96,7 @@ public partial class CombatFeedback
                 var exhaust = source-deck*(82*thrust);
                 var arc = up*(9+3*Mathf.Sin(t*Mathf.Tau));
                 Stream(source,exhaust,arc,2.6f,color,t,1.3f);
+                if (color.A>.3f && EmitAt(19)) Shed(source-deck*13,-deck,Gold,2,242);
                 for (int i=0;i<4;i++)
                 {
                     float u = (i+t)*.24f;
@@ -96,8 +110,11 @@ public partial class CombatFeedback
                 for (int s=-1;s<=1;s+=2)
                 {
                     var hook = board+deck*46*s;
-                    Sweep(board-up*8*s,hook+up*34*s,hook,5,color);
+                    var root = board-up*8*s;
+                    var bend = hook+up*34*s;
+                    Sweep(root,bend,hook,5,color,trace:t);
                     Spike(hook,hook-deck*15*s-up*12*s,4,core);
+                    if (Crossed(cast.Born+.14f)) Shed(hook,-deck*s,Gold,3,151);
                 }
                 break;
             case "momentum_bank": case "gyroscope":
@@ -108,9 +125,8 @@ public partial class CombatFeedback
                     var p = board+axis*radius;
                     var q = board-axis*radius;
                     var height = axis.Orthogonal()*(13+i*4);
-                    Sweep(p,board+height,q,3,color,.44f,.44f);
+                    Sweep(p,board+height,q,3,color,.44f,.44f,trace:t);
                     Sweep(q,board-height,p,3,color,.44f,.44f);
-                    Glint(Bow(p,q,height*.5f,t),5,core);
                 }
                 break;
             case "balance_servo": case "guide_rails":
@@ -129,8 +145,7 @@ public partial class CombatFeedback
                         {
                             var bend = up*(edge*(8+3*thrust));
                             var port = p+up*edge*2;
-                            Sweep(port,port.Lerp(tip,.5f)+bend*2,tip,3*size,color,.64f);
-                            Glint(Bow(port,tip,bend,t),5,core);
+                            Sweep(port,port.Lerp(tip,.5f)+bend*2,tip,3*size,color,.64f,trace:t);
                         }
                     }
                 }
@@ -143,6 +158,8 @@ public partial class CombatFeedback
                     var mid = origin.Lerp(end,.55f)+up*(i*17+8);
                     Sweep(origin,mid,end,8,Fade(Ink,color.A*.57f),.47f);
                     Sweep(origin,mid+up*4,end,4,color,.45f);
+                    if (EmitAt(6,i*.33f))
+                        Smoke(end,-forward*86,Fade(color,.55f*color.A),16,.51f,15);
                     if (id=="shadow_dash")
                         Crescent(board-forward*(24+i*17),forward,0,24,5,color);
                     else
@@ -169,6 +186,11 @@ public partial class CombatFeedback
                     var p = center+axis*(cast.Cue.Held ? 40 : 80)*spread;
                     Crescent(p,axis,0,13,6,color);
                     Spike(p,p+axis*11,3,core);
+                    if (Crossed(cast.Born+.1f))
+                    {
+                        Smoke(p,axis*116,Fade(Ash,.7f*color.A),15,.48f,33,true);
+                        Shed(p,axis,Gold,2,190);
+                    }
                 }
                 break;
             case "thermal_scan": case "survey_pulse": case "trajectory_lens":
@@ -177,7 +199,8 @@ public partial class CombatFeedback
                     for (int i=0;i<9;i++)
                     {
                         var p = Bow(a,a+forward*96+Vector2.Down*33,Vector2.Up*28,i/8f);
-                        Mote(p,i==8 ? 4 : 1.7f,color);
+                        float sweep = _settings.ReducedMotion ? 0 : 1-Mathf.SmoothStep(0,.21f,Mathf.Abs(i/8f-t));
+                        Mote(p,(i==8 ? 4 : 1.7f)+sweep*1.6f,color.Lerp(core,sweep));
                     }
                     Crescent(a,forward,8,10,3,core);
                     break;
@@ -205,6 +228,11 @@ public partial class CombatFeedback
                     var to = id=="rail_magnet" ? board : a;
                     var p = Bow(from,to,axis.Orthogonal()*13,u);
                     Sweep(from,from.Lerp(to,.5f)+axis.Orthogonal()*26,to,2.4f,Fade(color,color.A*.65f));
+                    if (!_settings.ReducedMotion)
+                    {
+                        var trail = Bow(from,to,axis.Orthogonal()*13,Mathf.Max(0,u-.23f));
+                        Filament(trail,p,1.32f,Fade(color,color.A*Mathf.Sin(u*Mathf.Pi)));
+                    }
                     if (id=="reclaimer") Glint(p,8,core,t*4);
                     else if (id=="rail_magnet") Crescent(p,axis,0,8,3,core);
                     else
@@ -224,13 +252,16 @@ public partial class CombatFeedback
                 Crescent(a,forward,18,16,3,color);
                 break;
             case "overcharger": case "dynamo": case "relay":
+                var hub = id=="dynamo" ? board : a-forward*10;
                 for (int i=0;i<3;i++)
                 {
                     var axis = Vector2.FromAngle(i*Mathf.Tau/3+t*4);
-                    var p = id=="dynamo" ? board+axis*21 : a+axis*25;
+                    var p = hub+axis*(id=="dynamo" ? 21 : 25);
+                    if (color.A>.3f && EmitAt(6,i*.33f))
+                        Shed(p,axis.Rotated(.83f),Gold,2,127);
                     if (id=="relay")
                     {
-                        var next = a+axis.Rotated(Mathf.Tau/3)*25;
+                        var next = hub+axis.Rotated(Mathf.Tau/3)*25;
                         Lightning(p,next,.62f,color,core);
                         Mote(p,4,core);
                     }
@@ -242,7 +273,7 @@ public partial class CombatFeedback
                     else
                     {
                         Crescent(board,axis,21,17,5,color);
-                        Stream(p,a,forward*9,1.6f,color,t);
+                        Stream(p,a,forward*9,1.6f,color,t,glint:1);
                     }
                 }
                 break;
@@ -250,7 +281,7 @@ public partial class CombatFeedback
                 for (int s=-1;s<=1;s+=2)
                 {
                     var far = a+forward*s*27;
-                    Sweep(a,far+Vector2.Up*22,far,4,color);
+                    Sweep(a,far+Vector2.Up*22,far,4,color,trace:t);
                     Sweep(far,far+Vector2.Down*22,a,4,color);
                     Glint(far,7,core);
                 }
@@ -261,13 +292,16 @@ public partial class CombatFeedback
                     var p = center+Vector2.Up*(i*10-19);
                     Sweep(p+forward*8,p-forward*22,p-forward*(44+t*27)+Vector2.Up*(13-i*7),4,Fade(color,.72f*color.A));
                     Puff(p-forward*(t*42),17,Fade(Ink,color.A*.72f));
+                    if (EmitAt(3,i*.618f))
+                        Smoke(p-forward*38,-forward*99,Fade(color,.43f*color.A),14,.52f,16);
                 }
                 break;
             case "target_lock": case "null_signal": case "entropy_tag": case "smelter": case "cryo_lock":
                 float radius = 25-8*spread;
                 for (int i=0;i<4;i++)
                 {
-                    var axis = Vector2.FromAngle(i*Mathf.Pi*.5f);
+                    float turn = _settings.ReducedMotion ? 0 : (1-Mathf.SmoothStep(0,.46f,t))*.78f;
+                    var axis = Vector2.FromAngle(i*Mathf.Pi*.5f+turn);
                     var p = target+axis*radius;
                     if (id=="target_lock")
                     {
@@ -283,6 +317,8 @@ public partial class CombatFeedback
                     {
                         Crystal(p,-axis,11,5,color);
                         Glint(p,7,core);
+                        if (Crossed(cast.Born+.14f))
+                            Smoke(p,axis*74,Fade(Glacier,.68f*color.A),12,.44f,8);
                     }
                     else if (id=="entropy_tag")
                     {

@@ -458,7 +458,7 @@ def attack_gallery():
     samples = [
         ("ice-lance", closeup, "Ice Lance"),
         ("velocity-cannon", closeup, "Velocity Cannon"),
-        ("lightning", closeup, "Chain Lightning"),
+        ("lightning", (480, 136, 1536, 576), "Chain Lightning"),
         ("prism", closeup, "Prism Beam"),
         ("flamethrower", (642, 336, 1890, 856), "Flamethrower"),
         ("perfect", (193, 350, 1153, 750), "Perfect landing with Impact Ollie"),
@@ -537,6 +537,11 @@ def impact_gallery():
     playback("impact", "ImpactPlayback", ["Flamethrower", "Acid Spit", "Ice Lance", "Carrier breakup"])
 
 
+def cast_playback():
+    """CombatArtSmoke --motion: one Start chip on a Nose grab."""
+    playback("cast", "CastPlayback", ["Ice Lance", "Kiln Plating", "Rocket Kick", "Overcharger", "Cinder Mortar"])
+
+
 def lighting_playback():
     """LightingSmoke --motion: surface lighting and motion at the point of contact."""
     playback("lighting", "LightingPlayback", ["Landing and patrol stride", "Cinder  /  cooling armor",
@@ -596,7 +601,7 @@ def playback(prefix, name, titles):
             draw.text((16, 382), title, font=font, fill="#e0e9ef", anchor="lm")
             draw.text((624, 382), "0.5×", font=font, fill="#86edf2", anchor="rm")
             for j in range(len(titles)):
-                x = 421+34*j
+                x = 557-34*(len(titles)-j)
                 draw.polygon([(x, 387), (x+4, 378), (x+32, 378), (x+28, 387)],
                              fill="#ffb34d" if j == take else "#40546a")
             frames.append(panel)
