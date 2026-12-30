@@ -8,7 +8,7 @@ public partial class CombatFeedback
     private readonly List<(Vector2 Point, Vector2 Axis, float T)> _sparks = new();
     private readonly List<(Vector2 Point, Vector2 Axis, float Power, bool Punch)> _lunges = new();
     private readonly List<(Vector2 Point, Vector2 Axis, float Born, BulletProjectile Shot)> _muzzles = new();
-    private readonly List<(Vector2 From, Vector2 Point, float Radius, float Born, bool Press)> _areas = new();
+    private readonly List<(Vector2 From, Vector2 Point, float Radius, float Born, int Pattern, Rect2 Zone)> _areas = new();
     private readonly List<(Vector2 Port, Vector2 End, Color Tint,float Charge)> _engines = new();
 
     private void BeginHostileFrame()
@@ -25,7 +25,22 @@ public partial class CombatFeedback
 
     internal void ReleaseArea(EnemyBase source, Vector2 center, float radius)
     {
-        _areas.Add((source.GlobalPosition,center,radius,_time,source is CombatDroneEnemy));
+        // Each lane releases once at its lower midpoint. Keep its original
+        // height too: the shears must leave the deck clear even after release.
+        if (source is CombatDroneEnemy { IsWarden:true } boss)
+            foreach (var zone in boss.StrikeZones)
+                if (zone.GetCenter().X == center.X)
+                {
+                    _areas.Add((source.GlobalPosition,center,radius,_time,boss.StrikePattern,zone));
+                    var color = StrikeTint(boss.StrikePattern);
+                    for (int i=-1;i<=1;i++)
+                    {
+                        var at = center+Vector2.Right*(i*radius*.72f);
+                        Shed(Plane(MissionView3D.Point(at)),new(i*.5f,-1),color,4,134,ice:boss.StrikePattern==1);
+                    }
+                    return;
+                }
+        _areas.Add((source.GlobalPosition,center,radius,_time,-1,default));
         if (source is BiomeMob { RailPatrol:true } guard) PatrolBurst(guard,center,Vector2.Zero);
     }
 
@@ -149,7 +164,7 @@ public partial class CombatFeedback
         foreach (var m in _muzzles)
             lights.Offer(Point(m.Point),Hostile,76,5.2f*(1-Mathf.SmoothStep(0,.19f,_time-m.Born)));
         foreach (var area in _areas)
-            lights.Offer(Point(area.Point),Hostile,area.Radius+42,4*(1-Mathf.SmoothStep(.04f,.36f,_time-area.Born)));
+            lights.Offer(Point(area.Point),StrikeTint(area.Pattern),area.Radius+42,4*(1-Mathf.SmoothStep(.04f,.36f,_time-area.Born)));
     }
 
     private void DrawFlightPath(ProjectileModel round, float alpha)
@@ -250,22 +265,21 @@ public partial class CombatFeedback
                 Sweep(point,point+side*19,point-axis*(punch ? 16 : 42)*power+side*12,3,tint);
             }
         }
-        foreach (var (from,center,radius,born,press) in _areas)
+        if (IsInstanceValid(_boss) && _boss is { PressWarning:true, Engaged:true, ShowArena:true } && !_player.IsDead)
+            foreach (var zone in _boss.StrikeZones)
+                DrawStrike(zone,_boss.StrikePattern,still ? .65f : _boss.PressProgress,false,alpha);
+        foreach (var (from,center,radius,born,pattern,zone) in _areas)
         {
             float age = (_time-born)/.36f;
             if (age>=1) continue;
             float t = still ? .45f : age;
             var tint = Fade(Hostile,alpha*(1-age*age));
-            if (press)
+            if (pattern>=0)
             {
-                for (int s=-1;s<=1;s+=2)
-                {
-                    var edge = center+Vector2.Right*radius*s;
-                    Sweep(from,edge+Vector2.Up*112,edge,9,tint,.32f,.6f);
-                    Crescent(edge,Vector2.Up,6,23,6,Fade(Hot,tint.A));
-                }
+                DrawStrike(zone,pattern,still ? 0 : t,true,tint.A);
+                continue;
             }
-            else if (from.DistanceSquaredTo(center)>4)
+            if (from.DistanceSquaredTo(center)>4)
                 Stream(from,center,Vector2.Up*44,3,tint,1-(1-t)*(1-t));
             Erupt(center,radius,t,tint,false);
         }

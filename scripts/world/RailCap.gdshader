@@ -2,6 +2,7 @@ shader_type spatial;
 #include "res://scripts/world/SurfaceMaps.gdshaderinc"
 
 uniform float clock;
+uniform vec3 board_shadow = vec3(0.);
 instance uniform bool worn = false;
 instance uniform bool sticky = false;
 instance uniform vec2 miter;
@@ -77,5 +78,15 @@ void fragment() {
             ALBEDO = inlay*(.36+.23*polish);
             EMISSION = inlay*(.62+.45*flux+.64*line)+vec3(.62)*stamp;
         }
+    }
+    // Let the mineral show on either side of a grind. Evaluate in world
+    // coordinates so this contact shadow crosses a joint with the board.
+    if (board_shadow.z>0.) {
+        vec2 offset = (INV_VIEW_MATRIX*vec4(VERTEX,1.)).xy-board_shadow.xy;
+        float d = length(offset/vec2(board_shadow.z+7.,18.));
+        float contact = 1.-smoothstep(.56,1.15,d);
+        EMISSION *= 1.-.88*contact;
+        ALBEDO *= 1.-.82*contact;
+        ROUGHNESS = mix(ROUGHNESS,.93,contact);
     }
 }

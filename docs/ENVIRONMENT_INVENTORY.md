@@ -38,6 +38,10 @@ Follow the colored pipe couplings above the machinery to identify the bays. The 
 
 Run `ShipSmoke.gd` windowed at 16:9 with `--fixed-fps 60` and `-- --mission-smoke`, then `python -B -c "from tools.CharacterGallery import ship_gallery; ship_gallery()"` to refresh the gallery.
 
+`GuardianSequence` stages each sector’s final transmission in a separate viewport over the settled results. The six shots use the freight hold, two damaged tugs, Iva’s tow cable, Pa’s workbench, the lift plans and the family charging table. Reduced Motion holds a composed still. [View the six scenes, results and crew deck (ending spoilers)](art/Homecoming.jpg).
+
+`MinerModel` supplies the same miners on both sides of the return trip. The survey antenna and magnifier identify Iva at the Bridge. The welding mask belongs to Pa at the Foundry, and Ma wears a lift lamp at the Hangar. `ShipDeck.Crew` derives the occupied consoles from completed guardians, including the one just defeated. The mechanics pass behind the newly staffed consoles. These models have no collision or interaction areas.
+
 ![Bridge previews of a frozen planet, rocky planet, abandoned ship and abandoned station](art/Destinations.jpg)
 
 `OrbitPreview` reuses two planet views, a damaged mining ship, a station docking ring, an asteroid cluster and a warship for each fleet. The orbital map renders a seeded hemisphere. The main mineral tints the highlands, the secondary tints the coasts and a third deposit, when present, colors the summits. Barren planets keep their cratered surface. Rocky, barren and derelict planets have a small companion. The points and labels are selectable together. A ring marks the selection, filled points mark visits and mint checks mark cleared areas. The guardian signal appears at the center of the sector's first discovery after 20 area clears. The scanner, planet outside the ship, rings, atmosphere and reflected light change color with sector travel. In the Hangar, the expedition and drill previews follow their own selections.
@@ -73,6 +77,8 @@ Grass, ferns and kelp at the track edge bend in the direction of the passing boa
 `RiderModel.PoseRide` compresses the torso under charge, stretches it on release and tucks the arms at speed. A marginal landing uses the signed fraction of the landing tolerance for a recovery swing. A perfect landing gets a short snap and two gold strokes along the floor tangent. On the ship Ren checks the board and glove and surveys the bay. During a grind, larger balance errors draw wider, faster corrections.
 
 `EnergyBoard.gdshader` runs on a curved mesh with extra cross-sections at the nose and tail. `RiderModel.BuildDeck` caches the mesh and grind clearance samples together. `GripPoint` follows the same profile. The conductors fork around the seal on the underside, and the graphite inserts carry the equipped mineral color through flips. The hover rings and light follow the board and nozzle.
+
+The rim on painted armor broadens in shadow and narrows against bright skies. On a luminous grind, look for the dark lower edge of the board and a short contact shadow across the inlay. `RailCap.gdshader` samples the board span and grind height in world space so the shadow can straddle a joint. The light, shadow and board runner leave the grind pivot and rail height unchanged.
 
 **[Rider gear](RIDER_GEAR.md):** Ren starts in gray armor with a black visor and a white board and hover beam. `RiderModel.Gear.cs` fits a brow, chest frame, shoulder plates and jet housings by mineral and quality. The board changes curvature, conductor pattern, glow, exhaust and wake. Keep paint and sky reflections local to each rider. The inventory preview, live rider and ghost share geometry. Preserve bare metal, ivory accents and status lamps. Some older gallery images show Ren's earlier colors. [Compare the current rider and drop models](art/RiderGear.jpg).
 
@@ -176,7 +182,11 @@ godot --windowed --fixed-fps 60 --script res://tools/TechniqueSmoke.gd -- --miss
 python -B -c "from tools.CharacterGallery import motion_gallery, air_flip_playback; motion_gallery(); air_flip_playback()"
 ```
 
-The ship and missions use the same 3D board effects. Both keep the hidden board pivot and skip the old sprite glow and particle pool. `CombatFeedback.Trail.cs` samples both board edges. As [momentum](GAMEPLAY_REVIEW.md#manuals-and-wall-rides) builds, the wake brightens and lengthens from 0.15 to 0.23 seconds. It narrows and contracts to 0.055 seconds during a spin. Each ribbon tapers along its own path, with a continuous texture through turns and rolls. The board's own exhaust runs on surfaces. Landing spray follows the floor normal and scales with descent speed. Rain produces droplets, snow and sand tint the dust, and wind carries it sideways. Each particle keeps the finish at emission: filings, ice chips, splinters, leaves, rock, geode shards or arcs. Reduced Motion removes the wake and thins the spray; Reduced Flash steadies the contact glow and dims sparks.
+The ship and missions use the same 3D board effects. Both keep the hidden board pivot and skip the old sprite glow and particle pool. `CombatFeedback.Trail.cs` samples both board edges. As [momentum](art/Momentum.jpg) builds, the wake brightens and lengthens from 0.15 to 0.23 seconds. It narrows and contracts to 0.055 seconds during a spin. Each ribbon tapers along its own path, with a continuous texture through turns and rolls. The board's own exhaust runs on surfaces. Landing spray follows the floor normal and scales with descent speed. Rain produces droplets, snow and sand tint the dust, and wind carries it sideways. Each particle keeps the finish at emission: filings, ice chips, splinters, leaves, rock, geode shards or arcs. Reduced Motion removes the wake and thins the spray; Reduced Flash steadies the contact glow and dims sparks.
+
+`RiderModel` banks the board into a wall and pitches it along the rider's path. The shoulders and hands use the installed grind's reach. On the deck, [landing poses](art/Landings.jpg) use the signed angle at contact to follow the first edge down. Reduced Motion skips the extra sway and rebound.
+
+The violet wall markings brighten near the live board. A kick leaves a pulse, and the revealed sky rail gets a row of downward chevrons along its actual span. Iva’s signal rings have numbered move labels, an icon per move and two paired lights on the next ring. Ordinary parkour rings stay cyan. A successful pass pulses at the ring center. Reduced Motion holds the markers still.
 
 The resting shield shows broken arcs and narrow seams around a clear center. Activation and impact use the full panels. A ready Static Discharge traces three short arcs outside the rim.
 
@@ -219,6 +229,12 @@ Set `MissionRunData.RobotColors` before the mission view is built to give the in
 `SmokeGeometry` holds up to 96 plumes in a single lit surface at Z = −15. Move the smoke along the sightline through its source so each puff starts behind the armor. Clouds detach as the source moves, lose momentum, rise and drift with the wind. The shader uses the age of each puff to roll the edges and break up the center. Landings throw dust along the slope, and rain shifts the mix toward spray. Damaged enemies at or below 28% health vent smoke between attack warnings.
 
 The ship projects station markers from the 640×360 deck and draws the prompts directly on the 960×540 canvas. During missions, the route meter marks the current segment in amber and earlier segments in cyan. Lessons sit above the trick bar, with temporary notices above the lesson. The HUD projects damage numbers above health and status labels. Cast names sit below the live timers. A guardian's phase and HP stay at the top center of the screen. Its arena gantry stands on the approach to keep the first volley visible.
+
+The [mission HUD and menus](art/RideFeedback.jpg) use a shared dark fade behind the instruments, an arc for momentum and a lit strip for active tricks. On extraction, the preview uses the actual gear or module case selected from the haul. `MissionResults` preserves bag order, scroll position during review and the Power comparison on each card.
+
+`CombatFeedback.Strikes` builds the [guardian attacks](art/GuardianStrikes.jpg) on the hit plane. The projected lower edge carries two timing lights. They meet when the warning expires. A pair of upper marks shows the height limit; **Highlight rails and strike edges** adds dashed side guides. Use the frozen `StrikeZones` and `StrikePattern` through release, including the Crown’s borrowed attacks. Check that Glass Fang leaves room below its blades and that the gap between Spore Engine’s roots stays clear.
+
+To refresh these three sheets, run `MenuSmoke`, `CampaignSmoke`, `SectorSmoke`, `MomentumSmoke`, `MineralRailSmoke` and `MasterySmoke` sequentially in a window at `--fixed-fps 60` with `-- --mission-smoke --1080p`. Add `--menu-preview` to Menu and `--campaign --survey-seed=731` to the others. Run `python -B -c "from tools.CharacterGallery import feedback_gallery; feedback_gallery()"`.
 
 The tip of Ice Lance travels with its light and sheds cold mist along the release line. Prism Beam splits into two colored rays, and Flamethrower's center jet reaches the target as the outer flames curl upward. Blast Furnace and Frost Nova leave the center of the shockwave clear around Ren. Reduced Motion fixes the rim at the attack radius and stops the blades orbiting. Reduced Flash dims the effects. The bottom pair shows successive moments in the same Ultimate with both options switched on for the right frame.
 
@@ -506,7 +522,7 @@ At a region change, paired landmarks and marker lights show both landscapes. On 
 
 ### Rideable scenery
 
-[Rideable scenery in all 22 regions](art/RideWalls.jpg) · [Practice and sky rail controls](GAMEPLAY_REVIEW.md#manuals-and-wall-rides)
+[Rideable scenery in all 22 regions](art/RideWalls.jpg) · [Practice and sky rail controls](GAMEPLAY_REVIEW.md#manuals-momentum-and-wall-rides)
 
 The last Practice straight and each region change after the opening ride have a climbable feature behind the deck. Each incoming region has two designs. For example, the jungle has a buttressed tree and a palm-covered ledge, the launch bay has stacked freight and loading shutters, and the drive core has heat exchangers and coolant tanks. The landscape seed and stretch select a design and its details. Returning to the same spot on the same route preserves both.
 
@@ -707,7 +723,7 @@ The pad tops provide a second cue alongside the glowing arrows. Boost pads have 
 
 ![Sixteen grind profiles at the same scale and two live examples showing board contact and a worn crossing](art/GrindSurfaces.jpg)
 
-Look for a brushed gray metal strip and paired marks at exposed ends. **Highlight rails** outlines ordinary rails in silver, worn rails in orange-red and mineral rails in their effect color. Black rails use a cool silver rim. The ship practice rail uses the same rendering path. Wall faces, braces, crystal tips and hanging details are decorative.
+Look for a brushed gray metal strip and paired marks at exposed ends. **Highlight rails and strike edges** outlines ordinary rails in silver, worn rails in orange-red and mineral rails in their effect color. Black rails use a cool silver rim. The ship practice rail uses the same rendering path. Wall faces, braces, crystal tips and hanging details are decorative.
 
 Small branching cracks cross the lip of worn lines. Grinding adds strain across connected spans and repeat landings. Only the line under the board shakes, by up to 0.55 px. Jumping off stops the motion and preserves the strain. After 1.1 seconds of total contact the line drops, then returns after four seconds with its wear timer reset. Reduced Motion stops shaking; either Reduced Motion or Reduced Flash steadies the glow. Outside the guaranteed worn platforms, optional lines have an 18% seeded chance of wear, excluding mineral lines, the start, gap crossings and event tiles.
 
@@ -726,10 +742,10 @@ After the opening ride, one in three eligible lines rolls a mineral. Most match 
 | Strip and marking | What the grind does | Home regions |
 |---|---|---|
 | **Cinder** · red-orange vents | After 1.8 m, then every 4 m, throw sparks that hit enemies within 5 m, including flyers. | Industrial, Cinder vents |
-| **Verdant** · green crosses | Repair 2% of maximum hull per 3 m while damaged. Five repairs per line. Full hull preserves charges. | Jungle, Rolling hills, Verdant grove |
+| **Verdant** · green crosses | Repair 2% of maximum hull per 3 m while damaged. Five squares below the balance meter show remaining repairs. Full hull preserves charges. | Jungle, Rolling hills, Verdant grove |
 | **Azure** · ice-blue snowflakes | After 1.8 m, then every 7.5 m, a frost wave travels 10 m ahead. Chill slows enemies by 40% for two seconds and sets up [Shatter](TRICK_SUBMODULES.md). | Snow peaks, Underwater, Azure fjord |
 | **Solar** · yellow chevrons | Accelerate toward 120% of the usual rail speed limit. Carry the speed into an ollie or off the end. | Sky city, Solar storm |
-| **Lumen** · pearl-white diamonds | After 3 m, a prism blocks one projectile. It lasts until used or one second after leaving the line. Contact and hazards bypass it. | Desert, Ancient ruins, Lumen dunes |
+| **Lumen** · pearl-white diamonds | After 3 m, **PRISM READY** means the next projectile will be blocked. Leaving starts a one-second countdown under the cargo display. Contact and hazards bypass the prism. | Desert, Ancient ruins, Lumen dunes |
 | **Umbra** · black with silver edges and paired clamps | Sticky traction holds the board uphill and keeps balance centered. Arcs link the board to the rail. Look for the infinity symbol. | Caves, Umbra depths |
 
 The whole connected line shares one effect and its remaining charges. Passing a joint, turning back, remounting or returning from a checkpoint never refills a spent line. Mineral lines cannot wear out. The random roll skips the starting tile, events, crossings, hidden rails and authored worn lines. Campaign and solo trials use the same placement sequence; solo trials skip random wear. In Caves and Umbra depths, the Parkour event adds two black rails between the three rings. The deck route remains open.

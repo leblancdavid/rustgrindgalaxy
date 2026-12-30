@@ -162,6 +162,7 @@ func cross(rider,tile,fixtures,first,record,retry,mode=""):
 	var overhang = 0
 	var patrol = get_nodes_in_group("mobs").filter(func(m):
 		return "RailPatrol" in m and m.RailPatrol and m.GuardedTile==tile)
+	var rival = patrol.filter(func(m): return m.Grinding and m.CurrentHealth>0)
 	var warnings = {}
 	var lines = []
 	var route = []
@@ -202,9 +203,10 @@ func cross(rider,tile,fixtures,first,record,retry,mode=""):
 			if first and rider.CourseLine==1 and rider.RailRemaining>210:
 				assert(fixtures.CheckPatrol(current_scene,tile))
 			if damage and rider.CourseLine==1 and rider.RailRemaining<108 and rider.CurrentHealth==before:
+				var protected_before = rider.GodMode
 				rider.GodMode = false
 				rider.TakeDamage(3)
-				rider.GodMode = true
+				rider.GodMode = protected_before
 				assert(rider.CurrentHealth<before and not rider.IsDead,str([before,rider.CurrentHealth,rider.TrickArmor,rider.InvulnerabilityTimeRemaining]))
 		var release = 12 if late else 58
 		if perfect: release = 36
@@ -246,16 +248,19 @@ func cross(rider,tile,fixtures,first,record,retry,mode=""):
 	for action in ["ride_jump","ui_right","grind","trick_flip"]: hold(action,false)
 	var passed = lines==range(1,last+1) and jumps==last-1 and x>1210 and rider.is_on_floor() and not rider.IsRecovering
 	if mode!="":
-		print("Layout ",tile.CourseVariant," ",mode," high=",high," rival jump=",jumped," bonus=",current_scene.TransferPoints-bonus)
-		if mode=="perfect" and passed:
-			var expected = 125+100*(last-1)+(0 if damage else 200)+(150 if trick else 0)
-			assert(current_scene.TransferPoints-bonus==expected)
+		# Starter gear can leave the rival alive until the next pass. Count
+		# King of the Rails only on the attempt that actually defeated it.
+		var defeated = rival.size()==1 and (not is_instance_valid(rival[0]) or rival[0].CurrentHealth==0)
+		var expected = 125 if defeated else 0
+		if mode=="perfect":
+			expected += 100*(last-1)+(0 if damage else 200)+(150 if trick else 0)
 			assert(high==(tile.CourseVariant==5))
+		elif mode=="early" and tile.CourseVariant==6:
+			expected += 200 # A clean retry earns the missed Rail Surfer once.
+		var gained = current_scene.TransferPoints-bonus
+		print("Layout ",tile.CourseVariant," ",mode," high=",high," rival jump=",jumped," defeated=",defeated," bonus=",gained)
+		assert(gained==expected,str([tile.CourseVariant,mode,gained,expected,route]))
 		if mode in ["early","overhang"]: assert(not high)
-		if mode!="perfect":
-			# A clean retry can earn the missed Rail Surfer once.
-			var missed = 200 if mode=="early" and tile.CourseVariant==6 else 0
-			assert(current_scene.TransferPoints-bonus==missed)
 	if record: assert(warnings.has(true) and warnings.has(false),"Both guards should telegraph an attack")
 	if not passed or record or not rider.GodMode:
 		print("Crossing ",tile.Zone," g=",rider.GravityScale," ",route," end=",rider.position-tile.position," damage=",before-rider.CurrentHealth)

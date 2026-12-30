@@ -41,11 +41,10 @@ public partial class CombatFeedback
         string name = _boss.IsWarden ? Campaign.Guardians[_boss.Sector] : "Sentinel";
         string phase = !_boss.IsWarden ? "" : _boss.FinalPhase ? "   III" : _boss.Enraged ? "   II" : "   I";
         var tint = _boss.Enraged ? Colors.Salmon : Gold;
-        GameUi.Slab(this,new(origin-new Vector2(11,22),new(302,35)),new Color(GameUi.Ink,.95f),7);
-        GameUi.Slab(this,new(origin-new Vector2(14,22),new(11,35)),GameUi.Rust,7);
         Text($"{name}{phase}",origin-Vector2.Down*6,14,Hot);
         string hp = $"{_boss.CurrentHealth} / {_boss.MaxHealth}";
         Text(hp,origin+new Vector2(280-GameUi.Italic.GetStringSize(hp,fontSize:13).X,-6),13,tint);
+        DrawRect(new(origin-Vector2.One,new(282,10)),Ink);
         DrawRect(new(origin,new(280,8)),new Color("432739"));
         DrawRect(new(origin,new(280f*_boss.CurrentHealth/_boss.MaxHealth,8)),tint);
         DrawRect(new(origin,new(280f*_boss.CurrentHealth/_boss.MaxHealth,2)),tint.Lightened(.47f));
@@ -64,28 +63,21 @@ public partial class CombatFeedback
             float fade = 1-Mathf.SmoothStep(.95f,1.32f,elapsed);
             float slide = _settings.ReducedMotion ? 0 : 1-Mathf.SmoothStep(0,.28f,elapsed);
             var start = origin+new Vector2(32-28*slide,16);
-            GameUi.Slab(this,new(start,new(216,22)),Fade(GameUi.Ink,fade),6);
-            GameUi.Slab(this,new(start,new(34,22)),Fade(GameUi.Rust,fade),6);
-            Text($"{_boss.Sector+1:00}",start+new Vector2(8,16),14,Fade(Hot,fade));
+            Text($"{_boss.Sector+1:00}",start+new Vector2(8,16),14,Fade(GameUi.Warning,fade));
+            DrawLine(start+new Vector2(34,4),start+new Vector2(29,18),Fade(GameUi.Rust,fade),2,true);
             Text(identity,start+new Vector2(42,16),13,Fade(GameUi.Amber,fade));
         }
         if (!_boss.PressWarning || !_boss.Engaged || _player.IsDead) return;
         foreach (var zone in _boss.StrikeZones)
+            WarnStrike(zone,_boss.StrikePattern,_boss.PressProgress);
+        var cue = StrikeTint(_boss.StrikePattern);
+        float span = GameUi.Italic.GetStringSize(_boss.PressAdvice,fontSize:15).X*.5f;
+        Text(_boss.PressAdvice,origin+new Vector2(140-span,29),15,cue);
+        for (int s=-1;s<=1;s+=2)
         {
-            // With a pitched perspective lens the top of the strike projects wider.
-            var topLeft = Project(zone.Position,0);
-            var topRight = Project(new(zone.End.X,zone.Position.Y),0);
-            var bottomRight = Project(zone.End,0);
-            var bottomLeft = Project(new(zone.Position.X,zone.End.Y),0);
-            DrawColoredPolygon([topLeft,topRight,bottomRight,bottomLeft],
-                Fade(Colors.OrangeRed,_settings.ReducedFlash ? .16f : .14f + .18f*_boss.PressProgress));
-            DrawPolyline([topLeft,topRight,bottomRight,bottomLeft,topLeft],Gold,2);
-            float inset = Mathf.Clamp((85-topLeft.Y)/(bottomLeft.Y-topLeft.Y),0,1);
-            var edge = topLeft.Lerp(bottomLeft,inset);
-            DrawLine(edge,edge.Lerp(topRight.Lerp(bottomRight,inset),_boss.PressProgress),Colors.White,4);
+            var p = origin+new Vector2(140+s*(span+10),23);
+            DrawPolyline([p+new Vector2(s*5,-5),p,p+new Vector2(s*5,5)],cue,2.5f,true);
         }
-        GameUi.Slab(this,new(origin.X+68,origin.Y+20,144,23),GameUi.Ink,5);
-        DrawString(GameUi.Italic,origin+new Vector2(68,36),_boss.PressAdvice,HorizontalAlignment.Center,144,14,GameUi.Amber);
     }
 
     private void DrawChill(EnemyBase enemy, Vector2 at) =>

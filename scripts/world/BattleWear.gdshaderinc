@@ -15,10 +15,15 @@ instance uniform vec3 hull_tint = vec3(0.);
 // upward-facing bevels as individual plates turn through the view.
 instance uniform vec3 sky_return = vec3(0.);
 vec3 coat_reflection(vec3 normal, vec3 eye, float gloss) {
+    if (sky_return == vec3(0.)) return vec3(0.);
     vec3 ray = reflect(-eye,normal);
     float line = 1.-smoothstep(.03,.22,abs(ray.y-.14+.15*ray.x));
-    float edge = pow(1.-clamp(dot(normal,eye),0.,1.),3.);
-    return sky_return*(.48*edge+.17*line*gloss+.098*smoothstep(.1,.9,ray.y));
+    // Broaden the cool rim in shadow. In pale skies keep just the grazing
+    // highlight so the shoulders and helmet retain their dark side planes.
+    float light = smoothstep(.09,.65,dot(sky_return,vec3(.213,.715,.072)));
+    float edge = pow(1.-clamp(dot(normal,eye),0.,1.),mix(1.65,3.45,light));
+    vec3 rim = mix(vec3(.44,.87,1.),sky_return,.46)*mix(1.26,.84,light);
+    return rim*edge+sky_return*(.17*line*gloss+.098*smoothstep(.1,.9,ray.y));
 }
 vec3 rider_paint(vec3 paint) {
     if (hull_tint != vec3(0.) && paint.r > paint.g*2.1 && paint.r > paint.b*2.) {

@@ -4,6 +4,45 @@ func pad(button, pressed):
 	ride_button(button,pressed)
 	await frames(3)
 
+func guardian_receipt(sector):
+	change_scene_to_file("res://scenes/ui/MissionResults.tscn")
+	await scene_changed
+	await frames()
+	assert(current_scene.has_node("GuardianStory/Transmission") and not current_scene.get_node("Panel").visible)
+	var caption = current_scene.get_node("GuardianStory/Transmission")
+	assert(not caption.text.is_empty() and caption.text == current_scene.find_child("SummaryLabel",true,false).text)
+	var camera = current_scene.get_node("GuardianStory").find_child("StoryCamera",true,false)
+	var initial_size = camera.size
+	var find = current_scene.find_child("FeaturedFind",true,false)
+	await frames(74)
+	# Iva's return runs with reduced motion. Other shots move in on the scene.
+	assert(is_equal_approx(camera.size,initial_size) == (sector==2))
+	# The pickup reveal should wait until the transmission is dismissed.
+	assert(not find.is_visible_in_tree() and (find.scale == Vector2.ONE) == (sector==2))
+	await capture("story-"+str(sector))
+	if sector==1:
+		await frames(405)
+	elif sector==2:
+		click(caption)
+		await frames()
+	elif sector==3:
+		await pad(JOY_BUTTON_B,true)
+		await pad(JOY_BUTTON_B,false)
+	else:
+		await tap(KEY_ESCAPE if sector==4 else KEY_ENTER)
+	assert(current_scene.name=="MissionResults" and not current_scene.has_node("GuardianStory"))
+	assert(current_scene.find_child("Return",true,false).has_focus())
+	assert(find.is_visible_in_tree())
+	assert(current_scene.find_child("Loot",true,false).get_children().any(func(item): return item.accessibility_name == find.tooltip_text))
+	await frames(47)
+	assert(find.scale.is_equal_approx(Vector2.ONE))
+
+func check_crew(cleared):
+	var deck = current_scene.get_node("Deck/ShipInterior")
+	assert(deck.has_node("Iva") == (cleared>=3))
+	assert(deck.has_node("Pa") == (cleared>=4))
+	assert(deck.has_node("Ma") == (cleared>=6))
+
 func check_gantries():
 	var view = root.get_camera_3d().get_parent()
 	var rigs = view.find_children("SectorRig*","Node3D",false,false)
@@ -266,7 +305,9 @@ func run():
 			assert(not keeper.get_node("LeftDrive").basis.is_equal_approx(drive))
 			await frames(24)
 			await capture("keeper")
-			await frames(45)
+			await frames(37)
+			await capture("impact-0")
+			await frames(8)
 			assert(not boss.PressWarning)
 		for enemy in actors.get_children():
 			if enemy.has_method("TakeDamage"): enemy.TakeDamage(100000,player)
@@ -297,12 +338,14 @@ func run():
 			assert(not current_scene.find_child("CourierShuttle",true,false).visible)
 			assert(current_scene.IsMissionComplete() and not player.can_process())
 		await frames(3)
+	await guardian_receipt(0)
 	state.LoadData()
 	assert(fixtures.FirstSectorCleared(state))
 	change_scene_to_file("res://scenes/game/MissionTerminal.tscn")
 	await scene_changed
 	assert(current_scene.find_child("Trophy0",true,false).visible)
 	assert(not current_scene.find_child("Trophy1",true,false))
+	check_crew(1)
 	await frames(26)
 	await capture("arcade-trophy")
 	await open_bridge()
@@ -392,10 +435,22 @@ func run():
 			else: assert(sound.playing, cue)
 		if sector == 1: assert(guardian.PressWarning and guardian.SlowRemaining > 0)
 		await capture("strike-"+str(sector))
-		await frames(40)
-		assert(not guardian.PressWarning and guardian.SlowRemaining == 0)
 		var settings = load("res://tools/MobFixtures.cs").new()
 		current_scene.add_child(settings)
+		if sector==4:
+			settings.SetContrast(true)
+			settings.SetVisualOptions(true)
+			await frames(6)
+			assert(guardian.PressWarning and guardian.PressAdvice == "MOVE RIGHT")
+			await capture("strike-guides")
+			settings.SetContrast(false)
+			settings.SetVisualOptions(false)
+			await frames(30)
+		else:
+			await frames(36)
+		await capture("impact-"+str(sector))
+		await frames(4)
+		assert(not guardian.PressWarning and guardian.SlowRemaining == 0)
 		if sector == 5:
 			# Reduced Motion keeps the regular lens. Check both ends of the
 			# diadem at the top of the Crown's 35 px patrol arc.
@@ -442,16 +497,32 @@ func run():
 		assert(Engine.time_scale==1)
 		assert(fixtures.CheckStory(state,21))
 		await frames(4)
+		if sector<5:
+			if sector==2: settings.SetVisualOptions(true)
+			await guardian_receipt(sector)
+			await tap(KEY_ENTER)
+			await frames(5)
+			check_crew(sector+1)
+			if sector==2:
+				var reset = load("res://tools/MobFixtures.cs").new()
+				root.add_child(reset)
+				reset.SetVisualOptions(false)
+				reset.queue_free()
 	change_scene_to_file("res://scenes/ui/MissionResults.tscn")
 	await scene_changed
 	await frames()
 	var finale = current_scene.find_child("SummaryLabel",true,false).text
+	assert(current_scene.get_node("GuardianStory/Transmission").text==finale)
 	assert(finale.contains("I waited") and finale.contains("Ma rode up") and finale.contains("All four of us"))
 	await frames(20)
 	if DisplayServer.get_name() != "headless":
 		assert(current_scene.get_node("RailSignal").playing)
 		await frames(48)
 		assert(current_scene.get_node("DockLatches").playing)
+	await capture("story-5")
+	await tap(KEY_ENTER)
+	assert(current_scene.name=="MissionResults" and not current_scene.has_node("GuardianStory"))
+	await frames(47)
 	var loot = current_scene.find_child("Loot",true,false)
 	assert(loot.get_parent().get_global_rect().encloses(loot.get_child(0).get_global_rect()))
 	for card in loot.get_children():
@@ -462,6 +533,7 @@ func run():
 	await tap(KEY_ENTER)
 	await frames(62)
 	assert(current_scene.name=="MissionTerminal")
+	check_crew(6)
 	if DisplayServer.get_name() != "headless":
 		assert(current_scene.get_node("Deck/Dialogue").stream.resource_path.ends_with("Crew.wav"))
 		assert(not current_scene.has_node("Deck/Receiver"))

@@ -144,7 +144,7 @@ public partial class CombatFeedback : Node2D
 
     internal Vector2 Plane(Vector3 p)
     {
-        var hit = MissionView3D.AtDepth(_camera,p,16);
+        var hit = MissionView3D.AtDepth(_camera,p,FrontDepth);
         return new(hit.X,-hit.Y);
     }
 
@@ -374,7 +374,9 @@ public partial class CombatFeedback : Node2D
 
     private Vector2 Project(Vector2 p,float z = 6) => _camera.UnprojectPosition(MissionView3D.Point(p,z));
     private static Color Fade(Color c, float alpha) => new(c, Mathf.Clamp(alpha, 0, 1));
-    private static Vector3 Point(Vector2 p) => new(p.X,-p.Y,16);
+    private const float FrontDepth = 16;
+    private float _strokeDepth = FrontDepth;
+    private Vector3 Point(Vector2 p) => new(p.X,-p.Y,_strokeDepth);
     private void BeginSurface()
     {
         _effects.SurfaceBegin(Mesh.PrimitiveType.Triangles,_effects == _smoke ? _vapor : _paint);
@@ -491,6 +493,14 @@ public partial class CombatFeedback : Node2D
     public override void _Draw()
     {
         if (!IsInstanceValid(_camera)) return;
+        // A shared falloff at the screen edges keeps the instruments readable
+        // over snow and sunlit clouds without a separate background per label.
+        var screen = GetViewportRect().Size;
+        var shade = new Color(GameUi.Ink,.94f);
+        var clear = new Color(GameUi.Ink,0);
+        GameUi.Wash(this,new(0,0,screen.X,116),shade,clear,true);
+        GameUi.Wash(this,new(0,screen.Y-142,screen.X,82),clear,shade,true);
+        DrawRect(new(0,screen.Y-60,screen.X,60),shade);
         DrawHealth();
         if (_player.GetParent() is World world)
         {
@@ -503,9 +513,9 @@ public partial class CombatFeedback : Node2D
                 string arrow = center.Y < 0 ? "↑ " : center.Y > viewport.Y ? "↓ " : "";
                 var point = new Vector2(Mathf.Clamp(center.X-73,4,viewport.X-150),
                     Mathf.Clamp(center.Y < 120 ? center.Y+16 : center.Y-45,76,viewport.Y-126));
-                GameUi.Slab(this,new(point,new(146,20)),GameUi.Ink,4);
-                DrawString(GameUi.Italic,point+new Vector2(0,15),$"{arrow}2 {pickup.Mineral}{bonus}",
-                    HorizontalAlignment.Center,146,13,GameUi.Cyan);
+                string label = $"{arrow}2 {pickup.Mineral}{bonus}";
+                DrawStringOutline(GameUi.Italic,point+new Vector2(0,15),label,HorizontalAlignment.Center,146,13,4,Ink);
+                DrawString(GameUi.Italic,point+new Vector2(0,15),label,HorizontalAlignment.Center,146,13,GameUi.Cyan);
             }
             if (world.ActiveLevel.UpperCache is { } high && world.ActiveLevel.LowerCache is { } low)
             {
@@ -518,7 +528,8 @@ public partial class CombatFeedback : Node2D
                 Vector2 point = Project(mark.GlobalPosition);
                 if (point.X < -20 || point.X > viewport.X+20) continue;
                 point.Y = Mathf.Max(90,point.Y-(mark is EnemyBase ? 49 : 25));
-                GameUi.Slab(this,new(point.X-35,point.Y-17,70,21),GameUi.Ink,5);
+                DrawStringOutline(GameUi.Italic,new(point.X-35,point.Y-2),world.ActiveLevel.MarkName,
+                    HorizontalAlignment.Center,70,13,4,Ink);
                 DrawString(GameUi.Italic,new(point.X-35,point.Y-2),world.ActiveLevel.MarkName,
                     HorizontalAlignment.Center,70,13,GameUi.Amber);
                 DrawColoredPolygon([point+new Vector2(-6,6),point+new Vector2(6,6),point+new Vector2(0,13)],GameUi.Amber);
@@ -534,19 +545,28 @@ public partial class CombatFeedback : Node2D
                 }
             }
         }
+        var bounds = GetViewportRect().Size;
+        var rider = Project(RiderPosition);
+        var meter = _player.IsGrinding || _player.IsManual ? GrindMeter.Bounds(rider,bounds) : default;
         if (_settings.Numbers)
         foreach (var (kind, amount, born) in _hull)
         {
             int line = kind == "block" ? 0 : kind == "hit" ? 1 : 2;
             Color color = line == 0 ? Ion : line == 1 ? Colors.Salmon : Colors.LightGreen;
             string prefix = line == 0 ? "BLOCK " : line == 1 ? "−" : "+";
-            Text($"{prefix}{amount:0.#}", Project(RiderPosition) + new Vector2(_player.IsGrinding ? -110 : -58,-55 + 16*line - (_settings.ReducedMotion ? 0 : 22*(_time-born))),
-                14, Fade(color, (.8f - (_time-born))*5));
+            string text = $"{prefix}{amount:0.#}";
+            float x = rider.X-58;
+            if (meter.HasArea())
+            {
+                x = meter.Position.X-10-GameUi.Italic.GetStringSize(text,fontSize:14).X;
+                if (x<5) x = meter.End.X+10;
+            }
+            float age = _time-born;
+            Text(text,new(x,rider.Y-55+16*line-(_settings.ReducedMotion ? 0 : 22*age)),14,Fade(color,(.8f-age)*5));
         }
         // Newest hit gets the nearest line. Stagger slower periodic numbers
         // above it and keep the strip across the top clear for objectives.
         int used = 0;
-        var bounds = GetViewportRect().Size;
         for (int i=_hits.Count-1;_settings.Numbers && i>=0 && used<_numberPositions.Length;i--)
         {
             var hit = _hits[i];
@@ -557,6 +577,11 @@ public partial class CombatFeedback : Node2D
             var pos = point + new Vector2(5, -hit.Style.NumberHeight - (_settings.ReducedMotion ? 0 : 24*age));
             pos.X = Mathf.Min(pos.X,bounds.X-51);
             pos.Y = Mathf.Clamp(pos.Y,93,bounds.Y-100);
+            if (meter.HasArea() && meter.Intersects(new(pos.X,pos.Y-20,49,24)))
+            {
+                if (meter.Position.Y>=100) pos.Y = meter.Position.Y-7;
+                else pos.X = meter.End.X+56<bounds.X ? meter.End.X+7 : meter.Position.X-56;
+            }
             for (int j=0;j<used;j++)
             {
                 var gap = (pos-_numberPositions[j]).Abs();
@@ -579,9 +604,8 @@ public partial class CombatFeedback : Node2D
             var caption = _captions[i];
             float alpha = Mathf.Min(1, (caption.Until - _time) * 6);
             float y = top + i * 20;
-            float width = GameUi.Italic.GetStringSize(caption.Text,fontSize:13).X + 23;
-            GameUi.Slab(this,new(15,y-2,width,18),Fade(GameUi.Ink,.83f*alpha),4);
-            GameUi.Slab(this,new(14,y-2,7,18),Fade(caption.Color,alpha),4);
+            DrawCircle(new(19,y+7),4,Fade(GameUi.Ink,alpha),true,-1,true);
+            DrawCircle(new(19,y+7),2.5f,Fade(caption.Color,alpha),true,-1,true);
             Text(caption.Text, new Vector2(27, y + 12), 13, Fade(caption.Color.Lerp(Colors.White, .25f), alpha));
         }
     }

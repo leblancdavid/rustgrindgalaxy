@@ -17,6 +17,7 @@ instance uniform bool hazard_stripes = false;
 instance uniform vec4 signal_mark = vec4(0.);
 // Lower left and span in mission units. Only rideable scenery carries arrows.
 instance uniform vec4 ride_face = vec4(0.);
+uniform vec3 wall_contact = vec3(0.);
 uniform vec2 breeze = vec2(0.);
 // World XY, signed strength, radius. Shared by all flexible trackside batches.
 uniform vec4 board_wake = vec4(0.);
@@ -48,9 +49,15 @@ void ride_arrows(vec3 world, float grain, inout vec3 paint, inout vec3 glow) {
 	float stagger = mod(floor(p.x/pitch),2.)*29.;
 	vec2 tip = vec2(abs(mod(p.x,pitch)-.5*pitch),mod(p.y-breeze.x*14.+stagger,58.)-31.);
 	float d = stroke_distance(tip,vec2(7.,-4.6));
-	float ink = fade*(1.-smoothstep(.35,1.6,d))*(.52+.38*grain);
-	paint *= 1.-.46*fade*(1.-smoothstep(1.,2.5,d));
-	glow = mix(glow,vec3(.39,.22,.82),ink);
+	float dist = length(p+ride_face.xy-wall_contact.xy);
+	float touch = wall_contact.z*(1.-smoothstep(23.,112.,dist));
+	float ink = fade*(1.-smoothstep(.55,2.+touch,d))*(.71+.26*grain);
+	paint *= 1.-.62*fade*(1.-smoothstep(1.,3.6,d));
+	glow = mix(glow,mix(vec3(.47,.23,1.),vec3(.57,1.3,1.6),touch),ink);
+	// Twin traces frame the catchable span. Light the face around a live board.
+	float track = 1.-smoothstep(.6,1.7,abs(edge.x-5.));
+	float dash = smoothstep(-.65,-.35,cos(p.y*.28));
+	glow += vec3(.48,.21,.92)*(.76*track*dash*smoothstep(0.,12.,edge.y)+.27*fade*touch);
 }
 
 // Fit whole slashes to a moving deck. Short collars carry a group of three.

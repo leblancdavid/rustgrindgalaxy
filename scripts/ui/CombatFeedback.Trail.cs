@@ -13,6 +13,35 @@ public partial class CombatFeedback
     private float _spacingLeft, _nextDust;
     private bool _wasGrinding;
     private float _descent;
+    private Vector2 _skyStart, _skyEnd;
+    private float _skyOpened = -1;
+
+    internal void RevealSkyRail(GrindRail rail)
+    {
+        _skyOpened = _time;
+        _skyStart = rail.StartPoint;
+        _skyEnd = rail.EndPoint;
+    }
+
+    private void DrawSkyRail()
+    {
+        float age = (_time-_skyOpened)/.65f;
+        if (age>=1) return;
+        var tint = Fade(new("c49aff"),(_settings.ReducedFlash ? .42f : .9f)*(1-Mathf.SmoothStep(.66f,1,age)));
+        var start = RailPoint(_skyStart);
+        var end = RailPoint(_skyEnd);
+        for (int i=0;i<9;i++)
+        {
+            float t = (i+.5f)/9;
+            if (!_settings.ReducedMotion && age<t*.44f) continue;
+            var point = start.Lerp(end,t)+Vector2.Up*6;
+            for (int side=-1;side<=1;side+=2) Beam(point+new Vector2(side*7,-7),point,tint,2.5f);
+        }
+        if (_settings.ReducedMotion || age>.5f) return;
+        var head = start.Lerp(end,age*2);
+        Filament(start.Lerp(end,Mathf.Max(0,age*2-.2f)),head,3,tint);
+        Glint(head,15,tint);
+    }
     private static readonly Color Ion = new("47eaff");
     private static readonly Color Ember = new("ff681d"), Gold = new("ffcd42"), Dust = new("d5c6b2");
 
@@ -44,6 +73,7 @@ public partial class CombatFeedback
             float heat = kind switch
             {
                 Chip.Ice => .12f,
+                Chip.Shard => .26f,
                 Chip.Leaf or Chip.Wood or Chip.Rock => .29f,
                 _ => .82f
             };
@@ -234,8 +264,11 @@ public partial class CombatFeedback
 
     private void DrawBoardTrail(PassageTile passage)
     {
-        bool grind = _player.IsGrinding;
-        Vector2 contact = grind ? Plane(_rider.GrindContact) : _player.GlobalPosition;
+        DrawSkyRail();
+        bool wall = _player.IsWallRiding;
+        bool grind = _player.IsGrinding || wall;
+        Vector2 contact = wall ? Plane(BoardPose.Origin-BoardPose.Basis.Y*3) :
+            grind ? Plane(_rider.GrindContact) : _player.GlobalPosition;
         bool channel = !grind && passage != null && passage.OnSurface(contact);
         Vector2 step = contact - _lastContact;
         _lastContact = contact;
@@ -310,7 +343,7 @@ public partial class CombatFeedback
         {
             var direction = _player.Velocity.Normalized();
             var up = direction.Orthogonal() * Mathf.Sign(direction.X);
-            var (kind,cooling) = Friction;
+            var (kind,cooling) = wall ? (Chip.Arc,new Color("b29bff")) : Friction;
             bool hot = kind is Chip.Arc or Chip.Filing;
             if (grind)
             {

@@ -4,6 +4,7 @@ using System.Linq;
 
 public partial class PlayerController
 {
+    internal const float GrindGreen = .5f, GrindRed = .8f;
     public RiderStats Stats { get; } = new();
     private readonly EffectTimers _timers = new();
     private readonly Dictionary<string, ModuleType> _storedFamily = new();
@@ -51,6 +52,8 @@ public partial class PlayerController
     public float UltimateChannelPower => Intensity(_ultimate);
     internal IEnumerable<string> CurrentEffects()
     {
+        if (PrismReady && !_onPrismLine)
+            yield return $"Lumen prism   {Mathf.Ceil(_prismSeconds*10)/10:0.0}s";
         foreach (var (text, until) in _synergyNotices)
             if (until > _clock) yield return text;
         foreach (var channel in new[] { _normal, _ultimate })
@@ -140,7 +143,7 @@ public partial class PlayerController
             var host = Host(type);
             if (_normal.Ran && LiveBonus(TrickTrigger.During).Percent > 0)
                 FinishAssistance(host);
-            _chain.Complete(host, _normal.Time, Mathf.Abs(GrindBalance) < .5f, Loadout);
+            _chain.Complete(host, _normal.Time, Mathf.Abs(GrindBalance) < GrindGreen, Loadout);
         }
     }
 

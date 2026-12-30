@@ -539,8 +539,12 @@ public partial class TrickFixtures : Node
         Check(new EquipmentArt.LevelBadge(chip with { Rank = 41 }) is { Quality: ModuleRarity.Epic, Text: "★" } &&
             new EquipmentArt.LevelBadge(chip with { Rank = 540 }) is { Level: 540, Text: "★" } &&
             (chip with { Rank = 540 }).LevelLabel == "Level 540 · Chromatic 500","Chromatic star and exact levels");
-        Check(new EquipmentArt.LevelBadge(new ModuleInstance("jump",ModuleType.Ollie,ModuleRarity.Rare,[],"Ollie")).Text == "",
-            "Jump has no item level");
+        var jump = new ModuleInstance("jump",ModuleType.Ollie,ModuleRarity.Rare,[],"Ollie");
+        Check(new EquipmentArt.LevelBadge(jump).Text == "" && EquipmentArt.BagName(jump) == "",
+            "Jump has no item level or type caption");
+        foreach (var slot in RiderGear.Slots)
+            Check(EquipmentArt.BagName(RiderGear.Roll(slot,MineralType.Solar,ModuleRarity.Common,1,new Random(731)).Build()) == "",
+                $"Icon only: {slot}");
         Check(new EquipmentArt.LevelBadge(ModuleRarity.Common,41).Text == "41" &&
             new EquipmentArt.LevelBadge(ModuleRarity.Common,100).Text == "99+","Only chips reach Chromatic");
         Check(new EquipmentArt.LevelBadge(TrickModule.StarterUltimate().Build()) ==

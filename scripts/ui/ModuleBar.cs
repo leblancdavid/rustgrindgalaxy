@@ -13,16 +13,6 @@ public partial class ModuleBar : Control
     private string RepeatLabel => $"Next {_nextPower:0%}";
     private const int SlotsX = 198, Step = 80;
     private static readonly Color Ink = GameUi.Ink, Gold = GameUi.Amber;
-    private static readonly StyleBoxFlat Slot = SlotPlate("1a2843","415577");
-    private static readonly StyleBoxFlat Live = SlotPlate("184258","6cf9ee");
-    private static readonly StyleBoxFlat Empty = SlotPlate("101a2f","30415c");
-
-    private static StyleBoxFlat SlotPlate(string fill, string rim)
-    {
-        var plate = GameUi.Box(fill,rim);
-        plate.CornerRadiusTopLeft = plate.CornerRadiusBottomRight = 8;
-        return plate;
-    }
 
     public override void _Ready()
     {
@@ -121,12 +111,8 @@ public partial class ModuleBar : Control
 
     public override void _Draw()
     {
-        var edge = _integrity <= .25f ? GameUi.Warning : GameUi.Rust;
-        GameUi.Slab(this,new(-8,3,Size.X+16,83),new("0a1121f7"),14);
-        GameUi.Slab(this,new(-5,3,207,82),new("182641"),14);
-        GameUi.Slab(this,new(-9,3,20,83),edge,14);
-        GameUi.Slab(this,new(8,3,194,3),Gold,2);
-        GameUi.Slab(this,new(Size.X-13,3,21,83),GameUi.Cyan,14);
+        var rule = new Color("627e9c95");
+        DrawLine(new(0,19),new(0,75),rule);
         Hull();
         if (_loadout == null) return;
         for (int column = 0; column < EquipmentArt.RideOrder.Length; column++)
@@ -135,13 +121,19 @@ public partial class ModuleBar : Control
             var item = EquipmentArt.Slot(_loadout, i);
             bool lit = (_active & (1 << i)) != 0 || i == UltimateSlot && _charge >= 1;
             int x = SlotsX + Step*column;
-            DrawStyleBox(item == null ? Empty : lit ? Live : Slot,new Rect2(x,10,Step-4,68));
-            if (lit) GameUi.Slab(this,new(x+7,9,Step-11,3),GameUi.Cyan,2);
+            // Let the active socket light up the strip. Idle slots share the
+            // background and are separated by short instrument ticks.
+            DrawLine(new(x-3,18),new(x-3,74),column==0 ? rule : new("58779969"));
+            if (lit)
+            {
+                GameUi.Wash(this,new(x,9,Step-5,70),new Color(GameUi.Cyan,.31f),new Color(GameUi.Cyan,0),true);
+                DrawLine(new(x,9),new(x+Step-5,9),GameUi.Cyan,2);
+            }
             string key = EquipmentArt.Keys[i];
             int keyWidth = key.Length <= 2 ? 23 : 43;
             var ink = item == null ? GameUi.Muted : GameUi.Paper;
-            GameUi.Slab(this,new(x+3,12,keyWidth+2,18),lit ? Gold : Ink,4);
-            DrawString(GameUi.Italic,new(x+4,26),key,HorizontalAlignment.Center,keyWidth,key.Length > 5 ? 11 : 13,
+            if (lit) GameUi.Slab(this,new(x+3,12,keyWidth+2,18),Gold,3);
+            DrawString(GameUi.Display,new(x+4,26),key,HorizontalAlignment.Center,keyWidth,key.Length > 5 ? 11 : 13,
                 lit ? Ink : item == null ? GameUi.Muted : GameUi.Cyan);
             if (item != null)
             {

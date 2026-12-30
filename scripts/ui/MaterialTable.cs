@@ -39,7 +39,6 @@ public static class MaterialTable
                     grid.DrawRect(new(gained.Position.X-5,band.Position.Y,gained.Size.X+10,band.Size.Y),
                         new Color(green,gained.Text == "0" ? .04f : .13f));
                 }
-                grid.DrawRect(new Rect2(band.Position,new Vector2(2,band.Size.Y)),cell.GetThemeColor("font_color"));
             }
         };
         grid.SortChildren += grid.QueueRedraw;

@@ -155,6 +155,7 @@ public sealed partial class PlaceholderModels
         var weather = _weather.Update(focus,rider.Position,time,previous,tile,blend,_lighting);
         float lightTime = _weather.SteadyLights ? 0 : time;
         UpdateHighlights(lightTime);
+        _railCap?.SetShaderParameter("board_shadow",rider.RailShadow);
         _vistaLights.SetShaderParameter("clock",lightTime);
         _plume?.SetShaderParameter("clock",lightTime);
         _vistaLights.SetShaderParameter("power",.64f+.23f*weather.Cloud+.22f*weather.Fog-.18f*weather.Sun+.38f*_lighting.Hour.Night);

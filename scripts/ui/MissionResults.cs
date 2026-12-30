@@ -15,10 +15,11 @@ public partial class MissionResults : Control
 	private ScrollContainer _details = null!;
 	private float _countTime;
 	private RiderModel _courier;
+	private bool _showingStory;
 
 	public override void _Process(double delta)
 	{
-		if (_gameState.Settings.ReducedMotion) return;
+		if (_showingStory || _gameState.Settings.ReducedMotion) return;
 		if (_countTime<.85f)
 		{
 			_countTime += (float)delta;
@@ -54,6 +55,25 @@ public partial class MissionResults : Control
 		UpdateView();
 		if (_gameState.Settings.ReducedMotion) _countTime = 1;
 		GameUi.FollowInput(this,_gameState.Settings,RefreshHint);
+		// Only a first guardian clear unlocks a transmission at the end of
+		// the sector. Leave retries, Prestige, and save errors on the receipt.
+		if (_gameState.LastMissionResult is { Succeeded:true, Transmission.Length:>0 } &&
+			_gameState.Data.Objective==Campaign.Objectives && _gameState.SaveError.Length==0)
+		{
+			var panel = GetNode<Panel>("Panel");
+			panel.Hide();
+			panel.ProcessMode = ProcessModeEnum.Disabled;
+			_showingStory = true;
+			var scene = new GuardianSequence { Name = "GuardianStory" };
+			scene.Finished += () =>
+			{
+				_showingStory = false;
+				panel.ProcessMode = ProcessModeEnum.Inherit;
+				panel.Show();
+				_back.GrabFocus();
+			};
+			AddChild(scene);
+		}
 	}
 
 	private void RefreshHint()
@@ -75,6 +95,7 @@ public partial class MissionResults : Control
 
 	public override void _UnhandledInput(InputEvent @event)
 	{
+		if (_showingStory && !@event.IsActionPressed("inventory")) return;
 		if (_details.GetVScrollBar().Visible && (GameSettings.MenuPress(@event,"ui_down") || GameSettings.MenuPress(@event,"ui_up")))
 		{
 			_details.ScrollVertical += @event.IsActionPressed("ui_down",true) ? 60 : -60;
@@ -170,7 +191,15 @@ public partial class MissionResults : Control
 				float progress = Mathf.SmoothStep(0,.48f+.12f*tile.GetIndex(),_countTime);
 				string text = value > 0 ? $"+{Mathf.RoundToInt(value*progress)}" : "0";
 				var accent = value > 0 ? tint : GameUi.Muted;
-				GameUi.Faceplate(tile,new(0,1,w,50),8,GameUi.Ink.Lerp(accent,value > 0 ? .19f : .07f),accent);
+				GameUi.Wash(tile,new(0,1,w,49),new Color(accent,0),new Color(accent,value>0 ? .12f : .035f),true);
+				tile.DrawLine(new(0,50),new(w,50),new Color(accent,.23f));
+				if (value>0)
+				{
+					float end = w*progress;
+					tile.DrawLine(new(0,50),new(end,50),accent,2);
+					if (progress<1 && !_gameState.Settings.ReducedFlash)
+						tile.DrawCircle(new(end,50),3,new Color(GameUi.Cream,1-progress),true,-1,true);
+				}
 				EquipmentArt.Symbol(tile,icon,new(36,26),32,value > 0 ? Colors.White : GameUi.Muted);
 				tile.DrawString(GameUi.Italic,new(62,32),title,fontSize:16,modulate:accent);
 				tile.DrawString(GameUi.Italic,new(0,35),text,HorizontalAlignment.Right,w-21,25,
@@ -208,35 +237,48 @@ public partial class MissionResults : Control
 		_courier.ColorsFor(_gameState.Data.Style);
 		_courier.PhotoPose()(style.Score>=350 ? 2 : 1);
 		podium.AccessibilityName = style.Summary+"   "+style.Record;
+		if (style.BestPoints>0) podium.AccessibilityName += $"\nBest combo   /   {style.BestLine}   +{style.BestPoints}";
+		string medals = string.Join("  ·  ",result.NewMedals);
+		if (medals.Length>0) podium.AccessibilityName += $"\nMedals   /   {medals}";
 		podium.TooltipText = podium.AccessibilityName;
 		podium.Draw += () =>
 		{
 			var rank = style.Score>=700 ? GameUi.Amber : GameUi.Cyan;
-			GameUi.Faceplate(podium,new(0,0,podium.Size.X,90),9,new("11223d"),rank);
+			GameUi.Wash(podium,new(0,0,podium.Size.X,90),new Color(rank,.1f),new Color(rank,0));
 			podium.DrawString(GameUi.Italic,new(72,24),$"STYLE  {style.Grade}   /   {style.Score:N0} pts",fontSize:17,modulate:rank);
-			podium.DrawString(GameUi.Body,new(72,44),style.Distances,fontSize:14,modulate:GameUi.Cream);
-			string record = style.Record.Length > 0 ? style.Record.Split("   /   ")[0] :
+			podium.DrawString(GameUi.Body,new(72,42),style.Distances,fontSize:13,modulate:GameUi.Cream);
+			if (style.BestPoints>0)
+				podium.DrawString(GameUi.Body,new(72,61),$"Best +{style.BestPoints}  /  {style.BestLine}",HorizontalAlignment.Left,203,13,GameUi.Amber);
+			if (medals.Length>0)
+			{
+				var p = new Vector2(podium.Size.X-26,19);
+				for (int s=-1;s<=1;s+=2) podium.DrawLine(p,p+new Vector2(5*s,14),GameUi.Rust,6,true);
+				podium.DrawCircle(p,10,GameUi.Amber,true,-1,true);
+				podium.DrawCircle(p,7,GameUi.Ink,true,-1,true);
+				podium.DrawColoredPolygon([p+Vector2.Up*5,p+Vector2.Right*4,p+Vector2.Down*5,p+Vector2.Left*4],GameUi.Amber);
+			}
+			string record = medals.Length>0 ? "Medal   /   "+result.NewMedals[0]+(result.NewMedals.Count>1 ? $"  +{result.NewMedals.Count-1}" : "") :
+				style.Record.Length > 0 ? style.Record.Split("   /   ")[0] :
 				_inventory.Visible ? "Records   /   Inventory → Arcade" : "";
-			podium.DrawString(GameUi.Body,new(72,68),record,HorizontalAlignment.Left,203,13,GameUi.Mint);
+			podium.DrawString(GameUi.Body,new(72,79),record,HorizontalAlignment.Left,203,13,GameUi.Mint);
 		};
 		if (!_gameState.Settings.ReducedMotion)
 		{
 			picture.Modulate = new Color(Colors.White,0);
 			picture.CreateTween().TweenProperty(picture,"modulate",Colors.White,.38);
 		}
-		var rarest = ModuleRarity.Common;
+		(ModuleRarity Quality,int Gain,string Title,GearItem Gear,SubmoduleItem Part)? best = null;
 		int power = Campaign.Rating(_gameState.Data,kit);
 		void Card(string title, string detail, EquipmentArt.LevelBadge badge, Color color, string tooltip, System.Action<Control> draw, int gain = 0)
 		{
 			var rarity = badge.Quality;
 			var card = new Panel { CustomMinimumSize = new(0,60), TooltipText = tooltip, ClipContents = true,
 				AccessibilityName = title, AccessibilityDescription = tooltip };
-			var plate = GameUi.Box("182842",color.Darkened(.39f).ToHtml(false));
-			plate.BorderWidthLeft = 4;
-			card.AddThemeStyleboxOverride("panel",plate);
+			card.AddThemeStyleboxOverride("panel",new StyleBoxEmpty());
 			card.Draw += () =>
 			{
-				GameUi.Slab(card,new(-6,1,61,58),new Color(color,.12f),10);
+				GameUi.Wash(card,new(0,1,card.Size.X,58),new Color(color,.14f),new Color(color,0));
+				card.DrawLine(new(0,59),new(card.Size.X,59),new Color(color,.25f));
 				if (rarity>=ModuleRarity.Legendary)
 				{
 					var rare = EquipmentArt.QualityColor(rarity);
@@ -279,14 +321,10 @@ public partial class MissionResults : Control
 			card.AddChild(new Label { ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
 				Text = detail, AnchorRight = 1, OffsetLeft = 87, OffsetRight = -6, OffsetTop = 31, OffsetBottom = 53, Modulate = GameUi.Muted });
 			loot.AddChild(card);
-			if (rarity>=ModuleRarity.Legendary)
-			{
-				if (rarity>rarest) rarest = rarity;
-				if (!_gameState.Settings.ReducedMotion)
-					card.CreateTween().TweenMethod(Callable.From<float>(_ => card.QueueRedraw()),0f,1f,.76);
-			}
 			if (!_gameState.Settings.ReducedMotion)
 			{
+				if (rarity>=ModuleRarity.Legendary)
+					card.CreateTween().TweenMethod(Callable.From<float>(_ => card.QueueRedraw()),0f,1f,.76);
 				card.Modulate = new Color(Colors.White,.4f);
 				card.CreateTween().TweenProperty(card,"modulate",Colors.White,.16).SetDelay(Mathf.Min(.18f,card.GetIndex()*.06f));
 			}
@@ -296,6 +334,8 @@ public partial class MissionResults : Control
 			var item = gear.Build();
 			bool worn = equipped.Contains(gear.Id);
 			int gain = worn ? 0 : Campaign.BestSwap(_gameState.Data,kit,item).Power - power;
+			if (best is not { } current || gear.Rarity>current.Quality || gear.Rarity==current.Quality && gain>current.Gain)
+				best = (gear.Rarity,gain,EquipmentArt.Name(item),gear,null);
 			string detail = gear.Gear is { } piece
 				? $"{piece.Passives.Length} passive{(piece.Passives.Length == 1 ? "" : "s")}"
 				: gear.Trick is { Slots.Count: > 0 } trick
@@ -311,10 +351,47 @@ public partial class MissionResults : Control
 				},gain);
 		}
 		foreach (var part in result.Parts)
+		{
+			if (best==null || part.Quality>best.Value.Quality)
+				best = (part.Quality,0,part.Active.Name,null,part);
 			Card(part.Active.Name,$"Loose part in bag  ·  {part.Mineral}",new(part),EquipmentArt.Mineral(part.Mineral),
 				part.Describe(),c => EquipmentArt.DrawPart(c,new(27,30),part.Active,38));
-		if (rarest>=ModuleRarity.Legendary)
-			_gameState.Sounds.Play(GameAudio.Cue.Quartz,pitch:rarest==ModuleRarity.Unique ? 1.36f : 1.13f);
+		}
+		if (best is { } find)
+		{
+			ShowFind(find.Gear,find.Part,find.Title,find.Quality,find.Gain);
+			if (find.Quality>=ModuleRarity.Legendary)
+				_gameState.Sounds.Play(GameAudio.Cue.Quartz,pitch:find.Quality==ModuleRarity.Unique ? 1.36f : 1.13f);
+		}
+	}
+
+	// Show one real pickup from the haul without reordering the bag or the
+	// scrolling list. Power only breaks ties within a quality tier.
+	private void ShowFind(GearItem gear,SubmoduleItem part,string title,ModuleRarity quality,int gain)
+	{
+		var models = new PlaceholderModels();
+		var piece = gear?.Gear!=null ? models.GearDrop(gear) : models.ModuleCase(gear?.Build(),part);
+		piece.Glow.Hide();
+		piece.Rotation = new(.16f,-.32f,.14f);
+		var tint = EquipmentArt.QualityColor(quality);
+		string detail = quality.ToString().ToUpperInvariant()+(gain>0 ? $"   /   +{gain} POWER" : "");
+		var find = new Control { Name = "FeaturedFind", Position = new(382,0), Size = new(196,38),
+			AccessibilityName = $"{title}   /   {detail}", TooltipText = title };
+		_titleLabel.AddChild(find);
+		var art = GameUi.Craft(find,piece,40,256);
+		find.Draw += () =>
+		{
+			find.DrawTextureRect(art,new(-9,-3,86,43),false);
+			find.DrawString(GameUi.Italic,new(59,14),detail,fontSize:12,modulate:tint);
+		};
+		var name = new Label { Text = title, Position = new(59,15), Size = new(137,22), ClipText = true,
+			TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Ignore };
+		find.AddChild(name);
+		if (_gameState.Settings.ReducedMotion) return;
+		find.PivotOffset = new(30,18);
+		find.Scale = Vector2.One*.74f;
+		find.CreateTween().SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out)
+			.TweenProperty(find,"scale",Vector2.One,.41);
 	}
 
 	private void ReturnToTerminal(bool inventory)

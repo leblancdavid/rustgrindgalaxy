@@ -126,7 +126,9 @@ func run():
 	assert(rise > 8 and rise < 85,str("Camera rise: ",rise))
 	assert(1+rider.MomentumBonus>drive)
 	assert(is_equal_approx(rider.velocity.x, incoming*(1+rider.MomentumBonus)/drive + rider.PerfectSpeedBonus))
-	assert(current_scene.get_node("Hud/Notice").text.contains("Perfect landing"))
+	var landing = current_scene.get_node("Hud/Style")
+	assert(landing.visible and landing.accessibility_name.contains("PERFECT") and landing.accessibility_name.contains("+"))
+	assert(not current_scene.get_node("Hud/Notice").text.contains("Perfect landing"))
 	await capture("perfect")
 
 	# Complete two different moves under the normal gravity clock.

@@ -97,20 +97,22 @@ func check_attacks():
 
 func check_repair():
 	await catch_line(2)
+	var spans = tiles[2].get_children().filter(func(r): return "RepairsRemaining" in r)
 	await balance(24)
-	assert(rider.Life==rider.Capacity)
+	assert(rider.Life==rider.Capacity and spans.size()==3 and spans.all(func(r): return r.RepairsRemaining==5))
 	# Get through the starter grind's Hardlight Shield.
 	rider.TakeDamage(4)
 	var low = rider.Life
 	assert(low<rider.Capacity*.89)
 	await balance(19)
 	assert(is_equal_approx(rider.Life-low,rider.Capacity*.02))
+	assert(spans.all(func(r): return r.RepairsRemaining==4))
 	await capture("rail-verdant")
 	await balance(82)
 	assert(is_equal_approx(rider.Life-low,rider.Capacity*.10))
 	await catch_line(2,true)
 	await balance(30)
-	assert(is_equal_approx(rider.Life-low,rider.Capacity*.10))
+	assert(is_equal_approx(rider.Life-low,rider.Capacity*.10) and spans.all(func(r): return r.RepairsRemaining==0))
 	print("Mineral healing: ",rider.Life-low," across joints and reverse remount")
 
 func check_speed():

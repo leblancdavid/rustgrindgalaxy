@@ -272,7 +272,9 @@ public partial class GameState
         }
         void Medal(string name)
         {
-            if (!Data.Medals.Contains(name)) Data.Medals.Add(name);
+            if (Data.Medals.Contains(name)) return;
+            Data.Medals.Add(name);
+            result.NewMedals.Add(name);
         }
         if (Data.CompletedMissionCount == 0) Medal("First landing");
         if (run.PerfectCount >= 3) Medal("Triple precision");

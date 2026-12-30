@@ -205,6 +205,31 @@ def practice_gallery():
     panel_gallery(("hold-details", "hold-practice", "chill-practice", "shatter-practice"), "PracticeTricks.jpg")
 
 
+def momentum_gallery():
+    """MomentumSmoke --campaign --survey-seed=731 --1080p: Practice and a campaign revisit."""
+    panel_gallery(("building-speed", "manual", "full-speed", "dodge", "ride-wall", "sky-rail"), "Momentum.jpg")
+    panel_gallery(("landing-Perfect", "landing-Good", "landing-OK", "landing-Bad"), "Landings.jpg")
+
+
+FEEDBACK_FRAMES = ("manual", "rail-lumen", "ride-wall", "sky-rail", "mastery-signal-4", "strike-guides",
+                   "menu-title", "menu-pause", "next-sector", "foundry", "campaign-results", "first-inventory")
+STORY_FRAMES = [f"story-{i}" for i in range(6)] + ["epilogue", "family-home"]
+STRIKE_PAIRS = [("keeper" if i == 0 else f"strike-{i}", f"impact-{i}") for i in range(6)]
+
+
+def feedback_gallery():
+    """Windowed Sector, Campaign, Menu, Momentum, MineralRail and Mastery smoke captures."""
+    panel_gallery(FEEDBACK_FRAMES, "RideFeedback.jpg")
+    panel_gallery(STORY_FRAMES, "Homecoming.jpg")
+    # Keep the camera, timing edge and player together in both columns.
+    sheet = Image.new("RGB", (1932, len(STRIKE_PAIRS)*450-12), "#0a1121")
+    for sector, pair in enumerate(STRIKE_PAIRS):
+        for column, name in enumerate(pair):
+            frame = shot(name).crop((0, 0, 1920, 876)).resize((960, 438), Image.Resampling.LANCZOS)
+            sheet.paste(frame, (972*column, 450*sector))
+    sheet.save(output / "GuardianStrikes.jpg", quality=94, subsampling=0)
+
+
 def arena_gallery():
     """RouteSmoke --540p: the same damaged guardian at respawn and on re-entry."""
     panel_gallery(("guardian-respawn", "guardian-4"), "ArenaCheckpoint.jpg")
@@ -973,6 +998,9 @@ if __name__ == "__main__":
         menu_gallery()
     if all((source / f"smoke-{name}.png").exists() for name in OVERDRIVE_FRAMES):
         overdrive_gallery()
+    if all((source / f"smoke-{name}.png").exists()
+           for group in (FEEDBACK_FRAMES, STORY_FRAMES, *STRIKE_PAIRS) for name in group):
+        feedback_gallery()
     if all((source / f"smoke-{name}.png").exists() for name in EVENT_FRAMES):
         event_gallery()
     if (source / "smoke-ship-upgraded.png").exists():
@@ -987,6 +1015,10 @@ if __name__ == "__main__":
         salvage_gallery()
     if (source / "smoke-rail-contact.png").exists():
         riding_gallery()
+    if all((source / f"smoke-{name}.png").exists() for name in (
+            "building-speed", "manual", "full-speed", "dodge", "ride-wall", "sky-rail",
+            "landing-Perfect", "landing-Good", "landing-OK", "landing-Bad")):
+        momentum_gallery()
     if (source / "smoke-gear-BoardDrop.png").exists():
         gear_gallery()
     if all((source / f"smoke-{name}.png").exists() for name in (

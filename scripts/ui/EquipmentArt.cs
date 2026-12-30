@@ -255,7 +255,7 @@ internal static partial class EquipmentArt
     // the equipped slot and ride bar abbreviations. The inspector always has room.
     internal static string BagName(ModuleInstance module)
     {
-        if (module.Trick == null) return module.ModuleType.ToString();
+        if (module.Trick == null) return "";
         string name = Name(module);
         return GameUi.Body.GetStringSize(name,fontSize:11).X <= 53 ? name : SlotName(module);
     }

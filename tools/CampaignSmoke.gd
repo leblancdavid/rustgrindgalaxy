@@ -238,6 +238,8 @@ func run():
 	await tap(KEY_SPACE)
 	await frames(10)
 	assert(current_scene.name == "MissionResults")
+	assert(not current_scene.has_node("GuardianStory"))
+	assert(current_scene.find_child("Podium",true,false).accessibility_name.contains("First landing"))
 	var receipt = current_scene.find_child("MaterialTable",true,false)
 	assert(receipt.columns == 6 and receipt.get_child(7).text == "11")
 	assert(receipt.get_child(19).text == "10" and receipt.get_child(22).text == receipt.get_child(23).text)
@@ -251,6 +253,19 @@ func run():
 	var loot_cards = current_scene.find_child("Loot",true,false)
 	assert(loot_cards.get_child_count() > 0 and tuners >= 0 and tuners <= loot_cards.get_child_count())
 	assert(loot_cards.get_child(0).get_node("PowerGain").text == "+2 Power")
+	# Opening drops are Common. A second trick can beat the guaranteed Nose grab.
+	var best = loot_cards.get_child(0)
+	assert(best.accessibility_name == "Nose grab")
+	var gain = 2
+	for card in loot_cards.get_children():
+		if not card.has_node("PowerGain"): continue
+		var power = int(card.get_node("PowerGain").text.get_slice(" ",0))
+		if power > gain:
+			best = card
+			gain = power
+	var find = current_scene.find_child("FeaturedFind",true,false)
+	assert(find.is_visible_in_tree() and find.tooltip_text == best.accessibility_name)
+	assert(find.accessibility_name.contains("+%d POWER" % gain), find.accessibility_name)
 	assert(loot_cards.get_parent().get_global_rect().encloses(loot_cards.get_child(0).get_global_rect()))
 	assert(current_scene.find_child("Return",true,false).get_global_rect().end.y <= root.get_visible_rect().size.y)
 	await frames(45) # Let all three counters reach the receipt amounts.

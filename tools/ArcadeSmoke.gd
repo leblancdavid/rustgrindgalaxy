@@ -48,7 +48,9 @@ func check_drops(fixtures,state):
 	hold("trick_flip",false)
 	assert(player.IsFlipping)
 	await frames(15)
-	assert(find("Notice").text.contains("Start earlier"))
+	var landing = find("Style")
+	assert(landing.accessibility_name.begins_with("FALL\n") and landing.text.contains("Start earlier"))
+	assert(not current_scene.get_node("Hud/Notice").text.contains("Start earlier"))
 	await capture("arcade-recovery")
 	await frames(90)
 	for loose in [false,true]:
@@ -131,6 +133,7 @@ func run():
 		if player.is_on_floor(): break
 		await physics_frame
 	assert(player.LastLandingPerfect and find("Style").text.contains("Kickflip"))
+	assert(find("StyleScore").accessibility_name == "Style C: 175 points")
 	var pulse = Input.get_joy_vibration_strength(0)
 	assert(is_equal_approx(pulse.x,.09) and pulse.y>.3,str(pulse))
 	await capture("arcade-combo")

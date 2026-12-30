@@ -28,6 +28,25 @@ internal static class GameUi
         return ImageTexture.CreateFromImage(image);
     }
 
+    internal static void Wash(CanvasItem c,Rect2 rect,Color start,Color end,bool vertical=false)
+    {
+        if (!rect.HasArea()) return;
+        var a = rect.Position;
+        var b = rect.End;
+        c.DrawPolygon([a,new(b.X,a.Y),b,new(a.X,b.Y)],
+            [start,vertical ? start : end,end,vertical ? end : start]);
+    }
+
+    internal static void CaptionShade(CanvasItem canvas,Rect2 text,float fade=48)
+    {
+        if (!text.HasArea()) return;
+        var shade = new Color(Ink,.82f);
+        var clear = new Color(Ink,0);
+        canvas.DrawRect(text,shade);
+        Wash(canvas,new(text.Position.X-fade,text.Position.Y,fade,text.Size.Y),clear,shade);
+        Wash(canvas,new(text.End.X,text.Position.Y,fade,text.Size.Y),shade,clear);
+    }
+
     // Overdrive's panel shapes are independent of the content margins and input bounds.
     internal static void Slab(CanvasItem c, Rect2 rect, Color color, float slope = 5)
     {
@@ -44,13 +63,17 @@ internal static class GameUi
         var a = rect.Position;
         var b = rect.End;
         if (rect.Size.X < slope+8 || rect.Size.Y < 1) return;
-        Vector2 top = new(a.X+slope,a.Y), bottom = new(a.X,b.Y);
-        var shade = fill.Darkened(.16f);
-        c.DrawPolygon([top,new(b.X,a.Y),new(b.X-slope,b.Y),bottom],
-            [fill.Lightened(.06f),fill,shade,fill]);
-        c.DrawLine(top,new(b.X,a.Y),new Color(Colors.White,.18f));
+        // Cut the corners instead of shearing the whole face. Text and
+        // symbols can sit on the same baseline from either end of the row.
+        float cut = Mathf.Min(slope,rect.Size.Y*.3f);
+        var light = fill.Lightened(.065f);
+        var shade = fill.Darkened(.14f);
+        c.DrawPolygon([new(a.X+cut,a.Y),new(b.X,a.Y),new(b.X,b.Y-cut),
+                new(b.X-cut,b.Y),new(a.X,b.Y),new(a.X,a.Y+cut)],
+            [light,fill,shade,shade,fill,light]);
+        c.DrawLine(new(a.X+cut,a.Y+.5f),new(b.X,a.Y+.5f),new Color(Colors.White,.17f));
         if (stripe is Color edge)
-            c.DrawColoredPolygon([top,top+Vector2.Right*5,bottom+Vector2.Right*5,bottom],edge);
+            c.DrawLine(new(a.X+1.5f,a.Y+cut),new(a.X+1.5f,b.Y),edge,3);
     }
 
     internal static void Meter(CanvasItem c, Rect2 rect, int steps, float filled, Color tint, bool cursor = false)
@@ -69,29 +92,30 @@ internal static class GameUi
     internal static void Frame(Control panel)
     {
         panel.TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps;
-        var border = new StyleBoxEmpty();
-        border.SetContentMarginAll(6);
+        var border = Box("0b152af5","465e7b88",6);
+        border.SetCornerRadiusAll(13);
+        border.ShadowColor = new("0307179c");
+        border.ShadowSize = 7;
+        border.ShadowOffset = new(0,4);
         panel.AddThemeStyleboxOverride("panel",border);
         panel.Draw += () =>
         {
             var size = panel.Size;
             float w = size.X, h = size.Y;
             if (w < 48 || h < 32) return;
-            var dark = new Color("101a30");
-            Vector2[] edges = [new(13,0),new(w,0),new(w,h-13),new(w-13,h),new(0,h),new(0,13),new(13,0)];
-            panel.DrawPolygon(edges[..6],[new("263656"),dark,Ink,Ink,dark,new("263656")]);
-            panel.DrawPolyline(edges,new("384e70"),1,true);
-            panel.DrawLine(new(14,1),new(w-1,1),new("597599"),1);
-            panel.DrawLine(new(2,13),new(14,1),Rust,4,true);
-            float length = Mathf.Min(w*.25f,110);
-            Slab(panel,new(12,0,length,3),Rust,3);
-            Slab(panel,new(12,0,length*.42f,3),Amber,3);
-            for (int i=0;i<3;i++) Slab(panel,new(w-47+i*9,h-5,9,5),new Color("6793bd",.4f+i*.23f),4);
+            // Soft reflected light along the upper rim. Keep the brighter
+            // orange and cyan accents for the title and the current action.
+            var sheen = new Color("638bc531");
+            var clear = new Color(sheen,0);
+            float depth = Mathf.Min(h*.74f,196);
+            panel.DrawPolygon([new(12,1),new(w-12,1),new(w-1,12),new(w-1,depth),new(1,depth),new(1,12)],
+                [sheen,new Color(sheen,.04f),new Color(sheen,.04f),clear,clear,sheen]);
+            Wash(panel,new(14,0,w-28,1),new("96b7dc88"),new("96b7dc00"));
         };
     }
 
     internal static Color Band(int index, bool heading = false) =>
-        heading ? new("2b4162") : index%2 == 0 ? new("1a2a46") : new("111e35");
+        heading ? new("243953") : index%2 == 0 ? new("14243b") : new("0e1c31");
 
     internal static void StripeRows(GridContainer table)
     {
@@ -122,19 +146,18 @@ internal static class GameUi
         };
     }
 
-    private static StyleBoxFlat Cap(string fill, string edge, int stripe = 3)
+    private static StyleBoxFlat Cap(string fill, string edge = null)
     {
-        var key = Box(fill,edge,5);
-        key.Skew = new(.15f,0);
-        key.ExpandMarginLeft = key.ExpandMarginRight = -2;
+        var key = Box(fill,edge ?? fill,5);
+        key.SetCornerRadiusAll(6);
         key.ContentMarginLeft = key.ContentMarginRight = 9;
         key.SetBorderWidthAll(0);
-        key.BorderWidthLeft = stripe;
+        if (edge!=null) key.BorderWidthBottom = 2;
         return key;
     }
 
-    private static readonly StyleBoxFlat Key = Cap("223451","5f7fa4",2), Hover = Cap("93cadd","6cf9ee",4),
-        Selected = Cap("174559","6cf9ee",4);
+    private static readonly StyleBoxFlat Key = Cap("213650"), Hover = Cap("93cadd","6cf9ee"),
+        Selected = Cap("174559","6cf9ee");
 
     internal static void Primary(Button button) => button.ThemeTypeVariation = "Primary";
     internal static void Tab(Button button) => button.ThemeTypeVariation = "Navigation";
@@ -413,8 +436,8 @@ internal static class GameUi
     {
         var box = new StyleBoxFlat { BgColor = new(fill), BorderColor = new(edge) };
         box.SetBorderWidthAll(1);
-        box.CornerRadiusTopLeft = box.CornerRadiusBottomRight = 5;
-        box.CornerDetail = 1;
+        box.SetCornerRadiusAll(5);
+        box.CornerDetail = 6;
         box.SetContentMarginAll(padding);
         return box;
     }
@@ -427,7 +450,7 @@ internal static class GameUi
         theme.SetColor("default_color","RichTextLabel",Paper);
         theme.SetColor("font_color","Label",Paper);
         foreach (var type in new[] { "Panel", "PanelContainer", "PopupPanel", "PopupMenu", "ItemList" })
-            theme.SetStylebox("panel", type, Box("0d162b", "3e5274", 7));
+            theme.SetStylebox("panel", type, Box("0d162b", "293d58", 7));
         var tip = Box("0b1328","65dedf",9);
         tip.BorderWidthLeft = 4;
         theme.SetStylebox("panel","TooltipPanel",tip);
@@ -435,7 +458,7 @@ internal static class GameUi
         theme.SetFont("font","TooltipLabel",Body);
         theme.SetFontSize("font_size","TooltipLabel",15);
         theme.SetColor("font_hover_color","PopupMenu",Ink);
-        theme.SetStylebox("hover","PopupMenu",Cap("ffcc44","ff5827",5));
+        theme.SetStylebox("hover","PopupMenu",Cap("ffcc44","ff5827"));
         using var blank = Image.CreateEmpty(1,1,false,Image.Format.Rgba8);
         theme.SetIcon("arrow","OptionButton",ImageTexture.CreateFromImage(blank));
         theme.SetConstant("h_separation","OptionButton",0);
@@ -484,21 +507,20 @@ internal static class GameUi
     private static void ButtonStyles(Theme theme)
     {
         // Match the title menu. Godot uses hover/pressed text colors even when drawing the focus face.
-        var focus = Cap("ffcc44","ff5827",5);
+        var focus = Cap("ffcc44","ff5827");
         focus.ShadowColor = new("ffab2938");
         focus.ShadowSize = 3;
         var field = Cap("333047","ffcc44");
         field.SetBorderWidthAll(2);
-        field.BorderWidthLeft = 6;
         foreach (var type in new[] { "Button", "OptionButton", "CheckBox" })
         {
             bool input = type != "Button";
             theme.SetStylebox("normal", type, Key);
             theme.SetStylebox("hover", type, input ? Cap("284e69","6cf9ee") : Hover);
-            var pressed = input ? Selected : Cap("63cace","6cf9ee",4);
+            var pressed = input ? Selected : Cap("63cace","6cf9ee");
             theme.SetStylebox("pressed", type, pressed);
             theme.SetStylebox("hover_pressed", type, pressed);
-            theme.SetStylebox("disabled", type, Cap("162037","394865",2));
+            theme.SetStylebox("disabled", type, Cap("162037"));
             theme.SetStylebox("focus", type, input ? field : focus);
             theme.SetColor("font_color", type, Paper);
             theme.SetColor("font_disabled_color", type, new Color("9cacc4"));
@@ -521,13 +543,18 @@ internal static class GameUi
         }
         theme.SetStylebox("normal","Danger",Cap("382338","ff7456"));
         theme.SetColor("font_color","Danger",Warning);
-        theme.SetStylebox("hover","Danger",Cap("f6998d","ff7456",4));
-        theme.SetStylebox("focus","Danger",Cap("ff907d","ffcc44",6));
-        theme.SetStylebox("normal","Primary",Cap("184c60","6cf9ee",5));
-        theme.SetStylebox("hover","Primary",Cap("90ecdf","b2ffec",5));
+        theme.SetStylebox("hover","Danger",Cap("f6998d","ff7456"));
+        theme.SetStylebox("focus","Danger",Cap("ff907d","ffcc44"));
+        theme.SetStylebox("normal","Primary",Cap("184c60","6cf9ee"));
+        theme.SetStylebox("hover","Primary",Cap("90ecdf","b2ffec"));
         theme.SetColor("font_color","Primary",Cream);
-        var tab = Cap("50b7c0","6cf9ee",0);
-        tab.BorderWidthBottom = 3;
+        // Only the active page needs a tab face. Directional focus still
+        // uses the same solid amber treatment as the primary buttons.
+        theme.SetStylebox("normal","Navigation",Cap("1b314848"));
+        theme.SetColor("font_color","Navigation",new Color("c4d4e7"));
+        var tab = Cap("154457","6cf9ee");
+        theme.SetColor("font_pressed_color","Navigation",Cyan);
+        theme.SetColor("font_hover_pressed_color","Navigation",Paper);
         theme.SetStylebox("pressed","Navigation",tab);
         theme.SetStylebox("hover_pressed","Navigation",tab);
         // Equipment draws inside the grid bounds, including the focus rim.

@@ -15,8 +15,10 @@ public sealed partial class PlaceholderModels
 
     internal void StirPlants(PlayerController player, Vector4 mobWake)
     {
-        if (_weather.ReducedMotion) return;
         var p = player.GlobalPosition;
+        _foliage.SetShaderParameter("wall_contact",new Vector3(p.X,-p.Y,
+            player.IsWallRiding ? (_weather.SteadyLights ? .48f : 1) : 0));
+        if (_weather.ReducedMotion) return;
         float push = player.IsDead || player.BoardCharge <= 0 ? 0 : Mathf.Clamp(player.Velocity.X/260,-1,1);
         _foliage.SetShaderParameter("board_wake",new Vector4(p.X,-p.Y,push,94));
         _foliage.SetShaderParameter("mob_wake",mobWake);

@@ -4,6 +4,7 @@ public partial class ShipDeck
 {
     private readonly Node3D[] _bots = new Node3D[2], _trophies = new Node3D[Campaign.Last+1];
     private readonly Node3D[] _crates = new Node3D[3], _coils = new Node3D[6];
+    private readonly MinerModel[] _family = new MinerModel[3];
     private float _unloadedAt = -100;
     private string _radio = "";
     private (string Call, string Reply) _delivery;
@@ -47,6 +48,10 @@ public partial class ShipDeck
 
     private void DisplayTrophies(GameData d)
     {
+        int cleared = GuardiansCleared(d);
+        if (cleared>=3) CrewStation(MinerModel.Crew.Iva,Station.Bridge);
+        if (cleared>=4) CrewStation(MinerModel.Crew.Pa,Station.Mining);
+        if (cleared>=6) CrewStation(MinerModel.Crew.Ma,Station.Hangar);
         for (int i=0;i<_badges.Length;i++)
         {
             bool earned = d.Medals.Contains(Campaign.Guardians[i]);
@@ -66,6 +71,26 @@ public partial class ShipDeck
             _coils[i].Visible = (i%2==0 ? d.Armor : d.Reactor)>i/2;
     }
 
+    private static int GuardiansCleared(GameData d) => d.Sector+(d.Objective==Campaign.Objectives ? 1 : 0);
+
+    private void CrewStation(MinerModel.Crew who,Station station)
+    {
+        if (_family[(int)who]!=null) return;
+        int x = X((int)station)-15;
+        var miner = _family[(int)who] = new MinerModel(_scene,_models,who);
+        miner.Frame.Position = new(x,-128,-45);
+        miner.Frame.Scale *= .86f;
+        _scene.AddChild(new OmniLight3D { Position = new(x-14,-108,-19), LightColor = new("ffdbb5"),
+            OmniRange = 62, LightEnergy = 1.45f, LightSpecular = .28f });
+        _models.Cowl(_scene,new(x,-151,-40),new(74,7,32),ArmorDetails.Iron,profile:PlaceholderModels.Casting);
+        _models.Cowl(_scene,new(x,-141,-33),new(54,14,9),GameUi.Ink,profile:PlaceholderModels.Casting)
+            .PrintPanel(PanelPrint.Vent);
+        for (int side=-1;side<=1;side+=2)
+            _models.Box(_scene,new(x+side*18,-140,-28),new(8,2,2),miner.Paint);
+        _scene.AddChild(new Label3D { Text = who.ToString().ToUpperInvariant(), Font = GameUi.Italic,
+            PixelSize = .18f, FontSize = 42, Position = new(x,-141,-27), Modulate = GameUi.Cream });
+    }
+
     internal void Unload()
     {
         _unloadedAt = _time;
@@ -73,7 +98,7 @@ public partial class ShipDeck
         bool even = d.CompletedMissionCount%2 == 0;
         // The crew can change before the next sector opens. Start speaking
         // on the ride home from the guardian that freed each miner.
-        int cleared = d.Sector + (d.Objective == Campaign.Objectives ? 1 : 0);
+        int cleared = GuardiansCleared(d);
         _delivery = cleared switch
         {
             6 when d.Prestige == 0 || even => ("Ma / You left the porch light on, Ren.",
@@ -97,11 +122,23 @@ public partial class ShipDeck
             float t = _equipmentTime*.34f+i*2;
             float trip = Mathf.PosMod(t,8);
             float stop = Mathf.Floor(trip)+Mathf.SmoothStep(.27f,.97f,trip%1);
-            bot.Position = new(72+124*(4-Mathf.Abs(4-stop)),-112-19*i+3*Mathf.Sin(8*t),-24+i*14);
+            // Move the service stops beside occupied consoles. The mechanics
+            // pass behind the crew and nameplates on the way to the next bay.
+            float x = 72+124*(4-Mathf.Abs(4-stop));
+            foreach (var miner in _family)
+                if (miner!=null) x += 14*(1-Mathf.SmoothStep(16,72,Mathf.Abs(x-miner.Frame.Position.X)));
+            bot.Position = new(x,-112-19*i+3*Mathf.Sin(8*t),_family[0]==null ? -24+i*14 : -68-i*14);
             bot.Rotation = new(0,trip>=4 ? Mathf.Pi : 0,.08f*Mathf.Sin(t*9));
             bot.GetNode<Node3D>("Tool").Rotation = Vector3.Back*(.45f*Mathf.Sin(t*16));
         }
         float elapsed = _time-_unloadedAt;
+        for (int i=0;i<_family.Length;i++)
+        {
+            if (_family[i] is not { } miner) continue;
+            float look = Mathf.Clamp((_player.Position.X-miner.Frame.Position.X)/180,-.55f,.55f);
+            float wave = still ? 0 : Mathf.SmoothStep(0,.55f,elapsed-i*.25f)*(1-Mathf.SmoothStep(2,3,elapsed));
+            miner.Pose(_equipmentTime+i,look,wave);
+        }
         for (int i=0;i<_crates.Length;i++)
         {
             var box = _crates[i];

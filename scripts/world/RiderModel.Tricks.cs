@@ -97,17 +97,6 @@ internal sealed partial class RiderModel
             _arms[i].Rotation += Vector3.Back*(side*spring*.76f-charge*.48f);
             _elbows[i].Rotation += Vector3.Back*(.47f*charge-.28f*spring);
         }
-        if (riding && _landAge < .44f)
-        {
-            float recover = Mathf.Sin(Mathf.Pi*Mathf.Min(_landAge/.44f,1));
-            float wobble = Mathf.SmoothStep(.58f,.96f,Mathf.Abs(_landingBias))*Mathf.Sign(_landingBias)
-                *player.RideFacing*recover*Mathf.Sin(_landAge*16);
-            float snap = _perfect ? Mathf.Sin(Mathf.Pi*Mathf.Min(_landAge/.28f,1)) : 0;
-            _torso.Position += new Vector3(3*wobble+1.8f*snap,1.5f*snap,0);
-            _torso.Rotation += Vector3.Back*(.31f*wobble-.16f*snap);
-            _arms[0].Rotation -= Vector3.Back*(.85f*snap+1.12f*wobble);
-            _arms[1].Rotation += Vector3.Back*(.53f*snap-1.12f*wobble);
-        }
         if (_idle < 1) return;
         // Inspect the deck, turn a cuff up towards the visor, then scan the bay.
         float beat = (_idle-1)%10;
@@ -118,6 +107,46 @@ internal sealed partial class RiderModel
         _head.Rotation += new Vector3(0,(_facing.Side*(-.36f*wrist-.98f*scan)),.19f*scan-.39f*check-.25f*wrist);
         Bend(0,.99f,1.47f,.42f+.4f*Mathf.Sin(beat*7),wrist);
         _fingers[0].Rotation += Vector3.Right*(wrist*.68f);
+    }
+
+    private void PoseLanding(PlayerController player)
+    {
+        // Follow through toward the edge that struck first. A neat landing
+        // springs open; on a rough one the other arm has to catch a second sway.
+        float side = Mathf.Sign(_landingBias)*player.RideFacing;
+        float beat = Mathf.Sin(Mathf.Pi*Mathf.Min(_landAge/.27f,1));
+        float slow = Mathf.Sin(Mathf.Pi*_landAge/.5f);
+        float lean = 0, lift = 0, spread = 0;
+        switch (player.Landing)
+        {
+            case PlayerController.LandingQuality.Perfect:
+                // Let the suspension take the impact before Ren springs up.
+                lift = 1.7f*Mathf.Sin(Mathf.Pi*Mathf.Clamp((_landAge-.05f)/.22f,0,1));
+                lean = -.15f*beat;
+                spread = .75f*beat;
+                break;
+            case PlayerController.LandingQuality.Good:
+                lift = -1.1f*beat;
+                lean = .12f*side*beat;
+                spread = .22f*beat;
+                break;
+            case PlayerController.LandingQuality.OK:
+                lift = -2*beat;
+                lean = .28f*side*slow*Mathf.Sin(12*_landAge);
+                spread = .46f*slow;
+                break;
+            case PlayerController.LandingQuality.Bad:
+                lift = -3*beat;
+                lean = .58f*side*slow*Mathf.Sin(17*_landAge);
+                spread = .94f*slow;
+                break;
+        }
+        float weight = player.IsManual ? .65f : 1;
+        _torso.Position += new Vector3(lean*7,lift,0)*weight;
+        _torso.Rotation += Vector3.Back*(lean*weight);
+        _head.Rotation -= Vector3.Back*(lean*.65f*weight);
+        _arms[0].Rotation -= Vector3.Back*((spread+lean*2)*weight);
+        _arms[1].Rotation += Vector3.Back*((spread-lean*2)*weight);
     }
 
     private void PoseTechnique(PlayerController player, float time, float dt)

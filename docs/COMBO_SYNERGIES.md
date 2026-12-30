@@ -162,7 +162,7 @@ For example, finish Nose grab with Solar Chain Lightning to activate a Solar Vis
 ## Counting and timing
 
 - Count successfully completed flips, grabs and grinds. A completed trick counts once for each distinct installed mineral, even if an attack missed. Three Cinder sockets give one Cinder count. Cinder plus Solar counts once for each mineral and once toward total tricks.
-- A grab finishes after release recovery. Only time in the established grip counts for Hold Fast. A grind finishes on a controlled exit after its minimum time. Linked rails, recurring pulses, hits and enemies struck never add counts.
+- A grab finishes after release recovery. Only time in the established grip counts for Hold Fast. A grind can finish on a balance slip after its minimum time. Clean Exit still requires the needle inside the green brackets. Linked rails, recurring pulses, hits and enemies struck never add counts.
 - At trick start, [ComboChain](../scripts/player/ComboChain.cs) reads earlier completions and locks in the gear synergy for each socket through Start, During and Complete. Complete resolves before a queued follow-up starts. A setup can benefit a later use of itself. An interrupted trick earns no setup or count.
 - Each setup grants its bonus once per physical module per combo. “Next” waits for the next qualifying start and is spent even if that trick is interrupted. “Every later” lasts through the combo. Payoffs read the history each time; repeated completions count toward explicit per-trick bonuses.
 - Use the existing combo window, including Combo Keeper. Clear counts and unused bonuses on floor landing, failure, expiry, respawn or mission exit. Already triggered effects keep their earned strength for their normal lifetime.
@@ -174,7 +174,7 @@ Steer the rider through a full 360° in one direction. Turning with your initial
 
 At full input with no modifiers, rotation ramps up to 550°/s over half a second. The first turn takes about 0.92 s. Each completed turn restarts the ramp so you can release near level or hold for another turn. On flat ground at normal gravity, starting Kickflip near the apex of a fully charged jump lets the starter Ice Lance deal 50 HP on completion instead of 25.
 
-Each turn refreshes the combo timer and adds **+100% active output** for the rest of that combo. The first gives ×2, the second ×3, the third ×4. A moving rider also earns [momentum](GAMEPLAY_REVIEW.md#manuals-and-wall-rides). The turn appears in the combo summary and leaves repeat power, mineral counts, mastery and landing charge unchanged.
+Each turn refreshes the combo timer and adds **+100% active output** for the rest of that combo. The first gives ×2, the second ×3, the third ×4. A moving rider also earns [momentum](GAMEPLAY_REVIEW.md#manuals-momentum-and-wall-rides). The turn appears in the combo summary and leaves repeat power, mineral counts, mastery and landing charge unchanged.
 
 Apply `(1 + gear synergy) × (1 + completed air flips)` to the same value listed for each active below. The +50% cap applies to gear synergy. A 50% repeat with +20% synergy and one air flip delivers 120% of normal output before ability limits. Flip, Grab and Grind use the current multiplier at Start, on each During activation and at Complete. A turn can strengthen a trick already in progress. Earlier hits stay resolved and Ultimate runs independently.
 

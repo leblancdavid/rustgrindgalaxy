@@ -121,6 +121,8 @@ public partial class MobFixtures : Node
 
     public void SetVisualOptions(bool reduced) => SetFeedback(reduced,reduced);
 
+    public void SetContrast(bool enabled) => GetNode<GameState>("/root/GameState").Settings.Contrast = enabled;
+
     public void SetFeedback(bool motion, bool flash)
     {
         var settings = GetNode<GameState>("/root/GameState").Settings;

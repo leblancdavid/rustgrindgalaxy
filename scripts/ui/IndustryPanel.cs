@@ -56,7 +56,11 @@ public partial class IndustryPanel : PanelContainer
         VBoxContainer Column(string title, int width)
         {
             var panel = new PanelContainer { CustomMinimumSize = new(width,0), SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            panel.AddThemeStyleboxOverride("panel",GameUi.Box("17243d","445c81",14));
+            var padding = new StyleBoxEmpty();
+            padding.SetContentMarginAll(14);
+            panel.AddThemeStyleboxOverride("panel",padding);
+            if (width==0)
+                panel.Draw += () => GameUi.Wash(panel,new(-10,12,1,panel.Size.Y-24),new("678db8af"),new("678db828"),true);
             columns.AddChild(panel);
             var column = new VBoxContainer();
             column.AddThemeConstantOverride("separation",10);

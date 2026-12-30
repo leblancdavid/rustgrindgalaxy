@@ -28,6 +28,7 @@ internal sealed partial class RiderModel
     private PlayerLoadout _shown;
     private (Fitting Visor, Fitting Hull, Fitting Board)? _outfit;
     internal Color BoardTint => _light.LightColor;
+    internal Vector3 RailShadow { get; private set; }
     private int _paint, _trail;
     internal Color TrailTint => _trail switch
     {
@@ -66,7 +67,6 @@ internal sealed partial class RiderModel
     private float _lean, _crouch, _reach, _lift, _balance, _tuck, _compression, _fallSpeed;
     private float _landing, _landAge, _pace, _drive, _brace, _helmetLag, _aerialLag;
     private float _charge, _spring, _rush, _idle, _landingBias;
-    private bool _perfect;
     private float _bank, _wallPitch;
     private Vector2 _drift, _driftRate, _rock, _rockRate;
     private Transform3D _lastFloat = Transform3D.Identity;
@@ -206,7 +206,8 @@ internal sealed partial class RiderModel
     internal void ReflectSky(Color tint)
     {
         _visor.SetShaderParameter("sky_tint",tint);
-        _visor.SetShaderParameter("travel",_settings.ReducedMotion ? 0 : Position.X*.0016f);
+        // A display model has no ride controller or moving sky.
+        _visor.SetShaderParameter("travel",_settings?.ReducedMotion==false ? Position.X*.0016f : 0);
         var linear = tint.SrgbToLinear();
         var sky = new Vector3(linear.R,linear.G,linear.B);
         if (sky.DistanceSquaredTo(_skyReturn) < .0004f) return;
@@ -487,8 +488,29 @@ internal sealed partial class RiderModel
                 AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new("accbea"),
                 AmbientLightEnergy = .65f } });
         viewport.AddChild(new DirectionalLight3D { RotationDegrees = new(-35,25,0), LightEnergy = 1.6f });
-        model = new RiderModel(view, new PlaceholderModels()) { _portrait = viewport };
-        model.ApplyGear(null);
+        model = Display(view,new PlaceholderModels(),null);
+        model._portrait = viewport;
+        if (title)
+        {
+            model._torso.Rotation = new(0,StanceYaw,-.51f);
+            model._torso.Position = new(5,-2,0);
+            model._head.Rotation = new(0,-.17f-StanceYaw,.26f);
+            model._arms[0].Rotation = new(0,0,-.72f);
+            model._elbows[0].Rotation = new(0,0,1.48f);
+            model._arms[1].Rotation = new(0,0,1.42f);
+            model._elbows[1].Rotation = new(0,0,.45f);
+            model._antenna.Rotation = new(0,0,.65f);
+            model._light.LightEnergy = 2;
+            viewport.AddChild(new DirectionalLight3D { RotationDegrees = new(-15,-114,0),
+                LightColor = new("64dfff"), LightEnergy = 2.5f });
+        }
+        return viewport.GetTexture();
+    }
+
+    internal static RiderModel Display(Node3D view,PlaceholderModels parts,PlayerLoadout kit)
+    {
+        var model = new RiderModel(view,parts);
+        model.ApplyGear(kit);
         model._board.Position = new(0,-27,0);
         model._field.SetShaderParameter("power",1f);
         model._field.SetShaderParameter("opacity",1f);
@@ -506,21 +528,7 @@ internal sealed partial class RiderModel
             model._rings[i].Position = new(0,-18-i*2,0);
             model._rings[i].Scale = new(3+i,2,3+i);
         }
-        if (title)
-        {
-            model._torso.Rotation = new(0,StanceYaw,-.51f);
-            model._torso.Position = new(5,-2,0);
-            model._head.Rotation = new(0,-.17f-StanceYaw,.26f);
-            model._arms[0].Rotation = new(0,0,-.72f);
-            model._elbows[0].Rotation = new(0,0,1.48f);
-            model._arms[1].Rotation = new(0,0,1.42f);
-            model._elbows[1].Rotation = new(0,0,.45f);
-            model._antenna.Rotation = new(0,0,.65f);
-            model._light.LightEnergy = 2;
-            viewport.AddChild(new DirectionalLight3D { RotationDegrees = new(-15,-114,0),
-                LightColor = new("64dfff"), LightEnergy = 2.5f });
-        }
-        return viewport.GetTexture();
+        return model;
     }
 
     private RiderModel(Node3D view, PlaceholderModels model)
@@ -846,8 +854,7 @@ internal sealed partial class RiderModel
         {
             _landing = Mathf.Clamp((_fallSpeed-58)/325,0,1);
             _landAge = 0;
-            _perfect = !player.IsGrinding && player.LastLandingPerfect;
-            _landingBias = player.IsGrinding || _perfect ? 0 : player.LandingBias;
+            _landingBias = player.IsGrinding ? 0 : player.LandingBias;
         }
         if (!supported && _supported && player.Velocity.Y < -70) _spring = _charge;
         _charge = player.JumpCharge;
@@ -906,6 +913,9 @@ internal sealed partial class RiderModel
         _board.Transform = deck;
         PoseRide(player,dt);
         PoseTechnique(player,motionTime,dt);
+        if (!_settings.ReducedMotion && player.IsOnFloor() && !player.IsGrinding && !player.IsRecovering &&
+            !player.IsDead && _landAge < .5f && player.LandingReadout > 0)
+            PoseLanding(player);
         if (feedback != null)
         {
             feedback.RiderPosition = center;
@@ -942,16 +952,21 @@ internal sealed partial class RiderModel
         _field.SetShaderParameter("charge",player.BoardCharge);
         _field.SetShaderParameter("power",power*player.BoardGlowStrength);
         _field.SetShaderParameter("opacity",player.BoardOpacity);
+        bool brightRail = player.ActiveRail?.Mineral != null ||
+            player.GrindFinish is GrindRail.Surface.Neon or GrindRail.Surface.IceShelf or GrindRail.Surface.Induction;
+        _field.SetShaderParameter("contact",brightRail || player.IsWallRiding ? 1f : player.IsGrinding ? .78f : 0f);
         float glow = power * player.BoardGlowStrength * player.BoardOpacity * player.BoardCharge * (1 + .45f*speed);
         float halfSpan = 22*Mathf.Abs(_board.Basis.X.X)+8*Mathf.Abs(_board.Basis.Z.X);
+        RailShadow = player.IsGrinding && !inTransit && !player.IsDead
+            ? new(_board.Position.X,GrindContact.Y,halfSpan) : Vector3.Zero;
         BoardReflection = new(_board.Position.X,_board.Position.Y,halfSpan,player.IsDead || inTransit ? 0 : glow);
         _light.OmniRange = 66 + 22*speed;
         // A white shelf catches both the deck and the contact light at
         // point-blank range. Keep its individual facets visible underfoot.
-        float spill = player.GrindFinish == GrindRail.Surface.IceShelf ? 1.35f : player.IsGrinding ? 6.5f : 10;
+        float spill = brightRail ? 1.35f : player.IsGrinding ? 6.5f : 10;
         _light.LightEnergy = spill*glow;
         foreach (var halo in _glow)
-            halo.Transparency = 1 - Mathf.Clamp(glow*1.22f, 0, .8f);
+            halo.Transparency = 1 - Mathf.Clamp(glow*(brightRail ? .55f : 1.22f), 0, .8f);
         UpdateDebris(player,lightTime);
     }
 }

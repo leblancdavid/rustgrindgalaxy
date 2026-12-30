@@ -534,7 +534,7 @@ public partial class GameMenu : CanvasLayer
         var motion = Toggle("Steady camera and reduce motion",Settings.ReducedMotion);
         var rumble = Toggle("Controller vibration",Settings.Vibration);
         var hints = Toggle("Ride lessons",Settings.Hints);
-        var contrast = Toggle("Highlight rails",Settings.Contrast);
+        var contrast = Toggle("Highlight rails and strike edges",Settings.Contrast);
         var chirps = Toggle("Dialogue chirps",Settings.Chirps);
         string[] speakers = ["Ren", "Iva", "crew"];
         int speaker = 0;

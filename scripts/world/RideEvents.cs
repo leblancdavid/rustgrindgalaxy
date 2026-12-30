@@ -31,6 +31,7 @@ public sealed class RideEvents(World world, MissionRunData mission)
         [Move.Trick,Move.Grind,Move.Trick]
     ];
     internal Move Step(int i) => Patterns[mission.Sector][i];
+    internal event System.Action<Vector2> RingPassed;
     internal string SignalName => CampaignStory.Signals[mission.Sector];
     internal string SignalHint => $"{SignalName}   /   Answer Iva: " +
         string.Join(" → ",Patterns[mission.Sector].Take(mission.SignalSteps));
@@ -226,6 +227,7 @@ public sealed class RideEvents(World world, MissionRunData mission)
                 world.Sounds.Play(GameAudio.Cue.Knock);
             }
             _ringsHit.Add(i);
+            RingPassed?.Invoke(Origin+Hoops[i]);
             Progress++;
             if (Progress < Target) world.GetNode<GameState>("/root/GameState").Sounds.Play(GameAudio.Cue.Perfect);
         }

@@ -8,6 +8,19 @@ Ren, a mining robot, was finishing his shift on the remote planet Rill when the 
 
 **Bridge → Log** shows the latest message and a newest-first archive. Each sector has an arrival message, then transmissions on story clears 1, 7, 14, 20 and 21. The first biome change on each guardian approach brings a short radio hint about the upcoming attack. Side jobs, failures and prestige never advance the story. The archive derives all 36 messages and the prologue transcript from saved sector and objective progress, so an existing campaign can catch up without replaying missions.
 
+The first successful extraction from each guardian plays an eight-second scene with that sector’s final transmission. **Enter / A**, **Esc / B** or a left click takes you straight to the rewards. The message stays on the results screen and in the log. The crew deck reflects each rescue immediately, even before you fund the engine: Iva joins the Bridge after Spore Engine, Pa joins the Foundry after Sun Eater and Ma joins the Hangar after the Crown. [All six scenes and the crew deck (ending spoilers)](art/Homecoming.jpg).
+
+**Iva’s signals.** On the ride for each sector’s seventh clear, answer the first two rings in order. For clear 14, answer all three. Look for the numbered move above each ring. The next ring lights up amber with a pair of lights on each side. Ride means stay on deck, Jump means be airborne, Grind means stay on the rail, and Trick means flip or grab inside the ring. The event pays **4 / 6 scrap**. Extract to bank the cargo and a medal for that pattern. Missing the event leaves the mission playable. Once you clear the area, you can revisit it for the medal. Solo trials retain the terrain and skip the challenge.
+
+| Sector | Signal | Three-ring pattern |
+| --- | --- | --- |
+| Rust Belt | Yard switch | Grind → Grind → Grind |
+| Glass Reach | Ice echoes | Jump → Jump → Jump |
+| Verdant Rift | Tug rescue | Ride → Jump → Ride |
+| Solar Foundry | Mirror array | Trick → Trick → Trick |
+| Hollow Crown | False signal | Grind → Jump → Grind |
+| Last Orbit | Fleet channel | Trick → Grind → Trick |
+
 <details>
 <summary>Six-sector plot and ending (spoilers)</summary>
 
@@ -91,6 +104,8 @@ Mission Power sets a seeded gear budget. Story clears 7 and 14 in each sector gu
 
 **[Changing equipment on a ride](RIDER_GEAR.md#changing-equipment-on-a-ride):** The paused inventory includes new cargo immediately. Extraction commits the final bindings and banks each item once. Timeout or abandonment restores the previous bindings and forfeits unbanked items.
 
+The [extraction screen](art/RideFeedback.jpg) previews the highest-quality find in the header. For equipment of equal quality, it favors the larger Power gain. The list below keeps the original order.
+
 A mint **+Power** on a reward card shows the gain from equipping that module in its best slot. Each comparison starts with the current kit. Gains on different cards can compete for the same slot. Use [Changes](GAMEPLAY_REVIEW.md#trick-combat-and-loot) to compare again as you move between compatible slots. Check the location on each card: spares and loose parts go into the bag, while equipment worn at extraction stays on Ren. **Newest** and the mint underlines carry over when you reload the ship.
 
 ### Materials and spending
@@ -144,7 +159,7 @@ The Bridge shows how much scrap the engine still needs. If travel would leave yo
 | Hollow Crown | Unstable rails | The Hollow | 400 | Move toward the center of the arena into the safe lane. |
 | Last Orbit | More combat drones | Crown of Rust | 500 | Watch for a rotation of the five earlier patterns. |
 
-Guardians share a Warden chassis with sector-specific crests, attack patterns and movement. The Scrap Keeper alternates volleys with a marked ground press. The Crown has a third phase. A [checkpoint](GAMEPLAY_REVIEW.md#ride-recover-extract) at the arena entrance lets you resume the fight after a death. Each guardian's first objective clear adds one guaranteed tuner and lights a trophy on the ship. After victory, challenge the Crown again at Power 525, increasing by 25 per prestige clear. Medals reward 1, 10 and 25 prestige victories, clearing without hull damage and winning below 80% of the challenge rating.
+Guardians share a Warden chassis with sector-specific crests, [strike warnings](art/GuardianStrikes.jpg) and movement. Follow the cue under the health bar and reach safety before the two white lights meet. The Crown has a third phase. A [checkpoint](GAMEPLAY_REVIEW.md#ride-recover-extract) at the arena entrance lets you resume the fight after a death. Each guardian's first objective clear adds one guaranteed tuner and lights a trophy on the ship. After victory, challenge the Crown again at Power 525, increasing by 25 per prestige clear. Medals reward 1, 10 and 25 prestige victories, clearing without hull damage and winning below 80% of the challenge rating.
 
 The opening is a short 12-segment extraction with a basic jump, a Kickflip that fires Ice Lance and a grind that grants a two-second Hardlight Shield worth 20% of hull. In new campaigns, Kickflip shortens recovery from failed landings by 10% and Grind adds 6% balance correction. First extraction guarantees a Nose grab with Chain Lightning and +6% Grab speed. At base power Ice Lance deals 25 to the lead enemy and Chain Lightning opens for 15. See [choosing an attack](TRICK_SUBMODULES.md#choosing-an-attack) for piercing, jumps and other options. Unlock Augments after one clear for Rocket Kick, two installers and one extractor. Spend minerals on the reactor (attack), armor (hull), core (system capacity) or submodules. Entering Verdant Rift unlocks Overclock with +10% Ultimate charge earned.
 

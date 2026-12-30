@@ -182,6 +182,8 @@ public partial class MissionView3D : Node3D
         _rider = new RiderModel(this,world.Player,_models);
         _feedback.Initialize(_camera,world.Player,_rider);
         _feedback.ArmorStruck += MarkImpact;
+        world.Events.RingPassed += RingPassed;
+        world.Player.WallKicked += WallKick;
         if (mission.Race is { Turn:2 } or { Previous.Count:>0 })
         {
             _ghost = new Node3D { Name = "Ghost", Visible = false };
@@ -216,6 +218,8 @@ public partial class MissionView3D : Node3D
     public override void _ExitTree()
     {
         _feedback.ArmorStruck -= MarkImpact;
+        _world.Events.RingPassed -= RingPassed;
+        _world.Player.WallKicked -= WallKick;
         _world.Player.CombatPulse -= Pulse;
         _world.Player.UltimateFlare -= Flare;
         GetTree().NodeAdded -= Register;

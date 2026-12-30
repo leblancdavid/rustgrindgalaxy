@@ -29,15 +29,17 @@ try {
     foreach ($case in 'Menu --keep-menu','Menu --verify-menu','Save --campaign','Discovery --campaign','Prologue --campaign','Tutorial --campaign',
         'FirstFlight --survey-seed=736','FirstFlight --survey-seed=738','Keeper --starter','Keeper --all-guardians',
         'Keeper --compare-flips','Keeper --ranged-flips','Keeper --close-flips','Keeper --tap-grabs','Keeper --hold-grabs',
-        'Practice --campaign','RideWall','Offense --campaign','Channel --campaign',
-        'Campaign --campaign','Frontier --campaign','Gear --campaign','Event --campaign','Arcade --campaign',
+        'Practice --campaign','Momentum --campaign','RideWall','Offense --campaign','Channel --campaign',
+        'Campaign --campaign','Frontier --campaign','Gear --campaign','Event --campaign','Arcade --campaign','Mastery --campaign',
         'Replay --campaign','Sector --campaign','Ghost --campaign','Mission','Ui','Trick','Technique','Socket --all-effects','Synergy --campaign','Ship','Mob','CombatArt','Recovery','Respawn','Salvage','Salvage --campaign','Passage',
         'Riding','Lighting','Motion','Defense','Crossing','Downhill','Route','Route --ride','Environment','Wildlife','Weather',
         'Patrol --campaign','MineralRail --campaign','Biome','Biome --layout=1','Biome --layout=2',
-        'Transfer','Transfer --campaign','Transfer --layout=1','Transfer --layout=2','Transfer --polish') {
+        'Transfer','Transfer --campaign','Transfer --layout=1','Transfer --layout=2',
+        'Transfer --polish','Transfer --polish --campaign') {
         $test,$flag = $case.Split(' ')
         $frames = switch ($case) {
             'Prologue --campaign' { 7500 }
+            'Momentum --campaign' { 7500 }
             'Weather' { 8000 }
             'Wildlife' { 11000 }
             'Passage' { 8000 }
@@ -58,7 +60,7 @@ try {
             $frames = 15000
             $options += '--survey-seed=731','--ride'
         }
-        if ($test -eq 'Patrol' -or $case -eq 'Transfer --polish') { $options += '--survey-seed=731' }
+        if ($test -in 'Mastery','Momentum','Patrol' -or $flag -contains '--polish') { $options += '--survey-seed=731' }
         if ($test -eq 'Replay') { $options += '--ride-debug','--ride-log' }
         if ($test -eq 'FirstFlight') {
             $frames = if ($flag -eq '--survey-seed=738') { 30000 } else { 20000 }

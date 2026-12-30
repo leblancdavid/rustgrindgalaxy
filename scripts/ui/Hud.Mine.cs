@@ -15,7 +15,8 @@ public partial class Hud
         _mineRadio.AddThemeFontOverride("font",GameUi.Body);
         _mineRadio.AddThemeFontSizeOverride("font_size",16);
         _mineRadio.AddThemeColorOverride("font_color",GameUi.Paper);
-        var plate = Readout(GameUi.Amber);
+        Lettering(_mineRadio);
+        var plate = Readout();
         plate.ContentMarginTop = 6;
         plate.ContentMarginBottom = _controls.Hints ? 27 : 6;
         _mineRadio.AddThemeStyleboxOverride("normal",plate);

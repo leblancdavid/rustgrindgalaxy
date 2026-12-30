@@ -4,6 +4,8 @@
 
 ![Rider and ship in the 3D build](docs/art/RidePreview.jpg)
 
+[Current HUD, menus and rewards](docs/art/RideFeedback.jpg) · [Guardian warnings and impacts](docs/art/GuardianStrikes.jpg) · [Family rescues and return to the ship (ending spoilers)](docs/art/Homecoming.jpg)
+
 [Before and after: inventory, rewards and guardian briefing](docs/art/ArcadeComparison.jpg) · [Tricks, combat and scenic routes](docs/art/ArcadeRide.jpg) · [Time trials, mastery and photo mode](docs/art/Arcade.jpg)
 
 [Before and after: gear, tricks, lighting and guardians](docs/art/VisualComparison.jpg) · [Mineral exhaust, rail debris, shuttle transfers and the Crown’s three phases](docs/art/VisualDetails.jpg) · [Dawn to night on four planets](docs/art/PlanetLight.jpg)
@@ -52,6 +54,8 @@ In a new Rust Belt campaign, probes **2–5** find Cinder vents and Solar storms
 
 **[Front flips and backflips](docs/COMBO_SYNERGIES.md#air-flips):** Fully charge a jump and hold Left or Right to spin. Release as the board comes level. One full turn gives **×2 active power**, two give **×3** for the rest of the combo. Try a Kickflip near the top of your jump to double its Ice Lance on the way down.
 
+**[Link your jumps](docs/GAMEPLAY_REVIEW.md#manuals-momentum-and-wall-rides):** Tap **Ctrl / RB** to turn on manuals and wall rides. Tap again to turn them off, or choose **Hold** in Keyboard or Controller settings. Land a moving trick, balance with Left/Right and ollie into the next trick. The [momentum meter](docs/art/Momentum.jpg) builds during tricks and rides, adding up to **24% speed**. Aim for a [level landing](docs/art/Landings.jpg) to earn more. Slipping out of a manual or grind, or coasting down a wall, ends the combo and preserves momentum.
+
 **[Rapids and high falls](docs/art/Passages.jpg):** Stay on the rushing water, lava or ice to gain speed downhill. On High Falls Lift, Plunge Gate and Powder Falls, hold right as you roll off the ledge for a level landing. Release and press a direction again to rotate. [Watch the board splash through water, skim lava and ice, and kick up snow.](docs/art/PassagePlayback.webp)
 
 **[Regional passages](docs/art/RegionalPassages.jpg):** Follow bouncing cargo off an asteroid ledge, ride rising bubbles above a reef, or launch through a lava geyser. In a sandstorm, watch the windsocks and jump above the dusty headwind to catch a tailwind. [Watch all four in motion.](docs/art/RegionalPlayback.webp) Listen for cracking rock and watch for moving snow, falling boulders and sprouting thorn roots. Charge a jump or brake until the trail clears.
@@ -84,7 +88,7 @@ After one clear, unlock **Augments** for a free part and tools. The **Foundry** 
 
 **Wall rides:** Look for [rising violet arrows](docs/art/RideWalls.jpg) in the loading yard on Rill, on the final Practice straight and at region changes after the first Extraction. With **Ctrl / RB** on, jump onto any part of the marked surface from either direction. You can also switch it on in midair. Press **Space / A** to jump again. Finish a high flip or grab, then hold **Shift / Y** to catch the hidden sky rail.
 
-Follow the trail of Ren’s sister Iva and their parents through six sectors. **Bridge → Log** keeps the transmissions you’ve uncovered.
+Follow the trail of Ren’s sister Iva and their parents through six sectors. **Bridge → Log** keeps the transmissions you’ve uncovered. On the seventh and fourteenth campaign clears in each sector, follow [Iva’s rings](docs/CAMPAIGN_LOOP.md#story-progression) in order for extra scrap and a medal. Missed a ring? You can still extract and try again on a revisit.
 
 To try all 72 riding techniques, choose **Inventory → Practice** aboard ship. Press **I → Trick library**, pick a flip, grab or grind and equip it. These copies have empty sockets and disappear when you leave Practice. Switch to **My gear** to test your own abilities against stationary and moving targets.
 

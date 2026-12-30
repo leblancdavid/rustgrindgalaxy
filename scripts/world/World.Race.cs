@@ -27,9 +27,9 @@ public partial class World
         _racePanel = new Label { Name = "RacePanel", HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center, Size = new(560,112),
             GrowHorizontal = Control.GrowDirection.Both, GrowVertical = Control.GrowDirection.Both };
-        var plate = GameUi.Box("0a1121f5","ff5827",12);
-        plate.BorderWidthLeft = 7;
-        plate.Skew = new(.17f,0);
+        var plate = new StyleBoxEmpty();
+        plate.SetContentMarginAll(12);
+        Hud.Caption(_racePanel);
         _racePanel.AddThemeStyleboxOverride("normal",plate);
         _racePanel.AddThemeFontOverride("font",GameUi.Italic);
         _racePanel.AddThemeColorOverride("font_color",GameUi.Cream);

@@ -754,7 +754,11 @@ public partial class InventoryScreen : ColorRect
         if (Returning) AddReturnSlots(count);
         else if (count > 0 && !_library)
             for (int i=count; i<PageSize; i++)
-                _grid.AddChild(new Panel { CustomMinimumSize = new(59,60), Modulate = new Color("8290a3a0") });
+            {
+                var space = new Control { CustomMinimumSize = new(59,60), MouseFilter = MouseFilterEnum.Ignore };
+                space.Draw += () => space.DrawCircle(space.Size*.5f,1.6f,new("7792b653"),true,-1,true);
+                _grid.AddChild(space);
+            }
         if (replace) SelectCell(count > 0 ? _grid.GetChild<EquipmentCell>(0) : DefaultSlot());
         WireCells();
     }
@@ -810,14 +814,25 @@ public partial class InventoryScreen : ColorRect
                 drag.VariantType == Variant.Type.Object && drag.AsGodotObject() is EquipmentCell source && b.Accepts(source);
             bool focus = b.HasFocus();
             var edge = focus ? Gold : target || _placing && selected ? GameUi.Cyan : valid ? GameUi.Mint : selected ? GameUi.Paper :
-                !b.Disabled && b.IsHovered() ? Colors.White : new Color("2a405e").Lerp(color,.19f);
+                !b.Disabled && b.IsHovered() ? Colors.White : new Color("233753").Lerp(color,.08f);
             float w = b.Size.X, h = b.Size.Y;
             // Fill both cuts inside the cell: the ScrollContainer clips strokes on the outermost slots.
             Vector2[] Rim(int d) => [new(6+d,d),new(w-d,d),new(w-d,h-6-d),new(w-6-d,h-d),new(d,h-d),new(d,6+d)];
-            b.DrawColoredPolygon(Rim(0),edge);
             var lit = focus ? new Color("47364a") : target ? new Color("124459") :
                 new Color("162842").Lerp(color,selected || b.IsHovered() ? .17f : .045f);
-            b.DrawPolygon(Rim(focus ? 3 : selected || valid || target ? 2 : 1),[lit,lit,Ink,Ink,Ink,lit]);
+            if (focus || selected || valid || target || !b.Disabled && b.IsHovered())
+            {
+                b.DrawColoredPolygon(Rim(0),edge);
+                b.DrawPolygon(Rim(focus ? 3 : 2),[lit,lit,Ink,Ink,Ink,lit]);
+            }
+            else if (row && !gearSlot)
+            {
+                // The mounted keys sit over Ren's portrait. Darken the icon
+                // area, with the outline reserved for a selection or swap.
+                b.DrawPolygon(Rim(0),[lit,lit,Ink,Ink,Ink,lit]);
+            }
+            else if (!empty)
+                GameUi.Wash(b,new(1,1,w-2,h-2),new Color(color,.1f),new Color(color,0),true);
             if (focus) b.DrawColoredPolygon([new(2,h/2-6),new(row ? 8 : 6,h/2),new(2,h/2+6)],Gold);
             void Label(string text, int x, int y, int size, Color c, float width = -1) =>
                 b.DrawString(GameUi.Display, new(x,y), text, HorizontalAlignment.Left, width, size, c);
@@ -840,7 +855,7 @@ public partial class InventoryScreen : ColorRect
             {
                 string title = SlotLabel(slot);
                 var ink = empty ? Muted : color;
-                GameUi.Slab(b,new(6,h-22,w-12,18),new Color(ink,.12f),4);
+                GameUi.Wash(b,new(6,h-36,w-12,30),new Color(ink,0),new Color(ink,.1f),true);
                 GearGlyph(b,new(w/2,33),RiderGear.Slots[slot-FirstGearSlot],43,empty ? null : color);
                 b.DrawString(GameUi.Italic,new(0,h-8),title.ToUpperInvariant(),HorizontalAlignment.Center,w,13,empty ? Muted : GameUi.Cream);
                 if (empty) Label("+",69,17,15,target ? GameUi.Cyan : Muted);
@@ -851,11 +866,11 @@ public partial class InventoryScreen : ColorRect
             bool tag = row && (focus || target || selected);
             if (tag)
                 b.DrawColoredPolygon([new(6,0),new(w-18,0),new(w-25,17),new(0,17),new(0,6)],edge);
-            var center = row ? new Vector2(w/2,36) : new Vector2(w/2-4,27);
+            var center = row ? new Vector2(w/2,36) :
+                caption.Length > 0 ? new Vector2(w/2-4,27) : new Vector2(w/2-2,33);
             if (empty) Label("+",(int)center.X-7,40,20,Muted);
-            else if (item == null) DrawPart(b,center+new Vector2(-2,1.5f),sub.Active,35);
-            else if (item.ModuleType == ModuleType.Board) Glyph(b,center+new Vector2(-1,1.5f),item,31);
-            else if (item.Gear != null) Glyph(b,center+new Vector2(-1,1),item,33);
+            else if (sub != null) DrawPart(b,center,sub.Active,38);
+            else if (!row && caption.Length == 0) Glyph(b,center,item,item.ModuleType == ModuleType.Board ? 36 : 38);
             else Glyph(b,center,item,row ? 36 : 32);
             if (row)
             {
@@ -868,16 +883,11 @@ public partial class InventoryScreen : ColorRect
                 int fontSize = GameUi.Body.GetStringSize(name,fontSize:13).X > b.Size.X-3 ? 11 : 13;
                 b.DrawString(GameUi.Body,new(0,65),name,HorizontalAlignment.Center,b.Size.X,fontSize,empty ? Muted : Colors.White);
             }
-            else if (sub != null)
-            {
-                string role = sub.Active.Role switch { SubmoduleRole.Offense => "ATK", SubmoduleRole.Defense => "DEF",
-                    SubmoduleRole.Movement => "MOVE", _ => "UTIL" };
-                b.DrawString(GameUi.Body,new(0,53),role+" chip",HorizontalAlignment.Center,w,11,color);
-            }
-            else b.DrawString(GameUi.Body,new(0,53),caption,HorizontalAlignment.Center,w,captionSize,GameUi.Cream);
+            else if (caption.Length > 0)
+                b.DrawString(GameUi.Body,new(0,53),caption,HorizontalAlignment.Center,w,captionSize,GameUi.Cream);
             if (!empty && item?.IsPracticeSample != true)
                 badge.Draw(b,new(w-Math.Max(12,badge.Width/2),11));
-            if (item?.Synergy != null) SynergyMark(b,new(w-10,row ? 48 : 36));
+            if (item?.Synergy != null) SynergyMark(b,new(w-10,caption.Length > 0 ? 36 : 48));
         };
         b.MouseEntered += () => PreviewCell(b);
         b.MouseExited += () =>

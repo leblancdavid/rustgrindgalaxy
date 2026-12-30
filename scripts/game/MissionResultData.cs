@@ -6,6 +6,7 @@ public sealed class MissionResultData
     internal RideStyle Style;
     internal string DiscoveryId;
     internal int AreaIndex;
+    internal readonly List<string> NewMedals = new();
     public string Progress { get; set; } = "";
     public string Transmission { get; set; } = "";
     public string RideSummary { get; set; } = "";

@@ -2,6 +2,7 @@ using Godot;
 
 public partial class World
 {
+    internal RideStyle CurrentStyle => _mission.Style;
     private float _grindPulse, _edgeCheck;
     private float _stop, _slow;
     private double _speed = 1;
@@ -38,10 +39,11 @@ public partial class World
         Player.TouchedDown += weight =>
         {
             EndCrossing();
+            if (style.Chain==0 && Player.Landing!=PlayerController.LandingQuality.None) HudLayer.Landing(Player);
             settings.BoardPulse(.09f,.11f+.4f*weight,.055f+.045f*weight);
             if (weight>.58f) _view?.Kick(weight*2.5f);
         };
-        Player.MissedLanding += text => { if (settings.Hints) HudLayer.Notify(text,1.55f); };
+        Player.MissedLanding += text => HudLayer.Landing(Player,settings.Hints ? text : "");
         Player.AirFlipped += name =>
         {
             HudLayer.Style($"{name}   /   ×{Player.AirFlips+1} active power",GameUi.Amber,airFlip:true);
@@ -56,6 +58,7 @@ public partial class World
             Sounds.Chain(style.Chain);
             if (Player.WallLaunch?.Reveal(Player.GlobalPosition) == true)
             {
+                _view?.RevealSkyRail(Player.WallLaunch.Rail);
                 Sounds.Play(GameAudio.Cue.Ready,-2,1.27f);
                 HudLayer.Notify(settings.Hints ? $"Sky rail open   /   Hold [{settings.NameOf(3)}] to grind" : "Sky rail open");
             }

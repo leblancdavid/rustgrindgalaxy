@@ -302,10 +302,8 @@ public partial class ShipDeck : Node2D
             DrawString(GameUi.Body,new(x,y),text,HorizontalAlignment.Center,w,size,new Color(color));
         DrawRect(new Rect2(0,0,960,36),GameUi.Ink);
         DrawRect(new Rect2(0,461,960,79),GameUi.Ink);
-        GameUi.Slab(this,new(-15,0,272,36),new("28334f"),14);
-        GameUi.Slab(this,new(234,0,21,36),GameUi.Rust,14);
-        GameUi.Slab(this,new(245,0,17,36),GameUi.Amber,14);
-        GameUi.Slab(this,new(704,0,282,36),new("1c2945"),14);
+        GameUi.Wash(this,new(0,0,295,36),new("203451"),GameUi.Ink);
+        GameUi.Wash(this,new(680,0,280,36),GameUi.Ink,new("182943"));
         DrawLine(new(0,461),new(960,461),new("526382"));
         for (int i=0;i<5;i++)
         {
@@ -329,9 +327,9 @@ public partial class ShipDeck : Node2D
             var action = $"[{_state.Settings.InteractHint}]   {Names[(int)s].ToUpperInvariant()}     /     {Actions[(int)s]}";
             float w = GameUi.Italic.GetStringSize(action,fontSize:17).X+54;
             float x = Mathf.Round(480-w/2);
-            GameUi.Slab(this,new(x-12,472,w,29),GameUi.Rust,8);
-            GameUi.Slab(this,new(x,472,w,29),GameUi.Amber,8);
-            DrawString(GameUi.Italic,new(x,493),action,HorizontalAlignment.Center,w,17,GameUi.Ink);
+            DrawString(GameUi.Italic,new(x,493),action,HorizontalAlignment.Center,w,17,GameUi.Amber);
+            GameUi.Wash(this,new(x-36,486,44,2),new Color(GameUi.Amber,0),GameUi.Amber);
+            GameUi.Wash(this,new(x+w-8,486,44,2),GameUi.Amber,new Color(GameUi.Amber,0));
         }
         else Label(0,492,960,"Approach a station","ffda92",17);
         var d = _state.Data;
@@ -346,7 +344,7 @@ public partial class ShipDeck : Node2D
         if (_radio.Length>0)
         {
             float w = GameUi.Body.GetStringSize(_radio,fontSize:15).X+34;
-            GameUi.Faceplate(this,new(480-w/2,414,w,32),8,new Color("09152bf2"),GameUi.Cyan);
+            GameUi.CaptionShade(this,new(480-w/2,414,w,32));
             Label(0,436,960,_radio,"d2faf5");
         }
     }

@@ -134,7 +134,10 @@ public partial class World : Node2D
             if (moving && _mission.Goal == MissionGoal.Freestyle)
                 Credit(count + (Player.LastLandingPerfect ? 1 : 0));
             _mission.LongestCombo = Mathf.Max(_mission.LongestCombo,count);
-            HudLayer.Notify(Player.LastLandingPerfect ? $"Perfect landing   ×{count}" : $"Clean landing   ×{count}", .8f);
+            bool freestyle = _mission.Goal == MissionGoal.Freestyle || Events.Active == RideEvent.Freestyle;
+            string detail = style.LinkedTricks>count ? $"MANUAL LINK   /   ×{style.LinkedTricks} tricks\n{style.ChainText}" : style.ChainText;
+            if (!moving && freestyle) detail += $"\nTravel {RideUnits.Distance(RideStyle.MovingJump)} in the air to score";
+            HudLayer.Landing(Player,detail,style.LastAward,style.LinkedTricks);
         };
         Player.GravityScale = _mission.GravityScale;
         if (_mission.Goal == MissionGoal.RailRush) Player.RailTravelled += Credit;

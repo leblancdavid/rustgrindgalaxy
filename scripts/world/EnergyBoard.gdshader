@@ -3,6 +3,7 @@ render_mode unshaded, depth_draw_never, shadows_disabled;
 uniform float clock;
 uniform float power;
 uniform float opacity;
+uniform float contact = 0.;
 uniform float charge = 1.;
 uniform vec3 mineral : source_color = vec3(1.);
 // Kicktail rise and power match the sampled deck. Pattern 0 is the stock field.
@@ -68,6 +69,11 @@ void fragment() {
     ALBEDO = mix(ALBEDO,insert+mineral*(1.36*inlay+.61*stud),rail);
     if (profile.w >= 2.) ALBEDO = mix(ALBEDO,vec3(1.3,.68,.13),rail*inlay);
     ALPHA = max(ALPHA,opacity*rail*.89);
+    // Trace the lower edge in the deck's own curved coordinates. The dark
+    // runner separates the field from luminous rail caps, even on a slide.
+    float runner = contact*smoothstep(-.74,.48,-y)*smoothstep(2.8,5.3,across);
+    ALBEDO = mix(ALBEDO,vec3(.009,.018,.043)+mineral*.024,runner);
+    ALPHA = max(ALPHA,runner*min(1.,opacity*1.75));
     if (charge < 1.) {
         vec3 cell = floor(local * .55);
         float noise = fract(sin(dot(cell,vec3(12.9898,78.233,37.719)))*43758.5453);

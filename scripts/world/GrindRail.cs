@@ -60,6 +60,8 @@ public partial class GrindRail : Node2D
     internal MineralType? Mineral { get; private set; }
     public int MineralId => Mineral.HasValue ? (int)Mineral.Value : -1;
     public bool IsSticky => Mineral==MineralType.Umbra;
+    // Breakaway's worn entry has a motor but no magnetic effects.
+    internal bool HasTraction => IsSticky || CourseLine>0;
     // Numbered within this crossing. Ordinary sticky lines have no motor.
     public int CourseLine { get; internal set; }
     internal GrindRail Landing, HighLanding;
@@ -71,13 +73,15 @@ public partial class GrindRail : Node2D
     private float _nextPulse;
     private int _charges;
     private const float ChargeDistance = 60;
+    internal const int VerdantRepairs = 5;
+    public int RepairsRemaining => Mineral==MineralType.Verdant ? _mineralRoot._charges : 0;
     internal bool Spent => _mineralRoot?._charges==0;
     internal float ChargeFraction => !Spent && Mineral is MineralType.Lumen or MineralType.Verdant
         ? 1-_mineralRoot._nextPulse/ChargeDistance : 0;
     internal void MakeMineral(MineralType mineral)
     {
         if (IsWorn || Mineral.HasValue) return;
-        _charges = mineral switch { MineralType.Verdant => 5, MineralType.Lumen => 1, _ => -1 };
+        _charges = mineral switch { MineralType.Verdant => VerdantRepairs, MineralType.Lumen => 1, _ => -1 };
         _nextPulse = mineral is MineralType.Cinder or MineralType.Azure ? 36 : ChargeDistance;
         for (var span = this; span != null; span = span.NextRail)
         {

@@ -101,7 +101,7 @@ public partial class PlayerController
                 if ((_railPulse -= dt) <= 0)
                 {
                     _railPulse = 0.65f;
-                    if (Mathf.Abs(GrindBalance) < 0.5f)
+                    if (Mathf.Abs(GrindBalance) < GrindGreen)
                         Burst(1.5f * Power(RadiantEdgeRail), 72, Colors.LightYellow, MineralType.Lumen, family:ModuleType.Grind);
                     if (Power(CryoRailArc) > 0) CryoArc();
                 }

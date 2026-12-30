@@ -167,9 +167,16 @@ internal partial class OverdriveMenu : Control
         var tint = focus ? Night : row.Caution ? warning : GameUi.Paper;
         var fill = focus ? (row.Caution ? warning : Gold) : new Color(hover ? "244663" : "161f35");
         if (button.Disabled) tint = new("91a3ba");
-        GameUi.Faceplate(c,new(0,0,w,h),10,fill);
-        c.DrawLine(new(6,1),new(-4,h-1),focus ? Orange : new("617392"),focus ? 6 : 2,true);
-        if (focus) c.DrawLine(new(-2,1),new(-12,h-1),Gold,3,true);
+        if (focus)
+        {
+            GameUi.Faceplate(c,new(0,0,w,h),10,fill,Orange);
+            c.DrawPolyline([new(-13,mid-6),new(-7,mid),new(-13,mid+6)],Gold,3,true);
+        }
+        else
+        {
+            GameUi.Wash(c,new(0,0,w,h),new Color(fill,hover ? .97f : .72f),new Color(fill,0));
+            GameUi.Wash(c,new(14,h-1,w-28,1),new Color(Ice,.25f),new Color(Ice,0));
+        }
         Icon(c,new(26,mid),row.Caption,row.Caution,button.Disabled || focus || row.Caution ? tint : Ice);
         float x = button.ButtonPressed ? 50 : 47;
         float baseline = mid+(row.Detail == null ? 7 : -3);
