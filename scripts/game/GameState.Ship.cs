@@ -110,13 +110,13 @@ public partial class GameState
 
     // Any-mineral purchases draw from the largest stacks first, keeping scarce
     // colors available for matching socket recipes.
-    private void SpendMinerals(int cost)
+    private void SpendMinerals(long cost)
     {
         var stock = Data.RecoveredMinerals;
         foreach (var key in stock.Keys.OrderByDescending(k => stock[k]).ThenBy(k => k).ToArray())
         {
             if (cost == 0) break;
-            int amount = (int)System.Numerics.BigInteger.Min(cost,stock[key]);
+            long amount = (long)System.Numerics.BigInteger.Min(cost,stock[key]);
             stock[key] -= amount;
             cost -= amount;
         }

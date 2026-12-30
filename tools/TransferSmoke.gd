@@ -287,6 +287,9 @@ func run():
 	assert(fixtures.CheckDeck(current_scene))
 	if DisplayServer.get_name()!="headless": check_sticky_caps(tiles)
 	if sweep==-1:
+		# Count only hazard damage on the dodge courses. Leave the rail rivals active.
+		for scout in get_nodes_in_group("route_scouts"):
+			if scout.position.x < courses[0].position.x: scout.queue_free()
 		var labels = ["avalanche","landslide","roots"]
 		for dodge in [true,false]:
 			for i in labels.size(): await avoid(rider,tiles[1+i],labels[i],dodge)

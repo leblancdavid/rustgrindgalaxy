@@ -413,6 +413,8 @@ public partial class RouteFixtures : Node
     public bool PreparePassages(GameState state)
     {
         if (!PrepareGallery(state)) return false;
+        // Isolate landings and fall damage from optional scouts. PatrolSmoke covers combat.
+        state.ActiveMission.EnemyDensity = 0;
         var route = state.ActiveMission.Route.Segments;
         route.Clear();
         route.Add(new(Biome.Hills,"FlatRun",LevelTile.GetDefaultFloorSegments("FlatRun"),false));
@@ -632,7 +634,7 @@ public partial class RouteFixtures : Node
         var flat = new MissionRoute.Segment(Biome.Industrial,"FlatRun",LevelTile.GetDefaultFloorSegments("FlatRun"),false);
         state.ActiveMission.RunSeed = 4; // First optional line is worn.
         segments.Add(flat);
-        var ravine = TraversalTile.Ravine;
+        var ravine = TraversalTile.Ravine with { GrindX = 885 };
         segments.Add(new(flat.Zone,ravine.Name,ravine.Floor,false,ravine));
         var terrain = new[] { Biome.Industrial, Biome.Desert, Biome.Mountain, Biome.Jungle, Biome.Underwater };
         foreach (var (zone,crossing) in terrain.Zip(TraversalTile.Crossings))

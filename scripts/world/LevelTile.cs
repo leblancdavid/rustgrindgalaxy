@@ -608,10 +608,7 @@ public partial class LevelTile : Node2D
 
 		var localRailCenter = ToLocal(rail.StartPoint.Lerp(rail.EndPoint, 0.5f));
 
-		var pad = new GrindBoost();
-		AddChild(pad);
-		pad.Position = new Vector2(localRailCenter.X, localRailCenter.Y);
-		pad.Rotation = rail.Angle;
+		rail.AddBoost(localRailCenter.X);
 		AddExcludedPosition(localRailCenter);
 	}
 

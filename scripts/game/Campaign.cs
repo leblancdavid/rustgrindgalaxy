@@ -31,6 +31,7 @@ public static class Campaign
 
     // Prices use the current level. Hull and ollie accept both scrap and raw minerals.
     public static int UpgradeCost(int level) => 25 + 20 * level + 5 * level * level;
+    public static long ModuleCost(int level) => 10L * level;
     public static int SystemCost(int level) => 20 + 15 * level;
     public static int MiningUpgradeCost(int level) => 30 + 15 * level;
     public const int DrillCost = 15;

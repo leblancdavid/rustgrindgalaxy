@@ -12,6 +12,8 @@ public partial class RailFragment : RigidBody2D
         float width = Mathf.Max(1, pitch - 2);
         var shape = new RectangleShape2D { Size = new(width,12) };
         var material = new PhysicsMaterial { Friction = .68f, Bounce = .24f };
+        int mount = IsInstanceValid(span.Boost)
+            ? Mathf.Clamp(Mathf.FloorToInt(span.GetProgressAtPoint(span.Boost.GlobalPosition)*count),0,count-1) : -1;
         for (int i = 0; i < count; i++)
         {
             float x = (i + .5f) * pitch - span.Width / 2;
@@ -28,6 +30,7 @@ public partial class RailFragment : RigidBody2D
             piece.AddChild(new CollisionShape2D { Shape = shape });
             span.AddChild(piece);
             piece.AddToGroup("rail_fragments");
+            if (i == mount) span.Boost.FallWith(piece);
         }
     }
 }

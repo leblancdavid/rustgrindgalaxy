@@ -40,8 +40,9 @@ public partial class GrindRail : Node2D
     private GrindRail? _nextRail;
     private GrindRail? _prevRail;
     private const float WearSeconds = 1.1f;
-    private const float RepairSeconds = 4f;
+    private float ReformSeconds => CourseLine>0 ? .68f : 1.5f;
     private GrindRail _wornRoot;
+    private float _lineLength;
     private float _wear;
     private float _repair;
     public bool IsWorn => _wornRoot != null;
@@ -101,7 +102,20 @@ public partial class GrindRail : Node2D
         return true;
     }
     public bool IsCollapsed => _wornRoot is { _repair: > 0 };
+    internal GrindBoost Boost { get; private set; }
+
+    // Keep pads on the tile for prop exclusion and beacon cleanup. Only their
+    // supporting span can drop them, even on a line shared by several tiles.
+    internal void AddBoost(float tileX)
+    {
+        var offset = (tileX-Position.X) / Mathf.Cos(Rotation);
+        Boost = new GrindBoost { Rail = this, Position = Transform * new Vector2(offset,0), Rotation = Rotation };
+        GetParent().AddChild(Boost);
+    }
+
     public float Strain => (_wornRoot?._wear ?? 0) / WearSeconds;
+    internal float RepairProgress => 1 - Mathf.Clamp((_wornRoot?._repair ?? 0) / ReformSeconds,0,1);
+    internal float LineLength => _wornRoot?._lineLength ?? Width;
     // All bends move with the board, but stored wear alone never moves a line.
     internal float Shake(float time, GrindRail? active) =>
         IsWorn && !IsCollapsed && active?._wornRoot == _wornRoot
@@ -111,8 +125,12 @@ public partial class GrindRail : Node2D
     internal void MarkWorn()
     {
         if (Mineral.HasValue) return;
+        _lineLength = 0;
         for (var span = this; span != null; span = span.NextRail)
+        {
             span._wornRoot = this;
+            _lineLength += span.Width;
+        }
     }
 
     internal bool GrindThrough(float seconds)
@@ -130,7 +148,7 @@ public partial class GrindRail : Node2D
         if (_wornRoot is not { } root || IsCollapsed) return;
         // The Breakaway lead-in must be ready again after a missed crossing.
         root._wear = WearSeconds;
-        root._repair = CourseLine>0 ? 1f : RepairSeconds;
+        root._repair = (CourseLine>0 ? .32f : 4f) + ReformSeconds;
         root.SetLineAvailable(false);
         root.SetPhysicsProcess(true);
     }
@@ -144,6 +162,7 @@ public partial class GrindRail : Node2D
             if (available)
             {
                 span.AddToGroup(RailGroupName);
+                if (IsInstanceValid(span.Boost)) span.Boost.Restore();
                 foreach (var child in span.GetChildren())
                     if (child is RailFragment piece) piece.QueueFree();
             }

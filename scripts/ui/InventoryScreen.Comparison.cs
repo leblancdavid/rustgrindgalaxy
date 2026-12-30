@@ -120,7 +120,7 @@ public partial class InventoryScreen
 
     private static HBoxContainer Line(Container page,bool header = false)
     {
-        var row = new HBoxContainer { CustomMinimumSize = new(0,header ? 24 : 21) };
+        var row = new HBoxContainer { CustomMinimumSize = new(0,header ? 21 : 19) };
         row.AddThemeConstantOverride("separation",4);
         Color fill = GameUi.Band(page.GetChildCount(),header);
         row.Draw += () => row.DrawRect(new Rect2(Vector2.Zero,row.Size),fill);
@@ -135,7 +135,7 @@ public partial class InventoryScreen
             HorizontalAlignment = width == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Right };
         if (width == 0) cell.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         cell.AddThemeColorOverride("font_color",tint);
-        cell.AddThemeFontSizeOverride("font_size",14);
+        cell.AddThemeFontSizeOverride("font_size",13);
         row.AddChild(cell);
         return cell;
     }
@@ -255,31 +255,6 @@ public partial class InventoryScreen
                 Column(_changes,"Ultimate attack speed inactive · needs a timed During attack.",Gold);
             bool keep = old != null && after.GetAllModules().Any(m => m.InstanceId == old.InstanceId);
             bool shared = before.GetAllModules().Any(m => m.InstanceId == item.InstanceId);
-            if (item.Trick is { } trick)
-            {
-                if (old?.Trick == null)
-                {
-                    string hold = item.ModuleType == ModuleType.Grab ? " + hold" : "";
-                    Column(_changes,$" {item.ModuleType}   ·   {trick.Duration(item.ModuleType,totals.TrickSpeed(item.ModuleType)):0.00}s{hold}" +
-                        $"   ·   Output {trick.Rating(item.ModuleType):0.#}",GameUi.Paper);
-                }
-                if (item.ModuleType == ModuleType.Grab) Column(_changes," "+GrabTiming(item,totals),Gold);
-                foreach (var trigger in Enum.GetValues<TrickTrigger>())
-                {
-                    var prior = old?.Trick?.Slots.GetValueOrDefault(trigger)?.Active;
-                    var incoming = trick.Slots.GetValueOrDefault(trigger)?.Active;
-                    string range = incoming == null ? "" : AttackRange(incoming,trigger,item.ModuleType,totals);
-                    if (prior == incoming && range == "") continue;
-                    string change = prior == null || prior == incoming ? "" : $"{prior.Name} → ";
-                    Column(_changes,$"{Trigger(trigger)}   /   {change}{incoming?.Name ?? "Empty"}",GameUi.Cyan);
-                    if (range != "")
-                    {
-                        Column(_changes,$"   {range}",GameUi.Paper);
-                        if (trigger == TrickTrigger.During)
-                            Column(_changes,"   "+AttackTiming(incoming,item.ModuleType,trick.Duration(item.ModuleType,totals.TrickSpeed(item.ModuleType)),totals),Muted);
-                    }
-                }
-            }
             Title(_parts);
             bool changed = false, points = false;
             foreach (var stat in PassiveCatalog.All)
@@ -291,7 +266,7 @@ public partial class InventoryScreen
                 string label = stat.Stat + (Math.Abs(totals.Raw(id)) > RiderStats.Limit(id) ? " (capped)" : "");
                 if (!Mathf.IsEqualApprox(stats.Raw(id),totals.Raw(id)))
                 {
-                    if (!changed) _changes.AddChild(GameUi.Heading("PASSIVE TOTALS",13));
+                    if (!changed) ComparisonHeading("PASSIVE TOTALS","Socket",GameUi.Mint);
                     changed = true;
                     points |= stat.Unit == BonusUnit.PercentagePoints;
                     Change(label,stats[id]*100,totals[id]*100,Unit(stat),stat.Maximum < 0);
@@ -307,6 +282,7 @@ public partial class InventoryScreen
             if (shared) Column(_changes,$"{EquipmentArt.Name(item)} already contributes its bonuses on another key.",Muted);
             if (keep || shared) Column(_parts,"Shared parts stay active on another key and count once.",Muted);
             if (shared) Column(_changes,"Both keys share repeat power. Land or switch tricks for full strength.",Gold);
+            if (item.Trick != null) CompareActives(old,item,totals);
         }
         _views.GetChild<Button>(1).Visible = _parts.GetChildCount() > 1;
         // Moving the pointer across another slot should not close the selected item's Details or Parts tab.
@@ -314,6 +290,39 @@ public partial class InventoryScreen
         _comparingSelection = pinned && !applied;
         int view = pinned && _pinnedView.HasValue ? _pinnedView.Value : old == null ? 2 : 0;
         ShowView(view == 1 && !_views.GetChild<Button>(1).Visible ? 0 : view);
+    }
+
+    private void ComparisonHeading(string title,string icon,Color tint)
+    {
+        var label = GameUi.Heading(title,13);
+        Prefix(label,icon,16);
+        label.AddThemeColorOverride("font_color",tint);
+        _changes.AddChild(label);
+    }
+
+    // Keep the numerical changes together. Pulse and buildup details live on the chip.
+    private void CompareActives(ModuleInstance old,ModuleInstance item,RiderStats totals)
+    {
+        var type = item.ModuleType;
+        var trick = item.Trick;
+        ComparisonHeading("ACTIVE CHIPS","Plasma",GameUi.Cyan);
+        if (old?.Trick == null)
+        {
+            string hold = type == ModuleType.Grab ? " + hold" : "";
+            Column(_changes,$"{type}   ·   {trick.Duration(type,totals.TrickSpeed(type)):0.00}s{hold}" +
+                $"   ·   Output {trick.Rating(type):0.#}",GameUi.Paper);
+        }
+        if (type == ModuleType.Grab) Column(_changes,GrabTiming(item,totals),Gold);
+        foreach (var trigger in Enum.GetValues<TrickTrigger>())
+        {
+            var prior = old?.Trick?.Slots.GetValueOrDefault(trigger)?.Active;
+            var incoming = trick.Slots.GetValueOrDefault(trigger)?.Active;
+            if (prior == null && incoming == null) continue;
+            string change = prior == null || prior == incoming ? "" : $"{prior.Name} → ";
+            Column(_changes,$"{Trigger(trigger)}   /   {change}{incoming?.Name ?? "Empty"}",GameUi.Cyan);
+            string range = incoming == null ? "" : AttackRange(incoming,trigger,type,totals);
+            if (range != "") Column(_changes,$"   {range}",GameUi.Paper);
+        }
     }
 
     private void Part(RiderStats.Contribution source,PassiveDefinition stat,bool adding,bool alreadyActive)

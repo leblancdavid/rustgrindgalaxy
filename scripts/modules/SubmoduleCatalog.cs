@@ -57,7 +57,7 @@ public sealed record SubmoduleItem(
     public decimal Upgraded(PassiveRoll roll) => roll.Value * (1 + .08m * MineralWheel.EffectiveRanks(Rank));
     public string Describe(ModuleType? type = null) => $"{Mineral} · {Quality} · {Active.Name} · {LevelLabel}\n" +
         string.Join("\n", (type.HasValue ? PassivesFor(type.Value) : Passives)
-            .Select(p => PassiveCatalog.Get(p.Id).Describe(type.HasValue ? FittedValue(p,type.Value) : Upgraded(p)))) +
+            .Select(p => PassiveCatalog.Get(p.Id).Describe(type.HasValue ? FittedValue(p,type.Value) : Upgraded(p),loose:!type.HasValue))) +
         (type.HasValue ? "" : "\nTrick bonuses adapt on installation.");
     [JsonIgnore] public SubmoduleActive Active => SubmoduleCatalog.Active(ActiveId);
     [JsonIgnore] public MineralType Mineral => Active.Mineral;
@@ -119,7 +119,7 @@ public static partial class SubmoduleCatalog
     {
         var pool = ActivePool(mineral, role);
         var active = pool[random.Next(pool.Count)];
-        // Loose drops show an example fit and adapt on installation, just like extracted parts.
+        // Loose drops keep their original roll and adapt on installation, just like extracted parts.
         var family = host ?? Families[random.Next(ultimatesUnlocked ? Families.Length : Families.Length-1)];
         var rolls = PassiveCatalog.RollPart(active,family,PassiveCount(quality),random);
         return new SubmoduleItem(Guid.NewGuid().ToString("N"), quality, active.Id, rolls);

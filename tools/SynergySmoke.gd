@@ -15,6 +15,7 @@ func run():
 	bag.find_child("Slot2",true,false).grab_focus()
 	await frames()
 	var details = bag.find_child("ItemDetails",true,false)
+	bag.find_child("TrickSockets",true,false).get_node("Start").grab_focus()
 	assert(details.get_parsed_text().contains("Level 40 · Convergence"))
 	await capture("synergy-bag")
 	bag.find_child("Workshop",true,false).pressed.emit()

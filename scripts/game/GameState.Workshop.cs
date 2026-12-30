@@ -90,7 +90,14 @@ public partial class GameState
         return SaveError.Length > 0 ? SaveError : "Recovered: " + string.Join(" · ", rewards);
     }
 
-    public enum Work { Unlock, BuyTuner, BuyExtractor, BuyInstaller, Extract, Install, Salvage, Inject, Power, Speed }
+    public enum Work { Unlock, BuyTuner, BuyExtractor, BuyInstaller, Extract, Install, Salvage, Inject, Power, Speed, Swap, LevelUp }
+
+    internal string RemovalBlock(TrickModule trick, SubmoduleItem part, bool replacing = false)
+    {
+        if (Data.CampaignVersion > 0 && part.InstanceId is "basic-Flip" or "basic-Grind")
+            return $"{part.Active.Name} is a permanent starter chip.";
+        return !replacing && trick.Slots.Count == 1 ? "Keep one chip installed. Swap it or fill another socket first." : "";
+    }
 
     public string CraftTool(Work tool)
     {
@@ -142,9 +149,8 @@ public partial class GameState
         var sub = trick.Slots.GetValueOrDefault(slot);
         if (action == Work.Salvage && sub != null && (Protected(sub.InstanceId) || Data.Locked.Contains(gearId)))
             return "Remove protection before salvaging.";
-        if (Data.CampaignVersion > 0 && action is Work.Extract or Work.Salvage &&
-            sub?.InstanceId is "basic-Flip" or "basic-Grind")
-            return "The starter attack and shield stay installed.";
+        if (sub != null && action is Work.Extract or Work.Salvage or Work.Swap &&
+            RemovalBlock(trick,sub,action == Work.Swap) is { Length: > 0 } reason) return reason;
         var loose = Data.Loose.FirstOrDefault(s => s.InstanceId == looseId);
         var before = JsonSerializer.Serialize(Data);
         string failure = "Missing required item or resources.";
@@ -160,18 +166,30 @@ public partial class GameState
                 break;
             case Work.Unlock: return "Complete one mission to unlock.";
             case Work.BuyExtractor or Work.BuyInstaller or Work.BuyTuner: return CraftTool(action);
-            case Work.Extract when sub != null && Data.Extractors > 0:
             case Work.Salvage when sub != null && confirmed:
-                if (trick.Slots.Count == 1) return "Keep at least one submodule installed.";
                 trick.Slots.Remove(slot);
-                if (action == Work.Extract) { Data.Extractors--; sub.Received = Data.CompletedMissionCount; Data.Loose.Add(sub); }
-                else Data.Scrap++;
-                break;
+                Data.Scrap++;
+                return CommitShipChange(before, $"Salvaged {sub.Active.Name} for 1 scrap.");
+            case Work.Extract when sub != null && Data.Extractors > 0:
             case Work.Install when sub == null && loose != null && Data.Installers > 0:
+            case Work.Swap when sub != null && loose != null && Data.Extractors > 0 && Data.Installers > 0:
+                // A swap pays for both moves in the same save, including rollback on a failed write.
+                if (sub != null)
+                {
+                    Data.Extractors--;
+                    sub.Received = Data.CompletedMissionCount;
+                    Data.Loose.Add(sub);
+                }
+                if (action == Work.Extract)
+                {
+                    trick.Slots.Remove(slot);
+                    return CommitShipChange(before, $"{sub.Active.Name} returned to your bag with all upgrades.");
+                }
                 Data.Installers--;
                 Data.Loose.Remove(loose);
-                trick.Slots.Add(slot, loose);
-                break;
+                trick.Slots[slot] = loose;
+                return CommitShipChange(before, $"Installed {loose.Active.Name} on {trick.Technique(gear.Type).Name}." +
+                    (sub == null ? "" : $" {sub.Active.Name} returned to your bag."));
             case Work.Inject when sub != null:
                 var recipe = MineralWheel.NextRecipe(sub,Data.TotalMinerals);
                 if (recipe == null) return "Insufficient minerals for this Chromatic level.";
@@ -181,6 +199,13 @@ public partial class GameState
                 foreach (var (mineral, amount) in recipe) Data.RecoveredMinerals[mineral] -= amount;
                 sub.Rank++;
                 return CommitShipChange(before, $"{sub.Active.Name} upgraded to {sub.UpgradeLabel}.");
+            case Work.LevelUp:
+                if (trick.Level == int.MaxValue) return "Module level limit reached.";
+                long cost = Campaign.ModuleCost(trick.Level);
+                if (Data.TotalMinerals < cost) return $"Need {cost-Data.TotalMinerals} more minerals.";
+                SpendMinerals(cost);
+                trick.Level++;
+                return CommitShipChange(before, $"{trick.Technique(gear.Type).Name} upgraded to module level {trick.Level}.");
             case Work.Power or Work.Speed when Data.Tuners > 0:
                 int next = trick.Tune + (action == Work.Power ? 1 : -1);
                 if (Math.Abs(next) > 2) return "Tuning limit reached.";

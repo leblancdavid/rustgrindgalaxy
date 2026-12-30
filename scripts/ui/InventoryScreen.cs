@@ -9,7 +9,7 @@ public partial class InventoryScreen : ColorRect
     private static readonly Color Gold = GameUi.Amber, Muted = GameUi.Muted, Ink = GameUi.Ink;
     private readonly Control _page = new() { Size = new(960,540) };
     private readonly RichTextLabel _info = new() { Name = "ItemDetails", BbcodeEnabled = true };
-    private readonly Button _equip = new() { Name = "Equip" }, _work = new() { Name = "Workshop", Text = "Augment" };
+    private readonly Button _equip = new() { Name = "Equip" }, _work = new() { Name = "Workshop" };
     private readonly Button _scrap = new() { Name = "Scrap" }, _back = new() { Name = "Back" };
     private readonly Label _placement = GameUi.Heading("",14);
     private readonly Label _hint = new() { Name = "GearHint", Modulate = Muted };
@@ -32,10 +32,13 @@ public partial class InventoryScreen : ColorRect
     private ModuleInstance _selected => _chosen?.Item;
     private SubmoduleItem _loose => _chosen?.Part;
     private bool _mission;
+    private bool _augments;
     private bool _practice;
     private bool _library;
     private Action _close;
     private TrickWorkshop _bench;
+    private ColorRect _shade;
+    private Control _beforeWorkshop;
     private EquipmentCell _chosen;
     private EquipmentCell _hovered;
     private int _airSlot = 2;
@@ -49,12 +52,20 @@ public partial class InventoryScreen : ColorRect
         _practice ? "Practice only. Changing gear resets the damage meter." :
         _mission && _loose != null ? "Install loose parts at Augments aboard ship." :
         _mission ? "Equip now. Extract to keep your finds and loadout changes." :
+        _loose != null ? "Preview the effect and cost on any trick." :
+        _augments && _selected?.Trick != null ? !_state.Data.WorkshopUnlocked
+            ? _state.Data.CompletedMissionCount > 0 ? "Select this trick to unlock Augments and the Foundry for free."
+                : "Clear one mission to unlock Augments. Select a trick to inspect its chips."
+            : "Select a trick to upgrade its main module or an installed chip." :
+        _augments ? _selected?.Gear != null ? "Rider gear has fixed bonuses. Find higher levels on missions." :
+            _selected?.ModuleType == ModuleType.Ollie ? "Upgrade your jump at Systems." :
+            "Choose a trick in the bag or on the rider." :
+        _chosen?.SlotIndex >= 0 && _selected?.Trick != null ? "Upgrade the main module or select a chip to inspect its bonuses." :
         _chosen?.HasMeta("recent") == true ? _chosen.SlotIndex >= 0 ? "Recent find · Already equipped. Select to return it to your bag."
-            : _loose != null ? "Recent part · Preview a fit at Augments." : "Recent find · Select to equip. See Materials for supplies." :
+            : "Recent find · Select to equip. See Materials for supplies." :
         _chosen?.SlotIndex >= 0 && _selected != null ? "Select this item to return it to inventory." :
         _selected?.Gear != null ? "Preview the fit here. Select the item, then its matching slot." :
         _items.Length == 0 ? "Extract with gear to fill your bag. Find supplies in Materials." :
-        _loose != null ? "Preview a fit at Augments. Install spends one installer." :
         _target >= 0 ? "Select the item, then choose a slot on the rider." : "Select a spare on the left to compare it.";
 
     private void SetHint(string text, int slot = -1, string afterKey = "")
@@ -77,10 +88,11 @@ public partial class InventoryScreen : ColorRect
         return node;
     }
 
-    public void Open(GameState state, PlayerController current, Action close, bool stats = false)
+    public void Open(GameState state, PlayerController current, Action close, bool stats = false, bool augments = false)
     {
         _state = state;
         _mission = current != null;
+        _augments = augments;
         _practice = _mission && state.ActiveMission.TrainingDeck;
         _player = current;
         _loadout = current?.Loadout ?? state.Loadout();
@@ -93,7 +105,7 @@ public partial class InventoryScreen : ColorRect
         AddChild(_page);
         _page.SetAnchorsAndOffsetsPreset(LayoutPreset.Center, LayoutPresetMode.KeepSize);
         RevealPage(_page);
-        Place(GameUi.Title("INVENTORY",21),16,11,154,30);
+        Place(GameUi.Title(_augments ? "AUGMENTS" : "INVENTORY",21),16,11,154,30);
         Prefix(_power,"Power",23);
         _power.AddThemeColorOverride("font_color",Gold);
         _power.AddThemeFontOverride("font",GameUi.Display);
@@ -132,7 +144,12 @@ public partial class InventoryScreen : ColorRect
                 mount.DrawLine(new(150-half,281+4*i),new(150+half,281+4*i),new Color(GameUi.Cyan,.54f-.18f*i),1);
             }
         };
-        if (!_mission)
+        if (_augments)
+        {
+            var heading = Place(GameUi.Heading("SELECT A TRICK OR CHIP",15),324,10,270,34);
+            heading.VerticalAlignment = VerticalAlignment.Center;
+        }
+        else if (!_mission)
         {
             var manage = Place(new Button { Name = "Manage" },499,10,104,34);
             manage.Pressed += Manage;
@@ -158,7 +175,7 @@ public partial class InventoryScreen : ColorRect
         Place(_placement,429,72,158,28);
         _placement.HorizontalAlignment = HorizontalAlignment.Right;
         _placement.AddThemeColorOverride("font_color",GameUi.Cyan);
-        if (!_mission)
+        if (!_mission && !_augments)
             Place(new Button { Name = "Arcade", Text = "Arcade", TooltipText = "Daily sprint, time trials, trick mastery and colors" },427,68,81,32).Pressed += OpenArcade;
         Place(_rotate,512,68,78,32).Pressed += InspectModel;
         if (_practice)
@@ -173,7 +190,7 @@ public partial class InventoryScreen : ColorRect
             };
         }
         if (_mission) Place(GameUi.Heading(_practice ? "PRACTICE" : "RIDE   /   PAUSED",15),320,13,150,27);
-        else Place(new Button { Name = "Race", Text = "Race", TooltipText = "Local ghost race · Two riders take turns on the same course" },319,10,72,34).Pressed += () =>
+        else if (!_augments) Place(new Button { Name = "Race", Text = "Race", TooltipText = "Local ghost race · Two riders take turns on the same course" },319,10,72,34).Pressed += () =>
         {
             if (state.StartRace() && GetTree().ChangeSceneToFile("res://scenes/world/World.tscn") != Error.Ok)
                 state.EndPractice();
@@ -230,8 +247,9 @@ public partial class InventoryScreen : ColorRect
         _legend.AddChild(new Label { Text = "Number = level   ·   ★ = Chromatic" });
         Place(_info,629,105,300,349);
         _info.FocusMode = FocusModeEnum.All;
-        _info.AddThemeConstantOverride("line_separation", 2);
-        _info.AddThemeFontSizeOverride("normal_font_size",15);
+        _info.AddThemeConstantOverride("line_separation",1);
+        _info.AddThemeFontSizeOverride("normal_font_size",13);
+        _info.AddThemeFontSizeOverride("bold_font_size",13);
         _hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _hint.VerticalAlignment = VerticalAlignment.Center;
         Place(_hint,20,474,578,44);
@@ -239,11 +257,12 @@ public partial class InventoryScreen : ColorRect
         _scrap.MouseBehaviorRecursive = MouseBehaviorRecursiveEnum.Enabled;
         GameUi.Danger(_scrap);
         _scrap.TooltipText = "Review the scrap value and installed parts. You can also right-click a spare.";
-        _work.TooltipText = "Install or upgrade submodules and tune this trick.";
+        _work.TooltipText = "Upgrade the main module, tune it or manage individual chips.";
         Place(_equip,613,478,160,36);
         GameUi.Primary(_equip);
         _equip.Pressed += () => { if (!_placing && _selected != null) Equip(_selected,TargetSlot(_selected)); };
         Place(_work, 783, 478, 161, 36);
+        if (_augments) GameUi.Primary(_work);
         _work.Pressed += OpenWorkshop;
         AddComparison();
         AddSockets();
@@ -254,7 +273,12 @@ public partial class InventoryScreen : ColorRect
             ? state.Data.Inventory.FirstOrDefault(g => g.Name == "Nose grab" && !state.Data.TrickKeys.ContainsValue(g.Id))
             : null;
         int emptyKey = Enumerable.Range(1,PlayerLoadout.TrickCount).FirstOrDefault(k => _loadout.TrickFor(k) == null);
-        if (firstGrab != null && emptyKey > 0)
+        if (_augments)
+        {
+            Populate(RideOrder.Select(i => Slot(_loadout,i)).FirstOrDefault(m => m?.Trick != null)?.InstanceId ?? "starter-Flip");
+            SetHint(GearHint);
+        }
+        else if (firstGrab != null && emptyKey > 0)
         {
             SetHint("Equip Nose grab, then tap",emptyKey+1," in the air for Chain Lightning.");
             Populate(firstGrab.Id);
@@ -375,14 +399,14 @@ public partial class InventoryScreen : ColorRect
         if (_showcase!=null) { TurnModel((float)delta); return; }
         _rotate.Visible = !_placing;
         _rotate.Disabled = _selected==null && _loose==null;
-        if (!_mission) _page.GetNode<Button>("Arcade").Visible = !_placing;
+        if (!_mission && !_augments) _page.GetNode<Button>("Arcade").Visible = !_placing;
         if (_portrait != null && _page.IsVisibleInTree() && !_state.Settings.ReducedMotion)
             _portrait.TurnPreview((float)delta,_state.Settings.ReducedFlash);
     }
 
     private void ConfirmScrap()
     {
-        if (_mission || _chosen?.SlotIndex != -1 || !_scrap.Visible) return;
+        if (_mission || _augments || _chosen?.SlotIndex != -1 || !_scrap.Visible) return;
         string id = _selected?.InstanceId ?? _loose.InstanceId;
         int price = _state.SalePrice(id);
         if (price == 0) return;
@@ -461,7 +485,7 @@ public partial class InventoryScreen : ColorRect
         Text(data.WorkshopUnlocked ? "Craft loose parts, installers, extractors and tuners with minerals and scrap. Fit parts at Augments."
             : "After one clear, unlock crafting at Augments. The Foundry makes parts and tools.",598,323,Colors.White,314);
         Part("Tuner","TUNERS",598,407);
-        Text("At Augments, tune a trick for power or speed.",598,436,Colors.White,314);
+        Text("Spend minerals to level up a trick. Tuners trade speed for output or vice versa.",598,436,Colors.White,314);
     }
 
     private void HideMaterials()
@@ -508,6 +532,15 @@ public partial class InventoryScreen : ColorRect
 
     public override void _Input(InputEvent e)
     {
+        if (_bench != null)
+        {
+            if (e.IsActionPressed("ui_cancel") || e.IsActionPressed("inventory") || e.IsActionPressed("stats"))
+            {
+                GetViewport().SetInputAsHandled();
+                ReturnFromWorkshop();
+            }
+            return;
+        }
         if (_showcase!=null)
         {
             if (_switchArcadeSide!=null && GameSettings.SwitchSide(e))
@@ -543,49 +576,56 @@ public partial class InventoryScreen : ColorRect
             HideMaterials();
             if (e.IsActionPressed("stats")) ShowStats();
         }
-        else if (_bench != null) ReturnFromWorkshop();
         else if (_sheet != null && (e.IsActionPressed("inventory") || e.IsActionPressed("ui_cancel") && !_statsFirst)) ShowItems();
         else if (_sheet == null && e.IsActionPressed("stats")) ShowStats();
         else Close();
     }
 
-    private void OpenWorkshop()
-    {
-        if (_mission) return;
-        if (_loose == null) { Workshop(_selected,null); return; }
-        // Start at an empty socket if possible. The host and trigger can both be changed before Install.
-        var host = _loadout.GetAllModules().Where(m => m.Trick != null)
-            .OrderBy(m => m.Trick.Slots.Count == 3).ThenBy(m => m.ModuleType == ModuleType.Grind).FirstOrDefault();
-        Workshop(host ?? _state.FindGear("starter-Flip").Build(),_loose);
-    }
+    private void OpenWorkshop() => Workshop(_selected,_loose,_selectedSocket);
 
-    private void Workshop(ModuleInstance host, SubmoduleItem part)
+    private void Workshop(ModuleInstance host, SubmoduleItem part, TrickTrigger? trigger = null)
     {
-        _page.Hide();
+        if (_mission || _placing || _bench != null || host?.Trick == null && part == null) return;
+        _beforeWorkshop = GetViewport().GuiGetFocusOwner();
+        _page.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
+        _shortcuts.Hide();
+        _shade = new ColorRect { Color = new Color("04091799") };
+        AddChild(_shade);
+        _shade.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var window = new Panel();
+        _shade.AddChild(window);
+        window.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect,margin:16);
+        window.AddThemeStyleboxOverride("panel",GameUi.Box("0a1121","53789c"));
         _bench = new TrickWorkshop { Name = "TrickWorkshop" };
         AddChild(_bench);
-        _bench.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect,margin:18);
-        _bench.OffsetTop = 10;
-        _bench.Open(_state,host.InstanceId,ReturnFromWorkshop,part:part,
-            trigger:part == null ? _selectedSocket : null);
+        _bench.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect,margin:30);
+        _bench.OffsetTop = 24;
+        _bench.OffsetBottom = -24;
+        _bench.Open(_state,host?.InstanceId,ReturnFromWorkshop,_augments,part,part == null ? trigger : null);
     }
 
     private void ReturnFromWorkshop()
     {
-        var id = _bench.HostId;
-        var slot = _bench.SelectedTrigger;
-        // Cancelling a loose part preview returns to that part. An install returns to the host socket.
-        bool stillLoose = _loose != null && _state.Data.Loose.Any(p => p.InstanceId == _loose.InstanceId);
+        var edited = _bench.EditedItem;
         _bench.QueueFree();
         _bench = null;
-        _page.Show();
+        _shade.QueueFree();
+        _shade = null;
+        _page.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Inherited;
+        _shortcuts.Show();
+        // Browsing alone preserves the bag page, comparison and exact key of a shared trick.
+        if (edited == null && _state.SaveError.Length == 0)
+        {
+            (_beforeWorkshop?.IsVisibleInTree() == true ? _beforeWorkshop : _chosen).GrabFocus();
+            return;
+        }
         _loadout = _state.Loadout();
-        Populate(stillLoose ? _loose.InstanceId : id);
+        Populate(edited?.Id ?? _loose?.InstanceId ?? _selected?.InstanceId,reveal:true);
         SetHint(GearHint);
-        if (_selected?.InstanceId == id && _selected.Trick != null)
+        if (edited is { } change && _selected?.InstanceId == change.Id && _selected.Trick != null)
         {
             if (_views.Visible) PinView(2);
-            _sockets.GetChild<Button>((int)slot).GrabFocus();
+            if (change.Slot is { } slot && !_augments) _sockets.GetChild<Button>((int)slot).GrabFocus();
         }
     }
 
@@ -606,7 +646,7 @@ public partial class InventoryScreen : ColorRect
 
     private void UpdateScrap()
     {
-        int price = !_mission && _chosen?.SlotIndex == -1 ? _state.SalePrice(_selected?.InstanceId ?? _loose.InstanceId) : 0;
+        int price = !_mission && !_augments && _chosen?.SlotIndex == -1 ? _state.SalePrice(_selected?.InstanceId ?? _loose.InstanceId) : 0;
         _scrap.Visible = price > 0;
         var key = _state.Settings.MenuKey(Key.Delete,JoyButton.Y);
         _scrap.Text = $"Scrap{(key == "" ? "" : $" [{key}]")}   +{price}";
@@ -769,7 +809,7 @@ public partial class InventoryScreen : ColorRect
         bool gearSlot = slot >= FirstGearSlot;
         bool sample = !row && _library;
         bool empty = item == null && sub == null;
-        var b = new EquipmentCell { Item = item, Part = sub, SlotIndex = slot, Equip = Equip, Augment = Workshop, Editable = !_mission || sub == null,
+        var b = new EquipmentCell { Item = item, Part = sub, SlotIndex = slot, Equip = Equip, Augment = (host,chip) => Workshop(host,chip), Editable = !_augments && (!_mission || sub == null),
             ThemeTypeVariation = "Equipment", CustomMinimumSize = gearSlot ? new(88,79) : row ? new(63,72) : sample ? new(242,35) : new(59,60) };
         b.AccessibilityName = item != null ? EquipmentArt.Name(item) : sub?.Active.Name ?? $"Empty {SlotLabel(slot)}";
         if (!empty) b.AccessibilityDescription = ItemKind(item) + ". " +
@@ -910,8 +950,10 @@ public partial class InventoryScreen : ColorRect
                 return;
             }
             if (!b.HasFocus()) b.GrabFocus();
-            if (item != null) BeginPlacement();
-            else if (sub == null || _mission) FocusInspector();
+            if (_augments && item?.Trick != null) Workshop(item,null);
+            else if (item != null && !_augments) BeginPlacement();
+            else if (sub != null && !_mission) OpenWorkshop();
+            else FocusInspector();
         };
         b.GuiInput += input => CellInput(b,input);
     }
@@ -930,8 +972,8 @@ public partial class InventoryScreen : ColorRect
         {
             _lastSwap = null;
             _pinnedView = null;
-            _selectedSocket = null;
         }
+        _selectedSocket = null;
         _chosen?.QueueRedraw();
         _chosen = cell;
         cell.QueueRedraw();
@@ -947,11 +989,11 @@ public partial class InventoryScreen : ColorRect
 
     private static string Paint(string value, Color tint) => $"[color=#{tint.ToHtml(false)}]{value}[/color]";
     private static string Section(string text, Color tint) => $"[b]{Paint(text,tint)}[/b]";
-    private static string Passive(SubmoduleItem sub,PassiveRoll p,ModuleType type)
+    private static string Passive(SubmoduleItem sub,PassiveRoll p,ModuleType? type = null)
     {
         var stat = SubmoduleCatalog.Passive(p.Id);
-        var value = sub.FittedValue(p,type);
-        return Paint($"{value:+0.##;-0.##;0}{Unit(stat)}",GameUi.Mint) + "  " + stat.Stat;
+        var value = type.HasValue ? sub.FittedValue(p,type.Value) : sub.Upgraded(p);
+        return Paint($"{value:+0.##;-0.##;0}{Unit(stat)}",GameUi.Mint) + "  " + (type.HasValue ? stat.Stat : stat.LooseStat);
     }
 
     private void EquipLabel(ModuleInstance item, int target)
@@ -989,7 +1031,7 @@ public partial class InventoryScreen : ColorRect
         var current = item == null ? null : Slot(_loadout,target);
         if (!preview || _dragSlot >= 0)
         {
-            _equip.Visible = !_placing && item != null && _chosen?.SlotIndex == -1;
+            _equip.Visible = !_augments && !_placing && item != null && _chosen?.SlotIndex == -1;
             if (item != null) EquipLabel(item,target);
         }
         InspectHeading(item,loose,loose?.Active.Name ?? EquipmentArt.Name(item));
@@ -999,13 +1041,12 @@ public partial class InventoryScreen : ColorRect
         if (loose != null)
         {
             _info.Text = $"{Inline(loose.Mineral.ToString())} {loose.Mineral}   /   {loose.Active.Role}\n\n" +
-                Section("START OR COMPLETE",GameUi.Cyan) + "\n" + loose.Active.OneShot + "\n" +
-                Section("DURING",GameUi.Cyan) + "\n" + loose.Active.During +
-                "\n\n" + Section("PASSIVE BONUSES BY TRICK",GameUi.Mint) +
-                (_mission ? "\nInstall at Augments aboard ship." : "\nChoose Preview fit to install at Augments.") +
-                string.Concat(SubmoduleCatalog.Families.Where(type => type != ModuleType.Ultimate || _state.Data.Sector >= 2 || _state.FullKit)
-                    .Select(type => $"\n\n{Section(type == ModuleType.Ultimate ? "Ultimate   ·   2× included" : type.ToString(),GameUi.Cyan)}\n" +
-                        string.Join("\n",loose.PassivesFor(type).Select(p => Passive(loose,p,type)))));
+                $"{Inline("Plasma",16)} " + Section("START OR COMPLETE",GameUi.Cyan) + "\n" + loose.Active.OneShot + "\n" +
+                $"{Inline("Plasma",16)} " + Section("DURING",GameUi.Cyan) + "\n" + loose.Active.During +
+                $"\n\n{Inline("Socket",16)} " + Section("PASSIVE BONUSES",GameUi.Mint) + "\n" +
+                string.Join("\n",loose.Passives.Select(p => Passive(loose,p))) +
+                "\n\n" + Paint("Bonuses adapt to the trick." +
+                    (_state.Data.Sector >= 2 || _state.FullKit ? " 2× on Ultimates." : ""),Muted);
             return;
         }
         bool replace = current?.InstanceId != item.InstanceId;
@@ -1016,7 +1057,7 @@ public partial class InventoryScreen : ColorRect
         else if (item.Gear is { } gear)
         {
             _info.Text = $"{Inline(gear.Mineral.ToString(),23)}  {Paint(gear.Mineral.ToString(),Accent(item))}   /   {item.ModuleType}\n{GearAbout(item.ModuleType)}\n\n" +
-                Section("PASSIVE BONUSES",GameUi.Mint) + (gear.Level > 1 ? $"    +{RiderGear.PercentPerLevel*(gear.Level-1)}% from level" : "") + "\n" +
+                $"{Inline("Socket",16)} " + Section("PASSIVE BONUSES",GameUi.Mint) + (gear.Level > 1 ? $"    +{RiderGear.PercentPerLevel*(gear.Level-1)}% from level" : "") + "\n" +
                 string.Join("\n",gear.Passives.Select(p => GearLine(gear,p,afterStats))) +
                 (item.Synergy == null ? "" : "\n\n" + Section("COMBO SYNERGY",Gold) + "\n" + item.Synergy.Describe(null,projected));
         }
@@ -1026,7 +1067,7 @@ public partial class InventoryScreen : ColorRect
                 Paint(current?.InstanceId == item.InstanceId ? "Equipped" : "In inventory",Muted) + "\n" +
                 string.Join("\n",GearItem.Describe(item).Split('\n').Skip(1)) + Properties(item);
         }
-        if (replace) Compare(_loadout,projected,afterStats,target,false);
+        if (replace && !_augments) Compare(_loadout,projected,afterStats,target,false);
         else if (_lastSwap is { } swap && swap.Slot == target)
             Compare(swap.Before,_loadout,afterStats,target,true);
     }

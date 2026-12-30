@@ -147,6 +147,8 @@ public partial class TileLevelIndustrial : MissionLevel
         var count = 0;
         int nextGuard = 0, nextScout = 2;
         using var extras = new RandomNumberGenerator { Seed = (ulong)mission.RunSeed ^ 0x5041434BUL };
+        // Special stretches roll independently of loot, traps and the ordinary patrol cadence.
+        using var scouts = new RandomNumberGenerator { Seed = (ulong)mission.RunSeed ^ 0x53434F5554UL };
         int role = extras.RandiRange(0, 4);
         bool carrier = extras.Randf() < .5f;
         int nextExtra = 2;
@@ -162,6 +164,8 @@ public partial class TileLevelIndustrial : MissionLevel
                 }
 
             bool final = index == generator.ActiveTiles.Count - 1;
+            if (tile.Transition || tile.Downhill || mission.Route.Segments[index].Traversal != null)
+                PlaceScout(mission,tile,actors,mobScene,scouts);
             if (mission.Route.Segments[index].Traversal is { } line)
             {
                 if (line.Event != RideEvent.None) continue;
@@ -321,6 +325,46 @@ public partial class TileLevelIndustrial : MissionLevel
         UpdateEncounters(player.Position.X);
     }
 
+    private static void PlaceScout(MissionRunData run,LevelTile tile,Node2D actors,PackedScene scene,RandomNumberGenerator rng)
+    {
+        // These encounters already supply their own enemies and track a specific wave.
+        if (run.EnemyDensity <= 0 || tile.IsRailCourse ||
+            tile.Event is RideEvent.Lockdown or RideEvent.Intercept or RideEvent.Damage) return;
+        var passage = tile as PassageTile;
+        float chance = run.Opening ? .15f : tile.CrossingHint.Length > 0 ? .28f :
+            passage?.Kind is Passage.Gravity or Passage.LowGravity or Passage.ZeroG ? .65f : .42f;
+        if (rng.Randf() >= Mathf.Min(.85f,chance*run.EnemyDensity)) return;
+
+        // A flyer can patrol the route over a gap. Give lifts and forced transfers
+        // room to release the rider, and put cliff patrols in the descent itself.
+        float x = passage?.Kind switch
+        {
+            Passage.Gravity or Passage.Lift or Passage.Portal => rng.RandiRange(1000,1100),
+            Passage.Hatch => rng.RandiRange(600,780),
+            Passage.ZeroG => rng.RandiRange(480,920),
+            _ when passage is { BigDrop:true } => Mathf.Lerp(passage.PoolX,passage.PoolEnd,.46f),
+            _ when tile.CrossingHint.Length > 0 => 1060,
+            _ => rng.RandiRange(440,960)
+        };
+        float y = tile.GetGroundYAt(x) - 108;
+        if (passage is { BigDrop:true }) y = Mathf.Lerp(passage.Lip.EndY,passage.Basin.StartY,.52f);
+        var scout = LocalPatrol(run,tile,actors,scene,rng,true,new(x,y));
+        scout.AddToGroup("route_scouts");
+    }
+
+    private static BiomeMob LocalPatrol(MissionRunData run,LevelTile tile,Node2D actors,PackedScene scene,
+        RandomNumberGenerator rng,bool air,Vector2 position)
+    {
+        var pair = rng.Randf() < .5f ? MobRoster.Locals[tile.Zone] : MobRoster.Alternates[tile.Zone];
+        var mob = scene.Instantiate<BiomeMob>();
+        mob.Configure(air ? pair.Air : pair.Ground,air,run.Power);
+        mob.DetectionRange = .5f;
+        mob.ConfigurePatrol(run.PatrolRank);
+        mob.Position = tile.Position+position;
+        actors.AddChild(mob);
+        return mob;
+    }
+
     // Fill the widest opening on a combat deck. Leave the checkpoint approach,
     // marked targets and the run-up to a gap clear of the extra patrol.
     private void PlaceBackup(MissionRunData run,Node2D actors,PackedScene scene,RandomNumberGenerator rng)
@@ -346,14 +390,7 @@ public partial class TileLevelIndustrial : MissionLevel
             }
             if (x==0) continue;
             bool air = !patrol.Any(e => e is DroneEnemy or CombatDroneEnemy or BiomeMob { IsFlyer:true });
-            var pair = rng.Randf() < .5f ? MobRoster.Locals[tile.Zone] : MobRoster.Alternates[tile.Zone];
-            var backup = scene.Instantiate<BiomeMob>();
-            backup.Configure(air ? pair.Air : pair.Ground,air,run.Power);
-            backup.DetectionRange = .5f;
-            backup.ConfigurePatrol(run.PatrolRank);
-            backup.Position = tile.Position+new Vector2(x,tile.GetGroundYAt(x)-(air ? 118 : 12));
-            actors.AddChild(backup);
-            _encounters.Add(backup);
+            _encounters.Add(LocalPatrol(run,tile,actors,scene,rng,air,new(x,tile.GetGroundYAt(x)-(air ? 118 : 12))));
         }
     }
 

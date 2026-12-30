@@ -75,6 +75,8 @@ func run():
 	var specials = 0
 	var borders = 0
 	var worn = 0
+	var stretches = {}
+	var clear_stretches = 0
 	for index in [0,1,2,3,4,5,7]:
 		assert(state.PrepareMission(sites[index].Id,0))
 		change_scene_to_file("res://scenes/world/World.tscn")
@@ -95,6 +97,21 @@ func run():
 				specials += 1
 				if tile.Transition: borders += 1
 		var mobs = get_nodes_in_group("mobs")
+		var tiles = current_scene.get_node("LevelRoot/TileLevelIndustrial/TileGenerator").get_children().filter(func(t): return t.has_method("GetGroundYAt"))
+		var occupied = []
+		for unit in get_nodes_in_group("route_scouts"):
+			var tile = tiles[floori(unit.position.x/1280)]
+			assert(tile not in occupied and not tile.IsRailCourse)
+			occupied.append(tile)
+			assert(unit in mobs and not unit.is_in_group("mission_targets") and not unit.RailPatrol)
+			assert(unit.position.y < tile.position.y+tile.GetGroundYAt(unit.position.x-tile.position.x))
+			var kind = "passage" if "Kind" in tile else "event" if tile.Event else "border" if tile.Transition else "downhill" if tile.Downhill else "line"
+			stretches[kind] = stretches.get(kind,0)+1
+			if "Kind" in tile and tile.Kind in [3,6,11]:
+				stretches.gravity = true
+		for tile in tiles:
+			if (tile.Downhill or tile.Transition or "Kind" in tile) and tile not in occupied:
+				clear_stretches += 1
 		var patrol = mobs.filter(func(m): return m.name != "Guardian" and not m.is_in_group("mission_targets"))
 		var scout = patrol.filter(func(m): return m.name == "CombatDrone").front()
 		var light = patrol.filter(func(m): return m.MaxHealth <= 25)
@@ -120,6 +137,9 @@ func run():
 			await check_heavy(shooting)
 		state.FailActiveMission()
 	print("Optional lines: ",specials," mineral (",borders," at biome boundaries), ",worn," worn")
+	print("Special patrols: ",stretches,"; descents, borders and passages without a scout: ",clear_stretches)
+	assert(clear_stretches>0)
+	for kind in ["gravity","event","border","downhill","line"]: assert(stretches.has(kind),kind)
 	assert(specials > borders and borders > 0 and worn > 0)
 	fixtures.queue_free()
 	await finish("PATROL SMOKE PASSED")

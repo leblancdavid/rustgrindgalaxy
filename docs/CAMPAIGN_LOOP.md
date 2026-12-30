@@ -50,12 +50,12 @@ Solo trials keep the layout and [mineral rails](ENVIRONMENT_INVENTORY.md#mineral
 | Station | Current functions |
 | --- | --- |
 | Foundry | Craft a Common socket part, extractor, installer or tuner with scrap and minerals. |
-| Augments | Select a trick, [modify its sockets](TRICK_SUBMODULES.md) or tune power and speed. After one clear, unlock both Augments and the Foundry here. |
+| Augments | Select a trick in the bag or on the rider. Upgrade its main module, [manage individual chips](TRICK_SUBMODULES.md) or tune power and speed. After one clear, select a trick here to unlock both Augments and the Foundry. |
 | Bridge | **Discovery** compares probe prices and tiers. **Missions** shows destinations, landing areas and objectives discovered so far. **Log** opens the campaign archive. After a guardian, fund engine travel here. |
 | Systems | Spend scrap and minerals on hull and ollie, minerals on reactor, armor and core, and scrap on the mining ship. |
 | Hangar | Deploy drills or dispatch a mining ship. After one successful mission, collect its primary mineral. Yield is two plus the mining ship level at dispatch. |
 
-Use **LB/RB** or **Q/E** to switch Bridge tabs, move between Socket and Tuning at Augments, or switch sides at the Foundry and Hangar. For sectors, modules, loose parts and expedition sites, move **Left/Right** to preview a choice. Press **A** or **Enter** to move on. Installing a part, sending a ship or deploying a drill takes a separate press on the named action.
+Use **LB/RB** or **Q/E** to switch Bridge tabs, move between [Main module and chips](GAMEPLAY_REVIEW.md#managing-chips) in the upgrade window, or switch sides at the Foundry and Hangar. For sectors, modules, loose parts and expedition sites, move **Left/Right** to preview a choice. Press **A** or **Enter** to move on. Installing a part, sending a ship or deploying a drill takes a separate press on the named action.
 
 A drill costs 15 scrap and requires a cleared site. It pays that site's secondary mineral for five clears, at two plus the zero-based sector index per clear. Only one drill site can be active at once.
 
@@ -115,9 +115,11 @@ Open **Inventory → Materials** on the ship or during a ride. **Carried** is at
 | Resource | How to get it | What spends it |
 | --- | --- | --- |
 | Scrap | Defeated machines, upper caches, events, mission rewards, scrapping spares and salvaging installed parts (1 each) | Probes (5/15/25), hull and ollie upgrades, engine travel, mining ship upgrades, drills (15) and Foundry recipes |
-| Minerals | Faction robots, route pickups, patches, crates, mining ship and drills. Extract with at least one unit to earn `floor(sqrt(mission Power / 100))` extra primary units. | Systems, Foundry recipes and [socket upgrades](COMBO_SYNERGIES.md#five-submodule-upgrade-tiers) at Augments. Purchases accepting any mineral draw from the largest stacks first. |
+| Minerals | Faction robots, route pickups, patches, crates, mining ship and drills. Extract with at least one unit to earn `floor(sqrt(mission Power / 100))` extra primary units. | Systems, Foundry recipes, main modules and [chip upgrades](COMBO_SYNERGIES.md#five-submodule-upgrade-tiers) at Augments. Purchases accepting any mineral draw from the largest stacks first. |
 | Tuners | Campaign cargo rolls, first guardian clears and Foundry crafting | Each tuning adjustment at Augments costs one tuner. Move a trick toward power or speed, up to two steps from neutral. |
-| Extractors and installers | Unlock Augments after one clear for 1 extractor and 2 installers; craft replacements at the Foundry. | Spend an extractor to keep a removed part and its ranks. Spend an installer to fit a loose part in an empty socket. |
+| Extractors and installers | Unlock Augments after one clear for 1 extractor and 2 installers. Craft replacements at the Foundry. | Spend an extractor to return a chip to the bag with its upgrades. Spend an installer to fill an empty socket. **Swap** spends one of each to replace a chip and keep the original. |
+
+**Main module:** The initial playtest price is **10 × the current module level** in stored minerals of any kind. For example, a level 3 trick costs 30 minerals to raise to level 4. Each step adds 10 base power before technique and tuning multipliers. Chip levels, quality, passive rolls and timing stay the same.
 
 **Foundry** opens for crafting when you unlock Augments. Pick a mineral, one of its 12 effects and a trick to preview. The resulting Common part goes into the bag. Previewing another trick shows how its bonus will adapt on installation. The three tools go to **Materials**.
 

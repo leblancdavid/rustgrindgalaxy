@@ -151,7 +151,7 @@ public partial class InventoryScreen
         GameUi.FocusLine(false,false,gear[4],gear[1]);
         GameUi.FocusLine(false,false,gear[0],gear[5]);
         GameUi.FocusLine(false,false,gear[6],gear[7],gear[8]);
-        if (!_mission)
+        if (!_mission && !_augments)
         {
             var arcade = _page.GetNode<Button>("Arcade");
             gear[2].FocusNeighborTop = gear[2].GetPathTo(arcade);
@@ -186,17 +186,11 @@ public partial class InventoryScreen
         }
         if (_placing) return;
         if (input is InputEventMouseButton { ButtonIndex:MouseButton.Right, Pressed:true } &&
-            !_mission && cell.SlotIndex < 0)
+            !_mission && !_augments && cell.SlotIndex < 0)
         {
             cell.GrabFocus();
             cell.AcceptEvent();
             ConfirmScrap();
-            return;
-        }
-        if (input.IsActionPressed("ui_accept") && cell.Part != null && !_mission)
-        {
-            cell.AcceptEvent();
-            OpenWorkshop();
             return;
         }
         if (GameSettings.MenuPress(input,"ui_left") && cell.SlotIndex is 2 or 4 or 0 or 6) FocusBag();
@@ -245,6 +239,9 @@ public partial class InventoryScreen
         !_placing && _comparingSelection && _chosen?.GetParent() == _grid && _equip.IsVisibleInTree() && !_equip.Disabled &&
         (focus == _chosen || focus == _equip || InInspector(focus));
 
+    private bool CanOpenSockets(Control focus) => !_mission && !_placing && _hovered == null &&
+        focus == _chosen && (_augments || _chosen?.SlotIndex >= 0) && _selected?.Trick != null;
+
     private Control ShoulderTabs(Control focus)
     {
         if (focus == null) return null;
@@ -260,6 +257,13 @@ public partial class InventoryScreen
     private void SwitchTab(Control tabs, int step, Control focus)
     {
         int count = tabs.GetChildCount();
+        if (tabs == _sockets && _selectedSocket == null)
+        {
+            var first = tabs.GetChild<Button>((int)_shownSocket);
+            if (InInspector(focus)) first.GrabFocus();
+            else first.EmitSignal(Button.SignalName.Pressed);
+            return;
+        }
         for (int i=0;i<count;i++)
         {
             if (!tabs.GetChild<Button>(i).ButtonPressed) continue;
@@ -334,12 +338,17 @@ public partial class InventoryScreen
             GetViewport().SetInputAsHandled();
             ConfirmScrap();
         }
+        else if (GameSettings.QuickAction(input) && CanOpenSockets(focus))
+        {
+            GetViewport().SetInputAsHandled();
+            Workshop(_selected,null,_selectedSocket ?? _shownSocket);
+        }
         else if (GameSettings.QuickAction(input) && CanQuickEquip(focus))
         {
             GetViewport().SetInputAsHandled();
             Equip(_selected,_target);
         }
-        else if (!_mission && !_placing && input is (InputEventKey { Pressed:true, Echo:false, Keycode:Key.M } or
+        else if (!_mission && !_augments && !_placing && input is (InputEventKey { Pressed:true, Echo:false, Keycode:Key.M } or
             InputEventJoypadButton { Pressed:true, ButtonIndex:JoyButton.LeftStick }))
         {
             GetViewport().SetInputAsHandled();
@@ -361,7 +370,8 @@ public partial class InventoryScreen
         if (_placing) return _selected.IsPracticeSample ? "Return sample" : "Return to bag";
         if (focus == _chosen)
         {
-            if (_loose != null && !_mission) return "Preview fit";
+            if (_loose != null && !_mission) return "Choose socket";
+            if (_augments) return _selected?.Trick != null ? "Upgrades" : "Inspect";
             if (_selected == null) return "Inspect";
             return _chosen.SlotIndex < 0 ? "Choose slot" : _selected.IsPracticeSample ? "Return sample" : "Move to bag";
         }
@@ -381,10 +391,10 @@ public partial class InventoryScreen
             focus == _sort ? (_library ? "Family" : "Sort") :
             socket ? "Socket" : view ? "View" : "";
         var tabs = ShoulderTabs(focus);
-        string shoulders = tabs == _views ? "Tabs" : tabs == _sockets ? "Sockets" : !_placing && _next.Visible ? "Page" : "";
+        string shoulders = tabs == _views ? "Tabs" : tabs == _sockets ? "Cycle socket" : !_placing && _next.Visible ? "Page" : "";
         string scroll = !InspectorBar.Visible ? "" : focus == _info || focus == _comparison ? "↑ ↓" :
             settings.Pad >= 0 ? "RS" : _placing ? "PgUp / PgDn" : "";
-        string equip = "";
+        string equip = CanOpenSockets(focus) ? "Sockets" : "";
         if (focus != _equip && CanQuickEquip(focus)) equip = EquipmentArt.Slot(_loadout,_target) == null ? "Equip" : "Replace";
         return [(settings.AcceptHint,AcceptAction(focus)),(settings.MenuKey(Key.F,JoyButton.X),equip),
             (settings.MenuKey(Key.Delete,JoyButton.Y),CanScrap(focus) ? "Scrap" : ""),

@@ -180,6 +180,7 @@ public sealed partial class PlaceholderModels
         }
         if (source is BombBot) return Bomb(colors);
         Node3D root = source switch {
+            GrindRail { IsWorn:true } or RailFragment or GrindBoost { Rail.IsWorn:true } => new RailModel(),
             MineralPickup or LootPickup => new PickupModel(),
             CombatDroneEnemy { IsWarden:true } => new WardenRig { Name = "Warden" },
             CombatDroneEnemy => new OrdnanceRig { Name = "Gunner" },

@@ -492,6 +492,21 @@ public partial class CampaignFixtures : Node
                 state.Data.Scrap == 10 && state.Data.TotalMinerals == 15 && state.Data.Extractors == 0, "tool rollback");
             Check(state.CraftPart("ice_lance",ModuleType.Flip).Contains("Change canceled") &&
                 state.Data.Scrap == 10 && state.Data.TotalMinerals == 15 && state.Data.Loose.Count == 0, "socket part rollback");
+            Check(state.Modify(GameState.Work.LevelUp,"starter-Flip",TrickTrigger.OnStart).Contains("Change canceled") &&
+                state.FindGear("starter-Flip").Trick.Level == 1 && state.Data.RecoveredMinerals[MineralType.Azure] == 15,
+                "failed module upgrade restores the level and minerals");
+            state.Data.Inventory.Add(spare);
+            var only = spare.Trick.Slots.Single();
+            state.Data.Installers = state.Data.Extractors = 1;
+            state.Data.Loose.Add(new("incoming",ModuleRarity.Common,"rocket_kick",[new("forward_burst",5)]));
+            Check(state.Modify(GameState.Work.Swap,"starter-Flip",TrickTrigger.OnComplete,"incoming").Contains("permanent"),
+                "cannot replace a permanent starter chip");
+            Check(state.Modify(GameState.Work.Extract,spare.Id,only.Key).Contains("Keep one") &&
+                state.Modify(GameState.Work.Salvage,spare.Id,only.Key,confirmed:true).Contains("Keep one"),
+                "cannot empty a trick");
+            Check(state.Modify(GameState.Work.Swap,spare.Id,only.Key,"incoming").Contains("Change canceled") &&
+                state.Data.Installers == 1 && state.Data.Extractors == 1 && state.Data.Loose.Single().InstanceId == "incoming" &&
+                state.FindGear(spare.Id).Trick.Slots.Single().Value.InstanceId == only.Value.InstanceId, "single chip swap rollback");
         });
         Check(state.OpenSlot(1,false,0), "restore slot after blocked crafting");
         BlockWrite(() =>

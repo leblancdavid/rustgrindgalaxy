@@ -36,7 +36,8 @@ public partial class TrickFixtures : Node
         state.Data.Inventory.Add(GearItem.Roll(ModuleType.Ollie,new Random(57)) with
             { Id = "ui-ollie", OllieBonus = new("ollie_charge",12) });
         for (int i=0;i<9;i++) state.Data.Inventory.Add(TrickModule.Drop((ModuleType)(1+i%4),2,rng));
-        state.Data.Loose.Add(SubmoduleCatalog.Roll(ModuleRarity.Rare,rng));
+        state.Data.Loose.Add(new("ui-part",ModuleRarity.Rare,"ice_lance",
+            [new("flip_damage",9),new("projectile_damage_taken",-10)]));
         var ultimate = new TrickModule { Variant = 1 };
         foreach (var trigger in new[] { TrickTrigger.During, TrickTrigger.OnComplete })
             ultimate.Slots[trigger] = new($"ui-guard-{trigger}",ModuleRarity.Common,"hardlight_shield",
@@ -54,6 +55,20 @@ public partial class TrickFixtures : Node
             [new PassiveRoll("explosion_radius",14)]);
         state.Data.Inventory.Add(new GearItem("ui-flip",ModuleType.Flip,ModuleRarity.Uncommon,
             "Double flip",[]) { Trick = flip });
+    }
+
+    public bool PrepareChipSwap(GameState state)
+    {
+        if (!GameState.Smoke || !state.FullKit || state.ActiveMission != null) return false;
+        var data = state.Data;
+        data.Installers = 1;
+        data.Extractors = 2;
+        state.FindGear("starter-Flip").Trick.Slots[TrickTrigger.OnStart].Rank = 1;
+        data.Loose.Add(new("swap-chain",ModuleRarity.Common,"chain_lightning",[new("critical_chance",3)]));
+        data.Loose.Add(new("swap-lance",ModuleRarity.Rare,"ice_lance",
+            [new("flip_damage",9),new("projectile_damage_taken",-10)]) { Rank = 2 });
+        data.Locked.Add("swap-lance");
+        return state.SaveCampaign();
     }
 
     public void CompleteShipTrip(GameState state)
@@ -158,6 +173,8 @@ public partial class TrickFixtures : Node
         Run(GameState.Work.Salvage, confirm: true);
         data.Scrap = 20;
         data.RecoveredMinerals[MineralType.Cinder] = 10;
+        Run(GameState.Work.LevelUp);
+        Check(state.FindGear(rail).Trick.Level == 1 && data.TotalMinerals == 10, "Module upgrades locked");
         state.CraftPart("flamethrower",ModuleType.Grab);
         state.CraftTool(GameState.Work.BuyExtractor);
         Check(data.Loose.Count == 0 && data.Scrap == 20 && data.Extractors == 0, "Foundry locked");
@@ -179,8 +196,15 @@ public partial class TrickFixtures : Node
             data.RecoveredMinerals[MineralType.Cinder] == 10 && data.RecoveredMinerals[MineralType.Solar] == 0, "Upgrade");
         Run(GameState.Work.Extract);
         Run(GameState.Work.Install, grab, sub.InstanceId);
+        Run(GameState.Work.Swap, grab, sub.InstanceId); // No extractor left.
+        Run(GameState.Work.Swap, rail, sub.InstanceId); // An empty socket needs Install.
         Run(GameState.Work.Salvage, grab);
         Check(data.Loose.Single() == sub && data.Installers == 2 && state.FindGear(grab).Trick.Slots.Count == 3, "Occupied slot");
+        var protectedId = state.FindGear(grab).Trick.Slots[slot].InstanceId;
+        data.Favorites.Add(protectedId);
+        Check(Run(GameState.Work.Salvage,grab,confirm:true).Contains("protection") &&
+            state.FindGear(grab).Trick.Slots[slot].InstanceId == protectedId, "Favorite chip cannot be salvaged");
+        data.Favorites.Remove(protectedId);
         Run(GameState.Work.Salvage, grab, confirm: true);
         Run(GameState.Work.Install, grab, sub.InstanceId);
         Check(data.Loose.Count == 0 && data.Installers == 1 && data.Extractors == 0, "Transfer costs");
@@ -195,6 +219,19 @@ public partial class TrickFixtures : Node
         state.CraftTool(GameState.Work.BuyTuner);
         Check(data.Scrap == 1 && data.TotalMinerals == 0 && data.Tuners == 1 && data.Loose.Single().Received == 1,
             "Craft matching part and mixed-mineral tuner");
+        var module = state.FindGear(rail).Trick;
+        var preview = module.Rating(ModuleType.Grind,level:2);
+        var time = module.Duration(ModuleType.Grind);
+        data.RecoveredMinerals[MineralType.Azure] = 9;
+        Run(GameState.Work.LevelUp);
+        Check(module.Level == 1 && data.TotalMinerals == 9 && data.Scrap == 1, "No scrap substitution for modules");
+        data.RecoveredMinerals[MineralType.Cinder] = 5;
+        Run(GameState.Work.LevelUp); // Upgrading is independent of the empty During socket.
+        Check(module.Level == 2 && module.Tune == 1 && module.Duration(ModuleType.Grind) == time &&
+            module.Rating(ModuleType.Grind) == preview && module.Slots.Values.All(c => c.Rank == 0) &&
+            data.RecoveredMinerals[MineralType.Azure] == 0 && data.TotalMinerals == 4, "Main module purchase and preview");
+        data.RecoveredMinerals[MineralType.Cinder] = 0;
+        data.RecoveredMinerals[MineralType.Lumen] = 16; // Tail grab and its During chip.
         var flip = TrickModule.Drop(ModuleType.Flip, 2, rng);
         flip.Trick.Variant = 2;
         data.Inventory.Add(flip);
@@ -230,7 +267,7 @@ public partial class TrickFixtures : Node
             transferred.PassivesFor(ModuleType.Grab).Single().Id == "grab_trick_speed" &&
             transferred.PassivesFor(ModuleType.Grind).Single() == new PassiveRoll("grind_speed",6) &&
             state.Data.Loose.Single().PassivesFor(ModuleType.Flip).Single() == new PassiveRoll("flip_damage",6) &&
-            state.Loadout().TrickFor(2).Trick.Variant == 2 && state.FindGear("starter-Grind").Trick.Tune == 1;
+            state.Loadout().TrickFor(2).Trick.Variant == 2 && state.FindGear("starter-Grind").Trick is { Tune:1, Level:2 };
     }
 
     public void EquipSocketTest(PlayerController player)
@@ -545,6 +582,12 @@ public partial class TrickFixtures : Node
         foreach (var slot in RiderGear.Slots)
             Check(EquipmentArt.BagName(RiderGear.Roll(slot,MineralType.Solar,ModuleRarity.Common,1,new Random(731)).Build()) == "",
                 $"Icon only: {slot}");
+        var adaptive = chip with { Passives = [new("grab_damage",9),new("grab_trick_speed",9)], Rank = 1 };
+        Check(adaptive.Describe().Contains("Trick damage: +9.72%") && adaptive.Describe().Contains("Trick speed: +9.72%") &&
+            adaptive.Describe(ModuleType.Grind).Contains("Grind completion speed: +16.2%") &&
+            adaptive.Describe(ModuleType.Ultimate).Contains("Ultimate charge earned: +17.28%"), "Loose rolls and fitted bonuses");
+        Check(PassiveCatalog.Get("trick_speed").LooseStat == "General trick speed" &&
+            PassiveCatalog.Get("ultimate_charge").LooseStat == "Ultimate charge earned", "Distinct speed and charge rolls");
         Check(new EquipmentArt.LevelBadge(ModuleRarity.Common,41).Text == "41" &&
             new EquipmentArt.LevelBadge(ModuleRarity.Common,100).Text == "99+","Only chips reach Chromatic");
         Check(new EquipmentArt.LevelBadge(TrickModule.StarterUltimate().Build()) ==

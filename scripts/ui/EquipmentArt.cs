@@ -145,11 +145,34 @@ internal static partial class EquipmentArt
 
     public static string LevelLabel(ModuleInstance item) =>
         item.IsPracticeSample ? "Practice" :
+        item.Trick != null ? $"{item.Rarity}   ·   Module level {item.Trick.Level}" :
         item.Level > 0 ? $"{item.Rarity}   ·   Level {item.Level}" : item.Rarity.ToString();
 
     public static string Trigger(TrickTrigger slot) => slot switch
     {
         TrickTrigger.OnStart => "Start", TrickTrigger.During => "During", _ => "Complete"
+    };
+
+    // The lit segment shows where in a trick this chip fires.
+    public static void DrawTrigger(CanvasItem canvas,Vector2 start,TrickTrigger slot,Color tint)
+    {
+        for (int i=0;i<3;i++)
+            GameUi.Slab(canvas,new(start+Vector2.Right*(i*6),6,9),i==(int)slot ? tint : new Color(tint,.28f),2);
+    }
+
+    public static string When(ModuleType type,TrickTrigger slot) => (type,slot) switch
+    {
+        (ModuleType.Grind,TrickTrigger.OnStart) => "When you catch the rail",
+        (ModuleType.Grind,TrickTrigger.During) => "While grinding",
+        (ModuleType.Grind,_) => "On exit after the minimum grind time",
+        (ModuleType.Grab,TrickTrigger.During) => "While holding the board",
+        (ModuleType.Grab,TrickTrigger.OnComplete) => "After release, before landing",
+        (ModuleType.Ultimate,TrickTrigger.OnStart) => "When you activate the Ultimate",
+        (ModuleType.Ultimate,TrickTrigger.During) => "While the Ultimate is active",
+        (ModuleType.Ultimate,_) => "When the Ultimate ends",
+        (_,TrickTrigger.OnStart) => "When you start the trick",
+        (_,TrickTrigger.During) => "While the board rotates",
+        _ => "When you finish the trick"
     };
 
     public static string Unit(PassiveDefinition stat) => stat.Unit == BonusUnit.Percent ? "%" : " pp";
@@ -179,6 +202,13 @@ internal static partial class EquipmentArt
         }
         float seconds = stats == null ? active.TickSeconds : active.TickInterval(type, stats);
         return (type == ModuleType.Grab ? "At grip, then every " : "Every ") + $"{seconds:0.###}s";
+    }
+
+    internal static string HoldTiming(SubmoduleActive active, ModuleType type, RiderStats stats)
+    {
+        if (type != ModuleType.Grab || active.Id is "purge" or "phase_skin" or "safety_net" or "threat_fade") return "";
+        return stats == null ? "Build to ×2 in 1s of grip before bonuses." :
+            $"Build to ×2 in {1/(1+stats["grip_buildup"]):0.##}s of grip.";
     }
 
     internal static string AttackRange(SubmoduleActive active, TrickTrigger slot, ModuleType type, RiderStats stats)

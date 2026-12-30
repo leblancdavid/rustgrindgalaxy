@@ -307,7 +307,8 @@ public partial class MissionView3D : Node3D
         model.Rotation = new Vector3(0, 0, -source.GlobalRotation);
         if (source is RailFragment piece) piece.GravityScale = _world.Player.GravityScale;
         if (source is EnemyBase or LootPickup or LootProp or MineralPickup or BulletProjectile or ShockHazard or RailFragment
-            or RespawnBeacon or ExplosionEffect or HitSpark or MuzzleFlash or GrindRail { IsWorn: true })
+            or RespawnBeacon or ExplosionEffect or HitSpark or MuzzleFlash or GrindRail { IsWorn: true }
+            or GrindBoost { Rail.IsWorn:true })
             _moving.Add(source, model);
     }
 
@@ -527,11 +528,17 @@ public partial class MissionView3D : Node3D
             model.Position = Point(source.GlobalPosition, last.Z);
             switch (source)
             {
-                case RailFragment:
+                case RailFragment fragment:
                     model.Rotation = new(0,0,-source.GlobalRotation);
+                    ((RailModel)model).FadeDebris(fragment.GetParent<GrindRail>().RepairProgress);
+                    break;
+                case GrindBoost pad:
+                    model.Rotation = new(0,0,-pad.GlobalRotation);
+                    ((RailModel)model).FadeDebris(pad.Rail.IsCollapsed ? pad.Rail.RepairProgress : 0);
+                    if (!_preferences.ReducedMotion) model.Position += Vector3.Down*player.RailShake(_time,pad.Rail);
                     break;
                 case GrindRail rail:
-                    model.Visible = !rail.IsCollapsed;
+                    ((RailModel)model).Reform(rail,_preferences);
                     if (!_preferences.ReducedMotion) model.Position += Vector3.Down*player.RailShake(_time,rail);
                     model.Rotation = new(0,0,-rail.GlobalRotation);
                     break;

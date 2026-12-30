@@ -55,11 +55,12 @@ public sealed partial class TrickModule
     public Form Technique(ModuleType type) => Forms(type)[Variant];
     internal static int Count(ModuleType type) => Forms(type).Length;
     internal static Form Technique(ModuleType type,int variant) => Forms(type)[variant];
-    [JsonIgnore] public float BasePower => 100 + 10 * (Level - 1);
-    public float Rating(ModuleType type, int? tune = null)
+    private static float PowerAt(int level) => 100 + 10f * (level - 1);
+    [JsonIgnore] public float BasePower => PowerAt(Level);
+    public float Rating(ModuleType type, int? tune = null, int? level = null)
     {
         var form = Technique(type);
-        return BasePower * form.Difficulty * form.Seconds / Forms(type)[0].Seconds * (1 + .15f * (tune ?? Tune))
+        return PowerAt(level ?? Level) * form.Difficulty * form.Seconds / Forms(type)[0].Seconds * (1 + .15f * (tune ?? Tune))
             * (type == ModuleType.Ultimate ? UltimatePower : 1);
     }
     public float Duration(ModuleType type, float speed = 0, int? tune = null)

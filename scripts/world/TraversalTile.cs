@@ -246,7 +246,14 @@ public sealed record TraversalTile(string Name, FloorSegment[] Floor, Vector2 Pr
         }
         if (LaunchX > 0) tile.AddChild(new LaunchPad { Position = new(LaunchX,159), LaunchVelocity = -540 });
         if (BoostX > 0) tile.AddChild(new BoostPad { Position = new(BoostX,159) });
-        if (GrindX > 0) tile.AddChild(new GrindBoost { Position = new(GrindX,tile.GetGroundYAt(GrindX)-42) });
+        if (GrindX > 0)
+        {
+            var target = tile.ToGlobal(new(GrindX,tile.GetGroundYAt(GrindX)-42));
+            var rail = tile.GetChildren().OfType<GrindRail>()
+                .Where(r => r.StartPoint.X <= target.X && target.X <= r.EndPoint.X)
+                .MinBy(r => r.GetDistanceToPoint(target));
+            rail?.AddBoost(GrindX);
+        }
 
         if (previous == null) return; // An authored route can start here.
         foreach (var incoming in tile.GetChildren().OfType<GrindRail>())

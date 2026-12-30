@@ -358,15 +358,9 @@ public partial class MissionTerminal : Control
             ? GameAudio.Cue.Vent : GameAudio.Cue.Click);
         if (station == ShipDeck.Station.Workshop)
         {
-            var screen = new ColorRect { Name = "Augments", Theme = Theme, Color = GameUi.Ink };
+            var screen = new InventoryScreen { Name = "Augments" };
             AddChild(screen);
-            screen.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-            GameUi.Deck(screen);
-            var bench = new TrickWorkshop { Name = "TrickWorkshop" };
-            screen.AddChild(bench);
-            bench.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect,margin:18);
-            bench.OffsetTop = 10;
-            bench.Open(_gameState,_gameState.Loadout().TrickFor(1)?.InstanceId ?? "starter-Flip",CloseAugments,true);
+            screen.Open(_gameState,null,ReturnToDeck,augments:true);
             return;
         }
         if (station is ShipDeck.Station.Mining or ShipDeck.Station.Hangar)
@@ -421,12 +415,6 @@ public partial class MissionTerminal : Control
         return [(settings.PageHint,"Tabs"),("← →",choices ? "Area" : ""),
             (settings.SideHint,marker ? "Destinations" : focus == _catalogList && !_gameState.FullKit ? "Areas" : ""),
             (settings.AcceptHint,action),(settings.BackHint,"Deck")];
-    }
-
-    private void CloseAugments()
-    {
-        GetNode("Augments").QueueFree();
-        ReturnToDeck();
     }
 
     private void ShowPage(bool upgrades)
@@ -502,12 +490,6 @@ public partial class MissionTerminal : Control
             return;
         }
         if (e is not (InputEventKey { Pressed: true, Echo: false } or InputEventJoypadButton { Pressed: true })) return;
-        if (HasNode("Augments") && e.IsActionPressed("ui_cancel"))
-        {
-            GetViewport().SetInputAsHandled();
-            CloseAugments();
-            return;
-        }
         if (!_panel.Visible && !_deck.Visible) return;
         int step = GameSettings.PageStep(e);
         if (e.IsActionPressed("inventory") || e.IsActionPressed("stats"))

@@ -8,9 +8,35 @@ public partial class GrindBoost : Area2D
 	[Export] public float BoostAccelMultiplier = 3.0f;
 	[Export] public float PadWidth = 48.0f;
 	[Export] public float PadHeight = 10.0f;
+	public GrindRail Rail { get; internal set; }
+	private Transform2D _mount, _offset;
+	private RailFragment _piece;
+
+	internal void FallWith(RailFragment piece)
+	{
+		Monitoring = false;
+		_piece = piece;
+		_mount = Transform;
+		_offset = piece.GlobalTransform.AffineInverse() * GlobalTransform;
+		SetPhysicsProcess(true);
+	}
+
+	public override void _PhysicsProcess(double delta)
+	{
+		GlobalTransform = _piece.GlobalTransform * _offset;
+	}
+
+	internal void Restore()
+	{
+		SetPhysicsProcess(false);
+		_piece = null;
+		Transform = _mount;
+		Monitoring = true;
+	}
 
 	public override void _Ready()
 	{
+		SetPhysicsProcess(false);
 		CollisionMask = 2;
 		ZIndex = 2;
 		AddCollisionShape();
@@ -74,7 +100,7 @@ public partial class GrindBoost : Area2D
 		if (body is not PlayerController player)
 			return;
 
-		if (!player.IsGrinding)
+		if (!player.IsGrinding || Rail is { IsCollapsed:true })
 			return;
 
 		player.ApplyGrindBoost(BoostMultiplier, BoostDuration, BoostImpulse, BoostAccelMultiplier);

@@ -204,6 +204,10 @@ func run():
 	var worn = get_nodes_in_group("grind_rails").filter(func(r): return r.Suspended and r.IsWorn and r.global_position.x < 2560)
 	assert(worn.size() == 10)
 	var view = root.get_camera_3d().get_parent()
+	var boost = worn[0].get_parent().get_children().filter(func(n): return "Rail" in n and n.Rail in worn).front()
+	var mount = boost.global_transform
+	var pad = view.get_children().filter(func(n): return n.has_node("PadHardware") and is_equal_approx(n.position.x,mount.origin.x)).front()
+	assert(boost.monitoring and pad.visible and is_equal_approx(boost.rotation,boost.Rail.rotation))
 	var line = []
 	for edge in view.find_children("GrindEdge","MeshInstance3D",true,false):
 		var model = edge.get_parent()
@@ -226,13 +230,20 @@ func run():
 			var shift = line[0][0].position.y+line[0][1].global_position.y
 			for pair in line:
 				assert(absf(pair[0].position.y+pair[1].global_position.y-shift)<.001)
+			assert(absf(pad.position.y+mount.origin.y-shift)<.001)
 			peak = maxf(peak,absf(shift))
 	assert(peak>.25 and peak<=.56,str(peak))
 	assert(not player.IsGrinding and player.velocity.x > 0)
 	assert(worn.all(func(r): return r.IsCollapsed and not r.is_in_group("grind_rails")))
+	assert(not boost.monitoring)
 	for action in ["ui_left","ui_right","grind"]: hold(action,false)
 	var fragments = get_nodes_in_group("rail_fragments")
 	assert(fragments.size() >= worn.size())
+	var support = fragments.filter(func(p): return p.get_parent() == boost.Rail)
+	support.sort_custom(func(a,b): return a.global_position.distance_to(mount.origin) < b.global_position.distance_to(mount.origin))
+	# Sample after the pad's physics callback, once both transforms describe the same tick.
+	await process_frame
+	var piece_offset = support[0].global_transform.affine_inverse()*boost.global_transform
 	var chips = view.find_children("BrokenSpan","Node3D",true,false)
 	assert(chips.size() == fragments.size() and chips.all(func(n): return not n.has_node("GrindEdge")))
 	for piece in fragments:
@@ -242,10 +253,56 @@ func run():
 	await frames(10)
 	assert(fragments.any(func(p): return p.linear_velocity.y > 40))
 	await frames(95)
+	assert(boost.global_position.y > mount.origin.y+60 and pad.visible)
+	assert(Vector2(pad.position.x,-pad.position.y).distance_to(boost.global_position)<2)
+	await process_frame
+	assert(boost.global_transform.is_equal_approx(support[0].global_transform*piece_offset))
+	await capture("fallen-grind-boost")
 	assert(fragments.any(func(p): return p.get_colliding_bodies().any(func(b): return b is StaticBody2D)))
-	await frames(140)
+	# Watch from the lip of the ravine; the lower deck is a screen below the chain.
+	player.ResetTransientState()
+	player.position = worn[0].global_position+Vector2(0,38)
+	player.velocity = Vector2.ZERO
+	# The whole line stays out of reach during the delay and the 1.5 s rebuild.
+	await frames(120)
+	assert(line.all(func(pair): return not pair[0].visible))
+	await frames(42)
+	var edge = line.front()[0].get_node("GrindEdge")
+	var repair = edge.get_instance_shader_parameter("repair")
+	assert(repair.x > .2 and repair.x < .4 and repair.y > 990)
+	assert(edge.transparency > 0 and edge.transparency < 1)
+	assert(chips.all(func(c): return c.get_child(0).transparency > 0 and c.get_child(0).transparency < 1))
+	assert(not boost.monitoring and is_equal_approx(pad.get_node("PadHardware").transparency,chips[0].get_child(0).transparency))
+	for pair in line:
+		assert(pair[0].visible and pair[0].get_node("GrindEdge").get_instance_shader_parameter("repair") == repair)
+		assert(pair[1].IsCollapsed and not pair[1].get_node("Area2D").monitoring)
+	await capture("rail-reforming")
+	await tap(KEY_I)
+	var paused_repair = edge.get_instance_shader_parameter("repair")
+	await frames(20)
+	assert(edge.get_instance_shader_parameter("repair") == paused_repair)
+	await tap(KEY_I)
+	await frames(16)
+	assert(edge.get_instance_shader_parameter("repair").x > repair.x)
+	assert(worn.all(func(r): return r.IsCollapsed and not r.is_in_group("grind_rails")))
+	await capture("rail-repair-sweep")
+	var options = load("res://tools/MobFixtures.cs").new()
+	root.add_child(options)
+	for motion in [true,false]:
+		options.SetFeedback(motion,not motion)
+		await frames(2)
+		assert(edge.get_instance_shader_parameter("repair") == Vector2.ZERO and edge.is_visible_in_tree())
+	options.SetVisualOptions(false)
+	options.queue_free()
+	await frames(48)
 	assert(get_nodes_in_group("rail_fragments").is_empty())
-	assert(worn.all(func(r): return r.Strain == 0 and r.is_in_group("grind_rails")))
+	assert(boost.monitoring and boost.global_transform.is_equal_approx(mount))
+	assert(pad.visible and is_equal_approx(pad.position.y,-mount.origin.y) and is_equal_approx(pad.rotation.z,-boost.rotation))
+	assert(worn.all(func(r): return r.Strain == 0 and r.is_in_group("grind_rails") and r.get_node("Area2D").monitoring))
+	assert(edge.get_instance_shader_parameter("repair") == Vector2.ZERO)
+	for pair in line:
+		for part in pair[0].find_children("*","GeometryInstance3D",true,false):
+			assert(part.is_visible_in_tree() and part.transparency == 0)
 	player.ResetTransientState()
 	player.position = worn[0].global_position + Vector2(0,-13)
 	player.velocity = Vector2(220,40)
@@ -314,7 +371,10 @@ func run():
 		for step in 440:
 			await physics_frame
 			if player.position.x >= deck.position.x+1290: break
-		assert(player.position.x >= deck.position.x+1290 and player.position.y < deck.position.y+400)
+		if player.position.x < deck.position.x+1290 or player.position.y >= deck.position.y+400:
+			await capture("lower-deck-failure")
+			assert(false,"Line %d: local %s, velocity %s, right %s, recovering %s, paused %s" % [
+				index,player.position-deck.position,player.velocity,Input.is_action_pressed("ui_right"),player.IsRecovering,paused])
 		hold("ui_right",false)
 	print("Grind gallery: caught rails and rode lower decks in 10 biomes")
 	await rail_gallery(fixtures)

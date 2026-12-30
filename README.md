@@ -84,7 +84,9 @@ The next three extractions award a **Visor**, **Hull** and **Board** in order. H
 
 You can also open **Inventory** mid-ride. Look for the icon and colored diamond beside each drop’s name. Equip a trick or piece of rider gear immediately with **F**, **X** or drag-and-drop. Extract to keep your finds and changes.
 
-After one clear, unlock **Augments** for a free part and tools. The **Foundry** crafts [socket parts and tools](docs/CAMPAIGN_LOOP.md#materials-and-spending) from scrap and minerals. Install a part at Augments to see its trick-specific bonus adapt to the host. Upgrades at Augments and Systems spend stored minerals directly.
+After one clear, select a trick at **Augments** to unlock a free chip and tools. Choose a trick in the bag or on Ren to [upgrade the main module or an individual chip](docs/GAMEPLAY_REVIEW.md#managing-chips). **Details** shows combined passive bonuses. Highlight a chip for its effect and timing. In the ship’s Inventory, **X / F** on an equipped trick goes straight to its sockets.
+
+Select a loose chip to preview where it fits. **Extract** keeps the chip and its upgrades. **Swap chip…** compares a replacement before you spend an extractor and an installer. The **Foundry** crafts [chips and tools](docs/CAMPAIGN_LOOP.md#materials-and-spending) from scrap and minerals. Upgrades at Augments and Systems spend stored minerals directly.
 
 **Wall rides:** Look for [rising violet arrows](docs/art/RideWalls.jpg) in the loading yard on Rill, on the final Practice straight and at region changes after the first Extraction. With **Ctrl / RB** on, jump onto any part of the marked surface from either direction. You can also switch it on in midair. Press **Space / A** to jump again. Finish a high flip or grab, then hold **Shift / Y** to catch the hidden sky rail.
 

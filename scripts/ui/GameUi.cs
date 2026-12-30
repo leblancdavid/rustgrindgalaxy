@@ -202,7 +202,7 @@ internal static class GameUi
     }
 
     // Left/right edits in place. A click on the value still opens the full list for direct selection.
-    internal static void InlineChoice(OptionButton field, System.Action? accept = null)
+    internal static void InlineChoice(OptionButton field, System.Action? accept = null, params Control[] rows)
     {
         field.FitToLongestItem = false;
         field.ClipText = true;
@@ -218,7 +218,7 @@ internal static class GameUi
             float x = field.Size.X-15;
             field.DrawPolyline([new(x,y-4),new(x+4,y),new(x,y+4)],tint,2,true);
         };
-        void Step(int direction)
+        void Step(int direction, bool focusField = true)
         {
             int count = field.ItemCount;
             for (int i=1;i<count;i++)
@@ -228,7 +228,7 @@ internal static class GameUi
                 field.Select(index);
                 field.EmitSignal(OptionButton.SignalName.ItemSelected,index);
                 // Rebuilding the bag can move focus into the grid.
-                if (field.IsVisibleInTree() && !field.Disabled) field.GrabFocus();
+                if (focusField && field.IsVisibleInTree() && !field.Disabled) field.GrabFocus();
                 break;
             }
         }
@@ -240,11 +240,24 @@ internal static class GameUi
         field.FocusExited += repeat.Stop;
         repeat.Timeout += () =>
         {
-            if (!field.HasFocus() || field.Disabled || Window.GetFocusedWindow() != field.GetWindow() ||
+            if ((!field.HasFocus() && !rows.Any(row => row.HasFocus())) || field.Disabled || Window.GetFocusedWindow() != field.GetWindow() ||
                 !Input.IsActionPressed(held < 0 ? "ui_left" : "ui_right")) return;
-            Step(held);
+            Step(held,field.HasFocus());
             repeat.Start(.11);
         };
+        // A row can browse its parent choice without leaving the row (e.g. a trick's sockets).
+        void Browse(Control source, InputEvent input)
+        {
+            int direction = input.IsActionPressed("ui_left",true) ? -1 : input.IsActionPressed("ui_right",true) ? 1 : 0;
+            if (direction == 0) return;
+            source.AcceptEvent();
+            if (field.Disabled || input is InputEventJoypadMotion &&
+                !Input.IsActionJustPressedByEvent(direction < 0 ? "ui_left" : "ui_right",input)) return;
+            Step(direction,source == field);
+            held = direction;
+            if (field.ItemCount > 5 && input is InputEventJoypadButton or InputEventJoypadMotion) repeat.Start(.42);
+        }
+        foreach (var row in rows) row.GuiInput += input => Browse(row,input);
         field.GuiInput += input =>
         {
             if (field.Disabled) return;
@@ -262,13 +275,7 @@ internal static class GameUi
                 else accept();
                 return;
             }
-            int direction = input.IsActionPressed("ui_left",true) ? -1 : input.IsActionPressed("ui_right",true) ? 1 : 0;
-            if (direction == 0) return;
-            field.AcceptEvent();
-            if (input is InputEventJoypadMotion && !Input.IsActionJustPressedByEvent(direction < 0 ? "ui_left" : "ui_right",input)) return;
-            Step(direction);
-            held = direction;
-            if (field.ItemCount > 5 && input is InputEventJoypadButton or InputEventJoypadMotion) repeat.Start(.42);
+            Browse(field,input);
         };
     }
 

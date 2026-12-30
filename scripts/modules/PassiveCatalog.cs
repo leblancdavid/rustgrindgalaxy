@@ -27,8 +27,19 @@ public sealed record PassiveDefinition(
 
     public decimal RollValue(Random random) =>
         Minimum + random.Next((int)((Maximum - Minimum) / Step) + 1) * Step;
-    public string Describe(decimal value) =>
-        $"{Stat}: {value:+0.###;-0.###;0}{(Unit == Percent ? "%" : " pp")}";
+
+    // A loose chip has no host yet. Keep the global speed roll distinct from
+    // the speed bonus that follows the trick it is installed in.
+    internal string LooseStat => Id switch
+    {
+        "trick_speed" => "General trick speed",
+        "ultimate_charge" => Stat,
+        _ when PassiveCatalog.FamilyStat(Id) => Role == Offense ? "Trick damage" : "Trick speed",
+        _ => Stat
+    };
+
+    public string Describe(decimal value, bool loose = false) =>
+        $"{(loose ? LooseStat : Stat)}: {value:+0.###;-0.###;0}{(Unit == Percent ? "%" : " pp")}";
 }
 
 public static class PassiveCatalog

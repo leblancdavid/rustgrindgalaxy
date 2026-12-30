@@ -9,6 +9,7 @@ instance uniform vec2 miter;
 instance uniform vec4 section; // distance at start, finish layer, exposed left and right ends
 instance uniform vec3 substrate;
 instance uniform vec3 inlay = vec3(0.);
+instance uniform vec2 repair = vec2(0.); // progress and length across the entire worn line
 varying vec3 edge;
 varying vec2 ends;
 
@@ -78,6 +79,17 @@ void fragment() {
             ALBEDO = inlay*(.36+.23*polish);
             EMISSION = inlay*(.62+.45*flux+.64*line)+vec3(.62)*stamp;
         }
+    }
+    if (repair.y > 0.) {
+        // Two cyan traces meet at the middle. Return to amber as the line solidifies.
+        float to_end = min(x,repair.y-x);
+        float front = mix(-16.,repair.y*.5+16.,smoothstep(.08,.88,repair.x));
+        float band = 1.-smoothstep(0.,14.,abs(to_end-front));
+        float trail = smoothstep(-12.,38.,front-to_end);
+        float ghost = 1.-smoothstep(.76,1.,repair.x);
+        vec3 cyan = vec3(.11,.82,1.);
+        EMISSION = mix(EMISSION,cyan*(.12+line*(.36+trail)+1.7*band),ghost);
+        ALBEDO = mix(ALBEDO,cyan*.24,ghost);
     }
     // Let the mineral show on either side of a grind. Evaluate in world
     // coordinates so this contact shadow crosses a joint with the board.

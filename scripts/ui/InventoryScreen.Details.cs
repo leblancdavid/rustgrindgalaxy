@@ -74,17 +74,20 @@ public partial class InventoryScreen
 
     private void AddSockets()
     {
-        Place(_trickHeader,629,105,300,146);
+        Place(_trickHeader,629,105,300,140);
+        _timing.AddThemeFontSizeOverride("font_size",14);
         _trickHeader.AddChild(_timing);
-        var heading = GameUi.Heading("SUBMODULES",13);
-        heading.Position = new(0,25);
+        var heading = GameUi.Heading("ACTIVE CHIPS",13);
+        Prefix(heading,"Plasma",16);
+        heading.Position = new(0,22);
+        heading.Modulate = GameUi.Cyan;
         _trickHeader.AddChild(heading);
-        _bound.Position = new(97,23);
-        _bound.Size = new(203,21);
+        _bound.Position = new(120,20);
+        _bound.Size = new(180,21);
         _bound.AddThemeColorOverride("font_color",Muted);
         _bound.AddThemeFontSizeOverride("font_size",14);
         _trickHeader.AddChild(_bound);
-        _sockets.Position = new(0,47);
+        _sockets.Position = new(0,42);
         _sockets.Size = new(300,92);
         _trickHeader.AddChild(_sockets);
         foreach (var slot in Enum.GetValues<TrickTrigger>())
@@ -115,14 +118,13 @@ public partial class InventoryScreen
                 ShowSocket(slot);
             }
             button.FocusEntered += Select;
-            button.Pressed += Select;
-            button.FocusNeighborBottom = button.GetPathTo(_info);
-            button.GuiInput += input =>
+            button.Pressed += () =>
             {
-                if (!_work.IsVisibleInTree() || !input.IsActionPressed("ui_accept")) return;
-                AcceptEvent();
-                Workshop(_selected,null);
+                Select();
+                // Cycling with the shoulders previews sockets while focus stays on the trick.
+                if (button.HasFocus() && _work.IsVisibleInTree()) OpenWorkshop();
             };
+            button.FocusNeighborBottom = button.GetPathTo(_info);
         }
     }
 
@@ -132,8 +134,10 @@ public partial class InventoryScreen
         var part = _detailHost.Trick.Slots.GetValueOrDefault(slot);
         bool focus = button.HasFocus();
         if (focus) button.DrawColoredPolygon([new(0,6),new(6,0),new(96,0),new(96,12),new(88,20),new(0,20)],Gold);
-        button.DrawString(GameUi.Italic,new(0,15),Trigger(slot).ToUpperInvariant(),
-            HorizontalAlignment.Center,96,12,focus ? Ink : button.ButtonPressed ? GameUi.Cyan : Muted);
+        var tint = focus ? Ink : button.ButtonPressed ? GameUi.Cyan : Muted;
+        DrawTrigger(button,new(7,6),slot,tint);
+        button.DrawString(GameUi.Italic,new(26,15),Trigger(slot).ToUpperInvariant(),
+            HorizontalAlignment.Center,66,12,tint);
         var center = new Vector2(48,38);
         if (part == null) Symbol(button,"EmptySocket",center,36);
         else
@@ -160,8 +164,9 @@ public partial class InventoryScreen
         _info.Position = new(629,top);
         _info.Size = new(300,454-top);
         _info.FocusNeighborTop = _trickHeader.Visible ? _info.GetPathTo(DetailsFocus) : "";
-        bool empty = _trickHeader.Visible && !_detailHost.Trick.Slots.ContainsKey(_shownSocket);
-        _work.Text = _loose != null ? "Preview fit" : empty && _state.Data.WorkshopUnlocked ? "Choose part…" : "Augment";
+        _work.Text = !_state.Data.WorkshopUnlocked ? _state.Data.CompletedMissionCount > 0 ? "Unlock Augments" : "Augments" :
+            _loose != null ? "Choose socket" : _selectedSocket == null ? "Upgrades" :
+            _selected?.Trick?.Slots.ContainsKey(_selectedSocket.Value) == true ? "Upgrade chip" : "Choose chip…";
     }
 
     private void BoundLabel(ModuleInstance item)
@@ -190,12 +195,52 @@ public partial class InventoryScreen
             label.Text = part?.Active.Name ?? "Empty";
             button.AccessibilityName = $"{Trigger(slot)}: {label.Text}" +
                 (part == null ? "" : $". {part.Quality}, {part.LevelLabel}");
-            button.TooltipText = part?.Describe(type) ?? "";
+            button.AccessibilityDescription = button.TooltipText = When(type,slot) +
+                (part == null ? "" : $"\n{part.Active.Describe(slot)}\n{part.Describe(type)}");
             label.AddThemeColorOverride("font_color",part == null ? Muted : Mineral(part.Mineral));
             button.QueueRedraw();
         }
-        var first = trick.Slots.Keys.Order().FirstOrDefault();
-        ShowSocket(item == _selected ? _selectedSocket ?? first : first);
+        if (item == _selected && _selectedSocket is { } selected) ShowSocket(selected);
+        else ShowOverview();
+    }
+
+    private void ShowOverview()
+    {
+        var item = _detailHost;
+        var trick = item.Trick;
+        var type = item.ModuleType;
+        _shownSocket = trick.Slots.Keys.Order().FirstOrDefault();
+        foreach (Button button in _sockets.GetChildren()) button.SetPressedNoSignal(false);
+        LayoutDetails();
+        string text = $"{Inline("Socket",16)} " + Section("COMBINED PASSIVES",GameUi.Mint);
+        if (type == ModuleType.Ultimate) text += Paint("   ·   2× included",Gold);
+        // Use the fitted contributions from the projected loadout. Multiple keys
+        // bound to one item still give one contribution per chip.
+        foreach (var id in trick.Slots.Values.SelectMany(c => c.PassivesFor(type)).Select(p => p.Id).Distinct())
+        {
+            var stat = PassiveCatalog.Get(id);
+            var amount = _detailStats.Sources(id).Where(s => s.Host.InstanceId == item.InstanceId).Sum(s => s.Percent);
+            text += "\n" + Paint($"{amount:+0.##;-0.##;0}{Unit(stat)}",GameUi.Mint) + "  " + stat.Stat;
+            if (id == "ultimate_trick_speed" && !_detailStats.TimedUltimate) text += Paint("  ·  Inactive",Gold);
+            else if (_detailStats.Raw(id) != _detailStats[id])
+                text += Paint($"  ·  Rider cap {_detailStats[id]*100:+0.##;-0.##;0}{Unit(stat)}",Gold);
+        }
+        if (trick.Slots.Count == 0)
+            text += Paint(item.IsPracticeSample ? "\nPractice copy · no chips. Extract this trick to customize it." :
+                "\nNo chips installed.",Muted);
+        if (type == ModuleType.Grab) text += "\n" + Paint(GrabTiming(item,_detailStats),Gold);
+        if (type == ModuleType.Ultimate && trick.Variant == 0)
+            text += Paint("\nImmune to damage while active.",GameUi.Cyan);
+        if (item.Synergy is { } line) text += "\n" + Paint(line.Describe(trick),Gold);
+        foreach (var (trigger,chip) in trick.Slots.OrderBy(p => p.Key))
+        {
+            string range = AttackRange(chip.Active,trigger,type,_detailStats);
+            text += $"\n{Inline(chip.Mineral.ToString(),14)} " + Paint(Trigger(trigger),Muted) + "   " +
+                Paint(chip.Active.Name,Mineral(chip.Mineral)) + "   " + (range == "" ? chip.Active.Role.ToString() : range);
+            if (trick.Slots.Count == 1) text += "\n" + chip.Active.Describe(trigger);
+        }
+        _info.Text = text + Properties(item);
+        _info.ScrollToLine(0);
     }
 
     private void ShowSocket(TrickTrigger slot)
@@ -208,54 +253,39 @@ public partial class InventoryScreen
         string text;
         if (trick.Slots.TryGetValue(slot,out var part))
         {
-            text = Section(part.Active.Name,Mineral(part.Mineral)) + $"   ·   {part.Mineral}   /   {part.Active.Role}\n" +
-                Paint(part.Quality.ToString(),QualityColor(part.Quality)) + $" · {part.LevelLabel}";
-            if (part.Rank > 0) text += $" · Output\u00a0{trick.Rating(type)*part.Strength:0.#}";
+            text = $"{Inline("Plasma",16)} " + Section("ACTIVE",GameUi.Cyan) + "   " + When(type,slot) +
+                "\n" + part.Active.Describe(slot);
             string range = AttackRange(part.Active,slot,type,_detailStats);
             if (range != "") text += "\n" + Paint(range,GameUi.Cyan);
-            if (range != "" && slot == TrickTrigger.During)
-                text += "\n" + Paint(AttackTiming(part.Active,type,trick.Duration(type,_detailStats.TrickSpeed(type)),_detailStats),GameUi.Cyan);
+            if (slot == TrickTrigger.During)
+            {
+                if (range != "")
+                    text += "\n" + Paint(AttackTiming(part.Active,type,trick.Duration(type,_detailStats.TrickSpeed(type)),_detailStats),GameUi.Cyan);
+                string buildup = HoldTiming(part.Active,type,_detailStats);
+                if (buildup != "") text += "\n" + Paint(buildup,GameUi.Mint);
+            }
             if (type == ModuleType.Flip && part.Active.Target(slot == TrickTrigger.During) is AttackTarget.Burst or AttackTarget.Orbit)
                 text += slot == TrickTrigger.OnComplete ? "\nFinish the flip near the target." :
                     "\nMove close and start at the target’s height.";
-            text += "\n" + part.Active.Describe(slot);
             if (part.ActiveId == "shatter") text += "\nFrost Nova also chills. Ice Lance doesn't.";
+            text += $"\n{Inline("Socket",16)} " + Section("CHIP PASSIVES",GameUi.Mint) +
+                (type == ModuleType.Ultimate ? Paint("   ·   2× included",Gold) : "");
+            foreach (var roll in part.PassivesFor(type)) text += "\n" + Passive(part,roll,type);
+            text += "\n" + Paint(part.Quality.ToString(),QualityColor(part.Quality)) + $" · {part.LevelLabel}" +
+                "\n" + Paint(part.Mineral.ToString(),Mineral(part.Mineral)) + $" · {part.Active.Role} · Output {trick.Rating(type)*part.Strength:0.#}";
             var matches = PotentialSources(_detailLoadout,_detailHost).Where(s => s.Targets(type,slot,part)).Select(s => s.Name).Distinct();
             string sources = string.Join(", ",matches);
             if (sources.Length > 0) text += Paint($"\nCan gain: {sources}",Gold);
         }
         else
         {
-            string when = slot switch { TrickTrigger.OnStart => "Triggers when the trick starts.",
-                TrickTrigger.During when type == ModuleType.Grab => "Triggers only while holding the board.",
-                TrickTrigger.OnComplete when type == ModuleType.Grab => "Triggers after release, before landing.",
-                TrickTrigger.During => "Runs while the trick is active.", _ => "Triggers when the trick finishes." };
-            text = Section($"{Trigger(slot)}   /   Empty",GameUi.Cyan) + $"\n{when}\n";
+            text = Section($"{Trigger(slot)}   /   Empty",GameUi.Cyan) + $"\n{When(type,slot)}.\n";
             text += Paint(_detailHost.IsPracticeSample ? "Practice copies have empty sockets. Extract the trick as cargo to customize it." :
                 _mission ? "Install parts at Augments aboard ship." :
                 !_state.Data.WorkshopUnlocked ? "Unlock Augments after your first clear." :
                 $"Loose parts: {_state.Data.Loose.Count}    Installers: {_state.Data.Installers}    Cost: 1 installer",Muted);
         }
-        if (_detailHost.Synergy is { } line)
-            text = Paint($"Synergy   /   {line.Describe(trick)}",Gold) + "\n" + text;
-        if (type == ModuleType.Grab)
-        {
-            text = Paint(GrabTiming(_detailHost,_detailStats),Gold) + "\n" + text;
-            text += trick.Slots.ContainsKey(TrickTrigger.During)
-                ? "\nHold through reach. Release before landing." : "\nFinish the release before landing.";
-        }
-        if (type == ModuleType.Grind) text += Paint("\nGrind for the minimum time and exit cleanly to trigger Complete.",Muted);
-        if (type == ModuleType.Ultimate && trick.Variant == 0) text += Paint("\nImmune to damage while active.",GameUi.Cyan);
-        if (trick.Slots.Count > 0)
-        {
-            bool ultimate = type == ModuleType.Ultimate;
-            text += "\n" + Section(ultimate ? "MODULE BONUSES   /   2× INCLUDED" : "MODULE BONUSES",GameUi.Mint);
-            foreach (var (trigger,sub) in trick.Slots.OrderBy(pair => pair.Key))
-                foreach (var roll in sub.PassivesFor(type))
-                    text += $"\n{Inline(sub.Mineral.ToString())} " + Paint(Trigger(trigger),Muted) + "   " +
-                        Passive(sub,roll,type);
-        }
-        _info.Text = text + Properties(_detailHost);
+        _info.Text = text;
         _info.ScrollToLine(0);
     }
 }
