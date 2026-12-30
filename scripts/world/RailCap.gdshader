@@ -3,6 +3,7 @@ shader_type spatial;
 
 uniform float clock;
 instance uniform bool worn = false;
+instance uniform bool sticky = false;
 instance uniform vec2 miter;
 instance uniform vec4 section; // distance at start, finish layer, exposed left and right ends
 instance uniform vec3 substrate;
@@ -63,4 +64,11 @@ void fragment() {
     float sparkle = (.8+.36*grain.g)*(.85+.31*glint);
     EMISSION += honey*(sparkle*(.74*line+.32*falloff)+stamp*1.1);
     EMISSION += vec3(1.,.91,.58)*line*(.72*glint+.42*(1.-smoothstep(0.,16.,dist)));
+    if (sticky) {
+        float flux = pow(.5+.5*cos(.086*x-clock*5.),5.);
+        float rim = 1.-smoothstep(.32,.82,abs(edge.y-3.9));
+        vec3 pink = vec3(1.,.013,.53);
+        ALBEDO = pink*(.31+.29*flux);
+        EMISSION = pink*(.57+.38*flux+.83*rim)+vec3(1.,.51,.92)*(line+stamp);
+    }
 }

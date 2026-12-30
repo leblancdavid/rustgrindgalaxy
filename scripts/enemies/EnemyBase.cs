@@ -35,6 +35,33 @@ public abstract partial class EnemyBase : CharacterBody2D
 
     protected float AggroDistance => ScreenReference * DetectionRange * (Player?.ThreatReduced == true ? 0.5f : 1f)
         * (1 + (Player?.Stats["detection_range"] ?? 0));
+    protected int PatrolRank { get; private set; }
+    internal float PatrolDamage => 1 + .03f * PatrolRank;
+    protected float CooldownScale => PatrolRank == 0 ? 1 : .90f - .06f * PatrolRank;
+    protected float RangeBonus => PatrolRank == 0 ? 0 : 18 + 11 * PatrolRank;
+    protected float ChaseDistance => AggroDistance * (PatrolRank == 0 ? .7f : 1);
+    // Keep quick lunges readable. Player windup debuffs still stretch the full tell.
+    protected float WarningDuration(float seconds) => PatrolRank == 0 ? seconds :
+        Mathf.Clamp(seconds * (.93f - .028f * PatrolRank),Mathf.Min(.28f,seconds),seconds);
+
+    // Called once, after species and contract HP are known, before _Ready.
+    // Keep small packs vulnerable to chaining and heavy chassis slow to kill.
+    internal void ConfigurePatrol(int rank)
+    {
+        if (rank == 0) return;
+        PatrolRank = rank;
+        DetectionRange += RangeBonus / ScreenReference;
+        float armor = this switch
+        {
+            BiomeMob { Species.Role: MobRole.Swarm or MobRole.PackRunner } => 0,
+            BiomeMob { Species.Role: MobRole.Heavy } => .035f,
+            BiomeMob { Species.Role: MobRole.Runner } => .11f,
+            CombatDroneEnemy { IsBounty:true } or CombatDroneEnemy { IsTurret:true } => .07f,
+            BiomeMob { IsFlyer:true } or DroneEnemy or CombatDroneEnemy => .18f,
+            _ => .09f
+        };
+        MaxHealth = Mathf.RoundToInt(MaxHealth * (1 + armor * rank));
+    }
     internal float DamageRemainder;
     internal float Tagged, LockRemaining, Curse, Dread, Infected, SporePower;
     internal ModuleType SporeFamily, JudgmentFamily;
@@ -51,7 +78,7 @@ public abstract partial class EnemyBase : CharacterBody2D
     protected float WarningRate => AttackRate / (1 + (Player?.Stats["enemy_windup"] ?? 0));
     internal float BulletSpeedScale => this is CombatDroneEnemy { IsGuardian:true } ? 1 : 1 + (Player?.Stats["bullet_speed"] ?? 0);
     internal void Thaw() => SlowRemaining = 0;
-    public bool AirTarget => IsHoverMover() || !IsOnFloor();
+    public bool AirTarget => this is not BiomeMob { Grinding:true } && (IsHoverMover() || !IsOnFloor());
     public float SlowRemaining { get; private set; }
     public float WeaknessRemaining { get; private set; }
     public float DistractionRemaining { get; private set; }
@@ -102,6 +129,21 @@ public abstract partial class EnemyBase : CharacterBody2D
     {
         var aim = offset.Normalized();
         return Player?.ThreatReduced == true ? aim.Rotated(GD.Randf() < 0.5f ? -0.35f : 0.35f) : aim;
+    }
+
+    // Lead along the track only. Sample once at commitment: a jump, brake or
+    // reversal after the warning can still dodge the original line.
+    protected Vector2 PatrolAim(Vector2 offset, float speed, float warning = 0)
+    {
+        if (PatrolRank > 0 && Player is { ThreatReduced:false } rider)
+        {
+            float vx = rider.Velocity.X;
+            var atRelease = offset + Vector2.Right * (vx * warning);
+            float closing = Mathf.Max(0,-vx * atRelease.Normalized().X);
+            float seconds = warning + atRelease.Length() / (speed + closing);
+            offset.X += Mathf.Clamp(vx * seconds * (.66f + .05f * PatrolRank),-176,176);
+        }
+        return AimDirection(offset);
     }
 
     public int CurrentHealth { get; private set; }
@@ -206,6 +248,8 @@ public abstract partial class EnemyBase : CharacterBody2D
             return;
         }
 
+        // A burning or corroding heavy can still finish a warned attack.
+        if (periodic && PatrolRank > 0 && this is BiomeMob { Species.Role: MobRole.Heavy }) return;
         if (CurrentState != EnemyState.Stagger)
         {
             FallDirection = 0;
@@ -284,6 +328,8 @@ public abstract partial class EnemyBase : CharacterBody2D
     // that plane so the tilted model and ground attacks use the same foot.
     internal (Vector2 Foot, Vector2 Normal, float Height) GroundContact()
     {
+        if (this is BiomeMob { Grinding:true } rival)
+            return (GlobalPosition-rival.RailNormal*BiomeMob.RideHeight,rival.RailNormal,BiomeMob.RideHeight);
         var normal = AirTarget ? Vector2.Up : GetFloorNormal();
         float distance = normal.Abs().Dot(_collisionHalfSize) + _collisionRadius;
         return (GlobalPosition + _collisionCenter - normal*distance, normal,

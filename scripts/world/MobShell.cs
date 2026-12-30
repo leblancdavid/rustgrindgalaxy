@@ -77,7 +77,9 @@ internal partial class MobShell : Node3D
         float speed = Mathf.Clamp(mob.Velocity.X*mob.Facing/size,-230,230);
         float rate = body switch { MobBody.Crab => .41f, MobBody.SiegeWalker => .21f,
             MobBody.Beetle => .35f, MobBody.Tread => 1/3.84f, _ => .28f };
-        float pace = mob.IsFlyer ? 0 : _walk.Advance(mob,mob.Facing,size,rate,58,dt);
+        // The rail pose already follows the bank. Keep claws on the board
+        // instead of treating every climb and descent as a free jump.
+        float pace = mob.IsFlyer || mob.Grinding ? 0 : _walk.Advance(mob,mob.Facing,size,rate,58,dt);
         float stride = _walk.Phase;
         float tuck = reduced ? 0 : _walk.Air;
         float land = reduced ? 0 : _walk.Land;

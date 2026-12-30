@@ -32,7 +32,9 @@ try {
         'Practice --campaign','RideWall','Offense --campaign',
         'Campaign --campaign','Frontier --campaign','Gear --campaign','Event --campaign','Arcade --campaign',
         'Replay --campaign','Sector --campaign','Ghost --campaign','Mission','Ui','Trick','Technique','Socket --all-effects','Synergy --campaign','Ship','Mob','CombatArt','Recovery','Respawn','Salvage','Salvage --campaign','Passage',
-        'Riding','Lighting','Motion','Defense','Crossing','Downhill','Route','Route --ride','Environment','Wildlife','Weather') {
+        'Riding','Lighting','Motion','Defense','Crossing','Downhill','Route','Route --ride','Environment','Wildlife','Weather',
+        'Patrol --campaign','Biome','Biome --layout=1','Biome --layout=2',
+        'Transfer','Transfer --campaign','Transfer --layout=1','Transfer --layout=2') {
         $test,$flag = $case.Split(' ')
         $frames = switch ($case) {
             'Prologue --campaign' { 7500 }
@@ -43,6 +45,7 @@ try {
             'Socket --all-effects' { 9000 }
             'Route --ride' { 39000 }
             'Crossing' { 10000 }
+            { $test -eq 'Transfer' } { 7000 }
             default { 5000 }
         }
         $options = @('--mission-smoke')
@@ -55,10 +58,12 @@ try {
             $frames = 15000
             $options += '--survey-seed=731','--ride'
         }
+        if ($test -eq 'Patrol') { $options += '--survey-seed=731' }
         if ($test -eq 'Replay') { $options += '--ride-debug','--ride-log' }
         if ($test -eq 'FirstFlight') {
-            $frames = 20000
+            $frames = if ($flag -eq '--survey-seed=738') { 30000 } else { 20000 }
             $options += '--campaign','--ride-log'
+            if ($flag -eq '--survey-seed=738') { $options += '--ride-third' }
         }
         if ($test -eq 'Keeper') {
             $frames = if ($flag -eq '--all-guardians') { 96000 } else { 16000 }

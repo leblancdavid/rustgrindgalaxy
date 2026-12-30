@@ -11,6 +11,8 @@ uniform float open_sky;
 uniform float polar;
 uniform float lumen;
 uniform float sun_x;
+uniform float sun_y = -.3;
+uniform float night = 0.;
 uniform bool orbital = false;
 uniform bool ship_deck = false;
 uniform sampler2D nebula_map : source_color, filter_linear, repeat_enable;
@@ -47,7 +49,8 @@ void fragment() {
     if (ship_deck) p = vec2((SCREEN_UV.x-.5)*VIEWPORT_SIZE.x/VIEWPORT_SIZE.y,SCREEN_UV.y);
     float light = smoothstep(.02,.65,p.y);
     vec3 stars = texture(nebula_map,vec2(p.x*.34+.35,p.y*.86+.19)).rgb;
-    vec3 horizon = mix(zenith,dusk,.19+.09*weather.z);
+    vec3 horizon = mix(zenith,dusk,(.19+.09*weather.z)*(1.-.68*night));
+    float starlight = ship_deck ? 1. : .14+1.55*night;
     vec3 color = mix(zenith*.32,horizon*1.32,light);
     // A tilted band of dust, with a second, finer filament at its lit edge.
     vec2 band = vec2(p.x,p.y+.24*sin(1.8*p.x)+.04);
@@ -57,9 +60,9 @@ void fragment() {
     float filament = 1.-smoothstep(.012,.09,abs(dust+.085*lace-.56));
     color += (zenith+.1*dusk)*stripe*smoothstep(.29,.77,dust)*.88;
     color += dusk*.08*stripe*smoothstep(.57,.64,dust);
-    color += stars*(.52+.09*weather.z)*(1.-.61*weather.x);
+    color += stars*(.52+.09*weather.z)*(1.-.61*weather.x)*starlight;
     color += (dusk*.14+vec3(.035,.018,.072))*stripe*filament*(.34+.66*lace)*(1.-.74*weather.x);
-    color += star_field(p*21.)*(.83-.54*weather.x)*(1.-.7*light);
+    color += star_field(p*21.)*(.83-.54*weather.x)*(1.-.7*light)*starlight;
     if (polar > .001) {
         float fold = .13*sin(4.3*p.x)+.034*sin(16.*p.x)+dust*.08;
         float curtain = p.y - .21 - fold;
@@ -69,11 +72,11 @@ void fragment() {
             *smoothstep(-.22,0.,curtain)*(1.-smoothstep(.0,.034,curtain));
     }
     if (lumen > .001) {
-        float r = length(panorama-vec2(sun_x/400.,-.30));
+        float r = length(panorama-vec2(sun_x/400.,sun_y));
         float disc = 1.-smoothstep(.077,.081,r);
         vec3 daylight = mix(zenith*1.22,dusk,smoothstep(.015,.58,p.y));
         daylight += vec3(1.,.79,.42)*(.78*exp(-8.*r)+1.42*disc);
-        color = mix(color,daylight,lumen);
+        color = mix(color,daylight,lumen*(1.-night));
     }
     if (orbital) {
         float nebula = billows(vec2(p.x*2.7,(p.y+p.x*.29)*6.));

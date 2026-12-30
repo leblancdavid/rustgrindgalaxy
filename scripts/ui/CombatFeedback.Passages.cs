@@ -7,7 +7,7 @@ public partial class CombatFeedback
         float strength = _settings.ReducedFlash ? .38f : 1;
         float t = tile.Travel;
         var center = Plane(_rider.Position);
-        if (tile.BigDrop || tile.Kind is Passage.Falls or Passage.Hatch)
+        if (tile.DropsToPool || tile.Kind is Passage.Falls or Passage.Hatch)
         {
             var p = _player.Position-tile.Position;
             var basin = tile.Basin;

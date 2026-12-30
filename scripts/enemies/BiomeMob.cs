@@ -8,20 +8,60 @@ public partial class BiomeMob : EnemyBase
     public Vector2 WarningCenter => Species.Attack == MobAttack.Mark ? _lock : GlobalPosition;
     public Vector2 AttackPath => Species.Attack switch
     {
-        MobAttack.Snipe => _aim * Species.Range,
+        MobAttack.Snipe => _aim * (Species.Range + RangeBonus),
         MobAttack.Dive => _aim * Species.Speed * .68f,
         MobAttack.Ram => Vector2.Right * Facing * Species.Speed * .6f,
         MobAttack.RushShot => Vector2.Right * Facing * Species.Speed * .38f,
         _ => Vector2.Zero
     };
-    public float Charge => Telegraphing ? Mathf.Clamp(1 - _windup / Species.Windup, 0, 1) : 0;
+    public float Charge => Telegraphing ? Mathf.Clamp(1 - _windup / WarningDuration(Species.Windup), 0, 1) : 0;
     internal override bool Telegraphing => CurrentState == EnemyState.Attack && _windup > 0;
     internal bool FiresBurst => Species.Attack is MobAttack.Volley or MobAttack.Strafe;
     internal bool ShotsPending => _shots>0;
     private bool _air;
+    private GrindRail _line;
+    private float _along, _length;
+    private int _direction = -1;
+    public bool RailPatrol => _line!=null;
+    public bool Grinding => RailPatrol && !_air;
+    internal Vector2 RailNormal { get; private set; } = Vector2.Up;
+    internal const float RideHeight = 13;
+    internal void GuardTransfer(GrindRail first)
+    {
+        _line = first;
+        DetectionRange = .58f;
+        for (var part=first;part!=null;part=part.NextRail) _length += part.Length;
+        _along = _length*.64f;
+        if (_air) Position = first.StartPoint+new Vector2(118,-125);
+        else
+        {
+            KnockbackResistance = 1;
+            SlideLine(0);
+        }
+    }
+
+    // Follow actual rail length through both joints. Do not let separation
+    // steering, gravity or stagger drift a rival into the void.
+    private void SlideLine(float dt)
+    {
+        var previous = Position;
+        _along = Mathf.Clamp(_along+dt*_direction*Species.MoveSpeed*.81f*Pace,18,_length-18);
+        if (_along<=18) _direction = 1;
+        else if (_along>=_length-18) _direction = -1;
+        float distance = _along;
+        var rail = _line;
+        while (distance>rail.Length && rail.NextRail!=null)
+        {
+            distance -= rail.Length;
+            rail = rail.NextRail;
+        }
+        RailNormal = new(rail.Tangent.Y,-rail.Tangent.X);
+        Position = rail.GetPointAtProgress(distance/rail.Length)+RailNormal*RideHeight;
+        Velocity = dt>0 ? (Position-previous)/dt : Vector2.Zero;
+    }
     internal bool IsFlyer => _air;
     internal bool Lunging => CurrentState == EnemyState.Attack && _motion > 0;
-    internal float Recovery => Mathf.Clamp(_recovery/Species.Recovery,0,1);
+    internal float Recovery => Mathf.Clamp(_recovery/(Species.Recovery*CooldownScale),0,1);
     internal float BackflipTurn => !Lunging || Species.Attack!=MobAttack.Backflip ? 0
         : Mathf.SmoothStep(.02f,FlightTime*.87f,.62f-_motion);
     internal float Stance { get; private set; }
@@ -75,16 +115,18 @@ public partial class BiomeMob : EnemyBase
     protected override bool IsHoverMover() => _air;
     protected override void UpdateSteering(float delta)
     {
-        if (!Rooted && _motion <= 0) base.UpdateSteering(delta);
+        if (!Grinding && !Rooted && _motion <= 0) base.UpdateSteering(delta);
     }
 
     protected override void ExitState(EnemyState state)
     {
         // Interrupts and stagger cancel both the windup and any remaining burst.
         if (state != EnemyState.Attack) return;
+        // An interrupted windup spends the stagger but no full post-attack
+        // recovery. Reacquiring the rider always starts a fresh warning.
+        _recovery = PatrolRank > 0 && _windup > 0 ? .36f : Species.Recovery * CooldownScale;
         _shots = 0;
         _motion = _windup = 0;
-        _recovery = Species.Recovery;
     }
 
     protected override void UpdateState(float dt)
@@ -95,7 +137,9 @@ public partial class BiomeMob : EnemyBase
         {
             if (CurrentState == EnemyState.Attack) SetState(EnemyState.Patrol);
         }
+        bool stagger = Grinding && CurrentState==EnemyState.Stagger;
         base.UpdateState(dt);
+        if (stagger) SlideLine(0);
         FaceDirection(Facing);
         FacingNode!.Modulate = IsHurtFlashing ? Colors.Red : Colors.White.Lerp(Colors.OrangeRed, Charge);
         QueueRedraw();
@@ -123,16 +167,24 @@ public partial class BiomeMob : EnemyBase
         if (Player == null || Player.IsDead) { SetState(EnemyState.Patrol); return; }
         var offset = Target;
         if (Mathf.Abs(offset.X)>5) Facing = offset.X < 0 ? -1 : 1;
-        if (_recovery <= 0 && offset.Length() <= Species.Range && (_air || IsOnFloor()))
+        // Commit projectiles at longer range. A short-range attack should
+        // only start early if the rider is actually closing the distance.
+        float bonus = RangeBonus;
+        if (Species.Attack is MobAttack.Pulse or MobAttack.Rain or MobAttack.Ram or MobAttack.Pounce
+            or MobAttack.Stomp or MobAttack.Backflip or MobAttack.Dive or MobAttack.RushShot)
+            bonus = Mathf.Clamp(-Player.Velocity.X * Facing * .18f,0,bonus);
+        if (_recovery <= 0 && offset.Length() <= Species.Range + bonus && (_air || Grinding || IsOnFloor()))
         {
-            _aim = AimDirection(offset);
+            _windup = WarningDuration(Species.Windup);
+            _aim = Species.Attack is MobAttack.Snipe or MobAttack.Dive or MobAttack.Fork or MobAttack.Fan
+                or MobAttack.Recall or MobAttack.Sweep or MobAttack.Helix
+                ? PatrolAim(offset,Species.Speed,_windup) : AimDirection(offset);
             _lock = GlobalPosition + offset;
             // Hold the same stance through the warning, release and follow-through,
             // even if the next movement decision arrives during the attack.
             Stance = Lane;
             if (Species.Attack is MobAttack.Pounce or MobAttack.Stomp or MobAttack.Backflip)
                 _jumpSpeed = PlanJump(offset.X);
-            _windup = Species.Windup;
             Velocity = Vector2.Zero;
             SetState(EnemyState.Attack);
             return;
@@ -159,6 +211,12 @@ public partial class BiomeMob : EnemyBase
 
     private void Move(float dt, bool chasing)
     {
+        if (Grinding)
+        {
+            SlideLine(dt);
+            if (!chasing) Facing = _direction;
+            return;
+        }
         // Choose a destination and steer into it. A windup locks the position
         // and aim above; only patrol, pursuit and recovery can change course.
         float wave = Mathf.Sin(MotionPhase+_clock*(Species.Role==MobRole.Heavy ? 1.6f : 2.9f));
@@ -209,6 +267,15 @@ public partial class BiomeMob : EnemyBase
         }
         if (_air)
         {
+            if (RailPatrol)
+            {
+                // Sweep across the landing, then climb back above its lip.
+                // A dive or strafe can break formation until recovery.
+                float x = _line.StartPoint.X;
+                float patrol = chasing ? Player.Position.X+Player.Velocity.X*.26f : x+75+135*wave;
+                dx = Mathf.Clamp(patrol,x-146,x+270)-GlobalPosition.X;
+                height = _home.Y + (chasing ? 34 : 20)*wave;
+            }
             float response = Species.Body switch { MobBody.Carrier or MobBody.Ray => 4, MobBody.Rotor => 12, _ => 7 };
             FlyToward(new(GlobalPosition.X+dx,height),speed,response,dt,38);
         }
@@ -250,7 +317,7 @@ public partial class BiomeMob : EnemyBase
                 Fire(new(1, -.09f));
                 Fire(new(-1, -.09f));
             }
-            if (Species.Attack == MobAttack.RushShot) Fire(AimDirection(Target));
+            if (Species.Attack == MobAttack.RushShot) Fire(PatrolAim(Target,Species.Speed));
         }
         if (_shots > 0)
         {
@@ -276,7 +343,7 @@ public partial class BiomeMob : EnemyBase
                 _nextShot = .14f;
                 break;
             default:
-                Fire(AimDirection(Target));
+                Fire(PatrolAim(Target,Species.Speed));
                 _nextShot = Species.Attack == MobAttack.Strafe ? .22f : .15f;
                 break;
         }

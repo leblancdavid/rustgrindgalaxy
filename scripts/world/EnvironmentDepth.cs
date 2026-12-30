@@ -67,7 +67,7 @@ public sealed partial class PlaceholderModels
             float radius = ringed ? rng.Next(65,94) : rng.Next(42,69);
             float? tilt = ringed ? rng.NextSingle()*.98f-.49f : null;
             Planet(_orbit,new(x,rng.Next(75,132)+LandscapeY(x*OrbitScale)/OrbitScale,0),radius,day,night,_lighting.SunDirection,
-                tilt,night.Lerp(day,.81f),_landscapeSeed);
+                tilt,night.Lerp(day,.81f),_landscapeSeed,_lighting.OrbitMaterials);
             ringed = !ringed;
         }
     }

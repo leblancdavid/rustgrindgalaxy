@@ -44,11 +44,19 @@ Follow the knocks through [Shaft Nine](docs/GAMEPLAY_REVIEW.md#shaft-nine). Try 
 
 On the [orbital map](docs/art/OrbitalMap.jpg), click a landing marker and then the launch button, or use **Left / Right** and **Enter / A**. A question mark hides an unvisited mission, a filled dot means you can retry, and a mint check marks a clear. Check the [factions and minerals](docs/CAMPAIGN_LOOP.md#planetary-control) before landing. On contested worlds, different patrols guard different areas. Defeat their robots to collect the mineral shown beside the patrol name.
 
+After the opening ride, check **Patrol** in the landing brief. Higher ranks bring more backup and quicker attacks. By the third Basic survey, expect standard scouts to survive a starter Ice Lance. Dodge after a sniper or diver commits to its red line.
+
 Your first landing teaches Extraction. Other landings can uncover a chase, a trick challenge, a vault or another [objective](docs/GAMEPLAY_REVIEW.md#mission-discovery). The Bridge remembers each one, even after a failed ride. Revisits are free. Further probes cost **5 / 15 / 25 scrap** for Basic, Survey and Deep. Clear 20 different areas in a sector to locate its guardian signal.
 
 In a new Rust Belt campaign, probes **2–5** find Cinder vents and Solar storms, an asteroid field, a barren planet and a rival warship. Probes **6 and 8** reveal the other [mineral worlds](docs/GAMEPLAY_REVIEW.md#mineral-worlds-and-rival-ships). Basic probes work for all of them.
 
 **[Rapids and high falls](docs/art/Passages.jpg):** Stay on the rushing water, lava or ice to gain speed downhill. On High Falls Lift, Plunge Gate and Powder Falls, hold right as you roll off the ledge for a level landing. Release and press a direction again to rotate. [Watch the board splash through water, skim lava and ice, and kick up snow.](docs/art/PassagePlayback.webp)
+
+**[Regional passages](docs/art/RegionalPassages.jpg):** Follow bouncing cargo off an asteroid ledge, ride rising bubbles above a reef, or launch through a lava geyser. In a sandstorm, watch the windsocks and jump above the dusty headwind to catch a tailwind. [Watch all four in motion.](docs/art/RegionalPlayback.webp) Listen for cracking rock and watch for moving snow, falling boulders and sprouting thorn roots. Charge a jump or brake until the trail clears.
+
+**[Sticky rails](docs/art/RailTransfers.jpg):** After the opening ride, optional rails can randomly turn up pink with paired white clamps. They balance the board for the whole grind. At a powered crossing, hold **Shift / Y** before the first rail, charge **Space / A** and release over the gold bars. Keep holding grind to catch each powered line. Watch for a rival on the middle rail and an interceptor above the last jump. [Watch a crossing and three dodges.](docs/art/TransferPlayback.webp)
+
+The [lighting](docs/ENVIRONMENT_INVENTORY.md#planet-lighting) cycles through dawn, day, sunset and night during the ride.
 
 **Gravity outage:** Between the cyan markers aboard a rival ship, Ren's boosters engage automatically. Steer with the arrow keys or left stick. Release to drift, thrust against your motion to turn, or hold **Shift / Y** to brake. Gravity returns at the far marker.
 

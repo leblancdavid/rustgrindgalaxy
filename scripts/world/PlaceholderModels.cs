@@ -189,6 +189,34 @@ public sealed partial class PlaceholderModels
         {
             case BiomeMob mob:
                 root.AddChild(MobModel(mob.Species,colors));
+                if (mob.RailPatrol)
+                {
+                    var trim = new Color(mob.Species.Shell);
+                    var rig = new Scenery();
+                    if (mob.Grinding)
+                    {
+                        root.Position = new(0,0,RailDepth);
+                        rig.Part(new(0,-10,0),new(33,4,13),Ink,finish:FinishMap.Carbon);
+                        rig.Part(new(0,-12,0),new(27,2,14),new("ff56cf"),lit:true);
+                        for (int i=-1;i<=1;i+=2)
+                        {
+                            rig.Part(new(17*i,-8,0),new(9,3,14),trim,i*.52f);
+                            rig.Part(new(i*8,-10,0),new(5,3,15),Gold,lit:true);
+                        }
+                    }
+                    else
+                    {
+                        for (int i=-1;i<=1;i+=2)
+                        {
+                            rig.Part(new(-6,3,10*i),new(19,6,5),Ink,finish:FinishMap.Radiator);
+                            rig.Part(new(-10,7,10*i),new(16,5,4),trim,-.52f);
+                            rig.Part(new(-16,3,10*i),new(3,4,5),new("ff56cf"),lit:true);
+                        }
+                    }
+                    // The board follows the rail normal. Engine pods bank and dive with the hull.
+                    rig.Attach(mob.Grinding ? root : root.GetChild<MobShell>(0),Casting,
+                        mob.Grinding ? "GrindBoard" : "InterceptorPods",castShadow:true);
+                }
                 break;
             case CombatDroneEnemy:
                 if (source is CombatDroneEnemy { IsWarden:true } warden) colors ??= Wardens[warden.Sector];

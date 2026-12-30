@@ -88,13 +88,13 @@ public partial class World
                 if (Mathf.Abs(dx) < Mathf.Abs(nearest)) nearest = dx;
             }
             if (float.IsFinite(nearest) && Mathf.Abs(nearest) > 200)
-                marked += $"   {(nearest < 0 ? "←" : "→")} {Mathf.Abs((int)nearest)} px";
+                marked += $"   {(nearest < 0 ? "←" : "→")} {RideUnits.Meters(Mathf.Abs(nearest)):0} m";
             return marked;
         }
         return _mission.Goal switch
         {
             MissionGoal.Freestyle => $"Freestyle  ·  Land tricks {tally}",
-            MissionGoal.RailRush => $"Rail rush  ·  Grind {tally} px",
+            MissionGoal.RailRush => $"Rail rush  ·  Grind {RideUnits.GrindProgress(_progress,Target)}",
             MissionGoal.Recovery => $"{cargo}  ·  Defeats {Defeated}/{Target}",
             _ => cargo
         };

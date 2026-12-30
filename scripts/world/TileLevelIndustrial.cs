@@ -24,6 +24,27 @@ public partial class TileLevelIndustrial : MissionLevel
         _ => PropPalettes.Industrial
     };
 
+    // Roll once per connected line, before adding hidden rails. Solo trials
+    // keep the campaign's sticky layout but omit random wear.
+    private static void RollRailVariants(MissionRunData mission, IReadOnlyList<LevelTile> tiles)
+    {
+        if (mission.Opening || mission.Practice && mission.Race?.Solo != true) return;
+        var sticky = new System.Random((int)mission.RunSeed ^ 0x50494e4b);
+        using var wear = new RandomNumberGenerator { Seed = (ulong)mission.RunSeed ^ 0x57454152UL };
+        foreach (var tile in tiles.Skip(1))
+        {
+            if (tile.CrossingHint.Length > 0 || tile.Event != RideEvent.None) continue;
+            foreach (var rail in tile.GetChildren().OfType<GrindRail>())
+            {
+                if (rail.PrevRail != null || rail.IsWorn) continue;
+                // Advance the wear sequence even if sticky takes precedence.
+                bool worn = !mission.Practice && wear.Randf() < .18f;
+                if (mission.Route.Expanded && sticky.Next(5) == 0) rail.MakeSticky();
+                else if (worn) rail.MarkWorn();
+            }
+        }
+    }
+
     public override void ApplyMission(MissionRunData mission)
     {
         _template = mission.LevelTemplateId;
@@ -33,7 +54,7 @@ public partial class TileLevelIndustrial : MissionLevel
         generator.Initialize(player, this, mission.RunSeed ^ 0x51F15EED, palette);
         generator.SetExtractionZone(GetExtractionZone());
         generator.BuildRoute(mission.Route);
-        using var wear = new RandomNumberGenerator { Seed = (ulong)mission.RunSeed ^ 0x57454152UL };
+        RollRailVariants(mission,generator.ActiveTiles);
 
         using var rng = new RandomNumberGenerator { Seed = (ulong)mission.RunSeed };
         var pickup = ActorScene("res://scenes/world/MineralPickup.tscn");
@@ -122,14 +143,25 @@ public partial class TileLevelIndustrial : MissionLevel
                     loot.SetMinerals(deposit ?? mission.PrimaryMineral,deposit ?? mission.SecondaryMineral);
                     if (loot.Type == LootType.MineralPatch) loot.SetMineral(deposit ?? mission.PrimaryMineral);
                 }
-                else if (index > 0 && child is GrindRail { PrevRail: null, IsWorn: false } rail && tile.CrossingHint.Length == 0
-                    && tile.Event == RideEvent.None && wear.Randf() < .18f)
-                    rail.MarkWorn();
 
             bool final = index == generator.ActiveTiles.Count - 1;
             if (mission.Route.Segments[index].Traversal is { } line)
             {
                 if (line.Event != RideEvent.None) continue;
+                if (tile.IsRailCourse && mission.EnemyDensity>0)
+                {
+                    var pair = MobRoster.RailPatrol(tile.Zone);
+                    foreach (var span in tile.GetChildren().OfType<GrindRail>())
+                    {
+                        if (span.PrevRail!=null || span.CourseLine<2) continue;
+                        var rival = mobScene.Instantiate<BiomeMob>();
+                        bool flyer = span.CourseLine==3;
+                        rival.Configure(flyer ? pair.Flyer : pair.Rider,flyer,mission.Power);
+                        rival.GuardTransfer(span);
+                        rival.ConfigurePatrol(mission.PatrolRank);
+                        actors.AddChild(rival);
+                    }
+                }
                 if (Fork == null && TraversalTile.GrindLines.Contains(line))
                 {
                     PlaceFork(tile,line,mission,actors,pickup,player.GetParent<World>());
@@ -207,6 +239,7 @@ public partial class TileLevelIndustrial : MissionLevel
                 guard.Position = tile.Position + new Vector2(guardX, floor - (guard is RaiderEnemy ? 0 : 12));
                 guard.DetectionRange = 0.5f;
                 if (mission.Power > 0 && guard is not BiomeMob) guard.MaxHealth = Mathf.RoundToInt((guard is BombBot ? 20 : 40) * mission.Power / 100f);
+                guard.ConfigurePatrol(mission.PatrolRank);
                 if (mission.Opening && index == 0 && guard is RaiderEnemy practice)
                 {
                     practice.MoveSpeed = practice.ChaseSpeed = 0;
@@ -227,6 +260,7 @@ public partial class TileLevelIndustrial : MissionLevel
                 scout.Position = tile.Position + new Vector2(scoutX, (ground == -1 ? tile.LeftGroundY : ground) - 100);
                 scout.DetectionRange = 0.5f;
                 if (mission.Power > 0 && scout is not BiomeMob) scout.MaxHealth = Mathf.RoundToInt(20 * mission.Power / 100f);
+                scout.ConfigurePatrol(mission.PatrolRank);
                 actors.AddChild(scout);
             }
 
@@ -240,11 +274,11 @@ public partial class TileLevelIndustrial : MissionLevel
                     0 => pool.Heavy, 1 => pool.Swarm, 2 => pool.Runner, 3 => MobRoster.GroundPacks[tile.Zone],
                     _ => carrier ? MobRoster.Carrier : MobRoster.SiegeWalker
                 };
-                if (SpawnReinforcement(actors, species, tile, x, mission.Power))
+                if (SpawnReinforcement(actors, species, tile, x, mission.Power, mission.PatrolRank))
                 {
                     if (role == 4) carrier = !carrier;
                     role = (role + 1) % 5;
-                    nextExtra = index + (mission.EnemyDensity >= 1.4f ? 1 : 2);
+                    nextExtra = index + (mission.PatrolRank >= 3 || mission.EnemyDensity >= 1.4f ? 1 : 2);
                 }
             }
 
@@ -264,7 +298,44 @@ public partial class TileLevelIndustrial : MissionLevel
         PlaceObjectives(mission,actors,player.GetParent<World>());
         foreach (var child in actors.GetChildren())
             if (child is EnemyBase enemy) _encounters.Add(enemy);
+        if (mission.PatrolRank > 0 && mission.EnemyDensity > 0) PlaceBackup(mission,actors,mobScene,extras);
         UpdateEncounters(player.Position.X);
+    }
+
+    // Fill the widest opening on a combat deck. Leave the checkpoint approach,
+    // marked targets and the run-up to a gap clear of the extra patrol.
+    private void PlaceBackup(MissionRunData run,Node2D actors,PackedScene scene,RandomNumberGenerator rng)
+    {
+        var tiles = TileGenerator.ActiveTiles;
+        for (int i=1;i<tiles.Count-1;i++)
+        {
+            if (!run.Route.CanPlaceTarget(i) || tiles[i+1].CrossingHint.Length>0) continue;
+            var tile = tiles[i];
+            float left = tile.Position.X;
+            bool Here(Node2D n) => n.Position.X-left is >= 0 and < MissionRoute.Width;
+            if (Marks.Any(Here)) continue;
+            var patrol = _encounters.Where(Here).ToArray();
+            if (patrol.Length >= 3 || patrol.Length > 0 && rng.Randf() > .16f + .25f*run.PatrolRank) continue;
+            int x = 0;
+            float room = 230;
+            for (int candidate=420;candidate<=1060;candidate+=80)
+            {
+                if (tile.GetGroundYAt(candidate)==-1) continue;
+                float space = patrol.Length==0 ? 640-Mathf.Abs(740-candidate)
+                    : patrol.Min(m => Mathf.Abs(m.Position.X-left-candidate));
+                if (space > room) (x,room) = (candidate,space);
+            }
+            if (x==0) continue;
+            bool air = !patrol.Any(e => e is DroneEnemy or CombatDroneEnemy or BiomeMob { IsFlyer:true });
+            var pair = rng.Randf() < .5f ? MobRoster.Locals[tile.Zone] : MobRoster.Alternates[tile.Zone];
+            var backup = scene.Instantiate<BiomeMob>();
+            backup.Configure(air ? pair.Air : pair.Ground,air,run.Power);
+            backup.DetectionRange = .5f;
+            backup.ConfigurePatrol(run.PatrolRank);
+            backup.Position = tile.Position+new Vector2(x,tile.GetGroundYAt(x)-(air ? 118 : 12));
+            actors.AddChild(backup);
+            _encounters.Add(backup);
+        }
     }
 
     internal readonly HashSet<Node2D> Marks = new();
@@ -380,6 +451,7 @@ public partial class TileLevelIndustrial : MissionLevel
                 unit.MaxHealth = Mathf.Max(2,Mathf.RoundToInt(mission.Power*(unit.IsBounty ? .8f : unit.IsTurret ? .5f : .25f)));
                 unit.Position = surface+Vector2.Up*(unit.IsTurret ? 30 : 95);
                 unit.DetectionRange = .55f;
+                unit.ConfigurePatrol(mission.PatrolRank);
                 mark = unit;
             }
             mark.Name = $"Objective{i+1}";
@@ -390,7 +462,7 @@ public partial class TileLevelIndustrial : MissionLevel
         }
     }
 
-    internal static bool SpawnReinforcement(Node2D actors, MobSpecies species, LevelTile tile, int x, int power)
+    internal static bool SpawnReinforcement(Node2D actors, MobSpecies species, LevelTile tile, int x, int power, int rank = 0)
     {
         bool air = species.Role == MobRole.Swarm || species.Body == MobBody.Carrier;
         int count = species.Role switch { MobRole.Swarm => 3, MobRole.PackRunner => 4, _ => 1 };
@@ -411,6 +483,7 @@ public partial class TileLevelIndustrial : MissionLevel
             var mob = scene.Instantiate<BiomeMob>();
             mob.Configure(species, air, power);
             mob.DetectionRange = .5f;
+            mob.ConfigurePatrol(rank);
             mob.Position = position;
             actors.AddChild(mob);
         }

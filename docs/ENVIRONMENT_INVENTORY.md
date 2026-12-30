@@ -234,7 +234,7 @@ Run `SocketSmoke.gd` with `-- --mission-smoke --all-effects --1080p` and `Riding
 
 `OrdnanceRig` rolls the Bomb Bot tread with distance traveled. The bot accelerates as its fuse runs down and the five lamps extinguish from gold to red. The blast radius stays visible throughout the chase while the fuse is active.
 
-[Watch the burst warnings](art/BurstPlayback.webp). Combat drones and guardians extend their pods as three slanted vents light up toward each muzzle. `BurstLens.gdshader` reads the last 0.55 seconds of the attack timer. A glint forms once, then holds between rounds. The Keeper's marked press takes over when its ground warning appears. Arc Welder, Shard Maw, Pollen Weevil and Skyline Interceptor carry the same marks on the moving visor, using each species' own windup.
+[Watch the burst warnings](art/BurstPlayback.webp). Combat drones and guardians extend their pods as three slanted vents light up toward each muzzle. `BurstLens.gdshader` follows the attack timer: 0.55 seconds for guardians and training drones, about 0.42–0.50 seconds for ranked patrols before player effects. A glint forms once, then holds between rounds. The Keeper's marked press takes over when its ground warning appears. Arc Welder, Shard Maw, Pollen Weevil and Skyline Interceptor carry the same marks on the moving visor, using each species' own windup.
 
 When an ordinary drone staggers or retreats, the vents go dark. Its next attack gets the full warning. If it fired any rounds before the interruption, it waits for the usual cooldown first. Reduced Motion limits pod travel and stops tread rotation. Reduced Flash dims the glint and holds the optic at its usual brightness. Both settings preserve the vent count and fuse lamps.
 
@@ -476,7 +476,9 @@ The comparisons use close-up cameras in `EnvironmentSmoke.gd`. The reef panels s
 
 ![Four clear Hills routes at dawn, day, sunset and night](art/PlanetLight.jpg)
 
-These routes use the same Hills track and weather with four landscape seeds. Each seed sets the sky, light direction, shadows and scenery for that destination. `WeatherSmoke` revisits the first seed to check that its lighting repeats. To refresh the sheet, run the test windowed at `--fixed-fps 60` with `-- --mission-smoke --1080p --survey-seed=731`, then run `python -B -c "from tools.CharacterGallery import daylight_gallery; daylight_gallery()"`.
+These routes use the same Hills track and weather with four landscape seeds. The seed sets the starting hour. Every 24 seconds of active riding, the light reaches the next phase: dawn, day, sunset, night, then dawn again. The sky, shadows, reflected light, stars and skyline lamps change continuously. Caves and Cinder vents retain their local lighting, and the reef and interior decks receive a smaller change in direct light. The ship's windows keep their own lighting.
+
+`WeatherSmoke` follows a full 96-second day alongside the independent 104-second weather pattern in the test gallery. It checks the pause, the moving sun and the starting light on a repeat visit. To refresh the sheet, run the test windowed at `--fixed-fps 60` with `-- --mission-smoke --1080p --survey-seed=731`, then run `python -B -c "from tools.CharacterGallery import daylight_gallery; daylight_gallery()"`.
 
 `Horizon.gdshader` draws filaments in the dust band and antialiased stars behind the planets. `CloudBank.gdshader` places wisps and two ridgelines in front of them. The gullies and highlights move with their own ridge and fade into haze toward its base. Wind moves only the clouds. The ridges can hide the bottom of a moon; caves and underwater sections veil the whole sky. Depth fog begins behind the rider at 1,336 units from the camera, reaching full strength at 5,750 units. The fog color and density respond to the region, sand and cloud cover.
 
@@ -533,7 +535,7 @@ The gallery uses a test route through both variants of every biome with the HUD 
 
 ![Matched background-only and layered weather captures: rain, snow, sand and mist](art/WeatherDepth.jpg)
 
-`MissionLighting.cs` adjusts sunlight, ambient fill and fixture brightness with the weather. Wind moves the particles and debris without applying forces to the rider. Weather and animated props have no collision or damage.
+`MissionLighting.cs` adjusts sunlight, ambient fill and fixture brightness with the weather. Ambient wind moves the particles and debris. Only a [marked sandstorm passage](#dynamic-passages) changes the rider's speed. Weather and animated props have no collision or damage.
 
 | Motion | Placement and behavior |
 |---|---|
@@ -553,7 +555,7 @@ The first pair above shows Flamethrower. Look at the decking halfway between Ren
 
 The ship and missions use the same additive HDR bloom. Most of its strength goes into the two narrowest levels. `CombatPaint.gdshader` gives grind and attack sparks a tapered core, a hot tip and a softer colored edge.
 
-The last pair isolates the sun shadows of Ren, a crate and a raider. A single orthogonal shadow map covers the narrow playable corridor. A destination’s landscape seed selects dawn, day, sunset or night. The key light shines along the track at 33–60° elevation. Its angle stays fixed during the ride. Solid armor, fixtures, nearby props, supports and rail hardware cast shadows. Distant scenery, passing traffic, halos, the energy board and combat trails stay out of the shadow map. `SurfaceArt` projects soft moving shadows from the three traffic lanes. The rider’s armor reflects the regional sky color. Amber industrial work lights alternate with cool beacons, and low fog banks drift behind the playfield.
+The last pair isolates the sun shadows of Ren, a crate and a raider. A single orthogonal shadow map covers the narrow playable corridor. The key light moves along the track at 33–63° elevation over the day. Solid armor, fixtures, nearby props, supports and rail hardware cast shadows. Distant scenery, passing traffic, halos, the energy board and combat trails stay out of the shadow map. `SurfaceArt` projects soft moving shadows from the three traffic lanes. The rider’s armor reflects the regional sky color. Amber industrial work lights alternate with cool beacons, and low fog banks drift behind the playfield.
 
 Run `LightingSmoke.gd` windowed with `--fixed-fps 60` and `-- --mission-smoke --1080p`, then `python -B -c "from tools.CharacterGallery import lighting_gallery; lighting_gallery()"` to refresh both this sheet and [BattleWear](art/BattleWear.jpg). Each pair holds the camera, pose and simulation time fixed.
 
@@ -569,7 +571,7 @@ Rain darkens exposed metal and breaks nearby light into reflective streaks. `Sur
 
 The left column keeps the emissive lenses visible while disabling their light on surrounding surfaces. Both columns use the same planet lighting.
 
-`scripts/world/MissionLighting.cs` sets the sun angle and intensity variation from the destination seed. The planet theme tints the sun: icy blue for Frozen, peach for Derelict, amber for Industrial and warm white for Rocky. The direction stays constant across the route. The sky, ambient color and energy, and sun color and energy blend over transition tiles. Low Visibility retains 65% of ambient energy and 80% of sun energy. Cloud cover and fog raise lamp output by up to 35% and 28% respectively.
+`scripts/world/MissionLighting.cs` uses one moving light direction for the shadows, planet surfaces, rings, cloud highlights and shafts. The planet theme tints the sun: icy blue for Frozen, peach for Derelict, amber for Industrial and warm white for Rocky. The sky, ambient color and energy, and sun color and energy blend over transition tiles. Low Visibility retains 65% of ambient energy and 80% of sun energy. Cloud cover and fog raise lamp output by up to 35% and 28% respectively.
 
 | Regions | Lighting direction |
 |---|---|
@@ -705,9 +707,11 @@ The pad tops provide a second cue alongside the glowing arrows. Boost pads have 
 
 ![Sixteen grind profiles at the same scale and two live examples showing board contact and a worn crossing](art/GrindSurfaces.jpg)
 
-Look for a thin amber glint along the top and paired marks at exposed ends. **Highlight rails** adds a high-contrast yellow or orange-red outline during missions. The ship practice rail uses the same rendering path. Wall faces, braces, crystal tips and hanging details are decorative.
+Look for a thin amber glint along the top and paired marks at exposed ends. **Highlight rails** outlines ordinary rails in yellow, worn rails in orange-red and sticky rails in pink. The ship practice rail uses the same rendering path. Wall faces, braces, crystal tips and hanging details are decorative.
 
-Small branching cracks cross the lip of worn lines. Grinding adds strain across connected spans and repeat landings. Only the line under the board shakes, by up to 0.55 px. Jumping off stops the motion and preserves the strain. After 1.1 seconds of total contact the line drops, then returns after four seconds with its wear timer reset. Reduced Motion stops shaking; either Reduced Motion or Reduced Flash steadies the glow. Outside the guaranteed worn platforms, optional lines have an 18% seeded chance of wear, excluding the start, gap crossings and event tiles.
+**Sticky rails** have a bright pink cap, paired white clamps and an infinity indicator. Once caught, a sticky line keeps its speed through climbs and centers balance until the rider jumps, reaches an end or leaves the ride. All connected spans share the property. The line cannot wear out. After the opening ride, each optional line eligible for random wear has a 20% chance to be sticky, including ordinary rails at biome boundaries. The roll skips the spawn, events, gap crossings, hidden rails and authored worn lines. Campaign and solo runs use the same draw order.
+
+Small branching cracks cross the lip of worn lines. Grinding adds strain across connected spans and repeat landings. Only the line under the board shakes, by up to 0.55 px. Jumping off stops the motion and preserves the strain. After 1.1 seconds of total contact the line drops, then returns after four seconds with its wear timer reset. Reduced Motion stops shaking; either Reduced Motion or Reduced Flash steadies the glow. Outside the guaranteed worn platforms, optional lines have an 18% seeded chance of wear, excluding sticky lines, the start, gap crossings and event tiles.
 
 `RailCap.gdshader` uses distance along the connected line for the glint and cracks. The lower corners meet at a miter through bends; the upper edge follows `GrindRail` exactly. Supports stand upright on the sampled floor. Their tops sit lower on steeper slopes so the downhill corner stays below the board. `Ravine` and `CableCrossing` use eight linked sloping spans between flat approaches. The rider follows the 88 px or 56 px dip respectively, with the pickup above the low point.
 
@@ -716,6 +720,12 @@ Small branching cracks cross the lip of worn lines. Grinding adds strain across 
 Center each collar on its beam. The wall and ledge sit farther back than the grind cap. On intact industrial and neon lines, `Scenery.Part` with `striped:true` paints three slashes on both faces of a fitting. Omit this paint on worn lines. `RailCap.gdshader` draws the amber contact line and the cracks independently of the fittings.
 
 ### Grind segments
+
+![A rail crossing and three jumps over regional hazards](art/RailTransfers.jpg)
+
+One third of standard passes roll **High Step**, **Switchback** or **Long Jump** in the crossing slot. `RailCourse` uses a different combination of heights, banks and rail material for each of 22 biomes. A checkpoint precedes the 39.2 m gap. Hold grind to mount the flat entry from the deck. The three disconnected lines each boost on capture. Pink coils mark powered rails. Charge on approach to the end of the first two lines and release on the four gold bars. At a quarter charge or more, the last 3.4 m of each takeoff regulates the launch for local gravity and incoming speed. Keep holding grind to catch the next line. Steering, tricks and early jumps use the normal controls.
+
+`MobRoster.RailPatrol` pairs a board rider on the middle line with a flying interceptor over the last transfer. The rival follows the same joints and slopes as the board, including through attack warnings and stagger. The interceptor sweeps the landing, climbs back after a pass and can break formation to attack. Each region has its own pair, paint, equipment and attack combination. Solo races omit both enemies.
 
 Each standard mission gets one of the following [eight layouts, shown at ride distance](art/GrindLines.jpg). It uses a spare terrain slot after the regional profile or takes the late traversal slot. The introductory mission keeps its training sequence. Every layout has a continuous lower deck and a mineral on the elevated route.
 
@@ -736,6 +746,28 @@ Authored surfaces take priority over the ordinary biome pool. Biome details incl
 
 After the opening mission, `MissionRoute.AddPassages` fills up to two ordinary terrain slots per ride. It leaves at least two segments between passages and keeps the long descent, events, crossings and grinding challenges intact. Rival warships reserve the first pick for a gravity outage. `PassageTile` owns the collision surfaces and rider transfers. `PassageModels` renders them in the mission view.
 
+Regional passages avoid the tiles immediately before events and on either side of a crossing. Asteroids prioritize a Gravity Pocket. Other eligible slots have a 75% chance of their regional passage. Each of the seven effects has three layouts. A first clear records `TrialBiomePassages`, `TrialExpandedRoute` and, if the course includes the asteroid drop, `TrialGravityDrop`. Earlier trials retain the corresponding generation rules. A same-day sprint record also keeps its course version.
+
+| Passage | Cue and effect |
+| --- | --- |
+| Gravity Pocket | Rocks, drums and crates tumble slowly and bounce at the rims. The lower shelf sits 18, 24 or 27.8 m below the lip. Gravity falls to 38%, easing back to normal between 7.5 and 12.25 m above the lip. Beyond the ledge, descent tops out at 9 m/s until the field ends. |
+| Reef Jets | Two closely spaced vents, two widely spaced vents or three in sequence. Bubbles rise past the top of the view. Each jet lifts the board about 7 m. Jump more than 4.3 m above the mouth to clear the trigger. |
+| Lava Geyser | One, two or three eruptions throw molten drops into smoke. Pass within 7.5 m above a vent for a launch to about 12 m. Both kinds of vent rearm when the rider leaves the mouth. |
+| Sandstorm | One long gust, two gusts or three shorter gusts with calm stretches. Paired windsocks mark each change. Forward speed drops to 66% in the low dust. Above the split (2.3–4.25 m), the current pushes a moving rider toward 155% speed. |
+| Avalanche | Snow peaks and Azure fjords. Snow breaks away from the rear bank and rolls across the track in a broad front. |
+| Landslide | Basalt wastes, caves, ancient ruins and Umbra depths. The rock shelf sheds a shorter, faster wave of boulders. |
+| Thorn roots | Jungle, rolling hills and Verdant groves. Watch for shoots and loose soil before the thorns grow to 3.4 m. |
+
+`TerrainHazard` places a single central hazard, two spaced hazards or three in succession. The rider triggers a crack or creak within 12.8 m. The initial approach sets the timing, so braking lets a wave pass. Each site can inflict one hazard hit per approach. A jump over the active height clears it. The rendered front uses the same physics position and growth as the contact test. Reduced Motion keeps the warning and active front while suppressing decorative shaking.
+
+![Four regional passages and four starting hours on the Hills test course](art/RegionalPassages.jpg)
+
+[Watch the launches at riding speed](art/RegionalPlayback.webp) and [the crossing and three dodges](art/TransferPlayback.webp). `BiomeField.gdshader` draws the currents behind the board. `VentMouth.gdshader` displaces a subdivided surface across the deck, with a churning center, ripples, broken crust or foam and a wave on contact. `VentSpray.gdshader` animates one batch per vent, including a splash where the board hit the jet. Reduced Motion freezes the currents, vent mouths, spray, cargo and windsocks. Both accessibility options suppress the extra burst. The launch, drop and wind physics stay active.
+
+To refresh these samples, run `BiomeSmoke.gd` and `WeatherSmoke.gd` in sequence with `--windowed --fixed-fps 60` and `-- --mission-smoke --1080p --survey-seed=731`. Add `--motion` to the Biome run, then run `python -B -c "from tools.CharacterGallery import regional_gallery; regional_gallery(motion=True)"`. The first four panels use a test route. The last row shows the starting hours on the Hills course.
+
+Run `TransferSmoke.gd` twice with the same options, once for stills and once with `--motion`. Run `python -B -c "from tools.CharacterGallery import transfer_gallery; transfer_gallery(motion=True)"` to refresh the rail and hazard samples. These clips use the full-kit fixture with damage disabled on the crossing. The separate `--campaign` test uses starter gear and leaves incoming damage enabled.
+
 ![Lifts, gates, cascade, inverter, Crystal Hollow, river rapids, lava, frozen lake and Powder Falls](art/Passages.jpg)
 
 The passage walls use the same machine bays or stone relief as the approach. `Cascade.gdshader` stretches the flow between the cliff edge and basin. `PhaseGate.gdshader` shares one field material between the entry and exit coils. Both pulse on transfer. `CombatFeedback.Passages.cs` draws sparks at the lift guides, energy gathering at the inlet and spreading from the outlet, arcs around the inverted rider and streaks during a drop.
@@ -744,7 +776,7 @@ The passage walls use the same machine bays or stone relief as the approach. `Ca
 
 `CombatFeedback.Spray.cs` draws [the board's wake and landing effects](art/PassagePlayback.webp). Spray follows the floor normal and grows with speed. Droplets, ice shards and hot sparks detach in world space, and hard landings throw material to both sides. On snow the board leaves tracks and a powder cloud. Lifting off breaks the trail. A gate transfer clears it.
 
-The downhill push runs from x=144 to x=784 while moving right on the chute. It stops accelerating at 2.15× ground speed and preserves the rider’s existing boost timers and faster arrivals. Frozen pools use 15% of normal coasting friction. On the three high drops, the camera looks down toward the landing and widens the view. Steady camera keeps the normal zoom.
+The downhill push runs from x=144 to x=784 while moving right on the chute. It stops accelerating at 2.15× ground speed and preserves the rider’s existing boost timers and faster arrivals. Frozen pools use 15% of normal coasting friction. On the three high falls and the asteroid drop, the camera looks down toward the landing and widens the view with descent speed. Steady camera keeps the normal zoom.
 
 Reduced Motion holds the flow, gate and arrows still, replaces the moving arcs with fixed ones and removes the spray, sparks and streaks. The lift and hatch continue to follow their collision surfaces. Reduced Flash dims the effects, holds the chute and pool textures still and disables the extra combat lights.
 

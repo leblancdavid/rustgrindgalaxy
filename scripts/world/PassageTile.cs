@@ -1,7 +1,8 @@
 using Godot;
 using System.Linq;
 
-public enum Passage { None, Falls, Lift, Gravity, Portal, Hatch, ZeroG, Rapids, LiftFalls, GateFalls, PowderFalls }
+public enum Passage { None, Falls, Lift, Gravity, Portal, Hatch, ZeroG, Rapids, LiftFalls, GateFalls, PowderFalls,
+    LowGravity, ReefJets, Geyser, Sandstorm, Avalanche, Landslide, Roots }
 internal enum FlowSurface { Water, Lava, Ice, Snow }
 
 public partial class PassageTile : LevelTile
@@ -10,7 +11,69 @@ public partial class PassageTile : LevelTile
     public float Travel { get; private set; }
     internal const float LiftWidth = 196, LiftDepth = 14;
     internal const float FieldStart = 128, FieldEnd = MissionRoute.Width-FieldStart, FlightHeight = 174;
-    internal bool InsideOutage(float x) => Kind == Passage.ZeroG && x-Position.X is >= FieldStart and < FieldEnd;
+    internal const float WindLine = 64, JetRadius = 54, JetHeight = 86, GeyserHeight = 150;
+    public int Variant { get; private set; }
+    internal float[] Vents { get; private set; } = [];
+    internal TerrainHazard[] Hazards { get; private set; } = [];
+    internal (float Start,float End,float Height)[] Gusts { get; private set; } = [];
+    internal float WindHeight(float x)
+    {
+        foreach (var gust in Gusts)
+            if (x-Position.X >= gust.Start && x-Position.X < gust.End) return gust.Height;
+        return 0;
+    }
+    internal bool InsideField(float x) => x-Position.X is >= FieldStart and < FieldEnd;
+    internal bool InsideOutage(float x) => Kind == Passage.ZeroG && InsideField(x);
+    internal bool HasField => Kind >= Passage.LowGravity;
+    internal static Passage LocalField(Biome zone,bool expanded = true) => zone switch
+    {
+        Biome.Asteroid => Passage.LowGravity, Biome.Underwater => Passage.ReefJets,
+        Biome.Caldera => Passage.Geyser, Biome.Desert or Biome.SunDunes => Passage.Sandstorm,
+        Biome.Mountain or Biome.IceFjord when expanded => Passage.Avalanche,
+        Biome.Jungle or Biome.Wildwood or Biome.Hills when expanded => Passage.Roots,
+        Biome.Barrens or Biome.Caves or Biome.Ruins or Biome.Abyss when expanded => Passage.Landslide,
+        _ => Passage.None
+    };
+
+    private static float[] Mouths(Passage kind,int variant) => (kind,variant) switch
+    {
+        (Passage.ReefJets,0) => [360,794],
+        (Passage.ReefJets,1) => [228,604,980],
+        (Passage.ReefJets,2) => [272,948],
+        (Passage.Geyser,0) => [536],
+        (Passage.Geyser,1) => [266,764],
+        (Passage.Geyser,2) => [215,584,953],
+        _ => []
+    };
+    private static (float Start,float End,float Height)[] Wind(int variant) => variant switch
+    {
+        1 => [(FieldStart,496,48),(708,FieldEnd,85)],
+        2 => [(FieldStart,384,80),(462,784,46),(888,FieldEnd,68)],
+        _ => [(FieldStart,FieldEnd,WindLine)]
+    };
+
+    // Fire once per crossing of the mouth, even when braking to a stop on it.
+    private float _spentVent;
+    internal float LastVentX { get; private set; }
+    internal Vector2 VentContact { get; private set; }
+    internal bool CatchVent(Vector2 position)
+    {
+        float x = position.X-Position.X;
+        float center = 0;
+        foreach (float vent in Vents)
+            if (Mathf.Abs(x-vent)<=JetRadius) { center = vent; break; }
+        if (center==0)
+        {
+            _spentVent = 0;
+            return false;
+        }
+        if (_spentVent==center || Position.Y+LeftGroundY-position.Y > (Kind==Passage.Geyser ? GeyserHeight : JetHeight))
+            return false;
+        _spentVent = LastVentX = center;
+        VentContact = new(x-center,Position.Y+LeftGroundY-position.Y);
+        Travel = 1; // A short spray burst on the same clock as the launch.
+        return true;
+    }
     private const float LiftX = 540;
     internal Vector2 LiftTop => _lift.Position - Vector2.Down*(LiftDepth/2);
     internal float LiftStopX => FloorSegments[1].StartX-20;
@@ -21,8 +84,9 @@ public partial class PassageTile : LevelTile
     // The camera and the light in transit share the gate's physics clock.
     internal float PhaseProgress => Mathf.SmoothStep(0,.30f,(1-Travel)*PulseSeconds);
     internal float PhaseFlight => Mathf.Min(1,PhaseProgress/.8f);
-    internal bool BigDrop => Kind is Passage.LiftFalls or Passage.GateFalls or Passage.PowderFalls;
-    internal bool HasPool => BigDrop || Kind == Passage.Rapids;
+    internal bool DropsToPool => Kind is Passage.LiftFalls or Passage.GateFalls or Passage.PowderFalls;
+    internal bool BigDrop => DropsToPool || Kind == Passage.LowGravity && FloorSegments.Length>1;
+    internal bool HasPool => DropsToPool || Kind == Passage.Rapids;
     internal FloorSegment Lip => FloorSegments[Kind == Passage.LiftFalls ? 1 : 0];
     internal const int CurrentStart = 144, LakeStart = 784;
     internal FloorSegment Basin => Kind switch
@@ -77,7 +141,7 @@ public partial class PassageTile : LevelTile
         return Design(choices[rng.Next(choices.Length)],zone);
     }
 
-    public static TraversalTile Design(Passage kind, Biome zone)
+    public static TraversalTile Design(Passage kind, Biome zone, bool gravityDrop = true, int variant = 0)
     {
         string title = kind switch
         {
@@ -97,11 +161,18 @@ public partial class PassageTile : LevelTile
             Passage.LiftFalls => "High Falls Lift", Passage.GateFalls => "Plunge Gate",
             Passage.PowderFalls => "Powder Falls",
             Passage.ZeroG => "Gravity Outage",
+            Passage.LowGravity => "Gravity Pocket", Passage.ReefJets => "Reef Jets",
+            Passage.Geyser => "Lava Geyser", Passage.Sandstorm => "Sandstorm",
+            Passage.Avalanche => "Avalanche", Passage.Landslide => "Landslide", Passage.Roots => "Thorn Roots",
             Passage.Gravity => "Gravity Inverter", Passage.Portal => "Phase Gate", _ => "Freight Lift"
         };
+        // Leave extra room for a mid-drop flip before gravity returns on the deepest shelf.
+        var (lip,depth) = variant switch { 1 => (244,556), 2 => (486,360), _ => (352,480) };
         FloorSegment[] floor = kind switch
         {
-            Passage.ZeroG => [new(0,MissionRoute.Width,164,164)],
+            Passage.LowGravity when gravityDrop => [new(0,lip,164,164),new(lip,1280,164+depth,164+depth)],
+            Passage.ZeroG or >= Passage.LowGravity =>
+                [new(0,MissionRoute.Width,164,164)],
             Passage.Rapids => CurrentProfile(zone),
             Passage.LiftFalls => [new(0,640,164,164),new(640,760,-224,-224),new(760,1280,464,464)],
             Passage.GateFalls => [new(0,248,164,164),new(248,936,788,788),new(936,1280,404,404)],
@@ -114,11 +185,19 @@ public partial class PassageTile : LevelTile
         {
             // A rider holding Up against the flight ceiling can still collect it.
             Passage.ZeroG => new Vector2(MissionRoute.Width/2, floor[0].StartY-FlightHeight-4),
+            // Put the crystal along the arc of an unassisted ride off the lip.
+            Passage.LowGravity when gravityDrop => new Vector2(floor[0].EndX+356,floor[0].EndY+208),
+            Passage.LowGravity => new Vector2(670,-46),
+            Passage.ReefJets => new Vector2(Mouths(kind,variant)[^1]+76,16),
+            Passage.Geyser => new Vector2(Mouths(kind,variant)[^1]+113,-80),
+            Passage.Sandstorm => new Vector2(variant==1 ? 832 : 678,164-Wind(variant)[variant==0 ? 0 : 1].Height-39),
+            Passage.Avalanche or Passage.Landslide or Passage.Roots =>
+                new Vector2(TerrainHazard.Sites(variant)[^1],60),
             Passage.Rapids or Passage.LiftFalls or Passage.GateFalls or Passage.PowderFalls => new Vector2(1160,floor[^1].EndY-16),
             Passage.Falls => new Vector2(1090,718), Passage.Hatch => new Vector2(754,348),
             _ => new Vector2(920,-112)
         };
-        return new($"{zone} {title}",floor,prize,[],[],Passage:kind);
+        return new($"{zone} {title}",floor,prize,[],[],Passage:kind,Variant:variant);
     }
 
     private static FloorSegment[] CurrentProfile(Biome zone)
@@ -141,8 +220,12 @@ public partial class PassageTile : LevelTile
 
     public static PassageTile Create(TraversalTile line)
     {
-        var tile = new PassageTile { Name = "Passage", Kind = line.Passage, FloorSegments = line.Floor,
+        var tile = new PassageTile { Name = "Passage", Kind = line.Passage, FloorSegments = line.Floor, Variant = line.Variant,
             LeftGroundY = line.Floor[0].StartY, RightGroundY = line.Floor[^1].EndY };
+        tile.Vents = Mouths(line.Passage,line.Variant);
+        if (tile.Kind==Passage.Sandstorm) tile.Gusts = Wind(line.Variant);
+        if (tile.Kind is Passage.Avalanche or Passage.Landslide or Passage.Roots)
+            tile.Hazards = TerrainHazard.Sites(line.Variant).Select(x => new TerrainHazard(tile.Kind,x)).ToArray();
         if (tile.Kind == Passage.Rapids)
         {
             tile.NaturalGround = true;
@@ -187,6 +270,7 @@ public partial class PassageTile : LevelTile
 
     public override void _PhysicsProcess(double delta)
     {
+        foreach (var hazard in Hazards) hazard.Step((float)delta);
         if (!Occupied && Travel == 0) return;
         float dt = (float)delta;
         if (Occupied)
@@ -231,6 +315,14 @@ public partial class PassageTile : LevelTile
             world.HudLayer.Notify(Kind switch
             {
                 Passage.Hatch => "Trapdoor  •  Ride into the cache or jump across",
+                Passage.LowGravity when BigDrop => "Low gravity  •  Ride off the edge and float down",
+                Passage.LowGravity => "Low gravity  •  Charge a jump for extra airtime",
+                Passage.ReefJets => "Reef jets  •  Ride the bubbles up or jump clear",
+                Passage.Geyser => "Lava geyser  •  Ride through for a high launch",
+                Passage.Sandstorm => "Sandstorm  •  Jump above the headwind for a tailwind",
+                Passage.Avalanche => "Avalanche  •  Jump the rolling snow or wait for it to pass",
+                Passage.Landslide => "Landslide  •  Jump the boulders as they hit the trail",
+                Passage.Roots => "Thorn roots  •  Charge at the rumble, jump over the sprouts",
                 Passage.Rapids => Surface switch
                 {
                     FlowSurface.Lava => "Lava run  •  Skim the molten slope for speed",
@@ -246,7 +338,8 @@ public partial class PassageTile : LevelTile
                 _ => "Freight lift  •  Steer or jump as you ride up"
             },1.8f);
         }
-        if (Kind is Passage.Falls or Passage.Rapids or Passage.PowderFalls) return false;
+        foreach (var hazard in Hazards) hazard.Approach(world,p.X,LeftGroundY-p.Y);
+        if (HasField || Kind is Passage.Falls or Passage.Rapids or Passage.PowderFalls) return false;
         if (Kind == Passage.Hatch)
         {
             if (Travel == 0 && p.X is > 370 and < 516 && p.Y is > 154 and < 170)

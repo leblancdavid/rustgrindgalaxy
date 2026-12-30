@@ -54,14 +54,14 @@ public partial class World
                 HudLayer.Notify($"Sky rail   /   Speed boost{reward}");
             }
             if (!longGrind) return;
-            HudLayer.Style($"LONG GRIND   /   {RideStyle.LongGrind} px",GameUi.Amber);
+            HudLayer.Style($"LONG GRIND   /   {RideUnits.Distance(RideStyle.LongGrind)}",GameUi.Amber);
             Sounds.Landed(2,true);
             Sounds.Play(GameAudio.Cue.Combo,pitch:1.2f);
         };
         Player.RailCompleted += id =>
         {
             int distance = style.FinishRail(id);
-            if (distance>0) HudLayer.Style($"{(id<0 ? "Grind" : StyleRecords.Name(id))}   /   {distance} px",
+            if (distance>0) HudLayer.Style($"{(id<0 ? "Grind" : StyleRecords.Name(id))}   /   {RideUnits.Distance(distance)}",
                 distance>=RideStyle.LongGrind ? GameUi.Amber : GameUi.Cyan);
         };
         Player.DamageDealt += (enemy,_,amount,left,max,_,critical,periodic,_) =>
@@ -90,7 +90,7 @@ public partial class World
         string edge = "";
         if (Player.IsGrinding)
         {
-            if (Player.NearRailEnd()) edge = "RAIL END";
+            if (Player.NearRailEnd() && Player.CourseLine is not (1 or 2)) edge = "RAIL END";
         }
         else if (Player.IsOnFloor() && Mathf.Abs(Player.Velocity.X)>45 &&
             ActiveLevel.TileGenerator.ActiveTiles[SegmentIndex] is { } tile &&

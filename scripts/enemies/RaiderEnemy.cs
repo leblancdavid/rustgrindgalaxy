@@ -67,7 +67,7 @@ public partial class RaiderEnemy : EnemyBase
         float side = Mathf.Sign(dx);
         bool incoming = side*Player.Velocity.X < -80;
         float pace = Plan==Approach.Withdraw && incoming && Mathf.Abs(dx)<79 ? -.7f : Pace;
-        Step(side*ChaseSpeed*pace,delta);
+        Step(side*ChaseSpeed*pace*(1+.08f*PatrolRank),delta);
     }
 
     protected override void ExitState(EnemyState state)
@@ -109,7 +109,7 @@ public partial class RaiderEnemy : EnemyBase
 
         if (_attackCooldownTimer <= 0)
         {
-            _attackCooldownTimer = AttackCooldown;
+            _attackCooldownTimer = AttackCooldown * CooldownScale;
             _attackAnimTimer = 0.25f;
             Uppercut = !Uppercut;
             PerformMeleeAttack();
@@ -132,7 +132,7 @@ public partial class RaiderEnemy : EnemyBase
             case EnemyState.Alert:
                 if (distance > AggroDistance * 1.5f)
                     SetState(EnemyState.Patrol);
-                else if (distance <= AggroDistance * 0.7f)
+                else if (distance <= ChaseDistance)
                     SetState(EnemyState.Chase);
                 break;
             case EnemyState.Chase:

@@ -45,6 +45,7 @@ public sealed class MissionRoute
     public readonly List<Segment> Segments = new();
     public readonly Biome[] Zones;
     public readonly int LandscapeSeed;
+    internal readonly bool Expanded;
     public readonly EnvironmentTheme Theme;
     internal readonly Faction? Owner;
     internal readonly bool Boarding;
@@ -109,7 +110,7 @@ public sealed class MissionRoute
         MissionGoal.Siege => "Destroy both marked turrets and defeat the Sentinel",
         MissionGoal.Courier => $"Deliver the case in {TimeLimit(goal,tier)/60}:{TimeLimit(goal,tier)%60:00} · Avoid hits for up to +5 scrap",
         MissionGoal.Freestyle => $"Score {Targets(goal,tier)} points · Land tricks, +1 for perfect landings",
-        MissionGoal.RailRush => $"Grind {Targets(goal,tier)} px across any number of rails",
+        MissionGoal.RailRush => $"Grind {RideUnits.Distance(Targets(goal,tier))} in total",
         MissionGoal.Escape => "Outrun the shockwave to the extraction gate",
         _ => "Reach the extraction gate"
     };
@@ -174,8 +175,11 @@ public sealed class MissionRoute
     internal static MissionRoute Mine() => new();
 
     public MissionRoute(DiscoveryRecord destination, long seed, bool opening = false,
-        MissionGoal goal = MissionGoal.Extraction, int area = 0)
+        MissionGoal goal = MissionGoal.Extraction, int area = 0,
+        bool biomePassages = true, bool gravityDrop = true, bool expanded = true)
     {
+        Expanded = !opening && biomePassages && expanded;
+        var variety = new Random((int)(seed ^ (seed >> 32)) ^ 0x53544943);
         Zones = Geography(destination,area);
         Owner = Faction.Owner(destination,area);
         Planet = destination.IsPlanet;
@@ -193,6 +197,8 @@ public sealed class MissionRoute
         // Keep a normal approach after a biome change and a recovery tile after the gap.
         int gap = rng.Next(8,10);
         while ((gap-2)*Zones.Length/count != gap*Zones.Length/count) gap++;
+        if (Expanded && variety.Next(3)==0)
+            crossing = RailCourse.Design(Zones[gap*Zones.Length/count],variety.Next(3));
         var bonuses = TraversalTile.BonusEvents;
         var bonus = goal switch
         {
@@ -293,26 +299,37 @@ public sealed class MissionRoute
             if (recent.Count > 4) recent.Dequeue();
             Segments.Add(new(zone,kind,floor,change,Trail:trail,Wall:change && !opening));
         }
-        if (!opening) AddPassages(rng,gap);
-
+        if (!opening) AddPassages(rng,gap,biomePassages,gravityDrop,variety);
     }
 
-    private void AddPassages(Random rng,int gap)
+    private void AddPassages(Random rng,int gap,bool biomePassages,bool gravityDrop,Random variety)
     {
         // Preserve the tutorial approach, continuous descents, events and rail transfers.
         var slots = Enumerable.Range(2,Segments.Count-5).Where(i =>
             Segments[i] is { Traversal: null, Downhill: false, Transition: false }).ToList();
         var chosen = new List<int>();
         Passage last = Passage.None;
+        bool NearChallenge(int i) => Math.Abs(i-gap)<=1 || i==4 || i==Segments.Count-6;
+        bool Local(int i)
+        {
+            var field = PassageTile.LocalField(Segments[i].Zone,Expanded);
+            return biomePassages && field!=Passage.None && field!=last && !NearChallenge(i);
+        }
         while (chosen.Count < 2 && slots.Count > 0)
         {
             bool outage = Boarding && chosen.Count == 0;
             // Leave room to touch down before a crossing or timed challenge.
-            int index = slots.OrderBy(i => outage && (Math.Abs(i-gap)<=1 || i==4 || i==Segments.Count-6))
+            int index = slots.OrderBy(i => outage && NearChallenge(i))
                 .ThenBy(i => chosen.Any(j => Segments[j].Zone == Segments[i].Zone))
+                .ThenByDescending(Local)
                 .ThenBy(i => Segments[i].Trail).ThenBy(_ => rng.Next()).First();
             var zone = Segments[index].Zone;
-            var line = outage ? PassageTile.Design(Passage.ZeroG,zone) : PassageTile.Pick(zone,last,rng);
+            // Keep some alternate routes through vents and reefs. Asteroids
+            // always offer a low-gravity stretch when there's a safe slot.
+            var line = outage ? PassageTile.Design(Passage.ZeroG,zone) :
+                Local(index) && (zone==Biome.Asteroid || rng.Next(4)!=0)
+                    ? PassageTile.Design(PassageTile.LocalField(zone,Expanded),zone,gravityDrop,Expanded ? variety.Next(3) : 0)
+                    : PassageTile.Pick(zone,last,rng);
             Segments[index] = new(zone,line.Name,line.Floor,false,line);
             last = line.Passage;
             chosen.Add(index);

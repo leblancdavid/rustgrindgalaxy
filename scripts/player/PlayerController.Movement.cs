@@ -121,6 +121,15 @@ public partial class PlayerController : CharacterBody2D
 			velocity.Y += -floorNormal.Y * tangentSpeed * steepness * RampAdhesionFactor * deltaSeconds;
 		}
 
+		float windLine = passage?.WindHeight(Position.X) ?? 0;
+		bool storm = windLine > 0;
+		bool tailwind = storm && passage!.Position.Y + passage.LeftGroundY - Position.Y >= windLine;
+		if (tailwind && velocity.X > 0 && inputDirection >= 0)
+		{
+			// Catch the high current even when the rider lets go to level out.
+			float room = Mathf.Max(0, GroundSpeed * TailwindSpeedMultiplier - velocity.X);
+			velocity.X += Mathf.Min(CurrentAcceleration * deltaSeconds, room);
+		}
 		if (Mathf.IsZeroApprox(inputDirection))
 		{
 			if (onFloor)
@@ -135,6 +144,8 @@ public partial class PlayerController : CharacterBody2D
 		effectiveSpeed += MoveSpeed * Buff("afterburner");
 		if (HasSpeedBoost) effectiveSpeed *= _boostMultiplier;
 		effectiveSpeed *= 1 - Buff("shock_slow");
+		if (storm && inputDirection > 0)
+			effectiveSpeed *= tailwind ? TailwindSpeedMultiplier : HeadwindSpeedMultiplier;
 		var targetSpeed = inputDirection * effectiveSpeed;
 		var acceleration = onFloor ? GetBoostAcceleration(GroundAcceleration) : GetBoostAcceleration(AirAcceleration) * AirControl;
 		acceleration *= 1 + (onFloor ? Stats["ground_acceleration"] : Stats["air_acceleration"] + Buff("jets"));
@@ -148,6 +159,7 @@ public partial class PlayerController : CharacterBody2D
 			}
 
 			acceleration = coast * 0.5f * (slopeAcceleration * inputDirection < 0 ? 1 - Stats["uphill_retention"] : 1);
+			if (storm && !tailwind && inputDirection > 0) acceleration = Mathf.Max(acceleration, CurrentAcceleration*.55f);
 		}
 
 		velocity.X = Mathf.MoveToward(velocity.X, targetSpeed, acceleration * deltaSeconds);
@@ -191,7 +203,7 @@ public partial class PlayerController : CharacterBody2D
 			_jumpChargeTime = Mathf.Min(_jumpChargeTime + deltaSeconds * (1 + Stats["ollie_charge"]), MaxJumpHoldTime);
 	}
 
-	private bool TryReleaseJump(ref Vector2 velocity, float inputDirection, bool onRail)
+	private bool TryReleaseJump(ref Vector2 velocity, float inputDirection, bool onRail, float gravity = 0)
 	{
 		// Space may have been released while the inventory paused physics.
 		if (!_isChargingJump || Input.IsActionPressed("ride_jump"))
@@ -199,6 +211,7 @@ public partial class PlayerController : CharacterBody2D
 			return false;
 		}
 
+		float charge = JumpCharge;
 		bool fullyCharged = _jumpChargeTime >= MaxJumpHoldTime;
 		if (IsManual)
 		{
@@ -212,6 +225,8 @@ public partial class PlayerController : CharacterBody2D
 		{
 			var rail = _activeRail;
 			var railSpeed = _railSpeed;
+			bool transfer = rail?.CourseLine is 1 or 2 && railSpeed>0 && charge>=.25f &&
+				RailRemaining<=RailCourse.JumpDistance;
 			var tangent = rail?.Tangent ?? new Vector2(_grindDirection, 0.0f);
 			RegisterCompletedTrickName(GetInstalledTrickName(ModuleType.Ollie));
 			BeginOllie();
@@ -222,8 +237,17 @@ public partial class PlayerController : CharacterBody2D
 			velocity.Y += launchVelocity.Y;
 			StartOllieTakeoffTilt(Mathf.Sign(launchVelocity.X));
 			bool completedGrind = ExitRail(true);
+			if (rail?.CourseLine > 0) _exitSteering = Mathf.Sign(inputDirection);
 			_chain.Takeoff(Loadout?.Ollie, fullyCharged, completedGrind);
 			velocity.Y *= 1 + Consume("launch");
+			if (transfer)
+			{
+				// Account for a socket's takeoff impulse now. Applying it again
+				// on the next airborne tick would overshoot the landing.
+				float boost = Mathf.Clamp(velocity.X+_pendingBoostImpulse.X,rail!.BaseSpeed,rail.BaseSpeed+18);
+				_pendingBoostImpulse = Vector2.Zero;
+				velocity = RailCourse.Launch(boost,gravity,charge);
+			}
 			return true;
 		}
 

@@ -126,7 +126,7 @@ func run():
 	await pad(JOY_BUTTON_DPAD_LEFT)
 	assert(menu.get_node("Browse/Areas/Area4").has_focus())
 	assert(menu.get_node("Browse/Areas/Area4").button_pressed)
-	assert(menu.get_node("Browse/Brief/Patrol").text == "Sun Guild patrols   ·   Solar drops")
+	assert(menu.get_node("Browse/Brief/Patrol").text == "Sun Guild · Patrol 2/6 · Solar drops")
 	await pad(JOY_BUTTON_BACK)
 	await pad(JOY_BUTTON_B)
 	assert(menu.get_node("Browse/Areas/Area4").has_focus())

@@ -235,7 +235,7 @@ internal sealed class RideDiagnostics
             $"{timing}   physics {1000 * Monitor(Performance.Monitor.TimePhysicsProcess):0.00} ms\n" +
             $"Draws {Monitor(Performance.Monitor.RenderTotalDrawCallsInFrame)}   nodes {_world.GetTree().GetNodeCount()}\n" +
             $"Seed {Stats.Seed}\n{zone}   {index+1}/{_run.Route.Segments.Count}   beacon {Stats.Checkpoint}   mobs {mobs}\n" +
-            $"Velocity {p.Velocity.X:0}, {p.Velocity.Y:0}   peak {Stats.PeakSpeed:0} px/s\n" +
+            $"Velocity {RideUnits.Meters(p.Velocity.X):0.#}, {RideUnits.Meters(p.Velocity.Y):0.#}   peak {RideUnits.Speed(Stats.PeakSpeed)}\n" +
             $"Board {p.BoardDegrees:0}°   ground {p.GroundDegrees:0}°   balance {p.GrindBalance:0.00}\n" +
             $"Combo {p.CurrentComboTrickSequence.Count}   next {p.NextRepeatPower:0%}   ultimate {p.UltimateCharge:0%}\n" +
             $"Tricks {Stats.Completed}/{Stats.Attempts}   misses {Stats.FailedLandings}   last error {Stats.LastLandingError:0}°\n" +

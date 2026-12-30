@@ -73,6 +73,12 @@ The first probe in each sector finds a planet with the main mineral below. The s
 
 The main faction holds the whole planet unless the chart reads **Contested**. The secondary mineral's faction holds areas 02 and 04 on every mineral world and about a third of ordinary and barren planets. The main faction keeps areas 01 and 03 and any guardian signal. Clearing a mission leaves control in place. Abandoned ships and stations have independent patrols.
 
+### Patrol rank
+
+The first extraction keeps its training enemies. Afterward, the landing brief shows a rank from **1 to 6**. Add survey tier, sector index (Rust Belt = 0) and the number of earlier discoveries in that sector (up to three). The first four Basic destinations in Rust Belt have ranks 1, 2, 3 and 4. Buying another probe or upgrading gear leaves existing patrol ranks alone.
+
+Rank affects local patrols, marked enemies and Lockdown waves. At rank 3 and Power 100, a standard scout has **31 HP**, a ground guard **51 HP** and a pack member **6 HP**. A first Ice Lance leaves the scout open to a follow-up. Direct patrol damage gains 3% per rank before rounding. Attack recovery at rank 3 is 28% shorter, and ranged enemies can start a warning 2.55 m farther away. Guardians keep their own health, phase changes and attack timers.
+
 Planets have one or both neighbors of their main mineral on the [mineral wheel](COMBO_SYNERGIES.md). Expeditions still return the main mineral, and drills return the first listed secondary. Areas 03 and 04 reach the third deposit when present. Loading an older planet preserves its main mineral and replaces an incompatible secondary with a stable neighbor. Existing visits, clears and assignments stay at their saved coordinates.
 
 Mission Power sets a seeded gear budget. Story clears 7 and 14 in each sector guarantee at least two finds. The first eligible defeat rolls cargo; subsequent defeats have an 8% chance while budget remains. Extraction fills any remaining rolls. Each roll can also add a tuner (12%). Hosts, loose parts and tuners enter storage on a successful extraction. The test fixture's immediate drops use different rules.

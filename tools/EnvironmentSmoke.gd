@@ -506,7 +506,11 @@ func run():
 			assert(board.material_override.get_shader_parameter("clock") > clock)
 			clock = board.material_override.get_shader_parameter("clock")
 			assert(current_scene.SegmentIndex == zone*4+offset)
-			assert(sun.shadow_enabled and sun.rotation == sun_angle)
+			assert(sun.shadow_enabled and sun.rotation != sun_angle)
+			sun_angle = sun.rotation
+			for planet in worlds:
+				for surface in [planet]+planet.get_children():
+					assert(surface.material_override.get_shader_parameter("sun_dir").is_equal_approx(sun.basis.z))
 			assert(rim.light_energy > 0 and not rim.shadow_enabled)
 			var depth = veil.get_shader_parameter("depth_light")
 			assert(depth == Vector2(float(zone == 6),float(zone == 7)))

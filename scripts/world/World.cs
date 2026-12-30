@@ -63,7 +63,7 @@ public partial class World : Node2D
         var goal = _mission.Goal;
         string clock = MissionRoute.Timed(goal) ? $"  {TimeSpanText(Remaining)}" : "";
         if (goal == MissionGoal.Courier) return $"Deliver case  ·  +{_mission.CourierTip} scrap" + clock;
-        if (goal == MissionGoal.Escape) return $"Shockwave  ·  {Mathf.Max(0,(int)(Player.Position.X-WaveX))} px behind" + clock;
+        if (goal == MissionGoal.Escape) return $"Shockwave  ·  {RideUnits.Meters(Mathf.Max(0,Player.Position.X-WaveX)):0.#} m behind" + clock;
         if (CanExtract()) return "Reach extraction" + clock;
         if (!TasksDone) return TaskHint() + clock;
         if (_mission.HasBoss && ActiveLevel.Boss is { } boss && IsInstanceValid(boss))

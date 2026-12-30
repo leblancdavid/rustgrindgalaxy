@@ -10,6 +10,7 @@ public sealed class TrialRecord
     internal static int MaxTicks => LimitSeconds * Engine.PhysicsTicksPerSecond;
     public int Day { get; set; }
     public int Ticks { get; set; }
+    public bool ExpandedRoute { get; set; }
     public Guid Recording { get; set; }
     internal bool Valid => Day>=0 && Day<=DateOnly.MaxValue.DayNumber && Ticks>0 && Ticks<=MaxTicks && Recording!=Guid.Empty;
 }
@@ -51,11 +52,15 @@ public partial class GameState
             if (site?.Areas==null || !CanLand(site,index) || site.Areas[index].Clears==0) return false;
         }
         var area = site?.Areas[index];
+        var record = daily ? Data.Daily?.Day==day ? Data.Daily : null : area.Trial;
         site ??= DailySite(day);
         long seed = area?.TrialSeed ?? (site.Seed ^ index*7919);
         var run = _generator.CreateMissionRun(site,seed);
         bool training = area?.TrialOpening==true;
-        run.Route = new MissionRoute(site,seed,training,area?.Goal ?? MissionGoal.Extraction,index);
+        // Older recordings can predate regional passages or use the flat gravity pocket.
+        run.Route = new MissionRoute(site,seed,training,area?.Goal ?? MissionGoal.Extraction,index,
+            biomePassages:area?.TrialBiomePassages ?? record?.ExpandedRoute ?? true,gravityDrop:area?.TrialGravityDrop ?? true,
+            expanded:area?.TrialExpandedRoute ?? record?.ExpandedRoute ?? true);
         run.Sector = site.Sector;
         run.GravityScale = training ? 1 : run.GravityScale*(site.Sector==1 ? .85f : 1);
         run.Modifiers.Clear();
@@ -64,7 +69,6 @@ public partial class GameState
         run.MissionTitle = daily ? $"Daily sprint  /  {DateOnly.FromDayNumber(day):dd MMM yyyy}" :
             $"{SiteLabels()[site]}  /  {index+1:00}";
         string slot = daily ? "daily" : $"{Data.Discoveries.IndexOf(site)}-{index}";
-        var record = daily ? Data.Daily?.Day==day ? Data.Daily : null : area.Trial;
         var race = new GhostRace { Solo = true, Day = daily ? day : 0, Area = area,
             Path = ProjectSettings.GlobalizePath($"{SavePath}.{slot}.ghost"), FirstTicks = record?.Ticks ?? -1 };
         if (record is { Valid:true }) race.Load(record);
@@ -78,7 +82,8 @@ public partial class GameState
         if (ActiveMission?.Race!=race || !race.Solo || ticks<=0) return "Time expired";
         if (race.FirstTicks>0 && ticks>=race.FirstTicks) return ticks==race.FirstTicks ? "Matched best" : "Finished";
         if (ticks>TrialRecord.MaxTicks || race.Trace.Count!=ticks+1) return "Recording unavailable";
-        var record = new TrialRecord { Ticks = ticks, Day = race.Day, Recording = Guid.NewGuid() };
+        var record = new TrialRecord { Ticks = ticks, Day = race.Day,
+            ExpandedRoute = ActiveMission.Route.Expanded, Recording = Guid.NewGuid() };
         string before = JsonSerializer.Serialize(Data);
         if (race.Area!=null) race.Area.Trial = record;
         else Data.Daily = record;

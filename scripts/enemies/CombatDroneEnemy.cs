@@ -20,7 +20,7 @@ public partial class CombatDroneEnemy : EnemyBase
     public bool IsBounty { get; internal set; }
     public bool IsWarden { get; private set; }
     private Vector2 _anchor;
-    private const float BurstLead = .55f;
+    private float BurstLead => WarningDuration(.55f);
     public bool BurstWarning => (IsGuardian || CurrentState == EnemyState.Attack) && (_isFiring || _burstTimer <= BurstLead);
     // The same timer counts the gaps between shots. Stay charged through the volley.
     internal float BurstCharge => _isFiring ? 1 : Mathf.Clamp(1-_burstTimer/BurstLead,0,1);
@@ -208,7 +208,7 @@ public partial class CombatDroneEnemy : EnemyBase
         if ((_burstTimer -= dt*(_burstTimer <= BurstLead ? WarningRate : AttackRate)) <= 0)
         {
             FireBullet();
-            _burstTimer = IsBounty ? 1.7f : 1.15f;
+            _burstTimer = (IsBounty ? 1.7f : 1.15f) * CooldownScale;
         }
     }
     internal override bool Telegraphing => BurstWarning;
@@ -224,7 +224,7 @@ public partial class CombatDroneEnemy : EnemyBase
         if (state != EnemyState.Attack) return;
         // After a stagger or retreat, show a full warning before firing again.
         // If any rounds already left the pod, spend the usual cooldown.
-        _burstTimer = _shotsFired>0 ? BurstCooldown : Mathf.Max(_burstTimer,BurstLead);
+        _burstTimer = _shotsFired>0 ? BurstCooldown * CooldownScale : Mathf.Max(_burstTimer,BurstLead);
         _isFiring = false;
         _shotsFired = 0;
     }
@@ -243,6 +243,7 @@ public partial class CombatDroneEnemy : EnemyBase
         {
             _anchor = Position;
             _time = MotionPhase;
+            if (PatrolRank > 0) _burstTimer = BurstLead;
         }
         _bulletScene = GD.Load<PackedScene>("res://scenes/projectiles/BulletProjectile.tscn");
         _barrel = GetNodeOrNull<Polygon2D>("Barrel");
@@ -282,7 +283,7 @@ public partial class CombatDroneEnemy : EnemyBase
         Strafe(delta);
 
         var distance = GlobalPosition.DistanceTo(Player.GlobalPosition);
-        if (distance > RetreatRange && distance <= CombatRange)
+        if (distance > RetreatRange && distance <= CombatRange + RangeBonus)
         {
             SetState(EnemyState.Attack);
         }
@@ -382,7 +383,8 @@ public partial class CombatDroneEnemy : EnemyBase
 
         var bullet = _bulletScene.Instantiate<BulletProjectile>();
         GetParent().AddChild(bullet);
-        var dir = AimDirection(Player.GlobalPosition - GlobalPosition + randomOffset);
+        var target = PatrolRank > 0 ? Player.HullCenter : Player.GlobalPosition;
+        var dir = PatrolAim(target - GlobalPosition + randomOffset,BulletSpeed);
         bullet.Shooter = this;
         bullet.Initialize(GlobalPosition, dir.Rotated(angle), BulletSpeed, ContactDamage);
 

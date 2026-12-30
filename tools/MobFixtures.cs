@@ -98,11 +98,17 @@ public partial class MobFixtures : Node
     }
 
     public BiomeMob SpawnAt(int index, Node2D actors, Vector2 position, int mineral, int power)
+        => SpawnPatrol(index,actors,position,mineral,power,0);
+
+    public int Shots => _shots;
+    public BiomeMob SpawnPatrol(int index, Node2D actors, Vector2 position, int mineral, int power,int rank)
     {
         var (species, air) = _roster[index];
         _shots = 0;
         _mob = GD.Load<PackedScene>("res://scenes/enemies/BiomeMob.tscn").Instantiate<BiomeMob>();
         _mob.Configure(species, air, power);
+        if (rank > 0) _mob.DetectionRange = .5f;
+        _mob.ConfigurePatrol(rank);
         if (mineral>=0) _mob.RobotColors = RobotPaint.FromMineral((MineralType)mineral);
         _mob.Position = position;
         _start = _mob.Position;

@@ -48,6 +48,7 @@ public sealed class MissionRunData
     public float GravityScale { get; set; } = 1.0f;
 
     public float EnemyDensity { get; set; } = 1.0f;
+    internal int PatrolRank { get; set; }
 
     public float PickupDensity { get; set; } = 1.0f;
 

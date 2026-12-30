@@ -590,23 +590,24 @@ def defense_playback():
                                             "Adaptive Shell  /  12 of 20 blocked", "Kiln Plating  /  60% absorbed"])
 
 
-def playback(prefix, name, titles):
+def playback(prefix, name, titles, realtime_counts=None):
     frames = []
     for take, title in enumerate(titles):
-        for i in range(30):
+        for i in range(realtime_counts[take] if realtime_counts else 30):
             with Image.open(source / f"smoke-{prefix}-{take}-{i:02d}.png") as frame:
                 panel = Image.new("RGB", (640, 406), "#111b2b")
                 panel.paste(frame)
             draw = ImageDraw.Draw(panel)
             draw.text((16, 382), title, font=font, fill="#e0e9ef", anchor="lm")
-            draw.text((624, 382), "0.5×", font=font, fill="#86edf2", anchor="rm")
+            draw.text((624, 382), "1×" if realtime_counts else "0.5×", font=font, fill="#86edf2", anchor="rm")
             for j in range(len(titles)):
                 x = 557-34*(len(titles)-j)
                 draw.polygon([(x, 387), (x+4, 378), (x+32, 378), (x+28, 387)],
                              fill="#ffb34d" if j == take else "#40546a")
             frames.append(panel)
+    rhythm = [33, 34, 33] if realtime_counts else [67, 66, 67]
     frames[0].save(output / f"{name}.webp", save_all=True, append_images=frames[1:],
-                   duration=[67, 66, 67]*(len(frames)//3), loop=0, quality=86, method=5)
+                   duration=(rhythm*((len(frames)+2)//3))[:len(frames)], loop=0, quality=86, method=5)
 
 
 def ability_gallery():
@@ -814,6 +815,43 @@ def daylight_gallery():
     sheet.save(output / "PlanetLight.jpg", quality=94, subsampling=0)
 
 
+def regional_gallery(motion=False):
+    """BiomeSmoke's four passages and WeatherSmoke's four starting hours."""
+    rows = [
+        (320, [("gravity-pocket", "Asteroid belt   /   Gravity Pocket", (140, 140, 1580, 780)),
+               ("reef-jets", "Underwater   /   Reef Jets", (70, 140, 1510, 780))]),
+        (320, [("lava-geyser", "Cinder vents   /   Lava Geyser", (70, 150, 1510, 790)),
+               ("sand-tailwind", "Lumen dunes   /   Sandstorm", (210, 170, 1650, 810))]),
+        (199, [(f"daylight-{i}", title, None) for i, title in enumerate(("Dawn", "Day", "Sunset", "Night"))]),
+    ]
+    sheet = Image.new("RGB", (1452, sum(height+52 for height, _ in rows)), "#0a1121")
+    visual_rows(sheet, rows, source, 0, 0, sheet.width)
+    sheet.save(output / "RegionalPassages.jpg", quality=94, subsampling=0)
+    if motion:
+        playback("field", "RegionalPlayback", ["Gravity Pocket  /  24 m drop", "Reef Jets  /  twin launches",
+                                               "Lava Geyser  /  eruption", "Sandstorm  /  tailwind"],
+                 realtime_counts=[105, 108, 60, 60])
+
+
+def transfer_gallery(motion=False):
+    """TransferSmoke's rail crossing and three terrain hazards."""
+    rows = [
+        (312, [("transfer-74", "Sticky rail   /   Charge before the gold bars", (368, 178, 1748, 776)),
+               ("transfer-105", "First jump   /   Ice Carver pulse warning", (368, 178, 1748, 776))]),
+        (312, [("transfer-140", "Second rail   /   Charge on the climb", (368, 178, 1748, 776)),
+               ("transfer-180", "Peak Harrier   /   Dive warning", (368, 135, 1748, 733))]),
+        (262, [(key, title, (170, 122, 1328, 764)) for key, title in
+               [("avalanche", "Snow peaks   /   Avalanche"), ("landslide", "Basalt wastes   /   Landslide"),
+                ("roots", "Verdant grove   /   Thorn roots")]]),
+    ]
+    sheet = Image.new("RGB", (1452, sum(height+52 for height, _ in rows)), "#0a1121")
+    visual_rows(sheet, rows, source, 0, 0, sheet.width)
+    sheet.save(output / "RailTransfers.jpg", quality=94, subsampling=0)
+    if motion:
+        playback("transfer", "TransferPlayback", ["Sticky rails  /  High Step", "Avalanche", "Landslide", "Thorn roots"],
+                 realtime_counts=[132, 70, 70, 70])
+
+
 def arcade_gallery(folder=source, before=output.parents[1] / "_staging/visual-before"):
     """Windowed Arcade, Gear, Sector, Riding, Route, CombatArt, Weather and Downhill captures."""
     folder, before = Path(folder), Path(before)
@@ -919,6 +957,8 @@ if __name__ == "__main__":
         visual_details()
     if (source / "smoke-daylight-3.png").exists():
         daylight_gallery()
+        if (source / "smoke-sand-tailwind.png").exists():
+            regional_gallery()
     if all((source / f"smoke-{name}-on.png").exists() for name in ("rail-glow", "flame-light")):
         lighting_gallery()
     if (source / "smoke-debris.png").exists():

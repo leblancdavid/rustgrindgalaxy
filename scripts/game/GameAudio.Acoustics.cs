@@ -91,7 +91,7 @@ public partial class GameAudio
         if (spans == null || spans.Length == 0) return open;
         if (tile is PassageTile passage)
         {
-            if (passage.Kind is Passage.ZeroG or Passage.Rapids or Passage.PowderFalls) return open;
+            if (passage.HasField || passage.Kind is Passage.ZeroG or Passage.Rapids or Passage.PowderFalls) return open;
             var lip = spans[0];
             if (passage.Kind == Passage.Hatch)
             {

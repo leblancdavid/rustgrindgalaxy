@@ -163,16 +163,16 @@ public partial class CharacterSheet : Control
         Stat("Critical hit",$"{s["critical_chance"]:0.#%}   ×{1.5f+s["critical_damage"]:0.##}");
         Stat("Dodge",$"{s["dodge"]:0.#%}");
         Stat("Hit immunity",$"{p.RecoveryProtection:0.##} s");
-        Stat("Aim range",$"{s.TargetRange:0.#} px");
+        Stat("Aim range",RideUnits.Distance(s.TargetRange));
         left.AddChild(Heading("BOARD & TIMING",15));
-        Stat("Ground speed",$"{p.GroundSpeed:0.#} px/s");
-        Stat("Rail limit",$"{p.RailSpeedLimit:0.#} px/s");
-        Stat("Full jump",$"{p.LaunchSpeed:0.#} px/s");
+        Stat("Ground speed",RideUnits.Speed(p.GroundSpeed));
+        Stat("Rail limit",RideUnits.Speed(p.RailSpeedLimit));
+        Stat("Full jump",RideUnits.Speed(p.LaunchSpeed));
         Stat("Landing tolerance",$"±{p.LandingDegrees:0.#}°");
         Stat("Combo window",$"{s.ComboSeconds:0.##} s");
         Stat("Trick buffer",$"{s.BufferSeconds*1000:0} ms");
         if (!live) return;
-        Stat("Speed now",$"{p.Velocity.Length():0.#} px/s",Cyan);
+        Stat("Speed now",RideUnits.Speed(p.Velocity.Length()),Cyan);
         Stat("Ultimate",p.Loadout.Ultimate == null ? "Offline" :
             p.OverclockActive ? $"{p.OverclockFraction:0%} remaining" : $"{p.UltimateCharge:0%} charged",Amber);
     }

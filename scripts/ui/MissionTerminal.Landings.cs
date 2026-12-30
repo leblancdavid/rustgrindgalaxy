@@ -117,6 +117,8 @@ public partial class MissionTerminal
         }
         var data = _gameState.Data;
         int count = Campaign.VisibleAreas(data,site);
+        int rank = Campaign.PatrolRank(data,site);
+        string patrol = rank > 0 ? $"Patrol {rank}/{Campaign.MaxPatrolRank}" : "Training patrol";
         _areaIndex = index = Math.Clamp(index,0,count-1);
         _preview.ShowLandings(count);
         for (int i=0;i<_areas.Length;i++)
@@ -133,7 +135,7 @@ public partial class MissionTerminal
             string title = i == Campaign.Signal ? "Signal" : $"Area {i+1:00}";
             button.AccessibilityName = $"{title} · {button.Text}" + (entry.Clears > 0 ? " · Cleared" : "");
             button.AccessibilityDescription = button.TooltipText = $"{button.AccessibilityName}\n" +
-                (Faction.Owner(site,i) is { } owner ? $"{owner.Name} patrols · {owner.Mineral} drops\n" : "") +
+                (Faction.Owner(site,i) is { } owner ? $"{owner.Name} · {patrol} · {owner.Mineral} drops\n" : $"{patrol}\n") +
                 (button.Disabled ? "Finish your first landing to unlock." : $"{entry.Visits} visits · {entry.Clears} clears") +
                 (entry.BestSeconds > 0 ? $"\nBest ride: {entry.BestSeconds:0.0}s" : "");
             button.QueueRedraw();
@@ -170,7 +172,12 @@ public partial class MissionTerminal
         _location.Text = $"{location}   /   {_areas[index].Text}".ToUpperInvariant();
         _location.Modulate = area.Clears > 0 ? GameUi.Mint : GameUi.Amber;
         _rating.Text = $"Power {power}   ·   Tier {tier}";
-        _patrol.Text = _patrolOwner is { } faction ? $"{faction.Name} patrols   ·   {faction.Mineral} drops" : "Independent patrols";
+        string patrolName = _patrolOwner?.Name ?? "Independent";
+        _patrol.Text = rank > 0 ? $"{patrolName} · {patrol}" : $"{patrolName} patrols";
+        if (_patrolOwner is { } faction) _patrol.Text += $" · {faction.Mineral} drops";
+        _patrol.AddThemeFontSizeOverride("font_size",rank > 0 ? 14 : 16);
+        _patrol.MouseFilter = Control.MouseFilterEnum.Pass;
+        _patrol.TooltipText = rank > 0 ? "Higher ranks bring more backup. Patrols take more hits, hit harder and attack sooner and more often." : "";
         _patrol.AddThemeStyleboxOverride("normal",new StyleBoxFlat {
             BgColor = _patrolOwner?.Paint.Secondary ?? GameUi.Band(0),
             ContentMarginLeft = _patrolOwner == null ? 8 : 36, ContentMarginTop = 7, ContentMarginBottom = 7 });

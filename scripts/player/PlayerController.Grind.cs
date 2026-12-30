@@ -3,6 +3,20 @@ using Godot;
 public partial class PlayerController : CharacterBody2D
 {
 	internal event System.Action<float>? RailTravelled;
+	public bool StickyGrind => _activeRail?.IsSticky == true;
+	public int CourseLine => _activeRail?.CourseLine ?? 0;
+	public float RailRemaining
+	{
+		get
+		{
+			if (_activeRail is not { } rail) return 0;
+			bool forward = _railSpeed >= 0;
+			float distance = (forward ? 1-_railProgress : _railProgress)*rail.Length;
+			for (var next = forward ? rail.NextRail : rail.PrevRail; next != null; next = forward ? next.NextRail : next.PrevRail)
+				distance += next.Length;
+			return distance;
+		}
+	}
 
 	private bool CanStartGrinding(bool wasOnFloor)
 	{
@@ -78,6 +92,7 @@ public partial class PlayerController : CharacterBody2D
 		}
 
 		_activeRail = rail;
+		if (rail.IsSticky) _balanceValue = 0;
 		ClearQueuedTrick();
 		if (newGrind)
 		{
@@ -110,7 +125,9 @@ public partial class PlayerController : CharacterBody2D
 		var tangentSpeed = Velocity.Dot(rail.Tangent);
 		var playerSpeed = Velocity.Length();
 
-		if (!Mathf.IsZeroApprox(tangentSpeed))
+		if (rail.IsSticky && Mathf.Abs(Velocity.X)>15)
+			_grindDirection = Mathf.Sign(Velocity.X);
+		else if (!Mathf.IsZeroApprox(tangentSpeed))
 		{
 			_grindDirection = Mathf.Sign(tangentSpeed);
 		}
@@ -142,6 +159,11 @@ public partial class PlayerController : CharacterBody2D
 		{
 			RailStarted?.Invoke();
 			_railSpeed *= 1 + Stats["grind_speed"];
+			if (rail.CourseLine > 0)
+			{
+				// Boost on capture, once per separate line, never at a joint.
+				ApplyGrindBoost(1.2f,.65f,Mathf.Max(0,rail.BaseSpeed-Mathf.Abs(_railSpeed)),1.3f);
+			}
 			_balanceValue *= 1 - Mathf.Min(.9f, Consume("center"));
 			StartRailEffects();
 			FireSlot(ModuleType.Grind, TrickTrigger.OnStart);
@@ -231,7 +253,7 @@ public partial class PlayerController : CharacterBody2D
 		{
 			var rail = _activeRail!;
 
-			if (TryReleaseJump(ref velocity, inputDirection, true))
+			if (TryReleaseJump(ref velocity, inputDirection, true, gravity))
 			{
 				return;
 			}
@@ -248,7 +270,8 @@ public partial class PlayerController : CharacterBody2D
 			if (strain < .61f && rail.Strain >= .61f) _sounds?.Play(GameAudio.Cue.Creak);
 
 			_grindElapsedTime += deltaSeconds;
-			UpdateGrindBalance(deltaSeconds, inputDirection);
+			if (rail.IsSticky) _balanceValue = 0;
+			else UpdateGrindBalance(deltaSeconds, inputDirection);
 
 			if (_balanceIndicator.Visible && (Mathf.Abs(_balanceValue) >= BalanceMaxOffset - 0.001f))
 			{
@@ -276,6 +299,13 @@ public partial class PlayerController : CharacterBody2D
 			var maxRailSpeed = RailSpeedLimit + MaxRailSpeed * Buff("afterburner");
 			if (HasGrindBoost) maxRailSpeed *= _boostMultiplier;
 			_railSpeed = Mathf.Clamp(_railSpeed, -maxRailSpeed, maxRailSpeed);
+			if (rail.IsSticky)
+			{
+				// Keep traction through climbs. Powered transfers govern downhill
+				// speed too, leaving time to charge the next jump even after a dive.
+				float limit = rail.CourseLine > 0 ? rail.BaseSpeed+30 : maxRailSpeed;
+				_railSpeed = _grindDirection*Mathf.Clamp(_railSpeed*_grindDirection,rail.BaseSpeed,limit);
+			}
 			float from = _railProgress;
 			_railProgress += (_railSpeed * deltaSeconds) / Mathf.Max(rail.Length, 0.001f);
 			RailTravelled?.Invoke(Mathf.Abs(Mathf.Clamp(_railProgress, 0, 1) - from) * rail.Length);
@@ -309,6 +339,7 @@ public partial class PlayerController : CharacterBody2D
 				var boardOffset = _boardContact.Position.Rotated(boardRotation);
 				GlobalPosition = rail.GetPointAtProgress(_railProgress) - boardOffset;
 				velocity = rail.Tangent * _railSpeed;
+				if (rail.CourseLine>0) _exitSteering = Mathf.Sign(inputDirection);
 				ExitRail();
 				return;
 			}
@@ -347,6 +378,17 @@ public partial class PlayerController : CharacterBody2D
 
 	private bool TryStartBufferedGrinding(Vector2 fromBoardContactPoint, Vector2 toBoardContactPoint, ref Vector2 velocity, float inputDirection, float deltaSeconds, float gravity, bool wasOnFloor)
 	{
+		// Only the flat lead-in to a powered crossing offers a ground mount.
+		// All other spans, including the two transfers, require an air catch.
+		if (wasOnFloor && Input.IsActionPressed(GrindAction) && !_isChargingJump && !IsRecovering &&
+			GetParent() is World ride && ride.ActiveLevel.TileGenerator.ActiveTiles[ride.SegmentIndex].CourseEntry is { } start &&
+			GlobalPosition.X >= start.StartPoint.X && GlobalPosition.X < start.EndPoint.X && velocity.X>0 &&
+			CanStartGrinding(false))
+		{
+			EnterRail(start,1,start.GetProgressAtPoint(GlobalPosition));
+			HandleGrinding(ref velocity,inputDirection,deltaSeconds,gravity);
+			return true;
+		}
 		if (CanStartGrinding(wasOnFloor) == false)
 		{
 			return false;

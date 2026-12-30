@@ -54,7 +54,7 @@ public sealed partial class PlaceholderModels
         }
 
         if (tile.HasPool) BuildChannel(root,tile,batch,rock);
-        if (tile.Kind == Passage.Falls || tile.BigDrop)
+        if (tile.Kind == Passage.Falls || tile.DropsToPool)
         {
             var water = tile.Zone switch { Biome.Desert or Biome.SunDunes => new Color("eca857"),
                 Biome.Caldera => new Color("ff510e"),
@@ -104,7 +104,11 @@ public sealed partial class PlaceholderModels
                     Mathf.Atan2(left-right,2*radius));
             }
         }
-        if (tile.Kind == Passage.ZeroG)
+        if (tile.HasField)
+        {
+            BuildBiomeField(root,tile,batch,rock);
+        }
+        else if (tile.Kind == Passage.ZeroG)
         {
             GravityField(root,tile,batch);
         }
@@ -301,6 +305,312 @@ public sealed partial class PlaceholderModels
             }
         }
         batch.Attach(root,Casting,"PassageDressing",castShadow:true);
+    }
+
+    private void BuildBiomeField(Node3D root,PassageTile tile,Scenery batch,Color stone)
+    {
+        float floor = -tile.LeftGroundY;
+        if (tile.Kind==Passage.LowGravity)
+        {
+            FloatDebris(root,tile,stone);
+            return;
+        }
+        if (tile.Hazards.Length>0)
+        {
+            foreach (var hazard in tile.Hazards) BuildTerrainHazard(root,batch,hazard,floor,stone);
+            return;
+        }
+        bool lava = tile.Kind==Passage.Geyser;
+        ShaderMaterial Flow(float x,float width,float height)
+        {
+            var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://scripts/world/BiomeField.gdshader") };
+            material.SetShaderParameter("molten",lava);
+            material.SetShaderParameter("sand",tile.Kind==Passage.Sandstorm);
+            material.SetShaderParameter("phase",x*.017f);
+            root.AddChild(new MeshInstance3D
+            {
+                Name = "Current", Position = new(x,floor+height*.5f,-15),
+                Mesh = new QuadMesh { Size = new(width,height) }, MaterialOverride = material,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            });
+            return material;
+        }
+        void Vent(float x)
+        {
+            var tint = lava ? new Color("ff651b") : new Color("58faff");
+            float height = lava ? PassageTile.GeyserHeight : PassageTile.JetHeight;
+            var column = Flow(x,PassageTile.JetRadius*2.5f,height*1.56f);
+            // A churning surface across the depth of the deck. The inner
+            // wall rises into the plume, with a broken rim on the camera side.
+            var mouth = new ShaderMaterial { Shader = GD.Load<Shader>("res://scripts/world/VentMouth.gdshader") };
+            mouth.SetShaderParameter("molten",lava);
+            mouth.SetShaderParameter("phase",x*.017f);
+            root.AddChild(new MeshInstance3D
+            {
+                Name = "VentMouth", Position = new(x,floor+.8f,-6),
+                Mesh = new PlaneMesh { Size = new(174,54), SubdivideWidth = 59, SubdivideDepth = 23 },
+                MaterialOverride = mouth, ExtraCullMargin = 48,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            });
+            for (int i=0;i<21;i++)
+            {
+                float a = Mathf.Tau*i/21;
+                float h = (lava ? 13 : 9)+5*Mathf.Sin(i*4);
+                var p = new Vector3(x+Mathf.Cos(a)*69,floor-3,Mathf.Sin(a)*23-7);
+                batch.Rocks.Part(p,new(16,h,11),stone.Lerp(tint,.14f),a,yaw:i);
+                if (i%3!=1) batch.Shards.Part(p+Vector3.Up*(h*.29f),new(5,6,6),tint,a,lit:true);
+            }
+            // A single batch carries both the continuous spray and the splash
+            // from the actual contact point, even when entering from the right.
+            var spray = new ShaderMaterial { Shader = GD.Load<Shader>("res://scripts/world/VentSpray.gdshader") };
+            spray.SetShaderParameter("molten",lava);
+            spray.SetShaderParameter("phase",x*.017f);
+            var drops = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                Mesh = new QuadMesh { Size = new(2,2) }, InstanceCount = 144 };
+            for (int i=0;i<drops.InstanceCount;i++) drops.SetInstanceTransform(i,Transform3D.Identity);
+            root.AddChild(new MultiMeshInstance3D
+            {
+                Name = lava ? "Cinders" : "Bubbles", Position = new(x,floor,-10),
+                Multimesh = drops, MaterialOverride = spray,
+                CustomAabb = new(new(-225,-12,-12),new(450,560,24)),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            });
+            _passageMotion.Add(time =>
+            {
+                float burst = tile.LastVentX==x && !_weather.SteadyLights ? tile.Travel : 0;
+                column.SetShaderParameter("clock",time);
+                column.SetShaderParameter("burst",burst);
+                mouth.SetShaderParameter("clock",time);
+                mouth.SetShaderParameter("burst",burst);
+                spray.SetShaderParameter("clock",time);
+                spray.SetShaderParameter("burst",burst);
+                if (burst>0) spray.SetShaderParameter("contact",tile.VentContact);
+            });
+            for (int j=-4;j<=4;j++)
+            {
+                float h = 15+Mathf.Abs(j)*5+7*Mathf.Cos(j*2);
+                var p = new Vector3(x+j*13,floor-5,-31);
+                batch.Rocks.Part(p,new(26,h,25),stone,j*.38f,yaw:j);
+                if (Mathf.Abs(j)<2) continue;
+                if (lava)
+                    batch.Columns.Part(p+Vector3.Up*9,new(12,h*1.5f,14),stone.Darkened(.2f),-j*.11f,yaw:j);
+                else
+                    batch.Draw(Form.Tubes,p,h*.009f,stone,tint,-j*.09f);
+            }
+            Halo(root,tint,136,height*1.38f).Position = new(x,floor+height*.33f,-30);
+            _lighting.Register(root.Position+new Vector3(x,floor+30,9),tint,132,lava ? 4.1f : 2.5f,.1f);
+        }
+        foreach (float x in tile.Vents) Vent(x);
+        foreach (var (start,end,line) in tile.Gusts)
+        {
+            var wind = Flow((start+end)*.5f,end-start,line*3);
+            _passageMotion.Add(time => wind.SetShaderParameter("clock",time));
+            // Wind socks at the edges show the opposing flows even when frozen.
+            foreach (float x in new[] { start,end })
+            {
+                batch.Part(new(x,floor+(line+40)*.5f,-25),new(3,line+40,3),Steel);
+                batch.Rocks.Part(new(x,floor,-26),new(37,32,32),stone);
+                foreach (int direction in new[] {-1,1})
+                {
+                    var cloth = new Scenery(finish:FinishMap.Canvas);
+                    for (int j=0;j<5;j++)
+                        cloth.Part(new(direction*(6+j*8),-j*j*.38f,0),new(9,16-j*2,14-j*2),
+                            j%2==1 ? Ice : direction>0 ? Cyan : new Color("ff5225"),-direction*j*.09f);
+                    var sock = cloth.Attach(root,Casting,"Windsock");
+                    sock.Position = new(x,floor+line+direction*31,-22);
+                    _passageMotion.Add(time => sock.Rotation = new(0,0,.14f*Mathf.Sin(time*6+direction+x)));
+                }
+            }
+        }
+    }
+
+    private void BuildTerrainHazard(Node3D root,Scenery ground,TerrainHazard hazard,float floor,Color stone)
+    {
+        var foot = new Vector3(hazard.Site,floor,-3);
+        var warning = new Color("ff682e");
+        var shell = hazard.Snow ? new Color("b7defc") : stone.Lightened(.14f);
+        var crown = hazard.Snow ? new Color("effaff") : new Color("d48457").Lerp(stone,.36f);
+        var cracks = new Scenery();
+        var scatter = new Scenery();
+        var body = new Scenery();
+        for (int j=-4;j<=4;j++)
+        {
+            float n = Mathf.Cos(j*2.4f);
+            ground.Rocks.Part(foot+new Vector3(j*11,-3,n*8),new(15,11+4*n,19),stone.Darkened(.3f),j,yaw:n);
+            cracks.Part(new(j*9,1+n*.48f,0),new(11,2,8),warning,n*.25f,lit:true);
+            scatter.Rocks.Part(new(j*9,7+12*(1+n),n*10),new(6,6+3*n,8),hazard.Roots ? stone : shell,j);
+        }
+        if (hazard.Roots)
+        {
+            var wood = new Color("965134");
+            for (int j=-1;j<=1;j++)
+            {
+                float x = j*18, h = j==0 ? 62 : j<0 ? 42 : 51;
+                var knee = new Vector3(x-6,h*.37f,-j*4);
+                var fork = new Vector3(x+5,h*.73f,0);
+                ground.Limbs.Branch(foot+new Vector3(x*2,0,-24),foot+new Vector3(x,4,0),7,wood);
+                body.Limbs.Branch(new(x,-4,0),knee,16,wood);
+                body.Limbs.Branch(knee,fork,12,wood.Lightened(.12f));
+                body.Limbs.Branch(fork,new(x-1,h,0),8,wood);
+                body.Shards.Part(new(x-3,h,0),new(8,18,8),warning,.39f,lit:true);
+                foreach (int side in new[] {-1,1})
+                {
+                    body.Shards.Part(knee+new Vector3(side*8,4,7),new(6,14,7),new("ffd092"),-side*.86f);
+                    body.Leaves.Part(fork+new Vector3(side*6,3,1),new(11,22,9),new("94dc34"),-side*1.2f);
+                }
+            }
+        }
+        else
+        {
+            // The bank of loose material descends from the back of the trail.
+            // The debris reaches the riding plane as its damage window opens.
+            for (int i=0;i<14;i++)
+            {
+                float t = i/13f;
+                var p = foot+new Vector3(125+64*t,115*t*t-8,-33-90*t);
+                ground.Rocks.Part(p,new(91,56,66),stone.Darkened(.26f),i,yaw:i);
+                ground.Rocks.Part(p+new Vector3(-15,23,0),new(74,28,51),shell,i*.12f,yaw:i);
+            }
+            for (int j=-2;j<=2;j++)
+            {
+                float size = j==0 ? 46 : 33-Mathf.Abs(j)*6;
+                var c = new Vector3(j*hazard.Radius*.42f,size*.48f,-Mathf.Abs(j)*6);
+                body.Rocks.Part(c,new(size,size,size*.74f),shell,.76f*j,yaw:j);
+                body.Rocks.Part(c+new Vector3(-2,size*.33f,1),new(size*.86f,size*.37f,size*.73f),crown,-.16f*j);
+                body.Shards.Part(c+new Vector3(2,0,size*.31f),new(5,size*.52f,5),warning,.65f,lit:true);
+            }
+        }
+        if (!hazard.Roots) BuildSlideSpray(root,hazard,foot,shell,crown);
+        var rim = cracks.Attach(root,Casting,"Fissure");
+        var chips = scatter.Attach(root,Casting,"LooseDebris");
+        var front = body.Attach(root,Casting,hazard.Roots ? "Thorns" : hazard.Snow ? "SnowFront" : "Rockfall",castShadow:true);
+        _passageMotion.Add(time =>
+        {
+            float w = hazard.Warning, t = hazard.Sweep;
+            float shake = _weather.ReducedMotion ? 0 : Mathf.Sin(time*32);
+            rim.Visible = w>0 && t<.85f;
+            rim.Position = foot+Vector3.Back*10;
+            rim.Scale = new(.32f+.68f*w,1+w*(1-t),1);
+            chips.Visible = w>0 && t<.9f;
+            chips.Position = foot+new Vector3(t>0 ? hazard.X-hazard.Site : 0,w*(5+shake*3),-8);
+            chips.Scale = new(1+.35f*t,.24f+w*(.49f+.14f*shake)+.54f*hazard.Rise,1);
+            front.Visible = w>0 && t<1;
+            if (!front.Visible) return;
+            float growth = hazard.Rise;
+            if (hazard.Roots)
+            {
+                front.Position = foot;
+                front.Scale = new(.75f+.25f*growth,.02f+.16f*w*(1-t)+.92f*growth,1);
+                front.Rotation = new(0,0,(1-growth)*.048f*shake);
+            }
+            else
+            {
+                float back = 1-w*w;
+                front.Position = foot+new Vector3(hazard.X-hazard.Site+back*70*hazard.Direction,
+                    back*132-3,-back*106);
+                front.Scale = new(1,Mathf.Max(.01f,1-Mathf.SmoothStep(.76f,1,t)),1);
+                front.Rotation = new(0,0,hazard.Snow ? 0 : .12f*shake);
+            }
+        });
+    }
+
+    private void BuildSlideSpray(Node3D root,TerrainHazard hazard,Vector3 foot,Color shell,Color crown)
+    {
+        // Smaller chunks peel off the bank in succession. Each bounces and
+        // rolls through the front, throwing powder or dust behind it.
+        for (int i=0;i<7;i++)
+        {
+            float seed = i*.142f, radius = 5+3*(i%3);
+            var rock = new Scenery();
+            rock.Rocks.Part(Vector3.Zero,new(radius*2.2f,radius*2,radius*1.7f),shell,i,yaw:i);
+            rock.Rocks.Part(new(0,.63f*radius,0),new(radius*1.8f,radius,radius*1.5f),crown,seed);
+            var piece = rock.Attach(root,Casting,"SlideDebris",castShadow:true);
+            _passageMotion.Add(_ =>
+            {
+                float w = hazard.Warning, t = hazard.Sweep;
+                piece.Visible = w>0 && t<.92f && !_weather.ReducedMotion;
+                if (!piece.Visible) return;
+                float back = 1-Mathf.SmoothStep(seed*.54f,.90f+seed*.38f,w+t);
+                float bounce = Mathf.Abs(Mathf.Sin(t*11+seed*8))*(1-t);
+                float x = hazard.X-hazard.Site+hazard.Direction*(back*74+(seed-.45f)*hazard.Radius*2);
+                piece.Position = foot+new Vector3(x,radius+back*back*144+(14+34*seed)*bounce*hazard.Rise,
+                    8+7*seed-back*111);
+                piece.Rotation = new(seed,t*4,hazard.Direction*(seed*4+w*3+t*12));
+                piece.Scale = Vector3.One*Mathf.Max(.01f,1-Mathf.SmoothStep(.68f,.92f,t));
+            });
+        }
+        var spray = new ShaderMaterial { Shader = GD.Load<Shader>("res://scripts/world/SlideSpray.gdshader") };
+        spray.SetShaderParameter("snow",hazard.Snow);
+        var cloud = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            Mesh = new QuadMesh { Size = new(2,2) }, InstanceCount = 54 };
+        for (int i=0;i<cloud.InstanceCount;i++) cloud.SetInstanceTransform(i,Transform3D.Identity);
+        var trail = new MultiMeshInstance3D
+        {
+            Name = "SlideSpray", Multimesh = cloud, MaterialOverride = spray,
+            CustomAabb = new(new(-200,-50,-42),new(400,230,66)),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        };
+        root.AddChild(trail);
+        _passageMotion.Add(_ =>
+        {
+            trail.Visible = hazard.Rise>0;
+            if (!trail.Visible) return;
+            trail.Position = foot+Vector3.Right*(hazard.X-hazard.Site);
+            spray.SetShaderParameter("amount",hazard.Rise);
+            spray.SetShaderParameter("sweep",_weather.ReducedMotion ? 0 : hazard.Sweep);
+            spray.SetShaderParameter("direction",hazard.Direction);
+        });
+    }
+
+    private void FloatDebris(Node3D root,PassageTile tile,Color stone)
+    {
+        var tint = new Color("bb9aff");
+        var rng = new System.Random(TileSeed(tile)^0x44524946);
+        float depth = tile.RightGroundY-tile.LeftGroundY;
+        int count = tile.BigDrop ? 20 : 9;
+        for (int i=0;i<count;i++)
+        {
+            // Let the rider see things lifting off the ledge before the drop.
+            // Spread the rest through the descent, well behind the board.
+            bool upper = !tile.BigDrop || i<4;
+            float x = upper ? PassageTile.FieldStart+42+i*(tile.BigDrop ? 84 : 112)
+                : tile.Lip.EndX+92+(i%4)*177+rng.Next(-32,33);
+            float y = -tile.LeftGroundY + (upper ? 81+i%2*74 : 52-(i/4-1)*depth*.29f+rng.Next(-47,48));
+            var center = new Vector3(x,y,-rng.Next(53,106));
+            float phase = i*2.4f, size = rng.Next(17,36);
+            var pieces = new Scenery();
+            if (i%5==1)
+                pieces.Draw(Form.Drum,new(0,-16,0),.36f,ArmorDetails.Brass,tint);
+            else if (i%5==3)
+            {
+                pieces.Part(Vector3.Zero,new(37,19,23),Steel,finish:FinishMap.Panel);
+                for (int j=-1;j<=1;j++)
+                    pieces.Part(new(13*j,0,0),new(4,22,25),j==0 ? tint : Ink,striped:j!=0,lit:j==0);
+            }
+            else
+            {
+                pieces.Asteroids.Part(Vector3.Zero,new(size*1.3f,size,size),stone.Lerp(tint,.24f),phase,yaw:i);
+                pieces.Shards.Part(new(4,size*.4f,0),new(7,18,8),tint,-.34f,lit:true);
+                pieces.Asteroids.Part(new(size*.75f,-14,8),new(9,12,10),stone.Lightened(.26f),i);
+            }
+            var debris = pieces.Attach(root,Casting,"DriftingDebris");
+            float rate = .86f+rng.NextSingle()*.72f;
+            // Loose salvage along both rims keeps bouncing in the weak gravity.
+            bool rebound = tile.BigDrop && (i==0 || i==1 || i>=16);
+            float rim = -(upper ? tile.LeftGroundY : tile.RightGroundY);
+            _passageMotion.Add(time =>
+            {
+                float t = time*rate+phase;
+                float height = center.Y+39*Mathf.Sin(t);
+                if (rebound)
+                {
+                    float u = Mathf.PosMod(t*.33f,1);
+                    height = rim+19+4*u*(1-u)*(upper ? 78 : 121);
+                }
+                debris.Position = new(center.X+26*Mathf.Sin(.63f*t),height,center.Z+12*Mathf.Cos(t));
+                debris.Rotation = new(.38f*Mathf.Sin(t),.36f*t,phase+.51f*time*Mathf.Cos(phase));
+            });
+        }
     }
 
     private void CrystalHollow(Node3D root, PassageTile tile, Scenery batch)

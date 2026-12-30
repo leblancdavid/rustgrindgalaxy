@@ -14,6 +14,22 @@ internal static class GrindMeter
         var offset = Mathf.Clamp(player.GrindBalance,-1,1);
         var ink = GameUi.Ink;
         var warning = GameUi.Warning;
+        if (player.StickyGrind)
+        {
+            var pink = new Color("ff8ade");
+            float remaining = player.RailRemaining;
+            string label = settings.Hints && player.CourseLine is 1 or 2 && player.Velocity.X>0
+                ? remaining <= RailCourse.JumpDistance ? "RELEASE" :
+                    remaining < RailCourse.ChargeDistance ? "CHARGE" : "STICKY"
+                : "STICKY";
+            GameUi.Slab(canvas,new(p+new Vector2(-56,-11),112,22),ink,6);
+            // Draw a pair of linked loops even when the font lacks an infinity glyph.
+            canvas.DrawCircle(p+Vector2.Left*37,5,pink,false,2,true);
+            canvas.DrawCircle(p+Vector2.Left*27,5,pink,false,2,true);
+            canvas.DrawString(GameUi.Italic,p+new Vector2(-20,5),label,HorizontalAlignment.Center,66,13,
+                label=="RELEASE" ? GameUi.Amber : pink);
+            return;
+        }
         if (player.IsManual)
         {
             GameUi.Slab(canvas,new(p+new Vector2(-39,10),78,18),ink,4);

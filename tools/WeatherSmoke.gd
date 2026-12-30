@@ -229,14 +229,33 @@ func run():
 		await frames(8)
 		var last = material.get_shader_parameter("storm").x
 		assert(last > .99)
+		var sun = current_scene.find_child("PlanetSun",true,false)
+		var sky = current_scene.find_child("Horizon",true,false).material_override
+		var clouds = current_scene.find_child("CloudBank",true,false).material_override
+		var start = sun.basis.z
+		var night = sky.get_shader_parameter("night")
+		var brightest = night
+		var darkest = night
 		for step in 104:
 			await frames(60)
+			var darkness = sky.get_shader_parameter("night")
+			assert(absf(darkness-night)<.07 and darkness==clouds.get_shader_parameter("night"))
+			assert(is_equal_approx(clouds.get_shader_parameter("sun_slope"),sun.basis.z.x/sun.basis.z.y))
+			night = darkness
+			brightest = minf(brightest,night)
+			darkest = maxf(darkest,night)
+			if step==47: assert(start.distance_to(sun.basis.z)>.1)
+			if step==95: assert(start.distance_to(sun.basis.z)<.001 and brightest<.01 and darkest>.99)
 			var rain = material.get_shader_parameter("storm").x
 			assert(abs(rain-last) < .32)
 			if step in [27,53,79]: assert(rain == 0)
 			last = rain
 		assert(last > .99)
-		print("Full 104-second weather cycle passed")
+		rider.process_mode = Node.PROCESS_MODE_DISABLED
+		var held = sun.basis
+		await frames(20)
+		assert(held.is_equal_approx(sun.basis))
+		print("96-second daylight and 104-second weather cycles passed")
 	await check_daylight(fixtures)
 	await check_traffic(fixtures)
 	fixtures.queue_free()

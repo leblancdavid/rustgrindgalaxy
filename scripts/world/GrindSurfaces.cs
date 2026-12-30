@@ -130,7 +130,7 @@ public sealed partial class PlaceholderModels
         _railCap ??= SurfaceMaps.Bind(new ShaderMaterial {
             Shader = GD.Load<Shader>("res://scripts/world/RailCap.gdshader")
         },FinishMap.Rail);
-        float height = rail.IsWorn ? 5.7f : 3.5f;
+        float height = rail.IsWorn ? 5.7f : rail.IsSticky ? 5 : 3.5f;
         float Slope(GrindRail other) => other == null ? 0 : Mathf.Tan((other.GlobalRotation-rail.GlobalRotation)*.5f);
         var miter = new Vector2(Slope(rail.PrevRail),Slope(rail.NextRail));
         var cap = new MeshInstance3D {
@@ -140,6 +140,7 @@ public sealed partial class PlaceholderModels
         };
         root.AddChild(cap);
         cap.SetInstanceShaderParameter("worn",rail.IsWorn);
+        cap.SetInstanceShaderParameter("sticky",rail.IsSticky);
         cap.SetInstanceShaderParameter("miter",miter);
         cap.SetInstanceShaderParameter("section",new Vector4(offset,(int)finish,
             rail.PrevRail == null ? 1 : 0,rail.NextRail == null ? 1 : 0));
@@ -160,6 +161,27 @@ public sealed partial class PlaceholderModels
         var bright = face.Lerp(Ice,.44f);
         var brass = ArmorDetails.Brass;
         var rng = RailRandom(rail,style,offset);
+        if (rail.IsSticky)
+        {
+            // Paired white clamps make the magnetic lip legible without color.
+            for (float x=left+16;x<right-5;x+=52)
+                for (int i=-1;i<=1;i+=2)
+                    parts.Part(new(x+i*3,-5,0),new(2,8,14),Ice,.18f,lit:true);
+            if (rail.CourseLine>0)
+            {
+                var coil = new Color("ff49c7");
+                for (float x=left+20; x<right-14; x+=62)
+                {
+                    parts.Part(new(x,-14,0),new(30,10,12),Ink,finish:FinishMap.Radiator);
+                    for (int j=-2;j<=2;j++)
+                        parts.Part(new(x+5*j,-15,0),new(2.8f,9,14),coil,lit:true);
+                    parts.Part(new(x,-20,0),new(24,2,10),Cyan,lit:true);
+                }
+                if (rail.NextRail==null && rail.CourseLine<3)
+                    for (int j=0;j<4;j++)
+                        parts.Part(new(right-(j+.5f)*RailCourse.JumpDistance/4,-4,0),new(9,6,16),Gold,lit:true);
+            }
+        }
         void Run(float y,float z,float height,float depth,Color color,FinishMap finish) =>
             core.Part(new(0,y,z),new(w,height,depth),color,finish:finish);
         void Tube(float x,float y,float z,float length,float diameter,Color color,FinishMap finish) =>
@@ -370,7 +392,9 @@ public sealed partial class PlaceholderModels
         for (float x=24;x<rail.Width;x+=120)
         {
             var p = tile.ToLocal(rail.StartPoint.Lerp(rail.EndPoint,x/rail.Width));
-            float length = tile.GetGroundYAt(p.X)-p.Y-inset;
+            float floor = tile.GetGroundYAt(p.X);
+            if (floor == -1) continue;
+            float length = floor-p.Y-inset;
             if (length<=0) continue;
             var center = new Vector2(x-rail.Width/2,0)+new Vector2(0,-length/2-inset).Rotated(angle);
             yield return (p.X,center,length);

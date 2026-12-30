@@ -182,7 +182,7 @@ Listen for the change in reflections below a trapdoor, down in a waterfall basin
 
 ### Warnings players can learn
 
-The 146 enemy species share cues by attack type. Listen for a spring winding tight before a pounce, a descending rush before a dive, and a dragging tread on heavy machines. Larger bodies pitch the windup lower. A Bomb Bot's fuse accelerates as it approaches detonation.
+The 146 regular enemy species and 44 rail guards share cues by attack type. Listen for a spring winding tight before a pounce, a descending rush before a dive, and a dragging tread on heavy machines. Larger bodies pitch the windup lower. A Bomb Bot's fuse accelerates as it approaches detonation. The first approach to each avalanche or landslide triggers a crack; a creak warns of thorn roots.
 
 Two [approach messages](../scripts/game/CampaignStory.cs) give audible instructions: “Jump on the last tick” and “Hear that whistle?” Each [marked strike](CAMPAIGN_LOOP.md#sectors-and-progression) keeps its sound when the Crown borrows it.
 

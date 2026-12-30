@@ -194,7 +194,9 @@ func bonus(tile):
 			await frames()
 			assert(enemies(tile).is_empty())
 		5: await parkour(tile)
-		6: await grind()
+		6:
+			assert(status.contains("0/24 m"))
+			await grind()
 		7:
 			var heavy = enemies(tile)[0]
 			var other = dummy(rider,Vector2(-200,0),500)

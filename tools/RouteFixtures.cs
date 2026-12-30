@@ -15,6 +15,8 @@ public partial class RouteFixtures : Node
         var grindZones = new HashSet<Biome>();
         var passageZones = new HashSet<Biome>();
         var passages = new HashSet<Passage>();
+        var fields = new HashSet<(Passage,int)>();
+        var courses = new HashSet<(Biome,int)>();
         var rapids = new HashSet<Biome>();
         var powder = new HashSet<Biome>();
         var eventKinds = new HashSet<RideEvent>();
@@ -93,6 +95,20 @@ public partial class RouteFixtures : Node
                 var s = route.Segments[j];
                 if (s.Traversal is { Passage: not Passage.None } line)
                 {
+                    if (line.Passage>=Passage.LowGravity)
+                    {
+                        fields.Add((line.Passage,line.Variant));
+                        if (line.Passage!=PassageTile.LocalField(s.Zone) || route.CanPlaceTarget(j) ||
+                            route.Segments[j-1].Traversal?.IsCrossing==true ||
+                            route.Segments[j+1].Traversal is { IsCrossing:true } or { Event: not RideEvent.None }) return false;
+                    }
+                    if (line.Passage == Passage.LowGravity)
+                    {
+                        var flat = new MissionRoute(d,i+10,goal:goal,area:area,gravityDrop:false);
+                        if (s.Floor.Length!=2 || s.Floor[1].StartY-s.Floor[0].EndY!=(line.Variant switch { 1=>556,2=>360,_=>480 }) ||
+                            s.Floor[1].StartX!=s.Floor[0].EndX || flat.Segments[j].Floor.Length!=1 ||
+                            !route.Segments.Select(t=>t.Kind).SequenceEqual(flat.Segments.Select(t=>t.Kind))) return false;
+                    }
                     passageZones.Add(s.Zone);
                     passages.Add(line.Passage);
                     if (line.Passage == Passage.PowderFalls) powder.Add(s.Zone);
@@ -102,6 +118,13 @@ public partial class RouteFixtures : Node
                         if (s.Floor.Any(f => f.EndY < f.StartY ||
                             f.StartX >= PassageTile.LakeStart && f.EndY != f.StartY)) return false;
                     }
+                }
+                else if (s.Traversal is { Course:not null } course)
+                {
+                    courses.Add((s.Zone,course.Variant));
+                    var old = new MissionRoute(d,i+10,goal:goal,area:area,expanded:false);
+                    if (old.Segments.Any(t=>t.Traversal?.Course!=null || t.Traversal?.Passage>=Passage.Avalanche ||
+                        t.Traversal?.Variant>0) || !TraversalTile.Crossings.Contains(old.Segments[j].Traversal)) return false;
                 }
                 else kinds.Add(s.Kind);
                 zones.Add(s.Zone);
@@ -134,9 +157,11 @@ public partial class RouteFixtures : Node
             if (changes != route.Zones.Length-1) return false;
         }
         GD.Print($"{samples} routes: {zones.Count} biomes, {kinds.Count} segment designs, {passages.Count} passages across {passageZones.Count} biomes");
+        GD.Print($"Regional layouts: {fields.Count}, rail courses: {courses.Count}, rail biomes: {courses.Select(c=>c.Item1).Distinct().Count()}");
         GD.Print("Grind biomes: ",string.Join(", ",grindZones),"; missing: ",
             string.Join(", ",TraversalTile.GrindLines.Where(t => !kinds.Contains(t.Name)).Select(t => t.Name)));
         return zones.Count == Enum.GetValues<Biome>().Length && grindZones.SetEquals(zones) && kinds.Count == 127 &&
+            fields.Count==21 && courses.Count==zones.Count*3 &&
             designs.SetEquals(TraversalTile.RegionalLines.Values) &&
             eventKinds.Count == Enum.GetValues<RideEvent>().Length-1 &&
             rapids.SetEquals([Biome.Jungle,Biome.Hills,Biome.Caves,Biome.Wildwood,Biome.Mountain,Biome.Caldera,Biome.IceFjord]) &&
@@ -401,6 +426,78 @@ public partial class RouteFixtures : Node
         return true;
     }
 
+    private static int FieldVariant => OS.GetCmdlineUserArgs().Contains("--layout=1") ? 1 :
+        OS.GetCmdlineUserArgs().Contains("--layout=2") ? 2 : 0;
+
+    public bool PrepareFields(GameState state)
+    {
+        if (!PrepareGallery(state)) return false;
+        var run = state.ActiveMission;
+        run.GravityScale = 1;
+        var segments = run.Route.Segments;
+        segments.Clear();
+        // Leave a full tile either side for the neighboring skyline and wildlife.
+        foreach (var zone in new[] { Biome.Asteroid, Biome.Underwater, Biome.Caldera, Biome.SunDunes })
+        {
+            var flat = new MissionRoute.Segment(zone,"FlatRun",LevelTile.GetDefaultFloorSegments("FlatRun"),false);
+            var line = PassageTile.Design(PassageTile.LocalField(zone),zone,variant:FieldVariant);
+            segments.Add(flat);
+            segments.Add(new(zone,line.Name,line.Floor,false,line));
+            segments.Add(flat);
+        }
+        return true;
+    }
+
+    public bool PrepareTransfers(GameState state,int sweep)
+    {
+        if (OS.GetCmdlineUserArgs().Contains("--campaign"))
+        {
+            if (!state.PrepareReplay(false,"731")) return false;
+        }
+        else if (!PrepareGallery(state)) return false;
+        var run = state.ActiveMission;
+        run.GravityScale = 1;
+        run.EnemyDensity = 1;
+        var segments = run.Route.Segments;
+        segments.Clear();
+        void Flat(Biome zone) => segments.Add(new(zone,"FlatRun",LevelTile.GetDefaultFloorSegments("FlatRun"),false));
+        void Add(Biome zone,TraversalTile line) => segments.Add(new(zone,line.Name,line.Floor,false,line));
+        Flat(Biome.Mountain);
+        if (sweep<0)
+        {
+            foreach (var zone in new[] { Biome.Mountain,Biome.Barrens,Biome.Wildwood })
+                Add(zone,PassageTile.Design(PassageTile.LocalField(zone),zone,variant:FieldVariant));
+            foreach (var (zone,variant) in new[] { (Biome.Mountain,0),(Biome.Jungle,1),(Biome.IceFjord,2) })
+                Add(zone,RailCourse.Design(zone,variant));
+        }
+        else foreach (var zone in Enum.GetValues<Biome>())
+            Add(zone,RailCourse.Design(zone,sweep));
+        if (sweep<0)
+        {
+            // The first optional line rolls sticky with seed 5. Include
+            // both banks and a standard deck under the whole chain.
+            run.RunSeed = 5;
+            Add(Biome.City,new TraversalTile("Long grind",
+                [new(0,100,164,164),new(100,352,164,164),new(352,656,164,80),new(656,922,80,164),
+                    new(922,1180,164,164),new(1180,1280,164,164)],new(1120,108),[(1,4)],[]));
+        }
+        Flat(Biome.IceFjord);
+        return true;
+    }
+
+    public bool CheckPatrol(World world,LevelTile tile)
+    {
+        var guards = world.ActiveLevel.GetNode("SpawnedActors").GetChildren().OfType<BiomeMob>()
+            .Where(m=>m.RailPatrol && m.Position.X>=tile.Position.X && m.Position.X<tile.GetTileRightX()).ToArray();
+        var (rider,flyer) = MobRoster.RailPatrol(tile.Zone);
+        if (guards.Length!=2 || !guards.Any(g=>g.Species==flyer && g.IsFlyer && g.AirTarget) ||
+            guards.SingleOrDefault(g=>g.Grinding) is not { } mob || mob.Species!=rider || mob.AirTarget) return false;
+        var foot = mob.GroundContact().Foot;
+        var rails = tile.GetChildren().OfType<GrindRail>().ToArray();
+        return rails.Length==9 && rails.All(r=>r.IsSticky && !r.IsWorn) && rails.Any(r=>r.CourseLine==2 &&
+            foot.DistanceTo(r.GetPointAtProgress(r.GetProgressAtPoint(foot)))<.02f);
+    }
+
     // Compare the same take, pitch and gain in every gallery biome.
     public void SnapRail(World world)
     {
@@ -544,7 +641,9 @@ public partial class RouteFixtures : Node
         {
             foreach (var rail in t.GetChildren().OfType<GrindRail>())
             {
+                if (rail.IsSticky && rail.IsWorn) return false;
                 if (rail.NextRail is not { } next) continue;
+                if (rail.IsSticky!=next.IsSticky) return false;
                 if (next.PrevRail != rail || next.StartPoint.DistanceTo(rail.EndPoint) > .02f) return false;
                 if (next.GetParent() != t) seams++;
             }

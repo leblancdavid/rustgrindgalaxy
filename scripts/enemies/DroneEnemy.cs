@@ -87,9 +87,9 @@ public partial class DroneEnemy : EnemyBase
         FaceDirection(side);
 
         _fireTimer -= dt * AttackRate;
-        if (_fireTimer <= 0 && (CurrentState==EnemyState.Attack || GlobalPosition.DistanceTo(rider)<=AttackRange))
+        if (_fireTimer <= 0 && (CurrentState==EnemyState.Attack || GlobalPosition.DistanceTo(rider)<=AttackRange+RangeBonus))
         {
-            _fireTimer = FireCooldown;
+            _fireTimer = FireCooldown * CooldownScale;
             FireBullet();
         }
     }
@@ -110,13 +110,13 @@ public partial class DroneEnemy : EnemyBase
             case EnemyState.Alert:
                 if (distance > AggroDistance * 1.5f)
                     SetState(EnemyState.Patrol);
-                else if (distance <= AggroDistance * 0.7f)
+                else if (distance <= ChaseDistance)
                     SetState(EnemyState.Chase);
                 break;
             case EnemyState.Chase:
                 if (distance > AggroDistance * 1.5f)
                     SetState(EnemyState.Patrol);
-                else if (distance <= AttackRange)
+                else if (distance <= AttackRange + RangeBonus)
                     SetState(EnemyState.Attack);
                 break;
             case EnemyState.Attack:
@@ -133,7 +133,8 @@ public partial class DroneEnemy : EnemyBase
         var bullet = _bulletScene.Instantiate<BulletProjectile>();
         GetParent().AddChild(bullet);
 
-        var dir = AimDirection(Player.GlobalPosition - GlobalPosition);
+        var target = PatrolRank > 0 ? Player.HullCenter : Player.GlobalPosition;
+        var dir = PatrolAim(target - GlobalPosition,240);
         bullet.Shooter = this;
         bullet.Initialize(GlobalPosition, dir, 240.0f, ContactDamage);
 

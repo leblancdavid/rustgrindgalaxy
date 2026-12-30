@@ -34,9 +34,9 @@ public partial class PlayerController
         {
             string outcome = part.Active.Mode switch
             {
-                DuringMode.PerTarget when _normal.Attacks == 0 => $"Move within {SubmoduleCatalog.ContactRange} px.",
+                DuringMode.PerTarget when _normal.Attacks == 0 => $"Move within {RideUnits.Distance(SubmoduleCatalog.ContactRange)}.",
                 DuringMode.PerTarget => $"Contacts: {_normal.Attacks}",
-                DuringMode.Distance when _normal.Attacks == 0 => $"Travel {part.Active.DistancePixels} px to fire.",
+                DuringMode.Distance when _normal.Attacks == 0 => $"Travel {RideUnits.Distance(part.Active.DistancePixels)} to fire.",
                 _ => $"Casts: {_normal.Attacks}"
             };
             result += $"   ·   {part.Active.Name}   ·   {outcome}";

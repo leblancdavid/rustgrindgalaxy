@@ -282,9 +282,16 @@ public partial class Hud : CanvasLayer
     {
         // Give riders leaving a fast descent time to charge before the first jump.
         int next = _lastSegment + 1;
-        if (!_controls.Hints || world.InMine || world.SoloTrial || next >= _segments || next == _previewed || _remaining > 0) return;
+        if (!_controls.Hints || world.InMine || next >= _segments || next == _previewed || _remaining > 0) return;
         var tile = world.ActiveLevel.TileGenerator.ActiveTiles[next];
-        if (tile.Position.X-world.Player.Position.X > 420 || !world.Events.Pending(next)) return;
+        if (tile.Position.X-world.Player.Position.X > 420) return;
+        if (tile.IsRailCourse)
+        {
+            _previewed = next;
+            Notify($"Sticky rails ahead   /   Hold [{_controls.NameOf(3)}] to catch the pink line");
+            return;
+        }
+        if (world.SoloTrial || !world.Events.Pending(next)) return;
         _previewed = next;
         if (tile.Wall != null)
         {
@@ -371,6 +378,8 @@ public partial class Hud : CanvasLayer
                 _regionTint = new Color(MissionRoute.Regions[(int)tile.Zone].Accent);
                 _objective.QueueRedraw();
                 var hint = tile.CrossingHint;
+                if (tile.IsRailCourse)
+                    hint = _controls.Hints ? $"Hold [{_controls.NameOf(3)}]   •   Charge [{_controls.NameOf(2)}] and release on gold" : "Sticky rails";
                 if (tile is PassageTile { Kind:Passage.ZeroG })
                     hint = _controls.Hints ? $"Gravity offline   /   {_controls.ThrustHint} to thrust   ·   Release to drift" :
                         "Gravity offline   /   Boosters online";

@@ -42,6 +42,8 @@ public partial class ArcadeFixtures : Node
         var ride = new RideStyle();
         var records = new StyleRecords();
         if (ride.Grade!="D" || records.Available!=1) return false;
+        if (RideUnits.GrindProgress(479.99f,480)!="23.9/24 m" || RideUnits.GrindProgress(480,480)!="24/24 m" ||
+            MissionRoute.Brief(MissionGoal.RailRush,3)!="Grind 32 m in total") return false;
         foreach (var type in new[] { ModuleType.Flip, ModuleType.Grab, ModuleType.Grind })
             for (int i=0;i<TrickModule.Count(type);i++)
             {
@@ -78,7 +80,8 @@ public partial class ArcadeFixtures : Node
             }
         records.Paint = records.Trail = 3;
         var copy = JsonSerializer.Deserialize<StyleRecords>(JsonSerializer.Serialize(records));
-        if (copy.Mastered.Count!=72 || !copy.IsValid() || copy.RailPixels!=315 || ride.Grade!="S") return false;
+        if (copy.Mastered.Count!=72 || !copy.IsValid() || copy.RailPixels!=315 || ride.Grade!="S" ||
+            !ride.Distances.EndsWith("15.75 m rail")) return false;
         copy.Mastered.Add(999);
         if (copy.IsValid()) return false;
         var bare = new RideStyle();

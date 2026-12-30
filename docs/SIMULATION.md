@@ -204,7 +204,29 @@ Shatter pulses at grip and again 0.65 s later. The [charged-jump check](#offensi
 
 The multi-seed comparisons from **Earlier routes** through **Guardian inputs** predate adaptive submodule rolls and the +6% Grab speed on the first Nose grab. For current builds see the [live pilot instructions](GAMEPLAY_REVIEW.md#first-guardian-comparison) and [campaign forecast](#current-forecast).
 
-**Current second probe:** [FirstFlightSmoke](GAMEPLAY_REVIEW.md#first-hour-playtest) rides Cinder vents → Solar storm after the opening Extraction. With normal damage, the 96 px tractor beam and the Power 102 kit including Nose grab, seed 731 completed Recovery in 110.95 s with 28 minerals. Seed 732 completed Courier in 116.80 s with 24 minerals. These are individual runs with scripted inputs and advance knowledge of gap positions.
+**Ranked patrols:** [FirstFlightSmoke](GAMEPLAY_REVIEW.md#first-hour-playtest) cleared both opening Extractions without a death, equipped Nose grab (Power 102) and bought a second Basic probe. The pilot used normal damage and knew the gap positions in advance. The ride log recorded these individual runs:
+
+| Survey seed | Destination | Mission | Ride time | Deaths | Defeats |
+| --- | --- | --- | ---: | ---: | ---: |
+| 736 | Second | Miniboss | 96.65 s | 2 | 1 |
+| 738 | Second | Time trial | 90.97 s | 1 | 0 |
+| 738 | Third | Salvage rush | 91.08 s | 1 | 0 |
+
+On 738 with `--ride-third`, the pilot bought the third probe with earned scrap and kept the same equipment. It rode past every enemy on the asteroid and extracted with 19 minerals. Patrols dealt 145 damage and hazards dealt another 10.
+
+On the funded `PatrolSmoke` chart (731), the third Basic destination had 23 patrol enemies. Only three had 25 HP or less. The ground guard had 56 HP and the scout had 34 HP. Across seven missions, the test found 24 random sticky lines, including two at biome boundaries, and 22 worn lines.
+
+To isolate attack timing, the test starts the rider 21 m to the left of the shooter, then brakes on the first shot. Times below are physics ticks at 60 Hz. Repeat measures the time between the first shots of consecutive attacks, including all rounds in a volley. The rank 3 Sun Idol held its aim fixed throughout the 0.50 s warning.
+
+| Shooter | Patrol rank | Warning begins | First shot | Repeat |
+| --- | ---: | ---: | ---: | ---: |
+| Sun Idol | 0 | 38 | 73 | 156 |
+| Sun Idol | 3 | 24 | 54 | 117 |
+| Sun Idol | 6 | 15 | 42 | 92 |
+| Arc Welder | 0 | 53 | 79 | 161 |
+| Arc Welder | 3 | 39 | 61 | 125 |
+
+**Before patrol ranks:** With normal damage, the 4.8 m tractor beam and the Power 102 kit including Nose grab, seed 731 completed Recovery in 110.95 s with 28 minerals. Seed 732 completed Courier in 116.80 s with 24 minerals.
 
 **Earlier routes:** Eight runs in Godot 4.6.3 .NET used survey seeds 731–738, fixed 60 Hz physics, normal hull damage and the campaign starter kit. Each run bought a second Basic probe immediately after equipping Nose grab. All 16 rides extracted. The table uses one pass through the eight seeds before the arena checkpoint and survey changes; cargo varied on repeats.
 

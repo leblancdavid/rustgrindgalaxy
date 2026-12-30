@@ -3,11 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using Surface = GrindRail.Surface;
 
-// Lines have a safe lower deck. Crossings have real voids and use the normal beacon spacing.
+// Lines have a safe lower deck. Crossings have real voids; powered ones add an entrance beacon.
 public sealed record TraversalTile(string Name, FloorSegment[] Floor, Vector2 Prize,
     (int First, int Last)[] Chains, (int Left, int Right, int Y)[] Platforms,
     int LaunchX = 0, int BoostX = 0, int GrindX = 0, string Hint = "", RideEvent Event = RideEvent.None,
-    int RopeSag = 0, Surface[] Finishes = null, bool WornPlatforms = false, Passage Passage = Passage.None)
+    int RopeSag = 0, Surface[] Finishes = null, bool WornPlatforms = false, Passage Passage = Passage.None,
+    int Variant = 0, RailCourse Course = null)
 {
     public bool IsCrossing => Hint.Length > 0;
     public static readonly TraversalTile[] Crossings =
@@ -187,6 +188,11 @@ public sealed record TraversalTile(string Name, FloorSegment[] Floor, Vector2 Pr
 
     public void Build(LevelTile tile, LevelTile? previous)
     {
+        if (Course != null)
+        {
+            Course.Build(tile);
+            return;
+        }
         foreach (var (first,last) in Chains)
             tile.AddRailChain(first,last,42,220,0);
         for (int index = 0; index < Platforms.Length; index++)

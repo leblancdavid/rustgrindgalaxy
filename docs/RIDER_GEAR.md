@@ -80,7 +80,7 @@ These two choices per mineral join the three above. Each modifies an existing me
 | Verdant | +10–20% time a worn rail supports the rider | −5–10 pp of carried minerals lost on destruction |
 | Lumen | −15–25% balance shift at rail joints | +1–2 pp Ultimate charge per perfect landing |
 
-**Example · two rewards for one landing.** Equip a Solar piece with +25% perfect landing speed and a Lumen piece with +2 pp perfect landing charge. Land one aerial trick perfectly. The speed boost rises from 18 to 22.5 px/s where the speed cap allows. Base landing charge rises from 20% to 22% (15% for the trick plus 7% for precision). Both use the [normal perfect landing rules](GAMEPLAY_REVIEW.md#ride-recover-extract). Neither needs a synergy roll.
+**Example · two rewards for one landing.** Equip a Solar piece with +25% perfect landing speed and a Lumen piece with +2 pp perfect landing charge. Land one aerial trick perfectly. The speed boost rises from 0.9 to 1.125 m/s where the speed cap allows. Base landing charge rises from 20% to 22% (15% for the trick plus 7% for precision). Both use the [normal perfect landing rules](GAMEPLAY_REVIEW.md#ride-recover-extract). Neither needs a synergy roll.
 
 **Limits after stacking:**
 
@@ -95,14 +95,14 @@ These two choices per mineral join the three above. Each modifies an existing me
 
 | Mineral | Damage type | Attack bonus 1 | Attack bonus 2 | New · direct hits |
 | --- | --- | --- | --- | --- |
-| Cinder | +4.5–9% Cinder damage | +3–6% all damage dealt | +10–20% critical hit damage | +8–15% damage within 80 px |
+| Cinder | +4.5–9% Cinder damage | +3–6% all damage dealt | +10–20% critical hit damage | +8–15% damage within 4 m |
 | Solar | +4.5–9% Solar damage | +2–4 pp critical chance | +6–12% damage above normal riding speed | +8–15% damage while grinding |
 | Umbra | +4.5–9% Umbra damage | +8–15% damage to targets below 30% HP | +8–15% damage below 50% hull HP | +8–15% damage to isolated targets |
 | Azure | +4.5–9% Azure damage | +8–15% damage to chilled enemies | +8–15% damage to airborne enemies | +6–12% damage while the rider is airborne |
 | Verdant | +4.5–9% Verdant damage | +8–15% damage over time | +6–12% damage to corroded enemies | +8–15% damage to grouped targets |
-| Lumen | +4.5–9% Lumen damage | +6–12% damage to marked enemies | +6–12% damage while shielded | +8–15% damage from 200 px or farther |
+| Lumen | +4.5–9% Lumen damage | +6–12% damage to marked enemies | +6–12% damage while shielded | +8–15% damage from 10 m or farther |
 
-Only the damage type column requires matching attack damage. Check the new conditions at impact. A target is grouped if another living enemy is within 80 px of it; otherwise it is isolated. A group of five grants the same bonus per hit as a pair. A grinding rider counts as on a rail, even high above the ground.
+Only the damage type column requires matching attack damage. Check the new conditions at impact. A target is grouped if another living enemy is within 4 m of it; otherwise it is isolated. A group of five grants the same bonus per hit as a pair. A grinding rider counts as on a rail, even high above the ground.
 
 ### Hull · defense
 
@@ -110,7 +110,7 @@ Only the damage type column requires matching attack damage. Check the new condi
 | --- | --- | --- | --- | --- |
 | Cinder | +5–10% maximum hull HP | −6–12% contact damage taken | −10–20% knockback received | −10–20% explosion damage taken |
 | Solar | +2–4 pp dodge | +8–15% reflected damage | −6–12% damage taken while grinding | −6–12% damage taken above normal riding speed |
-| Umbra | +1–3% direct trick damage converted to repairs | −8–15% damage taken below 50% hull HP | +6–12% invulnerability after taking damage | −8–15% damage from attackers within 80 px |
+| Umbra | +1–3% direct trick damage converted to repairs | −8–15% damage taken below 50% hull HP | +6–12% invulnerability after taking damage | −8–15% damage from attackers within 4 m |
 | Azure | −6–12% damage taken while airborne | −10–20% failed landing recovery time | −8–16% projectile damage taken | −8–15% damage from airborne enemies |
 | Verdant | +6–12% hull repairs received | +0.3–0.6% maximum hull HP repaired per second | −10–20% harmful status duration | −6–12% damage taken at or above 80% hull HP |
 | Lumen | +8–15% shield capacity | +8–15% shield recharge rate | Armor: −3–6% all damage taken | +10–20% timed shield duration |

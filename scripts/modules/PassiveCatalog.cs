@@ -276,7 +276,7 @@ public static class PassiveCatalog
         Add(Umbra, Utility, "curse_duration", "Curse and weaken duration", 8, 15);
         Add(Umbra, Utility, "interrupt_delay", "Enemy attack delay from interrupts", 6, 12);
 
-        Add(Cinder, Offense, "close_damage", "Direct damage within 80 px", 8, 15);
+        Add(Cinder, Offense, "close_damage", $"Direct damage within {RideUnits.Distance(80)}", 8, 15);
         Add(Cinder, Defense, "blast_damage_taken", "Explosion damage taken", -20, -10);
         Add(Cinder, Movement, "downhill_acceleration", "Downhill acceleration", 6, 12);
         Add(Cinder, Utility, "strike_radius", "Flip and grind contact radius", 8, 15);
@@ -289,7 +289,7 @@ public static class PassiveCatalog
         Add(Solar, Utility, "perfect_speed", "Perfect landing speed boost", 15, 30);
 
         Add(Umbra, Offense, "isolated_damage", "Direct damage to isolated enemies", 8, 15);
-        Add(Umbra, Defense, "near_damage_taken", "Damage from attackers within 80 px", -15, -8);
+        Add(Umbra, Defense, "near_damage_taken", $"Damage from attackers within {RideUnits.Distance(80)}", -15, -8);
         Add(Umbra, Movement, "reversal_acceleration", "Reversal acceleration", 10, 20);
         Add(Umbra, Utility, "enemy_windup", "Enemy attack warning time", 6, 12, limit: .20f);
         Add(Umbra, Utility, "bullet_speed", "Enemy straight bullet speed", -8, -4, limit: .15f);
@@ -306,7 +306,7 @@ public static class PassiveCatalog
         Add(Verdant, Utility, "rail_durability", "Worn rail contact time", 10, 20);
         Add(Verdant, Utility, "mineral_retention", "Minerals retained on destruction", 5, 10, PercentagePoints, limit: .20f);
 
-        Add(Lumen, Offense, "distant_damage", "Direct damage at 200 px or farther", 8, 15);
+        Add(Lumen, Offense, "distant_damage", $"Direct damage at {RideUnits.Distance(200)} or farther", 8, 15);
         Add(Lumen, Defense, "shield_duration", "Timed barrier duration", 10, 20);
         Add(Lumen, Movement, "perfect_angle", "Perfect landing angle tolerance", 10, 20);
         Add(Lumen, Utility, "joint_shift", "Balance shift at rail joints", -25, -15);

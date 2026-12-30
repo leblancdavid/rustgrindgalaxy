@@ -181,7 +181,7 @@ public partial class InventoryScreen
             explanation.Text = _state.SaveError.Length==0 ? "Could not load that course." : _state.SaveError;
         }
         At(GameUi.Heading("CAREER BESTS",15),40,364,280,25).Modulate = GameUi.Cyan;
-        At(new Label { Text = $"Style      {style.HighScore:N0} pts\nAir           {style.AirSeconds:0.00} s\nGrind      {style.RailPixels:N0} px" },40,391,275,93);
+        At(new Label { Text = $"Style      {style.HighScore:N0} pts\nAir           {style.AirSeconds:0.00} s\nGrind      {RideUnits.Distance(style.RailPixels)}" },40,391,275,93);
 
         var families = new[] { ModuleType.Flip,ModuleType.Grab,ModuleType.Grind };
         At(GameUi.Heading($"MASTERY   /   {style.Mastered.Count} of 72",17),380,80,225,28).Modulate = Gold;
@@ -197,13 +197,13 @@ public partial class InventoryScreen
             grid.Clear();
             var type = families[index];
             bool rail = type==ModuleType.Grind;
-            challenge.Text = rail ? $"Finish a {RideStyle.LongGrind} px grind, then extract." : "Land this trick perfectly, then extract. PB = chain length.";
+            challenge.Text = rail ? $"Finish a {RideUnits.Distance(RideStyle.LongGrind)} grind, then extract." : "Land this trick perfectly, then extract. PB = chain length.";
             for (int i=0;i<TrickModule.Count(type);i++)
             {
                 int id = StyleRecords.Id(type,i);
                 bool done = style.Mastered.Contains(id);
                 int value = style.Best.GetValueOrDefault(id);
-                string pb = value==0 ? "—" : rail ? $"{value} px" : $"×{value}";
+                string pb = value==0 ? "—" : rail ? RideUnits.Distance(value) : $"×{value}";
                 grid.AddItem($"{(done ? "✓" : "·")}  {StyleRecords.Name(id)}   {pb}");
                 grid.SetItemCustomFgColor(i,done ? GameUi.Mint : GameUi.Paper);
             }

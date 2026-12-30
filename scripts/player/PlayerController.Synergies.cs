@@ -60,6 +60,7 @@ public partial class PlayerController
             string limited = existing + value * bonus.Factor > cap ? " (limit)" : "";
             return $"{from:0.##} → {to:0.##}{unit}{limited}";
         }
+        string Range(float pixels) => Scale(RideUnits.Meters(pixels), " m");
         string change = a.Id switch
         {
             _ when _firstHit > 0 => Scale(_firstHit / bonus.Factor, " damage"),
@@ -68,7 +69,7 @@ public partial class PlayerController
             "hardlight_shield" => Scale(_capacity * (held ? .15f : .2f) * power * (1 + Stats["shield_capacity"]), " HP"),
             "adaptive_shell" => Scale(_capacity * (held ? .05f * (1 + Stats["shield_recharge"]) : .12f)
                 * power * (1 + Stats["shield_capacity"]), held ? " HP/s" : " HP"),
-            "heat_screen" => Scale((held ? 45 : 80) * power, " px"),
+            "heat_screen" => Range((held ? 45 : 80) * power),
             "flash_step" when held => Scale(25 * power, "% dodge", 35, 100 * Stats["dodge"]),
             "flash_step" => Scale(.2f * power, " s"),
             "phase_skin" => Scale(.4f * power, " s"),
@@ -79,18 +80,18 @@ public partial class PlayerController
             "sanctuary" => Scale((held ? 20 : 40) * power, "% reduction", 90),
             "dread_field" => Scale((held ? 20 : 30) * power, "% reduction", 80),
             "combo_keeper" when held => Scale(35 * power, "% slower", 90),
-            "target_lock" when held => Scale(Stats.TargetRange, " px"),
-            "prospector" when held => Scale(260, " px"),
+            "target_lock" when held => Range(Stats.TargetRange),
+            "prospector" when held => Range(260),
             "trajectory_lens" when held => Scale(1.6f, " s"),
-            "survey_pulse" when held => Scale(320, " px"),
-            "thermal_scan" when held => Scale(250 * power, " px"),
-            "cryo_lock" when held => Scale(65 * power, " px"),
+            "survey_pulse" when held => Range(320),
+            "thermal_scan" when held => Range(250 * power),
+            "cryo_lock" when held => Range(65 * power),
             "thermal_scan" or "survey_pulse" or "reclaimer" => Scale(4 * power, " s"),
             "prospector" => Scale(5 * power, " s"),
             "target_lock" or "cryo_lock" => Scale(3 * power, " s"),
             "trajectory_lens" or "threat_fade" => Scale(2 * power, " s"),
-            "salvage_magnet" => Scale((held ? 25 : 75) * power * (1 + Stats["pickup_radius"]), " px added"),
-            "breach_charge" => Scale((held ? 40 : 80) * power * (1 + Stats["break_radius"]), " px"),
+            "salvage_magnet" => Range((held ? 25 : 75) * power * (1 + Stats["pickup_radius"])) + " added",
+            "breach_charge" => Range((held ? 40 : 80) * power * (1 + Stats["break_radius"])),
             "rail_magnet" => Scale(65 * power, "% extra reach"),
             "softfall" when !held => Scale(35, "% recovery saved"),
             "softfall" => Scale(25 * power, "% reduction", 90),

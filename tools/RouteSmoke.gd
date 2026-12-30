@@ -11,6 +11,11 @@ func ride(player, gaps, grind_only := false):
 	for i in gaps.size():
 		var gap = gaps[i]
 		var distance = gap.x-player.position.x
+		if gap.y-gap.x>700:
+			if distance<250 and player.position.x<gap.y+160:
+				grind = true
+				charge = player.CourseLine in [1,2] and player.RailRemaining<195 and player.RailRemaining>58
+			continue
 		# At boost speed a full jump can overshoot the middle island.
 		# Charge over one gap width for the first hop, then use the runway.
 		var island = i+1<gaps.size() and gaps[i+1].x-gap.y < 500
@@ -74,7 +79,8 @@ func run():
 		var beacons = get_nodes_in_group("route_beacons")
 		var arena = choice in [3,4,9,10]
 		var regular = floori((generator.GeneratedTileCount-1) / float(generator.BeaconInterval))
-		assert(beacons.size() == regular + int(arena))
+		var extra = generator.get_children().filter(func(t): return "IsRailCourse" in t and t.IsRailCourse and (roundi(t.position.x/1280)+1)%generator.BeaconInterval!=0)
+		assert(beacons.size() == regular + extra.size() + int(arena))
 		assert(gate.monitoring == (choice in [0,1,11,14]))
 		var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 		if choice == 0 and "--ride" in OS.get_cmdline_user_args():
@@ -178,7 +184,7 @@ func run():
 				for frame in 45:
 					if not player.IsGrinding: break
 					await physics_frame
-				assert(not player.IsGrinding and world.get_node("Hud/Style").text.ends_with(" px"))
+				assert(not player.IsGrinding and world.get_node("Hud/Style").text.ends_with(" m"))
 				player.ResetTransientState()
 		if choice in [2,6,8,10]:
 			for enemy in level.get_node("SpawnedActors").get_children():

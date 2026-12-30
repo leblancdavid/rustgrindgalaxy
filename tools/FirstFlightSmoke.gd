@@ -145,9 +145,33 @@ func run():
 	await tap(KEY_ENTER)
 	await frames()
 	await capture("first-paid-clear")
-	if "--survey-seed=736" in OS.get_cmdline_user_args():
+	if "--ride-third" in OS.get_cmdline_user_args():
+		await third_landing()
+	elif "--survey-seed=736" in OS.get_cmdline_user_args():
 		await compare_reward()
 	await finish("FIRSTFLIGHT SMOKE PASSED")
+
+func third_landing():
+	# Spend earned scrap, keep Nose grab and ride the asteroid Salvage rush.
+	await tap(KEY_ENTER)
+	await open_bridge()
+	await tap(KEY_E)
+	await tap(KEY_ENTER)
+	var menu = current_scene.get_node(MENU)
+	var chart = JSON.parse_string(FileAccess.get_file_as_string(SAVE)).Discoveries
+	assert(chart.size()==3 and menu.get_node("Browse/Brief/Patrol").text.contains("Patrol 3/6"))
+	var index = chart[2].Areas.find_custom(func(a): return a.Goal==7) # MissionGoal.Rush
+	assert(index>=0)
+	menu.get_node("Browse/Areas").get_child(index).grab_focus()
+	await tap(KEY_ENTER)
+	assert(current_scene.get_node("Hud/Notice").text.contains("Salvage rush"))
+	var report = await ride_to_gate(false)
+	var saved = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	assert(current_scene.Remaining>0 and saved.Objective==3)
+	var area = saved.Discoveries[2].Areas[index]
+	assert(area.TrialBiomePassages and area.TrialGravityDrop==(current_scene.find_child("LowGravity",true,false)!=null))
+	if report:
+		print("Third destination: %.2fs left. Deaths: %d. Damage taken: "%[current_scene.Remaining,report.Deaths],report.Received)
 
 func compare_reward():
 	# The second clear includes both the bonus Visor and the seeded Gorilla grab.
@@ -175,7 +199,7 @@ func compare_reward():
 	var totals = kit.find_child("Comparison",true,false).get_node("Totals")
 	assert(int(totals.get_child(2).get_child(3).text) == gain)
 	assert(totals.is_visible_in_tree())
-	assert(totals.find_children("*","Label",true,false).any(func(l): return l.text.contains("Burst · 80 px radius")))
+	assert(totals.find_children("*","Label",true,false).any(func(l): return l.text.contains("Burst · 4 m radius")))
 	await capture("first-power-gain")
 	var grab_id = gorilla.get_meta("id")
 	var state = root.get_node("GameState")

@@ -33,6 +33,12 @@ public partial class PlayerController : CharacterBody2D
 	[Export] public float CurrentAcceleration = 330f;
 	[Export] public float CurrentSpeedMultiplier = 2.15f;
 	[Export] public float IceCoastMultiplier = .15f;
+	[Export] public float PocketGravity = .38f;
+	[Export] public float PocketFallSpeed = 180f;
+	[Export] public float ReefLaunchHeight = 140f;
+	[Export] public float GeyserLaunchHeight = 240f;
+	[Export] public float HeadwindSpeedMultiplier = .66f;
+	[Export] public float TailwindSpeedMultiplier = 1.55f;
 	[Export] public float RotationLerpSpeed = 20.0f;
 	[Export] public float RotationSpeedDegrees = 480.0f;
 	[Export] public float LandingToleranceDegrees = 20.0f;
@@ -199,6 +205,8 @@ public partial class PlayerController : CharacterBody2D
 	private float _railTransitionTimer;
 	private float _railTransitionVisualRotation;
 	private float _grindElapsedTime;
+	private CollisionShape2D _hull = null!;
+	internal Vector2 HullCenter => _hull.GlobalPosition;
 	private float _airRotationRamp;
 	private float _airRotationRampDirection;
 	private Node2D _balanceIndicator = null!;
@@ -380,6 +388,7 @@ public partial class PlayerController : CharacterBody2D
 		{
 			if (!cue.Activation || !cue.Held || !Running.Ran) _sounds.Cast(cue);
 		};
+		_hull = GetNode<CollisionShape2D>("CollisionShape2D");
 		HullImpact += _sounds.Impact;
 		Intercepted += (_, _) => _sounds.Play(GameAudio.Cue.Block, -3, 1.18f);
 		DamageDealt += (enemy, point, dealt, _, _, _, critical, periodic, _) =>
@@ -492,12 +501,20 @@ public partial class PlayerController : CharacterBody2D
 			return;
 		}
 		PassageTile? passage = null;
+		bool drifting = false;
 		if (GetParent() is World ride)
 		{
 			UpdateRideStyle();
 			var tile = ride.ActiveLevel.TileGenerator.ActiveTiles[ride.SegmentIndex];
 			if (RideWallStep(tile.Wall, velocity, inputDirection, deltaSeconds,gravity)) return;
 			passage = tile as PassageTile;
+			if (passage is { Kind:Passage.LowGravity } && passage.InsideField(Position.X))
+			{
+				// Ease back to normal gravity above the suspended rock line.
+				float height = passage.Position.Y + passage.LeftGroundY - Position.Y;
+				gravity *= Mathf.Lerp(PocketGravity, 1, Mathf.SmoothStep(150, 245, height));
+				drifting = passage.BigDrop && Position.X-passage.Position.X >= passage.Lip.EndX;
+			}
 			if (passage?.InsideOutage(Position.X) == true)
 			{
 				Fly(passage,velocity,inputDirection,deltaSeconds);
@@ -540,6 +557,7 @@ public partial class PlayerController : CharacterBody2D
 		{
 			velocity.Y += gravity * deltaSeconds * (HoldingGrab && velocity.Y >= 0 ? _grabEffects.HangTimeGravityMultiplier : 1f)
 				* (velocity.Y >= 0 ? Mathf.Max(.15f, 1 + Stats["fall_gravity"] - Buff("lift")) : 1);
+			if (drifting) velocity.Y = Mathf.Min(velocity.Y, PocketFallSpeed);
 			if (Sustained("softfall") > 0) velocity.Y = Mathf.Min(velocity.Y, 240);
 			if (HoldingGrab && Power(TrickEffect.SoftfallField) > 0)
 				velocity.Y = Mathf.Min(velocity.Y, 330 / (1 + 0.5f * Power(TrickEffect.SoftfallField)));
@@ -562,6 +580,17 @@ public partial class PlayerController : CharacterBody2D
 		}
 
 		ApplyHorizontalMovement(ref velocity, inputDirection, deltaSeconds, wasOnFloor, gravity, passage);
+		if (passage is { Kind:Passage.ReefJets or Passage.Geyser } && passage.CatchVent(Position))
+		{
+			bool molten = passage.Kind == Passage.Geyser;
+			float height = molten ? GeyserLaunchHeight : ReefLaunchHeight;
+			float rise = Mathf.Max(0, height - (passage.Position.Y + passage.LeftGroundY - Position.Y));
+			velocity.Y = Mathf.Min(velocity.Y,-Mathf.Sqrt(2 * gravity * rise));
+			// Holding forward through an automatic launch should land level.
+			// Intentional ollies, trick keys and mid-flight steering still work.
+			if (wasOnFloor) _exitSteering = Mathf.Sign(inputDirection);
+			_sounds.Play(molten ? GameAudio.Cue.Ignite : GameAudio.Cue.Wake,-2);
+		}
 		_landingSpeed = velocity.Y;
 		var incoming = velocity;
 
@@ -599,7 +628,7 @@ public partial class PlayerController : CharacterBody2D
 		if (wasOnFloor && !IsOnFloor() && incoming.Y >= 0)
 		{
 			_edgeGrace = CoyoteSeconds * (1 + (_isChargingJump ? Stats["edge_grace"] : 0));
-			// Riding straight off a high waterfall stays level. A new direction
+			// Riding straight off a high ledge stays level. A new direction
 			// still spins the board, and a deliberate ollie uses normal controls.
 			if (passage is { BigDrop:true } && Mathf.Abs(Position.Y-passage.Position.Y-passage.Lip.EndY)<2
 				&& Position.X-passage.Position.X >= passage.Lip.EndX)
@@ -658,10 +687,11 @@ public partial class PlayerController : CharacterBody2D
 		float passive = 1 - Stats.Reduction(IsGrinding, !IsOnFloor(), bullet, contact, _life * 2 < _capacity,
 			explosion, Velocity.Length() > MoveSpeed, source != null && GlobalPosition.DistanceSquaredTo(source.GlobalPosition) <= 80*80,
 			source?.AirTarget == true, _life >= .8f * _capacity);
-		float exposed = Mathf.RoundToInt(amount * _hitScale) * passive;
+		float hitScale = _hitScale * (source?.PatrolDamage ?? 1);
+		float exposed = Mathf.RoundToInt(amount * hitScale) * passive;
 		int remaining = amount - LegacyArmor;
 		MineralType? guard = null;
-		float damage = remaining <= 0 ? 0 : Defend(Mathf.RoundToInt(remaining * _hitScale),
+		float damage = remaining <= 0 ? 0 : Defend(Mathf.RoundToInt(remaining * hitScale),
 			source, bullet, hazard, contact, passive, out guard);
 		if (OverclockImmune) damage = 0;
 		element ??= explosion ? MineralType.Cinder : hazard ? MineralType.Solar : null;
@@ -691,8 +721,8 @@ public partial class PlayerController : CharacterBody2D
 			float direction = Mathf.Abs(incoming.X) > .01f ? Mathf.Sign(incoming.X)
 				: source == null ? -GetVisualTravelDirection() : Mathf.Sign(GlobalPosition.X - source.GlobalPosition.X);
 			float push = direction * 70 * through * (1 + Stats["knockback_received"]);
-			if (IsGrinding) _balanceValue += push / 280;
-			else _pendingBoostImpulse.X += push;
+			if (!IsGrinding) _pendingBoostImpulse.X += push;
+			else if (!StickyGrind) _balanceValue += push / 280;
 		}
 		if (hazard && Buff("purge") == 0) Store("shock_slow", .25f, 1.2f * (1 + Stats["harmful_duration"]));
 		_invulnerabilityTimeRemaining = RecoveryProtection;

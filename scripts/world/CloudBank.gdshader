@@ -10,6 +10,7 @@ uniform float wind;
 uniform float seed_offset;
 uniform float open_sky;
 uniform float sun_slope;
+uniform float night;
 uniform vec4 terrain; // Sand, woodland, alpine, mesas
 uniform float district;
 
@@ -54,7 +55,7 @@ void vertex() {
 
 void fragment() {
     vec2 p = panorama+vec2(seed_offset,.5);
-    vec3 haze = mix(zenith,dusk,.19+.09*weather.z);
+    vec3 haze = mix(zenith,dusk,(.19+.09*weather.z)*(1.-.68*night));
     vec2 clouds = p+vec2(wind,0.);
     float n = vapor(clouds*vec2(3.6,10.));
     float wisp = noise_at((p+vec2(1.6*wind,0.))*vec2(7.,54.));

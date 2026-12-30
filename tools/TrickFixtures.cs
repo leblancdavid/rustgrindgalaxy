@@ -476,16 +476,16 @@ public partial class TrickFixtures : Node
         string Reach(string id,TrickTrigger slot,ModuleType type = ModuleType.Flip) =>
             EquipmentArt.AttackRange(SubmoduleCatalog.Active(id),slot,type,new RiderStats());
         Check(Reach("gravity_well",TrickTrigger.OnComplete).StartsWith("Ranged") &&
-            Reach("gravity_well",TrickTrigger.During).Contains("45 px ahead"), "Well placement");
-        Check(Reach("halo_blades",TrickTrigger.OnStart).Contains("345 px") &&
-            Reach("halo_blades",TrickTrigger.During,ModuleType.Ultimate).Contains("82.8 px"), "Blade reach");
-        Check(Reach("prism_beam",TrickTrigger.During).Contains("414 px") &&
-            Reach("frost_nova",TrickTrigger.OnStart).Contains("100 px") &&
-            Reach("caustic_wake",TrickTrigger.OnComplete).Contains("80 px wide"), "Offense ranges");
-        Check(Reach("void_rupture",TrickTrigger.OnComplete).Contains("80 px") &&
-            Reach("void_rupture",TrickTrigger.During).Contains("30 px"), "Rupture reach");
+            Reach("gravity_well",TrickTrigger.During).Contains("2.25 m ahead · 3.6 m radius"), "Well placement");
+        Check(Reach("halo_blades",TrickTrigger.OnStart).Contains("17.25 m") &&
+            Reach("halo_blades",TrickTrigger.During,ModuleType.Ultimate).Contains("4.14 m"), "Blade reach");
+        Check(Reach("prism_beam",TrickTrigger.During).Contains("20.7 m") &&
+            Reach("frost_nova",TrickTrigger.OnStart).Contains("5 m") &&
+            Reach("caustic_wake",TrickTrigger.OnComplete).Contains("4 m wide"), "Offense ranges");
+        Check(Reach("void_rupture",TrickTrigger.OnComplete).Contains("4 m") &&
+            Reach("void_rupture",TrickTrigger.During).Contains("1.5 m"), "Rupture reach");
         Check(Reach("velocity_cannon",TrickTrigger.During,ModuleType.Grab).StartsWith("Hold") &&
-            EquipmentArt.AttackTiming(SubmoduleCatalog.Active("velocity_cannon"),ModuleType.Grab,.22f) == "Every 100 px of travel" &&
+            EquipmentArt.AttackTiming(SubmoduleCatalog.Active("velocity_cannon"),ModuleType.Grab,.22f) == "Every 5 m of travel" &&
             !Reach("velocity_cannon",TrickTrigger.OnStart).Contains("Every"), "Cannon charge");
         Check(EquipmentArt.AttackTiming(SubmoduleCatalog.Active("static_discharge"),ModuleType.Grab,.22f) ==
             "Once per enemy on contact", "Repeated contact does not count as a timed pulse");

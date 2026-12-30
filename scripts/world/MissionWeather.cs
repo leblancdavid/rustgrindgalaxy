@@ -34,7 +34,6 @@ internal sealed class MissionWeather
     private readonly ShaderMaterial _bank = new() { Shader = GD.Load<Shader>("res://scripts/world/CloudBank.gdshader") };
     private readonly ShaderMaterial _material = new(), _near = new();
     private float _lastTime;
-    private readonly float _sunSlope;
     public float WindTravel { get; private set; }
     public Vector4 Sunlight { get; private set; }
     internal bool SteadyLights => _settings.ReducedMotion || _settings.ReducedFlash;
@@ -47,8 +46,6 @@ internal sealed class MissionWeather
         _horizon.SetShaderParameter("orbital",_orbital);
         _settings = view.GetNode<GameState>("/root/GameState").Settings;
         _near.Shader = _material.Shader = GD.Load<Shader>("res://scripts/world/Weather.gdshader");
-        _sunSlope = sun.X/Mathf.Max(.25f,sun.Y);
-        _bank.SetShaderParameter("sun_slope",_sunSlope);
         _bank.SetShaderParameter("seed_offset",_seed&255);
         _horizon.SetShaderParameter("seed_offset",_seed&255);
         _near.SetShaderParameter("foreground",true);
@@ -116,10 +113,21 @@ internal sealed class MissionWeather
         return pattern[index].Blend(pattern[(index+1)&3],mix);
     }
 
-    public WeatherState Update(Vector3 focus,Vector3 rider,float time,Biome previous,Biome zone,float blend,
-        MissionLighting.Daylight hour)
+    public WeatherState Update(Vector3 focus,Vector3 rider,float time,Biome previous,LevelTile tile,float blend,
+        MissionLighting lighting)
     {
+        var zone = tile.Zone;
+        var hour = lighting.Hour;
+        var sun = lighting.SunDirection;
+        float slope = sun.X/Mathf.Max(.25f,sun.Y);
+        _bank.SetShaderParameter("sun_slope",slope);
         var state = _orbital ? default : Sample(_seed,previous,time).Blend(Sample(_seed,zone,time),blend);
+        if (tile is PassageTile { Kind:Passage.Sandstorm })
+        {
+            float x = rider.X-tile.Position.X;
+            float front = Mathf.SmoothStep(0,PassageTile.FieldStart,Mathf.Min(x,MissionRoute.Width-x));
+            state = state.Blend(Storm with { Wind = -165 },front);
+        }
         // Integrate wind so a new front never teleports the particles.
         if (!ReducedMotion) WindTravel += state.Wind*(time-_lastTime)*(1+.27f*Mathf.Sin(time*1.63f));
         _lastTime = time;
@@ -144,13 +152,13 @@ internal sealed class MissionWeather
             Weight(Biome.Abyss),_orbital ? 1 : 0));
         // Keep the beam and its footprint on the trail in world coordinates.
         float land = _orbital ? 0 : 1-cave-Weight(Biome.Underwater)-Weight(Biome.Station);
-        Sunlight = new(_sunSlope,WindTravel*.24f+(_seed&255)*23,
-            land*(.36f+.64f*state.Sun)*(1-.79f*state.Cloud),Weight(Biome.Underwater));
+        Sunlight = new(slope,WindTravel*.24f+(_seed&255)*23,
+            land*(.36f+.64f*state.Sun)*(1-.79f*state.Cloud)*(1-.88f*hour.Night),Weight(Biome.Underwater));
         _material.SetShaderParameter("sunlight",Sunlight);
         _material.SetShaderParameter("drift",_settings.ReducedMotion ? 0 : time);
         var accent = new Color(MissionRoute.Regions[(int)previous].Accent)
             .Lerp(new Color(MissionRoute.Regions[(int)zone].Accent),blend);
-        float daylight = _orbital ? 0 : hour.Tint*(1-Weight(Biome.Underwater)-cave-Weight(Biome.SunDunes)-Weight(Biome.Caldera));
+        float daylight = _orbital ? 0 : hour.Tint*(1-Weight(Biome.Underwater)-cave-Weight(Biome.Caldera));
         accent = accent.Lerp(hour.Horizon,daylight);
         _material.SetShaderParameter("horizon",accent);
         var sky = new Color(MissionRoute.Regions[(int)previous].Sky)
@@ -160,10 +168,12 @@ internal sealed class MissionWeather
             surface.SetShaderParameter("zenith",sky);
             surface.SetShaderParameter("dusk",accent);
             surface.SetShaderParameter("weather",new Vector3(state.Cloud,state.Fog,state.Sun));
+            surface.SetShaderParameter("night",hour.Night);
             surface.SetShaderParameter("open_sky",1-Weight(Biome.Underwater)-cave);
         }
         SkyLayer(_horizon);
         SkyLayer(_bank);
+        _horizon.SetShaderParameter("sun_y",.28f-.01f*hour.Elevation);
         _horizon.SetShaderParameter("lumen",Weight(Biome.SunDunes));
         _horizon.SetShaderParameter("polar",Weight(Biome.Mountain)+Weight(Biome.IceFjord)+Weight(Biome.Dynamo));
         _bank.SetShaderParameter("terrain",new Vector4(Weight(Biome.Desert)+Weight(Biome.SunDunes),

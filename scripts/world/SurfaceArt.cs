@@ -8,12 +8,13 @@ public sealed partial class PlaceholderModels
     private ShaderMaterial _railCap;
 
     internal static void Planet(Node3D parent,Vector3 center,float radius,Color day,Color night,
-        Vector3 sun,float? tilt,Color dust,int seed = 0)
+        Vector3 sun,float? tilt,Color dust,int seed = 0,List<ShaderMaterial>? orbitMaterials = null)
     {
         ShaderMaterial Finish(string name)
         {
             var mat = new ShaderMaterial { Shader = GD.Load<Shader>($"res://scripts/world/{name}.gdshader") };
             mat.SetShaderParameter("sun_dir",sun);
+            orbitMaterials?.Add(mat);
             return mat;
         }
         var bands = Finish("Planet");

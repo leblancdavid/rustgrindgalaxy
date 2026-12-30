@@ -7,6 +7,9 @@ public sealed class LandingArea
     public double BestSeconds { get; set; }
     public long? TrialSeed { get; set; }
     public bool TrialOpening { get; set; }
+    public bool TrialBiomePassages { get; set; }
+    public bool TrialGravityDrop { get; set; }
+    public bool TrialExpandedRoute { get; set; }
     public TrialRecord Trial { get; set; }
 }
 

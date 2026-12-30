@@ -15,7 +15,8 @@ public static partial class SubmoduleCatalog
         }
 
         Add(Cinder, Offense, "flamethrower", "Flamethrower", Continuous,
-            "Track enemies with a fire cone for 0.4 s. Hotter within 120 px.", "Track with a fire cone. Heat falls by half from 120 to 280 px.");
+            $"Track enemies with a fire cone for 0.4 s. Hotter within {RideUnits.Distance(120)}.",
+            $"Track with a fire cone. Heat falls by half from {RideUnits.Distance(120)} to {RideUnits.Distance(280)}.");
         Add(Cinder, Offense, "blast_furnace", "Blast Furnace", Pulse,
             "Blast nearby enemies outward. +50% damage in the inner half.", "Pulse fire rings. +50% damage in the inner half.");
         Add(Cinder, Offense, "cinder_mortar", "Cinder Mortar", Pulse,
@@ -25,7 +26,7 @@ public static partial class SubmoduleCatalog
         Add(Cinder, Defense, "backdraft", "Backdraft", Reactive,
             "Absorb one hit and explode.", "Absorb a hit and explode. The shell reforms in 2 s.", interval: 2);
         Add(Cinder, Defense, "heat_screen", "Heat Screen", Reactive,
-            "Vaporize nearby hostile bullets.", "Burn one bullet within 45 px every 0.4 s.", interval: 0.4f);
+            "Vaporize nearby hostile bullets.", $"Burn one bullet within {RideUnits.Distance(45)} every 0.4 s.", interval: 0.4f);
         Add(Cinder, Movement, "rocket_kick", "Rocket Kick", Continuous,
             "Burst forward without changing vertical speed.", "Thrust forward up to the speed cap.");
         Add(Cinder, Movement, "blast_lift", "Blast Lift", Continuous,
@@ -33,7 +34,7 @@ public static partial class SubmoduleCatalog
         Add(Cinder, Movement, "afterburner", "Afterburner", Continuous,
             "Raise top speed by 25% for 1.5 s.", "Build up to 35% extra top speed over 2 s of uninterrupted travel.");
         Add(Cinder, Utility, "breach_charge", "Breach Charge", PerTarget,
-            "Break nearby crates and weak barricades, releasing their contents.", "Break destructible props within 40 px.");
+            "Break nearby crates and weak barricades, releasing their contents.", $"Break destructible props within {RideUnits.Distance(40)}.");
         Add(Cinder, Utility, "smelter", "Smelter", Pulse,
             "Tag the nearest enemy for one extra scrap if defeated within 4 s.", "Tag one untagged nearby enemy per pulse. One bonus per enemy.");
         Add(Cinder, Utility, "thermal_scan", "Thermal Scan", Continuous,
@@ -42,7 +43,7 @@ public static partial class SubmoduleCatalog
         Add(Verdant, Offense, "acid_spit", "Acid Spit", Pulse,
             "Light hit, then 3 s of corrosion. Reapplying refreshes it.", "Refresh corrosion on the nearest enemy. Doses don't stack.");
         Add(Verdant, Offense, "spore_bloom", "Spore Bloom", Pulse,
-            "Infect for 3 s. A kill spreads 2 s of acid within 105 px.", "Favor fresh targets. Kill within 3 s to spread acid once.");
+            $"Infect for 3 s. A kill spreads 2 s of acid within {RideUnits.Distance(105)}.", "Favor fresh targets. Kill within 3 s to spread acid once.");
         Add(Verdant, Offense, "caustic_wake", "Caustic Wake", Continuous,
             "Drop acid three times. Hits on the way down and coats the ground for 2 s.",
             "Rain acid below the board. The trail burns for 1.5 s. Overlaps don't stack.");
@@ -59,7 +60,8 @@ public static partial class SubmoduleCatalog
         Add(Verdant, Movement, "rebound", "Rebound", Continuous,
             "Hold jump at the next clean landing to bounce.", "Build bounce strength while traveling. Release jump before landing to decline.");
         Add(Verdant, Utility, "salvage_magnet", "Salvage Magnet", Continuous,
-            "Extend the tractor beam by 75 px and pull loose scrap.", "Extend the tractor beam by 25 px and pull loose scrap.");
+            $"Extend the tractor beam by {RideUnits.Distance(75)} and pull loose scrap.",
+            $"Extend the tractor beam by {RideUnits.Distance(25)} and pull loose scrap.");
         Add(Verdant, Utility, "prospector", "Prospector", Continuous,
             "Highlight the nearest mineral patch and its type for 5 s.", "Highlight visible patches and point to the nearest uncollected one.");
         Add(Verdant, Utility, "reclaimer", "Reclaimer", PerTarget,
@@ -89,12 +91,12 @@ public static partial class SubmoduleCatalog
         Add(Azure, Utility, "trajectory_lens", "Trajectory Lens", Continuous,
             "Show the predicted landing point for 2 s.", "Update the landing projection and flag unsafe ground.");
         Add(Azure, Utility, "cryo_lock", "Cryo Lock", Continuous,
-            "Disable the nearest electrical hazard for 3 s.", "Suppress electrical hazards within 65 px until the rider passes.");
+            "Disable the nearest electrical hazard for 3 s.", $"Suppress electrical hazards within {RideUnits.Distance(65)} until the rider passes.");
 
         Add(Solar, Offense, "chain_lightning", "Chain Lightning", Pulse,
             "Light hit on the nearest enemy. Jump twice, losing 25% per jump.", "Each pulse jumps up to twice, losing 25% damage per jump.");
         Add(Solar, Offense, "velocity_cannon", "Velocity Cannon", Distance,
-            "Fire one bolt. Faster riding or grinding increases damage.", "Fire every 100 px. Faster riding or grinding hits harder.", distance: 100);
+            "Fire one bolt. Faster riding or grinding increases damage.", $"Fire every {RideUnits.Distance(100)}. Faster riding or grinding hits harder.", distance: 100);
         Add(Solar, Offense, "static_discharge", "Static Discharge", PerTarget,
             "Touch an enemy within 1.5 s to shock it and nearby enemies.", "Deliver one heavy shock per enemy touched each trick.");
         Add(Solar, Defense, "mirror_coil", "Mirror Coil", Reactive,
@@ -112,7 +114,8 @@ public static partial class SubmoduleCatalog
         Add(Solar, Utility, "overcharger", "Overcharger", Continuous,
             "Increase Ultimate charge earned by 30% for 2 s.", "Increase charge from hits and rail travel by 20%.");
         Add(Solar, Utility, "dynamo", "Dynamo", Distance,
-            "Earn 5% Ultimate charge for the next 120 px of uninterrupted travel.", "Earn 2% charge per 100 px, capped at 12% per trick.", distance: 100);
+            $"Earn 5% Ultimate charge for the next {RideUnits.Distance(120)} of uninterrupted travel.",
+            $"Earn 2% charge per {RideUnits.Distance(100)}, capped at 12% per trick.", distance: 100);
         Add(Solar, Utility, "relay", "Relay", Continuous,
             "Shorten other non-Relay submodule cooldowns by 0.5 s.", "Other non-Relay submodule cooldowns recover 25% faster.");
 
@@ -154,7 +157,7 @@ public static partial class SubmoduleCatalog
         Add(Umbra, Defense, "dread_field", "Dread Field", Continuous,
             "Lower nearby enemies' outgoing damage by 30% for 2 s.", "Nearby enemies deal 20% less damage inside the field.");
         Add(Umbra, Movement, "shadow_dash", "Shadow Dash", PerTarget,
-            "Dash up to 60 px, stopping at terrain or rail ends.", "Burst forward on passing each new enemy.");
+            $"Dash up to {RideUnits.Distance(60)}, stopping at terrain or rail ends.", "Burst forward on passing each new enemy.");
         Add(Umbra, Movement, "slipstream", "Slipstream", Continuous,
             "Pull toward the nearest enemy ahead, stopping short of contact.", "Accelerate when closing on a visible enemy ahead.");
         Add(Umbra, Movement, "ghost_descent", "Ghost Descent", Continuous,

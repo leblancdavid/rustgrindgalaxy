@@ -96,7 +96,7 @@ public sealed partial class PlaceholderModels
         }
         foreach (var s in spans)
         {
-            if (tile is PassageTile { BigDrop:true } drop && s.StartX == drop.PoolX) continue;
+            if (tile is PassageTile { DropsToPool:true } drop && s.StartX == drop.PoolX) continue;
             bool upper = split && s.StartY < tile.LeftGroundY;
             bool stepped = stairs && IsStairSlope(s);
             int count = stepped ? 16 : tile.Transition ? 16 : 1;

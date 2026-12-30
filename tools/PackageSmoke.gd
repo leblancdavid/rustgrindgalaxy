@@ -41,7 +41,7 @@ func equip_grab(menu):
 	if matches.size() != 1 or matches[0].accessibility_name != "Nose grab" or not matches[0].has_meta("recent"): return false
 	matches[0].grab_focus()
 	var details = kit.find_child("ItemDetails",true,false)
-	if not details.is_visible_in_tree() or not details.get_parsed_text().contains("Ranged · 345 px"): return false
+	if not details.is_visible_in_tree() or not details.get_parsed_text().contains("Ranged · 17.25 m"): return false
 	if not details.get_parsed_text().contains("Tap · Reach 0.09s · Release 0.11s"): return false
 	kit.find_child("Equip",true,false).pressed.emit()
 	await tree.physics_frame

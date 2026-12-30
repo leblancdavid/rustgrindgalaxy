@@ -66,7 +66,8 @@ func run():
 	var generator = world.get_node("LevelRoot/TileLevelIndustrial/TileGenerator")
 	var beacons = get_nodes_in_group("route_beacons")
 	assert(generator.BeaconInterval == 6)
-	assert(beacons.size() == floori((generator.GeneratedTileCount - 1) / 6.0))
+	var extra = generator.get_children().filter(func(t): return "IsRailCourse" in t and t.IsRailCourse and (roundi(t.position.x/1280)+1)%6!=0)
+	assert(beacons.size() == floori((generator.GeneratedTileCount - 1) / 6.0)+extra.size())
 	var beacon = beacons[0]
 	var view = root.get_camera_3d().get_parent()
 	var gate = view.get_node("ExtractionGate")

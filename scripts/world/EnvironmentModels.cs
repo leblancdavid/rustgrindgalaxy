@@ -147,15 +147,17 @@ public sealed partial class PlaceholderModels
 
     internal void ReflectLights(CombatLighting combat) => _lighting.ReflectLights(combat);
 
-    internal WeatherState UpdateLandscape(Vector3 focus, RiderModel rider, float velocityX, float time,
-        Biome previous, Biome zone, float blend)
+    internal WeatherState UpdateLandscape(Vector3 focus, RiderModel rider, float velocityX, float time, float rideTime,
+        Biome previous, LevelTile tile, float blend)
     {
-        var weather = _weather.Update(focus,rider.Position,time,previous,zone,blend,_lighting.Hour);
+        var zone = tile.Zone;
+        _lighting.SetTime(rideTime);
+        var weather = _weather.Update(focus,rider.Position,time,previous,tile,blend,_lighting);
         float lightTime = _weather.SteadyLights ? 0 : time;
         UpdateHighlights(lightTime);
         _vistaLights.SetShaderParameter("clock",lightTime);
         _plume?.SetShaderParameter("clock",lightTime);
-        _vistaLights.SetShaderParameter("power",.64f+.23f*weather.Cloud+.22f*weather.Fog-.18f*weather.Sun);
+        _vistaLights.SetShaderParameter("power",.64f+.23f*weather.Cloud+.22f*weather.Fog-.18f*weather.Sun+.38f*_lighting.Hour.Night);
         _lighting.SetRegion(previous,zone,blend,weather);
         rider.ReflectSky(_lighting.SkyReflection);
         float elapsed = Mathf.Max(0,time-_lastLandscapeTime);

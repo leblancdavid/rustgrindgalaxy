@@ -437,10 +437,11 @@ public partial class MissionView3D : Node3D
         _speedLead = _preferences.ReducedMotion ? Vector3.Zero : cut ? aim
             : _speedLead.Lerp(aim,1-Mathf.Exp(-4*(float)delta));
         var target = follow + _speedLead;
-        // Look down the waterfall as the rider clears its lip. Keep the landing
+        // Look down a long drop as the rider clears its lip. Keep the landing
         // above the trick bar even at the highest fall speed.
         bool plunge = tile is PassageTile { BigDrop:true } drop && !player.IsOnFloor() && player.Velocity.Y > 0
-            && drop.OnChannel(player.Position.X-drop.Position.X) && player.Position.Y > drop.Position.Y+drop.Lip.EndY;
+            && player.Position.X-drop.Position.X >= drop.Basin.StartX && player.Position.X-drop.Position.X < drop.Basin.EndX
+            && player.Position.Y > drop.Position.Y+drop.Lip.EndY;
         if (plunge && !_preferences.ReducedMotion) target.Y = follow.Y - Mathf.Min(132,player.Velocity.Y*.14f);
         var boss = _world.ActiveLevel.Boss;
         bool arena = IsInstanceValid(boss) && boss.ShowArena;
@@ -491,7 +492,7 @@ public partial class MissionView3D : Node3D
         _models.UpdatePassages(_wearTime);
         var previous = tiles[Mathf.Max(0,segment-1)].Zone;
         float blend = tile.Transition ? Mathf.SmoothStep(0, MissionRoute.Width, player.Position.X - tile.Position.X) : 1;
-        _feedback.RideWeather = _models.UpdateLandscape(cameraCenter, _rider, player.Velocity.X, _time, previous, tile.Zone, blend);
+        _feedback.RideWeather = _models.UpdateLandscape(cameraCenter, _rider, player.Velocity.X, _time, _wearTime, previous, tile, blend);
 
         _gate.ShowState(_world.CanExtract(),(float)delta,_preferences.ReducedMotion);
         Vector2? threat = null;

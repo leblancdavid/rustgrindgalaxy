@@ -39,6 +39,45 @@ public static class MobRoster
     public static readonly MobSpecies Carrier = new("Storm Carrier", MobBody.Carrier, "728ec9",
         MobAttack.Rain, 180, .72f, 2.4f, 175, MobRole.Heavy);
 
+    // Light rivals ride the middle line. Interceptors guard the last jump
+    // from above, using the local chassis and a separate attack pattern.
+    internal static (MobSpecies Rider,MobSpecies Flyer) RailPatrol(Biome zone)
+    {
+        var (rider,shot,flyer,air) = zone switch
+        {
+            Biome.Industrial => ("Flux Rat",MobAttack.Pulse,"Spark Cutter",MobAttack.Strafe),
+            Biome.Station => ("Seal Runner",MobAttack.Mark,"Hull Needle",MobAttack.Dive),
+            Biome.Jungle => ("Vine Skater",MobAttack.Fork,"Canopy Hornet",MobAttack.Rain),
+            Biome.Hills => ("Burr Racer",MobAttack.Recall,"Pollen Glider",MobAttack.Dive),
+            Biome.Desert => ("Sand Racer",MobAttack.Snipe,"Glasswing",MobAttack.Strafe),
+            Biome.Mountain => ("Ice Carver",MobAttack.Pulse,"Peak Harrier",MobAttack.Dive),
+            Biome.Underwater => ("Coral Slider",MobAttack.Mark,"Surf Bell",MobAttack.Helix),
+            Biome.Caves => ("Crystal Grub",MobAttack.Recall,"Dripstone Kite",MobAttack.Rain),
+            Biome.Ruins => ("Relic Skater",MobAttack.Fork,"Temple Watcher",MobAttack.Mark),
+            Biome.City => ("Neon Courier",MobAttack.Snipe,"Traffic Hawk",MobAttack.Strafe),
+            Biome.Asteroid => ("Orbit Crawler",MobAttack.Pulse,"Comet Shard",MobAttack.Dive),
+            Biome.Barrens => ("Fault Runner",MobAttack.Fork,"Cinder Skate",MobAttack.Strafe),
+            Biome.Outpost => ("Signal Jack",MobAttack.Mark,"Beacon Seeker",MobAttack.Helix),
+            Biome.Hangar => ("Launch Dolly",MobAttack.Recall,"Bay Hornet",MobAttack.Dive),
+            Biome.GunDeck => ("Fuse Skater",MobAttack.Snipe,"Flak Spotter",MobAttack.Rain),
+            Biome.Reactor => ("Coil Rider",MobAttack.Pulse,"Plasma Eel",MobAttack.Strafe),
+            Biome.Caldera => ("Magma Skater",MobAttack.Fork,"Flare Moth",MobAttack.Dive),
+            Biome.Dynamo => ("Volt Runner",MobAttack.Recall,"Arc Hunter",MobAttack.Strafe),
+            Biome.SunDunes => ("Mirror Beetle",MobAttack.Mark,"Corona Kite",MobAttack.Helix),
+            Biome.Abyss => ("Shadow Racer",MobAttack.Snipe,"Chasm Owl",MobAttack.Dive),
+            Biome.IceFjord => ("Floe Skater",MobAttack.Recall,"Rime Dart",MobAttack.Rain),
+            Biome.Wildwood => ("Bark Rider",MobAttack.Pulse,"Thistle Moth",MobAttack.Helix),
+            _ => throw new System.ArgumentOutOfRangeException(nameof(zone))
+        };
+        var native = Locals[zone];
+        float power = shot switch { MobAttack.Pulse => 83, MobAttack.Mark => 45, MobAttack.Snipe => 345, _ => 215 };
+        float speed = air switch { MobAttack.Dive => 355, MobAttack.Rain => 186, MobAttack.Mark => 52, _ => 250 };
+        return (new(rider,GroundPacks[zone].Body,native.Ground.Shell,shot,
+                shot==MobAttack.Pulse ? 146 : 244,.52f,1.75f,power,MobRole.Runner),
+            new(flyer,native.Air.Body,MissionRoute.Regions[(int)zone].Accent,air,
+                air==MobAttack.Rain ? 175 : 262,.57f,1.88f,speed,MobRole.Runner));
+    }
+
     private static MobSpecies PackRunner(string name, MobBody body, string color) =>
         new(name, body, color, MobAttack.Pounce, 135, .34f, 1.55f, 215, MobRole.PackRunner);
 

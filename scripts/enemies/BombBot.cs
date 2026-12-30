@@ -23,6 +23,8 @@ public partial class BombBot : EnemyBase
     public override void _Ready()
     {
         base._Ready();
+        SelfDestructTimer *= CooldownScale;
+        RollSpeed *= 1 + .09f * PatrolRank;
         _glowVisual = GetNodeOrNull<Polygon2D>("VisualContainer/Sprite/GlowVisual");
         if (_glowVisual != null)
             _glowVisual.Visible = false;

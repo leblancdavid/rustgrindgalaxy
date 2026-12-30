@@ -81,6 +81,9 @@ public partial class GameState
                 var area = site.Areas[i];
                 if (area == null || !Enum.IsDefined(area.Goal) || (area.Goal == MissionGoal.Boss) != (i == Campaign.Signal)
                     || area.Clears < 0 || area.Visits < area.Clears || area.BestSeconds < 0 ||
+                    area.TrialBiomePassages && (area.Clears==0 || area.TrialSeed==null) ||
+                    area.TrialGravityDrop && !area.TrialBiomePassages ||
+                    area.TrialExpandedRoute && (!area.TrialBiomePassages || area.TrialOpening) ||
                     area.Trial is { } trial && (!trial.Valid || trial.Day!=0 || area.Clears==0))
                     throw new System.Text.Json.JsonException("Invalid landing area.");
             }
@@ -154,6 +157,7 @@ public partial class GameState
     {
         run.Power = ContractPower(site, run.Goal);
         run.Sector = site.Sector;
+        run.PatrolRank = Campaign.PatrolRank(Data,site);
         switch (run.Sector)
         {
             case 0:
@@ -234,6 +238,9 @@ public partial class GameState
             {
                 area.TrialSeed = run.RunSeed;
                 area.TrialOpening = run.Opening;
+                area.TrialBiomePassages = true;
+                area.TrialGravityDrop = run.Route.Segments.Any(s => s.Traversal?.Passage==Passage.LowGravity);
+                area.TrialExpandedRoute = run.Route.Expanded;
             }
             area.Clears++;
             bool best = run.RideSeconds > 0 && (area.BestSeconds == 0 || run.RideSeconds < area.BestSeconds);

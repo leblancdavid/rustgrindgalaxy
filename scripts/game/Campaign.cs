@@ -183,6 +183,16 @@ public static class Campaign
 
     internal static int SurveyTier(GameData d, ProbeTier probe) => Math.Clamp(1 + d.Sector / 2 + (int)probe, 1, 5);
 
+    // Use chart order, so buying another probe or upgrading equipment never
+    // strengthens an earlier patrol. The first extraction keeps its lesson.
+    internal const int MaxPatrolRank = 6;
+    internal static int PatrolRank(GameData data, DiscoveryRecord site)
+    {
+        if (data.CompletedMissionCount == 0) return 0;
+        int earlier = data.Discoveries.TakeWhile(s => s != site).Count(s => s.Sector == site.Sector);
+        return Math.Min(MaxPatrolRank,site.DifficultyTier + site.Sector + Math.Min(3,earlier));
+    }
+
     public static void Survey(GameData d, DiscoveryRecord site, int power)
     {
         site.Sector = d.Sector;

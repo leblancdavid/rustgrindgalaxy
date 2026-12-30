@@ -208,6 +208,7 @@ func run():
 		area.pressed.emit()
 		await frames()
 		var patrol = menu.get_node("Browse/Brief/Patrol").text
+		assert(patrol.contains("Patrol %d/6"%mini(4,index+1)))
 		if not reverse: await capture("survey-%d"%index)
 		menu.get_node("Actions/LaunchButton").pressed.emit()
 		await scene_changed
@@ -225,7 +226,8 @@ func run():
 		check_scenery(tiles)
 		for tile in tiles:
 			if tile == tiles[0] or tile.Transition or tile.Zone in seen: continue
-			if tile.GetGroundYAt(540) == -1 or "Kind" in tile or tile.Event != 0: continue
+			# An island can have ground at the sample point but a gap on approach.
+			if tile.CrossingHint!="" or tile.GetGroundYAt(540) == -1 or "Kind" in tile or tile.Event != 0: continue
 			seen[tile.Zone] = true
 			# Show the long natural approaches and clear the crest in front
 			# of the reactor and magnetic coils.

@@ -38,7 +38,7 @@ internal sealed class RideStyle
     internal int Chain => _air.Count;
     internal string Grade => Score switch { >=1200 => "S", >=700 => "A", >=350 => "B", >=100 => "C", _ => "D" };
     internal string Record { get; private set; } = "";
-    internal string Distances => $"{_ride.AirSeconds:0.00}s air   ·   {_ride.RailPixels} px rail";
+    internal string Distances => $"{_ride.AirSeconds:0.00}s air   ·   {RideUnits.Distance(_ride.RailPixels)} rail";
     internal string Summary => $"STYLE  {Grade}   /   {Score:N0} pts   ·   {Distances}";
     internal void Clear() => _air.Clear();
     internal void ResetTravel()

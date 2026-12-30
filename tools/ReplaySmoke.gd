@@ -8,9 +8,16 @@ func layout():
 	for tile in level.get_node("TileGenerator").get_children():
 		if tile.has_method("GetGroundYAt"):
 			result.append([tile.position, tile.Zone, tile.CrossingHint, tile.GetGroundYAt(600)])
+			for rail in tile.get_children():
+				if "IsSticky" in rail:
+					result.append([rail.global_position, rail.IsSticky, rail.IsWorn])
 	for actor in level.get_node("SpawnedActors").get_children():
 		result.append([actor.scene_file_path, actor.position])
 	return result
+
+func optional_rails():
+	return get_nodes_in_group("grind_rails").filter(func(r):
+		return r.IsSticky and r.CourseLine == 0 and not r.PrevRail).size()
 
 func run():
 	var state = root.get_node("GameState")
@@ -18,6 +25,8 @@ func run():
 	change_scene_to_file("res://scenes/world/World.tscn")
 	await scene_changed
 	var original = layout()
+	var variants = optional_rails()
+	assert(variants > 0)
 	await frames(40)
 	var panel = current_scene.get_node("Hud/RideDebug")
 	assert(panel.visible and panel.text.contains(SEED))
@@ -98,6 +107,7 @@ func run():
 	reload_current_scene()
 	await scene_changed
 	assert(layout() != original)
+	assert(optional_rails() != variants)
 	await frames(12)
 	# A contact channel checks distance every frame but strikes each target once.
 	rider = current_scene.get_node("Player")

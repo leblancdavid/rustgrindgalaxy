@@ -45,6 +45,14 @@ public partial class GrindRail : Node2D
     private float _wear;
     private float _repair;
     public bool IsWorn => _wornRoot != null;
+    public bool IsSticky { get; internal set; }
+    // 1–3 are the powered jumps over a gap. Ordinary sticky lines have no motor.
+    public int CourseLine { get; internal set; }
+    internal void MakeSticky()
+    {
+        for (var span = this; span != null; span = span.NextRail)
+            span.IsSticky = true;
+    }
     public bool IsCollapsed => _wornRoot is { _repair: > 0 };
     public float Strain => (_wornRoot?._wear ?? 0) / WearSeconds;
     // All bends move with the board, but stored wear alone never moves a line.
@@ -55,6 +63,7 @@ public partial class GrindRail : Node2D
     // One budget for the entire line, including bends and cross-tile links.
     internal void MarkWorn()
     {
+        if (IsSticky) return;
         for (var span = this; span != null; span = span.NextRail)
             span._wornRoot = this;
     }

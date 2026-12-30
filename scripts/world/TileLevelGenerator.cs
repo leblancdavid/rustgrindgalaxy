@@ -317,7 +317,7 @@ public partial class TileLevelGenerator : Node2D
             tile.ApplyTextureTheme(themePair);
         }
 
-        if (GeneratedTileCount < MinLevelTiles && (GeneratedTileCount + 1) % Mathf.Max(6, BeaconInterval) == 0)
+        if (tile.IsRailCourse || GeneratedTileCount < MinLevelTiles && (GeneratedTileCount + 1) % Mathf.Max(6, BeaconInterval) == 0)
             PlaceBeacon(tile);
 
         _activeTiles.Add(tile);

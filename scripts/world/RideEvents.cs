@@ -40,7 +40,12 @@ public sealed class RideEvents(World world, MissionRunData mission)
         _ => ("", "")
     };
     internal string Clock => _seconds > 0 ? $"{_seconds:0.0}s" : "";
-    internal string Count => Active == RideEvent.Relay ? "" : $"{Progress}/{Target}" + (Active == RideEvent.Grind ? " px" : "");
+    internal string Count => Active switch
+    {
+        RideEvent.Relay => "",
+        RideEvent.Grind => RideUnits.GrindProgress(Progress,Target),
+        _ => $"{Progress}/{Target}"
+    };
     public string Status => Active == RideEvent.None ? "" : $"{Prompt.Title}   •   {Prompt.Goal}   {Count}   {Clock}".TrimEnd();
 
     public void Defeated(EnemyBase enemy)
@@ -222,7 +227,9 @@ public sealed class RideEvents(World world, MissionRunData mission)
             var enemy = scene.Instantiate<BiomeMob>();
             enemy.Configure(species, air);
             float scale = mission.Opening ? .1f : air ? .12f : .2f;
+            if (mission.PatrolRank>0) scale = air ? .2f : .29f;
             enemy.MaxHealth = mission.Power == 0 ? 2 : Mathf.Max(1,Mathf.RoundToInt(mission.Power * scale));
+            enemy.ConfigurePatrol(mission.PatrolRank);
             enemy.Position = DomeCenter + new Vector2(side*dx,air ? -116 : -12);
             Add(enemy);
         }
