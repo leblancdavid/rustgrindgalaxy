@@ -332,7 +332,8 @@ public partial class InventoryScreen
             $"{source.Item.Active.Name}   /   {Trigger(source.Slot.Value)}");
         Prefix(Column(row,name,Mineral(source.Mineral)),source.Mineral.ToString(),18);
         decimal amount = adding ? source.Percent : -source.Percent;
-        if (alreadyActive) Column(row,"Shared ",Muted,59);
-        else Column(row,$"{amount:+0.##;-0.##}{Unit(stat)} ",ChangeColor((float)amount,stat.Maximum < 0),59);
+        var value = alreadyActive ? Column(row,"Shared ",Muted,80) :
+            Column(row,$"{amount:+0.##;-0.##}{Unit(stat)} ",ChangeColor((float)amount,stat.Maximum < 0),80);
+        new RollBadge(source.Roll).Attach(value);
     }
 }

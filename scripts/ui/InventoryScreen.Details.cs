@@ -218,8 +218,10 @@ public partial class InventoryScreen
         foreach (var id in trick.Slots.Values.SelectMany(c => c.PassivesFor(type)).Select(p => p.Id).Distinct())
         {
             var stat = PassiveCatalog.Get(id);
-            var amount = _detailStats.Sources(id).Where(s => s.Host.InstanceId == item.InstanceId).Sum(s => s.Percent);
-            text += "\n" + Paint($"{amount:+0.##;-0.##;0}{Unit(stat)}",GameUi.Mint) + "  " + stat.Stat;
+            var sources = _detailStats.Sources(id).Where(s => s.Host.InstanceId == item.InstanceId).ToArray();
+            // A sum of several chips has no single roll. Inspect each socket for its meter.
+            if (sources.Length == 1) text += "\n" + Passive(sources[0].Roll,sources[0].Percent);
+            else text += "\n" + Paint($"{sources.Sum(s => s.Percent):+0.##;-0.##;0}{Unit(stat)}",GameUi.Mint) + "  " + stat.Stat;
             if (id == "ultimate_trick_speed" && !_detailStats.TimedUltimate) text += Paint("  ·  Inactive",Gold);
             else if (_detailStats.Raw(id) != _detailStats[id])
                 text += Paint($"  ·  Rider cap {_detailStats[id]*100:+0.##;-0.##;0}{Unit(stat)}",Gold);
@@ -269,7 +271,7 @@ public partial class InventoryScreen
             if (part.ActiveId == "shatter") text += "\nFrost Nova also chills. Ice Lance doesn't.";
             text += $"\n{Inline("Socket",16)} " + Section("CHIP PASSIVES",GameUi.Mint) +
                 (type == ModuleType.Ultimate ? Paint("   ·   2× included",Gold) : "");
-            foreach (var roll in part.PassivesFor(type)) text += "\n" + Passive(part,roll,type);
+            foreach (var roll in part.PassivesFor(type)) text += "\n" + Passive(roll,part.FittedValue(roll,type));
             text += "\n" + Paint(part.Quality.ToString(),QualityColor(part.Quality)) + $" · {part.LevelLabel}" +
                 "\n" + Paint(part.Mineral.ToString(),Mineral(part.Mineral)) + $" · {part.Active.Role} · Output {trick.Rating(type)*part.Strength:0.#}";
             var matches = PotentialSources(_detailLoadout,_detailHost).Where(s => s.Targets(type,slot,part)).Select(s => s.Name).Distinct();

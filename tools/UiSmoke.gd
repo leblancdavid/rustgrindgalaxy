@@ -104,7 +104,9 @@ func compare_spare():
 	assert(comparison_text(totals).contains("Ollie charge rate 0% 12% +12%"))
 	assert(comparison_text(parts).contains("Ollie charge rate 0% → 12% +12%"))
 	views.get_node("Details").pressed.emit()
-	assert(inventory.find_child("ItemDetails",true,false).get_parsed_text().contains("Ollie charge rate: +12%"))
+	var jump_details = inventory.find_child("ItemDetails",true,false)
+	assert(jump_details.get_parsed_text().contains("+12%  Ollie charge rate"))
+	assert(jump_details.text.contains("Base roll: 12%   ·   Low: 10%   ·   Best: 20%"))
 	await frames(10)
 	await capture("ui-ollie")
 	spare.grab_focus()
@@ -284,10 +286,13 @@ func compare_spare():
 	var combined = info.get_parsed_text()
 	assert(combined.contains("COMBINED PASSIVES") and combined.contains("2× included"))
 	assert(combined.count("All damage taken") == 1 and combined.contains("-64.8%") and combined.contains("Rider cap -50%"))
+	# Only the two single-source lines have a roll. The capped sum combines three chips.
+	assert(info.text.count("PassiveRoll.svg") == 2)
 	assert(not info.get_v_scroll_bar().visible)
 	await capture("ui-combined")
 	sockets.get_node("Start").grab_focus()
 	assert(info.get_parsed_text().contains("Legendary · Level 10 · Focus") and info.get_parsed_text().contains("-21.6%"))
+	assert(info.text.count("PassiveRoll.svg") == 3 and info.text.contains("Base roll: -6%   ·   Low: -3%   ·   Best: -6%"))
 	# Still support scrolling on a smaller display, with the sockets in view.
 	var full_size = info.size
 	info.size.y = 78
@@ -307,6 +312,7 @@ func compare_spare():
 	var ult_bonuses = ult_bench.find_child("ChipBonuses",true,false)
 	assert(ult_bonuses.get_child_count() == 15) # Column headers, output and three fitted bonuses.
 	assert(comparison_text(ult_bonuses).contains("All damage taken -21.6%"))
+	assert(ult_bonuses.get_children().any(func(cell): return cell.text=="-21.6%" and cell.tooltip_text.contains("Base roll: -6%")))
 	assert(ult_bench.find_child("ChipDetails",true,false).get_parsed_text().contains("2× bonuses included"))
 	assert(ult_bench.get_global_rect().encloses(ult_bench.find_child("Complete",true,false).get_global_rect()))
 	await pad(JOY_BUTTON_B)
@@ -348,6 +354,12 @@ func compare_spare():
 	assert(bonuses.contains("+9%  Trick damage") and bonuses.count("Trick damage") == 1)
 	assert(bonuses.contains("-10%  Projectile damage taken") and bonuses.count("Projectile damage taken") == 1)
 	assert(not bonuses.contains("BY TRICK") and not bonuses.contains("Flip damage"))
+	# Query the actual hover targets at both the meter and the adjacent text.
+	var details = inventory.find_child("ItemDetails",true,false)
+	for x in [10,45]:
+		var tips = range(0,int(details.size.y),4).map(func(y): return details.get_tooltip(Vector2(x,y)))
+		assert("Base roll: 9%   ·   Low: 6%   ·   Best: 12%" in tips)
+		assert("Base roll: -10%   ·   Low: -8%   ·   Best: -16%" in tips)
 	await capture("ui-loose-bonuses")
 	await pad(JOY_BUTTON_A)
 	assert(inventory.has_node("TrickWorkshop"))

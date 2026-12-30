@@ -55,12 +55,14 @@ public sealed record GearItem(string Id, ModuleType Type, ModuleRarity Rarity, s
             { OllieBonus = type == ModuleType.Ollie ? PassiveCatalog.RollOllie(rng ?? Random.Shared) : null };
     }
 
-    public static string Describe(ModuleInstance module)
+    public static string Describe(ModuleInstance module, Func<PassiveRoll,decimal,string>? formatBonus = null)
     {
+        string Bonus(PassiveRoll roll, decimal value) =>
+            formatBonus?.Invoke(roll,value) ?? roll.Describe(value);
         string synergy = module.Synergy is { } line ? $"\nSynergy · {line.Describe(module.Trick)}" : "";
         if (module.Gear is { } gear)
             return $"{module.DisplayName} · Lv {gear.Level} · {module.Rarity}{synergy}\n" +
-                string.Join("\n", gear.Passives.Select(p => PassiveCatalog.Get(p.Id).Describe(gear.Scaled(p))));
+                string.Join("\n", gear.Passives.Select(p => Bonus(p,gear.Scaled(p))));
         if (module.Trick is { } trick)
         {
             var type = module.ModuleType;
@@ -75,7 +77,7 @@ public sealed record GearItem(string Id, ModuleType Type, ModuleRarity Rarity, s
         }
         var effects = ModuleEffectResolver.ResolveModule(module);
         var lines = new List<string>();
-        if (module.OllieBonus is { } jump) lines.Add(PassiveCatalog.Get(jump.Id).Describe(jump.Value));
+        if (module.OllieBonus is { } jump) lines.Add(Bonus(jump,jump.Value));
         if (effects.LandingDamage > 0) lines.Add($"Landing burst: {Mathf.RoundToInt(effects.LandingDamage)} damage");
         if (effects.LandingArmorSeconds > 0) lines.Add($"Landing armor: {effects.LandingArmorSeconds:0.00}s");
         if (effects.LaunchHeightBonus > 0) lines.Add($"Launch: +{RideUnits.Speed(effects.LaunchHeightBonus)}");

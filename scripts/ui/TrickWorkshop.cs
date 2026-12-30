@@ -579,26 +579,32 @@ public partial class TrickWorkshop : ScrollContainer
         Prefix(Cell("Active output",GameUi.Paper),"Plasma",16);
         if (compare) Cell(Output(current),GameUi.Muted,true);
         Cell(Output(next),GameUi.Paper,true);
-        var before = current?.PassivesFor(type).ToDictionary(r => r.Id,r => current.FittedValue(r,type)) ?? [];
-        var after = next.PassivesFor(type).ToDictionary(r => r.Id,r => next.FittedValue(r,type));
+        var before = current?.PassivesFor(type).ToDictionary(r => r.Id,r => (Roll:r, Amount:current.FittedValue(r,type))) ?? [];
+        var after = next.PassivesFor(type).ToDictionary(r => r.Id,r => (Roll:r, Amount:next.FittedValue(r,type)));
         foreach (var key in before.Keys.Union(after.Keys))
         {
             var stat = SubmoduleCatalog.Passive(key);
             var unit = Unit(stat);
-            string Value(Dictionary<string,decimal> rolls) =>
-                rolls.TryGetValue(key,out var v) ? $"{v:+0.##;-0.##;0}{unit}" : "—";
+            var prior = before.GetValueOrDefault(key);
+            var proposed = after.GetValueOrDefault(key);
+            void Value((PassiveRoll Roll, decimal Amount) bonus, Color tint, bool showRoll)
+            {
+                var cell = Cell(bonus.Roll == null ? "—" : $"{bonus.Amount:+0.##;-0.##;0}{unit}",tint,true);
+                if (showRoll && bonus.Roll != null) new RollBadge(bonus.Roll).Attach(cell);
+            }
             string label = stat.Stat;
             float cap = RiderStats.Limit(key);
-            float gain = (float)((after.GetValueOrDefault(key)-before.GetValueOrDefault(key))/100);
+            float gain = (float)((proposed.Amount-prior.Amount)/100);
             if (equipped && gain != 0 && (Math.Abs(stats.Raw(key)+gain) > cap || Math.Abs(stats.Raw(key)) > cap))
             {
                 float change = Math.Clamp(stats.Raw(key)+gain,-cap,cap)-stats[key];
                 label += $"   ·   Capped change {change*100:+0.##;-0.##;0}{unit}";
             }
             Prefix(Cell(label,GameUi.Paper),"Socket",16);
-            if (compare) Cell(Value(before),GameUi.Muted,true);
+            // An upgrade keeps the same roll. A swap can compare two different ones.
+            if (compare) Value(prior,GameUi.Muted,true);
             bool loss = stat.Maximum < 0 ? gain > 0 : gain < 0;
-            Cell(Value(after),loss ? GameUi.Warning : GameUi.Mint,true);
+            Value(proposed,loss ? GameUi.Warning : GameUi.Mint,!upgrade);
         }
     }
 

@@ -4,7 +4,7 @@ using System.Linq;
 
 public sealed class RiderStats
 {
-    public record Contribution(ModuleInstance Host, TrickTrigger? Slot, SubmoduleItem? Item, decimal Percent)
+    public record Contribution(ModuleInstance Host, TrickTrigger? Slot, SubmoduleItem? Item, PassiveRoll Roll, decimal Percent)
     {
         public MineralType Mineral => Item?.Mineral ?? Host.Gear?.Mineral ?? Host.CategoryMinerals[0];
     }
@@ -59,8 +59,9 @@ public sealed class RiderStats
         _totals.Clear();
         _sources.Clear();
         TimedUltimate = loadout.Ultimate?.Trick?.Slots.GetValueOrDefault(TrickTrigger.During)?.Active.TimedAttack == true;
-        void Add(string id, Contribution source)
+        void Add(Contribution source)
         {
+            string id = source.Roll.Id;
             _totals[id] = _totals.GetValueOrDefault(id) + source.Percent;
             if (!_sources.TryGetValue(id, out var list)) _sources[id] = list = new();
             list.Add(source);
@@ -68,16 +69,16 @@ public sealed class RiderStats
         foreach (var host in loadout.GetAllModules())
         {
             if (host.OllieBonus is { } jump)
-                Add(jump.Id, new(host, null, null, jump.Value));
+                Add(new(host, null, null, jump, jump.Value));
             if (host?.Gear is { } gear)
                 foreach (var roll in gear.Passives)
-                    Add(roll.Id, new(host, null, null, gear.Scaled(roll)));
+                    Add(new(host, null, null, roll, gear.Scaled(roll)));
             if (host?.Trick == null) continue;
             foreach (var (slot, sub) in host.Trick.Slots)
                 foreach (var roll in sub.PassivesFor(host.ModuleType))
                 {
                     decimal value = sub.FittedValue(roll,host.ModuleType);
-                    Add(roll.Id, new(host, slot, sub, value));
+                    Add(new(host, slot, sub, roll, value));
                 }
         }
     }

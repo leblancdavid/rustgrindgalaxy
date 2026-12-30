@@ -40,6 +40,8 @@ Each of the six minerals has equal weight. The bonus uses a separate seed and le
 
 Mission Power sets the level and quality independently of the slot. Below Power 120, gear is level 1. From 120 onward, roll `1 + floor((Power − 100) / 20)` plus −1, 0 or +1, limited to levels 1–21. Each level above 1 adds **2% of the base roll**, up to +40% at level 21. A +10% Flip damage roll at level 11 contributes +12%. Gear has a fixed level; Augments works on tricks and submodules.
 
+The [five bars](GAMEPLAY_REVIEW.md#reading-item-icons) rate each passive before level scaling. Hover over that 12% bonus to see its 10% base roll in the 6–12% range. Only a base roll of 12% earns five gold bars. Larger reductions also earn more bars: 16% less projectile damage is the best roll and 8% is the weakest.
+
 | Mission Power | Gear level | Common | Uncommon | Rare | Epic | Legendary | Unique |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 100 | 1 | 95% | 5% | 0% | 0% | 0% | 0% |

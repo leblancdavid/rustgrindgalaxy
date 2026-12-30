@@ -8,7 +8,7 @@ public partial class InventoryScreen : ColorRect
 {
     private static readonly Color Gold = GameUi.Amber, Muted = GameUi.Muted, Ink = GameUi.Ink;
     private readonly Control _page = new() { Size = new(960,540) };
-    private readonly RichTextLabel _info = new() { Name = "ItemDetails", BbcodeEnabled = true };
+    private readonly RichTextLabel _info = new() { Name = "ItemDetails", BbcodeEnabled = true, HintUnderlined = false };
     private readonly Button _equip = new() { Name = "Equip" }, _work = new() { Name = "Workshop" };
     private readonly Button _scrap = new() { Name = "Scrap" }, _back = new() { Name = "Back" };
     private readonly Label _placement = GameUi.Heading("",14);
@@ -988,11 +988,17 @@ public partial class InventoryScreen : ColorRect
 
     private static string Paint(string value, Color tint) => $"[color=#{tint.ToHtml(false)}]{value}[/color]";
     private static string Section(string text, Color tint) => $"[b]{Paint(text,tint)}[/b]";
-    private static string Passive(SubmoduleItem sub,PassiveRoll p,ModuleType? type = null)
+    private static string Passive(PassiveRoll roll, decimal amount, bool loose = false)
     {
-        var stat = SubmoduleCatalog.Passive(p.Id);
-        var value = type.HasValue ? sub.FittedValue(p,type.Value) : sub.Upgraded(p);
-        return Paint($"{value:+0.##;-0.##;0}{Unit(stat)}",GameUi.Mint) + "  " + (type.HasValue ? stat.Stat : stat.LooseStat);
+        var stat = PassiveCatalog.Get(roll.Id);
+        string value = Paint($"{amount:+0.###;-0.###;0}{Unit(stat)}",GameUi.Mint);
+        return new RollBadge(roll).Inline(value + "  " + (loose ? stat.LooseStat : stat.Stat));
+    }
+
+    private static string ItemSummary(ModuleInstance item, SubmoduleItem loose = null)
+    {
+        string Format(PassiveRoll roll, decimal value) => Passive(roll,value,loose != null);
+        return loose?.Describe(formatBonus:Format) ?? GearItem.Describe(item,Format);
     }
 
     private void EquipLabel(ModuleInstance item, int target)
@@ -1043,7 +1049,7 @@ public partial class InventoryScreen : ColorRect
                 $"{Inline("Plasma",16)} " + Section("START OR COMPLETE",GameUi.Cyan) + "\n" + loose.Active.OneShot + "\n" +
                 $"{Inline("Plasma",16)} " + Section("DURING",GameUi.Cyan) + "\n" + loose.Active.During +
                 $"\n\n{Inline("Socket",16)} " + Section("PASSIVE BONUSES",GameUi.Mint) + "\n" +
-                string.Join("\n",loose.Passives.Select(p => Passive(loose,p))) +
+                string.Join("\n",loose.Passives.Select(p => Passive(p,loose.Upgraded(p),loose:true))) +
                 "\n\n" + Paint("Bonuses adapt to the trick." +
                     (_state.Data.Sector >= 2 || _state.FullKit ? " 2× on Ultimates." : ""),Muted);
             return;
@@ -1064,7 +1070,7 @@ public partial class InventoryScreen : ColorRect
         {
             _info.Text = $"{item.ModuleType}   ·   " +
                 Paint(current?.InstanceId == item.InstanceId ? "Equipped" : "In inventory",Muted) + "\n" +
-                string.Join("\n",GearItem.Describe(item).Split('\n').Skip(1)) + Properties(item);
+                string.Join("\n",ItemSummary(item).Split('\n').Skip(1)) + Properties(item);
         }
         if (replace && !_augments) Compare(_loadout,projected,afterStats,target,false);
         else if (_lastSwap is { } swap && swap.Slot == target)
@@ -1080,8 +1086,7 @@ public partial class InventoryScreen : ColorRect
 
     private static string GearLine(RiderGear gear, PassiveRoll roll, RiderStats stats)
     {
-        var stat = PassiveCatalog.Get(roll.Id);
-        string line = Paint($"{gear.Scaled(roll):+0.###;-0.###}{Unit(stat)}",GameUi.Mint) + "  " + stat.Stat;
+        string line = Passive(roll,gear.Scaled(roll));
         if (roll.Id == "ultimate_trick_speed" && !stats.TimedUltimate) line += "\n" + Paint("Inactive · needs a timed During attack",Gold);
         return line;
     }

@@ -143,6 +143,37 @@ internal static partial class EquipmentArt
         }
     }
 
+    // Use the same strip in rich descriptions and numeric table cells.
+    internal readonly struct RollBadge
+    {
+        private const int Width = 25, Height = 12, Scale = 4;
+        private readonly int Bars;
+        internal readonly string Hint;
+        private int Top => (Bars-1)*Height*Scale;
+
+        internal RollBadge(PassiveRoll roll)
+        {
+            var stat = PassiveCatalog.Get(roll.Id);
+            Bars = roll.Grade;
+            string Amount(decimal value) => $"{value:0.###}{Unit(stat)}";
+            Hint = $"Base roll: {Amount(roll.Value)}   ·   Low: {Amount(stat.Weakest)}   ·   Best: {Amount(stat.Strongest)}";
+        }
+
+        internal string Inline(string line) =>
+            $"[hint={Hint}][img width={Width} height={Height} region=0,{Top},{Width*Scale},{Height*Scale} alt=\"Roll {Bars} of 5\"]" +
+            $"res://assets/ui/icons/PassiveRoll.svg[/img]  {line}[/hint]";
+
+        internal void Attach(Label cell)
+        {
+            cell.MouseFilter = Control.MouseFilterEnum.Pass;
+            cell.AccessibilityDescription = cell.TooltipText = Hint;
+            cell.AddThemeStyleboxOverride("normal",new StyleBoxEmpty { ContentMarginLeft = Width+5 });
+            var region = new Rect2(0,Top,Width*Scale,Height*Scale);
+            cell.Draw += () => cell.DrawTextureRectRegion(Icon("PassiveRoll"),
+                new(0,Mathf.Floor((cell.Size.Y-Height)/2),Width,Height),region);
+        }
+    }
+
     public static string LevelLabel(ModuleInstance item) =>
         item.IsPracticeSample ? "Practice" :
         item.Trick != null ? $"{item.Rarity}   ·   Module level {item.Trick.Level}" :

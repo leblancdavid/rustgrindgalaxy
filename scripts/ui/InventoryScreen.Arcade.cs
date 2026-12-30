@@ -96,7 +96,8 @@ public partial class InventoryScreen
         bool practice = item?.IsPracticeSample == true;
         var heading = At(GameUi.Heading($"{(practice ? "Practice" : grade.ToString())}    /    {part?.Mineral.ToString() ?? item.ModuleType.ToString()}",19),383,87,519,32);
         heading.AddThemeColorOverride("font_color",practice ? Gold : EquipmentArt.QualityColor(grade));
-        var description = At(new RichTextLabel { Text = part?.Describe() ?? GearItem.Describe(item), FocusMode = FocusModeEnum.All },
+        var description = At(new RichTextLabel { BbcodeEnabled = true, HintUnderlined = false,
+            Text = ItemSummary(item,part), FocusMode = FocusModeEnum.All },
             383,137,532,352);
         GameUi.StickScroll(description.GetVScrollBar(),_state.Settings);
         At(GameUi.Heading("ROTATE MODEL",14),44,86,230,25);

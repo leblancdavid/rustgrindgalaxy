@@ -407,6 +407,7 @@ func run():
 	assert(foundry.find_child("Mineral",true,false).has_focus())
 	var family = foundry.find_child("Family",true,false)
 	assert(family.item_count == 4 and family.get_item_icon(3) != null)
+	assert(foundry.find_child("RecipeBonus",true,false).text.contains("Roll 1 of 5"))
 	await capture("foundry")
 	ride_button(JOY_BUTTON_RIGHT_SHOULDER,true)
 	await frames(2)

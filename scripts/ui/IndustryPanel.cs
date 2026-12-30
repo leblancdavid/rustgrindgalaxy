@@ -206,8 +206,11 @@ public partial class IndustryPanel : PanelContainer
             description.AddThemeFontSizeOverride("font_size",14);
             description.AddThemeConstantOverride("line_spacing",2);
             preview.AddChild(description);
-            var bonus = GameUi.Heading("",14);
-            bonus.Modulate = GameUi.Mint;
+            var bonus = new RichTextLabel { Name = "RecipeBonus", BbcodeEnabled = true, HintUnderlined = false,
+                FitContent = true, ScrollActive = false };
+            bonus.AddThemeFontOverride("normal_font",GameUi.Italic);
+            bonus.AddThemeFontSizeOverride("normal_font_size",14);
+            bonus.AddThemeColorOverride("default_color",GameUi.Mint);
             main.AddChild(bonus);
             SubmoduleActive[] choices = [];
             var craft = Add(main,"CraftPart","",false,() =>
@@ -223,7 +226,8 @@ public partial class IndustryPanel : PanelContainer
                 var family = families[_trickIndex];
                 var stat = PassiveCatalog.FamilyBonus(family,active.Role != SubmoduleRole.Offense);
                 var scale = family == ModuleType.Ultimate ? TrickModule.UltimatePassive : 1;
-                bonus.Text = $"{stat.Describe(stat.Minimum*scale)}   ·   Adapts on install";
+                var roll = new PassiveRoll(stat.Id,stat.Minimum);
+                bonus.Text = new EquipmentArt.RollBadge(roll).Inline(stat.Describe(roll.Value*scale)) + "   ·   Adapts on install";
                 var price = Campaign.PartCost;
                 craft.Text = $"Craft part   ·   {price.Scrap} scrap + {price.Minerals} {active.Mineral}";
                 GameUi.SetEnabled(craft,data.WorkshopUnlocked && data.Scrap >= price.Scrap &&

@@ -298,7 +298,7 @@ public partial class CharacterSheet : Control
                     source.Item == null ? $"   /   Lv {source.Host.Level}" :
                     $"   /   {Trigger(source.Slot.Value)}   ·   {source.Item.Active.Name}");
                 Prefix(Cell(detail,text,Mineral(mineral)),mineral.ToString(),19);
-                Cell(detail,$"{source.Percent:+0.##;-0.##}{unit}",Mint,80);
+                new RollBadge(source.Roll).Attach(Cell(detail,$"{source.Percent:+0.##;-0.##}{unit}",Mint,80));
                 Cell(detail,"",Muted,84);
             }
             if (total != 0 && stat.Id == "ultimate_trick_speed" && !s.TimedUltimate)

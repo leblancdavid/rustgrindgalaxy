@@ -44,6 +44,24 @@ public partial class TrickFixtures
             if (!ok) throw new InvalidOperationException("Rider gear: " + label);
         }
         var rng = new Random(3103);
+        foreach (var stat in PassiveCatalog.All)
+        {
+            Check(Math.Abs(stat.Weakest) < Math.Abs(stat.Strongest) && stat.RollStrength(stat.Weakest) == 0 &&
+                stat.RollStrength(stat.Strongest) == 1, $"{stat.Id} roll direction");
+            int previous = 0;
+            int steps = (int)((stat.Maximum-stat.Minimum)/stat.Step);
+            for (int i=0;i<=steps;i++)
+            {
+                var value = stat.Weakest + Math.Sign(stat.Strongest)*i*stat.Step;
+                int bars = new PassiveRoll(stat.Id,value).Grade;
+                Check(bars >= previous && (bars == 1) == (i == 0) && (bars == 5) == (i == steps),
+                    $"{stat.Id} meter at {value}");
+                previous = bars;
+            }
+        }
+        Check(new PassiveRoll("critical_chance",3).Grade == 3 &&
+            new PassiveRoll("life_regen",.4m).Grade == 2 &&
+            new PassiveRoll("azure_damage",7.5m).Grade == 4, "intermediate roll grades");
         foreach (var mineral in MineralWheel.Order)
         foreach (bool unlocked in new[] { false, true })
         {
@@ -164,6 +182,8 @@ public partial class TrickFixtures
         kit = kit.WithModule(flip,1).WithModule(flip,3);
         var stats = new RiderStats();
         stats.Resolve(kit);
+        Check(stats.Sources("flip_damage").Single(s => s.Host.Gear != null) is { Roll.Value:10, Percent:12 },
+            "level-scaled visor retains its base roll");
         Check(Mathf.IsEqualApprox(stats.FamilyDamage(Flip),.20f) && stats.FamilyDamage(Grab) == 0 &&
             stats.Sources("flip_damage").Count() == 2 && Mathf.IsEqualApprox(stats.TrickSpeed(Flip),.2f) &&
             Mathf.IsEqualApprox(stats.TrickSpeed(Grind),.08f), "shared sources, level scaling and timing");

@@ -68,11 +68,13 @@ func run():
 		assert(bag.find_child("ItemKind",true,false).text == "Rider gear")
 		assert(bag.find_child("ItemGrade",true,false).text == ["Legendary   ·   Level 10","Epic   ·   Level 8","Rare   ·   Level 5"][i])
 		assert(source.accessibility_description.contains("Rider gear"))
+		assert(source.accessibility_description.count("/5") == 5-i)
 		assert(target._can_drop_data(Vector2.ZERO,source))
 		assert(not bag.find_child("Slot2",true,false)._can_drop_data(Vector2.ZERO,source))
 		assert(not bag.find_child("Slot%d"%(6+(i+1)%3),true,false)._can_drop_data(Vector2.ZERO,source))
 		assert(not bag.find_child("Workshop",true,false).visible and not bag.find_child("TargetSlot",true,false))
 		assert(bag.find_child("ItemDetails",true,false).text.contains("PASSIVE BONUSES"))
+		assert(bag.find_child("ItemDetails",true,false).text.count("PassiveRoll.svg") == 5-i)
 		assert(FileAccess.get_file_as_string(SAVE) == save)
 		if i == 0:
 			assert(bag.find_child("ItemDetails",true,false).text.contains("COMBO SYNERGY"))

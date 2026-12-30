@@ -55,10 +55,17 @@ public sealed record SubmoduleItem(
     [JsonIgnore] public string UpgradeLabel => MineralWheel.Label(Rank);
     [JsonIgnore] public string LevelLabel => MineralWheel.TotalLabel(Rank);
     public decimal Upgraded(PassiveRoll roll) => roll.Value * (1 + .08m * MineralWheel.EffectiveRanks(Rank));
-    public string Describe(ModuleType? type = null) => $"{Mineral} · {Quality} · {Active.Name} · {LevelLabel}\n" +
-        string.Join("\n", (type.HasValue ? PassivesFor(type.Value) : Passives)
-            .Select(p => PassiveCatalog.Get(p.Id).Describe(type.HasValue ? FittedValue(p,type.Value) : Upgraded(p),loose:!type.HasValue))) +
-        (type.HasValue ? "" : "\nTrick bonuses adapt on installation.");
+    public string Describe(ModuleType? type = null, Func<PassiveRoll,decimal,string>? formatBonus = null)
+    {
+        string Bonus(PassiveRoll roll)
+        {
+            var amount = type.HasValue ? FittedValue(roll,type.Value) : Upgraded(roll);
+            return formatBonus?.Invoke(roll,amount) ?? roll.Describe(amount,loose:!type.HasValue);
+        }
+        return $"{Mineral} · {Quality} · {Active.Name} · {LevelLabel}\n" +
+            string.Join("\n",(type.HasValue ? PassivesFor(type.Value) : Passives).Select(Bonus)) +
+            (type.HasValue ? "" : "\nTrick bonuses adapt on installation.");
+    }
     [JsonIgnore] public SubmoduleActive Active => SubmoduleCatalog.Active(ActiveId);
     [JsonIgnore] public MineralType Mineral => Active.Mineral;
 }

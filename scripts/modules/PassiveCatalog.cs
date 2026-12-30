@@ -9,7 +9,18 @@ public enum BonusUnit { Percent, PercentagePoints }
 
 // Values in saves are signed percentages or percentage points. A stat keeps
 // the same ID across all its minerals and every kind of equipment.
-public sealed record PassiveRoll(string Id, decimal Value);
+public sealed record PassiveRoll(string Id, decimal Value)
+{
+    // Reserve the end grades for exact minimum and maximum rolls.
+    internal int Grade => PassiveCatalog.Get(Id).RollStrength(Value) switch
+    {
+        <= 0 => 1, <= 1m/3 => 2, < 2m/3 => 3, < 1 => 4, _ => 5
+    };
+
+    // Plain-text tooltips and accessibility descriptions can't show the meter.
+    internal string Describe(decimal amount, bool loose = false) =>
+        $"{PassiveCatalog.Get(Id).Describe(amount,loose)}   ·   Roll {Grade}/5";
+}
 
 public sealed record PassiveDefinition(
     string Id, IReadOnlyList<MineralType> Minerals, SubmoduleRole Role, string Stat,
@@ -24,6 +35,12 @@ public sealed record PassiveDefinition(
 
     public bool Accepts(MineralType mineral, decimal value) => Minerals.Contains(mineral) && InRange(value);
     internal bool InRange(decimal value) => value >= Minimum && value <= Maximum && (value - Minimum) % Step == 0;
+
+    // Reductions roll negative values: -12% protection is stronger than -6%.
+    internal decimal Weakest => Maximum < 0 ? Maximum : Minimum;
+    internal decimal Strongest => Maximum < 0 ? Minimum : Maximum;
+    internal decimal RollStrength(decimal value) =>
+        Weakest == Strongest ? 1 : (value - Weakest) / (Strongest - Weakest);
 
     public decimal RollValue(Random random) =>
         Minimum + random.Next((int)((Maximum - Minimum) / Step) + 1) * Step;
@@ -154,8 +171,8 @@ public static class PassiveCatalog
                     _ => throw new ArgumentOutOfRangeException(nameof(type))
                 });
             }
-            decimal fraction = (roll.Value-source.Minimum)/(source.Maximum-source.Minimum);
-            if ((source.Maximum < 0) != (target.Maximum < 0)) fraction = 1-fraction;
+            decimal fraction = source.RollStrength(roll.Value);
+            if (target.Maximum < 0) fraction = 1-fraction;
             var steps = Math.Round(fraction*(target.Maximum-target.Minimum)/target.Step,MidpointRounding.AwayFromZero);
             return new PassiveRoll(target.Id,target.Minimum+steps*target.Step);
         }).ToArray();
