@@ -60,7 +60,7 @@ func run():
 		await frames(9)
 		assert(rider.IsWallRiding and not rider.IsGrinding)
 		assert(rider.velocity.x*facing>=200 and rider.velocity.x*facing<210)
-		assert(rider.velocity.y>before.y and rider.velocity.y-before.y<80)
+		assert(rider.velocity.y>before.y and rider.velocity.y-before.y<80 and rider.Momentum>0)
 		var board = view.get_node("EnergyBoard")
 		assert(board.basis.y.z>.8 and board.position.z<0,str(board.transform))
 		await capture("wall-%02d-%d"%[zone,profiles[zone].size()])

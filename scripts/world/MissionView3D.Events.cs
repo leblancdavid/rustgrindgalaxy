@@ -31,15 +31,15 @@ public partial class MissionView3D
         }
         else _dome?.Hide();
 
-        if (events.Active == RideEvent.Parkour)
+        if (events.Active is RideEvent.Parkour or RideEvent.Signal)
         {
             if (_hoops == null)
             {
                 _hoops = new Node3D { Name = "ParkourRings" };
                 AddChild(_hoops);
-                foreach (var point in RideEvents.Rings)
+                for (int index=0;index<RideEvents.Rings.Length;index++)
                 {
-                    var hoop = new Node3D { Position = Point(point,-8) };
+                    var hoop = new Node3D();
                     _hoops.AddChild(hoop);
                     var rim = Ring(new("61fff3"));
                     rim.Scale = Vector3.One * RideEvents.RingRadius;
@@ -59,7 +59,12 @@ public partial class MissionView3D
             _hoops.Show();
             _hoops.Position = Point(events.Origin);
             for (int i = 0; i < RideEvents.Rings.Length; i++)
-                _hoops.GetChild<Node3D>(i).Visible = !events.RingHit(i);
+            {
+                var hoop = _hoops.GetChild<Node3D>(i);
+                hoop.Visible = i<events.Hoops.Length && !events.RingHit(i);
+                if (!hoop.Visible) continue;
+                hoop.Position = Point(events.Hoops[i],-8);
+            }
         }
         else _hoops?.Hide();
     }

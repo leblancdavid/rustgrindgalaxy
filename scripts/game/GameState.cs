@@ -284,7 +284,7 @@ public partial class GameState : Node
         run.Goal = goal;
         run.AreaIndex = areaIndex;
         if (Data.CampaignVersion > 0) BeginContract(discovery, run);
-        run.Route = new MissionRoute(discovery,run.RunSeed,run.Opening,goal,Math.Max(0,areaIndex));
+        run.Route = new MissionRoute(discovery,run.RunSeed,run.Opening,goal,Math.Max(0,areaIndex),run.SignalSteps);
         if (!FullKit) run.RobotColors = run.Route.Owner?.Paint;
         return run;
     }
@@ -499,6 +499,8 @@ public partial class GameState : Node
         return new MissionResultData
         {
             Succeeded = succeeded,
+            DiscoveryId = mission.DiscoveryId,
+            AreaIndex = mission.AreaIndex,
             Style = mission.Style,
             MissionTitle = $"{mission.MissionTitle}  /  {MissionRoute.Goals[(int)mission.Goal]}",
             ThemeLabel = mission.ThemeLabel,

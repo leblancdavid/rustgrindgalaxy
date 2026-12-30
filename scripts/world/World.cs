@@ -126,13 +126,14 @@ public partial class World : Node2D
         };
         Player.LandedTricks += count =>
         {
-            Events.Landed(count);
+            var style = _mission.Style;
+            bool moving = style.Land(Player.LastLandingPerfect,style.Travel(Player.Position.X),Player.Velocity.X,Player.IsManual);
+            if (moving) Events.Landed(count);
             _gameState.Sounds.Landed(count,Player.LastLandingPerfect);
             if (Player.LastLandingPerfect) _mission.PerfectCount++;
-            if (_mission.Goal == MissionGoal.Freestyle)
+            if (moving && _mission.Goal == MissionGoal.Freestyle)
                 Credit(count + (Player.LastLandingPerfect ? 1 : 0));
             _mission.LongestCombo = Mathf.Max(_mission.LongestCombo,count);
-            _mission.Style.Land(Player.LastLandingPerfect);
             HudLayer.Notify(Player.LastLandingPerfect ? $"Perfect landing   ×{count}" : $"Clean landing   ×{count}", .8f);
         };
         Player.GravityScale = _mission.GravityScale;

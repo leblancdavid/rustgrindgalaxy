@@ -51,7 +51,9 @@ public partial class RouteFixtures : Node
             }
             var goal = (MissionGoal)((i/5) % MissionRoute.Goals.Length);
             int area = landings.Next(Campaign.AreasPerSite);
-            var route = new MissionRoute(d,i+10,goal:goal,area:area);
+            d.Sector = i % Campaign.Sectors.Length;
+            int steps = i%7==0 ? 2+(i/7)%2 : 0;
+            var route = new MissionRoute(d,i+10,goal:goal,area:area,signalSteps:steps);
             if (Enumerable.Range(0,route.Segments.Count).Count(route.CanPlaceTarget) < MissionRoute.Quota(d.DifficultyTier))
                 return false;
             if (route.Segments.Count != MissionRoute.Length(d.DifficultyTier) ||
@@ -76,7 +78,9 @@ public partial class RouteFixtures : Node
             foreach (var segment in events) eventKinds.Add(segment.Traversal.Event);
             bool lockdown = events.Any(s => s.Traversal.Event == RideEvent.Lockdown);
             if (route.Zones.Length < 2 || events.Count != 2 || events.Select(s => s.Kind).Distinct().Count() != 2 ||
+                events.Count(s => s.Traversal.Event == RideEvent.Signal) != (steps==0 ? 0 : 1) ||
                 goal == MissionGoal.Siege && !lockdown || MissionRoute.Timed(goal) && lockdown ||
+                goal == MissionGoal.Freestyle && !events.Any(s => s.Traversal == TraversalTile.Freestyle) ||
                 goal == MissionGoal.RailRush && !events.Any(s => s.Traversal == TraversalTile.Grind)) return false;
             var intro = new MissionRoute(d,i+10,true);
             if (intro.Segments[1].Floor.Min(f => f.EndY) > 44 ||
@@ -107,7 +111,7 @@ public partial class RouteFixtures : Node
                     }
                     if (line.Passage == Passage.LowGravity)
                     {
-                        var flat = new MissionRoute(d,i+10,goal:goal,area:area,gravityDrop:false);
+                        var flat = new MissionRoute(d,i+10,goal:goal,area:area,signalSteps:steps,gravityDrop:false);
                         if (s.Floor.Length!=2 || s.Floor[1].StartY-s.Floor[0].EndY!=(line.Variant switch { 1=>556,2=>360,_=>480 }) ||
                             s.Floor[1].StartX!=s.Floor[0].EndX || flat.Segments[j].Floor.Length!=1 ||
                             !route.Segments.Select(t=>t.Kind).SequenceEqual(flat.Segments.Select(t=>t.Kind))) return false;
@@ -125,15 +129,15 @@ public partial class RouteFixtures : Node
                 else if (s.Traversal is { Course:not null } course)
                 {
                     courses.Add((s.Zone,course.Variant));
-                    var recorded = new MissionRoute(d,i+10,goal:goal,area:area,newCrossings:false);
-                    var recent = new MissionRoute(d,i+10,goal:goal,area:area,mineralRails:false);
+                    var recorded = new MissionRoute(d,i+10,goal:goal,area:area,signalSteps:steps,newCrossings:false);
+                    var recent = new MissionRoute(d,i+10,goal:goal,area:area,signalSteps:steps,mineralRails:false);
                     if (recent.MineralRails || recorded.MineralRails ||
                         (recent.Segments[j].Traversal?.Course!=null
                             ? recorded.Segments[j].Traversal is not { Course:not null, Variant:<3 } || recent.Segments[j].Kind!=s.Kind
                             : !umbra || !TraversalTile.Crossings.Contains(recorded.Segments[j].Traversal)) ||
                         !route.Segments.Where((_,index)=>index!=j).Select(t=>t.Kind)
                             .SequenceEqual(recorded.Segments.Where((_,index)=>index!=j).Select(t=>t.Kind))) return false;
-                    var old = new MissionRoute(d,i+10,goal:goal,area:area,expanded:false);
+                    var old = new MissionRoute(d,i+10,goal:goal,area:area,signalSteps:steps,expanded:false);
                     if (old.Segments.Any(t=>t.Traversal?.Course!=null || t.Traversal?.Passage>=Passage.Avalanche ||
                         t.Traversal?.Variant>0) || !TraversalTile.Crossings.Contains(old.Segments[j].Traversal)) return false;
                 }
@@ -171,7 +175,7 @@ public partial class RouteFixtures : Node
         GD.Print($"Regional layouts: {fields.Count}, rail courses: {courses.Count}, rail biomes: {courses.Select(c=>c.Item1).Distinct().Count()}");
         GD.Print("Grind biomes: ",string.Join(", ",grindZones),"; missing: ",
             string.Join(", ",TraversalTile.GrindLines.Where(t => !kinds.Contains(t.Name)).Select(t => t.Name)));
-        return zones.Count == Enum.GetValues<Biome>().Length && grindZones.SetEquals(zones) && kinds.Count == 127 &&
+        return zones.Count == Enum.GetValues<Biome>().Length && grindZones.SetEquals(zones) && kinds.Count == 128 &&
             fields.Count==21 && courses.Select(c=>c.Item1).Distinct().Count()==zones.Count &&
             courses.Select(c=>c.Item2).Distinct().Count()==RailCourse.Count &&
             designs.SetEquals(TraversalTile.RegionalLines.Values) &&

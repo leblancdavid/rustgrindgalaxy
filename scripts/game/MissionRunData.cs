@@ -9,6 +9,8 @@ public sealed class MissionRunData
     internal bool TrainingDeck => Practice && !Prologue && Race == null;
     internal GhostRace? Race;
     internal readonly RideStyle Style = new();
+    internal int SignalSteps;
+    internal bool SignalAnswered;
     internal double RideSeconds;
     public int PerfectCount, LongestCombo;
     public bool BossPerfect;

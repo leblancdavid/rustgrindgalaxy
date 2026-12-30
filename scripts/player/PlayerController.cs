@@ -41,7 +41,9 @@ public partial class PlayerController : CharacterBody2D
 	[Export] public float TailwindSpeedMultiplier = 1.55f;
 	[Export] public float RotationLerpSpeed = 20.0f;
 	[Export] public float RotationSpeedDegrees = 550.0f;
-	[Export] public float LandingToleranceDegrees = 20.0f;
+	[Export] public float GoodLandingDegrees = 15;
+	[Export] public float OkLandingDegrees = 30;
+	[Export] public float LandingToleranceDegrees = 40;
 	[Export] public float GrindEntryToleranceDegrees = 60.0f;
 	[Export] public float GrindEntryBalanceCurvePower = 2.2f;
 	[Export] public float GrindEntryBalanceMaxRatio = 0.85f;
@@ -97,7 +99,6 @@ public partial class PlayerController : CharacterBody2D
 	private const string TrickGrabAction = "trick_grab";
 	private const string TrickAltFlipAction = "trick_alt_flip";
 	private static readonly string[] TrickActions = new string[PlayerLoadout.TrickCount] { TrickFlipAction, TrickGrabAction, TrickAltFlipAction };
-	private const float FailedLandingFallSpeed = 90.0f;
 	// Hard upright limit for air grind entry, independent of rail slope.
 	private const float MaxGrindEntryUprightDegrees = 90.0f;
 	// Spin speed (half-turns per second) used when a definition leaves it at 0.
@@ -105,9 +106,6 @@ public partial class PlayerController : CharacterBody2D
 	// Floor for |cos(theta)| while an axis flip is edge-on, so the board shows
 	// a thin edge sliver instead of vanishing for a frame.
 	private const float TrickEdgeMinScale = 0.06f;
-	private const float FailedLandingVisualRecoverSpeed = 7.5f;
-	private const float FailedLandingBodyTiltDegrees = 60.0f;
-	private const float FailedLandingBoardTiltDegrees = 22.0f;
 	private const float LandedComboDisplaySeconds = 2.0f;
 	private float GrabHoldAngleRadians => Mathf.DegToRad(Host(ModuleType.Grab)?.Trick?.Technique(ModuleType.Grab).Tilt ?? 15);
 
@@ -232,9 +230,6 @@ public partial class PlayerController : CharacterBody2D
 	private Vector2 _trickSquash = Vector2.One;
 	private float _trickRecoveryStartRotation;
 	private readonly TrickSequence _sequence = new();
-	private float _failedLandingVisualBlend;
-	private float _failedLandingDirection;
-	private bool _isFailedLandingFalling;
 
 	public PlayerLoadout? Loadout { get; private set; }
 
@@ -464,6 +459,7 @@ public partial class PlayerController : CharacterBody2D
 	{
 		var deltaSeconds = (float)delta;
 		LandedComboDisplayTimeRemaining = Mathf.Max(0.0f, LandedComboDisplayTimeRemaining - deltaSeconds);
+		LandingReadout = Mathf.Max(0,LandingReadout-deltaSeconds);
 
 		if (IsDead)
 		{
@@ -474,7 +470,6 @@ public partial class PlayerController : CharacterBody2D
 			ResetComboAndFallState();
 			Velocity = Vector2.Zero;
 			UpdateBoardAnimationTilt(deltaSeconds);
-			UpdateFailedLandingVisual(deltaSeconds);
 			return;
 		}
 
@@ -543,6 +538,8 @@ public partial class PlayerController : CharacterBody2D
 		if (wasOnFloor || _exitSteering != Mathf.Sign(inputDirection)) _exitSteering = 0;
 		if (_coastToDeck && _exitSteering != 0) inputDirection = 0;
 		UpdateRotationInput(_exitSteering == 0 ? inputDirection : 0, deltaSeconds, wasOnFloor, ref velocity.X);
+		if (HasActiveTrick() && Mathf.Abs(velocity.X) >= ManualMinimumSpeed && GetParent() is World)
+			ChangeMomentum(TrickMomentum(deltaSeconds),ref velocity.X);
 		UpdateTrickState(deltaSeconds, wasOnFloor);
 		UpdateStrikes();
 
@@ -575,7 +572,6 @@ public partial class PlayerController : CharacterBody2D
 			MoveAndSlide();
 			_previousBoardContactPoint = GetRailContactPoint();
 			UpdateBoardAnimationTilt(deltaSeconds);
-			UpdateFailedLandingVisual(deltaSeconds);
 			return;
 		}
 
@@ -623,6 +619,8 @@ public partial class PlayerController : CharacterBody2D
 		}
 
 		velocity = Velocity;
+		// Walking off, a launch pad and a socket rebound all lift the tail.
+		// Only an intentional ollie (handled above) links the manual.
 		if (IsManual && !IsOnFloor()) EndManual();
 		// Only walking off terrain grants grace. Jump and rail exits return earlier.
 		if (wasOnFloor && !IsOnFloor() && incoming.Y >= 0)
@@ -654,7 +652,6 @@ public partial class PlayerController : CharacterBody2D
 		_previousBoardContactPoint = GetRailContactPoint();
 		UpdateVisualRotation(deltaSeconds, GetTargetRotation());
 		UpdateBoardAnimationTilt(deltaSeconds);
-		UpdateFailedLandingVisual(deltaSeconds);
 	}
 
 	public bool GodMode { get; set; }

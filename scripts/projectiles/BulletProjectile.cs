@@ -14,6 +14,9 @@ public partial class BulletProjectile : Area2D
     private Polygon2D? _trail;
     private float _totalTime;
     private bool _hasHit;
+    private ulong _lastPassTick;
+    private Vector2 _previousOffset;
+    private bool _passed;
     public EnemyBase? Shooter { get; set; }
     internal float ArcGravity, Weave, ReverseAfter;
     internal PlayerController? SeekTarget;
@@ -63,6 +66,7 @@ public partial class BulletProjectile : Area2D
             step += _direction.Orthogonal() * Weave * (Mathf.Sin(_totalTime * 12) - Mathf.Sin((_totalTime - dt) * 12));
         if (step.LengthSquared()>.0001f) TravelDirection = step.Normalized();
         Position += step;
+        if (!_passed && !_hasHit && !IsQueuedForDeletion()) CheckPass(step,dt);
 
         if (_visual != null)
             _visual.Rotation += dt * 12.0f;
@@ -83,6 +87,34 @@ public partial class BulletProjectile : Area2D
             SpawnHitSpark();
             QueueFree();
         }
+    }
+
+    // Sample both actors at the last physics tick, even when the projectile
+    // draws faster than the rider moves. Sound and dodges share one closest
+    // approach; a returning blade can only pay out on its first pass.
+    private void CheckPass(Vector2 step, float dt)
+    {
+        ulong tick = Engine.GetPhysicsFrames();
+        if (tick == _lastPassTick || dt <= 0 || GetTree().CurrentScene is not World world ||
+            world.IsMissionComplete() || world.TimedOut || !world.Player.CanProcess() || world.Player.IsDead) return;
+        float tickSeconds = 1f / Engine.PhysicsTicksPerSecond;
+        float elapsed = (tick - _lastPassTick) * tickSeconds;
+        var from = _previousOffset;
+        float rewind = Mathf.Clamp((float)(Engine.GetPhysicsInterpolationFraction()*tickSeconds/dt),0,1);
+        var offset = GlobalPosition - step*rewind - world.Player.HullCenter;
+        _previousOffset = offset;
+        bool first = _lastPassTick == 0;
+        _lastPassTick = tick;
+        var relative = offset - from;
+        if (first || from.Dot(relative) >= 0 || offset.Dot(relative) < 0) return;
+        float speed = relative.Length()/elapsed;
+        if (speed < 75 || speed > 1800) return;
+        // Clear the full rotating 16×28 hull and the 6×6 round.
+        var closest = offset.Slide(relative.Normalized());
+        if (closest.LengthSquared() is < 21*21 or > 52*52) return;
+        _passed = true;
+        world.Sounds.NearMiss(closest,relative/elapsed);
+        if (Damage > 0 && closest.LengthSquared() <= 36*36) world.Player.TryPerfectDodge();
     }
 
     private void Reverse()

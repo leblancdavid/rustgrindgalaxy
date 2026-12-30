@@ -26,8 +26,6 @@ public partial class MissionView3D : Node3D
     private readonly Dictionary<EnemyBase, int> _armorHealth = new();
     private readonly Dictionary<EnemyBase, (Decal Contact, FacingTurn Turn)> _enemyPoses = new();
     private RiderModel _rider = null!;
-    private CollisionShape2D _riderHull = null!;
-    private ulong _lastPassTick;
     private readonly CombatFeedback _feedback = new() { Name = "CombatFeedback" };
     private CombatLighting _combatLights;
     private RouteSignal _gate = null!;
@@ -175,7 +173,6 @@ public partial class MissionView3D : Node3D
         _camera.Current = true;
         _camera.Basis = RideBasis;
         _camera.Position = Point(world.Player.Position) + RideBasis.Z*RideDistance;
-        _riderHull = world.Player.GetNode<CollisionShape2D>("CollisionShape2D");
         world.Sounds.Listen(this, _models.SoundSites, mission.RunSeed);
         var tiles = world.ActiveLevel.TileGenerator.ActiveTiles;
         _models.BuildSky(this,mission,tiles);
@@ -516,15 +513,6 @@ public partial class MissionView3D : Node3D
         float forward = _rider.Facing;
         float nearestWake = 440;
         Vector4 mobWake = default;
-        // Shots advance each draw; the rider moves on physics ticks. Sample
-        // both at the last tick so extra draws don't reverse an overtake.
-        ulong tick = Engine.GetPhysicsFrames();
-        float tickSeconds = 1f / Engine.PhysicsTicksPerSecond;
-        float passDt = (tick - _lastPassTick) * tickSeconds;
-        _lastPassTick = tick;
-        bool listenForPass = passDt > 0 && delta > 0 && playing && !player.IsDead && !_world.IsMissionComplete();
-        float rewind = listenForPass ? Mathf.Clamp((float)(Engine.GetPhysicsInterpolationFraction()*tickSeconds/delta), 0, 1) : 0;
-        var hullCenter = _riderHull.GlobalPosition;
         // Leave room for offscreen shadows. A gallery camera can inspect any
         // actor, including the dormant patrols far down the track.
         float poseRange = _camera.Current ? _camera.Size*GetViewport().GetVisibleRect().Size.Aspect()*.5f+240
@@ -558,12 +546,6 @@ public partial class MissionView3D : Node3D
                         float dx = shot.Shooter.GlobalPosition.X - player.GlobalPosition.X;
                         if (player.CanProcess() && Mathf.Abs(dx) < 495)
                             _world.Sounds.Play(GameAudio.Cue.Shot, 0, shot.ArcGravity != 0 ? .61f : 1, dx);
-                    }
-                    if (listenForPass)
-                    {
-                        var atTick = shot.GlobalPosition;
-                        if (!round.Fresh) atTick = atTick.Lerp(new Vector2(last.X, -last.Y), rewind);
-                        round.ListenForPass(atTick - hullCenter, passDt, _world.Sounds);
                     }
                     _feedback.MeetShield(round,shot);
                     round.Follow(_models,shot,(float)delta,_preferences,_feedback.Plane(round.Position));

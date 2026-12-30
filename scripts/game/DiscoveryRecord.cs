@@ -12,6 +12,7 @@ public sealed class LandingArea
     public bool TrialExpandedRoute { get; set; }
     public bool TrialNewCrossings { get; set; }
     public bool TrialMineralRails { get; set; }
+    public int TrialSignal { get; set; }
     public TrialRecord Trial { get; set; }
 }
 

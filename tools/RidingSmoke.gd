@@ -93,7 +93,7 @@ func run():
 		await frames(45)
 		assert(rider.is_on_floor() and rider.JumpCharge == 0)
 
-	# A level moving flip earns the bonus once, on contact.
+	# Separate the momentum multiplier from the flat perfect-trick bonus.
 	Input.action_press("ride_jump")
 	await frames(32)
 	var camera = root.get_camera_3d()
@@ -109,6 +109,7 @@ func run():
 	Input.action_release("trick_flip")
 	rider.velocity.x = 120
 	var incoming = 0.0
+	var drive = 1.0
 	for i in 100:
 		if rider.is_on_floor(): break
 		heights = check_backdrop_height(camera,heights)
@@ -118,11 +119,13 @@ func run():
 			var far_drop = initial.y-heights.y
 			assert(near_drop > (heights.x-initial.x)*.5 and near_drop > far_drop and far_drop > 0)
 		incoming = rider.velocity.x
+		drive = 1+rider.MomentumBonus
 		await physics_frame
 	assert(rider.is_on_floor() and rider.LastLandingPerfect)
 	assert(rider.RepeatSlot == -1 and rider.NextRepeatPower == 1)
 	assert(rise > 8 and rise < 85,str("Camera rise: ",rise))
-	assert(is_equal_approx(rider.velocity.x, incoming + rider.PerfectSpeedBonus))
+	assert(1+rider.MomentumBonus>drive)
+	assert(is_equal_approx(rider.velocity.x, incoming*(1+rider.MomentumBonus)/drive + rider.PerfectSpeedBonus))
 	assert(current_scene.get_node("Hud/Notice").text.contains("Perfect landing"))
 	await capture("perfect")
 

@@ -58,6 +58,15 @@ public sealed record TraversalTile(string Name, FloorSegment[] Floor, Vector2 Pr
     public static readonly TraversalTile[] BonusEvents =
         [Relay, CrystalRun, Intercept, Parkour, Grind, Damage, Freestyle];
 
+    public static TraversalTile Signal(int sector) => new("RailSignal",Deck((0,164),(1280,164)),
+        default, [], sector switch
+        {
+            0 => [(140,1140,116)],
+            4 => [(145,470,116),(805,1140,116)],
+            5 => [(475,810,116)],
+            _ => []
+        },Event:RideEvent.Signal,Finishes:[Surface.Induction]);
+
     public static readonly TraversalTile Ravine = new("Ravine",
         Deck((0,164),(190,164),(500,426),(730,426),(1090,164),(1280,164)),
         new(620,185), [], [(145,1135,116)], RopeSag: 88);

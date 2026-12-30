@@ -364,11 +364,6 @@ public partial class PlayerController : CharacterBody2D
 		_flipPending = _grabPending = false;
 	}
 
-	private void ClearFailedLandingState()
-	{
-		_isFailedLandingFalling = false;
-	}
-
 	private void ResetComboAndFallState()
 	{
 		BreakLine();
@@ -377,9 +372,6 @@ public partial class PlayerController : CharacterBody2D
 		ClearCurrentCombo();
 		LastLandedComboSummary = string.Empty;
 		LandedComboDisplayTimeRemaining = 0.0f;
-		_isFailedLandingFalling = false;
-		_failedLandingVisualBlend = 0.0f;
-		_failedLandingDirection = 0.0f;
 		_boardAnimationTilt = 0.0f;
 		_ollieTakeoffTilt = 0.0f;
 		_grindBobTime = 0.0f;
@@ -404,6 +396,8 @@ public partial class PlayerController : CharacterBody2D
 		ResetBoosters();
 		_ridingCurrent = false;
 		LastLandingPerfect = false;
+		Landing = LandingQuality.None;
+		LandingReadout = LandingErrorDegrees = 0;
 		LandingBias = 0;
 		Rotation = _airRotation = _groundTilt = _visualContainer.Rotation = 0;
 		_bufferedKey = TrickKind.None;

@@ -19,7 +19,7 @@ public partial class PlayerController : CharacterBody2D
 			return;
 		}
 
-		// Ease out of the wall ride on the way down. Steering still
+		// Ease out of a steep rail angle on the way down. Steering still
 		// moves the rider horizontally; a new trick restores air rotation.
 		if (_coastToDeck)
 		{
@@ -52,8 +52,7 @@ public partial class PlayerController : CharacterBody2D
 
 	private void ApplyTrickVisual()
 	{
-		var boardFallRotation = Mathf.DegToRad(FailedLandingBoardTiltDegrees) * _failedLandingDirection * _failedLandingVisualBlend;
-		_boardVisual.Rotation = _trickRotationOffset + boardFallRotation + _boardAnimationTilt;
+		_boardVisual.Rotation = _trickRotationOffset + _boardAnimationTilt;
 
 		_trickSquash = _activeTrick switch
 		{
@@ -125,7 +124,6 @@ public partial class PlayerController : CharacterBody2D
 			// down while falling. Skipped while tricks own the rotation.
 			var airPitch = IsOnFloor() == false && !IsWallRiding
 				&& !HasActiveTrick()
-				&& !_isFailedLandingFalling
 				&& _airRotationRamp < FlipRotateRampThreshold;
 
 			if (airPitch)
@@ -140,6 +138,10 @@ public partial class PlayerController : CharacterBody2D
 			_boardAnimationTilt,
 			targetTilt,
 			Mathf.Clamp(responseSpeed * deltaSeconds, 0.0f, 1.0f));
+		_visual.Rotation = _activeRail != null
+			? Mathf.DegToRad(BalanceVisualTiltDegrees * GrindBalance + (Host(ModuleType.Grind)?.Trick?.Technique(ModuleType.Grind).Tilt ?? 0))
+			: 0.0f;
+		ApplyTrickVisual();
 	}
 
 	private void StartOllieTakeoffTilt(float direction)
@@ -151,24 +153,6 @@ public partial class PlayerController : CharacterBody2D
 
 		_boardAnimationTilt = -direction * Mathf.DegToRad(OllieTakeoffTiltDegrees);
 		_ollieTakeoffTilt = _boardAnimationTilt;
-	}
-
-	private void UpdateFailedLandingVisual(float deltaSeconds)
-	{
-		var targetBlend = _isFailedLandingFalling ? 1.0f : 0.0f;
-		var recoverySpeed = FailedLandingVisualRecoverSpeed * (_touchdownRecovery > 0 && !_isFailedLandingFalling ? 2 : 1);
-		_failedLandingVisualBlend = Mathf.MoveToward(_failedLandingVisualBlend, targetBlend, recoverySpeed * deltaSeconds);
-
-		if (_isFailedLandingFalling == false && _failedLandingVisualBlend <= 0.0f)
-		{
-			_failedLandingDirection = 0.0f;
-		}
-
-		var balanceTilt = _activeRail != null
-			? Mathf.DegToRad(BalanceVisualTiltDegrees * GrindBalance + (Host(ModuleType.Grind)?.Trick?.Technique(ModuleType.Grind).Tilt ?? 0))
-			: 0.0f;
-		_visual.Rotation = Mathf.DegToRad(FailedLandingBodyTiltDegrees) * _failedLandingDirection * _failedLandingVisualBlend + balanceTilt;
-		ApplyTrickVisual();
 	}
 
 	private float GetVisualTravelDirection(float fallback = 1.0f)

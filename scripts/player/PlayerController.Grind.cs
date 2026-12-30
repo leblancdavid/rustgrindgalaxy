@@ -59,8 +59,7 @@ public partial class PlayerController : CharacterBody2D
 
 	// The entry tolerance is measured against the rail slope, which on steep
 	// ramps (up to 60 degrees) could still leave the whole rig past vertical.
-	// Block entry whenever the visual body angle - rail transition plus the
-	// failed-landing body tilt - points the head back down.
+	// Block entry whenever the transition or body tilt points the head back down.
 	private bool IsRigInvertedForGrindEntry()
 	{
 		var rigAngle = NormalizeAngle(Rotation + _visualContainer.Rotation);
@@ -106,6 +105,7 @@ public partial class PlayerController : CharacterBody2D
 			_airRotationRamp = _airRotationRampDirection = 0;
 			_coastToDeck = false;
 			WallLaunch = null;
+			_dodgeTime = 0;
 			// Keep a held press from the final moments of a descending transfer.
 			// A released tap must never kick the board off a fresh catch.
 			float held = rail.Landing!=null && _jumpBuffer>0 && Input.IsActionPressed("ride_jump")
@@ -270,7 +270,6 @@ public partial class PlayerController : CharacterBody2D
 		_previousBoardContactPoint = GetRailContactPoint();
 		UpdateVisualRotation(deltaSeconds, GetTargetRotation());
 		UpdateBoardAnimationTilt(deltaSeconds);
-		UpdateFailedLandingVisual(deltaSeconds);
 	}
 
 	private void HandleGrinding(ref Vector2 velocity, float inputDirection, float deltaSeconds, float gravity)
@@ -301,9 +300,9 @@ public partial class PlayerController : CharacterBody2D
 			if (rail.IsSticky || rail.CourseLine>0) _balanceValue = 0;
 			else UpdateGrindBalance(deltaSeconds, inputDirection);
 
-			if (_balanceIndicator.Visible && (Mathf.Abs(_balanceValue) >= BalanceMaxOffset - 0.001f))
+			if (Mathf.Abs(_balanceValue) >= BalanceMaxOffset - 0.001f)
 			{
-				FailGrindBalance(ref velocity, rail);
+				DismountRail(ref velocity, rail, inputDirection);
 				return;
 			}
 
@@ -399,6 +398,8 @@ public partial class PlayerController : CharacterBody2D
 		if (_activeRail is { Mineral: { } mineral } rail && distance>0 &&
 			(mineral!=MineralType.Verdant || Life<Capacity) && rail.AdvanceMineral(distance))
 			PulseMineral(rail,mineral);
+		if (distance > 0 && GetParent() is World)
+			ChangeMomentum(distance*.01f*RailMomentumPer100*VisualForm(ModuleType.Grind).Difficulty,ref _railSpeed);
 		RailTravelled?.Invoke(distance);
 	}
 

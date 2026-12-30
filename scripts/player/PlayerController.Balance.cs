@@ -104,24 +104,17 @@ public partial class PlayerController : CharacterBody2D
 			1.0f);
 	}
 
-	private void FailGrindBalance(ref Vector2 velocity, GrindRail rail)
+	private void DismountRail(ref Vector2 velocity, GrindRail rail, float steering)
 	{
-		float failureDirection = Mathf.Sign(_balanceValue);
-		if (Mathf.IsZeroApprox(failureDirection))
-		{
-			failureDirection = 1.0f;
-		}
-
-		FailCurrentCombo();
-		_isFailedLandingFalling = true;
-		_failedLandingDirection = failureDirection;
-
-		var railTangent = rail.Tangent;
-		velocity = railTangent * _railSpeed;
-		velocity += railTangent * (_balanceValue * BalancePhysicsForce);
-		velocity += Vector2.Down * FailedLandingFallSpeed;
-		_airRotation = Rotation;
-
-		ExitRail(failed: true);
+		// Drop below the rail without turning the last correction into a shove or a spin.
+		const float dropSpeed = 90;
+		velocity = rail.Tangent * _railSpeed + Vector2.Down * dropSpeed;
+		_grindIntentTimeRemaining = _airRotationRamp = _airRotationRampDirection = 0;
+		_exitSteering = Mathf.Sign(steering);
+		_coastToDeck = true;
+		CancelJumpCharge();
+		ClearQueuedTrick();
+		StopStyle();
+		ExitRail();
 	}
 }

@@ -81,6 +81,7 @@ public partial class GameState
                 var area = site.Areas[i];
                 if (area == null || !Enum.IsDefined(area.Goal) || (area.Goal == MissionGoal.Boss) != (i == Campaign.Signal)
                     || area.Clears < 0 || area.Visits < area.Clears || area.BestSeconds < 0 ||
+                    area.TrialSignal is not (0 or 2 or 3) || area.TrialSignal!=0 && (area.Clears==0 || area.TrialOpening) ||
                     area.TrialBiomePassages && (area.Clears==0 || area.TrialSeed==null) ||
                     area.TrialGravityDrop && !area.TrialBiomePassages ||
                     area.TrialExpandedRoute && (!area.TrialBiomePassages || area.TrialOpening) ||
@@ -172,8 +173,14 @@ public partial class GameState
                 if (!run.Modifiers.Contains(MissionModifierType.UnstableRails)) run.Modifiers.Add(MissionModifierType.UnstableRails);
                 break;
         }
-        run.CampaignObjective = run.AreaIndex >= 0 && Campaign.CountsForCampaign(Data,site,run.AreaIndex);
-        if (run.AreaIndex >= 0) run.MissionTitle += $"  /  Area {run.AreaIndex+1:00}";
+        if (run.AreaIndex >= 0)
+        {
+            var area = site.Areas[run.AreaIndex];
+            run.CampaignObjective = Campaign.CountsForCampaign(Data,site,run.AreaIndex);
+            run.SignalSteps = run.CampaignObjective && Data.Objective is 6 or 13
+                ? (Data.Objective==6 ? 2 : 3) : area.TrialSignal;
+            run.MissionTitle += $"  /  Area {run.AreaIndex+1:00}";
+        }
         run.Finale = site.Sector == Campaign.Last && run.Goal == MissionGoal.Boss;
         run.Opening = Data.CompletedMissionCount == 0 && run.Goal == MissionGoal.Extraction;
         run.GearBudget = Campaign.GearBudget(run.Power,run.RunSeed,run.CampaignObjective ? Data.Objective+1 : 0);
@@ -245,6 +252,7 @@ public partial class GameState
                 area.TrialExpandedRoute = run.Route.Expanded;
                 area.TrialNewCrossings = run.Route.NewCrossings;
                 area.TrialMineralRails = run.Route.MineralRails;
+                area.TrialSignal = run.SignalSteps;
             }
             area.Clears++;
             bool best = run.RideSeconds > 0 && (area.BestSeconds == 0 || run.RideSeconds < area.BestSeconds);
@@ -270,6 +278,7 @@ public partial class GameState
         if (run.PerfectCount >= 3) Medal("Triple precision");
         if (run.LongestCombo >= 3) Medal("Air show");
         if (run.BossPerfect) Medal("Untouchable guardian");
+        if (run.SignalAnswered) Medal($"{CampaignStory.Signals[run.Sector]} ×{run.SignalSteps}");
         if (run.CampaignObjective)
         {
             if (Campaign.Finished(Data))

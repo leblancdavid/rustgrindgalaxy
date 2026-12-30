@@ -1,7 +1,8 @@
 using Godot;
 using System.Collections.Generic;
+using System.Linq;
 
-public enum RideEvent { None, Lockdown, Relay, Crystals, Intercept, Parkour, Grind, Damage, Freestyle }
+public enum RideEvent { None, Lockdown, Relay, Crystals, Intercept, Parkour, Grind, Damage, Freestyle, Signal }
 
 // One run owns the event state. World ticks it only while the rider is playing.
 public sealed class RideEvents(World world, MissionRunData mission)
@@ -18,6 +19,21 @@ public sealed class RideEvents(World world, MissionRunData mission)
     internal const float CenterX = MissionRoute.Width / 2f, Radius = 270, Height = 240;
     internal const float RingRadius = 39;
     internal static readonly Vector2[] Rings = [new(280,36), new(640,20), new(1000,36)];
+    internal Vector2[] Hoops { get; private set; } = Rings;
+    internal enum Move { Grind, Jump, Ride, Trick }
+    private static readonly Move[][] Patterns =
+    [
+        [Move.Grind,Move.Grind,Move.Grind],
+        [Move.Jump,Move.Jump,Move.Jump],
+        [Move.Ride,Move.Jump,Move.Ride],
+        [Move.Trick,Move.Trick,Move.Trick],
+        [Move.Grind,Move.Jump,Move.Grind],
+        [Move.Trick,Move.Grind,Move.Trick]
+    ];
+    internal Move Step(int i) => Patterns[mission.Sector][i];
+    internal string SignalName => CampaignStory.Signals[mission.Sector];
+    internal string SignalHint => $"{SignalName}   /   Answer Iva: " +
+        string.Join(" → ",Patterns[mission.Sector].Take(mission.SignalSteps));
     internal bool RingHit(int index) => _ringsHit.Contains(index);
     internal Vector2 DomeCenter => Origin + new Vector2(CenterX, _tile.LeftGroundY);
     public RideEvent Active { get; private set; }
@@ -26,7 +42,7 @@ public sealed class RideEvents(World world, MissionRunData mission)
     public Vector2 Origin => _tile.Position;
     internal int Progress { get; private set; }
     internal int Target { get; private set; }
-    internal int Reward => Locked ? (mission.Opening ? 4 : 5) : 2;
+    internal int Reward => Locked ? (mission.Opening ? 4 : 5) : Active==RideEvent.Signal ? Target*2 : 2;
     internal (string Title, string Goal) Prompt => Active switch
     {
         RideEvent.Lockdown => ("LOCKDOWN", "Defeat the wave"),
@@ -36,7 +52,12 @@ public sealed class RideEvents(World world, MissionRunData mission)
         RideEvent.Parkour => ("PARKOUR", "Jump through the rings"),
         RideEvent.Grind => ("GRIND LINE", "Grind in one stretch"),
         RideEvent.Damage => ("DAMAGE RUSH", "Damage the heavies"),
-        RideEvent.Freestyle => ("FREESTYLE", "Land aerial tricks"),
+        RideEvent.Freestyle => ("FREESTYLE", RideStyle.FreestyleHint),
+        RideEvent.Signal => (SignalName.ToUpperInvariant(), Step(Progress) switch
+        {
+            Move.Trick => "Flip or grab in the ring", Move.Grind => "Grind through the ring",
+            Move.Jump => "Jump through the ring", _ => "Ride through on deck"
+        }),
         _ => ("", "")
     };
     internal string Clock => _seconds > 0 ? $"{_seconds:0.0}s" : "";
@@ -93,6 +114,7 @@ public sealed class RideEvents(World world, MissionRunData mission)
                 Progress = (int)x;
                 break;
             case RideEvent.Parkour:
+            case RideEvent.Signal:
                 CheckRings();
                 break;
             case RideEvent.Grind:
@@ -148,7 +170,16 @@ public sealed class RideEvents(World world, MissionRunData mission)
                 }
                 break;
             case RideEvent.Parkour:
-                Target = Rings.Length;
+            case RideEvent.Signal:
+                Hoops = Rings;
+                if (Active==RideEvent.Signal)
+                {
+                    Hoops = new Vector2[mission.SignalSteps];
+                    for (int i=0;i<Hoops.Length;i++)
+                        Hoops[i] = new(300+i*340,Step(i) switch { Move.Grind=>94, Move.Ride=>142, _=>48 });
+                    world.Sounds.Signal(world,Hoops.Length==3);
+                }
+                Target = Hoops.Length;
                 _ringsHit.Clear();
                 _previousCenter = world.Player.RiderCenter - Origin;
                 break;
@@ -177,11 +208,23 @@ public sealed class RideEvents(World world, MissionRunData mission)
     private void CheckRings()
     {
         var center = world.Player.RiderCenter - Origin;
-        for (int i = 0; i < Rings.Length; i++)
+        for (int i = 0; i < Hoops.Length; i++)
         {
             if (_ringsHit.Contains(i)) continue;
-            var closest = Geometry2D.GetClosestPointToSegment(Rings[i], _previousCenter, center);
-            if (closest.DistanceSquaredTo(Rings[i]) > RingRadius*RingRadius) continue;
+            var closest = Geometry2D.GetClosestPointToSegment(Hoops[i], _previousCenter, center);
+            if (closest.DistanceSquaredTo(Hoops[i]) > RingRadius*RingRadius) continue;
+            if (Active==RideEvent.Signal)
+            {
+                var rider = world.Player;
+                if (i!=Progress || !(Step(i) switch
+                {
+                    Move.Grind => rider.IsGrinding,
+                    Move.Jump => !rider.IsOnFloor() && !rider.IsGrinding,
+                    Move.Ride => rider.IsOnFloor() && !rider.IsGrinding,
+                    _ => rider.IsFlipping || rider.IsGrabbing
+                })) continue;
+                world.Sounds.Play(GameAudio.Cue.Knock);
+            }
             _ringsHit.Add(i);
             Progress++;
             if (Progress < Target) world.GetNode<GameState>("/root/GameState").Sounds.Play(GameAudio.Cue.Perfect);
@@ -253,6 +296,11 @@ public sealed class RideEvents(World world, MissionRunData mission)
     {
         int bonus = Reward;
         string result = Locked ? "Dome down" : "Event cleared";
+        if (success && Active==RideEvent.Signal)
+        {
+            mission.SignalAnswered = true;
+            result = $"{SignalName}   /   Iva heard you";
+        }
         if (success) world.Sounds.Play(Locked ? GameAudio.Cue.Reform : GameAudio.Cue.Beacon);
         Cancel();
         if (success) world.CollectScrap(bonus);

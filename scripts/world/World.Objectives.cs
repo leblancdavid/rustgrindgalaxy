@@ -93,7 +93,7 @@ public partial class World
         }
         return _mission.Goal switch
         {
-            MissionGoal.Freestyle => $"Freestyle  ·  Land tricks {tally}",
+            MissionGoal.Freestyle => $"{RideStyle.FreestyleHint}  ·  {tally}",
             MissionGoal.RailRush => $"Rail rush  ·  Grind {RideUnits.GrindProgress(_progress,Target)}",
             MissionGoal.Recovery => $"{cargo}  ·  Defeats {Defeated}/{Target}",
             _ => cargo

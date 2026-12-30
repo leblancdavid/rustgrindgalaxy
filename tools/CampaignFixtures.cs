@@ -5,6 +5,43 @@ using System.Linq;
 
 public partial class CampaignFixtures : Node
 {
+    public bool StageOrganizer(GameState state)
+    {
+        if (!GameState.Smoke || state.FullKit) return false;
+        var first = state.GenerateDiscovery(ProbeTier.Basic);
+        if (!state.PrepareMission(first.Id) || !state.ConfirmLanding()) return false;
+        state.CompleteActiveMission(new Dictionary<MineralType,int>(),70);
+        state.ClearLastMissionResult();
+        return state.SaveCampaign();
+    }
+
+    public bool StageSignal(GameState state,int sector,int steps)
+    {
+        if (!GameState.Smoke || state.FullKit || state.ActiveMission!=null) return false;
+        state.Data.Sector = sector;
+        state.Data.Objective = steps==2 ? 6 : 13;
+        var site = sector==0 && steps==3 ? state.Data.Discoveries[0] : state.GenerateDiscovery(ProbeTier.Basic);
+        MissionGoal goal = sector>0 ? MissionGoal.Extraction : steps==2 ? MissionGoal.Timed : MissionGoal.Freestyle;
+        if (!state.PrepareMission(site.Id,Array.FindIndex(site.Areas,a=>a.Goal==goal))) return false;
+        var run = state.ActiveMission!;
+        return run.SignalSteps==steps && run.Route.Segments.Count(s=>s.Traversal?.Event==RideEvent.Signal)==1 &&
+            (goal!=MissionGoal.Freestyle || run.Route.Segments.Any(s=>s.Traversal==TraversalTile.Freestyle));
+    }
+
+    public bool CheckSignalTrial(GameState state)
+    {
+        if (!GameState.Smoke || state.LastMissionResult is not { Succeeded:true } result) return false;
+        var site = state.GetDiscovery(result.DiscoveryId);
+        state.ClearLastMissionResult();
+        if (!state.StartTrial(site,result.AreaIndex)) return false;
+        var trial = state.ActiveMission!;
+        var signal = trial.Route.Segments.SingleOrDefault(s=>s.Traversal?.Event==RideEvent.Signal);
+        bool valid = trial.RunSeed==site.Areas[result.AreaIndex].TrialSeed &&
+            signal?.Traversal.Platforms.SequenceEqual(TraversalTile.Signal(site.Sector).Platforms)==true;
+        state.EndPractice();
+        return valid;
+    }
+
     public bool CheckOrganizer(GameState state)
     {
         if (!GameState.Smoke || state.Data.CompletedMissionCount != 0) return false;
@@ -392,6 +429,7 @@ public partial class CampaignFixtures : Node
         RejectInvalid(d => d.TrickKeys[4] = "missing");
         RejectInvalid(d => d.TrickKeys[5] = "starter-Flip");
         RejectInvalid(d => d.Style.Paint = 1);
+        RejectInvalid(d => d.Discoveries[0].Areas[0].TrialSignal = 1);
         RejectInvalid(d => d.Discoveries[0].Areas[0].TrialGravityDrop = true);
         RejectInvalid(d => d.Discoveries[0].Areas[0].TrialExpandedRoute = true);
         RejectInvalid(d => d.Discoveries[0].Areas[0].TrialNewCrossings = true);

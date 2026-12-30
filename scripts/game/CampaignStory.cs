@@ -25,6 +25,7 @@ internal static class CampaignStory
     ];
 
     private static readonly int[] Milestones = { 0, 1, 7, 14, 20, 21 };
+    internal static readonly string[] Signals = ["Yard switch","Ice echoes","Tug rescue","Mirror array","False signal","Fleet channel"];
     // Short messages for the ride into a guardian arena. The log and the
     // ending remain tied to successful extraction.
     internal static readonly string[] Approach =

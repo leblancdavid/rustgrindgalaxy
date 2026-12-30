@@ -10,7 +10,7 @@ func run():
 	var body = player.get_node("VisualContainer/PlayerSprite")
 	var start = player.position
 	player.AirRotationRampUpTime = .01
-	for angle in [0, 36, -90, 165, -45]:
+	for angle in [0, 36, 44, -90, 165, -45]:
 		player.position = start + Vector2.UP * 105
 		player.velocity = Vector2.ZERO
 		player.RotationSpeedDegrees = abs(angle) * 6
@@ -22,8 +22,9 @@ func run():
 			if player.is_on_floor(): break
 			await physics_frame
 		assert(player.is_on_floor())
-		if angle == 0:
+		if angle in [0,36]:
 			assert(deck.visible and not player.has_node("LooseBoard"))
+			if angle==36: assert(player.LastLandingGrade=="Bad")
 			continue
 		assert(player.velocity.y < 0)
 		var loose = player.get_node("LooseBoard")

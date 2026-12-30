@@ -5,6 +5,40 @@ func hold(action, down):
 		if down: Input.action_press(action)
 		else: Input.action_release(action)
 
+func freestyle(player):
+	# Stay on the first flat deck. Gravity varies by destination, so wait
+	# for touchdown before charging the next jump or reversing direction.
+	player.GodMode = true
+	for tick in 60:
+		if player.is_on_floor(): break
+		await physics_frame
+	var target = 4+current_scene.GetMissionDifficulty()
+	for attempt in ceili(target/2.0):
+		assert(player.is_on_floor())
+		var direction = 1 if player.position.x < 640 else -1
+		var action = "ui_right" if direction==1 else "ui_left"
+		hold(action,true)
+		hold("ride_jump",true)
+		for tick in 90:
+			await physics_frame
+			if player.JumpCharge>=.99 and player.velocity.x*direction>=180: break
+		var start = player.position.x
+		hold("ride_jump",false)
+		await physics_frame
+		hold(action,false)
+		assert(player.velocity.y<0)
+		await frames(3)
+		hold("trick_flip",true)
+		await frames(3)
+		hold("trick_flip",false)
+		for tick in 150:
+			if player.is_on_floor(): break
+			await physics_frame
+		assert(player.is_on_floor() and player.LastLandingPerfect and (player.position.x-start)*direction>=80,
+			str([start,player.position,player.velocity,player.GravityScale]))
+		assert(current_scene.CanExtract()==(2*(attempt+1)>=target),current_scene.ProgressText())
+	return true
+
 func ride(player, gaps, grind_only := false):
 	var charge = false
 	var grind = grind_only
@@ -324,17 +358,7 @@ func run():
 			player.TakeDamage(1)
 			assert(world.Objective().contains("+4 scrap"))
 		if choice == 12:
-			player.GodMode = true
-			for attempt in 10:
-				Input.action_press("ride_jump")
-				await frames(33)
-				Input.action_release("ride_jump")
-				await frames(3)
-				Input.action_press("trick_flip")
-				await frames(3)
-				Input.action_release("trick_flip")
-				await frames(85)
-				if world.CanExtract(): break
+			assert(await freestyle(player))
 		if choice == 13:
 			var tile = level.get_node("TileGenerator").get_children().filter(func(t): return t.has_method("GetGroundYAt") and t.Event == 6)[0]
 			player.position = tile.position + Vector2(210,103)

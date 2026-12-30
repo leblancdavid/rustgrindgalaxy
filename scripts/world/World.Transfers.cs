@@ -62,7 +62,7 @@ public partial class World
     {
         if (_missionComplete || TimedOut || Player.IsDead || !_railAwards.Add((tile,line,award))) return;
         TransferPoints += points;
-        _mission.Style.RailBonus(points);
+        _mission.Style.RailBonus(points,name);
         HudLayer.RailAward($"{name}   +{points}");
     }
 }

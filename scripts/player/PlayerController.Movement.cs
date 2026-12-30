@@ -214,9 +214,10 @@ public partial class PlayerController : CharacterBody2D
 
 		float charge = JumpCharge;
 		bool fullyCharged = _jumpChargeTime >= MaxJumpHoldTime;
+		_dodgeTime = Mathf.Abs(velocity.X) >= ManualMinimumSpeed ? DodgeWindowSeconds : 0;
 		if (IsManual)
 		{
-			EndManual();
+			EndManual(linking:true);
 			_exitSteering = Mathf.Sign(RideAxis());
 		}
 		var chargedJumpVelocity = GetChargedJumpVelocity() * Mathf.Sqrt(1 + Stats["launch_height"]);
@@ -319,6 +320,12 @@ public partial class PlayerController : CharacterBody2D
 		_jumpChargeTime = 0.0f;
 	}
 
+	internal enum LandingQuality { None, Perfect, Good, OK, Bad, Fall }
+	internal LandingQuality Landing { get; private set; }
+	public string LastLandingGrade => Landing.ToString();
+	public float LandingErrorDegrees { get; private set; }
+	internal float LandingReadout { get; private set; }
+
 	private bool RejectInvalidLanding(bool wasOnFloor, Vector2 incoming, ref Vector2 velocity)
 	{
 		if (wasOnFloor || IsOnFloor() == false)
@@ -333,20 +340,33 @@ public partial class PlayerController : CharacterBody2D
 		_sequence.ResetRepeat();
 		_sequence.ResetTurn();
 		_airRotationRamp = _airRotationRampDirection = 0;
-		bool dismount = _coastToDeck;
+		bool finished = !HasActiveTrick();
+		bool dismount = _coastToDeck && finished;
 		_coastToDeck = false;
 		_wall = WallLaunch = _lastWall = null;
 		_wallGrace = 0;
+		_dodgeTime = 0;
 		// MoveAndSlide has already switched GetBoardAngle to the previous ground tilt.
 		var floorAngle = GetSlopeTangent(GetFloorNormal()).Angle();
 		var error = GetAngleDifference(floorAngle, _airRotation);
 		float tolerance = GetLandingToleranceRadians();
-		bool clean = !HasActiveTrick() && (dismount || Mathf.Abs(error) <= tolerance);
+		// Allow for the radian wrap at the exact grade boundaries.
+		LandingErrorDegrees = Mathf.Abs(Mathf.RadToDeg(error));
+		float degrees = LandingErrorDegrees-.0001f;
+		// An unassisted return finishes the combo without an angle grade.
+		// A wall jump, fresh trick or rail catch has already ended the coast.
+		bool clean = finished && (dismount || degrees <= Mathf.RadToDeg(tolerance));
+		Landing = !clean ? LandingQuality.Fall : dismount ? LandingQuality.None :
+			degrees <= PerfectLandingDegrees * (1 + Stats["perfect_angle"]) ? LandingQuality.Perfect :
+			degrees <= GoodLandingDegrees ? LandingQuality.Good :
+			degrees <= OkLandingDegrees ? LandingQuality.OK : LandingQuality.Bad;
+		bool touchdown = _sequence.Names.Count > 0 || incoming.Y > 100;
+		if (dismount) LandingReadout = 0;
+		else if (!clean || touchdown) LandingReadout = 1.15f;
 		// Preserve the signed approach angle for the rider's follow-through.
 		// The controller levels the board in UpdateGroundRotationState.
-		LandingBias = clean ? error / Mathf.Max(.001f, tolerance) : 0;
-		LastLandingPerfect = clean && _sequence.AirTricks > 0 &&
-			Mathf.Abs(error) <= Mathf.DegToRad(PerfectLandingDegrees * (1 + Stats["perfect_angle"]));
+		LandingBias = clean && !dismount ? error / Mathf.Max(.001f, tolerance) : 0;
+		LastLandingPerfect = Landing == LandingQuality.Perfect && _sequence.AirTricks > 0;
 		Diagnostics?.Landing(error, clean);
 		if (clean)
 		{
@@ -357,10 +377,18 @@ public partial class PlayerController : CharacterBody2D
 				TouchedDown?.Invoke(impact);
 			}
 			bool linked = _sequence.AirTricks >= 2;
+			if (_sequence.AirTricks == 0) ManualBroken?.Invoke();
 			if (dismount) StopStyle();
 			else StartManual(velocity.X);
+			if (GetParent() is World && touchdown && !dismount)
+			{
+				// A moving manual pays extra on the precise side of neutral.
+				// Stationary jumps can still earn mastery, never free speed.
+				float precision = Mathf.Clamp(1-LandingErrorDegrees/Mathf.Max(1,NeutralLandingDegrees),-1,1);
+				if (precision < 0 || Mathf.Abs(velocity.X) >= ManualMinimumSpeed)
+					ChangeMomentum(precision*LandingMomentum*(IsManual && precision>0 ? 1.5f : 1),ref velocity.X);
+			}
 			FinalizeSuccessfulLandingCombo();
-			ClearFailedLandingState();
 			if (Mathf.Abs(_approachSpeed) > Mathf.Abs(velocity.X) && _approachSpeed * velocity.X >= 0)
 				velocity.X += (_approachSpeed - velocity.X) * Stats["landing_retention"];
 			velocity.X = RestoreMomentum(velocity.X);
@@ -395,6 +423,5 @@ public partial class PlayerController : CharacterBody2D
 		_groundTilt = floorTangent.Angle();
 		_airRotation = _groundTilt;
 		_railRotationOffset = 0.0f;
-		ClearFailedLandingState();
 	}
 }

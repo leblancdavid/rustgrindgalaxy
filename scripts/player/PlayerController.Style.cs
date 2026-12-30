@@ -8,7 +8,14 @@ public partial class PlayerController
     [Export] public float WallKickSpeed = 470;
     [Export] public float MomentumSeconds = 3;
     [Export] public float MomentumSpeed = .24f;
+    [Export] public float RailMomentumPer100 = 4;
+    [Export] public float WallMomentumPer100 = 5;
+    [Export] public float ManualMomentumPer100 = 1;
     [Export] public float AirFlipMomentum = 12;
+    [Export] public float LandingMomentum = 12;
+    [Export] public float NeutralLandingDegrees = 20;
+    [Export] public float DodgeWindowSeconds = .4f;
+    [Export] public float DodgeBonus = 55;
     private const string StyleAction = "ride_style";
     private GameSettings _controls;
     public bool StyleEnabled { get; private set; }
@@ -17,20 +24,20 @@ public partial class PlayerController
     public float Momentum { get; private set; }
     public float MaxMomentum => 100;
     public float MomentumBonus => MomentumFraction * MomentumSpeed;
+    public int PerfectDodges { get; private set; }
     public int AirFlips => _sequence.AirFlips;
     internal event System.Action<string> AirFlipped;
     internal float MomentumFraction => Momentum / MaxMomentum;
-    internal float DriveHeat => MomentumFraction;
+    internal float DriveHeat => Mathf.Max(_dodgeHeat,MomentumFraction);
     internal GrindRail? ActiveRail => _activeRail;
     internal RideWall? WallLaunch { get; private set; }
-    internal event System.Action WallCaught, WallKicked;
+    internal event System.Action ManualBroken, WallCaught, WallKicked, Dodged;
     private RideWall? _wall, _lastWall;
     private bool _waitForStyleRelease;
-    // A wall ride can run straight into the deck. Keep the
+    // A rail slip or a wall ride can run straight into the deck. Keep the
     // earned line intact until contact, unless the rider starts a new move.
     private bool _coastToDeck;
-
-    private float _wallGrace, _momentumTime;
+    private float _wallGrace, _momentumTime, _dodgeTime, _dodgeHeat;
 
     // Apply only the change in multiplier. A coasting board accelerates as
     // the meter fills, without reapplying the whole bonus at every rail joint.
@@ -40,6 +47,24 @@ public partial class PlayerController
         Momentum = Mathf.Clamp(Momentum+points,0,MaxMomentum);
         speed *= (1+MomentumBonus)/(1+before);
         _momentumTime = MomentumSeconds;
+    }
+
+    private float TrickMomentum(float dt)
+    {
+        // Integrate the actual fraction played, so faster gear gives the same
+        // total and a multi-axis flip is worth more than a single rotation.
+        if (IsFlipping)
+        {
+            var flip = GetTrickDefinition(_activeTrick);
+            int turns = Mathf.Abs(flip.HalfTurnsX)+Mathf.Abs(flip.HalfTurnsY)+Mathf.Abs(flip.HalfTurnsZ);
+            float played = Mathf.Min(dt,flip.DurationSeconds-_trickElapsed)/flip.DurationSeconds;
+            return (7+3*turns)*VisualForm(ModuleType.Flip).Difficulty*played;
+        }
+        var grab = VisualForm(ModuleType.Grab);
+        if (HoldingGrab) return 18*dt*grab.Difficulty;
+        float phase = GrabPhaseTime(_activeTrickPhase == TrickPhase.Recovery);
+        float grip = grab.Grip.OtherX.HasValue ? 8 : 5;
+        return grip*grab.Difficulty*Mathf.Min(dt,phase-_trickElapsed)/phase;
     }
 
     private void RewardAirFlip(string name, ref float speed)
@@ -56,6 +81,8 @@ public partial class PlayerController
 
     private void UpdateRideStyle(ref Vector2 velocity,float dt)
     {
+        _dodgeTime = Mathf.Max(0,_dodgeTime-dt);
+        _dodgeHeat = Mathf.MoveToward(_dodgeHeat,0,dt*2);
         bool held = Input.IsActionPressed(StyleAction);
         if (!held) _waitForStyleRelease = false;
         if (!_waitForStyleRelease)
@@ -73,6 +100,21 @@ public partial class PlayerController
         velocity.X *= (1+MomentumBonus)/(1+before);
     }
 
+    internal void TryPerfectDodge()
+    {
+        // One close pass per deliberate takeoff. A shield hit, respawn,
+        // stationary jump or free fall cannot earn a speed impulse.
+        if (_dodgeTime <= 0 || IsOnFloor() || IsGrinding || IsWallRiding || IsDead || IsRecovering ||
+            BoostersActive || Evading || OverclockImmune || _invulnerabilityTimeRemaining > 0 ||
+            Mathf.Abs(Velocity.X) < ManualMinimumSpeed) return;
+        _dodgeTime = 0;
+        _dodgeHeat = 1;
+        PerfectDodges++;
+        float room = Mathf.Max(0, GroundSpeed * 1.6f - Mathf.Abs(Velocity.X + _pendingBoostImpulse.X));
+        _pendingBoostImpulse.X += Mathf.Sign(Velocity.X) * Mathf.Min(DodgeBonus,room);
+        Dodged?.Invoke();
+    }
+
     private void StopStyle()
     {
         StyleEnabled = false;
@@ -83,7 +125,7 @@ public partial class PlayerController
     {
         _sequence.ResetAirFlips();
         Momentum = 0;
-        _momentumTime = 0;
+        _momentumTime = _dodgeTime = _dodgeHeat = 0;
         _coastToDeck = false;
         StopStyle();
         if (IsWallRiding) ClearQueuedTrick();
@@ -111,20 +153,21 @@ public partial class PlayerController
         _sounds.Play(GameAudio.Cue.JointSoft,-3,1.15f);
     }
 
-    private void EndManual()
+    private void EndManual(bool linking = false)
     {
         if (IsManual)
         {
             IsManual = false;
             _grindElapsedTime = _balanceValue = 0;
         }
+        if (!linking) ManualBroken?.Invoke();
     }
 
     private void BalanceManual(ref Vector2 velocity, ref float direction, float dt)
     {
         StartManual(velocity.X);
         if (!IsManual) return;
-        // Allow a jump when both controls are released together.
+        // Releasing both controls on the same physics tick still links.
         bool launching = _isChargingJump && !Input.IsActionPressed("ride_jump");
         if ((!StyleEnabled && !launching) || Mathf.Abs(velocity.X) < ManualMinimumSpeed)
         {
@@ -136,7 +179,11 @@ public partial class PlayerController
         _grindElapsedTime += dt;
         UpdateGrindBalance(dt,_grindElapsedTime < .15f ? 0 : direction);
         direction = Mathf.Sign(velocity.X);
-        if (Mathf.Abs(GrindBalance) < .999f) return;
+        if (Mathf.Abs(GrindBalance) < .999f)
+        {
+            ChangeMomentum(Mathf.Abs(velocity.X)*dt*.01f*ManualMomentumPer100,ref velocity.X);
+            return;
+        }
         StopStyle();
         EndManual();
         _sounds.Play(GameAudio.Cue.Leave);
@@ -192,6 +239,7 @@ public partial class PlayerController
             _wall = null;
             _exitSteering = Mathf.Sign(direction);
             velocity.Y = Mathf.Min(velocity.Y,-WallKickSpeed);
+            _dodgeTime = DodgeWindowSeconds;
             StartOllieTakeoffTilt(Mathf.Sign(velocity.X));
             _sounds.Play(GameAudio.Cue.Boost,-3,1.16f);
             WallKicked?.Invoke();
@@ -199,12 +247,13 @@ public partial class PlayerController
         else
         {
             UpdateTravelIntent(direction,velocity.X);
-            float target = direction*GroundSpeed;
+            float target = direction*GroundSpeed*(1+MomentumBonus);
             if (direction*(target-velocity.X)>0)
                 velocity.X = Mathf.MoveToward(velocity.X,target,AirAcceleration*dt);
             velocity.Y = velocity.Y > WallFallSpeed
                 ? Mathf.MoveToward(velocity.Y,WallFallSpeed,gravity*1.6f*dt)
                 : Mathf.Min(WallFallSpeed,velocity.Y+gravity*WallGravityScale*dt);
+            ChangeMomentum(velocity.Length()*dt*.01f*WallMomentumPer100,ref velocity.X);
         }
         FinishRideStep(velocity,dt);
         return true;

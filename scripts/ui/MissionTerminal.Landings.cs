@@ -186,6 +186,8 @@ public partial class MissionTerminal
             area.Goal == MissionGoal.Boss ? $"Defeat {Campaign.Guardians[site.Sector]} and extract" : MissionRoute.Brief(area.Goal,tier);
         string reward = known ? $"+{MissionRoute.Reward(area.Goal,tier)} scrap   ·   {area.Clears} clears\n" : "";
         _detailLabel.Text = $"{reward}Route   /   {MissionRoute.Preview(site,index)}";
+        if (area.TrialSignal>0 || objective && data.Objective is 6 or 13)
+            _detailLabel.Text += $"\nIva’s signal   /   {CampaignStory.Signals[site.Sector]}";
         _statusLabel.Text = _gameState.SaveError.Length > 0 ? _gameState.SaveError :
             data.CompletedMissionCount == 0 ? FlightHint :
             index==Campaign.Signal ? GuardianTip(site.Sector) :

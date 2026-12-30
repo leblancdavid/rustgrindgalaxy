@@ -70,7 +70,7 @@ public partial class PlayerController
 		CancelJumpCharge();
 		FailCurrentCombo();
 		_bufferedKey = TrickKind.None;
-		_grindIntentTimeRemaining = _airRotationRamp = _failedLandingVisualBlend = 0;
+		_grindIntentTimeRemaining = _airRotationRamp = 0;
 		_flipProgress = _grindProgress = _boardAnimationTilt = _ollieTakeoffTilt = 0;
 		UpdateGroundRotationState();
 		_visualContainer.Rotation = floorAngle;

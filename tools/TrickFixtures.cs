@@ -281,6 +281,11 @@ public partial class TrickFixtures : Node
         settings.ApplyMix();
     }
 
+    public void StyleToggle(PlayerController rider,bool toggle)
+    {
+        if (GameState.Smoke) rider.GetNode<GameState>("/root/GameState").Settings.ToggleStyle = toggle;
+    }
+
     private static ModuleInstance TestGear(string stat)
     {
         var def = PassiveCatalog.Get(stat);

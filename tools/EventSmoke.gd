@@ -25,9 +25,10 @@ func enter(tile, x := 20.0):
 func enemies(tile):
 	return get_nodes_in_group("mobs").filter(func(m): return absf(m.position.x-tile.position.x-640) < 640)
 
-func flip(photo := ""):
+func flip(photo := "", speed := 0.0):
 	Input.action_press("ride_jump")
 	await frames(32)
+	if speed != 0: rider.velocity.x = speed
 	Input.action_release("ride_jump")
 	await frames(3)
 	Input.action_press("trick_flip")
@@ -213,9 +214,12 @@ func bonus(tile):
 			await frames()
 			assert(enemies(tile).is_empty())
 		8:
-			rider.position = tile.position+Vector2(620,210)
+			assert(status.contains("Land tricks after 4 m"))
+			rider.position = tile.position+Vector2(540,210)
 			await frames(12)
-			for i in 3: await flip("freestyle" if i == 1 else "")
+			await flip()
+			assert(current_scene.EventStatus().contains("0/3"))
+			for i in 3: await flip("freestyle" if i == 1 else "",155.0 if i%2==0 else -155.0)
 	await frames(3)
 	assert(current_scene.EventStatus() == "" and current_scene.ScrapCollected >= before+2,current_scene.EventStatus())
 	await enter(tile)

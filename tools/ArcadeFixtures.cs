@@ -56,7 +56,7 @@ public partial class ArcadeFixtures : Node
                 else
                 {
                     ride.Complete(id);
-                    ride.Land(false);
+                    ride.Land(false,180,190);
                     ride.Clear();
                 }
                 ride.Bank(records);
@@ -70,7 +70,7 @@ public partial class ArcadeFixtures : Node
                 {
                     ride.Complete(id);
                     if (!ride.Complete(id).EndsWith("×2")) return false;
-                    ride.Land(true);
+                    ride.Land(true,180,190);
                     ride.Clear();
                 }
                 ride.Bank(records);
@@ -90,6 +90,54 @@ public partial class ArcadeFixtures : Node
         bare.FinishRail(-1);
         bare.Bank(empty);
         if (empty.Best.Any() || empty.Mastered.Any() || empty.RailPixels!=310) return false;
+        var still = new RideStyle();
+        int flip = StyleRecords.Id(ModuleType.Flip,0);
+        for (int i=0;i<10;i++)
+        {
+            still.Complete(flip);
+            if (still.Land(true,0,0)) return false;
+            still.Clear();
+        }
+        if (still.Score!=305 || still.Grade!="C") return false;
+        still.Complete(flip);
+        if (still.Land(true,79.99f,300) || still.Score!=305) return false;
+        still.Clear();
+        still.Complete(flip);
+        if (!still.Land(true,80,0) || still.Score!=480) return false;
+        still.Clear();
+        still.Complete(flip);
+        if (still.Land(true,0,0) || still.Score!=655) return false;
+        still.Clear();
+        still.StartRail();
+        still.Grind(300);
+        still.FinishRail(-1);
+        still.StartRail();
+        still.Grind(200);
+        still.FinishRail(-1);
+        still.Complete(flip);
+        still.Complete(StyleRecords.Id(ModuleType.Grab,0));
+        still.Hit();
+        if (!still.Land(true,180,300) || still.BestPoints!=1081 || !still.BestLine.Contains("Nose grab")) return false;
+        var link = new RideStyle();
+        link.Complete(flip);
+        link.Land(true,120,190,manual:true);
+        link.Clear();
+        link.Complete(flip);
+        link.Land(true,120,190,manual:true);
+        // Two single-trick jumps. Only the second earns the 25% link step.
+        var linked = new StyleRecords();
+        link.Bank(linked);
+        if (link.Score!=175+218 || link.BestPoints!=link.Score || !link.BestLine.Contains(" → Manual → ") ||
+            linked.Best[flip]!=1 || link.LinkedTricks!=2) return false;
+        link.Clear();
+        link.BreakManual();
+        link.Complete(flip);
+        link.Land(false,120,190,manual:true);
+        if (link.LinkedTricks!=1 || link.Score!=493) return false;
+        link.Clear();
+        link.Complete(flip);
+        link.Land(false,79,190,manual:true);
+        if (link.LinkedTricks!=1 || link.Score!=593) return false;
         var grades = new RideStyle();
         foreach (var (length,grade) in new[] { (200,"C"),(500,"B"),(700,"A"),(1000,"S") })
         {

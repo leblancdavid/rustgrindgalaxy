@@ -111,7 +111,7 @@ public sealed class MissionRoute
         MissionGoal.Vault => "Collect both marked keys and defeat the Sentinel",
         MissionGoal.Siege => "Destroy both marked turrets and defeat the Sentinel",
         MissionGoal.Courier => $"Deliver the case in {TimeLimit(goal,tier)/60}:{TimeLimit(goal,tier)%60:00} · Avoid hits for up to +5 scrap",
-        MissionGoal.Freestyle => $"Score {Targets(goal,tier)} points · Land tricks, +1 for perfect landings",
+        MissionGoal.Freestyle => $"Score {Targets(goal,tier)} · {RideStyle.FreestyleHint} · Perfect +1",
         MissionGoal.RailRush => $"Grind {RideUnits.Distance(Targets(goal,tier))} in total",
         MissionGoal.Escape => "Outrun the shockwave to the extraction gate",
         _ => "Reach the extraction gate"
@@ -177,7 +177,7 @@ public sealed class MissionRoute
     internal static MissionRoute Mine() => new();
 
     public MissionRoute(DiscoveryRecord destination, long seed, bool opening = false,
-        MissionGoal goal = MissionGoal.Extraction, int area = 0,
+        MissionGoal goal = MissionGoal.Extraction, int area = 0, int signalSteps = 0,
         bool biomePassages = true, bool gravityDrop = true, bool expanded = true, bool newCrossings = true,
         bool mineralRails = true)
     {
@@ -220,6 +220,14 @@ public sealed class MissionRoute
             goal is MissionGoal.Recovery or MissionGoal.Hunt or MissionGoal.Miniboss or MissionGoal.Vault && rng.Next(2) == 0;
         var other = arena ? TraversalTile.Lockdown : bonuses[rng.Next(bonuses.Length)];
         if (other == bonus) other = bonuses[(Array.IndexOf(bonuses,bonus)+1)%bonuses.Length];
+        // Replace only the spare challenge. Keep Lockdown and any rail or
+        // launch pad required by a mission, including on a saved trial course.
+        if (signalSteps>0 && !opening)
+        {
+            var signal = TraversalTile.Signal(destination.Sector);
+            if (arena) bonus = signal;
+            else other = signal;
+        }
         if (rng.Next(2) == 0) (bonus,other) = (other,bonus);
         bool needsProfile = true;
         bool placedGrindLine = false;

@@ -61,7 +61,7 @@ public partial class GameState
         var run = _generator.CreateMissionRun(site,seed);
         bool training = area?.TrialOpening==true;
         // Older recordings can predate regional passages or use the flat gravity pocket.
-        run.Route = new MissionRoute(site,seed,training,area?.Goal ?? MissionGoal.Extraction,index,
+        run.Route = new MissionRoute(site,seed,training,area?.Goal ?? MissionGoal.Extraction,index,area?.TrialSignal ?? 0,
             biomePassages:area?.TrialBiomePassages ?? record?.ExpandedRoute ?? true,gravityDrop:area?.TrialGravityDrop ?? true,
             expanded:area?.TrialExpandedRoute ?? record?.ExpandedRoute ?? true,
             newCrossings:area?.TrialNewCrossings ?? record?.NewCrossings ?? true,

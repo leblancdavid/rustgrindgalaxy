@@ -20,6 +20,13 @@ public partial class World
             _perfectTransfer = perfect;
             _transferTrick = false;
         };
+        Player.ManualBroken += style.BreakManual;
+        Player.Dodged += () =>
+        {
+            HudLayer.Style("PERFECT DODGE   /   Speed boost",GameUi.Mint);
+            Sounds.Play(GameAudio.Cue.Perfect,-3,1.22f);
+            settings.BoardPulse(.27f,.19f,.1f);
+        };
         Player.WallCaught += () =>
         {
             HudLayer.Style("WALL RIDE",GameUi.Cyan);
@@ -92,6 +99,7 @@ public partial class World
         Player.DamageDealt += (enemy,_,amount,left,max,_,critical,periodic,_) =>
         {
             if (periodic || _mission.Practice || Player.IsDead || _missionComplete || TimedOut) return;
+            if (!Player.IsOnFloor() || Player.IsGrinding) style.Hit();
             if (critical || amount>=25) _view?.Kick(1.6f);
             if (left<=0 && (critical || amount>=25 && amount*2>=max) && enemy!=ActiveLevel.Boss)
                 FinishBlow(false);

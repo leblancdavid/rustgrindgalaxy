@@ -100,7 +100,7 @@ public partial class Hud : CanvasLayer
     {
         var ride = GetParent<World>().Events;
         if (ride.Active == RideEvent.None) return;
-        var color = ride.Locked ? GameUi.Warning : GameUi.Cyan;
+        var color = ride.Locked ? GameUi.Warning : ride.Active==RideEvent.Signal ? GameUi.Amber : GameUi.Cyan;
         GameUi.Slab(_event,new(0,0,288,59),new Color(GameUi.Ink,.96f),10);
         GameUi.Slab(_event,new(-3,0,15,59),color,10);
         var (title,goal) = ride.Prompt;
@@ -359,6 +359,7 @@ public partial class Hud : CanvasLayer
         }
         string hint = tile.Event switch
         {
+            RideEvent.Signal => world.Events.SignalHint,
             RideEvent.Parkour when tile.GetChildren().OfType<GrindRail>().Any(r=>r.IsSticky) =>
                 $"Parkour ahead   •   Hold [{_controls.NameOf(3)}] to catch black rails between rings",
             RideEvent.Parkour => $"Parkour ahead   •   Charge [{_controls.NameOf(2)}] for the rings",
