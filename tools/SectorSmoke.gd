@@ -47,15 +47,18 @@ func check_gantries():
 	var view = root.get_camera_3d().get_parent()
 	var rigs = view.find_children("SectorRig*","Node3D",false,false)
 	assert(rigs.size() == 2)
-	if DisplayServer.get_name() == "headless": return
+	var boss = current_scene.has_node("LevelRoot/TileLevelIndustrial/SpawnedActors/Guardian")
 	for rig in rigs:
+		var label = "START" if rig.name == "SectorRig0" else ("GUARDIAN" if boss else "EXTRACTION")
+		assert(rig.get_node("Caption").text == label)
+		if DisplayServer.get_name() == "headless": continue
 		var solids = []
 		for part in rig.find_children("*","MeshInstance3D",false,false):
 			# Castings and hangers are scaled unit meshes. The combined fittings
 			# mesh includes the empty space between the two posts.
 			if part.get_aabb().size.is_equal_approx(Vector3.ONE):
 				solids.append(part.global_transform*part.get_aabb())
-		assert(solids.size() == 9) # Two posts, braces, beams and hangers, plus the sign.
+		assert(solids.size() == 11) # Posts, braces, beams, hangers, sector sign, direction board and lens.
 		if rig.name == "SectorRig0":
 			# Include the full travel of the entrance winch, even when paused.
 			solids.append(AABB(rig.global_position+Vector3(1,112,4),Vector3(148,96,15)))
@@ -320,11 +323,14 @@ func run():
 		assert(current_scene.CanExtract())
 		if i==0:
 			var gate = current_scene.get_node("LevelRoot/TileLevelIndustrial/ExtractionZone")
+			var arrows = root.get_camera_3d().get_parent().get_node("ExtractionGate/On/Arrows")
 			player.position = gate.position - Vector2(95,0)
 			await frames(65)
 			assert(player.is_on_floor() and not current_scene.IsMissionComplete())
+			assert(arrows.is_visible_in_tree() and arrows.get_instance_shader_parameter("signal_mark").y > .9)
 			player.position.x = gate.position.x
 			await frames(3)
+			assert(arrows.get_instance_shader_parameter("signal_mark").y < .1)
 		else:
 			current_scene.TryCompleteMission()
 		assert(current_scene.IsMissionComplete())

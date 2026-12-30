@@ -167,6 +167,9 @@ func run():
 	await tap(KEY_CTRL)
 	assert(rider.IsManual)
 	await tap(KEY_CTRL)
+	await ride_to(3,565)
+	assert(view.get_node("Destination3/Caption").text=="LOADING YARD")
+	await capture("mine-yard")
 	await ride_to(4,20)
 	assert(guide.text.contains("violet"))
 	await jump()
@@ -214,7 +217,11 @@ func run():
 	assert(view.has_node("TugBeam"))
 	await frames(13)
 	assert(not view.get_node("Rider").visible and not guide.visible)
+	# Hold the short beam shot until the window draws it. Otherwise a
+	# delayed render can miss both the beam and the scene_changed signal.
+	paused = true
 	await capture("mine-transfer")
+	paused = false
 	await scene_changed
 	assert(current_scene.name=="MissionTerminal")
 	await frames(18)

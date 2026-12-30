@@ -184,8 +184,8 @@ def overdrive_gallery():
 
 def mine_gallery():
     """PrologueSmoke --campaign --540p: follow the pipe from the mine to the ship."""
-    panel_gallery(("mine-start", "mine-grind", "mine-bays", "mine-wall",
-                   "mine-ledge", "mine-grab", "mine-transfer", "mine-ship"), "ShaftNine.jpg")
+    panel_gallery(("mine-start", "mine-grind", "mine-bays", "mine-yard", "mine-wall",
+                   "mine-ledge", "mine-grab", "mine-gate", "mine-transfer", "mine-ship"), "ShaftNine.jpg")
 
 
 def discovery_gallery():

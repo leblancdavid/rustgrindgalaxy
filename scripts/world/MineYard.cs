@@ -35,9 +35,10 @@ public sealed partial class PlaceholderModels
             }
         }
 
-        var shaft = Site("ShaftNine",0,183,105);
+        var shaft = Site("ShaftNine",0,183,108);
         Pipe(shaft,77);
         Plate(shaft,0,77,126,"SHAFT 09",Gold);
+        LiftFrame(shaft);
 
         var bays = Site("ChargingBays",3,196,129);
         string[] names = ["IVA","PA","MA"];
@@ -76,5 +77,35 @@ public sealed partial class PlaceholderModels
                 tread.RotationDegrees = new(0,-8+step%2*16,0);
                 tread.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             }
+    }
+
+    private void LiftFrame(Node3D shaft)
+    {
+        using var lift = new ArmorDetails();
+        lift.Bar(Steel,-7,new(-88,94),new(88,94),6,9);
+        lift.Bar(ArmorDetails.Alloy,-7,new(-88,114),new(88,114),5,9);
+        for (int s=-1;s<=1;s+=2)
+        {
+            int x = s*88;
+            lift.Bar(Ink,3,new(x,-5),new(x,17),30,22);
+            lift.Bar(Steel,4,new(x-12,8),new(x+12,8),7,3);
+            lift.Bar(Steel,-3,new(x,65),new(x,106),13,13);
+            lift.Bar(Steel,-4,new(x,42),new(s*54,77),7,11);
+            for (int j=0;j<3;j++)
+            {
+                lift.Bar(ArmorDetails.Brass,1,new(x-8,19+5*j),new(x+8,19+5*j+s*4),3,5);
+                int u = s*(88-j*27);
+                lift.Bar(Steel,-8,new(u,j%2==0 ? 114 : 94),new(u-s*27,j%2==0 ? 94 : 114),5,6);
+            }
+            lift.Bar(ArmorDetails.Alloy,-6,new(s*102,4),new(s*102,106),3,4);
+            var wheel = new Vector2(x,106);
+            lift.Disc(Ink,-2,wheel,16,13);
+            lift.Disc(ArmorDetails.Brass,0,wheel,13,3);
+            lift.Disc(Ink,2,wheel,9,3);
+            lift.Hinge(wheel,4,5);
+            Strip(shaft,new(x,78,2),new(16,4,3),Gold);
+        }
+        Fit(shaft,lift.Bake());
+        Sign(shaft,new(0,101,-4),new(45,16,9),Gold,SignalMark.Forward);
     }
 }

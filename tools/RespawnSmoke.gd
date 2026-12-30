@@ -209,7 +209,8 @@ func run():
 	player.global_position = Vector2(gate.position.x-128,-gate.position.y-22)
 	world.MissionMaterialTarget = 4
 	assert(not world.CanExtract())
-	camera.position = gate.position+Vector3.UP*12+camera.basis.z*500
+	camera.size = 120
+	camera.position = gate.position+Vector3.UP*20+camera.basis.z*500
 	await frames(2)
 	assert(gate.get_node("Off").visible)
 	await capture("gate-locked")
@@ -229,6 +230,7 @@ func run():
 			assert(gate.get_node("RightLock2").position.x>gate.get_node("RightLock0").position.x)
 	assert(is_equal_approx(gate.get_node("LeftLock0").position.x,-12.5))
 	await capture("gate-ready")
+	camera.size = 106
 	player.global_position = beacon.global_position+Vector2(4,-80)
 	player.process_mode = rider_mode
 	level.process_mode = level_mode

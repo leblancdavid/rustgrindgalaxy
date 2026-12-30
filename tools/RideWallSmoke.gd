@@ -40,6 +40,8 @@ func run():
 			assert(model==null)
 			continue
 		assert(model and check_surface(model,tile))
+		var sign = view.get_node("Destination%d"%roundi(tile.position.x/1280))
+		assert(sign.position.x == tile.position.x+640 and not sign.get_node("Caption").text.is_empty())
 		markings = model.material_override
 		var zone = tile.Zone
 		if not profiles.has(zone): profiles[zone] = []
@@ -63,6 +65,8 @@ func run():
 		assert(rider.velocity.y>before.y and rider.velocity.y-before.y<80 and rider.Momentum>0)
 		var board = view.get_node("EnergyBoard")
 		assert(board.basis.y.z>.8 and board.position.z<0,str(board.transform))
+		if DisplayServer.get_name()!="headless":
+			assert(markings.get_shader_parameter("wall_contact").z>0)
 		await capture("wall-%02d-%d"%[zone,profiles[zone].size()])
 		var speed = rider.velocity.x
 		Input.action_press("ride_jump")
@@ -74,6 +78,7 @@ func run():
 	assert(profiles.size()==22 and profiles.values().all(func(pair): return pair.size()==2))
 	assert(intrusions.is_empty(),str(intrusions))
 	if DisplayServer.get_name()!="headless":
+		assert(markings.get_shader_parameter("wall_contact").z==0)
 		var clock = markings.get_shader_parameter("breeze").x
 		await frames(6)
 		assert(markings.get_shader_parameter("breeze").x>clock)

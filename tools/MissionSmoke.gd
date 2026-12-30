@@ -300,7 +300,8 @@ func inspect_actor(actor, label, size := 62.0, offset := Vector3.ZERO):
 	# Look behind the rail and rider plane for the fixture detail sheet.
 	if actor.has_meta("fixture"):
 		lens.rotation = Vector3.ZERO
-		lens.near = 486 if label == "fixture-Lantern" else 492
+		# Leave the lamp hoods and cage bars in front of the glass intact.
+		lens.near = 486 if actor.get_meta("fixture") in ["Streetlamp","Beacon","Lantern"] else 492
 	else:
 		# Keep player effects out of the fuse close-ups without changing their timing.
 		lens.cull_mask = 1 << 19

@@ -24,7 +24,7 @@ The [Overdrive interface](art/Overdrive.jpg) uses a 960×540 logical canvas. `Ga
 
 `OpeningSequence` shows Shaft Nine before and after the raid. `RiderModel.MinePortrait` renders Ren and the skateboard separately so he can wake up without the board and power it up under him. The raid uses the Hangar mining ship and an Iron Vow Storm Carrier. In the final shot, the trace follows the four intervals in `GameAudio.KnockIntervals`, even with sound muted. **Steady camera and reduce motion** shows the complete trace from the start. **Reduce impact flashes** removes the expanding rings. Run `MenuSmoke.gd` windowed followed by `python -B -c "from tools.CharacterGallery import opening_gallery; opening_gallery()"` to refresh this image.
 
-The [playable mine](GAMEPLAY_REVIEW.md#shaft-nine) uses eight stretches in `MissionRoute.Mine()`. An ore line crosses a shallow bowl in Caves. The Industrial loading yard has a rideable wall, a hidden sky rail, rising ledges, a checkpoint and two pads. `MineYard` anchors the shaft sign, empty charging bays, recorder and berth to the deck heights. These props have no collisions. The green gate reuses the checkpoint beam at Ren’s crossing height and transfers him directly to the ship. Reduced Motion makes the transfer immediate.
+The [playable mine](GAMEPLAY_REVIEW.md#shaft-nine) uses eight stretches in `MissionRoute.Mine()`. An ore line crosses a shallow bowl in Caves. The **LOADING YARD** sign marks the change to Industrial, with a rideable wall, a hidden sky rail, rising ledges, a checkpoint and two pads. `MineYard` anchors the lift wheels, shaft sign, empty charging bays, recorder and berth to the deck heights. These props have no collisions. The green gate reuses the checkpoint beam at Ren’s crossing height and transfers him directly to the ship. Reduced Motion makes the transfer immediate.
 
 [View the ride from Shaft Nine to the Bridge](art/ShaftNine.jpg). To refresh the gallery, run `PrologueSmoke.gd` windowed at 60 fixed FPS with `-- --mission-smoke --campaign --540p`, then `python -B -c "from tools.CharacterGallery import mine_gallery; mine_gallery()"`.
 
@@ -358,10 +358,14 @@ The close-ups use a test camera and the region's base colors. On a ride the land
 | Ruins | Vine-covered sun shrine | City | Neon planet marquee |
 | Asteroid belt | Core drill | Basalt wastes | Columnar basalt |
 | Relay base | Radome | Launch bay | Articulated loader |
-| Gun deck | Shell magazine | Drive core | Coolant pump |
+| Gun deck | Side-loading ammunition rack | Drive core | Coolant pump |
 | Cinder vents | Fumaroles | Solar storm | Copper Tesla coil |
 | Lumen dunes | Blue-green aloe with orange blooms | Umbra depths | Violet lantern mushrooms |
 | Azure fjord | Fractured ice pinnacles | Verdant grove | Hanging pitcher flowers |
+
+The gun deck uses the same rack beside the track and on the bunker. A strap holds two or three blue steel rounds horizontally, with a brass band behind each silver tip. The larger rideable ammunition hoist has blue steel drawers, striped latches and a loader on top.
+
+See the [trackside scenery guide](SCENERY_REVIEW.md) for a visual key to the poles, fixtures, route signs, rideable walls and gates. The [trackside comparisons](art/TracksideKey.jpg) show the recessed bollard reflectors, forked steel rail supports, caged deck lamps, service racks and loaded and empty carriers on the Industrial freight cable.
 
 ![Cargo tug, ferry, flock, reef fish, bats and city skimmer](art/Traffic.jpg)
 
@@ -518,7 +522,7 @@ The upper right panel uses a low test sun on the planet only. `ShipSmoke.gd` res
 
 Rain, snow and airborne sand build up on surfaces and linger as a front passes. Sun dries metal and melts snow faster; rain clears dust. Deposits last within the ride and do not affect traction. High passes near birds or fish scatter the group. A three-ship relief convoy flies by every 91 seconds on exposed routes. A fast rider can keep the escorts in view longer. Reduced Motion holds wildlife steady and suppresses the flyover.
 
-At a region change, paired landmarks and marker lights show both landscapes. On longer routes, look for the gold arrows leading up to an **overlook**. Jump to the high rail to reveal a concealed pickup worth three secondary minerals. The magnet cannot pull it down to the lower path. Solo races keep the rail and omit the pickup. [See the overlook, convoy and cache](art/ArcadeRide.jpg).
+At a region change, a low sign names the destination. Paired landmarks and the bands around the bollards show the colors of the outgoing and incoming regions. `RouteMarkers.cs` places the sign halfway along the stretch and leaves the deck clear. The cyan checkered posts and paired deck strips mark `RideEvents.GateX` on event stretches outside Lockdown. On longer routes, look for the gold arrows leading up to an **overlook**. Jump to the high rail to reveal a concealed pickup worth three secondary minerals. The magnet cannot pull it down to the lower path. Solo races keep the rail and omit the pickup. [See the overlook, convoy and cache](art/ArcadeRide.jpg).
 
 ### Rideable scenery
 
@@ -526,7 +530,7 @@ At a region change, paired landmarks and marker lights show both landscapes. On 
 
 The last Practice straight and each region change after the opening ride have a climbable feature behind the deck. Each incoming region has two designs. For example, the jungle has a buttressed tree and a palm-covered ledge, the launch bay has stacked freight and loading shutters, and the drive core has heat exchangers and coolant tanks. The landscape seed and stretch select a design and its details. Returning to the same spot on the same route preserves both.
 
-`RideWallModel.cs` uses the regional scenery meshes, finishes, plants and machinery. `Enamel.gdshader` projects staggered violet arrows across each face. They rise at 14 px/s on the scenery clock and hold still under Reduced Motion. `RideWall` defines the same surface for the shader and controller: 156–472 px from the left of the tile and 8–216 px above the deck. The rider can enter from either side while rising or falling. Decorative meshes have no blocking collider. A high trick after a wall jump adds the configured `SkyRail` at 190 px above the deck. Its hanging coils leave the overlook, surface rail and cargo visible below.
+`RideWallModel.cs` uses the regional scenery meshes, finishes, plants and machinery. `Enamel.gdshader` projects three staggered columns of violet arrows across each face. Dark outlines cut through both paint and emitted light. The arrows rise at 14 px/s on the scenery clock and hold still under Reduced Motion. `RideWall` defines the same surface for the shader and controller: 156–472 px from the left of the tile and 8–216 px above the deck. The rider can enter from either side while rising or falling. Decorative meshes have no blocking collider. A high trick after a wall jump adds the configured `SkyRail` at 190 px above the deck. Its hanging coils leave the overlook, surface rail and cargo visible below.
 
 The gallery uses a test route through both variants of every biome with the HUD hidden. Run `RideWallSmoke.gd` windowed at `--fixed-fps 60` with `-- --mission-smoke --540p`, then `python -B tools/EnvironmentGallery.py --walls-only`.
 
@@ -571,7 +575,7 @@ The first pair above shows Flamethrower. Look at the decking halfway between Ren
 
 The ship and missions use the same additive HDR bloom. Most of its strength goes into the two narrowest levels. `CombatPaint.gdshader` gives grind and attack sparks a tapered core, a hot tip and a softer colored edge.
 
-The last pair isolates the sun shadows of Ren, a crate and a raider. A single orthogonal shadow map covers the narrow playable corridor. The key light moves along the track at 33–63° elevation over the day. Solid armor, fixtures, nearby props, supports and rail hardware cast shadows. Distant scenery, passing traffic, halos, the energy board and combat trails stay out of the shadow map. `SurfaceArt` projects soft moving shadows from the three traffic lanes. The rider’s armor reflects the regional sky color. Amber industrial work lights alternate with cool beacons, and low fog banks drift behind the playfield.
+The last pair isolates the sun shadows of Ren, a crate and a raider. A single orthogonal shadow map covers the narrow playable corridor. The key light moves along the track at 33–63° elevation over the day. Solid armor, fixtures, nearby props, supports and rail hardware cast shadows. Distant scenery, passing traffic, halos, the energy board and combat trails stay out of the shadow map. `SurfaceArt` projects soft moving shadows from the three traffic lanes. The rider’s armor reflects the regional sky color. In Industrial, work lights cast wide amber pools and the smaller caged lamps light the back edge of the deck. Low fog banks drift behind the playfield.
 
 Run `LightingSmoke.gd` windowed with `--fixed-fps 60` and `-- --mission-smoke --1080p`, then `python -B -c "from tools.CharacterGallery import lighting_gallery; lighting_gallery()"` to refresh both this sheet and [BattleWear](art/BattleWear.jpg). Each pair holds the camera, pose and simulation time fixed.
 
@@ -607,13 +611,13 @@ The left column keeps the emissive lenses visible while disabling their light on
 | Fixture | Placement | Range | Energy |
 |---|---|---:|---:|
 | Streetlamp | Braced overhead work lamp; a tighter amber pool in Industrial | 169 (Industrial 149) | 8.5 (Industrial 10.4) |
-| Beacon | Short pulsing marker at the back of the deck; blue spill in Industrial | 90 | 4.5 |
+| Beacon | Hooded cage lamp at the back of the deck; a small pool of light in the region’s accent color | 57 | 6.0 |
 | DeckStrip | Front lip; only fixture on crossings, ride events, transitions and long descents | 98 | 4.6 |
 | Crystal | Cluster in caves and on mountains | 127 | 5.8 |
 | Bloom | Bioluminescent stalks in jungle and underwater | 132 | 6.2 |
 | Lantern | Enclosed stone lamp in ruins and desert | 135 | 6.7 |
 
-![Work lamp, beacon, deck strip, luminous bloom, lantern and crystal cluster](art/Fixtures.jpg)
+![Work lamp, caged deck lamp, deck strip, luminous bloom, lantern and crystal cluster](art/Fixtures.jpg)
 
 `LightProps.cs` batches cooling fins, braces, cable clips, protective cages and socket caps with the deck. Each bloom grows on bent stems with veined outer petals. Crystal clusters vary in height, tilt and brightness. A separate seed at each site keeps these variations independent of fixture placement. `LuminousGlass.gdshader` gives curved lenses a bright center and a darker edge. The comparison uses a test camera that looks past foreground obstacles. Run `EnvironmentSmoke.gd` windowed followed by `python tools/EnvironmentGallery.py` to refresh it.
 
@@ -631,7 +635,9 @@ Crossing a checkpoint lights the check mark immediately. The reflectors swing ou
 
 On inclines, `EnemyBase.GroundContact` projects the collider center onto the floor using the uphill corner of a box or the radius of a wheel. The standing pose, knockdown, contact shadow and Caustic Wake share that point. Ground props, light fixtures and traps follow the local grade at their base. Rotate attached lights and machine pivots with their supports.
 
-`RouteSignal.cs` reads the mission state through `MissionView3D`. Suppressing a trap turns off the red tips and lights the blue safety bar while the insulating sleeves retract. When `World.CanExtract()` becomes true, the amber cross switches to three green arrows and three pairs of bolts slide into their guides, top pair first. The mechanisms settle within 0.3 seconds. Reduced Motion sets the hardware directly to its final position. The meshes have no collision.
+The [campaign gantries](art/GateStudy.jpg) show **START** under the sector sign and **EXTRACTION** on the final approach. At a guardian arena, the last board reads **GUARDIAN** with amber warning stripes. `MissionView3D.Sector.cs` keeps the starting board clear of the moving winch and places the arena warning ahead of the fight.
+
+`RouteSignal.cs` reads the mission state through `MissionView3D`. Suppressing a trap turns off the red tips and lights the blue safety bar while the insulating sleeves retract. When `World.CanExtract()` becomes true, the amber cross above the rider switches to three green arrows and three pairs of bolts slide into their guides, top pair first. The mechanisms settle within 0.3 seconds. Reduced Motion sets the hardware directly to its final position. The arrows dim on mission completion so the [shuttle beam](art/GateMotion.webp) stays visible. Race gates carry a vertical checkered stripe above the arch. The meshes have no collision.
 
 `EnemyBase.Motion.cs` seeds movement from the mission and spawn position. Each patrol can advance, check its speed, withdraw or rush. Walkers accelerate toward a chosen pace and probe the floor ahead. Jumpers choose a landing before windup. Flyers ease into different heights and firing distances. A diving attack keeps its original aim. Guardians hold still during a marked strike. `CombatFeedback` projects all four corners of each rectangle that `CombatDroneEnemy` tests at release. A phase change during the warning preserves the marked area. The ride camera skips joint updates for sleeping patrols beyond the edge of the view and its shadow margin.
 
@@ -699,7 +705,7 @@ Keep the rock faces separate on either side of a real jump. A translucent gradie
 | `SteepRampDesc45` | Existing 1,280 px catwalk: 300 px total drop, eased shoulders, central 256 px run and 256.32 px fall (~45°). Eligible outside the opening mission when accumulated elevation is ≤ 0. |
 | `SteepRampAsc45` | Mirrored 300 px climb; eligible outside the opening mission when accumulated elevation is ≥ 0. |
 | Stair treatment | Roughly one in three eligible steep sections gets 16 visible treads, 16 px each. Continuous collision and rail miters keep the ride smooth. |
-| Interaction markers | Green forward chevrons on boost and grind pads, gold upward chevrons on launch pads, capped shock spikes, respawn beacon, extraction gate, transition, event and lockdown markers. |
+| Interaction markers | Green forward chevrons on boost and grind pads, gold upward chevrons on launch pads, rising violet arrows on rideable scenery, capped shock spikes, respawn beacon, extraction gate, transition, event and lockdown markers. |
 
 ### Salvage and pickups
 

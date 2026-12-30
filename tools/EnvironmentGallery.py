@@ -148,7 +148,10 @@ def ride_wall_gallery():
         for visit in (1, 2):
             with Image.open(source / f"smoke-wall-{i:02}-{visit}.png") as frame:
                 assert frame.size == (960, 540)
-                crop = frame.crop((74, 0, 782, 472))
+                # The reverse approach shifts the wall to the right. End both
+                # crops just before the destination sign.
+                x0 = 4 if visit == 1 else 80
+                crop = frame.crop((x0, 0, x0+690, 460))
                 sheet.paste(crop.resize((420, 280), Image.Resampling.LANCZOS), (x+428*(visit-1), y+42))
     sheet.save(output.with_name("RideWalls.jpg"), quality=92, subsampling=0)
 

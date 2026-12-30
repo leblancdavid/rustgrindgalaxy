@@ -447,6 +447,27 @@ public sealed partial class PlaceholderModels
         }
     }
 
+    private static void SteelRailMount(Scenery posts,Vector2 center,float length,float angle)
+    {
+        // Work up from the deck in the same upright frame as RailPosts.
+        Vector3 At(float x,float y) => new Vector3(center.X,center.Y,-3)
+            + new Vector3(x,y-length*.5f,0).Rotated(Vector3.Back,angle);
+        posts.Part(At(0,length*.5f),new(5,length,5),Steel,angle);
+        if (length<=17) return;
+        posts.Part(At(0,2),new(18,6,10),Ink,angle,finish:FinishMap.Bulkhead);
+        posts.Part(At(0,7),new(11,7,8),Steel,angle,finish:FinishMap.Panel);
+        posts.Part(At(0,7),new(4,3,10),ArmorDetails.Alloy,angle);
+        if (length<26) return;
+        posts.Part(At(0,length-10),new(22,6,8),Ink,angle,finish:FinishMap.Grate);
+        posts.Part(At(0,length-14),new(11,5,9),Steel,angle);
+        if (length<39) return;
+        // Drop the fork below the bottom chord so it reads through the truss.
+        for (int s=-1;s<=1;s+=2)
+            posts.Branch(At(0,length-25),At(s*10,length-12),4,ArmorDetails.Alloy,FinishMap.Alloy);
+        posts.Part(At(0,length-24),new(10,6,10),Ink,angle);
+        posts.Part(At(0,length-24),new(5,3,11),ArmorDetails.Brass,angle,finish:FinishMap.Copper);
+    }
+
     private static bool NaturalRailMount(Scenery posts,Vector2 center,GrindRail rail,float length,float angle)
     {
         var style = rail.RenderedFinish;

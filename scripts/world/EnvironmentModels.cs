@@ -261,6 +261,7 @@ public sealed partial class PlaceholderModels
         PlaceAmbientProps(tile,batch);
         // A cluster needs more room than a single piece of loose scatter.
         if (actorXs!=null) BuildDeckProps(view,tile,actorXs);
+        int platform = Mathf.PosMod(TileSeed(tile),3);
         for (float x = 64; x < MissionRoute.Width-36; x += rng.Next(54,116))
         {
             if (!tile.FloorSegments.Any(s => x >= s.StartX && x <= s.EndX)) continue;
@@ -309,7 +310,10 @@ public sealed partial class PlaceholderModels
                     batch.Part(foot+new Vector3(i*5,-49,19),new(2.5f,5,2),body,-.44f,finish:FinishMap.Copper);
                 for (int j=0;j<4;j++)
                     batch.Part(foot+new Vector3(0,-18-j*6,14),new(12,3,4),shade,finish:FinishMap.Grate);
-                batch.Draw(pack.Scatter, foot, .82f, Ink, shade);
+                // Vary the load without changing the seeded positions along the route.
+                int load = platform++ % 3;
+                if (pack.Scatter==Form.Scrap && load!=1) ScrapRack(batch,foot,body,load==2);
+                else batch.Draw(pack.Scatter, foot, .82f, Ink, shade);
             }
         }
         var name = tile.LeftGroundY > tile.RightGroundY ? "StairAscent" : "StairDescent";
@@ -317,6 +321,35 @@ public sealed partial class PlaceholderModels
         if (stairs) dressing.Layers |= TrackLayer;
         if (stairs) dressing.SetMeta("tile_index", (int)(tile.Position.X / MissionRoute.Width));
         return stairs;
+    }
+
+    private static void ScrapRack(Scenery batch,Vector3 foot,Color body,bool loaded)
+    {
+        var iron = Ink.Lerp(Steel,.58f);
+        var belt = body.Lerp(new Color("91522f"),.68f);
+        batch.Part(foot+Vector3.Up*6,new(108,14,30),Ink,finish:FinishMap.Bulkhead);
+        batch.Part(foot+new Vector3(0,12,15),new(94,4,5),iron);
+        for (int s=-1;s<=1;s+=2)
+        {
+            batch.Part(foot+new Vector3(s*47,18,17),new(9,35,6),iron,-s*.27f);
+            batch.Part(foot+new Vector3(s*51,33,17),new(12,8,8),Ink);
+            batch.Part(foot+new Vector3(s*52,36,17),new(12,5,9),belt);
+            batch.Part(foot+new Vector3(s*39,6,19),new(6,7,4),body,.78f);
+        }
+        if (!loaded) return;
+        for (int row=0;row<3;row++)
+        {
+            float width = 94-row*12, y = 19+row*14;
+            batch.Part(foot+Vector3.Up*y,new(width,13,23),iron,finish:FinishMap.Radiator);
+            batch.Part(foot+new Vector3(0,y+5,11),new(width,3,4),body);
+            batch.Part(foot+new Vector3(-2,y,11),new(width-13,6,2),Ink);
+        }
+        for (int s=-1;s<=1;s+=2)
+        {
+            batch.Part(foot+new Vector3(s*23,33,0),new(8,47,32),belt);
+            batch.Part(foot+new Vector3(s*23,23,16),new(12,13,3),Ink);
+            batch.Part(foot+new Vector3(s*23,23,18),new(7,6,3),iron);
+        }
     }
 
     private static float ScatterSlope(LevelTile tile,float x)
@@ -705,6 +738,11 @@ public sealed partial class PlaceholderModels
         {
             Lamp(center+Vector3.Back*offset,width,height,tint,angle);
             Lamp(center+Vector3.Forward*offset,width,height,tint,angle);
+        }
+        public void Wheel(Vector3 center,float diameter,float depth,Color color)
+        {
+            var pose = new Basis(Vector3.Right,Mathf.Pi/2)*Basis.FromScale(new(diameter,depth,diameter));
+            Vessels._pieces.Add((new(pose,center),SurfaceMaps.WithFinish(color,FinishMap.Alloy),default));
         }
         public void Branch(Vector3 a,Vector3 b,float width,Color wood,FinishMap finish=FinishMap.Bark)
         {

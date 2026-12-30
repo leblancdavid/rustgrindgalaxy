@@ -63,7 +63,7 @@ Press **F6** on a simple menu to cycle **Overdrive → Orbit → Ticket → Orig
 
 ## Shaft Nine
 
-Ren wakes up in the wreckage of the ore lift. Follow his sister’s knock signal [from the caves to the loading yard](art/ShaftNine.jpg). His radio captions stay visible with hints off. With hints on, the guide above the trick bar follows your bindings and a checklist marks the moves you try. You can turn back to retry a move or take the lower path all the way to the gate.
+Ren wakes up in the wreckage of the ore lift. Follow the arrows between the lift wheels, then follow his sister’s knock signal [from the caves to the loading yard](art/ShaftNine.jpg). Look for the **LOADING YARD** sign just past the charging bays. The radio captions stay visible with hints off. With hints on, the guide above the trick bar follows your bindings and a checklist marks the moves you try. You can turn back to retry a move or take the lower path all the way to the gate.
 
 | Stretch | What to try |
 | --- | --- |
@@ -147,6 +147,8 @@ Landing with an unfinished trick or outside the slope tolerance ejects the board
 
 **Route and cargo:** The top right shows the objective, the current segment in amber and the segments behind it in cyan. The biome name uses its region color. The top left shows scrap and carried minerals during missions. Above three mineral types or during a boss fight, the HUD switches to the mineral total. Open **Inventory → Materials** for the breakdown. Practice and races hide the cargo counters.
 
+**[Trackside signs](SCENERY_REVIEW.md):** Look for the region name above the short striped posts. Cyan checks mark an event finish. A checkpoint sends up a beam when you pass it. The small lamps in metal cages only light the track.
+
 Cast names appear below the active timers. “No target” means an aimed attack found no valid enemy. A segmented cyan shield around Ren shows protection, including brief immunity after a hit. Gold sparks show Static Discharge is armed.
 
 **Incoming burst:** [Watch the warning at half speed](art/BurstPlayback.webp). Three slanted marks light up in sequence toward the muzzle. A glint on the lens means the first shot is about to leave. Watch both pods on a combat drone or the side of the visor on an Arc Welder. The marks stay lit between rounds. A drone that staggers or backs away at close range has to charge again. A Bomb Bot's red circle still shows its blast radius.
@@ -195,7 +197,7 @@ Perfect-angle gear widens the first band. Landing tolerance can extend the Bad b
 
 **Perfect dodge:** Ollie while moving at least 3 m/s, or kick away from a wall. A damaging round that passes **1.05–1.8 m** from the hull center within the first **0.4 seconds** gives up to **2.75 m/s** in your direction of travel, once per takeoff. The boost stops at 1.6× ground speed. Listen for a chime over the whistle. The move grants no invulnerability.
 
-**Wall ride:** On the last straight in **Practice**, look for small violet arrows drifting up the machinery. After your opening ride, watch for the same marks on [local scenery at region changes](art/RideWalls.jpg). With **Ctrl / RB** on, jump into any part of the face from either side. The board banks into the wall. You keep your speed and can reverse direction, climb or descend under reduced gravity. Ride off an edge to continue your arc, or press **Space / A** for one extra jump. You have **0.10 s** of grace after leaving an edge with wall rides still enabled. The deck and lower rails stay open.
+**Wall ride:** On the last straight in **Practice**, look for three columns of violet arrows between two dashed lines. After your opening ride, watch for the same marks on [local scenery at region changes](art/RideWalls.jpg). With **Ctrl / RB** on, jump into any part of the face from either side. The board banks into the wall. A cyan highlight follows it even with Reduced Motion on. You keep your speed and can reverse direction, climb or descend under reduced gravity. Ride off an edge to continue your arc, or press **Space / A** for one extra jump. You have **0.10 s** of grace after leaving an edge with wall rides still enabled. The deck and lower rails stay open.
 
 **Sky rail:** The dashed lines mark the rideable span. Arrows brighten around the board on contact. Jump off the wall and finish a flip or grab at least **9.5 m** above the deck to reveal a neon rail. Look for the violet chevrons pointing down to the rail. On a controller, press **A** to jump, then **A** again for trick 1. You can also queue a trick on a separate button during the ride. Hold **Shift / Y** to catch the rail and balance for **8 m** to get a speed boost. Each sky rail pays **three primary minerals** once in a mission. Practice and races give no cargo.
 
@@ -318,7 +320,7 @@ Use Left/Right on the sort control to switch between **Newest** and **By type**.
 
 **Try any trick:** Open **Inventory → Practice** aboard ship, then press **I → [Trick library](art/PracticeLibrary.jpg)**. Pick **Flips**, **Grabs** or **Grinds**. Each has three pages of eight techniques. Turn pages with Q/E or LB/RB to keep the same row highlighted. Select a sample, then its slot, or use **X / F** to quick-equip. Close Inventory and tap its number for a flip, hold it for a grab, or catch a rail with Shift for a grind. Library samples have empty sockets and no level diamond. The inspector and Stats label them **Practice**. Choose **My gear** to compare a trick with your own equipped effects. Unequipping a sample returns it to the library. Compact slots abbreviate some names; the inspector shows the full name.
 
-**Inventory → Race** starts a local two-player time trial on a fixed four-segment course. Press Enter or A for a three-second countdown. Cross the green gate within 120 seconds; jumping over it counts. After P1 finishes, pass the controls and confirm the handoff. P2 races a cyan ghost of P1. The clock shows P1’s finish time beside P2’s elapsed time. The fastest time wins; equal times tie. Esc or Start leaves the match. Both turns use the ship’s equipped kit, with no equipment changes, rewards or penalties.
+**Inventory → Race** starts a local two-player time trial on a fixed four-segment course. Press Enter or A for a three-second countdown. Cross the green gate within 120 seconds. The checkered stripe above the arch marks the finish for jumps, too. After P1 finishes, pass the controls and confirm the handoff. P2 races a cyan ghost of P1. The clock shows P1’s finish time beside P2’s elapsed time. The fastest time wins; equal times tie. Esc or Start leaves the match. Both turns use the ship’s equipped kit, with no equipment changes, rewards or penalties.
 
 ![Riders together, P1 ahead and P1 flipping above the course](art/GhostRace.jpg)
 
@@ -346,7 +348,7 @@ The three mastery lists track 24 flips, 24 grabs and 24 grinds by technique. The
 
 **Daily sprint** offers the same course to every rider for one UTC day. The starting terrain follows the [mineral wheel](COMBO_SYNERGIES.md#wheel-of-elements): each day starts on the next mineral and ends on its clockwise neighbor. The date also determines the layout. **Cleared routes** uses the layout of your first successful extraction at each landing. Older clears without a recorded seed get a stable course based on the destination and area. Campaign revisits still roll fresh routes.
 
-Solo races use the current kit, a three-second countdown and a **300-second** limit. Cross the gate at any height. There are no enemy encounters, mission objectives or campaign payouts. Esc or Start during the countdown or ride abandons the attempt. Practice and races never bank style or mastery.
+Solo races use the current kit, a three-second countdown and a **300-second** limit. Look for the vertical checkered stripe above the green gate and cross at any height. The course keeps its region signs but omits bonus event posts and Lockdown warnings. There are no enemy encounters, mission objectives or campaign payouts. Esc or Start during the countdown or ride abandons the attempt. Practice and races never bank style or mastery.
 
 Your fastest solo finish sets a local target. A cyan rider marked **PB** replays the previous best on that course. Times are saved in the campaign slot; compressed body and board recordings live beside it in `savegame*.json.*.ghost` files. If a recording is missing, unreadable or belongs to a different best, you can still race the saved time. A faster run replaces it. The daily target resets when the UTC date changes.
 
@@ -406,7 +408,9 @@ Enemy markers: green for acid, blue for chill, purple for increased incoming dam
 | Rail rush | Grind 24–40 m in total. You can switch rails or stop between grinds. |
 | Escape | Stay ahead of the shockwave. It starts 12 seconds behind and reaches the gate at the deadline. |
 
-Crossing the green gate on the ground or in the air banks cargo and the mission payout once. Results show your ride time, personal best, longest landed combo and perfect landings. If you pass a required target or miss a quota, press **E** near the locked gate. You return to the first remaining mark, the long grind line for Rail rush, or the route start for other tasks. The return sets a new respawn point and rearms later beacons. Health, cargo, task progress, spent events and loot persist; the timer keeps running.
+**[Reading the gates](art/GateStudy.jpg):** Ride right under **START** as soon as you land. The last gantry points to **EXTRACTION** or warns of a **GUARDIAN** ahead. At the exit itself, an amber cross means tasks are still open. When three green arrows light up, the bolts retract and you can cross on the ground or in the air to bank cargo. [Watch the gate unlock and the shuttle arrive](art/GateMotion.webp).
+
+Results show your ride time, personal best, longest landed combo and perfect landings. If you pass a required target or miss a quota, press **E** near the locked gate. You return to the first remaining mark, the long grind line for Rail rush, or the route start for other tasks. The return sets a new respawn point and rearms later beacons. Health, cargo, task progress, spent events and loot persist; the timer keeps running.
 
 Hull and ollie upgrades each cost 25, 50, 85, 130, then 185 salvage, spending scrap first and the most abundant minerals next. Hull adds 10 base HP per campaign level (one HP in the full-kit fixture). The ollie module adds 0.8 m/s per level to ground and rail takeoffs. See [system prices and a three-mission example](CAMPAIGN_LOOP.md#materials-and-spending).
 
@@ -433,7 +437,7 @@ The 12-segment opening extraction introduces a ravine with a high rail, a gap an
 
 **Lockdown:** A red force field closes around the rider and one wave spawns inside. The dome curves overhead, so you can ride the middle rail and jump off it to attack. Clear the whole wave to release the field and earn scrap. Waiting it out won’t open the dome. If Ren is destroyed, the field, remaining wave and its shots disappear immediately. Normal cargo loss and checkpoint recovery apply. The mission countdown pauses while the dome is up.
 
-**Bonus events:** Finish before the cyan gate. You can ride past a challenge or turn back within its segment to try a missed jump again. Leaving the segment, running out of time or getting destroyed ends the attempt. Each event activates once per run, including after a respawn.
+**Bonus events:** Look for [cyan checks and a pair of timing strips](art/RouteMarkerStudy.jpg). Reach the line to finish a Relay. For the other bonuses, meet the target before crossing it. On a steep approach, watch for the second checkered panel at the foot of the post. You can ride past a challenge or turn back within its segment to try a missed jump again. Leaving the segment, running out of time or getting destroyed ends the attempt. Each event activates once per run, including after a respawn.
 
 [See the dome, parkour rings, grind line, damage challenge and freestyle course](art/RouteEvents.jpg)
 

@@ -50,10 +50,11 @@ public partial class MissionView3D
                     fittings.Bar(steel,10,new(u+side*10,206),new(u+side*20,196),3,4);
                 }
             }
+            float sign = index == 0 ? -69 : 0; // Leave room for the hoist on the starting rig.
+            _models.GantryBoard(rig,fittings,sign,postOffset,index==0,index!=0 && run.HasBoss);
             _models.Fit(rig,fittings.Bake());
             _models.Cowl(rig,new(0,201,0),new(width,14,18),ink,0,FinishMap.Grate,PlaceholderModels.Casting);
             _models.Cowl(rig,new(0,211,0),new(width,5,18),paint,profile:PlaceholderModels.Casting);
-            float sign = index == 0 ? -69 : 0; // Leave room for the hoist on the starting rig.
             _models.Cowl(rig,new(sign,155,3),new(170,30,5),ink,0,FinishMap.Carbon,PlaceholderModels.Casting);
             foreach (int hanger in new[]{-63,63})
                 _models.Cowl(rig,new(sign+hanger,182,0),new(4,27,4),steel,0,FinishMap.Braid,PlaceholderModels.Vessel);

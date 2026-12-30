@@ -41,6 +41,8 @@ func check_prints(torso, raider):
 func sheet(label, models, columns, spacing):
 	var camera = root.get_camera_3d()
 	var rows = ceili(float(models.size())/columns)
+	# The gallery crops use a fixed cell pitch at every depth.
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = spacing*maxf(rows,columns*9./16.)
 	camera.global_position = stage.global_position+camera.global_basis.z*500
 	var stands = []
@@ -59,7 +61,7 @@ func sheet(label, models, columns, spacing):
 		else: model.transform = Transform3D.IDENTITY
 		if model.has_node("Gauntlet"): model.position.y -= 16
 		if model.name == "Checkpoint": model.position.y -= 12
-		if model.name == "ExtractionGate": model.position = Vector3(0,-9,6)
+		if model.name == "ExtractionGate": model.position = Vector3(0,-20,6)
 		if model.has_node("Barrel"): model.position.y -= 6
 		for part in model.find_children("*","GeometryInstance3D",true,false):
 			if part.top_level or part.name in ["BurstLens","Halo"]: part.hide()
@@ -148,6 +150,6 @@ func run():
 		await sheet("mobs",bodies.values(),5,62)
 		await sheet("crew",rigs,4,92)
 		await sheet("cargo",cargo,4,54)
-		await sheet("signals",signals,3,84)
+		await sheet("signals",signals,3,114)
 	paused = false
 	await finish("MODEL TURNTABLE PASSED")

@@ -13,6 +13,13 @@ func setup():
 	view = root.get_camera_3d().get_parent()
 	actors = current_scene.get_node("LevelRoot/TileLevelIndustrial/SpawnedActors")
 	tiles = actors.get_parent().get_node("TileGenerator").get_children().filter(func(t): return t.has_method("GetGroundYAt"))
+	for tile in tiles:
+		var post = view.get_node_or_null("EventFinish%d"%roundi(tile.position.x/1280))
+		if tile.Event < 2: # Ordinary stretches and Lockdown have no timing line.
+			assert(post == null)
+		else:
+			assert(post and post.has_node("TimingLine"))
+			assert(post.position.x == tile.position.x+1160 and post.position.y == -tile.position.y-tile.GetGroundYAt(1160))
 	options = load("res://tools/MobFixtures.cs").new()
 	current_scene.add_child(options)
 

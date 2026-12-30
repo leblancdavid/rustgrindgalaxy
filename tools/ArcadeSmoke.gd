@@ -280,6 +280,9 @@ func run():
 			await scene_changed
 			await frames()
 			var route = course()
+			var gate = find("ExtractionGate")
+			assert(gate.has_node("RaceFinish") and gate.get_node("On").visible)
+			assert(not current_scene.find_child("EventFinish*",true,false))
 			if id=="Trial": assert(route==opening)
 			if attempt==0: layout = route
 			else: assert(layout==route)

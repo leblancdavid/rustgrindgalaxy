@@ -194,10 +194,10 @@ public partial class MissionView3D : Node3D
                 Billboard = BaseMaterial3D.BillboardModeEnum.Enabled };
             _ghost.AddChild(_ghostMarker);
         }
-        _gate = _models.Gate();
+        _gate = _models.Gate(mission.Race!=null);
         AddChild(_gate);
         _gate.Position = Point(world.ExtractionZone.Position);
-        _models.ReserveSignal(_gate.Position.X,29);
+        _models.ReserveSignal(_gate.Position.X,45);
         if (mission.Prologue) _models.BuildMineYard(this,tiles);
         _focus = Point(world.Player.Position);
 
@@ -206,7 +206,7 @@ public partial class MissionView3D : Node3D
             if (child is Node2D actor) actorXs.Add(actor.GlobalPosition.X);
         for (int i = 0; i < tiles.Count; i++)
         {
-            _models.BuildDeck(this, tiles[i], tiles[Mathf.Max(0,i-1)].Zone, i < tiles.Count-1 ? actorXs : null);
+            _models.BuildDeck(this, tiles[i], tiles[Mathf.Max(0,i-1)].Zone, i < tiles.Count-1 ? actorXs : null,mission);
         }
         _models.BuildRockEdges(this,tiles);
         RegisterTree(world.ActiveLevel);
@@ -509,7 +509,7 @@ public partial class MissionView3D : Node3D
         float blend = tile.Transition ? Mathf.SmoothStep(0, MissionRoute.Width, player.Position.X - tile.Position.X) : 1;
         _feedback.RideWeather = _models.UpdateLandscape(cameraCenter, _rider, player.Velocity.X, _time, _wearTime, previous, tile, blend);
 
-        _gate.ShowState(_world.CanExtract(),(float)delta,_preferences.ReducedMotion);
+        _gate.ShowGate(_world.CanExtract(),_world.IsMissionComplete(),(float)delta,_preferences);
         Vector2? threat = null;
         float bestDistance = 300*300;
         bool lookAhead = !_preferences.ReducedMotion && !player.IsDead && !player.IsRecovering &&

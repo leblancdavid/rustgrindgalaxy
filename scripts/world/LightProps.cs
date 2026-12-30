@@ -113,22 +113,23 @@ public sealed partial class PlaceholderModels
                         tile.Zone==Biome.Industrial ? 149 : 169,tile.Zone==Biome.Industrial ? 10.4f : 8.5f);
                     break;
                 case Fixture.Beacon:
-                    Part(0,6,0,12,20,10,Ink);
-                    Part(0,29,0,16,5,13,metal,finish:FinishMap.Grate);
-                    Part(0,15,0,17,3,13,metal);
-                    Part(0,8,0,6,3,11,accent);
-                    Part(0,32,0,9,3,8,Ink);
-                    Part(0,31,0,12,2,14,edges);
+                    Part(0,3,0,26,10,17,Ink,finish:FinishMap.Bulkhead);
+                    Part(0,9,0,18,7,14,metal);
+                    Part(0,13,0,21,4,17,edges);
+                    Part(0,30,0,29,5,21,Ink,finish:FinishMap.Grate);
+                    Part(0,34,0,19,5,17,metal);
+                    Part(0,37,0,12,3,13,edges);
                     for (int s=-1;s<=1;s+=2)
                     {
-                        Part(s*6,22,0,2,13,8,edges);
-                        Part(s*5,6,0,2,16,12,metal);
-                        Part(s*7,22,0,2,6,9,Ink);
+                        Part(s*10,33,0,10,4,18,metal,-s*.49f);
+                        Part(s*9,22,0,3,16,12,Ink,s*.19f);
+                        Part(s*5,22,6,2,16,3,edges);
+                        Part(s*10,4,8,3,3,3,edges,.785f);
                     }
+                    Part(0,22,7,18,1.7f,2,Ink);
                     Lens(At(0,22,0),new(12,11,12),accent,0,Collar);
                     Halo(view,accent,42,34).Position = At(0,22,8);
-                    _lighting.Register(At(0,23,33),
-                        tile.Zone==Biome.Industrial ? new Color("65cfff") : accent,90,4.5f,.14f);
+                    _lighting.Register(At(0,13,25),accent,57,6f,.14f);
                     break;
                 case Fixture.DeckStrip:
                     // Give the striped takeoff and cyan landing markers a

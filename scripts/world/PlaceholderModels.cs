@@ -335,21 +335,8 @@ public sealed partial class PlaceholderModels
                     float angle = rail.Angle;
                     foreach (var (_,center,length) in RailPosts(tile,rail))
                     {
-                        void Part(float y,float width,float height,float depth,Color color,FinishMap map)
-                        {
-                            var at = center+new Vector2(0,y).Rotated(angle);
-                            mounts.Part(new(at.X,at.Y,-3),new(width,height,depth),color,angle,finish:map);
-                        }
-                        if (NaturalRailMount(mounts,center,rail,length,angle)) continue;
-                        Part(0,5,length,5,Steel,FinishMap.Alloy);
-                        if (length<=17) continue;
-                        float foot = -length*.5f+4;
-                        Part(foot,10,10,8,Ink,FinishMap.Panel);
-                        Part(foot,6,3,9,ArmorDetails.Alloy,FinishMap.Alloy);
-                        Part(-foot,10,7,8,Ink,FinishMap.Grate);
-                        Part(-foot,5,2,9,Steel,FinishMap.Alloy);
-                        for (float y=foot+17;y<-foot-9;y+=26)
-                            Part(y,8,5,8,ArmorDetails.Brass,FinishMap.Copper);
+                        if (!NaturalRailMount(mounts,center,rail,length,angle))
+                            SteelRailMount(mounts,center,length,angle);
                     }
                     mounts.Attach(root,Casting,"RailMounts",castShadow:true);
                 }
@@ -455,7 +442,7 @@ public sealed partial class PlaceholderModels
         return shell;
     }
 
-    public void BuildDeck(Node3D view, LevelTile tile, Biome previous,List<float>? actorXs)
+    public void BuildDeck(Node3D view, LevelTile tile, Biome previous,List<float>? actorXs,MissionRunData mission)
     {
         if (tile is PassageTile passage)
         {
@@ -468,7 +455,9 @@ public sealed partial class PlaceholderModels
         var trim = new Color(region.Accent);
         if (tile.Wall != null) BuildRideWall(view,tile);
         if (tile.IsRailCourse) BuildCourseScenery(view,tile);
-        if (tile.Event == RideEvent.Lockdown)
+        // Trials reuse the campaign terrain, but only the race finish is active.
+        var challenge = mission.Race == null ? tile.Event : RideEvent.None;
+        if (challenge == RideEvent.Lockdown)
         {
             for (int side = -1; side <= 1; side += 2)
             {
@@ -481,18 +470,8 @@ public sealed partial class PlaceholderModels
                 Strip(view,p+new Vector3(0,2,0),new(8,3,48),Red);
             }
         }
-        else if (tile.Event != RideEvent.None || tile.Transition)
-        {
-            float x = tile.Transition ? 640 : RideEvents.GateX;
-            var p = new Vector3(tile.Position.X+x,-tile.Position.Y-tile.GetGroundYAt(x),-42);
-            ReserveSignal(p.X,19);
-            var light = tile.Transition ? trim : Cyan;
-            Cowl(view,p+new Vector3(0,92,0),new(22,228,18),Ink,finish:FinishMap.Bulkhead,profile:Casting);
-            Cowl(view,p+new Vector3(0,92,10),new(4,216,2),light,profile:Casting);
-            for (int k = 0; k < 3; k++)
-                Cowl(view,p+new Vector3(0,162+k*19,14),new(38,6,6),light,.28f,profile:Casting);
-            Cowl(view,p+new Vector3(0,0,42),new(24,7,76),light,profile:Casting);
-        }
+        else if (challenge != RideEvent.None) EventFinish(view,tile);
+        if (tile.Transition) Destination(view,tile,mission.Prologue ? "Loading yard" : region.Name,trim);
         bool stairs = DressDeck(view, tile, actorXs);
         if (!tile.NaturalGround) BuildRim(view,tile,stairs,previous);
         if (tile.NaturalGround)
@@ -522,8 +501,7 @@ public sealed partial class PlaceholderModels
                 for (int i=0;i<3;i++)
                 {
                     var post = foot+new Vector3(approachSide ? 224+i*30 : -s*(90+i*36),0,65);
-                    border.Part(post+Vector3.Up*24,new(9,56,9),Ink);
-                    border.Part(post+Vector3.Up*51,new(12,10,12),tint);
+                    Bollard(border,post,tint);
                 }
             }
             if (tile.GetNodeOrNull<GrindRail>("Overlook") is { } rail)

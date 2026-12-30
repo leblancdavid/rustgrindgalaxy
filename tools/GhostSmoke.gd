@@ -26,6 +26,9 @@ func run():
 	for turn in [1,2]:
 		await frames(12)
 		assert(not current_scene.find_child("CourierShuttle",true,false))
+		var gate = root.get_camera_3d().get_parent().get_node("ExtractionGate")
+		assert(gate.has_node("RaceFinish"))
+		assert(gate.position.x == current_scene.get_node("LevelRoot/TileLevelIndustrial/ExtractionZone").position.x)
 		var panel = current_scene.get_node("Hud/RacePanel")
 		assert(panel.visible and panel.text.contains("Rider "+str(turn)))
 		var rider = current_scene.get_node("Player")
@@ -107,8 +110,12 @@ func run():
 			ride_button(JOY_BUTTON_DPAD_RIGHT,true)
 		var turned = false
 		var left = false
+		var approach = false
 		for i in 1700:
 			await physics_frame
+			if turn == 1 and not approach and rider.position.x >= gate.position.x-155:
+				approach = true
+				await capture("race-finish")
 			if replay:
 				turned = turned or replay.basis.x.normalized().z>.94
 				left = left or (turned and replay.basis.x.x<-.95)

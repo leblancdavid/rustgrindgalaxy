@@ -50,24 +50,8 @@ public sealed partial class PlaceholderModels
         private void Plate(float x,float y,float z,float w,float h,float depth,Color paint,
             FinishMap map=FinishMap.Alloy,bool lit=false,bool striped=false) =>
             batch.Part(P(x,y,z),new(w,h,depth),paint,finish:map,lit:lit,striped:striped);
-        private void Local(Form kind,float x,float y,float z,float scale)
-        {
-            if (kind!=Form.Magazine)
-            {
-                batch.Draw(kind,P(x,y,z),scale,body,trim);
-                return;
-            }
-            // The wall-mounted feed holds rounds horizontally under a guard.
-            Plate(x,y+25,z,79,62,23,_dark,FinishMap.Radiator);
-            for (int i=0;i<3;i++)
-            {
-                float h = y+10+i*17;
-                batch.Vessels.Part(P(x-3,h,z+12),new(13,58,13),Gold.Lerp(body,.38f),Mathf.Pi/2,finish:FinishMap.Copper);
-                batch.Shards.Part(P(x+24,h,z+12),new(13,23,13),Red,-Mathf.Pi/2,finish:FinishMap.Enamel);
-            }
-            for (int s=-1;s<=1;s+=2) Plate(x+s*20,y+25,z+19,8,59,8,_metal);
-            Plate(x,y+56,z+8,88,8,34,trim,striped:true);
-        }
+        private void Local(Form kind,float x,float y,float z,float scale) =>
+            batch.Draw(kind,P(x,y,z),scale,body,trim);
 
         public WallForm Build(bool alternate)
         {
@@ -116,7 +100,10 @@ public sealed partial class PlaceholderModels
             // A local landmark on the crest and smaller growth or equipment
             // around the foot tie the large prop into the shoulders of the route.
             Local(crest,rng.Next(62,251),H-8,-72,.95f);
-            Local(RegionalProp(zone),-57,-10,zone==Biome.Asteroid ? -68 : -46,.9f);
+            // One rack per gun deck wall: on the bunker roof or in front
+            // of the hoist's diagonal brace, clear of the left guide.
+            if (form==WallForm.Magazine) Local(Form.Magazine,-58,-5,-23,.5f);
+            else if (crest!=Form.Magazine) Local(RegionalProp(zone),-57,-10,zone==Biome.Asteroid ? -68 : -46,.9f);
             Local(Packs[zone].Near,W+50,-17,-71,.91f);
             return form;
         }
@@ -166,9 +153,19 @@ public sealed partial class PlaceholderModels
                 else if (form==WallForm.Crystals)
                 {
                     float length = height+rng.Next(-15,96)+(i==2 ? 86 : 0);
-                    batch.Shards.Part(P(x,length/2-42,z),new(rng.Next(102,164),length,58),
-                        tint.Lerp(trim,rng.Next(8,53)*.01f),tilt*2+(2-i)*.14f,finish:snow ? FinishMap.Ice : FinishMap.Prism,
-                        yaw:i*Mathf.Pi);
+                    float lean = tilt*2+(2-i)*.14f;
+                    var center = P(x,length/2-42,z);
+                    var crystal = snow ? FinishMap.Ice : FinishMap.Prism;
+                    batch.Shards.Part(center,new(rng.Next(102,164),length,58),
+                        tint.Lerp(trim,rng.Next(8,53)*.01f),lean,finish:crystal,yaw:i*Mathf.Pi);
+                    if (length>H+50)
+                    {
+                        // A shorter split grows from one side of the cut crown.
+                        int side = i%2==0 ? 1 : -1;
+                        var fracture = center+new Vector3(side*28,length*.34f,16).Rotated(Vector3.Back,lean);
+                        batch.Shards.Part(fracture,new(36,84,24),tint.Lerp(trim,.42f),lean-side*.38f,
+                            finish:crystal,yaw:side*.86f);
+                    }
                 }
                 else
                 {
@@ -254,6 +251,14 @@ public sealed partial class PlaceholderModels
                 // end of each taper buried in the soil.
                 batch.Limbs.Part(P(x+lean*93,26,-39),new(69,151,36),wood,lean*3);
                 batch.Limbs.Part(P(x-lean*33,115,-38),new(47,118,31),wood,lean*.52f);
+                if (i is 0 or 6)
+                {
+                    int side = i==0 ? -1 : 1;
+                    var elbow = P(x+side*29,28,-26);
+                    batch.Branch(P(x,83,-32),elbow,23,wood);
+                    batch.Branch(elbow,P(x+side*66,-5,-26),17,wood);
+                    batch.Branch(elbow,P(x+side*25,-6,-21),9,wood.Lightened(.11f));
+                }
                 batch.Limbs.Part(P(x+lean*114,y-27,-56),new(53,148,46),wood,-lean*6);
                 batch.Crowns.Part(P(x+lean*185,y+18,-65),new(172,137,85),body.Lightened(.052f*(i%4)),
                     finish:FinishMap.Canopy);
@@ -364,7 +369,7 @@ public sealed partial class PlaceholderModels
             for (int i=0;i<3;i++)
             {
                 float y = 27+i*74;
-                Plate(W/2,y,-43,W,68,37,body.Lerp(Red,.33f),FinishMap.Bulkhead);
+                Plate(W/2,y,-43,W,68,37,body.Lerp(Steel,.75f),FinishMap.Bulkhead);
                 Plate(W/2,y,-25,126,31,11,_dark,FinishMap.Carbon);
                 Plate(W/2,y+4,-19,98,9,8,_metal);
                 for (int s=-1;s<=1;s+=2)
@@ -477,7 +482,12 @@ public sealed partial class PlaceholderModels
                         for (int j=0;j<3;j++)
                             Plate(x,30+j*75,-47,w+68-j*33,96,49,paint,FinishMap.Bulkhead);
                         Plate(x,146,-23,w-20,28,8,_dark);
-                        for (int j=-4;j<=4;j++) Plate(x+35*j,146,-18,24,8,3,trim,lit:true);
+                        for (int j=-4;j<=4;j++)
+                        {
+                            // Recess the three lamps behind the columns of arrows.
+                            bool recess = j%3==0;
+                            Plate(x+35*j,146,-18,24,8,3,recess ? trim.Darkened(.66f) : trim,lit:!recess);
+                        }
                         break;
                     case WallForm.Shutters:
                         for (int j=0;j<12;j++) Plate(x,6+j*18,-41,w-7,17,16,paint,FinishMap.Panel);
@@ -518,6 +528,19 @@ public sealed partial class PlaceholderModels
             {
                 Plate(W/2,H+15,-59,W*.71f,37,48,_dark,FinishMap.Panel);
                 Plate(W/2,H+22,-33,W*.65f,5,5,trim,lit:true);
+                Plate(W/2,H+7,-32,W+16,12,14,_metal,FinishMap.Grate);
+                for (int s=-1;s<=1;s+=2)
+                {
+                    float x = W/2+s*126;
+                    for (int n=0;n<2;n++)
+                    {
+                        float y = H+6+4*n;
+                        batch.Branch(P(x-s*82,y,-24),P(x,y,-24),3,ArmorDetails.Brass,FinishMap.Copper);
+                        batch.Branch(P(x,y,-24),P(x+s*18,H+29,-38),3,ArmorDetails.Brass,FinishMap.Copper);
+                    }
+                    Plate(x+s*18,H+24,-43,24,32,28,_metal,FinishMap.Radiator);
+                    for (int i=0;i<3;i++) Plate(x-s*(7+i*31),H+8,-24,5,14,7,_dark);
+                }
                 Local(Form.Marquee,W*.64f,44,-37,1.52f);
             }
         }

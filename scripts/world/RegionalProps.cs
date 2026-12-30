@@ -264,19 +264,32 @@ public sealed partial class PlaceholderModels
                     }
                     break;
                 case Form.Magazine:
-                    Base(65);
-                    Part(0,36,-6,62,40,11,dark,map:FinishMap.Radiator);
-                    for (int j=-1;j<=1;j++)
+                    // Side-loading rack. The rim, driving band and pointed nose
+                    // stay visible between the retaining strap and the end stops.
+                    Base(82);
+                    Part(0,46,-7,84,56,11,Ink,map:FinishMap.Radiator);
+                    var casing = new Color("577698");
+                    for (int j=0;j<3;j++)
                     {
-                        float x = j*19;
-                        if (j>0 && variation<0) continue;
-                        Tube(x,43,15,53,brass,FinishMap.Copper);
-                        Part(x,70,0,15,31,15,trim,map:FinishMap.Enamel,shape:Crowns);
-                        Tube(x,65,16,6,steel);
-                        Slot(x,53,14,7,2,trim);
+                        float y = 28+j*18;
+                        Part(0,y-8,2,80,3,21,steel,map:FinishMap.Alloy);
+                        if (j==2 && variation<-.5f) continue;
+                        Part(-8,y,5,13,54,13,casing,Mathf.Pi/2,FinishMap.Alloy,Vessels);
+                        Part(-34,y,5,14,5,14,ivory,Mathf.Pi/2,FinishMap.Alloy,Vessels);
+                        Part(23,y,5,14,26,14,ivory,-Mathf.Pi/2,FinishMap.Alloy,Shards);
+                        Part(12,y,5,15,6,15,Gold,Mathf.Pi/2,FinishMap.Copper,Vessels);
                     }
-                    for (int s=-1;s<=1;s+=2) Part(s*31,37,7,6,48,11,body);
-                    for (int j=0;j<2;j++) Part(0,25+j*28,11,67,7,5,body,map:FinishMap.Bulkhead);
+                    for (int s=-1;s<=1;s+=2)
+                    {
+                        Part(s*41,45,0,7,61,27,steel,map:FinishMap.Bulkhead);
+                        Part(s*13,81,0,5,12,6,steel);
+                    }
+                    Part(0,86,0,31,5,6,steel);
+                    Part(0,75,0,93,9,32,Ink,map:FinishMap.Bulkhead);
+                    Part(-21,46,14,8,66,5,Ink);
+                    Part(-21,19,17,12,7,4,trim);
+                    Part(-21,75,17,12,7,4,trim);
+                    for (int j=-1;j<=1;j++) Part(8+j*9,75,17,5,7,3,Gold,-.4f);
                     break;
                 case Form.CoolantPump:
                 case Form.TeslaCoil:

@@ -433,6 +433,14 @@ public sealed partial class PlaceholderModels
             }
             batch.Part(end+Vector3.Down*210,new(7,440,12),body);
             batch.Part(end,new(32,7,16),body);
+            if (zone==Biome.Industrial)
+            {
+                var hub = end+new Vector3(0,-8,10);
+                batch.Wheel(hub,24,9,body.Darkened(.42f));
+                batch.Wheel(hub+Vector3.Back*5,18,4,light.Lerp(Gold,.29f));
+                batch.Wheel(hub+Vector3.Back*8,12,4,body);
+                batch.Wheel(hub+Vector3.Back*10,5,3,light);
+            }
             batch.Part(end+Vector3.Up*9,new(5,6,5),light);
             for (int s=-1;s<=1;s+=2)
             {
@@ -495,7 +503,28 @@ public sealed partial class PlaceholderModels
             else if (i%3 == 1)
             {
                 batch.Part(mid+Vector3.Down*6,new(2,12,3),body);
-                if (zone is Biome.Mountain or Biome.Industrial or Biome.City)
+                if (zone==Biome.Industrial)
+                {
+                    var stripe = light.Lerp(Gold,.32f);
+                    batch.Part(mid,new(9,5,5),body);
+                    batch.Part(mid+Vector3.Back*3,new(4,4,2),stripe,.785f);
+                    if (i is 1 or 10)
+                    {
+                        batch.Part(mid+Vector3.Down*14,new(5,6,6),body);
+                        batch.Part(mid+new Vector3(3,-18,0),new(9,3,5),body);
+                        batch.Part(mid+new Vector3(8,-16,0),new(3,6,4),body,-.46f);
+                        continue;
+                    }
+                    batch.Part(mid+Vector3.Down*19,new(25,11,12),body,finish:FinishMap.Bulkhead);
+                    batch.Part(mid+Vector3.Down*13,new(30,4,14),stripe);
+                    batch.Part(mid+Vector3.Down*25,new(21,4,10),body);
+                    for (int s=-1;s<=1;s+=2)
+                    {
+                        batch.Part(mid+new Vector3(s*6,-8,1),new(2,16,3),body,s*.8f);
+                        batch.Part(mid+new Vector3(s*8,-20,6),new(3,12,3),light,-s*.17f);
+                    }
+                }
+                else if (zone is Biome.Mountain or Biome.City)
                 {
                     batch.Part(mid+Vector3.Down*16,new(24,13,11),body);
                     batch.Part(mid+Vector3.Down*10,new(27,3,13),light);

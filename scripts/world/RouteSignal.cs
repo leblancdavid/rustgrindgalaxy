@@ -7,6 +7,7 @@ internal partial class RouteSignal : Node3D
     internal readonly Node3D On = new() { Name = "On", Visible = false };
     internal readonly Node3D Off = new() { Name = "Off" };
     internal System.Action<float> Deploy;
+    internal System.Action DimHeader;
     internal MeshInstance3D Beam;
     private float _travel = -1, _age;
     internal RouteSignal()
@@ -35,6 +36,14 @@ internal partial class RouteSignal : Node3D
         Beam.SetInstanceShaderParameter("steady",settings.ReducedMotion);
         Beam.SetInstanceShaderParameter("dim",settings.ReducedFlash);
     }
+
+    internal void ShowGate(bool open,bool crossed,float dt,GameSettings settings)
+    {
+        ShowState(open,dt,settings.ReducedMotion);
+        if (!crossed || DimHeader==null) return;
+        DimHeader();
+        DimHeader = null;
+    }
 }
 
 public sealed partial class PlaceholderModels
@@ -62,19 +71,27 @@ public sealed partial class PlaceholderModels
     private void Sign(Node3D parent,Vector3 center,Vector3 size,Color color,SignalMark mark)
         => PaintSignal(Cowl(parent,center,size,Ink),color,mark);
 
-    internal RouteSignal Gate()
+    internal RouteSignal Gate(bool race)
     {
         var gate = new RouteSignal { Name = "ExtractionGate" };
         const float track = -6;
         var arch = new Node3D { Name = "Arch", Position = new(0,0,track) };
         gate.AddChild(arch);
         gate.On.Position = gate.Off.Position = arch.Position;
-        Cowl(arch,new(0,29,0),new(54,11,16),Ink,finish:FinishMap.Bulkhead,profile:Casting);
-        Cowl(arch,new(0,34,0),new(37,4,12),Steel,finish:FinishMap.Panel,profile:Casting)
+        Cowl(arch,new(0,29,0),new(54,13,16),Ink,finish:FinishMap.Bulkhead,profile:Casting);
+        Cowl(arch,new(0,46,0),new(57,23,18),Steel,finish:FinishMap.Panel,profile:Casting)
             .PrintPanel(top:PanelPrint.Vent);
-        Sign(gate.On,new(0,28,0),new(30,10,18),Green,SignalMark.Forward);
-        Sign(gate.Off,new(0,28,0),new(30,10,18),Gold,SignalMark.Locked);
+        var header = new Vector3(0,46,0);
+        var size = new Vector3(51,18,21);
+        var ready = Cowl(gate.On,header,size,Ink,profile:Casting);
+        ready.Name = "Arrows";
+        PaintSignal(ready,Green,SignalMark.Forward);
+        // Leave the lower guides on while the shuttle takes the foreground.
+        gate.DimHeader = () => PaintSignal(ready,Green.Darkened(.82f),SignalMark.Forward);
+        PaintSignal(Cowl(gate.Off,header,size,Ink,profile:Casting),Gold,SignalMark.Locked);
+        if (race) RaceFinish(gate);
         using var frame = new ArmorDetails(paired:true);
+        frame.Grille(ArmorDetails.Iron,9,4,new(0,29),28,9);
         var locks = new Node3D[6];
         // Each pair slides behind its own guide. The tips and faceplates
         // share a mesh so they stay together all the way into the columns.
@@ -86,6 +103,22 @@ public sealed partial class PlaceholderModels
         for (int s=-1;s<=1;s+=2)
         {
             int x = 21*s;
+            // The outer ribs carry the raised display. Keep the inner guides
+            // and their full retraction stroke on the original track.
+            frame.Bar(Ink,8,new(s*35,-10),new(s*35,21),13,9);
+            frame.Bar(Steel,8.5f,new(s*35,18),new(s*32,36),12,10);
+            frame.Bar(Steel,8,new(s*32,33),new(s*19,49),15,9);
+            frame.Bar(Steel,10,new(s*34,-16),new(s*34,-4),18,11);
+            frame.Grille(ArmorDetails.Iron,9,3,new(s*35,8),9,22);
+            frame.Hinge(new(s*32,27),10,5);
+            foreach (var state in new[]{gate.On,gate.Off})
+            {
+                var lens = state==gate.On ? Green : Gold;
+                PairAcrossHull(Strip(state,new(s*35,8,9.5f),new(3,17,2),lens));
+                PairAcrossHull(Strip(state,new(s*33,-11,10.5f),new(11,2,2),lens));
+                PairAcrossHull(Strip(state,new(s*27,39,10),new(4,12,2),lens,s*.77f));
+                PairAcrossHull(Strip(state,new(s*22,46,11),new(3,11,2),lens));
+            }
             Cowl(arch,new(x,6,0),new(10,47,14),Steel,finish:FinishMap.Bulkhead,profile:Casting);
             Cowl(arch,new(x,-9,0),new(15,16,20),Ink,finish:FinishMap.Carbon,profile:Casting);
             Cowl(arch,new(x,23,0),new(14,15,17),Ink,finish:FinishMap.Radiator)
