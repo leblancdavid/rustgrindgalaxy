@@ -44,6 +44,9 @@ public partial class TrickWorkshop : ScrollContainer
     // A chip picked in Inventory follows the destination. Swap chip… previews just one occupied socket.
     private bool _fromBag, _replacing, _station;
     private bool PreviewingSwap => Data.WorkshopUnlocked && (_fromBag || _replacing);
+    // Selecting a chip or socket is a transfer. Only the explicit upgrade action offers purchases.
+    internal bool AllowUpgrades { get; init; }
+    private bool CanUpgrade => AllowUpgrades && Data.WorkshopUnlocked;
     internal (string Id, TrickTrigger? Slot)? EditedItem { get; private set; }
 
     private static RichTextLabel TextBlock()
@@ -182,7 +185,7 @@ public partial class TrickWorkshop : ScrollContainer
             SocketAction()?.GrabFocus();
         });
         _replace.FocusEntered += () => Guidance(_replace.TooltipText);
-        ActionButton(actions,Work.Extract,"Extract");
+        ActionButton(actions,Work.Extract,AllowUpgrades ? "Extract" : "Extract   ·   1 extractor");
         ActionButton(actions,Work.Salvage,"Scrap…");
         _actions = actions.GetChildren().Cast<Button>().ToArray();
         right.AddChild(_guidance);
@@ -211,7 +214,7 @@ public partial class TrickWorkshop : ScrollContainer
         _readout.GetVScrollBar().VisibilityChanged += _shortcuts.QueueRedraw;
         ListChips(part?.InstanceId);
         _slot = trigger ?? (_fromBag ? OpenSocket() : Gear.Trick.Slots.Keys.Order().FirstOrDefault());
-        Page(Data.WorkshopUnlocked && !_fromBag && trigger == null);
+        Page(CanUpgrade && trigger == null);
         GameUi.FollowInput(this,state.Settings,UpdateLabels);
         if (!Data.WorkshopUnlocked && Data.CompletedMissionCount > 0) _buttons[Work.Unlock].GrabFocus();
         else Selection.GrabFocus();
@@ -244,7 +247,7 @@ public partial class TrickWorkshop : ScrollContainer
 
     private void UpdateLabels()
     {
-        _title.Text = _fromBag ? "Install chip" : "Upgrades";
+        _title.Text = _fromBag ? "Install chip" : AllowUpgrades ? "Upgrades" : "Move chips";
         _back.Text = _station ? "Items" : "Inventory";
         string binding = string.Join(" + ",_bindings.Select(SlotLabel));
         _module.Text = (binding == "" ? "IN BAG" : $"EQUIPPED   {binding}") +
@@ -308,6 +311,7 @@ public partial class TrickWorkshop : ScrollContainer
     private Button SocketAction()
     {
         if (_loose.IsVisibleInTree() && (!_fromBag || FitButton() == null)) return _loose;
+        if (!AllowUpgrades && _buttons[Work.Extract] is { Visible:true, Disabled:false } extract) return extract;
         return _actions.FirstOrDefault(b => b.IsVisibleInTree() && !b.Disabled);
     }
 
@@ -321,6 +325,7 @@ public partial class TrickWorkshop : ScrollContainer
             if (action == _loose) return "Choose chip";
             if (action == _buttons[Work.Install]) return "Review install";
             if (action == _buttons[Work.Swap]) return "Review swap";
+            if (action == _buttons[Work.Extract]) return "Review extraction";
             return "Actions";
         }
         if (focus == _main) return action == null ? "" : "Actions";
@@ -543,7 +548,7 @@ public partial class TrickWorkshop : ScrollContainer
         }
         if (type == ModuleType.Ultimate) text += "\nUltimate · 3× base power · 2× bonuses included";
         _details.Text = text;
-        ShowBonuses(current,shown,!fitting && Data.WorkshopUnlocked,stats,equipped);
+        ShowBonuses(current,shown,!fitting && CanUpgrade,stats,equipped);
     }
 
     private static void ClearRows(GridContainer grid)
@@ -600,7 +605,7 @@ public partial class TrickWorkshop : ScrollContainer
         var type = Gear.Type;
         var trick = Gear.Trick;
         var next = upgrade ? shown with { Rank = shown.Rank+1 } : shown;
-        bool compare = current != null && Data.WorkshopUnlocked;
+        bool compare = current != null && (upgrade || PreviewingSwap);
         ClearRows(_bonuses);
         _bonuses.Columns = compare ? 3 : 2;
         Label Cell(string text,Color color,bool number = false) => AddCell(_bonuses,text,color,number);
@@ -673,6 +678,7 @@ public partial class TrickWorkshop : ScrollContainer
         }
         if (_state.RemovalBlock(Gear.Trick,part) is { Length: > 0 } block) return block;
         if (Data.Extractors == 0) return "Craft an extractor at the Foundry to remove or swap this chip.";
+        if (!AllowUpgrades) return "Extract returns this chip to your bag with all its upgrades.";
         if (_bindings.Length > 0) return "Equipped chips are protected. Extract to keep this chip and its upgrades.";
         if (_buttons[Work.Salvage].Disabled) return "Protected from scrap. Extract keeps the chip and all upgrades.";
         if (Data.Loose.Count == 0) return "Extract keeps this chip. To swap, recover a loose chip or craft one at the Foundry.";
@@ -702,7 +708,7 @@ public partial class TrickWorkshop : ScrollContainer
         UpdateLabels();
         _stock.Text = $"[center]{Inline("Installer",22)} Installers  {Data.Installers}       " +
             $"{Inline("Extractor",22)} Extractors  {Data.Extractors}       {Inline("Tuner",22)} Tuners  {Data.Tuners}[/center]";
-        _main.Visible = !locked && !_fromBag;
+        _main.Visible = CanUpgrade;
         _main.AccessibilityName = $"Main module: {trick.Technique(type).Name}, level {trick.Level}";
         _main.AccessibilityDescription = $"Output {trick.Rating(type):0.#}. Upgrade the module or tune its speed and output.";
         _main.QueueRedraw();
@@ -718,8 +724,9 @@ public partial class TrickWorkshop : ScrollContainer
         if (OnModule) ShowModule();
         else ShowChip(shown,fitting,stats,_bindings.Length > 0);
         _readout.ScrollVertical = 0;
-        _wheel.GetParent<Control>().Visible = !locked && !fitting;
-        bool affordable = !OnModule && !locked && !fitting && ShowRecipe(part);
+        bool upgrade = CanUpgrade && !fitting;
+        _wheel.GetParent<Control>().Visible = upgrade;
+        bool affordable = !OnModule && upgrade && ShowRecipe(part);
         void Set(Work op, bool visible, bool enabled)
         {
             var b = _buttons[op];
@@ -733,10 +740,10 @@ public partial class TrickWorkshop : ScrollContainer
         _replace.Visible = !locked && !fitting;
         GameUi.SetEnabled(_replace,fitBlock == "");
         _replace.TooltipText = fitBlock != "" ? fitBlock : "Preview a replacement. A swap returns the current chip to your bag.";
-        Set(Work.Inject,_replace.Visible,affordable);
+        Set(Work.Inject,upgrade,affordable);
         Set(Work.Extract,_replace.Visible,removable && Data.Extractors > 0);
-        Set(Work.Salvage,_replace.Visible && _bindings.Length == 0,
-            _replace.Visible && _state.ChipScrapBlock(Gear,part,kit) == "");
+        Set(Work.Salvage,upgrade && _bindings.Length == 0,
+            upgrade && _state.ChipScrapBlock(Gear,part,kit) == "");
         _buttons[Work.Inject].TooltipText = "Spend the listed minerals to upgrade this chip by one level.";
         _buttons[Work.Salvage].TooltipText = "Destroy this chip and all its upgrades for 1 scrap. Requires confirmation.";
         _buttons[Work.Extract].TooltipText = "Spend 1 extractor to return this chip to your bag with all upgrades.";

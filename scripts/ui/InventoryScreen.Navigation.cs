@@ -73,7 +73,7 @@ public partial class InventoryScreen
         {
             ShowCounts();
             ShowPage(0);
-            first = PageItems.Length > 0 ? _grid.GetChild<Button>(0) : _returnSlot;
+            first = _returnSlot.Visible ? _returnSlot : _grid.GetChild<Button>(0);
         }
         else
         {
@@ -391,12 +391,10 @@ public partial class InventoryScreen
         if (focus == _returnSlot) return _returnSlot.Text;
         if (focus == _chosen)
         {
-            if (_loose != null && !_mission) return "Choose socket";
-            if (_augments) return _selected?.Trick != null ? "Upgrades" : "Inspect";
-            if (_selected == null && !CanFillSlot()) return "Inspect";
-            return ItemAction;
+            if (_loose != null) return _mission ? "Inspect" : ItemAction;
+            return _selected != null || CanFillSlot() ? ItemAction : "Inspect";
         }
-        if (focus.GetParent() == _sockets) return _work.Visible ? "Edit socket" : "";
+        if (focus.GetParent() == _sockets) return !_work.Visible ? "" : SelectedChipSlot == null ? "Install chip" : "Move chip";
         if (focus.GetParent() == _views) return _trickHeader.Visible ? "Sockets" : "Read";
         if (focus == _info || focus == _comparison) return "";
         if (focus == _equip) return _mission ? _equip.Text : ItemAction;
@@ -417,9 +415,10 @@ public partial class InventoryScreen
         string scroll = !InspectorBar.Visible ? "" : focus == _info || focus == _comparison ? "↑ ↓" :
             settings.Pad >= 0 ? "RS" : _placing ? "PgUp / PgDn" : "";
         string quick = focus != _equip && CanQuickEquip(focus) ? Slot(_loadout,_target) == null ? "Equip" : "Replace" : "";
-        bool actionsShown = !_mission && !_augments && !_placing && (focus == _chosen || focus == _equip);
-        return [(settings.AcceptHint,actionsShown && _equip.Visible ? "" : AcceptAction(focus)),
+        bool actionsShown = !_mission && _equip.Visible && (focus == _chosen || focus == _equip);
+        return [(settings.AcceptHint,actionsShown ? "" : AcceptAction(focus)),
             (settings.MenuKey(Key.F,JoyButton.X),quick),
+            ("↓",focus == _returnSlot && PageItems.Length > 0 ? "Replacements" : ""),
             ("↑",FromRider && focus is EquipmentCell { SlotIndex: < 0 } && focus.GetIndex() < _grid.Columns &&
                 _returnSlot.Visible ? _returnSlot.Text : ""),
             (settings.SideHint,_placing ? _linkSlot == null || InInspector(focus) ? "" : focus == _linkSlot ? "Bag" : "Link key" :

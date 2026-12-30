@@ -111,7 +111,7 @@ func run():
 	assert(current_scene.name == "MissionTerminal" and not current_scene.get_node("Deck").visible)
 	var loadout = current_scene.get_node("Loadout")
 	var equip = loadout.find_child("Equip",true,false)
-	assert(equip.visible and not equip.disabled and equip.text == "Choose slot [A]")
+	assert(equip.visible and not equip.disabled and equip.text == "Pick up [A]")
 	assert(loadout.find_child("GearHint",true,false).text.contains("tap [B] in the air"))
 	await capture("lesson-equip")
 	for press in 2:
@@ -126,4 +126,5 @@ func run():
 	assert(saved.TrickKeys["2"] == saved.Inventory[0].Id)
 	await tap(KEY_ESCAPE)
 	assert(current_scene.get_node("Deck").visible and not current_scene.has_node("Loadout"))
+	await capture("lesson-augments")
 	await finish("TUTORIAL SMOKE PASSED")

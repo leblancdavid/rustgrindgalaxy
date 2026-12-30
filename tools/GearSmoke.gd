@@ -117,6 +117,8 @@ func run():
 	click(bag.find_child("Slot8",true,false))
 	await frames()
 	var board_id = bag.find_child("Slot8",true,false).get_meta("id")
+	assert(bag.find_child("Unequip",true,false).has_focus())
+	await tap(KEY_DOWN)
 	assert(grid.get_child(0).has_focus() and grid.get_child(0).get_meta("category")==16)
 	assert(comparison.is_visible_in_tree() and preview.find_child("BoardLight",true,false).light_color.is_equal_approx(Color("ffda4c")))
 	click(bag.find_child("Unequip",true,false))
@@ -257,9 +259,7 @@ func run():
 func unequip(kit,slot):
 	kit.find_child(slot,true,false).grab_focus()
 	await tap(KEY_ENTER)
-	# An earlier extraction can leave a matching spare ahead of Unequip.
 	var remove = kit.find_child("Unequip",true,false)
-	if not remove.has_focus(): await tap(KEY_UP)
 	assert(remove.has_focus() and kit.find_child("SwapPreview",true,false).accessibility_name.ends_with("→ Empty"))
 	await tap(KEY_ENTER)
 	assert(kit.find_child(slot,true,false).get_meta("id") == "")

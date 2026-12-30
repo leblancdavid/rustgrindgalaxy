@@ -10,7 +10,7 @@ Run the [3D project](../README.md) in Godot 4.6 .NET. Start a new game and follo
 
 | Keyboard | Controller | Menu action |
 | --- | --- | --- |
-| Enter | A | Select an item, place it or activate the highlighted action. On a map marker, launch immediately. |
+| Enter | A | Pick up an item, place it or activate the highlighted action. On a map marker, launch immediately. |
 | Q / E | LB / RB | Switch tabs in Settings, the Bridge, stats, Augments and the inventory inspector. Switch columns in the Foundry or Hangar. |
 | Arrows | D-pad or left stick | Move between available actions. Left/Right changes the value between arrows. Hold to browse long lists. |
 | Tab | LT | Switch between inventory and equipment, destinations and areas, or the two sides of a station. |
@@ -82,7 +82,7 @@ The game saves as you cross the gate. If the save fails, free up space and press
 
 Whichever coordinate you choose first, you land on a short Extraction route. The guide above the trick bar uses your assigned keys. Try a fully charged jump and tap **1** as you rise. The first raider is a stationary, harmless practice target. Finish the flip before landing, hold **Shift** to catch a rail, and cross the gap. The lessons are optional. If you leave before extracting, the Bridge keeps that landing selected for a free retry. Extract to unlock the other areas.
 
-On the results screen, press **I** or **View** to return to the ship with **Inventory** open. Nose grab is highlighted when possible. Select it, then select an open trick slot. Close Inventory and ride one station left to **Augments**. Select Kickflip and unlock the workshop for free. Preview Rocket Kick in the empty Start socket. **Install** uses one of your two installers. Try the burst in Practice before the next landing.
+On the results screen, press **I** or **View** to return to the ship with **Inventory** open. Nose grab is highlighted when possible. Select it, then select an open trick slot. Close Inventory and ride one station left to **Augments**. Highlight Kickflip, press **X / F** and unlock the workshop for free. Preview Rocket Kick in the empty Start socket. **Install** uses one of your two installers. Try the burst in Practice before the next landing.
 
 **Next 50%** shows the power of the next consecutive use of that trick or grind. Repeating it in one jump gives 100%, 50%, then 25% on every further repeat. Land or switch tricks to restore full power immediately. For example, Kickflip → Nose grab → Kickflip gives three full-strength attacks. Two keys bound to the same item share the penalty. Ultimate is independent.
 
@@ -287,9 +287,9 @@ Press **I / View** at results. **Newest** puts the last haul at the front of the
 
 ### Swapping equipment
 
-**[Swap from either side](art/InventorySwap.jpg):** Move with the D-pad, left stick or arrows. **LT / Tab** jumps between bag and rider. Press **A / Enter** or click a spare to choose a slot, or start on a worn item to browse only matching spares. You can also start on an empty slot with a matching spare. Amber outlines the active section and item. Cyan marks the item you started from. Move to preview each match on the right. Press **A / Enter** again to confirm. **B / Esc** steps back, restoring the original page and selection when you cancel. Dragging a spare to a slot also works. **X / F** quick-equips only during a mission or Practice.
+**[Swap from either side](art/InventorySwap.jpg):** In **Inventory** and at **Augments**, move with the D-pad, left stick or arrows. **LT / Tab** jumps between bag and rider. Press **A / Enter** or click a spare to pick it up, then choose a compatible slot. You can also start on an empty slot to see matching spares. Amber outlines the active section and item. Cyan marks the item you started from. Move to preview each match on the right. Press **A / Enter** again to confirm. **B / Esc** steps back, restoring the original page and selection when you cancel. Dragging a spare to a slot also works. **X / F** opens upgrades aboard ship and quick-equips a spare during a mission or Practice.
 
-**Unequip:** Select a worn item, then press **Up** from the first row of matches or point at **Unequip**. If there are no matches, focus starts there. Review the changes beside **Proposed: Empty** before confirming. The returned item follows the current sort. Empty slots stay empty across saves and loadout changes. You can still jump and grind without modules.
+**Unequip:** Press **A / Enter** on a worn item. Focus starts on **Unequip** above the bag, even when you have matching spares. Review **Proposed: Empty** and press **A / Enter** again to return the item to the bag. For a swap, press **Down** to browse replacements and confirm the one you want. The returned item follows the current sort. Empty slots stay empty across saves and loadout changes. You can still jump and grind without modules.
 
 **Inspect:** **RT / R** moves to the inspector. Press it again or use **B / Esc** to return to the highlighted item without confirming a swap. **LB/RB** or **Q/E** turns pages in a multi-page grid. While choosing a slot or reading the inspector, the same buttons cycle through the visible tabs. With just one page, you can switch tabs or cycle sockets directly from the highlighted item. Check the shortcuts along the bottom for **Page**, **Tabs** or **Cycle socket**. The right stick scrolls without moving the selection.
 
@@ -381,9 +381,11 @@ Guardians enter phase II at half health. The Crown enters phase III below one th
 
 ### Managing chips
 
-In the ship’s **Inventory**, press **X / F** on a bag or equipped trick to [open its upgrades](art/TrickSockets.jpg). At **Augments**, **A / Enter** also opens upgrades. After one clear, choose **Unlock Augments & Foundry** for free. The selected trick stays fixed. Select a socket in **Details** to go straight to that chip.
+In the ship’s **Inventory** or at **Augments**, highlight a trick in the bag or on the rider and press **X / F** to [open its upgrades](art/TrickSockets.jpg). After one clear, choose **Unlock Augments & Foundry** for free. The selected trick stays fixed.
 
-**Up/Down** chooses **Main module** or a chip. **A / Enter** moves to the chip selector or available actions. Use **Left/Right** to browse there, **LT / Tab** to switch sides and **LB/RB or Q/E** to switch between the main module and the last chip. **B / Esc** steps back to the cards, then returns to the items.
+In **Details**, highlight a socket and press **A / Enter** to install, extract or swap chips. On an occupied socket, **Extract** is the first choice when available. Confirm the named action to spend tools. **X / F** on a highlighted chip opens its upgrades. On an empty socket, **X / F** opens the main module’s upgrades.
+
+In **Upgrades**, **Up/Down** chooses **Main module** or a chip. **A / Enter** moves to the chip selector or available actions. Use **Left/Right** to browse there, **LT / Tab** to switch sides and **LB/RB or Q/E** to switch between the main module and the last chip. **B / Esc** steps back to the cards, then returns to the items.
 
 On a **loose chip**, **X / F** previews its next level and cost without installing it. **A / Enter** starts installation with that chip selected. Choose the destination trick with **Left/Right** and a socket with **Up/Down**. Equipped tricks appear first. You can also drag the chip onto an equipped trick.
 
@@ -899,7 +901,7 @@ The mission test also checks starter trick hits, protection, a two-trick chain, 
 
 Overclock’s finishing nova and delayed damage must leave the meter empty. A grab detonating an Ultimate mark earns charge only for its own hit. An ordinary attack can fill the meter during recovery, and an early button press must preserve that charge. Also check that Updraft on a grab spends the lift before Blast Lift on the Ultimate. In a window, check `smoke-ultimate-recovery.png` for the **Wait** countdown above a full bar. Windowed runs also check the eight shader brushes, the alignment of aimed casts with Ren's palm and the center of Heat Screen's flash against the intercepted round. Dispatch coverage does not verify every effect magnitude or environmental interaction.
 
-`UiSmoke` selects equipped and stored tricks at Augments and checks that duplicate bonuses combine correctly on an Ultimate. `SocketSmoke` spends 10 minerals on the stored Tail grab and six on its During chip, then reloads to check the two levels and the remaining balance. `SaveSmoke` checks that a failed write restores the level and minerals.
+`UiSmoke` checks that **A** moves gear and **X** opens upgrades at Augments. It cancels a swap, returns a trick to the bag and equips it again. It also checks chip transfers and verifies that duplicate bonuses combine correctly on an Ultimate. `SocketSmoke` spends 10 minerals on the stored Tail grab and six on its During chip, then reloads to check the two levels and the remaining balance. `SaveSmoke` checks that a failed write restores the level and minerals.
 
 For a quick check of [rider gear](RIDER_GEAR.md), run `TrickSmoke.gd` with `--mission-smoke --catalog-only`. It checks every possible roll grade across the 113 passives, mineral pools before and after the Ultimate unlock, quality rolls, drop rates, trick timing and Attunement. It also checks that trick captions fit and that chip diamonds display total levels 0–40 followed by a star. Require `SUBMODULE CATALOG PASSED`. `SocketSmoke` includes these checks in the full suite.
 

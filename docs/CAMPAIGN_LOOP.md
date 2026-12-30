@@ -50,7 +50,7 @@ Solo trials keep the layout and [mineral rails](ENVIRONMENT_INVENTORY.md#mineral
 | Station | Current functions |
 | --- | --- |
 | Foundry | Craft a Common socket part, extractor, installer or tuner with scrap and minerals. |
-| Augments | Select a trick in the bag or on the rider. Upgrade its main module, [manage individual chips](TRICK_SUBMODULES.md) or tune power and speed. After one clear, select a trick here to unlock both Augments and the Foundry. |
+| Augments | Press **A / Enter** to move gear. Press **X / F** on a trick in the bag or on the rider to upgrade its main module, [manage individual chips](TRICK_SUBMODULES.md) or tune power and speed. After one clear, the upgrade window offers a free unlock for Augments and the Foundry. |
 | Bridge | **Discovery** compares probe prices and tiers. **Missions** shows destinations, landing areas and objectives discovered so far. **Log** opens the campaign archive. After a guardian, fund engine travel here. |
 | Systems | Spend scrap and minerals on hull and ollie, minerals on reactor, armor and core, and scrap on the mining ship. |
 | Hangar | Deploy drills or dispatch a mining ship. After one successful mission, collect its primary mineral. Yield is two plus the mining ship level at dispatch. |

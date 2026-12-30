@@ -12,7 +12,7 @@ Open **Inventory** aboard ship or during a mission. Highlight a visor, hull or b
 
 Choose **3D view** to rotate an individual find, including onboard cargo during a ride. On a controller, use **RT** to focus the inspector, then **Up** from its top row for **3D view**. Stop the turntable or step it by 30° in either direction. [Arcade paint and trails](GAMEPLAY_REVIEW.md#style-and-arcade) change the suit color and board wake independently. Choose **Original** and **Mineral** to follow your kit’s colors again. Cosmetics stay with the campaign slot when switching presets.
 
-Use **LT / Tab** to switch between the bag and the rider. Select a worn piece to browse matching spares, or choose **Unequip** above the grid to restore the slot’s original appearance. Other slots keep their fittings. Aboard ship, **Manage** saves the three pieces with each loadout. The permanent hull and armor upgrades at Systems still affect base HP.
+Use **LT / Tab** to switch between the bag and the rider. Press **A / Enter** on a worn piece to highlight **Unequip** above the grid. Confirm to return it to the bag and restore the slot’s original appearance, or press **Down** to browse matching spares. Other slots keep their fittings. Aboard ship, **Manage** saves the three pieces with each loadout. The permanent hull and armor upgrades at Systems still affect base HP.
 
 The mineral sets the profile. Compare the thin, low Azure deck with Umbra’s tall tips. Rare and Epic pieces gain extra trim, Legendary pieces add brass and Unique pieces have additional fins, plates or higher kicktails. These details are cosmetic. The listed passives and synergies determine the gameplay bonuses.
 

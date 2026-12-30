@@ -57,9 +57,8 @@ public partial class InventoryScreen : ColorRect
         _selected?.ModuleType == ModuleType.Ollie ? "Upgrade your jump at Systems." :
         _selected == null ? _equip.Visible ? "Choose a matching spare." : "No matching spares." :
         !_state.Data.WorkshopUnlocked ? _state.Data.CompletedMissionCount > 0 ?
-            "Unlock upgrades for free after your first clear." : "Clear one mission to unlock upgrades." :
-        _augments ? "Choose the main module or a chip." :
-        _chosen.SlotIndex >= 0 ? "Swap gear or return it to the bag." : "Choose a slot to compare.";
+            "Unlock upgrades to claim your free tools." : "Clear one mission to unlock upgrades." :
+        _chosen.SlotIndex >= 0 ? "Return this item to the bag or choose a replacement." : "Choose a slot to compare.";
 
     private void SetHint(string text, int slot = -1, string afterKey = "")
     {
@@ -257,7 +256,6 @@ public partial class InventoryScreen : ColorRect
             else ActivateItem();
         };
         Place(_work,613,478,160,36);
-        if (_augments) GameUi.Primary(_work);
         _work.Pressed += UpgradeItem;
         AddComparison();
         AddSockets();
@@ -587,8 +585,7 @@ public partial class InventoryScreen : ColorRect
     {
         if (_placing || _chosen == null) return;
         if (_loose != null && !_mission) Workshop(null,_loose);
-        else if (_augments && _selected?.Trick != null) OpenWorkshop();
-        else if (!_augments && (_selected != null || CanFillSlot())) BeginPlacement();
+        else if (_selected != null || CanFillSlot()) BeginPlacement();
         else FocusInspector();
     }
 
@@ -598,12 +595,10 @@ public partial class InventoryScreen : ColorRect
     {
         if (_mission || _placing || !_work.Visible) return;
         if (_loose != null) UpgradeLoose(_loose);
-        else OpenWorkshop();
+        else Workshop(_selected,null,SelectedChipSlot,upgrades:true);
     }
 
-    private void OpenWorkshop() => Workshop(_selected,null,_selectedSocket);
-
-    private void Workshop(ModuleInstance host, SubmoduleItem part, TrickTrigger? trigger = null)
+    private void Workshop(ModuleInstance host, SubmoduleItem part, TrickTrigger? trigger = null, bool upgrades = false)
     {
         if (_mission || _placing || _bench != null || host?.Trick == null && part == null) return;
         _beforeWorkshop = GetViewport().GuiGetFocusOwner();
@@ -616,7 +611,7 @@ public partial class InventoryScreen : ColorRect
         _shade.AddChild(window);
         window.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect,margin:16);
         window.AddThemeStyleboxOverride("panel",GameUi.Box("0a1121","53789c"));
-        _bench = new TrickWorkshop { Name = "TrickWorkshop" };
+        _bench = new TrickWorkshop { Name = "TrickWorkshop", AllowUpgrades = upgrades };
         AddChild(_bench);
         _bench.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect,margin:30);
         _bench.OffsetTop = 24;
@@ -850,7 +845,7 @@ public partial class InventoryScreen : ColorRect
         bool gearSlot = slot >= FirstGearSlot;
         bool sample = !row && _library;
         bool empty = item == null && sub == null;
-        var b = new EquipmentCell { Item = item, Part = sub, SlotIndex = slot, Equip = Equip, Augment = (host,chip) => Workshop(host,chip), Editable = !_augments && (!_mission || sub == null),
+        var b = new EquipmentCell { Item = item, Part = sub, SlotIndex = slot, Equip = Equip, Augment = (host,chip) => Workshop(host,chip), Editable = !_mission || sub == null,
             ThemeTypeVariation = "Equipment", CustomMinimumSize = gearSlot ? new(88,79) : row ? new(63,72) : sample ? new(242,35) : new(59,60) };
         b.AccessibilityName = item != null ? EquipmentArt.Name(item) : sub?.Active.Name ?? $"Empty {SlotLabel(slot)}";
         if (!empty) b.AccessibilityDescription = ItemKind(item) + ". " +
@@ -1016,8 +1011,8 @@ public partial class InventoryScreen : ColorRect
         if (cell.SlotIndex is >= 2 and < UltimateSlot) _airSlot = cell.SlotIndex;
         else if (_selected?.ModuleType is ModuleType.Flip or ModuleType.Grab) _airSlot = SpareTarget();
         _work.Visible = !_mission && (_selected?.Trick != null || _loose != null && _state.Data.WorkshopUnlocked);
-        _equip.Visible = !_augments && (_mission ? _selected != null && cell.SlotIndex < 0 :
-            _loose != null || _selected != null || CanFillSlot());
+        _equip.Visible = _mission ? _selected != null && cell.SlotIndex < 0 :
+            _loose != null || _selected != null || CanFillSlot();
         if (_equip.Visible) EquipLabel();
         UpdateScrap();
         Inspect(_selected,_loose);
@@ -1058,8 +1053,7 @@ public partial class InventoryScreen : ColorRect
         _equip.AddThemeFontSizeOverride("font_size",GameUi.Italic.GetStringSize(_equip.Text,fontSize:16).X > 140 ? 13 : 16);
     }
 
-    private string ItemAction => _loose != null ? "Install" : _selected == null ? "Choose item" :
-        _chosen.SlotIndex >= 0 ? "Swap / remove" : "Choose slot";
+    private string ItemAction => _selected != null || _loose != null ? "Pick up" : "Choose item";
 
     private void Inspect(ModuleInstance item, SubmoduleItem loose, bool preview = false, int slotIndex = -1)
     {
@@ -1116,7 +1110,7 @@ public partial class InventoryScreen : ColorRect
                 Paint(current?.InstanceId == item.InstanceId ? "Equipped" : "In inventory",Muted) + "\n" +
                 string.Join("\n",ItemSummary(item).Split('\n').Skip(1)) + Properties(item);
         }
-        if (replace && !_augments && (_placing || preview || _mission)) Compare(_loadout,projected,afterStats,target,false);
+        if (replace && (_placing || preview || _mission)) Compare(_loadout,projected,afterStats,target,false);
         else if (_lastSwap is { } swap && swap.Slot == target)
             Compare(swap.Before,_loadout,afterStats,target,true);
     }

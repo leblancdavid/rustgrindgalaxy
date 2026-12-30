@@ -335,6 +335,8 @@ func run():
 	var before_return = FileAccess.get_file_as_string(SAVE)
 	inventory.find_child("Slot2",true,false).grab_focus()
 	await tap(KEY_ENTER)
+	assert(inventory.find_child("Unequip",true,false).has_focus())
+	await tap(KEY_DOWN)
 	assert(spares.get_child(0).has_focus() and spares.get_child(0).get_meta("category") in [2,3])
 	assert(inventory.find_child("SwapPreview",true,false).visible)
 	await tap(KEY_ESCAPE)
@@ -384,7 +386,7 @@ func run():
 	if parts.size() > 0:
 		parts[0].grab_focus()
 		await frames()
-		assert(inventory.find_child("Equip",true,false).text.begins_with("Install"))
+		assert(inventory.find_child("Equip",true,false).text.begins_with("Pick up"))
 		await capture("parts")
 		var stock = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 		await drag_item(parts[0],inventory.find_child("Slot2",true,false))

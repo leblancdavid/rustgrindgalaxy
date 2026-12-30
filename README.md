@@ -82,9 +82,9 @@ From extraction results, press **I** or **View** to open Inventory. **Newest** p
 
 Select your first **Nose grab**, then select an open trick slot with **A**, **Enter** or a click. Tap its button in the air to fire Chain Lightning. Every grab takes time to reach, grip and release the board. Hold to extend the grip. Finish before landing for combo credit. Check **Changes** for Power and **Details** for attack range and timing. [Try tapping and holding in Practice](docs/art/PracticeTricks.jpg) to compare casts and damage.
 
-**LT / Tab** jumps between the bag and the rider. Press **A / Enter** on either side to [start a swap](docs/GAMEPLAY_REVIEW.md#swapping-equipment). Amber marks the active section and item. Cyan marks the original selection. Check **Current → Proposed** on the right, then press **A / Enter** to confirm or **B / Esc** to back out. To remove a worn item, choose **Unequip** above the replacements.
+In **Inventory** and at **Augments**, **LT / Tab** jumps between the bag and the rider. Press **A / Enter** to [pick up an item](docs/GAMEPLAY_REVIEW.md#swapping-equipment). From the bag, choose a compatible slot. From the rider, leave **Unequip** highlighted to return the item to the bag, or press **Down** to browse replacements. Check **Current → Proposed** on the right, then press **A / Enter** to confirm or **B / Esc** to cancel.
 
-**RT / R** opens the inspector. **LB/RB or Q/E** turns bag pages, cycles comparison tabs or previews sockets, as shown along the bottom. Aboard ship, **Y / Delete** or right-click reviews a spare’s scrap value and any parts you’ll lose. **X / F** confirms the sale and **B / Esc** cancels. Equipped items and their chips are protected.
+**RT / R** opens the inspector. **LB/RB or Q/E** turns bag pages, cycles comparison tabs or previews sockets, as shown along the bottom. In the ship’s **Inventory**, **Y / Delete** or right-click reviews a spare’s scrap value and any parts you’ll lose. **X / F** confirms the sale and **B / Esc** cancels. Equipped items and their chips are protected.
 
 The next three extractions award a **Visor**, **Hull** and **Board** in order. Highlight a piece in the bag to [preview the shapes and colors](docs/art/RiderGear.jpg). Each mineral has a distinct profile, and rarer pieces add trim. Each piece adds passive bonuses. Removing it restores the black visor, gray armor or white board and hover beam for that slot.
 
@@ -92,7 +92,7 @@ You can also open **Inventory** mid-ride. Look for the icon and colored diamond 
 
 After one clear, press **X / F** on a trick in the ship’s Inventory to unlock a free chip and tools. Use **Up/Down** to [upgrade the main module or an individual chip](docs/GAMEPLAY_REVIEW.md#managing-chips). The same actions are available at **Augments**. For a loose chip, press **A / Enter** to install or **X / F** to upgrade it in the bag.
 
-Select a loose chip to preview where it fits. **Extract** keeps the chip and its upgrades. **Swap chip…** compares a replacement before you spend an extractor and an installer. The **Foundry** crafts [chips and tools](docs/CAMPAIGN_LOOP.md#materials-and-spending) from scrap and minerals. Upgrades at Augments and Systems spend stored minerals directly.
+In **Details**, press **A / Enter** on an installed chip to move it or **X / F** to upgrade it. **Extract** uses one extractor to return the chip to the bag with its upgrades. **Swap chip…** compares a replacement before you spend an extractor and an installer. The **Foundry** crafts [chips and tools](docs/CAMPAIGN_LOOP.md#materials-and-spending) from scrap and minerals. Upgrades at Augments and Systems spend stored minerals directly.
 
 **Wall rides:** Look for [rising violet arrows](docs/art/RideWalls.jpg) in the loading yard on Rill, on the final Practice straight and at region changes after the first Extraction. With **Ctrl / RB** on, jump onto any part of the marked surface from either direction. You can also switch it on in midair. Press **Space / A** to jump again. Finish a high flip or grab, then hold **Shift / Y** to catch the hidden sky rail.
 

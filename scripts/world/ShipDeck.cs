@@ -339,7 +339,11 @@ public partial class ShipDeck : Node2D
         else if (d.CampaignVersion > 0 && d.CompletedMissionCount == 1 && d.Inventory.Exists(g => g.Name == "Nose grab" && !d.TrickKeys.ContainsValue(g.Id)))
             tip = $"Open [{_state.Settings.InventoryHint}] Inventory and equip Nose grab on a second key to alternate attacks.";
         else if (d.CampaignVersion > 0 && !d.WorkshopUnlocked && d.CompletedMissionCount <= 3)
-            tip = $"Ride left of the Bridge to Augments. Press [{_state.Settings.InteractHint}] to unlock the Foundry and claim Rocket Kick for free.";
+        {
+            var key = _state.Settings.MenuKey(Key.F,JoyButton.X);
+            var unlock = key == "" ? "Choose Unlock upgrades" : $"Press [{key}] on a trick";
+            tip = $"Open Augments [{_state.Settings.InteractHint}] left of the Bridge. {unlock} to unlock the Foundry and claim Rocket Kick.";
+        }
         Label(0,524,960,tip,"c2d5eb");
         if (_radio.Length>0)
         {

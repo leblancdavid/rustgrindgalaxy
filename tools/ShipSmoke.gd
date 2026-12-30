@@ -102,7 +102,7 @@ func run():
 	assert(items.find_child("Slot2",true,false).has_focus())
 	await frames(12)
 	await capture("augments")
-	await tap(KEY_ENTER)
+	await tap(KEY_F)
 	assert(current_scene.has_node("Augments/TrickWorkshop"))
 	var workshop = current_scene.get_node("Augments/TrickWorkshop")
 	assert(workshop.get_global_rect().encloses(workshop.find_child("Unlock",true,false).get_global_rect()))

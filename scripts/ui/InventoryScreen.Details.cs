@@ -22,6 +22,8 @@ public partial class InventoryScreen
     private PlayerLoadout _detailLoadout;
     private RiderStats _detailStats;
     private TrickTrigger? _selectedSocket;
+    private TrickTrigger? SelectedChipSlot => _selectedSocket is { } slot &&
+        _selected?.Trick?.Slots.ContainsKey(slot) == true ? slot : null;
     private TrickTrigger _shownSocket;
     private Control DetailsFocus => _detailHost == null ? _info : _sockets.GetChild<Button>((int)_shownSocket);
 
@@ -125,7 +127,9 @@ public partial class InventoryScreen
             button.FocusEntered += Select;
             button.GuiInput += input =>
             {
-                if (input is not InputEventMouseButton { ButtonIndex:MouseButton.Right, Pressed:true } || _placing) return;
+                if (_placing) return;
+                FollowPointer(button,input);
+                if (input is not InputEventMouseButton { ButtonIndex:MouseButton.Right, Pressed:true }) return;
                 button.GrabFocus();
                 button.AcceptEvent();
                 ConfirmScrap();
@@ -134,7 +138,7 @@ public partial class InventoryScreen
             {
                 Select();
                 // Cycling with the shoulders previews sockets while focus stays on the trick.
-                if (button.HasFocus() && _work.IsVisibleInTree()) OpenWorkshop();
+                if (button.HasFocus() && _work.IsVisibleInTree()) Workshop(_selected,null,slot);
             };
             button.FocusNeighborBottom = button.GetPathTo(_info);
         }
@@ -185,8 +189,7 @@ public partial class InventoryScreen
         if (!_work.Visible) return;
         var shortcut = _state.Settings.MenuKey(Key.F,JoyButton.X);
         var title = !_state.Data.WorkshopUnlocked && _state.Data.CompletedMissionCount > 0 ? "Unlock upgrades" :
-            _loose != null ? "Upgrade chip" : _selectedSocket == null ? "Upgrade" :
-            _selected?.Trick?.Slots.ContainsKey(_selectedSocket.Value) == true ? "Edit chip" : "Install chip";
+            _loose != null || SelectedChipSlot != null ? "Upgrade chip" : _selectedSocket == null ? "Upgrade" : "Upgrade module";
         _work.Text = shortcut.Length == 0 ? title : $"{title} [{shortcut}]";
         _work.AddThemeFontSizeOverride("font_size",title.Length > 13 ? 14 : 16);
         _work.TooltipText = _loose == null ? "Upgrade or tune this module and manage its chips." :
