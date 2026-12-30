@@ -9,10 +9,13 @@ internal sealed class TrickSequence
     private string _instance;
     private float _comboTime;
     private bool _extended;
+    private float _turn;
+    private int _turnFacing;
     private readonly List<string> _names = new();
     public IReadOnlyList<string> Names => _names;
     public string Summary { get; private set; } = "";
     public int AirTricks { get; private set; }
+    public int AirFlips { get; private set; }
     public float LandingCharge => .15f * AirTricks + .025f * AirTricks * (AirTricks - 1);
     public float Power { get; private set; } = 1;
     // At 20 starter damage an uncapped geometric decay never reaches 40 HP.
@@ -30,6 +33,47 @@ internal sealed class TrickSequence
     {
         _instance = null;
         Power = 1;
+    }
+
+    // Only steering contributes. Keep the unwrapped sweep through ±π and
+    // remember which way the rider faced before countersteering changed travel.
+    public string Turn(float radians, int facing)
+    {
+        if (radians == 0) return "";
+        if (_turn == 0 || _turn * radians < 0)
+        {
+            _turn = 0;
+            _turnFacing = facing;
+        }
+        _turn += radians;
+        if (Math.Abs(_turn) < MathF.Tau - .00001f) return "";
+        string name = _turn * _turnFacing > 0 ? "Front flip" : "Backflip";
+        _turn = MathF.CopySign(Math.Max(0, Math.Abs(_turn) - MathF.Tau), _turn);
+        _turnFacing = facing;
+        return name;
+    }
+
+    // An assist can unwind part of the sweep, but cannot earn a turn.
+    public void CorrectTurn(float radians)
+    {
+        if (_turn * radians < 0)
+            _turn = MathF.CopySign(Math.Max(0, Math.Abs(_turn) - Math.Abs(radians)), _turn);
+    }
+
+    public void CompleteAirFlip(string name, float seconds)
+    {
+        AirFlips++;
+        // A rider rotation renews the combo without spending a trick slot,
+        // changing repeat power or adding a second mastery/landing reward.
+        Complete(name, seconds, false);
+    }
+
+    public void ResetTurn() => _turn = 0;
+
+    public void ResetAirFlips()
+    {
+        ResetTurn();
+        AirFlips = 0;
     }
 
     public void Complete(string name, float seconds, bool aerial)
@@ -54,6 +98,9 @@ internal sealed class TrickSequence
 
     public void ClearCombo()
     {
+        // The timer can expire halfway through a turn. Contact and
+        // interruptions reset that physical sweep separately.
+        AirFlips = 0;
         AirTricks = 0;
         _extended = false;
         _comboTime = 0;

@@ -521,6 +521,11 @@ def motion_gallery():
     playback("motion", "TrickPlayback", ["Corkscrew", "Crail  /  Prism Beam", "Flip to 50-50", "Kickflip  /  Ice Lance"])
 
 
+def air_flip_playback():
+    """TechniqueSmoke --motion: steer through each turn and release near level."""
+    playback("air-flip", "AirFlips", ["Front flip", "Backflip"], realtime_counts=[45, 45])
+
+
 def signal_playback():
     """DownhillSmoke and RespawnSmoke --motion."""
     playback("signal", "SignalPlayback", ["Checkpoint on a descent", "Shock trap  /  rearm and suppress", "Extraction gate"])

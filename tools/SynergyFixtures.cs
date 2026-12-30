@@ -132,6 +132,9 @@ public partial class SynergyFixtures : Node
         var capped = Host(Grab,new(Closer));
         capped.Trick.Slots[OnComplete] = capped.Trick.Slots[OnStart];
         Check(chain.Preview(capped.Build()).Complete.Percent == 50, "Setup plus Closer cap");
+        var doubled = chain.Preview(capped.Build()).Complete with { AirFlips = 1 };
+        Check(doubled.Factor == 3 && doubled.SynergyPercent == 50 && doubled.Grace(.5f) == .15f &&
+            (doubled with { AirFlips = 2 }).Factor == 4.5f, "Air flips multiply capped synergy, preserving grace limits");
         Check(chain.Start(ult).Peak == 0, "Independent Ultimate");
         chain.Clear();
         Check(chain.Preview(grab).Peak == 0, "Combo end");

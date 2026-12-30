@@ -40,7 +40,7 @@ public partial class PlayerController : CharacterBody2D
 	[Export] public float HeadwindSpeedMultiplier = .66f;
 	[Export] public float TailwindSpeedMultiplier = 1.55f;
 	[Export] public float RotationLerpSpeed = 20.0f;
-	[Export] public float RotationSpeedDegrees = 480.0f;
+	[Export] public float RotationSpeedDegrees = 550.0f;
 	[Export] public float LandingToleranceDegrees = 20.0f;
 	[Export] public float GrindEntryToleranceDegrees = 60.0f;
 	[Export] public float GrindEntryBalanceCurvePower = 2.2f;
@@ -504,7 +504,7 @@ public partial class PlayerController : CharacterBody2D
 		bool drifting = false;
 		if (GetParent() is World ride)
 		{
-			UpdateRideStyle();
+			UpdateRideStyle(ref velocity,deltaSeconds);
 			var tile = ride.ActiveLevel.TileGenerator.ActiveTiles[ride.SegmentIndex];
 			if (RideWallStep(tile.Wall, velocity, inputDirection, deltaSeconds,gravity)) return;
 			passage = tile as PassageTile;
@@ -542,7 +542,7 @@ public partial class PlayerController : CharacterBody2D
 		UpdateJumpCharge(deltaSeconds, wasOnFloor, _activeRail != null);
 		if (wasOnFloor || _exitSteering != Mathf.Sign(inputDirection)) _exitSteering = 0;
 		if (_coastToDeck && _exitSteering != 0) inputDirection = 0;
-		UpdateRotationInput(_exitSteering == 0 ? inputDirection : 0, deltaSeconds, wasOnFloor);
+		UpdateRotationInput(_exitSteering == 0 ? inputDirection : 0, deltaSeconds, wasOnFloor, ref velocity.X);
 		UpdateTrickState(deltaSeconds, wasOnFloor);
 		UpdateStrikes();
 
@@ -686,7 +686,7 @@ public partial class PlayerController : CharacterBody2D
 		bool contact = source != null && !bullet && !explosion;
 		float passive = 1 - Stats.Reduction(IsGrinding, !IsOnFloor(), bullet, contact, _life * 2 < _capacity,
 			explosion, Velocity.Length() > MoveSpeed, source != null && GlobalPosition.DistanceSquaredTo(source.GlobalPosition) <= 80*80,
-			source?.AirTarget == true, _life >= .8f * _capacity);
+			source?.AirTarget == true, _life >= .8f * _capacity, airFlip: AirFlips > 0);
 		float hitScale = _hitScale * (source?.PatrolDamage ?? 1);
 		float exposed = Mathf.RoundToInt(amount * hitScale) * passive;
 		int remaining = amount - LegacyArmor;

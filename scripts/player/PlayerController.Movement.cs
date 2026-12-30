@@ -141,6 +141,7 @@ public partial class PlayerController : CharacterBody2D
 		}
 
 		var effectiveSpeed = onFloor ? GroundSpeed : MoveSpeed * (1 + (velocity.Y > 0 ? Stats["descent_speed"] : 0));
+		effectiveSpeed *= 1 + MomentumBonus;
 		effectiveSpeed += MoveSpeed * Buff("afterburner");
 		if (HasSpeedBoost) effectiveSpeed *= _boostMultiplier;
 		effectiveSpeed *= 1 - Buff("shock_slow");
@@ -323,6 +324,8 @@ public partial class PlayerController : CharacterBody2D
 			CompleteActiveTrick();
 		// Resolve any last-frame hit at its original strength, then reset even on a failed landing.
 		_sequence.ResetRepeat();
+		_sequence.ResetTurn();
+		_airRotationRamp = _airRotationRampDirection = 0;
 		bool dismount = _coastToDeck;
 		_coastToDeck = false;
 		_wall = WallLaunch = _lastWall = null;

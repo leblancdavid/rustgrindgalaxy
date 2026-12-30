@@ -47,7 +47,7 @@ public partial class PlayerController
     private EnemyBase _lock;
     private float _travelLeft, _flameTick, _scanTick;
     private float _leechBudget, _leechReset;
-    public float ChannelPower => Intensity(_normal) * _bonuses.During.Factor;
+    public float ChannelPower => Intensity(_normal) * LiveBonus(TrickTrigger.During).Factor;
     public float UltimateChannelPower => Intensity(_ultimate);
     internal IEnumerable<string> CurrentEffects()
     {
@@ -134,11 +134,11 @@ public partial class PlayerController
         }
         var item = Host(type)?.Trick?.Slots.GetValueOrDefault(slot);
         if (item != null) Activate(type, item.Active, Output(type, item), false, 0,
-            type == ModuleType.Ultimate ? default : _bonuses[slot]);
+            type == ModuleType.Ultimate ? default : LiveBonus(slot));
         if (slot == TrickTrigger.OnComplete && type != ModuleType.Ultimate)
         {
             var host = Host(type);
-            if (_normal.Ran && _bonuses.During.Percent > 0)
+            if (_normal.Ran && LiveBonus(TrickTrigger.During).Percent > 0)
                 FinishAssistance(host);
             _chain.Complete(host, _normal.Time, Mathf.Abs(GrindBalance) < .5f, Loadout);
         }
@@ -195,7 +195,7 @@ public partial class PlayerController
         }
         // Contact checks run every physics frame. Count only new contacts.
         if (a.Role == SubmoduleRole.Offense && a.Mode != DuringMode.PerTarget) CountDuringAttack();
-        Activate(c.Host, a, power, true, dt, c == _normal ? _bonuses.During : default);
+        Activate(c.Host, a, power, true, dt, c == _normal ? LiveBonus(TrickTrigger.During) : default);
         c.Ran = true;
     }
 
@@ -524,7 +524,9 @@ public partial class PlayerController
                 else
                 {
                     float angle = _nearbyRail?.Angle ?? _groundTilt;
+                    float before = _airRotation;
                     _airRotation = Mathf.LerpAngle(_airRotation, angle, weight);
+                    _sequence.CorrectTurn(NormalizeAngle(_airRotation-before));
                     if (id == "guide_rails") _pendingBoostImpulse.X += (Velocity.Length() * GetVisualTravelDirection() - Velocity.X) * weight;
                 }
                 break;

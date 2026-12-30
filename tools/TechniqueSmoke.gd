@@ -11,8 +11,15 @@ func picture(camera,body,label):
 	image.resize(370,370,Image.INTERPOLATE_LANCZOS)
 	image.save_png("user://smoke-"+label+".png")
 
-# Optional slow-motion reference. Record alternate frames of the live 60 Hz
-# simulation so attack timing, balance and the grip solver run at normal speed.
+# Record alternate frames of the live 60 Hz simulation so attack timing,
+# balance and the grip solver run at normal speed.
+func follow_rider(camera,body,lead,prefix,take,tick):
+	await RenderingServer.frame_pre_draw
+	camera.position = body.position+Vector3(lead,-5,0)+camera.basis.z*500
+	# Deferred transform updates for this frame have already run.
+	camera.force_update_transform()
+	await motion_frame(prefix,take,tick)
+
 func record_motion(camera,body,rider,kit,rail,mark):
 	for take in 4:
 		rider.ResetTransientState()
@@ -46,15 +53,28 @@ func record_motion(camera,body,rider,kit,rail,mark):
 					Input.action_press("ui_left")
 				if tick==51: Input.action_release("ui_left")
 			if tick%2==0:
-				await RenderingServer.frame_pre_draw
-				camera.position = body.position+Vector3(54 if aimed else 0,-5,0)+camera.basis.z*500
-				# The pose has settled, but deferred transform updates for this
-				# frame have already run. Apply the camera cut before recording.
-				camera.force_update_transform()
-				await motion_frame("motion",take,tick)
+				await follow_rider(camera,body,54 if aimed else 0,"motion",take,tick)
 			await physics_frame
 			if tick==20:
 				assert(rider.IsGrinding if take==2 else rider.IsGrabbing if take==1 else rider.IsFlipping)
+
+	# Compare the wake at cruising speed with the jets during a full turn.
+	# Countersteering in the second take reverses travel before the catch.
+	camera.size = 86
+	mark.position = Vector2(900,-455)
+	for take in 2:
+		rider.ResetTransientState()
+		rider.position = Vector2(280,-455)
+		rider.velocity = Vector2(235 if take==0 else 140,0)
+		kit.DressRider(rider,0 if take==0 else 2,2)
+		await frames(18)
+		var action = "ui_right" if take==0 else "ui_left"
+		for tick in 90:
+			if tick==12: Input.action_press(action)
+			if rider.AirFlips>0 and Input.is_action_pressed(action): Input.action_release(action)
+			if tick%2==0: await follow_rider(camera,body,0,"air-flip",take,tick)
+			await physics_frame
+		assert(rider.AirFlips==1 and rider.CurrentComboSummary.contains("Front flip" if take==0 else "Backflip"))
 
 # Use live equipment, input, rig and rail contact. A second camera is used only
 # for the optional windowed gallery; headless runs check the same joint poses.
@@ -187,7 +207,9 @@ func run():
 					await frames(13)
 					assert(kit.CheckGrip(view,rider))
 					if rendered: assert(kit.CheckOrigin(view,mark),str("rotated emitter ",i))
-					if i==10: await picture(camera,body,"crail-turn")
+					if i==10:
+						assert(kit.CheckJet(view,1))
+						await picture(camera,body,"crail-turn")
 					Input.action_release("ui_right")
 					await capture("grab-cast-"+str(i))
 				Input.action_release("trick_grab")
@@ -231,8 +253,8 @@ func run():
 		assert(body.basis.x.x<-.95)
 		Input.action_release("trick_grab")
 		await frames(15)
-	# Approach below wake speed. Steer against travel so the shoulders also
-	# reverse in depth while the jet curls around the raised end of the board.
+	# Approach below wake speed. Steer against travel so the shoulders and
+	# both pack ports reverse in depth during the same turn.
 	var geometry = view.get_node("AttackGeometry").mesh
 	for action in ["ui_left","ui_right"]:
 		var turn = 1 if action=="ui_right" else -1
@@ -247,7 +269,7 @@ func run():
 		assert(geometry.get_surface_count()==1 and abs(board.basis.x.y)>.1)
 		assert(kit.CheckJet(view,turn),action)
 		await picture(camera,body,"jet-"+action)
-		# Check the nozzle and tip in board space all the way round, including
+		# Check the nozzles and tips in pack space all the way round, including
 		# the rotation wrap when the rider is upside down.
 		var inverted = false
 		for tick in 50:
@@ -257,6 +279,8 @@ func run():
 				inverted = true
 				await picture(camera,body,"jet-inverted-"+action)
 		assert(inverted and rider.velocity.x*turn>0)
+		assert(rider.AirFlips==1 and rider.CurrentComboSummary.contains("Backflip"))
+		await picture(camera,body,"jet-catch-"+action)
 		options.SetFeedback(true,false)
 		await frames(2)
 		assert(geometry.get_surface_count()==0)

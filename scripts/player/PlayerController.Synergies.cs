@@ -17,10 +17,19 @@ public partial class PlayerController
     }
 
     internal int SynergyRevision => _chain.Revision;
-    internal TrickBonuses SocketBonuses(ModuleInstance item, bool active) =>
-        item?.ModuleType is ModuleType.Grind or ModuleType.Flip or ModuleType.Grab
-            ? active ? _bonuses : _chain.Preview(item)
-            : default;
+    // Gear bonuses lock on start. A rotation can finish during a trick, so
+    // sample its multiplier at dispatch, including each new channel pulse.
+    private SocketBonus LiveBonus(TrickTrigger slot) => _bonuses[slot] with { AirFlips = AirFlips };
+
+    internal TrickBonuses SocketBonuses(ModuleInstance item, bool active)
+    {
+        if (item?.Trick == null || item.ModuleType == ModuleType.Ultimate) return default;
+        var bonuses = active ? _bonuses : _chain.Preview(item);
+        if (AirFlips == 0) return bonuses;
+        SocketBonus For(TrickTrigger slot) => item.Trick.Slots.ContainsKey(slot)
+            ? bonuses[slot] with { AirFlips = AirFlips } : default;
+        return new(For(TrickTrigger.OnStart), For(TrickTrigger.During), For(TrickTrigger.OnComplete));
+    }
 
     private static bool GrantsGrace(string id) =>
         id is "phase_skin" or "safety_net" or "purge" or "momentum_bank" or "threat_fade";
@@ -31,7 +40,7 @@ public partial class PlayerController
     {
         var part = host.Trick.Slots[TrickTrigger.During];
         if (!GrantsGrace(part.ActiveId)) return;
-        var bonus = _bonuses.During;
+        var bonus = LiveBonus(TrickTrigger.During);
         float seconds = bonus.Grace(_sequence.Power);
         float strength = Output(host.ModuleType, part);
         if (host.ModuleType == ModuleType.Grab) strength *= 1 + Mathf.Min(1, _normal.Time);
@@ -43,6 +52,7 @@ public partial class PlayerController
     private void Notice(SubmoduleActive active, SocketBonus bonus, string change)
     {
         string text = PracticeFeedback ? $"{active.Name}   {change}   ·   {bonus.Sources}"
+            : bonus.AirFlips > 0 ? $"{active.Name}   ×{bonus.Factor:0.##} power"
             : $"{active.Name}   +{bonus.Percent}% synergy";
         _synergyNotices.Insert(0, (text, _clock + (PracticeFeedback ? 3 : 1.4f)));
         if (_synergyNotices.Count > (PracticeFeedback ? 3 : 1)) _synergyNotices.RemoveAt(_synergyNotices.Count - 1);

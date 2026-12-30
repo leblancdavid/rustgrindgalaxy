@@ -29,7 +29,7 @@ try {
     foreach ($case in 'Menu --keep-menu','Menu --verify-menu','Save --campaign','Discovery --campaign','Prologue --campaign','Tutorial --campaign',
         'FirstFlight --survey-seed=736','FirstFlight --survey-seed=738','Keeper --starter','Keeper --all-guardians',
         'Keeper --compare-flips','Keeper --ranged-flips','Keeper --close-flips','Keeper --tap-grabs','Keeper --hold-grabs',
-        'Practice --campaign','RideWall','Offense --campaign',
+        'Practice --campaign','RideWall','Offense --campaign','Channel --campaign',
         'Campaign --campaign','Frontier --campaign','Gear --campaign','Event --campaign','Arcade --campaign',
         'Replay --campaign','Sector --campaign','Ghost --campaign','Mission','Ui','Trick','Technique','Socket --all-effects','Synergy --campaign','Ship','Mob','CombatArt','Recovery','Respawn','Salvage','Salvage --campaign','Passage',
         'Riding','Lighting','Motion','Defense','Crossing','Downhill','Route','Route --ride','Environment','Wildlife','Weather',

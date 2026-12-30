@@ -49,11 +49,13 @@ public partial class TrickFixtures
         {
             int families = !unlocked && mineral is Cinder or Solar or Umbra ? 1 : 2;
             var pool = PassiveCatalog.Pool(mineral,unlocked);
-            Check(pool.Count == 17 + 2*families && pool.Count(p => p.Slot == null) == 5, $"{mineral} eligibility");
+            Check(pool.Count == 18 + 2*families && pool.Count(p => p.Slot == null) == 5, $"{mineral} eligibility");
+            var flipSlot = mineral switch { Cinder or Umbra => Visor, Solar or Azure => Board, _ => Hull };
+            Check(pool.Single(p => p.Id.StartsWith("air_flip_")).Slot == flipSlot, $"{mineral} air flip bonus");
             foreach (var slot in RiderGear.Slots)
             {
                 var eligible = PassiveCatalog.GearPool(mineral,slot,unlocked).ToArray();
-                Check(eligible.Length == (slot == Hull ? 9 : 9 + families) &&
+                Check(eligible.Length == (slot == Hull ? 9 : 9 + families) + (slot == flipSlot ? 1 : 0) &&
                     eligible.All(p => ReferenceEquals(p,PassiveCatalog.Get(p.Id)) &&
                         (p.Role == SubmoduleRole.Utility || p.Role == RiderGear.Role(slot))), $"{mineral} {slot}");
                 foreach (var quality in Enum.GetValues<ModuleRarity>())

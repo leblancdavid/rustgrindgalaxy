@@ -44,12 +44,14 @@ public sealed class RiderStats
         ModuleType.Grind => this["grind_trick_speed"], _ => 0
     }));
     public float Reduction(bool grinding, bool airborne, bool bullet, bool contact, bool lowLife,
-        bool explosion = false, bool fast = false, bool near = false, bool flyer = false, bool healthy = false) =>
+        bool explosion = false, bool fast = false, bool near = false, bool flyer = false, bool healthy = false,
+        bool airFlip = false) =>
         Math.Min(Limit("damage_taken"), -this["damage_taken"] - (grinding ? this["grind_damage_taken"] : airborne ? this["air_damage_taken"] : 0)
             - (bullet ? this["projectile_damage_taken"] : contact ? this["contact_damage_taken"] : 0)
             - (lowLife ? this["low_life_damage_taken"] : healthy ? this["healthy_damage_taken"] : 0)
             - (explosion ? this["blast_damage_taken"] : 0) - (fast ? this["high_speed_damage_taken"] : 0)
-            - (near ? this["near_damage_taken"] : 0) - (flyer ? this["flyer_damage_taken"] : 0));
+            - (near ? this["near_damage_taken"] : 0) - (flyer ? this["flyer_damage_taken"] : 0)
+            - (airFlip ? this["air_flip_guard"] : 0));
     public static float Limit(string id) => PassiveCatalog.Get(id).Limit;
     public bool TimedUltimate { get; private set; }
     public void Resolve(PlayerLoadout loadout)

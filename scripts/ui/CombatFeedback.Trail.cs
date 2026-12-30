@@ -45,10 +45,10 @@ public partial class CombatFeedback
             };
             lights.Offer(patch,tint,51+11*speed,heat*(5.5f+speed*1.9f+pulse));
         }
-        else if (!_settings.ReducedMotion)
+        else if (!_settings.ReducedMotion && _rider.JetPower>.04f)
         {
-            var (start,control,_,power) = _rider.SteeringJet();
-            if (power>0) lights.Offer(start.Lerp(control,.55f),_rider.BoardTint,48,3.9f*power);
+            var (start,control,_) = _rider.SteeringJet(0);
+            lights.Offer(start.Lerp(control,.55f),_rider.BoardTint,28,2.2f*_rider.JetPower);
         }
     }
 
@@ -60,25 +60,35 @@ public partial class CombatFeedback
             _wake.Clear();
             return;
         }
-        const float life = .19f;
+        float heat = _player.DriveHeat;
+        // Tuck the wake in as the pack takes over. A long history here would
+        // draw loops across the rider at each turn, especially at full heat.
+        float spin = Mathf.SmoothStep(0,.5f,_rider.JetPower);
+        float life = Mathf.Lerp(.15f+.08f*heat,.055f,spin);
+        float intensity = heat*(_settings.ReducedFlash ? .35f : 1);
+        speed = Mathf.Min(1,speed*(1+intensity))*(1-.65f*spin);
         while (_wake.Count > 0 && _time-_wake[0].Born >= life) _wake.RemoveAt(0);
         // Sample both edges in world space so board rolls twist the trailing pair.
         if ((speed > 0 || _wake.Count > 0 && _wake[^1].Strength > 0) &&
             (_wake.Count == 0 || _time-_wake[^1].Born >= .006f))
-            _wake.Add((BoardPose * new Vector3(-7,0,7),BoardPose * new Vector3(-7,0,-7),_time,speed*_player.BoardCharge));
+        {
+            float tail = -7*_rider.FacingSide;
+            _wake.Add((BoardPose * new Vector3(tail,0,7),BoardPose * new Vector3(tail,0,-7),_time,speed*_player.BoardCharge));
+        }
         if (_wake.Count < 2) return;
         var view = _camera.GlobalBasis.Z;
-        Ribbon(true,view,life);
-        Ribbon(false,view,life);
+        Ribbon(true,view,life,intensity);
+        Ribbon(false,view,life,intensity);
     }
 
     // Both edges follow the actual 3D board through a roll. Carry each cross
     // section into the next segment, including when a deck tip reverses.
-    private void Ribbon(bool near, Vector3 view, float life)
+    private void Ribbon(bool near, Vector3 view, float life, float intensity)
     {
         var side = Vector3.Zero;
         var data = new Vector2((float)Brush.Ribbon,near ? .1f : .65f);
-        var tint = _rider.TrailTint;
+        var tint = _rider.TrailTint.Lightened(.24f*intensity);
+        float opacity = .54f+.36f*intensity;
         var ice = tint.Lightened(.58f);
         for (int i=_wake.Count-1;i>0;i--)
         {
@@ -94,7 +104,7 @@ public partial class CombatFeedback
             float end = (1-v)*_wake[i-1].Strength*(near ? 1 : .7f);
             var left = side*(3.2f*start);
             var right = next*(3.2f*end);
-            Quad(a-left,a+left,b+right,b-right,Fade(tint,.58f*start),Fade(tint,.58f*end),u,v,data);
+            Quad(a-left,a+left,b+right,b-right,Fade(tint,opacity*start),Fade(tint,opacity*end),u,v,data);
             Quad(a-left*.21f,a+left*.21f,b+right*.21f,b-right*.21f,
                 Fade(ice,.77f*start),Fade(ice,.77f*end),u,v,default);
             side = next;
@@ -152,6 +162,29 @@ public partial class CombatFeedback
                 Glint(star,6*(1-t),Fade(i%2==0 ? Gold : _rider.TrailTint,opacity),s*t*3);
             }
         }
+    }
+
+    private void PackExhaust(int side)
+    {
+        // Keep the plumes at the ports' actual depth so the suit hides them
+        // naturally as Ren turns toward the camera.
+        var (a,bend,b) = _rider.SteeringJet(side);
+        var edge = (b-a).Cross(_camera.GlobalBasis.Z).Normalized();
+        float power = Mathf.Sqrt(_rider.JetPower);
+        float opacity = (_settings.ReducedFlash ? .44f : .88f)*power;
+        var brush = _rider.DriveMineral switch
+        {
+            MineralType.Cinder => Brush.Fire, MineralType.Azure => Brush.Crystal, _ => Brush.Ribbon
+        };
+        var data = new Vector2((float)brush,side*.3f);
+        var shoulder = a.Lerp(bend,.5f).Lerp(bend.Lerp(b,.5f),.5f);
+        var lip = edge*(1.35f*power);
+        var flare = edge*(brush == Brush.Fire ? 2.1f : 1.65f)*power;
+        var color = Fade(_rider.TrailTint,opacity);
+        Quad(a-lip,a+lip,shoulder+flare,shoulder-flare,color,color,0,.5f,data);
+        Quad(shoulder-flare,shoulder+flare,b,b,color,Fade(color,0),.5f,1,data);
+        var core = lip*.57f;
+        Quad(a-core,a+core,shoulder,shoulder,Fade(Hot,opacity),Fade(Hot,opacity*.3f),0,1,default);
     }
 
     private void Exhaust(Vector2 a,Vector2 bend,Vector2 b,float opacity)
@@ -223,11 +256,19 @@ public partial class CombatFeedback
         LandingSweep();
         if (!_settings.ReducedMotion && !_player.IsDead && !_player.IsRecovering)
         {
-            var (start,control,end,power) = _rider.SteeringJet();
-            if (power>0)
+            if (_rider.JetPower>.04f)
             {
-                float opacity = (_settings.ReducedFlash ? .46f : .91f)*Mathf.Sqrt(power);
-                Exhaust(Plane(start),Plane(control),Plane(end),opacity);
+                PackExhaust(-1);
+                PackExhaust(1);
+            }
+            else if ((grind || _player.IsOnFloor()) && _player.DriveHeat>0 && _player.Velocity.LengthSquared()>60*60)
+            {
+                // Anchor to the board's trailing end even on a reversed grind.
+                var travel = _player.Velocity.Normalized();
+                var edge = Plane(BoardPose * new Vector3(17,0,0)) - Plane(BoardPose.Origin);
+                var tail = Plane(BoardPose.Origin) - edge*Mathf.Sign(edge.Dot(travel));
+                var jet = -travel*(9+13*_player.DriveHeat);
+                Exhaust(tail,tail+jet*.43f+Vector2.Up*4,tail+jet,(_settings.ReducedFlash ? .4f : .85f)*_player.DriveHeat);
             }
         }
         bool reduced = _settings.ReducedMotion;

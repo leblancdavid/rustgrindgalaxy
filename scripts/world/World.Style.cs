@@ -25,6 +25,12 @@ public partial class World
             if (weight>.58f) _view?.Kick(weight*2.5f);
         };
         Player.MissedLanding += text => { if (settings.Hints) HudLayer.Notify(text,1.55f); };
+        Player.AirFlipped += name =>
+        {
+            HudLayer.Style($"{name}   /   ×{Player.AirFlips+1} active power",GameUi.Amber,airFlip:true);
+            Sounds.Play(GameAudio.Cue.Catch,-3,1.2f);
+            settings.BoardPulse(.16f,.24f,.08f);
+        };
         Player.AirCompleted += id =>
         {
             var text = style.Complete(id);

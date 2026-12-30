@@ -40,6 +40,36 @@ Check(sequence.Power == .5f, "Second grind without touching the floor");
 sequence.Start(1, "flip");
 Check(sequence.Power == 1, "Grind breaks a run of flips");
 
+sequence.ClearCombo();
+string Steer(float radians, int facing)
+{
+    var name = sequence.Turn(radians,facing);
+    if (name != "") sequence.CompleteAirFlip(name,2);
+    return name;
+}
+Check(Steer(MathF.PI, 1) == "" && Steer(-MathF.PI, 1) == "" &&
+    Steer(MathF.PI, 1) == "" && sequence.AirFlips == 0, "Half-turn reversals earn nothing");
+sequence.CorrectTurn(-MathF.PI);
+sequence.CorrectTurn(MathF.PI);
+Check(Steer(MathF.PI, 1) == "", "Auto leveling cannot leave or earn progress");
+sequence.ResetTurn();
+Check(Steer(-MathF.PI, 1) == "" && Steer(-MathF.PI, -1) == "Backflip",
+    "Travel can reverse before finishing a backflip");
+Check(Steer(-1.5f*MathF.PI, -1) == "" && Steer(-MathF.PI, -1) == "Front flip" &&
+    Steer(-1.5f*MathF.PI, -1) == "Front flip", "Keep extra angle across turns riding left");
+Check(sequence.AirFlips == 3 && sequence.AirTricks == 0 && sequence.LandingCharge == 0 &&
+    sequence.NextPower == .5f && sequence.Summary == "Backflip, Front flip x2", "Independent flip and trick counts");
+Check(sequence.Expired(2, 0), "Rider flips use the usual combo window");
+sequence.ClearCombo();
+Check(sequence.AirFlips == 0 && Steer(MathF.PI, 1) == "", "Reset completed turns");
+sequence.ResetTurn();
+sequence.ClearCombo();
+Check(Steer(MathF.PI, 1) == "" && Steer(MathF.PI, 1) == "Front flip",
+    "A partial turn cannot cross a landing");
+Check(Steer(MathF.PI, 1) == "" && sequence.Expired(2, 0), "Timeout partway through a turn");
+sequence.ClearCombo();
+Check(Steer(MathF.PI, 1) == "Front flip" && sequence.AirFlips == 1, "Finish the turn in a fresh combo");
+
 var timers = new EffectTimers();
 timers.Store("boost", 2, 1, false);
 timers.Advance(.5f);

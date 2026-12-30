@@ -6,11 +6,21 @@ public partial class PlayerController
     [Export] public float WallGravityScale = .36f;
     [Export] public float WallFallSpeed = 125;
     [Export] public float WallKickSpeed = 470;
+    [Export] public float MomentumSeconds = 3;
+    [Export] public float MomentumSpeed = .24f;
+    [Export] public float AirFlipMomentum = 12;
     private const string StyleAction = "ride_style";
     private GameSettings _controls;
     public bool StyleEnabled { get; private set; }
     public bool IsManual { get; private set; }
     public bool IsWallRiding => _wall != null;
+    public float Momentum { get; private set; }
+    public float MaxMomentum => 100;
+    public float MomentumBonus => MomentumFraction * MomentumSpeed;
+    public int AirFlips => _sequence.AirFlips;
+    internal event System.Action<string> AirFlipped;
+    internal float MomentumFraction => Momentum / MaxMomentum;
+    internal float DriveHeat => MomentumFraction;
     internal GrindRail? ActiveRail => _activeRail;
     internal RideWall? WallLaunch { get; private set; }
     internal event System.Action WallCaught, WallKicked;
@@ -20,9 +30,31 @@ public partial class PlayerController
     // earned line intact until contact, unless the rider starts a new move.
     private bool _coastToDeck;
 
-    private float _wallGrace;
+    private float _wallGrace, _momentumTime;
 
-    private void UpdateRideStyle()
+    // Apply only the change in multiplier. A coasting board accelerates as
+    // the meter fills, without reapplying the whole bonus at every rail joint.
+    private void ChangeMomentum(float points, ref float speed)
+    {
+        float before = MomentumBonus;
+        Momentum = Mathf.Clamp(Momentum+points,0,MaxMomentum);
+        speed *= (1+MomentumBonus)/(1+before);
+        _momentumTime = MomentumSeconds;
+    }
+
+    private void RewardAirFlip(string name, ref float speed)
+    {
+        _sequence.CompleteAirFlip(name,Stats.ComboSeconds);
+        if (Mathf.Abs(speed) >= ManualMinimumSpeed)
+        {
+            ChangeMomentum(AirFlipMomentum, ref speed);
+            float room = Mathf.Max(0, GroundSpeed * 1.6f - Mathf.Abs(speed + _pendingBoostImpulse.X));
+            speed += Mathf.Sign(speed) * Mathf.Min(GroundSpeed * Stats["air_flip_speed"], room);
+        }
+        AirFlipped?.Invoke(name);
+    }
+
+    private void UpdateRideStyle(ref Vector2 velocity,float dt)
     {
         bool held = Input.IsActionPressed(StyleAction);
         if (!held) _waitForStyleRelease = false;
@@ -31,6 +63,14 @@ public partial class PlayerController
             if (!_controls.ToggleStyle) StyleEnabled = held;
             else if (Input.IsActionJustPressed(StyleAction)) StyleEnabled = !StyleEnabled;
         }
+        if (Momentum == 0 || IsManual || _coastToDeck || IsGrinding || HasActiveTrick()) return;
+        // Hold for the first half of the grace period, then coast back to normal.
+        _momentumTime -= dt;
+        if (_momentumTime >= MomentumSeconds*.5f) return;
+        float next = Mathf.Max(0,_momentumTime);
+        float before = MomentumBonus;
+        Momentum *= next / Mathf.Max(.001f,next+dt);
+        velocity.X *= (1+MomentumBonus)/(1+before);
     }
 
     private void StopStyle()
@@ -41,12 +81,23 @@ public partial class PlayerController
 
     private void BreakLine()
     {
+        _sequence.ResetAirFlips();
+        Momentum = 0;
+        _momentumTime = 0;
         _coastToDeck = false;
         StopStyle();
         if (IsWallRiding) ClearQueuedTrick();
         EndManual();
         _wall = _lastWall = WallLaunch = null;
         _wallGrace = 0;
+    }
+
+    // A portal or gravity well moves the rider across the tile for free.
+    // Don't count that distance towards a manual link or a moving landing.
+    internal void InterruptTravel()
+    {
+        BreakLine();
+        TravelReset?.Invoke();
     }
 
     private void StartManual(float speed)
@@ -113,6 +164,7 @@ public partial class PlayerController
             if (surface != null && surface.CanCatch(GlobalPosition))
             {
                 _wall = surface;
+                _sequence.ResetTurn();
                 _coastToDeck = true;
                 CancelJumpCharge();
                 _grindIntentTimeRemaining = _airRotationRamp = _airRotationRampDirection = 0;

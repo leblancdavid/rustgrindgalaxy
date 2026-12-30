@@ -2,7 +2,7 @@ using Godot;
 
 public partial class PlayerController : CharacterBody2D
 {
-	private void UpdateRotationInput(float rotationInput, float deltaSeconds, bool wasOnFloor)
+	private void UpdateRotationInput(float rotationInput, float deltaSeconds, bool wasOnFloor, ref float speed)
 	{
 		var rotationStep = Mathf.DegToRad(RotationSpeedDegrees) * rotationInput * deltaSeconds;
 		if (HoldingGrab) rotationStep /= 1 + 0.45f * Power(TrickEffect.StableFloat);
@@ -38,7 +38,16 @@ public partial class PlayerController : CharacterBody2D
 		}
 		_airRotationRampDirection = currentDirection;
 
-		_airRotation = NormalizeAngle(_airRotation + rotationStep * _airRotationRamp);
+		float turn = rotationStep * _airRotationRamp;
+		_airRotation = NormalizeAngle(_airRotation + turn);
+		if (turn == 0) return;
+		int facing = Mathf.Abs(speed) >= 5 ? Mathf.Sign(speed) : RideFacing;
+		string flip = _sequence.Turn(turn, facing);
+		if (flip.Length == 0) return;
+		// Give the rider time to release near level. Continuing to hold
+		// builds into the next turn, with any overshoot already counted.
+		_airRotationRamp = 0;
+		if (GetParent() is World) RewardAirFlip(flip, ref speed);
 	}
 
 	private void ApplyTrickVisual()

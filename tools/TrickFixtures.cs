@@ -281,6 +281,25 @@ public partial class TrickFixtures : Node
         settings.ApplyMix();
     }
 
+    private static ModuleInstance TestGear(string stat)
+    {
+        var def = PassiveCatalog.Get(stat);
+        var slot = def.Slot!.Value;
+        var item = new GearItem($"test-{slot}",slot,ModuleRarity.Common,$"Test {slot}",[])
+        {
+            Gear = new RiderGear(def.Minerals[0],1,[new(stat,def.Maximum < 0 ? def.Minimum : def.Maximum)])
+        };
+        if (!item.Gear.ValidFor(slot,item.Rarity)) throw new InvalidOperationException(stat);
+        return item.Build();
+    }
+
+    public void AirFlipGear(PlayerController rider)
+    {
+        if (!GameState.Smoke) return;
+        rider.SwapLoadout(rider.Loadout!.WithModule(TestGear("air_flip_damage"))
+            .WithModule(TestGear("air_flip_speed")).WithModule(TestGear("air_flip_guard")));
+    }
+
     public void TuneBoard(PlayerController rider)
     {
         if (!GameState.Smoke) return;
@@ -358,26 +377,26 @@ public partial class TrickFixtures : Node
 
     public bool CheckJet(MissionView3D view, int turn)
     {
-        var (start,bend,end,strength) = view.Rider.SteeringJet();
-        // Check the stroke itself as well as its endpoints. A straight line
-        // can reach below the deck by going right through the raised tip.
-        var local = view.Rider.BoardPose.AffineInverse();
-        var root = local*start;
-        var control = local*bend;
-        var tip = local*end;
-        var edge = local*view.Rider.GripPoint(-22*turn,0);
-        float clearance = float.PositiveInfinity;
-        for (int i=1;i<=10;i++)
+        var rider = view.Rider;
+        var pack = rider.Frame.GetNode<Node3D>("Torso/Pack");
+        var mesh = view.GetNode<MeshInstance3D>("AttackGeometry").Mesh;
+        if (rider.JetPower<=.04f || mesh.GetSurfaceCount()==0) return false;
+        var vertices = mesh.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        for (int side=-1;side<=1;side+=2)
         {
-            float t = i*.1f;
-            var p = root.Lerp(control,t).Lerp(control.Lerp(tip,t),t);
-            clearance = Mathf.Min(clearance,new Vector2(p.X-edge.X,p.Y-edge.Y).Length());
+            var (start,bend,end) = rider.SteeringJet(side);
+            var root = pack.ToLocal(start);
+            var control = pack.ToLocal(bend)-root;
+            var tip = pack.ToLocal(end)-root;
+            // Both tapered tips must be present at the ports' actual depth.
+            if (root.DistanceTo(new(-22.5f,-1.5f,side*3.5f))<.01f &&
+                control.X<0 && control.X>tip.X && Mathf.Abs(control.Y)<.01f &&
+                tip.Y*turn*rider.FacingSide<=.001f && tip.Length()<=13 &&
+                vertices.Any(v=>v.DistanceTo(end)<.01f)) continue;
+            GD.Print($"Pack jet {side}: root {root}, bend {control}, tip {tip}, thrust {rider.JetPower}");
+            return false;
         }
-        float length = start.DistanceTo(end);
-        if (strength>0 && root.Y>0 && root.X*turn<0 && tip.Y < -5 && tip.X*turn < -22 && length<=36 && clearance>=4)
-            return true;
-        GD.Print($"Steering jet {turn}: root {root}, tip {tip}, length {length}, clearance {clearance}, thrust {strength}");
-        return false;
+        return true;
     }
 
     public bool CheckOrigin(MissionView3D view, EnemyBase target)
@@ -456,8 +475,8 @@ public partial class TrickFixtures : Node
             if (!ok) throw new InvalidOperationException(message);
         }
 
-        Check(SubmoduleCatalog.Actives.Count == 72 && PassiveCatalog.All.Count == 110 &&
-            PassiveCatalog.All.Sum(p => p.Minerals.Count) == 126, "Shared catalog size");
+        Check(SubmoduleCatalog.Actives.Count == 72 && PassiveCatalog.All.Count == 113 &&
+            PassiveCatalog.All.Sum(p => p.Minerals.Count) == 132, "Shared catalog size");
         CheckRiderGear();
         var random = new Random(42);
         foreach (var active in SubmoduleCatalog.Actives)

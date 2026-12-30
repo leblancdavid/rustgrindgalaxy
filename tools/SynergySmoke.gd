@@ -102,6 +102,16 @@ func rail_ollie(rider,checks):
 	await frames(30)
 	assert(checks.RailBonus(rider) == 30 and checks.Bonus(rider,1,0) == 10)
 	rail.queue_free()
+	# Spin between the two rails. Rail Transfer and Stockpile keep their
+	# history, while the simultaneous Ultimate keeps its original power.
+	rider.velocity = Vector2(150,0)
+	Input.action_press("ui_right")
+	for tick in 60:
+		await physics_frame
+		if rider.AirFlips == 1: break
+	Input.action_release("ui_right")
+	assert(rider.AirFlips == 1 and checks.RailBonus(rider) == 160 and checks.Bonus(rider,1,0) == 120)
+	assert(is_equal_approx(rider.UltimateChannelPower,3))
 	var second = load("res://scenes/world/GrindRail.tscn").instantiate()
 	second.Width = 550
 	second.position = rider.get_node("BoardContact").global_position + Vector2(150,2)
@@ -109,14 +119,14 @@ func rail_ollie(rider,checks):
 	rider.velocity = Vector2(150,20)
 	Input.action_press("grind")
 	await frames(21)
-	assert(rider.IsGrinding and is_equal_approx(rider.ChannelPower,1.3))
+	assert(rider.IsGrinding and is_equal_approx(rider.ChannelPower,2.6))
 	Input.action_release("grind")
 	Input.action_press("ride_jump")
 	await frames(4)
 	Input.action_release("ride_jump")
 	await frames(3)
-	assert(not rider.IsGrinding and checks.RailBonus(rider) == 0, "Rail Transfer only once")
-	assert(checks.Bonus(rider,1,0) == 20, "Two grinds counted, Clean Exit already spent")
+	assert(not rider.IsGrinding and checks.RailBonus(rider) == 100, "Rail Transfer only once")
+	assert(checks.Bonus(rider,1,0) == 140, "Two grinds counted, Clean Exit already spent")
 	second.queue_free()
 
 func interruption(rider,checks):

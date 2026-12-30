@@ -50,6 +50,8 @@ Your first landing teaches Extraction. Other landings can uncover a chase, a tri
 
 In a new Rust Belt campaign, probes **2–5** find Cinder vents and Solar storms, an asteroid field, a barren planet and a rival warship. Probes **6 and 8** reveal the other [mineral worlds](docs/GAMEPLAY_REVIEW.md#mineral-worlds-and-rival-ships). Basic probes work for all of them.
 
+**[Front flips and backflips](docs/COMBO_SYNERGIES.md#air-flips):** Fully charge a jump and hold Left or Right to spin. Release as the board comes level. One full turn gives **×2 active power**, two give **×3** for the rest of the combo. Try a Kickflip near the top of your jump to double its Ice Lance on the way down.
+
 **[Rapids and high falls](docs/art/Passages.jpg):** Stay on the rushing water, lava or ice to gain speed downhill. On High Falls Lift, Plunge Gate and Powder Falls, hold right as you roll off the ledge for a level landing. Release and press a direction again to rotate. [Watch the board splash through water, skim lava and ice, and kick up snow.](docs/art/PassagePlayback.webp)
 
 **[Regional passages](docs/art/RegionalPassages.jpg):** Follow bouncing cargo off an asteroid ledge, ride rising bubbles above a reef, or launch through a lava geyser. In a sandstorm, watch the windsocks and jump above the dusty headwind to catch a tailwind. [Watch all four in motion.](docs/art/RegionalPlayback.webp) Listen for cracking rock and watch for moving snow, falling boulders and sprouting thorn roots. Charge a jump or brake until the trail clears.

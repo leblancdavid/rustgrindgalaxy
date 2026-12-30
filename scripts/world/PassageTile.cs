@@ -358,6 +358,7 @@ public partial class PassageTile : LevelTile
             bool landed = p.X <= FloorSegments[^2].EndX && Mathf.Abs(offset.Y) < 2 && rider.IsOnFloor();
             if (offset.X >= 0 && (landed || (offset.X < 22 && offset.Y is >= -62 and <= 0)))
             {
+                rider.InterruptTravel();
                 rider.Position = Position+PortalExit+new Vector2(0,offset.Y);
                 Travel = 1;
                 world.Sounds.Play(GameAudio.Cue.Well,-2,1.35f);
@@ -378,6 +379,7 @@ public partial class PassageTile : LevelTile
         if (!Occupied)
         {
             if (!boarding) return false;
+            rider.InterruptTravel();
             _startX = p.X;
             _ride = world;
             Travel = 0;

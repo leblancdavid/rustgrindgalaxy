@@ -75,6 +75,7 @@ internal sealed partial class RiderModel
     private float _glance;
     private readonly FacingTurn _facing = new();
     internal float Facing => _facing.Target;
+    internal float FacingSide => _facing.Side;
 
     // Apply after the normal pose so the ghost records the same helmet movement.
     internal void LookAhead(Vector2? threat, float dt)
@@ -123,6 +124,7 @@ internal sealed partial class RiderModel
     internal Vector4 BoardReflection { get; private set; }
     internal Vector3 Palm(int hand) => _hands[hand].ToGlobal(new(0,-3.6f,2));
     internal Vector3 Pack => _pack.ToGlobal(new(-17.1f,1.6f,7.3f*_facing.Side));
+    private static readonly Vector3 BoosterPort = new(-22.5f,-1.5f,3.5f);
     internal Vector3 Vent => _torso.ToGlobal(new(-1,-15,0));
     internal Vector3 Visor => _head.ToGlobal(new(8,0,6*_facing.Side));
     internal Vector3 SuitEmitter(Vector2 target) =>
@@ -599,6 +601,12 @@ internal sealed partial class RiderModel
         pack.Bar(ink,8,new(-14.8f,-.8f),new(-13.6f,-.58f),1.1f);
         // The power connector sits beside the vented rear housing.
         model.Cowl(_pack,new(-18,-1,0),new(4.5f,9,10),steel,-.18f).PrintPanel(end:PanelPrint.Pack);
+        // Both outlets are part of the swinging pack, including their recessed lips.
+        var port = new Vector2(BoosterPort.X,BoosterPort.Y);
+        pack.Plate(ink,5.4f,3.8f,port+new Vector2(.6f,1.8f),port+new Vector2(3.5f,2.4f),
+            port+new Vector2(4,-2.1f),port+new Vector2(.6f,-1.8f));
+        pack.Bar(steel,5.55f,port+new Vector2(.8f,1.9f),port+new Vector2(.8f,-1.9f),1.2f,4.1f);
+        pack.Bar(teal,5,port+Vector2.Up*1.25f,port+Vector2.Down*1.25f,.56f,3);
         pack.Disc(ink,6.7f,new(-17.1f,1.6f),1.95f,2.8f);
         pack.Disc(ArmorDetails.Alloy,7,new(-17.1f,1.6f),1.48f);
         pack.Disc(teal,7.3f,new(-17.1f,1.6f),.91f);
@@ -897,7 +905,7 @@ internal sealed partial class RiderModel
         _board.Visible = player.BoardCharge > 0 && !inTransit;
         _board.Transform = deck;
         PoseRide(player,dt);
-        PoseTechnique(player,motionTime);
+        PoseTechnique(player,motionTime,dt);
         if (feedback != null)
         {
             feedback.RiderPosition = center;

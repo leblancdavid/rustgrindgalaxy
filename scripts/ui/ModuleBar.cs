@@ -6,7 +6,7 @@ public partial class ModuleBar : Control
     private int _hp = -1, _maxHp, _active, _barrier;
     private float _charge, _jump, _integrity;
     private int _repeatSlot = -1;
-    private int _revision = -1;
+    private int _revision = -1, _airFlips;
     private const int UltimateSlot = EquipmentArt.UltimateSlot, UltimateBit = 1 << UltimateSlot;
     private readonly TrickBonuses[] _bonuses = new TrickBonuses[EquipmentArt.Keys.Length];
     private float _nextPower = 1;
@@ -51,10 +51,13 @@ public partial class ModuleBar : Control
             | (player.OverclockActive ? UltimateBit : 0);
         if (_integrity == integrity && _barrier == barrier &&
             _loadout == player.Loadout && _charge == charge && _jump == player.JumpCharge && _active == active &&
-            _repeatSlot == player.RepeatSlot && _nextPower == player.NextRepeatPower && _revision == player.SynergyRevision) return;
-        if (player.Loadout != null && (_revision != player.SynergyRevision || _active != active || _loadout != player.Loadout))
+            _repeatSlot == player.RepeatSlot && _nextPower == player.NextRepeatPower && _revision == player.SynergyRevision &&
+            _airFlips == player.AirFlips) return;
+        if (player.Loadout != null && (_revision != player.SynergyRevision || _active != active || _loadout != player.Loadout ||
+            _airFlips != player.AirFlips))
         {
             _revision = player.SynergyRevision;
+            _airFlips = player.AirFlips;
             for (int i = 1; i < UltimateSlot; i++)
                 _bonuses[i] = player.SocketBonuses(EquipmentArt.Slot(player.Loadout,i), (active & (1 << i)) != 0);
         }
@@ -147,7 +150,11 @@ public partial class ModuleBar : Control
                 bool hold = item.ModuleType == ModuleType.Grab;
                 EquipmentArt.Glyph(this,new(x+(hold || bonus > 0 ? 21 : 38),44),item,30,lit);
                 if (bonus > 0)
-                    DrawString(GameUi.Display,new(x+35,48),$"+{bonus}%",HorizontalAlignment.Center,38,12,Gold);
+                {
+                    string boost = _airFlips > 0 ? $"×{1+bonus/100f:0.##}" : $"+{bonus}%";
+                    DrawString(GameUi.Display,new(x+35,48),boost,HorizontalAlignment.Center,38,
+                        boost.Length > 5 ? 10 : 12,Gold);
+                }
                 else if (hold)
                     DrawString(GameUi.Display,new(x+36,48),EquipmentArt.TapGrab(item) ? "TAP" : "HOLD",
                         HorizontalAlignment.Center,36,11,GameUi.Muted);

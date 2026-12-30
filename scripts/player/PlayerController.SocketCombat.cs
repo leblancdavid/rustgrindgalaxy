@@ -439,7 +439,7 @@ public partial class PlayerController
             float p = once ? Consume(id) : Buff(id);
             var owner = _ultimate.Held.GetValueOrDefault(id) > _normal.Held.GetValueOrDefault(id) ? _ultimate : _normal;
             var family = once ? _storedFamily.GetValueOrDefault(id) : owner.Host;
-            float factor = owner == _normal ? _bonuses.During.Factor : 1;
+            float factor = owner == _normal ? LiveBonus(TrickTrigger.During).Factor : 1;
             if (!once && id != "capacitor_guard") StartCooldown(id, owner.Item.Active.IntervalSeconds);
             float blocked = once || id is "ice_aegis" or "backdraft" ? damage :
                 Mathf.Min(damage, id == "capacitor_guard" ? damage * .25f * p : 2 * p);

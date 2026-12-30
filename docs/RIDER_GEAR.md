@@ -50,9 +50,9 @@ These percentages are conditional on finding a piece. Quality follows the same c
 
 ## Passive pools
 
-Each piece draws from its mineral's **five shared properties** and **four properties specific to its slot**. Visors and Boards also get up to two [trick family choices](#trick-family-damage-and-speed) in their slot-specific pool. For example, any Lumen piece can extend the combo window. A Lumen Visor can also improve flip damage, a Lumen Hull can increase shield capacity, and a Lumen Board can speed up flips.
+Each piece draws from its mineral's **five shared properties** and **four properties specific to its slot**. Each mineral adds an [air flip bonus](#air-flips) to one slot. Visors and Boards also get up to two [trick family choices](#trick-family-damage-and-speed) in their slot-specific pool. For example, any Lumen piece can extend the combo window. A Lumen Visor can also improve flip damage, a Lumen Hull can increase shield capacity, and a Lumen Board can speed up flips.
 
-The [shared catalog](../scripts/modules/PassiveCatalog.cs) contains **110 distinct properties**: 72 original passives, [12 new shared properties](#new-shared-passives), 18 in the **New** columns of the slot tables and eight for trick families. The Visor, Hull and Board restrictions apply only to rider gear. [Submodule rolls](#submodule-rolls) also depend on the installed trick.
+The [shared catalog](../scripts/modules/PassiveCatalog.cs) contains **113 distinct properties**: 72 original passives, [12 new shared properties](#new-shared-passives), 18 in the **New** columns of the slot tables, eight for trick families and three for air flips. The Visor, Hull and Board restrictions apply only to rider gear. [Submodule rolls](#submodule-rolls) also depend on the installed trick.
 
 Ranges are starting values for playtesting. **pp** means percentage points. A minus sign indicates a reduction. Matching mineral damage rolls in 1.5% steps: 4.5%, 6%, 7.5% or 9%.
 
@@ -156,24 +156,36 @@ Add family damage to the applicable generic, mineral and conditional bonuses. Fo
 
 **Ultimate attack speed** divides the interval between [timed offensive pulses or ticks](../scripts/player/PlayerController.Sockets.cs) by `1 + Ultimate attack speed`. Cap this bonus separately at 50%. At +10%, Halo Blades goes from 0.150 s to about 0.136 s between cuts. Overclock still lasts four seconds. Charge gain, immunity, Start and Complete timing, distance and contact triggers keep their usual rules. Show **Inactive · needs a timed During attack** when the equipped Ultimate cannot benefit.
 
+## Air flips
+
+Steer Ren through a full front flip or backflip to trigger these bonuses. Any rider can earn the [active multiplier](COMBO_SYNERGIES.md#air-flips) and momentum without gear. The damage and defense rolls apply once while the combo has at least one air flip. Speed triggers on each full turn.
+
+| Minerals | Gear | Base roll | Total limit | Applies to |
+| --- | --- | --- | --- | --- |
+| Cinder, Umbra | Visor | Direct trick damage +6–12% | +40% | Direct Flip, Grab and Grind hits, added to other damage bonuses. |
+| Solar, Azure | Board | Speed boost +4–8% | +20% | Adds that share of ground speed in the direction of travel, up to 1.6× ground speed. Requires at least 3 m/s horizontally. |
+| Verdant, Lumen | Hull | Damage taken −8–15% | −30% | Incoming hits, including the hit that breaks the bonus. Normal mitigation limits apply. |
+
+All three can roll on Flip and Grab chips. Grind chips can also roll the damage and defense bonuses.
+
 ## Submodule rolls
 
-The catalog groups five shared, four Visor, four Hull and four Board properties with **damage and speed for each of two trick families** per mineral. These are the mineral pools before applying rider slot or trick compatibility rules:
+Each mineral offers five shared properties, four per gear slot, one air flip bonus and **damage and speed for each of two trick families**. These are the pools before applying rider slot or trick compatibility rules:
 
 | Mineral | Family 1 · damage and speed | Family 2 · damage and speed | Before sector 3 | Sector 3 onward |
 | --- | --- | --- | ---: | ---: |
-| Cinder | Grind | Ultimate | 19 | 21 |
-| Solar | Flip | Ultimate | 19 | 21 |
-| Umbra | Grab | Ultimate | 19 | 21 |
-| Azure | Flip | Grab | 21 | 21 |
-| Verdant | Grab | Grind | 21 | 21 |
-| Lumen | Flip | Grind | 21 | 21 |
+| Cinder | Grind | Ultimate | 20 | 22 |
+| Solar | Flip | Ultimate | 20 | 22 |
+| Umbra | Grab | Ultimate | 20 | 22 |
+| Azure | Flip | Grab | 22 | 22 |
+| Verdant | Grab | Grind | 22 | 22 |
+| Lumen | Flip | Grind | 22 | 22 |
 
 Each random submodule has one active plus **1–3 different passives**. The first bonus follows the trick across minerals. Offense gets matching damage or speed; Defense, Movement and Utility get speed. Ultimate uses charge gain for that speed roll. Further rolls come from compatible properties of the part's mineral. See [quality and transfer rules](TRICK_SUBMODULES.md#rolling-and-reading-the-catalog). Combo synergies stay on tricks and rider gear.
 
 **Example:** A Rare Azure Ice Aegis with +12% Flip speed and −10% projectile damage taken gives +12% Grab speed on a grab or +20% Grind completion speed on a grind. The projectile protection works on all three. On an Ultimate the same part gives +20% Ultimate charge and −20% projectile damage taken, including the host’s 2× multiplier before caps. This example assumes rank zero.
 
-Each family property has a single stat ID. A submodule's active determines its mineral and upgrade recipe. [Rolling](../scripts/modules/SubmoduleCatalog.cs) and [save validation](../scripts/game/GameState.Workshop.cs) use the same definitions. The [catalog checks](../tools/TrickFixtures.Gear.cs) cover 126 mineral/property combinations across 110 stats, including both sides of the unlock.
+Each family property has a single stat ID. A submodule's active determines its mineral and upgrade recipe. [Rolling](../scripts/modules/SubmoduleCatalog.cs) and [save validation](../scripts/game/GameState.Workshop.cs) use the same definitions. The [catalog checks](../tools/TrickFixtures.Gear.cs) cover 132 mineral/property combinations across 113 stats, including both sides of the unlock.
 
 ## Rider gear quality and rolls
 

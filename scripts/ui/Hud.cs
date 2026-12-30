@@ -7,9 +7,31 @@ public partial class Hud : CanvasLayer
     private Label _notice = null!;
     private readonly Label _style = new() { Name = "Style", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Label _edge = new() { Name = "Edge", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
-    private float _styleAge;
-    internal void Style(string text,Color accent)
+    private readonly Control _momentum = new() { Name = "Momentum",
+        Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+
+    private void DrawMomentum()
     {
+        var rider = GetParent<World>().Player;
+        float fill = rider.MomentumFraction;
+        var color = fill >= 1 ? GameUi.Amber : fill > 0 ? GameUi.Mint : GameUi.Muted;
+        GameUi.Faceplate(_momentum,new(0,0,118,83),14,GameUi.Ink,color);
+        _momentum.DrawString(GameUi.Italic,new(24,18),"MOMENTUM",fontSize:12,modulate:GameUi.Cream);
+        _momentum.DrawString(GameUi.Italic,new(12,41),$"+{rider.MomentumBonus:0%}",HorizontalAlignment.Center,96,24,color);
+        GameUi.Slab(_momentum,new(18,47,85,9),new Color("344762"),4);
+        if (fill > 0) GameUi.Slab(_momentum,new(18,47,85*fill,9),color,4);
+        string state = rider.IsWallRiding ? "WALL RIDE" : rider.IsManual ? "MANUAL" :
+            rider.StyleEnabled ? $"{_controls.StyleHint}  ON" : $"{rider.Momentum:0} / {rider.MaxMomentum:0}";
+        _momentum.DrawString(GameUi.Italic,new(7,74),state,HorizontalAlignment.Center,96,12,
+            rider.StyleEnabled ? GameUi.Cyan : GameUi.Paper);
+    }
+    private float _styleAge;
+    private bool _airFlip;
+    internal void Style(string text,Color accent,bool airFlip = false)
+    {
+        // A timed finisher can follow the rotation by only a few frames.
+        if (_airFlip && _styleAge<.38f) text = _style.Text+"\n"+text;
+        _airFlip = airFlip;
         _style.Text = text;
         _style.AddThemeStyleboxOverride("normal",Readout(accent));
         _style.Modulate = Colors.White;
@@ -166,6 +188,13 @@ public partial class Hud : CanvasLayer
         }
         _edge.AddThemeStyleboxOverride("normal",Readout(GameUi.Amber));
         _edge.Position = new(810,300);
+        AddChild(_momentum);
+        _momentum.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
+        _momentum.OffsetLeft = -474;
+        _momentum.OffsetRight = -350;
+        _momentum.OffsetTop = -90;
+        _momentum.OffsetBottom = -7;
+        _momentum.Draw += DrawMomentum;
     }
 
     public void StartTutorial()
@@ -322,6 +351,8 @@ public partial class Hud : CanvasLayer
         if (world != null)
         {
             if (player.IsDead || world.IsMissionComplete() || world.TimedOut) { Edge(""); _style.Hide(); }
+            _momentum.Visible = !player.IsDead && !world.IsMissionComplete() && !world.TimedOut;
+            if (_momentum.Visible) _momentum.QueueRedraw();
             bool eventActive = world.Events.Active != RideEvent.None;
             if (eventActive && !_event.Visible)
             {

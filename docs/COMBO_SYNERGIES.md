@@ -163,10 +163,22 @@ For example, finish Nose grab with Solar Chain Lightning to activate a Solar Vis
 
 - Count successfully completed flips, grabs and grinds. A completed trick counts once for each distinct installed mineral, even if an attack missed. Three Cinder sockets give one Cinder count. Cinder plus Solar counts once for each mineral and once toward total tricks.
 - A grab finishes after release recovery. Only time in the established grip counts for Hold Fast. A grind finishes on a controlled exit after its minimum time. Linked rails, recurring pulses, hits and enemies struck never add counts.
-- At trick start, [ComboChain](../scripts/player/ComboChain.cs) reads earlier completions and locks in the bonus for each socket through Start, During and Complete. Complete resolves before a queued follow-up starts. A setup can benefit a later use of itself. An interrupted trick earns no setup or count.
+- At trick start, [ComboChain](../scripts/player/ComboChain.cs) reads earlier completions and locks in the gear synergy for each socket through Start, During and Complete. Complete resolves before a queued follow-up starts. A setup can benefit a later use of itself. An interrupted trick earns no setup or count.
 - Each setup grants its bonus once per physical module per combo. “Next” waits for the next qualifying start and is spent even if that trick is interrupted. “Every later” lasts through the combo. Payoffs read the history each time; repeated completions count toward explicit per-trick bonuses.
 - Use the existing combo window, including Combo Keeper. Clear counts and unused bonuses on floor landing, failure, expiry, respawn or mission exit. Already triggered effects keep their earned strength for their normal lifetime.
 - Ollies are sources only. They consume no “next trick” bonus and add no counts. Ultimates run independently. Keep base contact attacks, original built-in properties, passive stats, loadout Power and landing charge rules unchanged.
+
+## Air flips
+
+Steer the rider through a full 360° in one direction. Turning with your initial travel direction earns a **Front flip**; turning against it earns a **Backflip**. Reversing the spin starts a new sweep. Pausing the spin preserves progress in the air. Touching a rail, wall or floor clears an unfinished turn. Board tricks, automatic leveling and zero-gravity thrust earn no turns.
+
+At full input with no modifiers, rotation ramps up to 550°/s over half a second. The first turn takes about 0.92 s. Each completed turn restarts the ramp so you can release near level or hold for another turn. On flat ground at normal gravity, starting Kickflip near the apex of a fully charged jump lets the starter Ice Lance deal 50 HP on completion instead of 25.
+
+Each turn refreshes the combo timer and adds **+100% active output** for the rest of that combo. The first gives ×2, the second ×3, the third ×4. A moving rider also earns [momentum](GAMEPLAY_REVIEW.md#manuals-and-wall-rides). The turn appears in the combo summary and leaves repeat power, mineral counts, mastery and landing charge unchanged.
+
+Apply `(1 + gear synergy) × (1 + completed air flips)` to the same value listed for each active below. The +50% cap applies to gear synergy. A 50% repeat with +20% synergy and one air flip delivers 120% of normal output before ability limits. Flip, Grab and Grind use the current multiplier at Start, on each During activation and at Complete. A turn can strengthen a trick already in progress. Earlier hits stay resolved and Ultimate runs independently.
+
+A rail catch carries completed turns into the grind. Landing on the deck, losing the combo, taking an unprotected hull hit or using a portal or gravity well clears the multiplier. See [air flip passives](RIDER_GEAR.md#air-flips) for the optional damage, speed and defense rolls.
 
 ## What +20% means
 
@@ -229,5 +241,5 @@ The value depends on the socket's mode. **Grace** adds `min(0.30 s, 1 s × bonus
 - [Campaign cargo](../scripts/game/Campaign.cs) limits Ollies to 8% of host rolls from mission Power 180. With the workshop open, 25% of regular finds are loose parts. At Power 250 with Ultimates unlocked, the chance per regular find is `0.75 × (0.08 × 0.25 + 0.92 × 0.90 × 0.05) ≈ 4.6%`. At about 1.46 regular finds per clear, expect roughly **one trick or Ollie synergy per 15 clears**. Independently, the rider gear roll adds a 0.7% chance of Attunement per ordinary clear and 1.5% per guardian clear after the introductory drops.
 - A sample of 50,000 Power 250 clear rewards produced 3,376 synergies among 73,135 finds (4.62%), including 1,108 on Ollies. The median wait between clears with a synergy was 11 clears; the 90th percentile was 33. This samples only the loot rolls. Check how those waits feel in play. To repeat, draw run seeds with `new Random(731)` using `Next(2147400000)` and follow `Campaign.Budget` and [RollCargo](../scripts/game/GameState.Campaign.cs) with the workshop and Ultimates unlocked, after the guaranteed opening reward.
 - Linked gold rings identify a synergy in inventory and on the results screen. In **Details**, a gold ring marks each socket that can gain a bonus. Select it to see the matching synergies.
-- On the ride bar, the gold percentage beside the trick icon shows its highest socket bonus. Hover over the trick for each socket's bonus and sources. An active trick shows its locked bonuses; idle tricks preview a start now. **Next 50%** refers to repeat power.
+- On the ride bar, the gold percentage beside the trick icon shows its highest socket bonus. After an air flip it shows the combined multiplier. Hover over the trick for each socket's bonus and sources. An active trick keeps its locked gear bonuses; idle tricks preview a start now. **Next 50%** refers to repeat power.
 - **Inventory → Practice** shows the most recent changes and their sources. For example, “Chain Lightning 15 → 19.5 damage · Catalyst +20%, Stockpile +10%.” Direct damage uses the first affected hit before whole-HP rounding, excluding any separate Judgment detonation. Deferred or conditional effects can show their output rating. Grace appears when granted.

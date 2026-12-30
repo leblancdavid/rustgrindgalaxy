@@ -96,6 +96,8 @@ public partial class PlayerController : CharacterBody2D
 		ClearQueuedTrick();
 		if (newGrind)
 		{
+			_sequence.ResetTurn();
+			_airRotationRamp = _airRotationRampDirection = 0;
 			_coastToDeck = false;
 			WallLaunch = null;
 			CancelJumpCharge();
@@ -237,7 +239,11 @@ public partial class PlayerController : CharacterBody2D
 				var landed = Velocity;
 				if (!RejectInvalidLanding(false, velocity, ref landed)) UpdateGroundRotationState();
 			}
-			else _sequence.ResetRepeat();
+			else
+			{
+				_sequence.ResetRepeat();
+				if (AirFlips > 0) FinalizeSuccessfulLandingCombo();
+			}
 		}
 		_previousBoardContactPoint = GetRailContactPoint();
 		UpdateVisualRotation(deltaSeconds, GetTargetRotation());
@@ -296,7 +302,7 @@ public partial class PlayerController : CharacterBody2D
 			var friction = HasGrindBoost ? RailFriction / _boostAccelMultiplier : RailFriction;
 			_railSpeed = Mathf.MoveToward(_railSpeed, 0.0f, friction * deltaSeconds * FrictionScale);
 			_railSpeed += _balanceValue * BalancePhysicsForce * deltaSeconds;
-			var maxRailSpeed = RailSpeedLimit + MaxRailSpeed * Buff("afterburner");
+			var maxRailSpeed = RailSpeedLimit * (1 + MomentumBonus) + MaxRailSpeed * Buff("afterburner");
 			if (HasGrindBoost) maxRailSpeed *= _boostMultiplier;
 			_railSpeed = Mathf.Clamp(_railSpeed, -maxRailSpeed, maxRailSpeed);
 			if (rail.IsSticky)

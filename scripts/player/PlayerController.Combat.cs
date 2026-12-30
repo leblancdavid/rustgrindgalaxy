@@ -86,8 +86,10 @@ public partial class PlayerController
     {
         var before = enemy.CurrentHealth;
         if (before <= 0 || enemy.IsQueuedForDeletion()) return false;
-        amount = ScaleHit(enemy, amount, (elementalBonus ?? Stats.ElementBonus(mineral)) + Stats.FamilyDamage(family),
-            periodic, out bool critical);
+        float bonus = (elementalBonus ?? Stats.ElementBonus(mineral)) + Stats.FamilyDamage(family);
+        if (!periodic && AirFlips > 0 && family is ModuleType.Flip or ModuleType.Grab or ModuleType.Grind)
+            bonus += Stats["air_flip_damage"];
+        amount = ScaleHit(enemy, amount, bonus, periodic, out bool critical);
         enemy.DamageRemainder += amount * _attackScale;
         int whole = Mathf.FloorToInt(enemy.DamageRemainder + .00001f);
         enemy.DamageRemainder -= whole;

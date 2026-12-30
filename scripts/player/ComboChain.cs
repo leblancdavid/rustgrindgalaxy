@@ -3,8 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using static SynergyKind;
 
-internal readonly record struct SocketBonus(int Percent, string Sources)
+internal readonly record struct SocketBonus(int SynergyPercent, string Setup, int AirFlips = 0)
 {
+    // Rolled synergies have their own cap. Each full rider turn adds one
+    // more copy of that output, before the individual ability's limits.
+    public int Percent => (100 + SynergyPercent) * (1 + AirFlips) - 100;
+    public string Sources => AirFlips == 0 ? Setup :
+        (SynergyPercent == 0 ? "" : Setup + ", ") + $"Air flip ×{1 + AirFlips}";
     public float Factor => 1 + Percent / 100f;
     public float Grace(float repeatPower) => Math.Min(.3f, Percent / 100f) * repeatPower;
 }

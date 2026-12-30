@@ -91,6 +91,8 @@ public static class PassiveCatalog
         "ultimate_damage" or "ultimate_trick_speed" or "ultimate_charge" or "perfect_charge" => type == ModuleType.Ultimate,
         "ollie_charge" or "edge_grace" or "launch_height" => type == ModuleType.Ollie,
         "strike_radius" => type is ModuleType.Flip or ModuleType.Grind,
+        "air_flip_damage" or "air_flip_guard" => type is ModuleType.Flip or ModuleType.Grab or ModuleType.Grind,
+        "air_flip_speed" => type is ModuleType.Flip or ModuleType.Grab,
         "airborne_damage" or "air_damage_taken" or "rotation_acceleration" or "air_acceleration" or
         "landing_tolerance" or "landing_recovery" or "landing_retention" or "perfect_angle" or
         "perfect_speed" or "fall_gravity" or "descent_speed" => type is ModuleType.Grab or ModuleType.Flip,
@@ -325,5 +327,11 @@ public static class PassiveCatalog
         Family("grab", "Grab", [Umbra, Azure, Verdant], 6, 12, "Grab speed");
         Family("grind", "Grind", [Cinder, Verdant, Lumen], 10, 20, "Grind completion speed");
         Family("ultimate", "Ultimate", [Cinder, Solar, Umbra], 5, 10, "Ultimate attack speed", ultimate: true);
+
+        void Pair(SubmoduleRole role,string id,string label,MineralType a,MineralType b,decimal min,decimal max,float cap) =>
+            ById.Add(id,new(id,Array.AsReadOnly(new[]{a,b}),role,label,min,max,1,Percent,Limit:cap));
+        Pair(Offense,"air_flip_damage","Direct trick damage after an air flip",Cinder,Umbra,6,12,.4f);
+        Pair(Movement,"air_flip_speed","Speed boost per air flip",Solar,Azure,4,8,.2f);
+        Pair(Defense,"air_flip_guard","Damage taken after an air flip",Verdant,Lumen,-15,-8,.3f);
     }
 }

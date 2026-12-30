@@ -120,7 +120,7 @@ internal sealed partial class RiderModel
         _fingers[0].Rotation += Vector3.Right*(wrist*.68f);
     }
 
-    private void PoseTechnique(PlayerController player, float time)
+    private void PoseTechnique(PlayerController player, float time, float dt)
     {
         _doingTrick = player.IsFlipping || player.IsGrinding || player.IsGrabbing;
         GripHand = -1;
@@ -130,7 +130,9 @@ internal sealed partial class RiderModel
         _beamBend = _beamPulse = 0;
         float motion = _settings.ReducedMotion ? .42f : 1;
         _thrust = player.BoosterThrust;
-        _turn = player.BoostersActive ? _thrust.X : player.TurnThrust;
+        _turn = player.BoostersActive ? _thrust.X :
+            _supported || player.IsWallRiding || player.IsRecovering || player.IsDead ? 0 :
+            Mathf.MoveToward(_turn,player.TurnThrust,12*dt);
         if (player.IsRecovering || player.IsDead) return;
         if (_bank>0)
         {
@@ -282,45 +284,25 @@ internal sealed partial class RiderModel
         Extend(hand,Mathf.Lerp(6.5f,length-3,weight));
     }
 
-    internal (Vector3 Start, Vector3 Bend, Vector3 End, float Strength) SteeringJet()
+    internal float JetPower => _thrust == Vector2.Zero ? Mathf.Abs(_turn) : _thrust.Length();
+
+    internal (Vector3 Start, Vector3 Bend, Vector3 End) SteeringJet(int side)
     {
-        if (_thrust.LengthSquared() > .001f)
+        // Resolve after SwingPack. The two ports keep their own depth through
+        // a facing reversal, even when the deck and shoulders spin separately.
+        var port = BoosterPort with { Z = side*BoosterPort.Z };
+        var start = _pack.ToGlobal(port);
+        if (_thrust != Vector2.Zero)
         {
-            // Thrust is in world space. Keep the jet on the pack even when
-            // the board flips or the rider turns to face a different way.
+            // In zero gravity the plume still indicates world-space thrust.
             var exhaust = new Vector3(-_thrust.X,_thrust.Y,0);
-            return (Pack,Pack+exhaust*19,Pack+exhaust*48,_thrust.Length());
+            return (start,start+exhaust*7,start+exhaust*17);
         }
-        if (Mathf.Abs(_turn)<=.04f) return default;
-        float power = Mathf.Abs(_turn);
-        float side = -Mathf.Sign(_turn);
-        // Travel intent flips before the shoulders turn. Use the vane still
-        // facing the raised end, sliding across its vent as it turns in depth.
-        var vane = _vanes[side*_facing.Side < 0 ? 0 : 1];
-        float vent = Mathf.Lerp(_facing.Side,-side,_facing.Weight);
-        var start = vane.ToGlobal(new(0,-4.2f,4*vent));
-        var up = _rider.GlobalBasis.Y.Normalized();
-        float phase = _clock*17 - 2*side*Mathf.Atan2(up.X,up.Y);
-        float curl = Mathf.Sin(phase);
-        Vector3 bend, end;
-        if (_doingTrick || _release>0)
-        {
-            // During a trick the board can spin independently of the rider.
-            var outward = new Vector3(up.Y,-up.X,0)*side;
-            bend = start+outward*(16+3*curl)-vane.GlobalBasis.Y*5;
-            end = start+outward*(19+2*Mathf.Cos(phase))-up*(24-2*curl);
-        }
-        else
-        {
-            // Sweep out above the raised kicktail before curling underneath.
-            // The two guides move with the suspension, even when inverted.
-            var deck = BoardPose;
-            bend = deck*new Vector3(side*(36+2*curl),_form.Rise+15,0);
-            end = deck*new Vector3(side*(28+1.25f*Mathf.Cos(phase)-1.8f*_facing.Weight),-7-power+1.15f*curl,0);
-        }
-        // Grow along the curve so short bursts also clear the field.
-        float t = Mathf.SmoothStep(0,.4f,power);
-        var control = start.Lerp(bend,t);
-        return (start,control,control.Lerp(bend.Lerp(end,t),t),power);
+        // Leave the lip straight. Only the tip trails the rotation.
+        float pulse = _settings.ReducedFlash ? 0 : .55f*Mathf.Sin(_clock*22+side);
+        float length = 4+JetPower*(7.5f+pulse);
+        var bend = port+Vector3.Left*(length*.48f);
+        var tip = port+new Vector3(-length,-3.8f*_turn*_facing.Side,side*.5f);
+        return (start,_pack.ToGlobal(bend),_pack.ToGlobal(tip));
     }
 }
