@@ -62,7 +62,7 @@ public static class ModulePropertyCatalog
         Add(ModuleType.Ollie, MineralType.Azure, ModuleVariantType.Defensive, DamageType.None, "Air Correction Window", "Gain a brief period of improved airborne recovery after ollie launch.");
         Add(ModuleType.Ollie, MineralType.Azure, ModuleVariantType.Utility, DamageType.None, "Launch Height", "Increases ollie height.");
         Add(ModuleType.Ollie, MineralType.Solar, ModuleVariantType.Offensive, DamageType.Shock, "Momentum Discharge", "Faster ollies convert movement speed into bonus shock impact on landing.");
-        Add(ModuleType.Ollie, MineralType.Solar, ModuleVariantType.Defensive, DamageType.None, "Evasive Lift", "Gain a short evade window immediately after ollie takeoff.");
+        Add(ModuleType.Ollie, MineralType.Solar, ModuleVariantType.Defensive, DamageType.None, "Evasive Lift", "Evade briefly after takeoff. All guaranteed evades share 0.3 s recovery.");
         Add(ModuleType.Ollie, MineralType.Solar, ModuleVariantType.Utility, DamageType.None, "Burst Takeoff", "Grants a short speed boost when performing an ollie.");
         Add(ModuleType.Ollie, MineralType.Lumen, ModuleVariantType.Offensive, DamageType.Radiant, "Precision Landing Pulse", "Perfect or clean landings emit a small radiant pulse that damages nearby enemies.");
         Add(ModuleType.Ollie, MineralType.Lumen, ModuleVariantType.Defensive, DamageType.None, "Safe Landing Plating", "Reduces damage or stagger taken during the landing window.");
@@ -81,7 +81,7 @@ public static class ModulePropertyCatalog
         Add(ModuleType.Grind, MineralType.Azure, ModuleVariantType.Defensive, DamageType.None, "Coolflow Recovery", "Recover control more safely when leaving a rail unexpectedly.");
         Add(ModuleType.Grind, MineralType.Azure, ModuleVariantType.Utility, DamageType.None, "Glide Transfer", "Improves aerial transfer and directional control when entering or leaving rails.");
         Add(ModuleType.Grind, MineralType.Solar, ModuleVariantType.Offensive, DamageType.Shock, "Overcharge Rail", "Grinding at speed builds shock damage that discharges on enemy contact.");
-        Add(ModuleType.Grind, MineralType.Solar, ModuleVariantType.Defensive, DamageType.None, "Voltage Buffer", "Gain brief protection against interruption when entering a rail.");
+        Add(ModuleType.Grind, MineralType.Solar, ModuleVariantType.Defensive, DamageType.None, "Voltage Buffer", "Evade briefly on rail entry. All guaranteed evades share 0.3 s recovery.");
         Add(ModuleType.Grind, MineralType.Solar, ModuleVariantType.Utility, DamageType.None, "Rail Speed", "Increases movement speed while grinding.");
         Add(ModuleType.Grind, MineralType.Lumen, ModuleVariantType.Offensive, DamageType.Radiant, "Radiant Edge Rail", "Clean grind lines emit small radiant pulses that damage nearby enemies.");
         Add(ModuleType.Grind, MineralType.Lumen, ModuleVariantType.Defensive, DamageType.None, "Armor On Rail Entry", "Grants brief armor or damage reduction when entering a rail.");

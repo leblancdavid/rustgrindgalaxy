@@ -136,7 +136,7 @@ internal sealed class RideDiagnostics
     }
 
     // Count the physical key used, even when two bindings share an item.
-    // A grab's duration excludes the variable hold between reach and release.
+    // A grab's duration includes its minimum grip. HoldSeconds measures actual grip.
     internal void StartTrick(int key)
     {
         if (!Stats.Tricks.TryGetValue(key,out var use))

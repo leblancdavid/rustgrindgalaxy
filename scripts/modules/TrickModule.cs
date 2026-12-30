@@ -10,6 +10,16 @@ public sealed partial class TrickModule
     public int Tune { get; set; }
     public Dictionary<TrickTrigger, SubmoduleItem> Slots { get; set; } = new();
 
+    internal TrickTrigger? MovementSlot
+    {
+        get
+        {
+            foreach (var (slot, part) in Slots)
+                if (part.Active.Role == SubmoduleRole.Movement) return slot;
+            return null;
+        }
+    }
+
     internal bool HasAttack(bool ranged)
     {
         foreach (var (slot,part) in Slots)
@@ -66,8 +76,9 @@ public sealed partial class TrickModule
     public float Duration(ModuleType type, float speed = 0, int? tune = null)
         => Technique(type).Seconds * (1 + .15f * (tune ?? Tune)) / (type == ModuleType.Ultimate ? 1 : 1 + speed);
 
-    // Authored grab times include the reach and release, excluding the hold.
-    internal static float GrabPhase(float duration, bool release) => (release ? .12f : .10f) * duration / .22f;
+    // Scale all three phases together. The base Nose grab is 0.10 + 0.22 + 0.12 s.
+    internal static (float Reach, float Grip, float Release) GrabPhases(float duration) =>
+        (duration * 10 / 44, duration * .5f, duration * 12 / 44);
 
     public static TrickModule RollTechnique(ModuleType type, int level, Random rng) =>
         new() { Level = level, Variant = rng.Next(Forms(type).Length) };
@@ -79,7 +90,7 @@ public sealed partial class TrickModule
         rng.Shuffle(triggers);
         int count = rng.Next(1, 4);
         foreach (var slot in triggers.Take(count))
-            trick.Slots.Add(slot, SubmoduleCatalog.Roll(Quality(rng), rng,host:type));
+            trick.Slots.Add(slot, SubmoduleCatalog.Roll(Quality(rng), rng,host:type,allowMovement:trick.MovementSlot == null));
         return new GearItem(Guid.NewGuid().ToString("N"), type, (ModuleRarity)count,
             trick.Technique(type).Name, Array.Empty<RolledModuleProperty>()) { Trick = trick };
     }

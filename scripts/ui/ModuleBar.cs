@@ -5,6 +5,7 @@ public partial class ModuleBar : Control
     private PlayerLoadout _loadout;
     private int _hp = -1, _maxHp, _active, _barrier;
     private float _charge, _jump, _integrity;
+    private int _recoveryTenths;
     private int _repeatSlot = -1;
     private int _revision = -1, _airFlips;
     private const int UltimateSlot = EquipmentArt.UltimateSlot, UltimateBit = 1 << UltimateSlot;
@@ -36,10 +37,11 @@ public partial class ModuleBar : Control
             hp.Modulate = integrity <= .25f ? new("ff8874") : Colors.White;
         }
         float charge = player.OverclockActive ? player.OverclockFraction : player.UltimateCharge;
+        int recovery = Mathf.CeilToInt(player.UltimateRecovery * 10);
         int active = (player.JumpCharge > 0 ? 1 : 0) | (player.IsGrinding ? 2 : 0)
             | (player.ActiveTrickKey > 0 ? 1 << (player.ActiveTrickKey + 1) : 0)
             | (player.OverclockActive ? UltimateBit : 0);
-        if (_integrity == integrity && _barrier == barrier &&
+        if (_integrity == integrity && _barrier == barrier && _recoveryTenths == recovery &&
             _loadout == player.Loadout && _charge == charge && _jump == player.JumpCharge && _active == active &&
             _repeatSlot == player.RepeatSlot && _nextPower == player.NextRepeatPower && _revision == player.SynergyRevision &&
             _airFlips == player.AirFlips) return;
@@ -55,6 +57,7 @@ public partial class ModuleBar : Control
         _jump = player.JumpCharge;
         (_repeatSlot, _nextPower) = (player.RepeatSlot, player.NextRepeatPower);
         (_loadout, _charge, _active) = (player.Loadout, charge, active);
+        _recoveryTenths = recovery;
         QueueRedraw();
     }
 
@@ -71,8 +74,9 @@ public partial class ModuleBar : Control
         var settings = GetNode<GameState>("/root/GameState").Settings;
         string repeat = Repeating(item) ? $"\n{RepeatLabel} power. Land or switch tricks to restore full power." : "";
         string special = i == UltimateSlot ? "\nLand tricks, hit enemies or grind to charge." :
-            EquipmentArt.TapGrab(item) ? "\nTap in the air. Give the grab time to finish." :
-            item.ModuleType == ModuleType.Grab ? "\nHold through reach. Release before landing." : "";
+            item.ModuleType == ModuleType.Grab ? "\nTap in the air for a full grab. Hold to extend the grip.\nLeave time to release before landing." : "";
+        if (i == UltimateSlot && item.Trick?.Variant == 0)
+            special += $"\nAfter Overclock, charge builds during {PlayerController.OverclockRecoverySeconds:0.0}s of recovery.";
         string sockets = item.Trick == null ? GearItem.Describe(item) : EquipmentArt.SocketSummary(item);
         foreach (var slot in System.Enum.GetValues<TrickTrigger>())
             if (_bonuses[i][slot] is { Percent: > 0 } bonus)
@@ -119,7 +123,7 @@ public partial class ModuleBar : Control
         {
             int i = EquipmentArt.RideOrder[column];
             var item = EquipmentArt.Slot(_loadout, i);
-            bool lit = (_active & (1 << i)) != 0 || i == UltimateSlot && _charge >= 1;
+            bool lit = (_active & (1 << i)) != 0 || i == UltimateSlot && _charge >= 1 && _recoveryTenths == 0;
             int x = SlotsX + Step*column;
             // Let the active socket light up the strip. Idle slots share the
             // background and are separated by short instrument ticks.
@@ -159,6 +163,7 @@ public partial class ModuleBar : Control
             {
                 bool active = (_active & UltimateBit) != 0;
                 label = active ? $"Live {_charge:0%}" : lit ? "READY" : $"Ult {_charge:0%}";
+                if (_recoveryTenths > 0) label = $"Wait {_recoveryTenths/10f:0.0}s";
                 ink = active ? GameUi.Cyan : Gold;
             }
             if (Repeating(item)) { label = RepeatLabel; ink = Gold; }

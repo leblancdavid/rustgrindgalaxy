@@ -394,13 +394,16 @@ func run():
 	assert(player.UltimateCharge > 0)
 	await frames(36)
 	assert(current_scene.ScrapCollected >= 1)
+	var route_gravity = player.GravityScale
 	for i in 6:
 		# Jump again immediately: the previous grab must not weaken Frost Nova.
 		assert(player.NextRepeatPower == 1)
+		# Check the full flip/grab sequence at the top of the industrial gravity range.
+		player.GravityScale = 1.05 if i == 0 else route_gravity
 		Input.action_press("ride_jump")
 		await frames(31)
 		Input.action_release("ride_jump")
-		await frames(3)
+		await frames(1 if i == 0 else 3)
 		if i == 0:
 			var tough = dummy(player, Vector2(27, -15), 5)
 			Input.action_press("trick_flip")
@@ -425,7 +428,7 @@ func run():
 			assert(player.CurrentHealth == 3)
 			var victim = dummy(player, Vector2(45, -25))
 			ride_button(JOY_BUTTON_B,false)
-			await frames(11)
+			await frames(19)
 			assert(not is_instance_valid(victim))
 		for tick in 110:
 			if player.is_on_floor():
@@ -434,7 +437,8 @@ func run():
 		assert(player.is_on_floor())
 		await frames(3)
 		if i == 0:
-			assert(player.LastLandingPerfect and is_equal_approx(player.UltimateCharge, 0.60))
+			assert(player.LastLandingPerfect and is_equal_approx(player.UltimateCharge, 0.60),
+				str([player.LastLandingGrade, player.LastLandedComboSummary, player.UltimateCharge, player.GravityScale]))
 		if i == 1:
 			await capture("charging")
 		if player.UltimateCharge == 1.0:

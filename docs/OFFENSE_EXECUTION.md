@@ -1,5 +1,7 @@
 # Offensive abilities on a jump
 
+> Historical results from before taps required a full grip. The window for interrupting a tap is now longer. See [current timing and rerun instructions](SIMULATION.md#situational-benchmark).
+
 **15 of 48** encounter and trigger pairs had a different leader when we ranked attacks by average damage with a successful landing instead of peak damage. A tie that keeps any previous leader counts as unchanged.
 
 18 attacks, 16 encounters, 23,040 comparisons and 1,280 empty grabs. Each attempt uses normal gravity, a flat deck and a 100-output Nose grab. The input variations have equal weight. They measure tolerance to mistakes; player success rates are unknown.

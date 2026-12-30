@@ -54,7 +54,7 @@ func equip_spare(state,sector,mode):
 		if mode == "--ranged-flips":
 			assert(preview.find_children("*","Label",true,false).any(func(l): return l.text.contains("Ranged · ")))
 		if grab:
-			assert(preview.find_children("*","Label",true,false).any(func(l): return l.text.contains("Hold · Reach ") and l.text.contains("Release ")))
+			assert(preview.find_children("*","Label",true,false).any(func(l): return l.text.contains("Reach ") and l.text.contains("Grip ") and l.text.contains("Release ")))
 		print(mode,": +",gain," Power   ",spare.accessibility_name,"   ",spare.accessibility_description)
 		await capture(("guardian-grab-" if grab else "guardian-flip-")+str(sector+1))
 		var before = state.Power
@@ -89,7 +89,7 @@ func ride_signal(state,sector,upgraded,mode):
 	assert(ride_log.Power == POWER[sector] and ride_log.RiderPower == power)
 	var fight = ride_log.Boss
 	assert(fight.MaxHealth == hp and fight.EngagedSeconds > 0)
-	# Compare the same grab with and without grip, and flips with different targeting rules.
+	# Compare the same grab at minimum and extended grip, and flips with different targeting rules.
 	if mode != "" and upgraded and sector == 0 and "--survey-seed=731" in OS.get_cmdline_user_args():
 		assert(swapped)
 		var choice = ride_log.Tricks["3"]
@@ -103,10 +103,8 @@ func ride_signal(state,sector,upgraded,mode):
 	if swapped:
 		var trick = ride_log.Tricks["3"]
 		assert(trick.Attempts > 0 and not trick.Sockets.is_empty())
-		if mode == "--hold-grabs":
+		if mode.ends_with("-grabs"):
 			assert(trick.Holds > 0 and trick.HoldSeconds > 0 and trick.Sockets.has("During"))
-		elif mode == "--tap-grabs":
-			assert(trick.Holds == 0 and trick.DuringAttacks == 0 and trick.Sockets.has("During"))
 		print("Arena trick: ",trick)
 	else:
 		assert(fight.Damage.ice_lance > 0 and fight.Damage.chain_lightning > 0)

@@ -655,7 +655,7 @@ func run():
 	assert(inventory.find_child("Slot3",true,false).has_focus())
 	await frames()
 	# The full-kit Nose grab has a defensive During socket, unlike the first campaign drop.
-	assert(details.get_parsed_text().contains("Hold · Reach 0.09s · Release 0.11s"))
+	assert(details.get_parsed_text().contains("Reach 0.09s · Grip 0.21s · Release 0.11s"))
 	assert(details.get_parsed_text().contains("COMBINED PASSIVES"))
 	assert(inventory.find_child("ItemMotion",true,false).text == "Lead hand · nose")
 	if windowed:

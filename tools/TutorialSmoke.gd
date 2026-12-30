@@ -119,7 +119,7 @@ func run():
 	ride_button(JOY_BUTTON_X,false)
 	await frames()
 	assert(loadout.find_child("Slot3",true,false).has_focus())
-	assert(loadout.find_child("GearHint",true,false).text.contains("Tap in the air."))
+	assert(loadout.find_child("GearHint",true,false).text.contains("Tap for a full grab."))
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	assert(saved.TrickKeys["2"] == saved.Inventory[0].Id)
 	await tap(KEY_ESCAPE)

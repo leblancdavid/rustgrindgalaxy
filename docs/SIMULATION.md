@@ -40,6 +40,18 @@ The **Rider gear** benchmark adds three Common pieces to that kit. A level 11 Az
 | Same close target at full and half rider hull | Void Rupture 20 and 36. |
 | Most wounded enemy at 60/200 and 50/200 HP | Executioner 18 and 45. The bonus requires less than 30% HP. |
 
+**Tap and hold:** [ChannelSmoke](../tools/ChannelSmoke.gd) taps Nose grab twice for two frames each, then holds a third press through the first release. The first grab fires Chain Lightning on Start, Ice Lance at grip and Prism Beam after release. Only one follow-up starts, at half power. A projectile on frame 15 (grip) or 25 (release) cancels the finish. [TechniqueSmoke](../tools/TechniqueSmoke.gd) checks hand contact and completion timing across the grab catalog, including grabs with an empty During socket.
+
+**Repeated movement and immunity:** These are individual 60 Hz mission checks on seed 731 with test equipment. [ChannelSmoke](../tools/ChannelSmoke.gd) and [SocketSmoke](../tools/SocketSmoke.gd) check the underlying limits.
+
+| Input | Before safeguards | With safeguards |
+|---|---|---|
+| Full jump holding right. Alternate level 1 Nose grab with Blast Lift and Tail grab with Updraft on Start. Press for two ticks every 15 ticks. | Extracted after 1,202 m without landing. | Returned to the deck after 1.47 s and 17.6 m. |
+| Same inputs with Vector Jets and Blast Lift, both at module level 5 and chip rank 5. | Peak horizontal speed 286.7 m/s. | Peak 21.2 m/s including momentum. Returned to the deck after 34.8 m. |
+| Make six short hops in succession with a test Ollie carrying 1.4× Evasive Lift. | Guaranteed evasion lasted through all six hops. | Some hops are exposed. Flash Step cannot start during Evasive Lift’s recovery. |
+| Overclock finishes with four targets in Frost Nova range. | A full meter on three successive finishes. | Each target lost 60 HP. The meter stayed empty. |
+| Start a jump with 40% of Overclock left. Land four speed-tuned Near edge grabs and use Flash Step on Overclock’s finish. Inject a projectile hit each physics tick through three reactivations. | All 750 hits blocked. | Recovery delayed each reactivation. Across 882 hits, 60 ticks had neither evade nor immunity, and the rider lost 27 HP. |
+
 **Scrap Keeper with trick-specific bonuses:** On survey seed 731, the [comparison pilot](GAMEPLAY_REVIEW.md#first-guardian-comparison) selected an earned spare for key 3, then followed it with the introductory Nose grab on key 2. The fixture compares the saved spares and equips the chosen item through the normal inventory grid.
 
 | Key 3 and approach | Rider Power | Fight time including retreats | Damage to the 390 HP guardian |
@@ -47,14 +59,16 @@ The **Rider gear** benchmark adds three Common pieces to that kit. A level 11 Az
 | 540 shove-it, early | 170 | 14.02 s | 257 Cinder Mortar, 120 Chain Lightning, 13 board |
 | Corkscrew, early | 173 | 26.98 s | 139 Gravity Well, 237 Chain Lightning, 14 board |
 | Corkscrew, steer closer and start later | 173 | 16.32 s | 224 Gravity Well, 99 Chain Lightning, 67 board |
-| Nose grab, tap | 171 | 35.87 s | 390 Chain Lightning |
-| Nose grab, hold | 171 | 15.35 s | 390 Chain Lightning |
+| Nose grab, tap | 171 | 16.00 s | 390 Chain Lightning |
+| Nose grab, hold | 171 | 16.83 s | 390 Chain Lightning |
 
-The earned Nose grab carried Judgment Mark on During. Tapping skipped the mark. Holding fired it eight times. Both logs credited the damage to Chain Lightning. All five rides extracted. The longer multi-seed comparisons below used earlier drop tables.
+The earned Nose grab carried Judgment Mark on During. With the minimum grip and the 0.75 s pulse interval, eight taps reached grip and fired eight marks. Seven grabs finished, with 1.53 s of grip across all eight attempts. Seven longer holds totaled 4.07 s of grip and fired seven marks. All seven finished. Both pilots lost 48 hull and survived. The log credits mark damage to the attack that detonated it. The flip examples and longer multi-seed comparisons below come from earlier runs.
 
 These are individual scripted rides. Steering closer also made board strikes easier. Use the [offense tables](TRICK_SUBMODULES.md#choosing-an-attack) to compare all 18 abilities. The campaign model uses Power and cannot predict enemy alignment, time spent on a strip or opportunities to trigger a mark. The multi-seed ride comparisons below predate this offensive tuning pass.
 
 ## Situational benchmark
+
+**Timing change:** The published coverage, positioning and execution tables below predate the mandatory grip. At 60 Hz a base Nose grab now spends 6 steps reaching, 14 gripping and 8 releasing, even if the button is released after three steps. Complete can no longer hit inside a 300 ms window. Use the rerun commands below for new comparisons.
 
 **[Open the coverage report](OFFENSE_BALANCE.md)** to see the strengths and weaknesses of all 18 attacks. Start with the overview, then look up the [encounter](OFFENSE_BALANCE.md#encounters) and the actual scores for [Start](OFFENSE_BALANCE.md#start), [During](OFFENSE_BALANCE.md#during) or [Complete](OFFENSE_BALANCE.md#complete). Each column asks a separate question. For example, can the rider clear a flock before it scatters, or keep three enemies from closing in?
 
@@ -96,7 +110,7 @@ The controlled test keeps the rider airborne at very low gravity and prevents in
 
 The [positioning report](OFFENSE_POSITIONING.md) asks two questions: **Can I hit without changing my ride? What do I gain by lining up the trick?** Test all 18 attacks on all three triggers. At 225 px/s the rider jumps past a ground target, an approaching runner, a low flyer, a high flyer or three close flyers. Each starts 0–300 px ahead, in steps of 15 px. Every target starts at 200 HP. The test gives all attacks clear sight and a three-second observation window from takeoff. Positions are sampled equally within common targeting range.
 
-- **Coast** takes a full jump and presses five frames after takeoff. The rider uses no steering or correction. **Wait** delays the grab by ten frames. **Brake** steers left for 15 frames and countersteers for 15 frames before landing. The rider touches down 176 px ahead, compared with 236 px on Coast. The **short hop** has 12 frames of charge and travels 124 px. For During the shorter jump needs a 16-frame hold; the other paths use 38. Every scored attempt must complete and land the grab.
+- **Coast** takes a full jump and presses five frames after takeoff. The rider uses no steering or correction. **Wait** delays the grab by ten frames. **Brake** steers left for 15 frames and countersteers for 15 frames before landing. The rider touches down 180–181 px ahead, compared with 242 px on Coast. The **short hop** now uses 14 frames of charge and travels 141 px. The former 12-frame jump lands before release finishes. For During, hold for 16 frames on the short hop and 38 on the other paths. Every scored attempt must complete and land the grab.
 - **Connect** counts a hit, a first chill or a mark on at least one target. Firing into empty space earns nothing. Check `affected` alongside `targets_hit` in the CSV. The fixture reads setup effects on frame 66, after the grab and before expiry. A fresh Shatter can chill and Judgment can mark without dealing damage. **Strong** counts Coast positions that deliver at least 85% of the best damage for the attack on that setup, across all distances and approaches.
 - **Reachable** lets the rider choose an approach for each distance. This is an upper bound with advance knowledge. The **planned damage** test demands more tolerance: choose one approach and one takeoff distance, then average that attempt and the two samples on either side, counting misses as zero. A 30 px error in either direction corresponds to about 0.13 s of travel against a stationary target. [What lining up earns](OFFENSE_POSITIONING.md#what-lining-up-earns) also compares exact placement, ±15 px and ±60 px with Flamethrower and Chain Lightning given the same freedom to line up.
 - **Timing still matters.** On a full jump, the latest safe release in the Nose grab checks is frame 54 after takeoff. A 38-frame hold on Coast releases on frame 43, leaving 11 frames to spare. Wait releases on frame 53, with only one to spare. The positioning test assumes the player can make each input. See the [jump report](OFFENSE_EXECUTION.md#release-windows) for missed releases.
@@ -128,7 +142,7 @@ Using the landed mean changed the leader in 15 of 48 matchups: three on Start, e
 | Jump charge | 32 frames for a full jump; 26 in **Hop** |
 | Position | Shift the formation horizontally by −24, 0 or +24 px |
 | Press after takeoff | 1, 5 or 9 frames |
-| Start and Complete | Tap for 3 frames, before grip |
+| Start and Complete | Tap for 3 frames; the grab continues through grip and release |
 | During | Aim for 38 or 49 frames; release 4 frames early, on time or 4 frames late |
 | Interruption | Repeat the centered 5-frame press at each intended duration with a projectile impact 12 or 24 frames after input |
 
@@ -306,6 +320,8 @@ Filtering changed **20 choices**. Those 20 fights took a median 44.3 seconds unf
 This pilot starts a charged jump within 265 horizontal pixels of the boss. It does not aim to make contact or set up chill, and other passives and trick times change with each swap. The comparison supports showing reach and preserving a ranged option on tied swaps.
 
 ## Guardian inputs
+
+These multi-seed results predate the minimum grip. Taps could skip During in those runs. See [the current Scrap Keeper comparison](#offensive-ability-checks) for the full grab motion.
 
 All **144 additional rides** in three [guardian tests](GAMEPLAY_REVIEW.md#first-guardian-comparison) extracted. Seeds 731–738 matched the previous run seeds, destination seeds, sectors, mission Power and guardian HP. Each sweep accounted for all 48,880 HP in its damage log. Paired pilots matched rider Power and the selected item's name, level, execution time and socket IDs. They earned gear and upgrades through scripted settlements, restored the original bindings between sectors and left the Ultimate unused. Fight times include time away and recovery.
 

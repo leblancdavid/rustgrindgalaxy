@@ -19,7 +19,7 @@ public partial class PlayerController
         public ModuleInstance? Source;
         public float Duration;
         public ModuleType Host;
-        public bool Ran, Gripped;
+        public bool Ran;
         public int Attacks;
         public float Time, NextTick, NextVisual, Distance, Earned, Shield;
         public Vector2 LastPoint;
@@ -41,6 +41,7 @@ public partial class PlayerController
     private float _clock => _timers.Clock;
     private float _approachSpeed;
     private float _shield, _bankedSpeed;
+    private bool _airLiftUsed;
     internal float Cooldown(string id) => _timers.Cooldown(id);
     private void StartCooldown(string id, float seconds) =>
         _timers.StartCooldown(id, seconds * (1 + Stats["cooldown_time"]));
@@ -52,6 +53,9 @@ public partial class PlayerController
     public float UltimateChannelPower => Intensity(_ultimate);
     internal IEnumerable<string> CurrentEffects()
     {
+        if (_airLiftUsed) yield return "Air lift spent   ·   Land or catch a rail";
+        if (_evadeReadyIn > 0) yield return $"Evade   {Mathf.Ceil(_evadeReadyIn*10)/10:0.0}s until ready";
+        if (UltimateRecovery > 0) yield return $"Ultimate   {Mathf.Ceil(UltimateRecovery*10)/10:0.0}s recovery";
         if (PrismReady && !_onPrismLine)
             yield return $"Lumen prism   {Mathf.Ceil(_prismSeconds*10)/10:0.0}s";
         foreach (var (text, until) in _synergyNotices)
@@ -81,8 +85,6 @@ public partial class PlayerController
     }
     private float TrickSeconds(ModuleType type) => _normal.Source?.ModuleType == type
         ? _normal.Duration : Host(type)?.Trick?.Duration(type, Stats.TrickSpeed(type)) ?? 0;
-    private float GrabPhaseTime(bool release = false) =>
-        TrickModule.GrabPhase(Host(ModuleType.Grab)?.Trick == null ? .22f : TrickSeconds(ModuleType.Grab),release);
     public int RepeatSlot => _sequence.RepeatSlot;
     public float NextRepeatPower => _sequence.NextPower;
     private float Output(ModuleType type, SubmoduleItem item) => item.Strength * Host(type).Trick.Rating(type) / 100
@@ -106,7 +108,7 @@ public partial class PlayerController
         StopChannel();
         _ultimate.Stop();
         _normal.Source = _ultimate.Source = null;
-        _overclockRemaining = 0;
+        _overclockRemaining = UltimateRecovery = 0;
         _timers.Clear();
         _storedFamily.Clear();
         _pendingGround.Clear();
@@ -114,6 +116,8 @@ public partial class PlayerController
         _acidDrops.Clear();
         _acidHits.Clear();
         _shield = _bankedSpeed = _leechReset = _leechBudget = 0;
+        _airLiftUsed = false;
+        _evadeReadyIn = 0;
         _lock = null;
     }
 
@@ -130,7 +134,7 @@ public partial class PlayerController
         {
             _sequence.Start(type == ModuleType.Grind ? -1 : ActiveTrickKey, Host(type)?.InstanceId);
             _normal.Time = 0;
-            _normal.Ran = _normal.Gripped = false;
+            _normal.Ran = false;
             _normal.Attacks = 0;
             _shatter = ShatterOutcome.None;
             _bonuses = _chain.Start(Host(type));
@@ -155,11 +159,7 @@ public partial class PlayerController
         Running.LastPoint = GlobalPosition;
         Running.Ran = false;
         Running.Time = Running.NextTick = Running.NextVisual = Running.Distance = Running.Earned = 0;
-        if (type == ModuleType.Grab)
-        {
-            Running.Gripped = true;
-            Diagnostics?.HoldGrab(ActiveTrickKey,0);
-        }
+        if (type == ModuleType.Grab) Diagnostics?.HoldGrab(ActiveTrickKey,0);
         RunChannel(0);
     }
 
@@ -212,15 +212,18 @@ public partial class PlayerController
             foreach (var (key, value) in _pendingGround) Store(key, value, 1.5f * (1 + Stats["boost_duration"]));
             _pendingGround.Clear();
         }
-        if (HasActiveTrick() || IsGrinding)
+        if (IsGrabbing && !IsGrabInputHeld()) _grabReleased = true;
+        if (IsGrinding || IsFlipping || HoldingGrab)
         {
-            if (IsGrinding || IsFlipping || HoldingGrab && IsGrabInputHeld())
+            _normal.Time += dt;
+            if (HoldingGrab)
             {
-                _normal.Time += dt;
-                if (HoldingGrab) Diagnostics?.HoldGrab(ActiveTrickKey,dt);
-                if (IsGrinding && Mathf.Abs(_railSpeed) <= .1f) _held.Clear();
-                else if (!IsFlipping || _channelTime < TrickSeconds(ModuleType.Flip) - .00001f) RunChannel(dt);
+                // Count the full grip even without a chip. Pulses stop at release.
+                Diagnostics?.HoldGrab(ActiveTrickKey,dt);
+                if (!GrabReleaseDue) RunChannel(dt);
             }
+            else if (IsGrinding && Mathf.Abs(_railSpeed) <= .1f) _held.Clear();
+            else if (!IsFlipping || _channelTime < TrickSeconds(ModuleType.Flip) - .00001f) RunChannel(dt);
         }
         _timers.Recharge(dt, Buff("relay"), Stats["shield_recharge"]);
         Repair(_capacity * dt * (Stats["life_regen"] + Buff("regen")));
@@ -425,6 +428,18 @@ public partial class PlayerController
 
     private void Activate(ModuleType family, SubmoduleActive a, float power, bool held, float dt, SocketBonus bonus)
     {
+        // All bindings and the Ultimate share one airborne correction. A channel
+        // only eases gravity, and a stored launch still needs a surface.
+        if (!held && a.Id is "blast_lift" or "updraft" or "ghost_descent")
+        {
+            if (a.Id == "ghost_descent" && (IsGrinding || IsOnFloor() || Velocity.Y + _pendingBoostImpulse.Y <= 0)) return;
+            if (!IsGrinding && !IsOnFloor())
+            {
+                if (_airLiftUsed) return;
+                _airLiftUsed = true;
+            }
+        }
+        if (!held && a.Id == "flash_step" && _evadeReadyIn > 0) return;
         if (_castingUltimate && a.Role != SubmoduleRole.Offense && (!held || _ultimate.Time >= _nextFlare))
         {
             if (held) _nextFlare = _ultimate.Time + .32f;
@@ -442,8 +457,7 @@ public partial class PlayerController
         else if (a.Role == SubmoduleRole.Movement) MoveEffect(a.Id, power, held, dt, bonus);
         else if (a.Role == SubmoduleRole.Defense) Protection(family, a.Id, power, held, dt, bonus);
         else destination = Utility(a.Id, power, held, bonus);
-        if (bonus.Percent > 0 && (!held || !Running.Ran) &&
-            (a.Id != "ghost_descent" || held || !IsGrinding && Velocity.Y > 0))
+        if (bonus.Percent > 0 && (!held || !Running.Ran))
             AnnounceSynergy(a, power, held, bonus);
         if (!emit) return;
         if (held) Running.NextVisual = Running.Time + .48f;
@@ -452,19 +466,27 @@ public partial class PlayerController
             life: field ? 2 : .48f, follow: !field, activation: true, target: destination, held: held);
     }
 
-    private void Thrust(float amount)
+    // Account for other sockets firing this tick. A faster pad or downhill
+    // entry keeps its speed, but chips cannot accelerate it further.
+    private void PushHorizontal(float impulse)
     {
-        float impulse = GetVisualTravelDirection() * amount;
+        float speed = IsGrinding ? _railSpeed : Velocity.X + _pendingBoostImpulse.X;
+        float limit = IsGrinding ? RailSpeedLimit : MaxRailSpeed;
+        float room = Mathf.Max(0, limit - Mathf.Sign(impulse) * speed);
+        impulse = Mathf.Sign(impulse) * Mathf.Min(Mathf.Abs(impulse), room);
         if (IsGrinding) _railSpeed += impulse;
         else _pendingBoostImpulse.X += impulse;
     }
 
+    private void Thrust(float amount) => PushHorizontal(GetVisualTravelDirection() * amount);
+
     private float RestoreMomentum(float speed)
     {
         float strength = Mathf.Max(Consume("momentum"), Sustained("momentum"));
-        if (strength <= 0 || Mathf.Abs(speed) >= _bankedSpeed) return speed;
+        float bank = Mathf.Min(_bankedSpeed, IsGrinding ? RailSpeedLimit : MaxRailSpeed);
+        if (strength <= 0 || Mathf.Abs(speed) >= bank) return speed;
         float sign = Mathf.IsZeroApprox(speed) ? GetVisualTravelDirection() : Mathf.Sign(speed);
-        return Mathf.Lerp(speed, sign * _bankedSpeed, Mathf.Min(1, strength));
+        return Mathf.Lerp(speed, sign * bank, Mathf.Min(1, strength));
     }
 
     private void MoveEffect(string id, float normal, bool held, float dt, SocketBonus bonus)
@@ -485,8 +507,7 @@ public partial class PlayerController
         {
             case "rocket_kick": case "rail_accelerator":
                 float extra = id == "rail_accelerator" && IsGrinding ? 2 : 1;
-                Thrust(Mathf.Min((held ? 240 * dt : 90) * burst * extra,
-                    Mathf.Max(0, IsGrinding ? RailSpeedLimit - Mathf.Abs(_railSpeed) : MaxRailSpeed - Mathf.Abs(Velocity.X))));
+                Thrust((held ? 240 * dt : 90) * burst * extra);
                 break;
             case "blast_lift": case "updraft":
                 if (IsGrinding || IsOnFloor()) Store("launch", .2f * p, 2);
@@ -499,8 +520,7 @@ public partial class PlayerController
             case "rebound": Store("bounce", p * (held ? Mathf.Min(1, .3f + _channelTime) : .65f), float.PositiveInfinity); break;
             case "vector_jets":
                 if (held) _held["jets"] = p;
-                else if (!IsGrinding) _pendingBoostImpulse.X += input * 120 * p;
-                else _railSpeed += input * 120 * p;
+                else PushHorizontal(input * 120 * p);
                 break;
             case "air_brake":
                 if (!held || input * Velocity.X < 0) Thrust(-Mathf.Abs(Velocity.X) * Mathf.Min(.9f, (held ? 3 * dt : .4f) * p));
@@ -530,7 +550,7 @@ public partial class PlayerController
                     float before = _airRotation;
                     _airRotation = Mathf.LerpAngle(_airRotation, angle, weight);
                     _sequence.CorrectTurn(NormalizeAngle(_airRotation-before));
-                    if (id == "guide_rails") _pendingBoostImpulse.X += (Velocity.Length() * GetVisualTravelDirection() - Velocity.X) * weight;
+                    if (id == "guide_rails") PushHorizontal((Velocity.Length() * GetVisualTravelDirection() - Velocity.X) * weight);
                 }
                 break;
             case "shadow_dash":
@@ -555,9 +575,9 @@ public partial class PlayerController
                 break;
             case "ghost_descent":
                 if (held) { _held["lift"] = .5f * p; _held["jets"] = .6f * normal; }
-                else if (!IsGrinding && Velocity.Y > 0)
+                else
                 {
-                    _pendingBoostImpulse.Y -= Velocity.Y * Mathf.Min(1, normal);
+                    _pendingBoostImpulse.Y -= (Velocity.Y + _pendingBoostImpulse.Y) * Mathf.Min(1, normal);
                     if (bonus.Percent > 0) Store("lift", .5f, bonus.Grace(_sequence.Power));
                 }
                 break;

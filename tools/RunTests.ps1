@@ -44,6 +44,8 @@ try {
             'Wildlife' { 11000 }
             'Passage' { 8000 }
             'Mob' { 12500 }
+            'Channel --campaign' { 6500 }
+            'Synergy --campaign' { 6500 }
             'Socket --all-effects' { 9000 }
             'Route --ride' { 39000 }
             'Crossing' { 10000 }

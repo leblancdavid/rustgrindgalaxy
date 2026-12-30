@@ -183,9 +183,8 @@ public partial class InventoryScreen
         _detailStats = stats;
         var trick = item.Trick;
         var type = item.ModuleType;
-        string time = type == ModuleType.Grind ? "Min. time" : "Duration";
-        _timing.Text = $"{type}    Output {trick.Rating(type):0.#}    {time} {trick.Duration(type,stats.TrickSpeed(type)):0.00}s" +
-            (type == ModuleType.Grab ? " + hold" : "");
+        string time = type is ModuleType.Grind or ModuleType.Grab ? "Min. time" : "Duration";
+        _timing.Text = $"{type}    Output {trick.Rating(type):0.#}    {time} {trick.Duration(type,stats.TrickSpeed(type)):0.00}s";
         BoundLabel(item);
         foreach (var slot in Enum.GetValues<TrickTrigger>())
         {
@@ -230,7 +229,7 @@ public partial class InventoryScreen
                 "\nNo chips installed.",Muted);
         if (type == ModuleType.Grab) text += "\n" + Paint(GrabTiming(item,_detailStats),Gold);
         if (type == ModuleType.Ultimate && trick.Variant == 0)
-            text += Paint("\nImmune to damage while active.",GameUi.Cyan);
+            text += Paint($"\nImmune while active · {PlayerController.OverclockRecoverySeconds:0.0}s recovery",GameUi.Cyan);
         if (item.Synergy is { } line) text += "\n" + Paint(line.Describe(trick),Gold);
         foreach (var (trigger,chip) in trick.Slots.OrderBy(p => p.Key))
         {

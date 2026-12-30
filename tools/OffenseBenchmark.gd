@@ -157,7 +157,8 @@ func approaches(slot):
 		{"approach":"Coast","press":5,"hold":hold,"charge":32},
 		{"approach":"Wait","press":15,"hold":hold,"charge":32},
 		{"approach":"Brake","press":5,"hold":hold,"charge":32},
-		{"approach":"Low","press":5,"hold":16 if slot == 1 else 3,"charge":12}
+		# Leave room for the minimum grip and release even on a short hop.
+		{"approach":"Low","press":5,"hold":16 if slot == 1 else 3,"charge":14}
 	]
 
 func trial(scene, slot, id, shift, attempt = {}):
@@ -299,7 +300,7 @@ func trial(scene, slot, id, shift, attempt = {}):
 func attempts(slot, shift, jumps):
 	if not jumps: return [{}]
 	var inputs = []
-	# ±4 frames around a 38 or 49 frame hold. Taps end before grip.
+	# ±4 frames around a 38 or 49 frame hold. Taps play the minimum grip.
 	for press in [1,5,9]:
 		for hold in ([34,38,42,45,49,53] if slot == 1 else [3]):
 			inputs.append({"press":press,"hold":hold,"hit":0})

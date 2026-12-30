@@ -101,7 +101,7 @@ The `Ollie` module controls launch, landing, and the immediate transition betwee
 | Azure | Defensive | Air Correction Window | Gain a brief period of improved airborne recovery after ollie launch. | - |
 | Azure | Utility | Launch Height | Increases ollie height. | - |
 | Solar | Offensive | Momentum Discharge | Faster ollies convert movement speed into bonus shock impact on landing. | Shock |
-| Solar | Defensive | Evasive Lift | Gain a short evade window immediately after ollie takeoff. | - |
+| Solar | Defensive | Evasive Lift | Evade briefly after takeoff. Shares 0.3 s of recovery with Flash Step and Voltage Buffer. | - |
 | Solar | Utility | Burst Takeoff | Grants a short speed boost when performing an ollie. | - |
 | Lumen | Offensive | Precision Landing Pulse | Perfect or clean landings emit a small radiant pulse that damages nearby enemies. | Radiant |
 | Lumen | Defensive | Safe Landing Plating | Reduces damage or stagger taken during the landing window. | - |
@@ -126,7 +126,7 @@ The `Grind` module controls rail entry, sustained rail payoff, enemy contact on 
 | Azure | Defensive | Coolflow Recovery | Recover control more safely when leaving a rail unexpectedly. | - |
 | Azure | Utility | Glide Transfer | Improves aerial transfer and directional control when entering or leaving rails. | - |
 | Solar | Offensive | Overcharge Rail | Grinding at speed builds shock damage that discharges on enemy contact. | Shock |
-| Solar | Defensive | Voltage Buffer | Gain brief protection against interruption when entering a rail. | - |
+| Solar | Defensive | Voltage Buffer | Evade briefly on rail entry. Shares 0.3 s of recovery with Flash Step and Evasive Lift. | - |
 | Solar | Utility | Rail Speed | Increases movement speed while grinding. | - |
 | Lumen | Offensive | Radiant Edge Rail | Clean grind lines emit small radiant pulses that damage nearby enemies. | Radiant |
 | Lumen | Defensive | Armor On Rail Entry | Grants brief armor or damage reduction when entering a rail. | - |

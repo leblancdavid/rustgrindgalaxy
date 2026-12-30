@@ -337,6 +337,7 @@ public partial class PlayerController : CharacterBody2D
 			GetTrickDefinition(_activeTrick).DurationSeconds - _trickElapsed <= 0.075f * Power(TrickEffect.QuickReset))
 			CompleteActiveTrick();
 		// Resolve any last-frame hit at its original strength, then reset even on a failed landing.
+		_airLiftUsed = false;
 		_sequence.ResetRepeat();
 		_sequence.ResetTurn();
 		_airRotationRamp = _airRotationRampDirection = 0;
@@ -410,7 +411,7 @@ public partial class PlayerController : CharacterBody2D
 			return false;
 		}
 
-		MissedLanding?.Invoke(IsGrabbing ? "Late grab   /   Release earlier" :
+		MissedLanding?.Invoke(IsGrabbing ? "Late grab   /   Start sooner or release earlier" :
 			IsFlipping ? "Unfinished flip   /   Start earlier" :
 			$"Board {Mathf.RoundToInt(Mathf.Abs(Mathf.RadToDeg(error)))}° off   /   Tilt {(error>0 ? "left" : "right")}");
 		BeginRecovery(incoming, floorAngle, error);

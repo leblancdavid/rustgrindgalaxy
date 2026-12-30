@@ -55,7 +55,7 @@ func run():
 	assert(rider.IsGrabbing and checks.Bonus(rider,2,0) == 30 and checks.Bonus(rider,2,2) == 10)
 	assert(target.CurrentHealth == 181 and checks.Effects(rider).contains("15 → 19.5 damage"),checks.Effects(rider))
 	Input.action_release("trick_grab")
-	await frames(9)
+	await frames(14)
 	assert(not rider.IsGrabbing and is_equal_approx(rider.Barrier,22))
 	assert(checks.Effects(rider).contains("0.1 s grace"),checks.Effects(rider))
 	await capture("synergy-ride")
@@ -63,7 +63,7 @@ func run():
 	await frames(2)
 	Input.action_release("trick_grab")
 	assert(target.CurrentHealth == 171, "Half repeat power, same +30%%: %s HP, %s" % [target.CurrentHealth,checks.Effects(rider)])
-	await frames(145)
+	await frames(155)
 	assert(checks.Bonus(rider,2,0) == 0, "Combo timed out")
 	rider.ResetTransientState()
 	assert(checks.Effects(rider) == "")
@@ -163,7 +163,7 @@ func boosted_effects(rider,checks):
 		Input.action_press("trick_grab")
 		await frames(2)
 		Input.action_release("trick_grab")
-		await frames(16)
+		await frames(30)
 		var target = dummy(rider, Vector2(26,0), 1000)
 		if active in ["dynamo", "velocity_cannon"]: rider.velocity.x = 320
 		var before_y: float = rider.velocity.y

@@ -24,7 +24,7 @@ public partial class PlayerController
         _railCharge = _wakeDelay = 0;
         _railPulse = 0.35f;
         _railArmorTimeRemaining = _resolvedEffects.RailEntryArmorSeconds;
-        _evade = Mathf.Max(_evade, 0.2f * Power(VoltageBuffer));
+        StartEvade(.2f * Power(VoltageBuffer));
         Guard(0.4f * Power(TemperedSparks));
         if (Power(CryoRailArc) > 0) CryoArc();
     }

@@ -59,7 +59,8 @@ func run():
 		Input.action_press("ride_jump")
 		await frames(31)
 		Input.action_release("ride_jump")
-		await frames(3)
+		# Start the flip as soon as the jump leaves the deck so the full grab fits.
+		await physics_frame
 		if family == "Azure":
 			assert(ground.CurrentHealth == 19 and player.velocity.y < -480)
 		if family == "Solar":
@@ -93,11 +94,16 @@ func run():
 			victim.queue_free()
 		if family == "Lumen": assert(player.TrickArmor == 1)
 		if family == "Verdant": assert(player.SalvagePower > 0)
-		var release = dummy(player, Vector2(30, 22), 12)
 		Input.action_release("trick_grab")
-		await frames(10)
+		await frames(12)
+		assert(player.IsGrabbing)
+		var release = dummy(player, Vector2(30, 22), 12)
+		for tick in 10:
+			await physics_frame
+			if not player.IsGrabbing: break
+		assert(not player.IsGrabbing and not player.is_on_floor())
 		match family:
-			"Verdant": assert(release.CurrentHealth == 10 and player.CurrentHealth == 4)
+			"Verdant": assert(release.CurrentHealth == 10 and player.CurrentHealth == 4,str([release.CurrentHealth,player.CurrentHealth]))
 			"Azure": assert(release.SlowRemaining > 0)
 			"Umbra": assert(release.CurrentHealth < 12 and player.ThreatReduced)
 		release.queue_free()

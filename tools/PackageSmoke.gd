@@ -42,7 +42,7 @@ func equip_grab(menu):
 	matches[0].grab_focus()
 	var details = kit.find_child("ItemDetails",true,false)
 	if not details.is_visible_in_tree() or not details.get_parsed_text().contains("Ranged · 17.25 m"): return false
-	if not details.get_parsed_text().contains("Tap · Reach 0.09s · Release 0.11s"): return false
+	if not details.get_parsed_text().contains("Reach 0.09s · Grip 0.21s · Release 0.11s"): return false
 	kit.find_child("Equip",true,false).pressed.emit()
 	await tree.physics_frame
 	saved = JSON.parse_string(FileAccess.get_file_as_string(SAVE))

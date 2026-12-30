@@ -31,6 +31,7 @@ public partial class GameState
                 throw new JsonException("Invalid submodule.");
             _ = sub.Active;
         }
+        foreach (var sub in data.Loose) Validate(sub);
         foreach (var gear in data.Inventory.Concat(data.StarterTricks))
         {
             if (string.IsNullOrEmpty(gear.Id) || !ids.Add(gear.Id) || !Enum.IsDefined(gear.Type))
@@ -51,10 +52,17 @@ public partial class GameState
                 if (t.Level < 1 || Math.Abs(t.Tune) > 2 || t.Slots.Keys.Any(k => !Enum.IsDefined(k)))
                     throw new JsonException("Invalid trick.");
                 foreach (var sub in t.Slots.Values) Validate(sub);
+                // Older builds could have multiple Movement chips. Keep the
+                // earliest trigger and return the original upgraded items intact.
+                foreach (var (slot, part) in t.Slots.Where(s => s.Value.Active.Role == SubmoduleRole.Movement)
+                    .OrderBy(s => s.Key).Skip(1).ToArray())
+                {
+                    t.Slots.Remove(slot);
+                    data.Loose.Add(part);
+                }
             }
             gear.Build();
         }
-        foreach (var sub in data.Loose) Validate(sub);
     }
 
     public string DropEquipment(int tier)
@@ -98,6 +106,10 @@ public partial class GameState
             return $"{part.Active.Name} is a permanent starter chip.";
         return !replacing && trick.Slots.Count == 1 ? "Keep one chip installed. Swap it or fill another socket first." : "";
     }
+
+    internal static string PlacementBlock(TrickModule trick, TrickTrigger slot, SubmoduleItem part) =>
+        part?.Active.Role == SubmoduleRole.Movement && trick.MovementSlot is { } occupied && occupied != slot
+            ? $"One Movement chip per trick. Swap out {trick.Slots[occupied].Active.Name} first." : "";
 
     public string CraftTool(Work tool)
     {
@@ -152,6 +164,7 @@ public partial class GameState
         if (sub != null && action is Work.Extract or Work.Salvage or Work.Swap &&
             RemovalBlock(trick,sub,action == Work.Swap) is { Length: > 0 } reason) return reason;
         var loose = Data.Loose.FirstOrDefault(s => s.InstanceId == looseId);
+        if (action is Work.Install or Work.Swap && PlacementBlock(trick,slot,loose) is { Length: > 0 } block) return block;
         var before = JsonSerializer.Serialize(Data);
         string failure = "Missing required item or resources.";
         switch (action)

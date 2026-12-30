@@ -30,7 +30,7 @@ public static partial class SubmoduleCatalog
         Add(Cinder, Movement, "rocket_kick", "Rocket Kick", Continuous,
             "Burst forward without changing vertical speed.", "Thrust forward up to the speed cap.");
         Add(Cinder, Movement, "blast_lift", "Blast Lift", Continuous,
-            "Fire a downward jet for an upward impulse.", "Apply upward thrust while falling.");
+            "Boost upward. Shares one air lift per jump with Updraft and Ghost Descent.", "Slow your fall with a downward jet.");
         Add(Cinder, Movement, "afterburner", "Afterburner", Continuous,
             "Raise top speed by 25% for 1.5 s.", "Build up to 35% extra top speed over 2 s of uninterrupted travel.");
         Add(Cinder, Utility, "breach_charge", "Breach Charge", PerTarget,
@@ -81,9 +81,9 @@ public static partial class SubmoduleCatalog
         Add(Azure, Defense, "softfall", "Softfall", Continuous,
             "Prevent the next failed landing's damage and halve recovery time.", "Limit descent speed and reduce collision damage while falling.");
         Add(Azure, Movement, "updraft", "Updraft", Continuous,
-            "Lift the rider without resetting trick progress.", "Reduce falling gravity by 40%.");
+            "Lift slightly. Shares one air lift per jump with Blast Lift and Ghost Descent.", "Reduce falling gravity by 40%.");
         Add(Azure, Movement, "vector_jets", "Vector Jets", Continuous,
-            "Push horizontally in the held direction, preserving vertical speed.", "Double air acceleration and improve direction changes.");
+            "Push in the held direction up to the speed cap.", "Double air acceleration and improve direction changes.");
         Add(Azure, Movement, "air_brake", "Air Brake", Continuous,
             "Remove 40% of horizontal speed.", "Brake gradually when steering against travel.");
         Add(Azure, Utility, "rail_magnet", "Rail Magnet", Continuous,
@@ -102,7 +102,7 @@ public static partial class SubmoduleCatalog
         Add(Solar, Defense, "mirror_coil", "Mirror Coil", Reactive,
             "For 1.5 s, block and reflect the next direct hit.", "Shield and reflect one direct hit every 0.75 s. Environmental damage bypasses it.", interval: 0.75f);
         Add(Solar, Defense, "flash_step", "Flash Step", Continuous,
-            "Evade direct hits for 0.2 s.", "Gain 25 percentage points of dodge above normal riding speed.");
+            "Evade for 0.2 s (max 0.6 s). All guaranteed evades share 0.3 s recovery.", "Gain 25 percentage points of dodge above normal riding speed.");
         Add(Solar, Defense, "capacitor_guard", "Capacitor Guard", Reactive,
             "Absorb the next hit and gain 3% Ultimate charge per point absorbed.", "Prevent 25% damage and convert it to charge, up to 10% per trick.");
         Add(Solar, Movement, "rail_accelerator", "Rail Accelerator", Continuous,
@@ -161,7 +161,7 @@ public static partial class SubmoduleCatalog
         Add(Umbra, Movement, "slipstream", "Slipstream", Continuous,
             "Pull toward the nearest enemy ahead, stopping short of contact.", "Accelerate when closing on a visible enemy ahead.");
         Add(Umbra, Movement, "ghost_descent", "Ghost Descent", Continuous,
-            "Cancel downward speed once, then fall normally.", "Slow descent and improve lateral repositioning while descending.");
+            "Cancel falling speed. Shares one air lift per jump with Updraft and Blast Lift.", "Slow descent and improve lateral repositioning while descending.");
         Add(Umbra, Utility, "threat_fade", "Threat Fade", Continuous,
             "Break enemy locks and reduce detection range for 2 s.", "Reduce enemy detection range and aim accuracy.");
         Add(Umbra, Utility, "null_signal", "Null Signal", PerTarget,

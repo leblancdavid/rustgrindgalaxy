@@ -82,8 +82,10 @@ public sealed partial class TrickModule
     // A second grip reserves both hands; the suit takes over casting.
     internal readonly record struct GripPose(int Hand,float X,float Z,float Roll,float Yaw,float Lean,
         float Shift=0,float Lift=1.5f,float? OtherX=null,float OtherZ=0);
-    private static Form Grab(string name,float seconds,float difficulty,float tilt,GripPose pose)
-        => new Form(name,seconds,difficulty,Tilt:tilt) { Grip = pose };
+    // The authored grip lasts as long as the reach and release together.
+    // Form.Seconds is the full minimum, just as it is for a flip.
+    private static Form Grab(string name,float gripSeconds,float difficulty,float tilt,GripPose pose)
+        => new Form(name,2*gripSeconds,difficulty,Tilt:tilt) { Grip = pose };
 
     private static readonly Form[] Grabs =
     {

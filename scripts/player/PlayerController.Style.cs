@@ -62,7 +62,7 @@ public partial class PlayerController
         }
         var grab = VisualForm(ModuleType.Grab);
         if (HoldingGrab) return 18*dt*grab.Difficulty;
-        float phase = GrabPhaseTime(_activeTrickPhase == TrickPhase.Recovery);
+        float phase = _activeTrickPhase == TrickPhase.Recovery ? GrabTimes.Release : GrabTimes.Reach;
         float grip = grab.Grip.OtherX.HasValue ? 8 : 5;
         return grip*grab.Difficulty*Mathf.Min(dt,phase-_trickElapsed)/phase;
     }

@@ -178,7 +178,7 @@ public partial class InventoryScreen
         }
         float start = trick.Duration(type,before.TrickSpeed(type)), end = trick.Duration(type,after.TrickSpeed(type));
         if (Mathf.IsEqualApprox(start,end)) return;
-        string label = EquipmentArt.Name(host) + (type == ModuleType.Grind ? " minimum" : type == ModuleType.Grab ? " excl. hold" : "");
+        string label = EquipmentArt.Name(host) + (type is ModuleType.Grind or ModuleType.Grab ? " minimum" : "");
         Change(label,start,end,"s",null);
         if (type == ModuleType.Flip && attack?.TimedAttack == true && attack.FlipTicks(start) != attack.FlipTicks(end))
             Column(_changes,$"{attack.Name} pulses: {attack.FlipTicks(start)} → {attack.FlipTicks(end)}",Gold);
@@ -220,7 +220,7 @@ public partial class InventoryScreen
         {
             Change("Output",MathF.Round(current.Rating(old.ModuleType),1),MathF.Round(next.Rating(item.ModuleType),1));
             string timing = item.ModuleType == ModuleType.Grind ? "Min. grind time" :
-                old.ModuleType == ModuleType.Grab || item.ModuleType == ModuleType.Grab ? "Time excl. hold" : "Duration";
+                old.ModuleType == ModuleType.Grab || item.ModuleType == ModuleType.Grab ? "Min. time" : "Duration";
             float oldTime = current.Duration(old.ModuleType,stats.TrickSpeed(old.ModuleType));
             float newTime = next.Duration(item.ModuleType,totals.TrickSpeed(item.ModuleType));
             Change(timing,oldTime,newTime,"s",null);
@@ -308,7 +308,7 @@ public partial class InventoryScreen
         ComparisonHeading("ACTIVE CHIPS","Plasma",GameUi.Cyan);
         if (old?.Trick == null)
         {
-            string hold = type == ModuleType.Grab ? " + hold" : "";
+            string hold = type == ModuleType.Grab ? " minimum" : "";
             Column(_changes,$"{type}   ·   {trick.Duration(type,totals.TrickSpeed(type)):0.00}s{hold}" +
                 $"   ·   Output {trick.Rating(type):0.#}",GameUi.Paper);
         }

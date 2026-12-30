@@ -121,7 +121,7 @@ Open **Inventory → Materials** on the ship or during a ride. **Carried** is at
 
 **Main module:** The initial playtest price is **10 × the current module level** in stored minerals of any kind. For example, a level 3 trick costs 30 minerals to raise to level 4. Each step adds 10 base power before technique and tuning multipliers. Chip levels, quality, passive rolls and timing stay the same.
 
-**Foundry** opens for crafting when you unlock Augments. Pick a mineral, one of its 12 effects and a trick to preview. The resulting Common part goes into the bag. Previewing another trick shows how its bonus will adapt on installation. The three tools go to **Materials**.
+**Foundry** opens for crafting when you unlock Augments. Pick a mineral, one of its 12 effects and a trick to preview. The resulting Common part goes into the bag. Previewing another trick shows how its bonus will adapt on installation. Each trick can carry one Movement chip. To change it, use **Swap** on that socket. The three tools go to **Materials**.
 
 | Recipe | Scrap | Minerals |
 | --- | ---: | --- |

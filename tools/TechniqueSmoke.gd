@@ -135,6 +135,7 @@ func run():
 			camera.position = Vector3(450,465,5)+camera.basis.z*500
 			await frames(6)
 			var start = kit.ArmAngles(view,rider)
+			var press = Engine.get_physics_frames()
 			if family=="Grind":
 				var rail = rails[i%3]
 				rider.position = rail.position-Vector2(0,12)
@@ -155,7 +156,9 @@ func run():
 				assert(kit.CheckGrind(view,caps[i%3]),str("hold ",i))
 			elif family=="Grab":
 				Input.action_press("trick_grab")
-				await frames(5)
+				await frames(2)
+				if not casting: Input.action_release("trick_grab")
+				await frames(3)
 				if i==10: await picture(camera,body,"crail-reach")
 				await frames(8)
 				assert(rider.IsGrabbing and kit.CheckGrip(view,rider),str("grip ",i))
@@ -212,11 +215,17 @@ func run():
 						await picture(camera,body,"crail-turn")
 					Input.action_release("ui_right")
 					await capture("grab-cast-"+str(i))
-				Input.action_release("trick_grab")
-				await frames(6)
-				if i==10: await picture(camera,body,"crail-release")
-				await frames(10)
-				assert(not rider.IsGrabbing)
+					Input.action_release("trick_grab")
+					await frames(6)
+					if i==10: await picture(camera,body,"crail-release")
+					await frames(14)
+				else:
+					# Even with no During chip and the button up, the full
+					# authored time must pass before the combo gets credit.
+					await frames(ceili(60*duration)-(Engine.get_physics_frames()-press))
+					assert(rider.IsGrabbing and rider.CurrentComboSummary.is_empty(),title)
+					await frames(4) # start tick and rounding of three phases
+				assert(not rider.IsGrabbing and rider.CurrentComboSummary == title,title)
 				for node in body.find_children("Extension","Node3D",true,false): assert(not node.visible)
 			else:
 				var open = kit.ArmAngles(view,rider)

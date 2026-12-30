@@ -117,7 +117,7 @@ func run():
 	await tap(KEY_I)
 	assert(current_scene.name == "MissionTerminal" and not current_scene.get_node("Deck").visible)
 	var details = current_scene.find_child("ItemDetails",true,false)
-	assert(details.get_parsed_text().contains("Tap · Reach 0.09s · Release 0.11s"))
+	assert(details.get_parsed_text().contains("Reach 0.09s · Grip 0.21s · Release 0.11s"))
 	assert(root.gui_get_focus_owner().has_meta("recent"))
 	await tap(KEY_F)
 	assert(current_scene.find_child("Slot3",true,false).has_focus())

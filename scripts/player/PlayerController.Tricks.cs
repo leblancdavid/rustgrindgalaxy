@@ -8,11 +8,17 @@ public partial class PlayerController : CharacterBody2D
 		Host(type)?.Trick?.Technique(type) ?? TrickModule.Technique(type,0);
 	internal float FlipProgress => IsFlipping
 		? Mathf.Clamp(_trickElapsed/GetTrickDefinition(_activeTrick).DurationSeconds,0,1) : 0;
+	private (float Reach, float Grip, float Release) GrabTimes => TrickModule.GrabPhases(
+		Host(ModuleType.Grab)?.Trick == null ? TrickModule.Technique(ModuleType.Grab,0).Seconds : TrickSeconds(ModuleType.Grab));
+	// Releasing early commits to the shortest complete motion. A fresh press
+	// can queue the next trick without extending or shortening this grip.
+	private bool _grabReleased;
+	private bool GrabReleaseDue => _grabReleased && _channelTime + .00001f >= GrabTimes.Grip;
 	internal float Grip => !IsGrabbing ? 0 : _activeTrickPhase switch
 	{
-		TrickPhase.Startup => Mathf.SmoothStep(0,GrabPhaseTime(),_trickElapsed),
+		TrickPhase.Startup => Mathf.SmoothStep(0,GrabTimes.Reach,_trickElapsed),
 		TrickPhase.Active => 1,
-		_ => 1-Mathf.SmoothStep(0,GrabPhaseTime(release:true),_trickElapsed)
+		_ => 1-Mathf.SmoothStep(0,GrabTimes.Release,_trickElapsed)
 	};
 	internal float GrabTilt => GrabHoldAngleRadians;
 	internal float TurnThrust => IsGrinding || IsOnFloor() || IsRecovering || IsDead ? 0
@@ -98,15 +104,14 @@ public partial class PlayerController : CharacterBody2D
 				{
 					case TrickPhase.Startup:
 					{
-						var progress = Mathf.Clamp(_trickElapsed / GrabPhaseTime(), 0.0f, 1.0f);
+						var progress = Mathf.Clamp(_trickElapsed / GrabTimes.Reach, 0.0f, 1.0f);
 						_trickRotationOffset = Mathf.LerpAngle(0.0f, GrabHoldAngleRadians, progress);
 
 						if (progress >= 1.0f)
 						{
 							_sounds?.Play(GameAudio.Cue.Grab);
-							_activeTrickPhase = IsGrabInputHeld() ? TrickPhase.Active : TrickPhase.Recovery;
-							if (HoldingGrab) StartChannel(ModuleType.Grab);
-							_trickRecoveryStartRotation = _trickRotationOffset;
+							_activeTrickPhase = TrickPhase.Active;
+							StartChannel(ModuleType.Grab);
 							_trickElapsed = 0.0f;
 						}
 
@@ -116,7 +121,7 @@ public partial class PlayerController : CharacterBody2D
 					case TrickPhase.Active:
 						_trickRotationOffset = GrabHoldAngleRadians;
 
-						if (IsGrabInputHeld() == false)
+						if (GrabReleaseDue)
 						{
 							StopChannel();
 							_activeTrickPhase = TrickPhase.Recovery;
@@ -128,7 +133,7 @@ public partial class PlayerController : CharacterBody2D
 
 					case TrickPhase.Recovery:
 					{
-						var progress = Mathf.Clamp(_trickElapsed / GrabPhaseTime(release:true), 0.0f, 1.0f);
+						var progress = Mathf.Clamp(_trickElapsed / GrabTimes.Release, 0.0f, 1.0f);
 						_trickRotationOffset = Mathf.LerpAngle(_trickRecoveryStartRotation, 0.0f, progress);
 
 						if (progress >= 1.0f)
@@ -167,6 +172,7 @@ public partial class PlayerController : CharacterBody2D
 	{
 		Diagnostics?.StartTrick(_grabKey);
 		_grabEntrySpeed = Velocity.X;
+		_grabReleased = !IsGrabInputHeld();
 		ClearQueuedTrick();
 		_activeTrick = TrickKind.Grab;
 		_grabEffects = _trickEffects[_grabKey - 1] ?? new();
@@ -402,7 +408,7 @@ public partial class PlayerController : CharacterBody2D
 		Rotation = _airRotation = _groundTilt = _visualContainer.Rotation = 0;
 		_bufferedKey = TrickKind.None;
 		ClearSockets();
-		_guard = _evade = _control = _threat = _salvage = _railCharge = _touchdownRecovery = 0;
+		_guard = _control = _threat = _salvage = _railCharge = _touchdownRecovery = 0;
 		_wake.Clear();
 		_frostWaves.Clear();
 		_onPrismLine = false;

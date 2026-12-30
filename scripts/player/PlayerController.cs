@@ -250,24 +250,39 @@ public partial class PlayerController : CharacterBody2D
 	public float OverclockFraction => _overclockRemaining / _ultimateDuration;
 	private float _ultimateDuration = 4f, _nextFlare;
 	public event System.Action<Vector2, MineralType, SubmoduleRole, bool> UltimateFlare;
-	public bool OverclockImmune => OverclockActive && (Host(ModuleType.Ultimate)?.Trick?.Variant ?? 0) == 0;
+	private bool GrantsImmunity => (Host(ModuleType.Ultimate)?.Trick?.Variant ?? 0) == 0;
+	public bool OverclockImmune => OverclockActive && GrantsImmunity;
+	// Flash Step on Complete can cover the first part of recovery. Leave its
+	// usual gap before the next activation, even after a full combo lands.
+	internal const float OverclockRecoverySeconds = MaxEvadeSeconds + EvadeRecovery;
+	public float UltimateRecovery { get; private set; }
+	private bool UltimateReady => UltimateCharge >= 1 && UltimateRecovery <= 0;
 	private float _overclockRemaining;
 
 	private void ChargeUltimate(float amount)
 	{
 		if (!OverclockActive && !IsDead && Loadout?.Ultimate != null)
 		{
-			bool ready = UltimateCharge >= 1;
+			bool ready = UltimateReady;
 			UltimateCharge = Mathf.Min(1f, UltimateCharge + amount * (1 + Stats["ultimate_charge"] + Buff("overcharger")));
-			if (!ready && UltimateCharge >= 1) _sounds?.Play(GameAudio.Cue.Ready);
+			if (!ready && UltimateReady) _sounds?.Play(GameAudio.Cue.Ready);
 		}
 	}
 
 	private void UpdateUltimate(float delta)
 	{
+		if (UltimateRecovery > 0)
+		{
+			UltimateRecovery -= delta;
+			if (UltimateRecovery < .00001f)
+			{
+				UltimateRecovery = 0;
+				if (UltimateReady && Loadout?.Ultimate != null) _sounds?.Play(GameAudio.Cue.Ready);
+			}
+		}
 		// A live cast keeps its original source even if the slot is emptied while paused.
 		if (Loadout?.Ultimate == null && !OverclockActive) return;
-		if (!OverclockActive && !(UltimateCharge >= 1f && Input.IsActionJustPressed("ultimate")))
+		if (!OverclockActive && !(UltimateReady && Input.IsActionJustPressed("ultimate")))
 		{
 			if (IsGrinding && Mathf.Abs(_railSpeed) >= MinimumRailEntrySpeed) ChargeUltimate(delta * 0.12f);
 			return;
@@ -293,6 +308,7 @@ public partial class PlayerController : CharacterBody2D
 				if (OverclockActive) RunChannel(delta);
 				else
 				{
+					if (GrantsImmunity) UltimateRecovery = OverclockRecoverySeconds;
 					StopChannel();
 					FireSlot(ModuleType.Ultimate, TrickTrigger.OnComplete);
 					_ultimate.Source = null;

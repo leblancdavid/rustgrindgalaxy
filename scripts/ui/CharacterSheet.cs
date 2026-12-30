@@ -218,7 +218,7 @@ public partial class CharacterSheet : Control
             }
             Cell(row,trick == null ? "—" : $"{trick.Rating(m.ModuleType):0.#}",Paper,67,true);
             string duration = trick == null ? "—" : $"{trick.Duration(m.ModuleType,s.TrickSpeed(m.ModuleType)):0.00}s" +
-                (m.ModuleType == ModuleType.Grab ? " + hold" : "");
+                (m.ModuleType == ModuleType.Grab ? " min." : "");
             Cell(row,duration+"   ",Paper,108);
         }
         Note(page,"100 output = 1× strength before chip upgrades. Grind time is the minimum.");

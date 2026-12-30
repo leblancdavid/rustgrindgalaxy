@@ -165,8 +165,8 @@ internal static partial class EquipmentArt
         (ModuleType.Grind,TrickTrigger.OnStart) => "When you catch the rail",
         (ModuleType.Grind,TrickTrigger.During) => "While grinding",
         (ModuleType.Grind,_) => "On exit after the minimum grind time",
-        (ModuleType.Grab,TrickTrigger.During) => "While holding the board",
-        (ModuleType.Grab,TrickTrigger.OnComplete) => "After release, before landing",
+        (ModuleType.Grab,TrickTrigger.During) => "At full grip, even on a tap",
+        (ModuleType.Grab,TrickTrigger.OnComplete) => "After the full grip and release",
         (ModuleType.Ultimate,TrickTrigger.OnStart) => "When you activate the Ultimate",
         (ModuleType.Ultimate,TrickTrigger.During) => "While the Ultimate is active",
         (ModuleType.Ultimate,_) => "When the Ultimate ends",
@@ -177,17 +177,15 @@ internal static partial class EquipmentArt
 
     public static string Unit(PassiveDefinition stat) => stat.Unit == BonusUnit.Percent ? "%" : " pp";
 
-    // A tap runs Start and Complete. A held grip is also useful for Hold Fast,
-    // older intrinsic effects and empty practice copies.
+    // The cue recommends a longer hold when it can add value. Every tap grips.
     internal static bool TapGrab(ModuleInstance item) => item.ModuleType == ModuleType.Grab &&
-        item.Trick is { Slots.Count: > 0 } trick && !trick.Slots.ContainsKey(TrickTrigger.During) &&
+        item.Trick is { } trick && !trick.Slots.ContainsKey(TrickTrigger.During) &&
         item.Synergy?.Kind != SynergyKind.HoldFast && item.Properties.Count == 0;
 
     internal static string GrabTiming(ModuleInstance item, RiderStats stats)
     {
-        float duration = item.Trick.Duration(ModuleType.Grab,stats.TrickSpeed(ModuleType.Grab));
-        return $"{(TapGrab(item) ? "Tap" : "Hold")} · Reach {TrickModule.GrabPhase(duration,false):0.00}s" +
-            $" · Release {TrickModule.GrabPhase(duration,true):0.00}s";
+        var phases = TrickModule.GrabPhases(item.Trick.Duration(ModuleType.Grab,stats.TrickSpeed(ModuleType.Grab)));
+        return $"Reach {phases.Reach:0.00}s · Grip {phases.Grip:0.00}s · Release {phases.Release:0.00}s";
     }
 
     internal static string AttackTiming(SubmoduleActive active, ModuleType type, float duration, RiderStats stats = null)
@@ -226,7 +224,7 @@ internal static partial class EquipmentArt
             _ => ""
         };
         if (range == "") return "";
-        if (during && type == ModuleType.Grab) range = "Hold · " + range;
+        if (during && type == ModuleType.Grab) range = "Grip · " + range;
         return range + (active.Id switch
         {
             "shatter" => " · Chill first",

@@ -84,7 +84,7 @@ public partial class Hud
         if (rider.ActiveRail?.Finish == GrindRail.Surface.Wall)
             return $"Wall grind   /   Charge {jump}, release at the edge and hold {grind} for the next ledge.";
         if (rider.IsGrinding) return $"Grind   /   Tap {Key(0)} or {Key(1)} to center the needle. Charge {jump} to jump off.";
-        if (rider.IsGrabbing) return $"Nose grab   /   Release {Key(5)} early to finish the grab before landing.";
+        if (rider.IsGrabbing) return "Nose grab   /   A tap plays the full grab. Land after Ren lets go of the board.";
         if (stretch == 4 && rider.WallLaunch != null)
             return $"Sky rail   /   Finish a high {flip} Kickflip, then hold {grind} to catch the rail.";
         if (rider.IsFlipping) return "Kickflip   /   Let go of direction to coast. Finish the flip and land level.";
@@ -101,7 +101,7 @@ public partial class Hud
         if (stretch == 4 || stretch == 5)
             return $"Wall grind   /   Jump toward the glowing ledges and hold {grind}. Blue marks a checkpoint.";
         if (stretch == 6)
-            return x < 670 ? $"Gold pads launch you. Let go of direction and briefly hold {Key(5)} for a Nose grab." :
+            return x < 670 ? $"Gold pads launch you. Let go of direction and tap {Key(5)} in the air for a Nose grab." :
                 $"Try {flip} then {Key(5)} in one jump. Extract on your first mission to keep a Nose grab.";
         if (rider.JumpCharge > 0)
             return rider.JumpCharge < .98f ? $"Hold {jump} to charge your ollie   {rider.JumpCharge:0%}" :

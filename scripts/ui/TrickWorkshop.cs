@@ -254,6 +254,7 @@ public partial class TrickWorkshop : ScrollContainer
     private TrickTrigger OpenSocket()
     {
         var trick = Gear.Trick;
+        if (_fromBag && Candidate?.Active.Role == SubmoduleRole.Movement && trick.MovementSlot is { } existing) return existing;
         var slots = Enum.GetValues<TrickTrigger>();
         if (trick.Slots.Count < slots.Length) return slots.First(s => !trick.Slots.ContainsKey(s));
         return slots.FirstOrDefault(s => _state.RemovalBlock(trick,trick.Slots[s],replacing:true) == "");
@@ -262,8 +263,9 @@ public partial class TrickWorkshop : ScrollContainer
     private void ChangeTrick()
     {
         bool onSocket = Socket.HasFocus();
-        if (_fromBag && Installed is { } part && (Gear.Trick.Slots.Count < 3 ||
-            _state.RemovalBlock(Gear.Trick,part,replacing:true) != "")) _slot = OpenSocket();
+        if (_fromBag && (GameState.PlacementBlock(Gear.Trick,_slot,Candidate) != "" ||
+            Installed is { } part && (Gear.Trick.Slots.Count < 3 ||
+            _state.RemovalBlock(Gear.Trick,part,replacing:true) != ""))) _slot = OpenSocket();
         Page(_tools.Visible);
         if (onSocket) Socket.GrabFocus();
     }
@@ -604,6 +606,10 @@ public partial class TrickWorkshop : ScrollContainer
     {
         if (part != null && _state.RemovalBlock(Gear.Trick,part,replacing:true) is { Length: > 0 } reason) return reason;
         if (Candidate == null) return "No loose chips. Recover one on a mission or craft one at the Foundry.";
+        if (part == null || PreviewingSwap)
+        {
+            if (GameState.PlacementBlock(Gear.Trick,_slot,Candidate) is { Length: > 0 } block) return block;
+        }
         if (Data.Installers == 0) return "No installers. Craft one at the Foundry.";
         if (part != null && Data.Extractors == 0) return "No extractors. Craft one at the Foundry or choose an empty socket.";
         return "";
@@ -699,7 +705,7 @@ public partial class TrickWorkshop : ScrollContainer
             _buttons[Work.Salvage].TooltipText += warning;
         }
         _tuning.Text = $"TUNING {trick.Tune:+0;-0;0}   /   {trick.Duration(type,stats.TrickSpeed(type)):0.00}s" +
-            (type == ModuleType.Grab ? " + hold" : "") + "   ·   1 tuner per step";
+            (type == ModuleType.Grab ? " minimum" : "") + "   ·   1 tuner per step";
         foreach (int direction in new[] { -1,1 })
         {
             int n = trick.Tune + direction;

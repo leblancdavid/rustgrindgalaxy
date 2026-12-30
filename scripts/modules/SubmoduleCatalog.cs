@@ -107,10 +107,13 @@ public static partial class SubmoduleCatalog
         }
     }
 
-    public static SubmoduleItem Roll(ModuleRarity quality, Random random, bool ultimatesUnlocked = true, ModuleType? host = null)
+    private static readonly SubmoduleRole[] NonMovementRoles = [SubmoduleRole.Offense, SubmoduleRole.Defense, SubmoduleRole.Utility];
+
+    public static SubmoduleItem Roll(ModuleRarity quality, Random random, bool ultimatesUnlocked = true, ModuleType? host = null,
+        bool allowMovement = true)
     {
         var minerals = Enum.GetValues<MineralType>();
-        var roles = Enum.GetValues<SubmoduleRole>();
+        var roles = allowMovement ? Enum.GetValues<SubmoduleRole>() : NonMovementRoles;
         return Roll(quality, minerals[random.Next(minerals.Length)], roles[random.Next(roles.Length)], random, ultimatesUnlocked,host);
     }
 

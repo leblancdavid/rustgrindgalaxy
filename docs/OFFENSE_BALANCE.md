@@ -1,5 +1,7 @@
 # Offensive ability coverage
 
+> Historical results from before taps required a full grip. Complete now fires later. See [current timing and rerun instructions](SIMULATION.md#situational-benchmark).
+
 18 attacks × 48 encounters × 3 triggers × 3 positions = **7,776 comparisons** with an empty socket. All use one Nose grab at 100 output. [Method and rerun instructions](SIMULATION.md#situational-benchmark).
 
 Check [how precisely to line up each attack](OFFENSE_POSITIONING.md) and [how much time the rider has to land](OFFENSE_EXECUTION.md) before tuning damage. The controlled encounters below give the rider extended airtime and protection from hits.

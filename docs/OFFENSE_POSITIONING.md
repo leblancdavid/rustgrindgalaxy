@@ -1,5 +1,7 @@
 # How positioning affects offensive abilities
 
+> Historical results from before taps required a full grip. The rider now travels farther before Complete. See [current timing and rerun instructions](SIMULATION.md#situational-benchmark).
+
 18 attacks × 3 triggers × 5 target setups × 21 takeoff distances × 4 approaches = **22,680 comparisons** plus 1,260 empty grabs. All use a 100-output Nose grab and land successfully.
 
 Choosing the approach and takeoff distance changed the highest-damage attack in **11 of 15** setup and trigger pairs with ±30 px of takeoff error, and **7 of 15** with ±60 px. The comparison is against a full jump with an early grab across all distances. A tie retaining any previous leader counts as unchanged.

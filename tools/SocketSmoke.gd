@@ -24,6 +24,10 @@ func run():
 	assert(fixtures.CheckWorkshop(state))
 	state.LoadData()
 	assert(fixtures.CheckReload(state))
+	assert(state.SaveCampaign(false))
+	state.LoadData()
+	assert(fixtures.CheckReload(state))
+	assert(fixtures.ReplaceMovement(state))
 	change_scene_to_file("res://scenes/game/MissionTerminal.tscn")
 	await scene_changed
 	await open_bridge()
@@ -86,7 +90,7 @@ func run():
 	current_scene.get_node("Hud/ModuleBar").mouse_filter = Control.MOUSE_FILTER_IGNORE
 	await frames(40)
 	var player = current_scene.get_node("Player")
-	var probe = dummy(player, Vector2(100, 0), 50)
+	var probe = dummy(player, Vector2(100, 0), 100)
 	assert(fixtures.CheckRider(probe))
 	probe.queue_free()
 	for mob in get_nodes_in_group("mobs"):
@@ -121,7 +125,8 @@ func run():
 		lightning_damage += 1.5 * scale
 		assert(lightning_target.CurrentHealth == 20 - floori(lightning_damage))
 		Input.action_release("trick_grab")
-		await frames(12)
+		await frames(18)
+		assert(not player.IsGrabbing)
 	lightning_target.queue_free()
 	Input.action_press("trick_flip")
 	await frames(3)
@@ -142,7 +147,7 @@ func run():
 		assert(fresh.CurrentHealth == (19 if delay == 0 else 20))
 		fresh.queue_free()
 		Input.action_release("trick_grab")
-		await frames(12)
+		await frames(18)
 	player.GravityScale = 1
 	player.position = Vector2(470, 80)
 	player.velocity = Vector2(180, 100)
@@ -254,7 +259,36 @@ func run():
 	await frames(225)
 	assert(not player.OverclockActive and player.UltimateChannelPower == 0)
 	assert(battery.SlowRemaining > 0 and battery.CurrentHealth == hp - 12)
+	assert(player.UltimateCharge == 0, "Overclock's finishing nova must not recharge it")
 	battery.queue_free()
+	# A normal hit can still fill the meter during recovery. Swapping gear
+	# and pressing Ultimate early must preserve both the wait and the charge.
+	fixtures.EquipGrabPair(player,"updraft","blast_furnace",false,40)
+	fixtures.EquipLiftUltimate(player)
+	battery = dummy(player, Vector2(25,0), 100)
+	Input.action_press("trick_grab")
+	await frames(3)
+	Input.action_release("trick_grab")
+	assert(battery.CurrentHealth <= 80 and player.UltimateCharge == 1 and player.UltimateRecovery > 0)
+	battery.queue_free()
+	Input.action_press("ultimate")
+	await frames(3)
+	Input.action_release("ultimate")
+	assert(not player.OverclockActive and player.UltimateCharge == 1)
+	await capture("ultimate-recovery")
+	await frames(55)
+	assert(player.UltimateRecovery == 0 and player.UltimateCharge == 1)
+	# Overclock can start alongside the grab, but its Blast Lift shares
+	# the airborne use already spent by Updraft.
+	Input.action_press("trick_flip")
+	await frames(2)
+	Input.action_release("trick_flip")
+	var lifted = player.velocity.y
+	assert(lifted < -100)
+	Input.action_press("ultimate")
+	await frames(3)
+	Input.action_release("ultimate")
+	assert(player.OverclockImmune and player.UltimateCharge == 0 and player.velocity.y >= lifted)
 	# A held reflection must not be blocked by the repair cooldown on the same grab.
 	player.ResetTransientState()
 	fixtures.EquipDefenseTest(player)

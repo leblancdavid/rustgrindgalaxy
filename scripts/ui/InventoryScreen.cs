@@ -381,8 +381,7 @@ public partial class InventoryScreen : ColorRect
             if (keepParts) _pinnedView = 1;
             Inspect(_selected,null);
         }
-        string advice = item.ModuleType != ModuleType.Grab ? "" : TapGrab(item)
-            ? ". Tap in the air." : ". Hold through reach. Release before landing.";
+        string advice = item.ModuleType == ModuleType.Grab ? ". Tap for a full grab. Hold to extend the grip." : "";
         SetHint($"{(_practice ? "Practice only" : "Equipped")}   ·   {EquipmentArt.Name(item)}",item.Gear != null ? -1 : slot,advice);
     }
 

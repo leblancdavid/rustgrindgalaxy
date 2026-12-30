@@ -81,7 +81,7 @@ public partial class PlayerController
                 * power * (1 + Stats["shield_capacity"]), held ? " HP/s" : " HP"),
             "heat_screen" => Range((held ? 45 : 80) * power),
             "flash_step" when held => Scale(25 * power, "% dodge", 35, 100 * Stats["dodge"]),
-            "flash_step" => Scale(.2f * power, " s"),
+            "flash_step" => Scale(.2f * power, " s", MaxEvadeSeconds),
             "phase_skin" => Scale(.4f * power, " s"),
             "safety_net" => Scale(1.5f * power, " s"),
             "reclaimer" when held => Scale(30 * power, "% chance", 100, 100 * Stats["extra_crate_material"]),

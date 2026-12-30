@@ -19,7 +19,8 @@ public partial class TrickFixtures : Node
             data.Inventory.Add(new GearItem(id,type,ModuleRarity.Common,trick.Technique(type).Name,[]) { Trick = trick });
             if (key > 0) data.TrickKeys[key] = id;
         }
-        Add(2,ModuleType.Grab,4,TrickTrigger.OnComplete,"frost_nova","chill_duration");
+        // A faster Indy leaves room for the Shove-it on a short, low jump.
+        Add(2,ModuleType.Grab,4,TrickTrigger.OnComplete,"frost_nova","chill_duration",-2);
         Add(3,ModuleType.Flip,4,TrickTrigger.During,"shatter","chill_duration");
         Add(0,ModuleType.Grab,2,TrickTrigger.During,"mirror_coil","trick_speed");
         Add(0,ModuleType.Grab,1,TrickTrigger.During,"prism_beam","target_range",1);
@@ -93,6 +94,7 @@ public partial class TrickFixtures : Node
             if (!ok) throw new InvalidOperationException(message);
         }
         var rng = new Random(201);
+        var cargo = new Random(731);
         foreach (var type in new[] { ModuleType.Grind, ModuleType.Flip, ModuleType.Grab, ModuleType.Ultimate })
         {
             var seen = new HashSet<int>();
@@ -101,6 +103,9 @@ public partial class TrickFixtures : Node
             {
                 var t = TrickModule.Drop(type, 3, rng).Trick;
                 Check(t.Level is >= 2 and <= 4 && t.Slots.Count is >= 1 and <= 3, "Drop level/slots");
+                foreach (var drop in new[] { t, Campaign.Host(500,type,cargo).Trick })
+                    Check(drop.Slots.Values.Count(s => s.Active.Role == SubmoduleRole.Movement) <= 1,
+                        $"One Movement chip per {type}");
                 foreach (var part in t.Slots.Values)
                 {
                     Check(PassiveCatalog.FamilyStat(part.Passives[0].Id) &&
@@ -127,6 +132,8 @@ public partial class TrickFixtures : Node
         Check(shatter.FlipTicks(doubleFlip.Duration(ModuleType.Flip)) == 2 &&
             shatter.FlipTicks(doubleFlip.Duration(ModuleType.Flip,.08f)) == 1, "A faster flip can skip the second pulse");
         var nose = Campaign.FirstGrab(new Random(731));
+        Check(EquipmentArt.TapGrab(TrickModule.PracticeSample(ModuleType.Grab,0)),
+            "The temporary Nose grab in Shaft Nine should show TAP");
         Check(EquipmentArt.TapGrab(nose.Build()) &&
             !EquipmentArt.TapGrab((nose with { Synergy = new(SynergyKind.HoldFast) }).Build()),
             "Hold Fast needs grip time even with an empty During socket");
@@ -181,6 +188,19 @@ public partial class TrickFixtures : Node
         Check(!data.WorkshopUnlocked && state.FindGear(rail).Trick.Slots.Count == 3, "Tech lock");
         data.CompletedMissionCount = 1;
         Run(GameState.Work.Unlock);
+        // The rail already has a Movement finish. Neither fitting a second
+        // chip nor replacing a different socket can spend tools.
+        var jets = new SubmoduleItem("test-jets",ModuleRarity.Common,"vector_jets",[new("grab_trick_speed",6)]) { Rank = 4 };
+        data.Loose.Add(jets);
+        var railTrick = state.FindGear(rail).Trick;
+        Check(Run(GameState.Work.Swap,rail,jets.InstanceId).Contains("One Movement") &&
+            railTrick.Slots[slot] == sub && data.Extractors == 1 && data.Installers == 2, "Conflicting swap");
+        railTrick.Slots.Remove(slot);
+        Check(Run(GameState.Work.Install,rail,jets.InstanceId).Contains("One Movement") &&
+            !railTrick.Slots.ContainsKey(slot) && data.Installers == 2 && data.Loose.Single() == jets,
+            "Conflicting install");
+        railTrick.Slots[slot] = sub;
+        data.Loose.Remove(jets);
         state.CraftPart("ice_lance",ModuleType.Grab);
         state.CraftPart("flamethrower",ModuleType.Ollie);
         state.CraftPart("flamethrower",ModuleType.Ultimate);
@@ -246,6 +266,14 @@ public partial class TrickFixtures : Node
         data.Inventory.Add(jump with { Id = "legacy-jump", OllieBonus = null });
         data.Inventory.Add(jump);
         state.Equip(jump.Build());
+        // Reverse insertion order in an old save. Trigger order decides which
+        // stays installed; the loose chip keeps its rank, ID and protection.
+        var oldGrab = Campaign.FirstGrab(new Random(731)) with { Id = "old-grab" };
+        oldGrab.Trick.Slots.Clear();
+        oldGrab.Trick.Slots[TrickTrigger.OnComplete] = jets;
+        oldGrab.Trick.Slots[TrickTrigger.OnStart] = jets with { InstanceId = "test-lift", ActiveId = "blast_lift" };
+        data.Locked.Add(jets.InstanceId);
+        data.Inventory.Add(oldGrab);
         state.Equip(old.Build());
         return state.SaveError == "";
     }
@@ -266,8 +294,23 @@ public partial class TrickFixtures : Node
             transferred.Rank == 1 && transferred.InstanceId == "starter-Grind-During" &&
             transferred.PassivesFor(ModuleType.Grab).Single().Id == "grab_trick_speed" &&
             transferred.PassivesFor(ModuleType.Grind).Single() == new PassiveRoll("grind_speed",6) &&
-            state.Data.Loose.Single().PassivesFor(ModuleType.Flip).Single() == new PassiveRoll("flip_damage",6) &&
+            state.FindGear("old-grab").Trick.Slots.Single().Value.InstanceId == "test-lift" &&
+            state.Data.Loose.Single(s => s.InstanceId == "test-jets") is { ActiveId:"vector_jets", Rank:4 } &&
+            state.Data.Locked.Contains("test-jets") &&
+            state.Data.Loose.Single(s => s.InstanceId != "test-jets").PassivesFor(ModuleType.Flip).Single() == new PassiveRoll("flip_damage",6) &&
             state.Loadout().TrickFor(2).Trick.Variant == 2 && state.FindGear("starter-Grind").Trick is { Tune:1, Level:2 };
+    }
+
+    public bool ReplaceMovement(GameState state)
+    {
+        if (!GameState.Smoke) return false;
+        var data = state.Data;
+        data.Extractors = data.Installers = 1;
+        var slot = TrickTrigger.OnStart;
+        state.Modify(GameState.Work.Swap,"old-grab",slot,"test-jets");
+        return state.SaveError == "" && data.Extractors == 0 && data.Installers == 0 &&
+            state.FindGear("old-grab").Trick.Slots[slot] is { InstanceId:"test-jets", Rank:4 } &&
+            data.Loose.Any(p => p.InstanceId == "test-lift") && data.Loose.All(p => p.InstanceId != "test-jets");
     }
 
     public void EquipSocketTest(PlayerController player)
@@ -363,6 +406,38 @@ public partial class TrickFixtures : Node
 
     public void EquipGuard(PlayerController player, string id, string held, bool armored) =>
         EquipGrab(player,id,held,"",armored);
+
+    public void EquipGrabPair(PlayerController rider, string first, string second, bool onFinish, int level)
+    {
+        if (!GameState.Smoke) return;
+        var kit = rider.Loadout!;
+        for (int key = 1; key <= 2; key++)
+        {
+            var grab = new TrickModule { Variant = key+1, Level = level };
+            var trigger = key == 1 && onFinish ? TrickTrigger.OnComplete : TrickTrigger.OnStart;
+            grab.Slots[trigger] = new($"pair-chip-{key}",ModuleRarity.Common,key == 1 ? first : second,[]);
+            var host = new GearItem($"pair-{key}",ModuleType.Grab,ModuleRarity.Common,
+                grab.Technique(ModuleType.Grab).Name,[]) { Trick = grab };
+            kit = kit.WithModule(host.Build(),key);
+        }
+        rider.SwapLoadout(kit);
+    }
+
+    public void EquipLiftUltimate(PlayerController rider)
+    {
+        if (!GameState.Smoke) return;
+        var item = TrickModule.StarterUltimate(fullKit:true);
+        item.Trick.Slots[TrickTrigger.OnStart] = new("ult-lift",ModuleRarity.Common,"blast_lift",[]);
+        rider.SwapLoadout(rider.Loadout!.WithModule(item.Build()));
+    }
+
+    public void EquipEvasiveOllie(PlayerController rider)
+    {
+        if (!GameState.Smoke) return;
+        var lift = ModulePropertyCatalog.GetDefinition(ModuleType.Ollie,MineralType.Solar,ModuleVariantType.Defensive);
+        var jump = new ModuleInstance("jump-evade",ModuleType.Ollie,ModuleRarity.Rare,[new(lift.Id,1.4f)],"Solar Ollie");
+        rider.SwapLoadout(rider.Loadout!.WithModule(jump));
+    }
 
     // Base campaign power. Only the contact test adds passive defenses.
     public void EquipGrab(PlayerController player, string id, string held, string complete, bool armored)
@@ -545,10 +620,11 @@ public partial class TrickFixtures : Node
             Reach("caustic_wake",TrickTrigger.OnComplete).Contains("4 m wide"), "Offense ranges");
         Check(Reach("void_rupture",TrickTrigger.OnComplete).Contains("4 m") &&
             Reach("void_rupture",TrickTrigger.During).Contains("1.5 m"), "Rupture reach");
-        Check(Reach("velocity_cannon",TrickTrigger.During,ModuleType.Grab).StartsWith("Hold") &&
-            EquipmentArt.AttackTiming(SubmoduleCatalog.Active("velocity_cannon"),ModuleType.Grab,.22f) == "Every 5 m of travel" &&
+        float grabDuration = TrickModule.Technique(ModuleType.Grab,0).Seconds;
+        Check(Reach("velocity_cannon",TrickTrigger.During,ModuleType.Grab).StartsWith("Grip") &&
+            EquipmentArt.AttackTiming(SubmoduleCatalog.Active("velocity_cannon"),ModuleType.Grab,grabDuration) == "Every 5 m of travel" &&
             !Reach("velocity_cannon",TrickTrigger.OnStart).Contains("Every"), "Cannon charge");
-        Check(EquipmentArt.AttackTiming(SubmoduleCatalog.Active("static_discharge"),ModuleType.Grab,.22f) ==
+        Check(EquipmentArt.AttackTiming(SubmoduleCatalog.Active("static_discharge"),ModuleType.Grab,grabDuration) ==
             "Once per enemy on contact", "Repeated contact does not count as a timed pulse");
         foreach (var active in SubmoduleCatalog.Actives)
             Check(EquipmentArt.PartIcon(active).GetWidth() > 0,active.Name);
@@ -707,6 +783,14 @@ public partial class TrickFixtures : Node
             // The Grab tick gets +5% generic and +10% periodic. Only the delayed mark gets +10% Flip.
             target.ApplyJudgment(2, 2, ModuleType.Flip);
             Hit(MineralType.Verdant, true, 11.5f, ModuleType.Grab);
+            rider.SetLoadout(gear.WithModule(TrickModule.StarterUltimate(fullKit:true).Build()));
+            Hit(MineralType.Verdant, true, 9.2f, ModuleType.Ultimate);
+            Near(rider.UltimateCharge, 0, "Delayed Ultimate damage");
+            // The grab earns charge for its own nine HP even if it detonates
+            // enough stored Ultimate damage to fill the entire meter.
+            target.ApplyJudgment(24, 2, ModuleType.Ultimate);
+            Hit(MineralType.Azure, false, 9 + 24 * 1.05f, ModuleType.Grab);
+            Near(rider.UltimateCharge, .45f, "Grab detonating an Ultimate mark");
             return true;
         }
         finally { rider.Free(); }

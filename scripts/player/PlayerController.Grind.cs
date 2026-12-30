@@ -101,6 +101,7 @@ public partial class PlayerController : CharacterBody2D
 		ClearQueuedTrick();
 		if (newGrind)
 		{
+			_airLiftUsed = false;
 			_sequence.ResetTurn();
 			_airRotationRamp = _airRotationRampDirection = 0;
 			_coastToDeck = false;
@@ -263,6 +264,7 @@ public partial class PlayerController : CharacterBody2D
 			}
 			else
 			{
+				_airLiftUsed = false;
 				_sequence.ResetRepeat();
 				if (AirFlips > 0) FinalizeSuccessfulLandingCombo();
 			}

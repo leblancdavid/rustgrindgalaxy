@@ -162,7 +162,7 @@ For example, finish Nose grab with Solar Chain Lightning to activate a Solar Vis
 ## Counting and timing
 
 - Count successfully completed flips, grabs and grinds. A completed trick counts once for each distinct installed mineral, even if an attack missed. Three Cinder sockets give one Cinder count. Cinder plus Solar counts once for each mineral and once toward total tricks.
-- A grab finishes after release recovery. Only time in the established grip counts for Hold Fast. A grind can finish on a balance slip after its minimum time. Clean Exit still requires the needle inside the green brackets. Linked rails, recurring pulses, hits and enemies struck never add counts.
+- A grab finishes after release recovery. Hold Fast counts time at full grip, including the minimum grip on a tap. A grind can finish on a balance slip after its minimum time. Clean Exit still requires the needle inside the green brackets. Linked rails, recurring pulses, hits and enemies struck never add counts.
 - At trick start, [ComboChain](../scripts/player/ComboChain.cs) reads earlier completions and locks in the gear synergy for each socket through Start, During and Complete. Complete resolves before a queued follow-up starts. A setup can benefit a later use of itself. An interrupted trick earns no setup or count.
 - Each setup grants its bonus once per physical module per combo. “Next” waits for the next qualifying start and is spent even if that trick is interrupted. “Every later” lasts through the combo. Payoffs read the history each time; repeated completions count toward explicit per-trick bonuses.
 - Use the existing combo window, including Combo Keeper. Clear counts and unused bonuses on floor landing, failure, expiry, respawn or mission exit. Already triggered effects keep their earned strength for their normal lifetime.
@@ -206,7 +206,7 @@ The value depends on the socket's mode. **Grace** adds `min(0.30 s, 1 s × bonus
 | Mirror Coil, Backdraft | Reflected damage or explosion damage. Keep the number of blocks fixed. |
 | Ice Aegis, Cold Snap | Freeze or chill duration; sustained Cold Snap increases windup slow. |
 | Heat Screen | Interception radius. |
-| Flash Step | Evade duration; during a trick, the dodge contribution. |
+| Flash Step | Evade duration up to 0.6 s, followed by 0.3 s of shared recovery. During a trick, the dodge contribution. |
 | Capacitor Guard, Siphon Veil | Charge or repair per point absorbed or dealt. Preserve per-trick and per-second limits. |
 | Softfall | Time saved on recovery; during a trick, collision mitigation. |
 | Safety Net, Phase Skin | Armed or protected duration; during a trick, grace after finishing. |
@@ -215,7 +215,7 @@ The value depends on the socket's mode. **Grace** adds `min(0.30 s, 1 s × bonus
 | Movement | Value to improve |
 | --- | --- |
 | Rocket Kick, Rail Accelerator, Vector Jets, Slipstream | Impulse or sustained acceleration. |
-| Blast Lift, Updraft, Spring Tendon, Rebound | Lift, gravity reduction, stored launch bonus or bounce strength, as applicable. |
+| Blast Lift, Updraft, Spring Tendon, Rebound | Lift, gravity reduction, stored launch bonus or bounce strength, as applicable. Blast Lift, Updraft and Ghost Descent share one airborne Start or Complete use until ground or rail contact. |
 | Afterburner, Lubricant Burst, Air Brake | Added top speed, friction reduction or braking strength. |
 | Gyroscope, Balance Servo, Guide Rails | Strength of the alignment or centering correction. Preserve steering. |
 | Momentum Bank | Storage duration; during a trick, grace for a surface transition. |

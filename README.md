@@ -76,7 +76,7 @@ From extraction results, press **I** or **View** to open Inventory. **Newest** p
 
 [Inventory examples](docs/art/ItemIcons.png) · [All 72 techniques and 72 chips](docs/art/TrickAndChipIcons.png)
 
-Select your first **Nose grab**, then select an open trick slot with **A**, **Enter** or a click. Tap its button in the air to fire Chain Lightning. Check **Changes** for Power and **Details** for attack range and timing. A grab with an attack in **During** needs a hold. [Try both inputs in Practice](docs/art/PracticeTricks.jpg) to see which attacks fired and how much damage they dealt.
+Select your first **Nose grab**, then select an open trick slot with **A**, **Enter** or a click. Tap its button in the air to fire Chain Lightning. Every grab takes time to reach, grip and release the board. Hold to extend the grip. Finish before landing for combo credit. Check **Changes** for Power and **Details** for attack range and timing. [Try tapping and holding in Practice](docs/art/PracticeTricks.jpg) to compare casts and damage.
 
 **LT / Tab** jumps between the bag and the rider. To unequip, select a worn item and place it on a **+** in the bag. To scrap a spare aboard ship, press **Y / Delete** or right-click it. Review the payout and any parts that will be destroyed. **X / F** confirms and **B / Esc** cancels.
 

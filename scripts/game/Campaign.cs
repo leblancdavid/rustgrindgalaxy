@@ -292,7 +292,7 @@ public static class Campaign
             var quality = Quality(power, rng);
             var part = trick.Slots.Count == 0 && type is ModuleType.Flip or ModuleType.Grab
                 ? SubmoduleCatalog.Roll(quality,(MineralType)rng.Next(6),SubmoduleRole.Offense,rng,ultimatesUnlocked,type)
-                : SubmoduleCatalog.Roll(quality, rng,ultimatesUnlocked,type);
+                : SubmoduleCatalog.Roll(quality, rng,ultimatesUnlocked,type,allowMovement:trick.MovementSlot == null);
             trick.Slots.Add(slot, part);
         }
         return new GearItem(Guid.NewGuid().ToString("N"),type,(ModuleRarity)(count - 1),

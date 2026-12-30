@@ -11,14 +11,12 @@ public partial class PlayerController
 
     private void RecordPracticeTrick(bool completed)
     {
-        var item = Loadout?.TrickFor(ActiveTrickKey);
+        var item = Host(IsGrabbing ? ModuleType.Grab : ModuleType.Flip);
         if (item?.Trick == null) return;
         var part = item.Trick.Slots.GetValueOrDefault(TrickTrigger.During);
-        string result = IsGrabbing ? _normal.Gripped ? $"Held {_normal.Time:0.00}s" : "Tap" : "Complete";
+        string result = IsGrabbing ? $"Held {_normal.Time:0.00}s" : "Complete";
         if (!completed)
-            result = IsGrabbing ? "Unfinished. Release earlier." : "Unfinished. Start the flip earlier.";
-        else if (part != null && IsGrabbing && !_normal.Gripped)
-            result = $"Tap skipped {part.Active.Name}. Hold through reach.";
+            result = IsGrabbing ? "Unfinished. Start sooner or release earlier." : "Unfinished. Start the flip earlier.";
         else if (_shatter != ShatterOutcome.None)
         {
             string outcome = _shatter switch

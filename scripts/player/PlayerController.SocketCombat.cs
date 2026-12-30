@@ -87,10 +87,9 @@ public partial class PlayerController
         critical = Stats["critical_chance"] > 0 && GD.Randf() < Stats["critical_chance"];
         if (critical)
             damage *= 1.5f + Stats["critical_damage"];
-        float extra = e.ConsumeJudgment() * (1 + Stats.DamageBonus(MineralType.Lumen) + Stats.FamilyDamage(e.JudgmentFamily));
         float hit = damage * (1 + bonus);
         if (PracticeFeedback && _firstHit == 0) _firstHit = hit * _attackScale;
-        return hit + extra;
+        return hit;
     }
 
     private sealed class Zone
@@ -383,7 +382,7 @@ public partial class PlayerController
                 break;
             case "flash_step":
                 if (held) _held[id] = .25f * p;
-                else _evade = Mathf.Max(_evade, .2f * p);
+                else StartEvade(.2f * p);
                 break;
             case "purge":
                 Consume("shock_slow");

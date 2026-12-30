@@ -90,6 +90,15 @@ public partial class PlayerController
         if (!periodic && AirFlips > 0 && family is ModuleType.Flip or ModuleType.Grab or ModuleType.Grind)
             bonus += Stats["air_flip_damage"];
         amount = ScaleHit(enemy, amount, bonus, periodic, out bool critical);
+        // A regular hit can detonate an Ultimate mark long after the cast.
+        // Award only the HP that hit would have taken on its own.
+        int chargeLimit = before;
+        if (enemy.Judgment > 0)
+        {
+            if (enemy.JudgmentFamily == ModuleType.Ultimate)
+                chargeLimit = Mathf.FloorToInt(enemy.DamageRemainder + amount * _attackScale + .00001f);
+            amount += enemy.ConsumeJudgment() * (1 + Stats.DamageBonus(MineralType.Lumen) + Stats.FamilyDamage(enemy.JudgmentFamily));
+        }
         enemy.DamageRemainder += amount * _attackScale;
         int whole = Mathf.FloorToInt(enemy.DamageRemainder + .00001f);
         enemy.DamageRemainder -= whole;
@@ -100,8 +109,9 @@ public partial class PlayerController
         var direction = incoming ?? (periodic ? Vector2.Up : (_visual==null ? GlobalPosition : RiderCenter).DirectionTo(point));
         enemy.ReceiveBlow(whole,direction,periodic);
         if (enemy.CurrentHealth >= before) return false;
-        ChargeUltimate(0.05f * (before - enemy.CurrentHealth) / _attackScale);
         int dealt = before - enemy.CurrentHealth;
+        // Complete and delayed hits can land after the active timer expires.
+        if (family != ModuleType.Ultimate) ChargeUltimate(.05f * Mathf.Min(dealt, chargeLimit) / _attackScale);
         Diagnostics?.Hit(enemy,dealt,ability ?? (periodic ? "periodic" : "other"));
         DamageDealt?.Invoke(enemy, point, dealt, enemy.CurrentHealth, enemy.MaxHealth, mineral, critical, periodic, direction);
         float leech = Mathf.Min(_leechBudget, dealt * Buff("leech"));
@@ -129,7 +139,7 @@ public partial class PlayerController
         >= FlipImpact and <= ThreatCut => _flipEffects[effect],
         _ => _resolvedEffects[effect]
     };
-    private float _guard, _evade, _control, _threat, _salvage, _touchdownRecovery;
+    private float _guard, _control, _threat, _salvage, _touchdownRecovery;
     private bool _grabPending, _flipPending;
     private float _grabSpeed, _grabEntrySpeed, _landingSpeed;
     private float AirControl => 1 + (_control > 0 ? 0.65f : 0)
@@ -140,7 +150,17 @@ public partial class PlayerController
         + (_flipPending ? 9 * Power(PrecisionArc) : 0)
         + (_grabPending ? 10 * Power(MomentumCushion) : 0);
     public bool ThreatReduced => _threat > 0 || Buff("threat_fade") > 0;
-    public bool Evading => _evade > 0;
+    // One timer covers the evade and its recovery. Short hops, rail catches
+    // and Relay cannot refresh a guaranteed evade while this timer runs.
+    internal const float MaxEvadeSeconds = .6f, EvadeRecovery = .3f;
+    private float _evadeReadyIn;
+    public bool Evading => _evadeReadyIn > EvadeRecovery + .00001f;
+    private void StartEvade(float seconds)
+    {
+        if (seconds > 0 && _evadeReadyIn <= 0)
+            _evadeReadyIn = Mathf.Min(MaxEvadeSeconds, seconds) + EvadeRecovery;
+    }
+
     public float SalvagePower => Mathf.Max(Buff("magnet"), Mathf.Max(_salvage > 0 ? 1 : 0,
         Mathf.Max(IsGrinding ? Power(SalvageSweep) : 0, HoldingGrab ? Power(ScavengerHold) : 0)));
     // Two rider lengths, measured from the suit rather than the board pivot.
@@ -182,7 +202,7 @@ public partial class PlayerController
     {
         _guard = Mathf.Max(0, _guard - dt);
         _control = Mathf.Max(0, _control - dt);
-        _evade = Mathf.Max(0, _evade - dt);
+        _evadeReadyIn = _evadeReadyIn > dt + .00001f ? _evadeReadyIn - dt : 0;
         _threat = Mathf.Max(0, _threat - dt);
         _salvage = Mathf.Max(0, _salvage - dt);
         _touchdownRecovery = Mathf.Max(0, _touchdownRecovery - dt);
@@ -204,7 +224,7 @@ public partial class PlayerController
         if (Diagnostics != null) Diagnostics.Stats.Jumps++;
         _sounds.Play(GameAudio.Cue.Jump);
         _olliePending = true;
-        _evade = Mathf.Max(_evade, 0.24f * Power(EvasiveLift));
+        StartEvade(.24f * Power(EvasiveLift));
         ControlFor(0.45f * Power(AirCorrectionWindow));
         Burst(Power(FrostLaunchEdge), 48, Colors.SkyBlue, MineralType.Azure);
     }
