@@ -151,11 +151,16 @@ public partial class GameAudio
         _reverb.Wet = level * _room.Wet;
     }
 
-    // Bus effects continue to mix buffered samples when the scene tree or
-    // inventory pauses the players. Silence both taps and tail until riding.
+    // Bus effects continue to mix buffered samples while the tree is paused.
+    // Inventory pauses ride sounds separately and keeps the music playing.
     public override void _Notification(int what)
     {
-        if (what == NotificationPaused && _reverb != null) SilenceReflections();
+        if (what == NotificationPaused)
+        {
+            if (_reverb != null) SilenceReflections();
+            SetMusicRoom(false);
+        }
+        else if (what == NotificationUnpaused) SetMusicRoom(true);
     }
 
     private void SilenceReflections() => _reverb.Dry = _reverb.Wet = 0;

@@ -2,6 +2,12 @@
 
 > **3D campaign production notes.** The recordings under `docs/music/` are reference tracks. The proposed arrangements below describe planned work. Use the [mission and event guide](GAMEPLAY_REVIEW.md#route-events) for gameplay context.
 
+## Music mix
+
+The [adaptive score](../scripts/game/GameAudio.Score.cs) uses the **Music** bus, including the quiet score aboard ship. To suggest a radio playing a few steps away, the mixer narrows the direct sound to 42% stereo width, softens the bass with a 180 Hz shelf and rolls off the treble with a 3.4 kHz low-pass filter. A short stereo reverb fills the gaps between notes. The original recordings stay intact.
+
+**Music** controls the whole signal. **Reverb & echo** adjusts the reflection along with the environmental effects. On Balanced at the default 70%, the reverb uses 94% dry and 17.5% wet. At zero the music keeps its speaker tone. Pausing silences the tail; opening Inventory during a ride keeps the music playing. The music never goes through the biome echoes or the SFX volume control.
+
 ## Live effects
 
 During a trick chain the synchronized lead rises by 2 dB per completed air trick, up to four steps. A perfect landing adds a step within that limit. Passing 300 pixels in a grind also brings up the lead. Listen for the melody to recede after the phrase ends while the beat continues.

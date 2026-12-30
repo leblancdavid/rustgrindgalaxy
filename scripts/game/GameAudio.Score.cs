@@ -5,9 +5,39 @@ public partial class GameAudio
 {
     private const int Rate = 22050;
     private AudioStreamPlayer _score, _drums, _lead, _wind, _motor;
+    private AudioEffectReverb _musicRoom;
     private float _phrase;
     private int _sector = -1;
     private readonly int[] _roots = { 38, 41, 36, 40, 35, 39 };
+
+    private void PrepareMusic()
+    {
+        if (!_playback) return;
+        int music = AudioServer.GetBusIndex("Music");
+        // Focus the direct song like a nearby radio. Keep the bass notes,
+        // roll off the cymbals, then let the room spread out around it.
+        AudioServer.AddBusEffect(music, new AudioEffectStereoEnhance
+            { PanPullout = .42f, TimePulloutMs = 0, Surround = 0 });
+        AudioServer.AddBusEffect(music, new AudioEffectLowShelfFilter
+            { CutoffHz = 180, Gain = .75f, Resonance = .5f, Db = AudioEffectFilter.FilterDB.Filter6Db });
+        AudioServer.AddBusEffect(music, new AudioEffectLowPassFilter
+            { CutoffHz = 3400, Resonance = .5f, Db = AudioEffectFilter.FilterDB.Filter6Db });
+        _musicRoom = new AudioEffectReverb
+        {
+            Dry = .94f, Wet = 0, RoomSize = .30f, Damping = .28f,
+            Hipass = .035f, Spread = .7f, PredelayFeedback = 0
+        };
+        AudioServer.AddBusEffect(music, _musicRoom);
+    }
+
+    private void SetMusicRoom(bool active)
+    {
+        if (_musicRoom == null) return;
+        // Follow Reverb & echo and its preset trim, keeping the whole song
+        // on Music so the SFX fader and biome echoes never affect it.
+        _musicRoom.Wet = active && !AudioServer.IsBusMute(_reflectionBus)
+            ? .25f * AudioServer.GetBusVolumeLinear(_reflectionBus) : 0;
+    }
 
     // All stems wrap on a bar boundary. Generate once per sector, never on a hit.
     private static AudioStreamWav Loop(int count, Func<int,double> sample)
@@ -33,6 +63,7 @@ public partial class GameAudio
     internal void StartScore(int sector, bool ship)
     {
         if (!_playback) return;
+        SetMusicRoom(true);
         if (_score == null)
         {
             _score = Stem("Orbit","Music");
@@ -118,6 +149,7 @@ public partial class GameAudio
 
     internal void StopScore()
     {
+        SetMusicRoom(false);
         if (_score == null) return;
         _score.Stop();
         _lead.Stop();

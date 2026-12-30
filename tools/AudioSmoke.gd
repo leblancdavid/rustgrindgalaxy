@@ -32,6 +32,23 @@ func bridge():
 	assert(not sounds.get_node("Board").playing)
 	return true
 
+func check_music_bus():
+	var music = AudioServer.get_bus_index("Music")
+	# A newly added bus has an empty send, which also goes to Master.
+	assert(AudioServer.get_bus_send(music) in [&"", &"Master"] and not AudioServer.is_bus_bypassing_effects(music))
+	for effect in 4: assert(AudioServer.is_bus_effect_enabled(music,effect))
+	var width = AudioServer.get_bus_effect(music,0)
+	assert(width is AudioEffectStereoEnhance and is_equal_approx(width.pan_pullout,.42))
+	assert(width.time_pullout_ms == 0 and width.surround == 0)
+	var bass = AudioServer.get_bus_effect(music,1)
+	var treble = AudioServer.get_bus_effect(music,2)
+	assert(bass is AudioEffectLowShelfFilter and bass.cutoff_hz == 180 and is_equal_approx(bass.gain,.75))
+	assert(treble is AudioEffectLowPassFilter and treble.cutoff_hz == 3400)
+	var room = AudioServer.get_bus_effect(music,3)
+	assert(room is AudioEffectReverb and room.dry > .9 and room.dry < 1 and room.predelay_feedback == 0)
+	assert(is_equal_approx(room.wet,.175))
+	return room
+
 func run():
 	var args = OS.get_cmdline_user_args()
 	assert("--campaign" in args and DisplayServer.get_name() != "headless")
@@ -62,6 +79,8 @@ func run():
 	assert(sliders.size() == 6 and sliders[4].accessibility_name == "Motor & grind" and sliders[5].accessibility_name == "Reverb & echo")
 	var board = AudioServer.get_bus_index("Board")
 	var room = AudioServer.get_bus_index("Reflections")
+	var music = AudioServer.get_bus_index("Music")
+	var music_room = check_music_bus()
 	var preset = root.gui_get_focus_owner()
 	assert(preset is OptionButton and preset.selected == 0 and preset.item_count == 5)
 	await capture("audio-settings")
@@ -74,6 +93,7 @@ func run():
 	var config = ConfigFile.new()
 	assert(config.load("user://smoke-settings.cfg") == OK and config.get_value("settings","chirps") == 0)
 	assert(AudioServer.is_bus_mute(board) and AudioServer.is_bus_mute(room))
+	assert(music_room.wet == 0 and not AudioServer.is_bus_mute(music))
 	assert(not AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")))
 	sliders[4].value = 75
 	sliders[5].value = 70
@@ -94,6 +114,7 @@ func run():
 		assert(is_equal_approx(pan.pan,.56 if i == 2 else .42))
 		assert(absf(AudioServer.get_bus_volume_db(ambience)-linear_to_db(.60)-[0,3,0,2,-5][i]) < .01)
 		assert(absf(AudioServer.get_bus_volume_db(room)-linear_to_db(.70)-[0,2,-2,0,-6][i]) < .01)
+		assert(is_equal_approx(music_room.wet, .25 * AudioServer.get_bus_volume_linear(room)))
 		assert(absf(AudioServer.get_bus_volume_db(board)-linear_to_db(.75)+(3 if i == 4 else 0)) < .01)
 	assert(not AudioServer.is_bus_mute(board) and not AudioServer.is_bus_mute(room))
 	assert(is_equal_approx(AudioServer.get_bus_volume_linear(board), .75))
@@ -177,6 +198,7 @@ func ride_take():
 	assert(current_scene.has_node("Hud/Loadout") and sounds.get_node("Board").stream_paused)
 	var reverb = AudioServer.get_bus_effect(AudioServer.get_bus_index("Reflections"),3)
 	assert(reverb.dry == 0 and reverb.wet == 0)
+	assert(AudioServer.get_bus_effect(AudioServer.get_bus_index("Music"),3).wet > 0)
 	await tap(KEY_I)
 	for i in 4: await process_frame
 	assert(not current_scene.has_node("Hud/Loadout"))

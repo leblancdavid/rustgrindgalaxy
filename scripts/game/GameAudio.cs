@@ -49,6 +49,7 @@ public partial class GameAudio : Node
             AddBus(bus);
         AudioServer.SetBusSend(AudioServer.GetBusIndex(GameSettings.BoardBus), "SFX");
         PrepareReflections();
+        PrepareMusic();
         // The ride camera follows a 2D simulation. Keep the board in the
         // center and pan distant attacks gently, with both sides under the SFX fader.
         foreach (var (name, panner) in new[] { ("Left", _left), ("Right", _right) })
@@ -57,8 +58,8 @@ public partial class GameAudio : Node
             AudioServer.SetBusSend(bus, "SFX");
             AudioServer.AddBusEffect(bus, panner);
         }
-        // Restrain the metallic edge of overlapping shots without filtering
-        // the score, radio or knocks. Keep the peak limiter last in every mix.
+        // Restrain the metallic edge of overlapping shots on SFX.
+        // Keep the peak limiter last in every mix.
         int effects = AudioServer.GetBusIndex("SFX");
         AudioServer.AddBusEffect(effects, new AudioEffectHighShelfFilter
             { CutoffHz = 3200, Gain = .915f, Resonance = .5f, Db = AudioEffectFilter.FilterDB.Filter6Db });
@@ -208,6 +209,7 @@ public partial class GameAudio : Node
         _right.Pan = Headphones ? .56f : .42f;
         _left.Pan = -_right.Pan;
         AudioServer.SetBusEffectEnabled(0, _nightEffect, _settings.Preset == ListeningPreset.Night);
+        SetMusicRoom(CanProcess());
     }
 
     private static int AddBus(string name)
