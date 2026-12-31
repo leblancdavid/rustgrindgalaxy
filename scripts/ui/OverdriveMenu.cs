@@ -43,6 +43,7 @@ internal partial class OverdriveMenu : Control
     protected Texture2D? Rider { get; private set; }
     internal GameSettings Settings { private get; set; } = null!;
     internal virtual Vector2 ListOrigin => new(55,159);
+    internal virtual Vector2 RadioOrigin => new(600,439);
     internal virtual Color MessageInk => new("d2e5f9");
     internal virtual float PauseShade => .36f;
     internal virtual bool PausePortrait => false;
@@ -134,7 +135,7 @@ internal partial class OverdriveMenu : Control
             Stamp(Heading,42,61,Paper);
         }
         DrawSetTransformMatrix(Transform2D.Identity);
-        Hints(503,GameUi.Paper);
+        Hints(Heading == "PAUSED" ? 524 : 503,GameUi.Paper);
     }
 
     protected void Rail(Vector2 a, Vector2 b)

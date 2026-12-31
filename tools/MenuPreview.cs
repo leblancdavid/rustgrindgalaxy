@@ -18,6 +18,11 @@ internal partial class MenuPreview : OverdriveMenu
     {
         Look.Orbit => new(514,159), Look.Ticket => new(486,126), _ => base.ListOrigin
     };
+    internal override Vector2 RadioOrigin => _look switch
+    {
+        Look.Orbit => new(38,412), Look.Ticket => new(79,359),
+        Look.Original => new(20,455), _ => base.RadioOrigin
+    };
 
     internal override void SetPage(string heading, bool pause, bool back, Texture2D? rider)
     {
@@ -30,8 +35,9 @@ internal partial class MenuPreview : OverdriveMenu
         if (_look == Look.Overdrive) { base._Draw(); return; }
         bool orbit = _look == Look.Orbit;
         if (orbit) Chart(); else Pass();
-        Hints(orbit ? 503 : 460,orbit ? GameUi.Paper : Ink);
-        float x = orbit ? 38 : 752;
+        bool pauseMenu = Heading == "PAUSED";
+        Hints(pauseMenu ? 524 : orbit ? 503 : 460,orbit || pauseMenu ? GameUi.Paper : Ink);
+        float x = orbit || pauseMenu ? 38 : 752;
         DrawRect(new(x,492,169,26),new Color(Night,.9f));
         Type(this,orbit ? "F6    /    B   ORBIT" : "F6    /    C   TICKET",x,510,13,new("c8dcea"),169,HorizontalAlignment.Center);
     }

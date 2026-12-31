@@ -348,7 +348,7 @@ func long_mix():
 				rider.position.x += 5*direction
 				if tick == 88:
 					assert(wind.pan*direction > 0)
-					assert(sounds.get_node(ZONES[zone]).playing and sounds.get_node("Orbit").playing)
+					assert(sounds.get_node(ZONES[zone]).playing and (radio_playing() or sounds.get_node("Orbit").playing))
 					assert(sounds.get_node("Board").playing and not current_scene.TimedOut)
 					route.SnapRail(current_scene)
 				if tick in [95,113,131]:

@@ -24,6 +24,7 @@ public partial class GameMenu : CanvasLayer
     private Action? _back;
     private bool _pause, _backPressed;
     private Button? _apply;
+    private Button? _nextTrack;
     private Action<int>? _switchTab;
     private int _capture = -1;
     private Key[] _draft = Array.Empty<Key>();
@@ -107,6 +108,7 @@ public partial class GameMenu : CanvasLayer
             _page.Position = _display.ListOrigin;
         }
         foreach (var row in _actions) row.SetFramed(framed);
+        if (_nextTrack != null) _nextTrack.Position = _display.RadioOrigin;
         _page.ResetSize();
     }
 
@@ -129,6 +131,8 @@ public partial class GameMenu : CanvasLayer
             node.QueueFree();
         }
         _actions.Clear();
+        _nextTrack?.QueueFree();
+        _nextTrack = null;
         _apply = null;
         _switchTab = null;
         _simple = simple;
@@ -217,6 +221,7 @@ public partial class GameMenu : CanvasLayer
                 GetParent() is World w ? $"{w.Objective()}   ·   {w.GetTotalCollectedMinerals()} minerals   ·   {w.ScrapCollected} scrap" :
                 Campaign.Title(_state.Data);
             Page("Paused", $"Slot {_state.Slot}   /   {info}", Resume);
+            if (GetParent() is World && _state.Sounds.RadioEnabled) ShowRadio();
             Add("Resume", Resume, true);
             Add("Settings", () => Options());
             if (GetParent() is World world)
@@ -314,6 +319,42 @@ public partial class GameMenu : CanvasLayer
     {
         GetTree().Paused = false;
         QueueFree();
+    }
+
+    private void ShowRadio()
+    {
+        var audio = _state.Sounds;
+        var button = _nextTrack = new Button
+        {
+            Name = "NextTrack", Flat = true, FocusMode = Control.FocusModeEnum.None,
+            MouseDefaultCursorShape = Control.CursorShape.PointingHand,
+            Position = _display.RadioOrigin, Size = new(332,65)
+        };
+        _shade.AddChild(button);
+        void Refresh()
+        {
+            button.AccessibilityName = $"Grind Radio: {audio.RadioTitle}. Next track [{Settings.QuickHint}]";
+            button.QueueRedraw();
+        }
+        button.Pressed += () =>
+        {
+            audio.Play(GameAudio.Cue.Click);
+            audio.NextRecord();
+            Refresh();
+        };
+        GameUi.FollowInput(button,Settings,Refresh);
+        button.Draw += () =>
+        {
+            var accent = button.IsHovered() ? GameUi.Amber : GameUi.Cyan;
+            GameUi.Faceplate(button,new(0,0,332,65),12,GameUi.Ink,accent);
+            ReadOnlySpan<int> bars = [6,11,15,8,12];
+            for (int i=0;i<bars.Length;i++)
+                GameUi.Slab(button,new(25+i*4,29-bars[i],3,bars[i]),accent,1);
+            button.DrawString(GameUi.Display,new(51,29),Settings.Mix[0] == 0 ? "GRIND RADIO  /  MUTED" : "GRIND RADIO",
+                fontSize:14,modulate:accent);
+            button.DrawString(GameUi.Italic,new(22,52),audio.RadioTitle,HorizontalAlignment.Left,208,18,GameUi.Paper);
+            GameUi.Prompt(button,new(221,24),Settings.QuickHint,"Next track",GameUi.Paper,true);
+        };
     }
 
     private void Options(Action? returnHome = null)
@@ -496,7 +537,7 @@ public partial class GameMenu : CanvasLayer
     private Func<bool> Comfort(GridContainer grid)
     {
         grid.AddThemeConstantOverride("h_separation",18);
-        grid.AddThemeConstantOverride("v_separation",3);
+        grid.AddThemeConstantOverride("v_separation",_state.Sounds.HasRadio ? 2 : 3);
         var preset = SettingChoice(grid,"Listening preset",
             ["Balanced","Immersive","Headphones","Night mode","Combat focus"],(int)Settings.Preset);
         string Detail() => (ListeningPreset)preset.Selected switch
@@ -510,6 +551,16 @@ public partial class GameMenu : CanvasLayer
         void Describe() => _message.Text = Detail() + " Apply to save.";
         preset.ItemSelected += _ => Describe();
         preset.FocusEntered += Describe;
+        OptionButton? music = null;
+        if (_state.Sounds.HasRadio)
+        {
+            music = SettingChoice(grid,"Mission music",["Grind Radio","Adaptive score"],Settings.GrindRadio ? 0 : 1);
+            void MusicHint() => _message.Text = music.Selected == 0
+                ? $"Shuffle songs during rides. Pause and press {Settings.QuickHint} to skip."
+                : "Music follows your speed, tricks and combat. Apply to save.";
+            music.FocusEntered += MusicHint;
+            music.ItemSelected += _ => MusicHint();
+        }
         var mix = (int[])Settings.Mix.Clone();
         for (int i=0;i<mix.Length;i++)
         {
@@ -520,7 +571,7 @@ public partial class GameMenu : CanvasLayer
                 GameSettings.ReflectionsBus => "Reverb & echo",
                 var bus => bus
             };
-            var slider = Volume(grid,name,mix[i],26);
+            var slider = Volume(grid,name,mix[i],music == null ? 26 : 22);
             slider.ValueChanged += n => mix[index]=(int)n;
         }
         CheckBox Toggle(string name, bool value)
@@ -551,6 +602,7 @@ public partial class GameMenu : CanvasLayer
         return () =>
         {
             Settings.Preset = (ListeningPreset)preset.Selected;
+            if (music != null) Settings.GrindRadio = music.Selected == 0;
             Settings.Chirps = chirps.ButtonPressed;
             Settings.Numbers = numbers.ButtonPressed;
             Settings.ReducedFlash = flash.ButtonPressed;
@@ -623,10 +675,10 @@ public partial class GameMenu : CanvasLayer
                 GetViewport().SetInputAsHandled();
                 _switchTab(step);
             }
-            else if (_apply != null && GameSettings.QuickAction(e))
+            else if ((_apply ?? _nextTrack) is Button quick && GameSettings.QuickAction(e))
             {
                 GetViewport().SetInputAsHandled();
-                _apply.EmitSignal(Button.SignalName.Pressed);
+                quick.EmitSignal(Button.SignalName.Pressed);
             }
             else if (_back != null && e.IsActionPressed("ui_cancel"))
             {

@@ -331,6 +331,13 @@ public partial class GameAudio
         {
             case CombatDroneEnemy { PressWarning:true } boss:
                 _duck = 5;
+                // The first tick can coincide with a full-band downbeat. Make
+                // space in that same audio block, then ease into the usual dip.
+                if (start && RadioMix)
+                {
+                    _musicDip = 12;
+                    ApplyRadioLevel();
+                }
                 float t = boss.PressProgress;
                 if (boss.StrikePattern == 0)
                 {

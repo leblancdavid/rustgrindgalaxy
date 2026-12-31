@@ -1,6 +1,6 @@
 # Rust Grind Galaxy sound effects and dialogue
 
-> **Sound in the 3D campaign.** All speech is captioned, with short electronic phrases for the characters. The [soundtrack plan](MUSIC_PLAN.md) covers the adaptive score.
+> **Sound in the 3D campaign.** All speech is captioned, with short electronic phrases for the characters. The [soundtrack guide](MUSIC_PLAN.md) covers Grind Radio and the adaptive score.
 
 ### Combat and the ship
 
@@ -57,7 +57,7 @@ Start with a length of steel rail. Drag a bolt along it for the grind, snap a cl
 
 Let the machinery sound old enough to need repairs. Give the board a smooth electric drive underneath the loose fittings. Save the clearest electronic sounds for things the player needs to understand: a shield catching a shot, a weapon about to fire, a familiar voice on the radio.
 
-**In the current build:** [GameAudio](../scripts/game/GameAudio.cs) uses 194 short WAVs and 45 Vorbis tracks. [Riding, weather and warnings](../scripts/game/GameAudio.Ride.cs) use 33 loops, [patrols](../scripts/game/GameAudio.Mobs.cs) use four and [ship equipment](../scripts/world/ShipDeck.Audio.cs) uses five. The other three tracks are stereo opening scenes. The [story player](../scripts/game/GameAudio.Story.cs) adds speech and knocks separately. The [score](../scripts/game/GameAudio.Score.cs) follows speed, tricks and danger.
+**In the current build:** [GameAudio](../scripts/game/GameAudio.cs) uses 194 short WAVs and 45 Vorbis tracks for effects and story scenes. [Riding, weather and warnings](../scripts/game/GameAudio.Ride.cs) use 33 loops, [patrols](../scripts/game/GameAudio.Mobs.cs) use four and [ship equipment](../scripts/world/ShipDeck.Audio.cs) uses five. The other three tracks are stereo opening scenes. The [story player](../scripts/game/GameAudio.Story.cs) adds speech and knocks separately. The [adaptive score](../scripts/game/GameAudio.Score.cs) follows speed, tricks and danger. The optional [Grind Radio](MUSIC_PLAN.md#grind-radio) library adds 25 Side Roads songs and 80 Night Service songs.
 
 ### Listening presets
 
@@ -73,7 +73,7 @@ Choose a **Listening preset** under **Settings → Sound and accessibility**, th
 | 0:22.28 | Night mode | Compresses louder sounds on the master bus, with a small lift for quiet sounds and ambience. |
 | 0:29.70 | Combat focus | Lowers the score and motor by 3 dB, ambience by 5 dB and reflections by 6 dB. Brings enemy warnings forward by lowering competing effects during windups. |
 
-Under **Settings → Sound and accessibility**, **Hear Ren** previews Ren, Iva and crew in turn. **Dialogue chirps** defaults on. Disable it and choose **Apply** to keep text, steel knocks, opening machinery and warnings without speech. **UI** controls the radio, knocks, menus and station actions. **SFX** controls riding, combat, pickups and opening machinery. **Ambience** controls ventilation, environmental sound and weather. The **Music** slider controls the three score layers.
+Under **Settings → Sound and accessibility**, **Hear Ren** previews Ren, Iva and crew in turn. **Dialogue chirps** defaults on. Disable it and choose **Apply** to keep text, steel knocks, opening machinery and warnings without speech. **UI** controls radio speech, knocks, menus and station actions. **SFX** controls riding, combat, pickups and opening machinery. **Ambience** controls ventilation, environmental sound and weather. The **Music** slider controls the adaptive score and [Grind Radio](MUSIC_PLAN.md#grind-radio). During a song, listen for the music to recede as Iva speaks and as the first Keeper warning sounds. The direct flying patrols have a wider stereo image; their echoes still follow the room.
 
 **Motor & grind** starts at 75% and covers drive, Overclock, held charge, rail joints and sustained rail friction. Lower it to keep the brief latch, release and rail failure cues clear on long rides. **Reverb & echo** starts at 70%. It controls environmental reflections and the separate, much quieter room reflection on [Music](MUSIC_PLAN.md#music-mix). At zero, you can still hear the original impacts and the direction of approaching enemies. Muting SFX silences the motor and environmental reflections while music follows its own volume slider.
 
@@ -234,6 +234,8 @@ Run `python tools/BuildSounds.py --check` to check the decoded files without the
 ## Recording the game mix
 
 Run [AudioSmoke.gd](../tools/AudioSmoke.gd) in a window with Godot 4.6 .NET. Use disposable settings and saves. Run smoke tests one at a time.
+
+The windowed tests play Grind Radio when the local songs are installed and enabled. Keep captures containing these songs local. For the public previews below, record in a clean copy without the optional library.
 
 ```sh
 godot --path . --windowed --max-fps 60 --script res://tools/AudioSmoke.gd -- --mission-smoke --campaign --540p --survey-seed=731 --record-effects

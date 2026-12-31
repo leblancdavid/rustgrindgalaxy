@@ -26,6 +26,17 @@ func frames(count := 5):
 	for i in count:
 		await physics_frame
 
+func radio_playing():
+	var audio = root.get_node("GameState/Sounds")
+	var player = audio.get_node_or_null("GrindRadio")
+	if not player or not player.playing: return false
+	assert(not player.stream_paused and player.bus == "Music")
+	assert(player.stream is AudioStreamOggVorbis and not player.stream.loop)
+	assert(is_equal_approx(player.pitch_scale, 1.0))
+	for stem in ["Orbit", "Pulse", "Rail"]:
+		assert(not audio.has_node(stem) or not audio.get_node(stem).playing)
+	return true
+
 func finish(marker):
 	unload_current_scene()
 	# Fixed-step windowed runs can finish while the last hit or crash is still playing.

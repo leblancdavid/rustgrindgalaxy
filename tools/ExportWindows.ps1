@@ -21,7 +21,7 @@ try {
     # Include imported runtime assets, including dynamic loads from C#. Leave
     # out test scripts, galleries, reference music and local work in progress.
     foreach ($dir in 'assets','scenes','scripts','animations','characters','world') {
-        robocopy "$root/$dir" "$stage/$dir" /E /XD _staging _animtest _candidates /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+        robocopy "$root/$dir" "$stage/$dir" /E /XD _staging _animtest _candidates GrindRadio /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
         if ($LASTEXITCODE -ge 8) { throw "Failed to stage $dir" }
     }
     foreach ($file in 'RustGrindGalaxy.csproj','RustGrindGalaxy.sln','project.godot','icon.svg') {

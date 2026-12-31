@@ -19,11 +19,19 @@ public partial class GameAudio
         return voice;
     }
 
-    private static void Line(Node owner, string clip, bool radio = false)
+    private void Line(Node owner, string clip, bool radio = false)
     {
         var voice = Local(owner, "Dialogue", "UI");
         voice.Stream = GD.Load<AudioStreamWav>($"{Folder}{clip}.wav");
-        voice.VolumeDb = -11;
+        bool overMusic = RadioMix && owner is World;
+        if (overMusic)
+        {
+            _speech = voice;
+            // Protect the first syllable before the next mixer update.
+            _speechDip = Mathf.Max(_speechDip, 2);
+            ApplyRadioLevel();
+        }
+        voice.VolumeDb = overMusic ? -8 : -11;
         voice.Play();
         if (radio)
         {

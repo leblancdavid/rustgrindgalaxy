@@ -108,6 +108,8 @@ For a solo run, open **Bridge → [Arcade](docs/GAMEPLAY_REVIEW.md#style-and-arc
 
 In **Settings → Sound and accessibility**, choose a [listening preset](docs/SFX_PLAN.md#listening-presets): **Balanced**, **Immersive**, **Headphones**, **Night mode** or **Combat focus**. Changing presets preserves your six volume sliders, including **Motor & grind** and **Reverb & echo**. **Hear Ren** cycles through the radio voices. Turning off **Dialogue chirps** keeps the captions, steel knocks and combat warnings.
 
+With the local [Grind Radio](docs/MUSIC_PLAN.md#grind-radio) tracks installed, **Mission music** lets you choose the shuffled playlist or the adaptive score. Pause a campaign ride to see the song and press **F / X** or click **Next track** to skip. The ship keeps its quieter score. A fresh checkout plays the adaptive score automatically.
+
 ## Verify the game
 
 Run `pwsh -File tools/RunTests.ps1` with PowerShell 7 for the build, rider logic tests, sequential Godot checks and seeded balance simulation. Use `-Godot "path/to/godot"` to select a Godot 4.6 .NET executable. See [verification](docs/GAMEPLAY_REVIEW.md#verification-and-remaining-playtests) for individual runs.

@@ -101,7 +101,7 @@ func run():
 	assert(player.GodMode and current_scene.has_node("LevelRoot/TileLevelIndustrial/SpawnedActors/MovingTarget"))
 	assert(not current_scene.find_child("CourierShuttle",true,false))
 	if DisplayServer.get_name() != "headless":
-		for voice in ["Orbit","Pulse","Board","Air"]:
+		for voice in ["Board","Air"] if radio_playing() else ["Orbit","Pulse","Board","Air"]:
 			assert(state.get_node("Sounds/"+voice).playing)
 	await pad(JOY_BUTTON_A,true)
 	assert(player.JumpCharge > 0)

@@ -5,6 +5,7 @@
     <Nullable>annotations</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="**/_staging/**/*.cs" />
     <Compile Remove="tools/Simulation/**/*.cs" />
     <Compile Remove="tools/LogicTests/**/*.cs" />
     <Compile Remove="tools/*.cs" Condition="'$(Configuration)' == 'ExportRelease'" />

@@ -64,6 +64,18 @@ public partial class GameAudio
     {
         if (!_playback) return;
         SetMusicRoom(true);
+        _missionSector = ship ? -1 : sector;
+        _lift = _phrase = 0;
+        if (!ship)
+        {
+            PrepareRadio();
+            if (RadioEnabled && PlayRecord()) return;
+        }
+        StartSynth(sector, ship);
+    }
+
+    private void StartSynth(int sector, bool ship)
+    {
         if (_score == null)
         {
             _score = Stem("Orbit","Music");
@@ -110,7 +122,6 @@ public partial class GameAudio
         }
         foreach (var voice in new[] { _score,_drums,_lead })
             if (!voice.Playing) voice.Play();
-        _lift = _phrase = 0;
         _lead.VolumeDb = -60;
         _score.VolumeDb = ship ? -22 : -16;
         _drums.VolumeDb = ship ? -60 : -19;
@@ -131,7 +142,7 @@ public partial class GameAudio
 
     internal void RideSound(PlayerController rider, bool boss, bool danger, float waveDistance, float dt)
     {
-        if (!_playback || _score == null) return;
+        if (!_playback || _missionSector < 0) return;
         float speed = Mathf.Clamp(Mathf.Abs(rider.Velocity.X)/360,0,1);
         float k = 1-Mathf.Exp(-6*dt);
         BoardSound(rider,dt);
@@ -140,6 +151,7 @@ public partial class GameAudio
         _phrase = rider.IsDead ? 0 : Mathf.Max(0,_phrase-dt);
         if (_phrase<=0) _lift = 0;
         if (rider.IsGrinding && speed > .25f) _phrase = Mathf.Max(_phrase,1);
+        if (_onAir) return;
         _score.VolumeDb = Mathf.Lerp(_score.VolumeDb,-16-_duck,k);
         _lead.VolumeDb = Mathf.Lerp(_lead.VolumeDb,(_phrase > 0 ? -21+_lift*2 : boss ? -26 : -60)-_duck,k);
         _drums.VolumeDb = Mathf.Lerp(_drums.VolumeDb,(boss ? -11 : danger ? -14 : -23+speed*4)-_duck,k);
@@ -147,13 +159,22 @@ public partial class GameAudio
             Mathf.Lerp(_score.PitchScale,boss ? 1.125f : danger ? 1.06f : 1,k);
     }
 
-    internal void StopScore()
+    private void StopSynth()
     {
-        SetMusicRoom(false);
         if (_score == null) return;
         _score.Stop();
         _lead.Stop();
         _drums.Stop();
+        _lead.PitchScale = _score.PitchScale = _drums.PitchScale = 1;
+    }
+
+    internal void StopScore()
+    {
+        if (!_playback) return;
+        SetMusicRoom(false);
+        _missionSector = -1;
+        StopRadio();
+        StopSynth();
         StopRide();
         _ship.Stop();
         foreach (var (cue, effect) in _effects)
@@ -162,6 +183,5 @@ public partial class GameAudio
             if (effect.UI || cue == Cue.Extract) continue;
             foreach (var voice in effect.Takes) voice.Stop();
         }
-        _lead.PitchScale = _score.PitchScale = _drums.PitchScale = 1;
     }
 }

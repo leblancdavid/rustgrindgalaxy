@@ -174,6 +174,7 @@ public sealed class GameSettings
     public static readonly int[] Scales = { 50, 67, 75, 85, 100 };
     public int Mode, Resolution = 1, Limit, Samples = 2, Volume = 100, RenderScale = 4;
     public bool Vsync = true, Chirps = true;
+    internal bool GrindRadio { get; set; } = true;
     public bool Numbers = true, ReducedFlash, ReducedMotion, Vibration = true, Hints = true, Contrast;
     public const string BoardBus = "Board", ReflectionsBus = "Reflections";
     public static readonly string[] Buses = { "Music","SFX","Ambience","UI",BoardBus,ReflectionsBus };
@@ -203,6 +204,7 @@ public sealed class GameSettings
             Hints = Read("hints",1,1) == 1;
             Chirps = Read("chirps",1,1) == 1;
             ToggleStyle = Read("toggle_style",1,1) == 1;
+            GrindRadio = Read("grind_radio",1,1) == 1;
             int preset = _file.GetValue("settings","listening",0).AsInt32();
             Preset = Enum.IsDefined((ListeningPreset)preset) ? (ListeningPreset)preset : ListeningPreset.Balanced;
             for (int i=0;i<Mix.Length;i++) Mix[i] = Read(Buses[i],Mix[i],100);
@@ -363,6 +365,7 @@ public sealed class GameSettings
         _file.SetValue("settings","contrast",Contrast ? 1 : 0);
         _file.SetValue("settings","hints",Hints ? 1 : 0);
         _file.SetValue("settings","chirps",Chirps ? 1 : 0);
+        _file.SetValue("settings","grind_radio",GrindRadio ? 1 : 0);
         _file.SetValue("settings","listening",(int)Preset);
         ApplyMix();
         return _file.Save(Path) == Error.Ok;

@@ -296,7 +296,7 @@ func run():
 				# The fight stays on the HUD through the respawn, even out of attack range.
 				assert(world.ProgressText().contains("Defeat the guardian") and world.Objective().ends_with(" HP"))
 				assert(root.get_camera_3d().size >= zoom-.1)
-				if DisplayServer.get_name() != "headless":
+				if DisplayServer.get_name() != "headless" and not radio_playing():
 					for stem in ["Orbit","Pulse","Rail"]:
 						assert(root.get_node("GameState/Sounds/"+stem).pitch_scale > 1.12)
 				await capture("guardian-respawn")

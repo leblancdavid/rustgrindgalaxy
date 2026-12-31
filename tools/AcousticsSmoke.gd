@@ -81,7 +81,9 @@ func sources():
 	var wet = view.get_node("AirMobRoom")
 	var ground = view.get_node("GroundMob")
 	assert(view.get_node("RiderListener").is_current())
-	assert(air is AudioStreamPlayer3D and air.bus == "SFX" and wet.bus == "Reflections")
+	var direct = "RadioPatrol" if radio_playing() else "SFX"
+	assert(air is AudioStreamPlayer3D and air.bus == direct and wet.bus == "Reflections")
+	if direct == "RadioPatrol": assert(AudioServer.get_bus_send(AudioServer.get_bus_index(direct)) == "SFX")
 	var rotor = spawn("Rivet Rotor",480)
 	var bat = spawn("Echo Bat",-590)
 	var roller = spawn("Slag Roller",165)
@@ -95,6 +97,8 @@ func sources():
 	await frames(22)
 	assert(air.volume_db > far+9 and air.attenuation_filter_cutoff_hz > cutoff+5000)
 	assert(wet.volume_db - air.volume_db < send - 6)
+	if direct == "RadioPatrol":
+		assert(absf(sounds.get_node("GrindRadio").volume_db + 5.5) < .1)
 	paused = true
 	await frames(5)
 	assert(air.stream_paused and wet.stream_paused and reverb.dry == 0 and reverb.wet == 0)

@@ -78,9 +78,10 @@ Desktop.ini
 # Art and audio scratch (candidates, sessions, previews) — also .gdignore'd for Godot
 **/_staging/
 
-# Pressure Lock prototypes. Keep the local audition links usable until the score is approved.
+# Local music sessions, listening pages and the optional in-game playlist.
 /docs/music/PressureLock*
 /docs/music/pressure-lock/
 /docs/PressureLock.local.md
+/assets/music/GrindRadio/
 /tools/music/Amp.py
 /tools/music/FLStudio.py

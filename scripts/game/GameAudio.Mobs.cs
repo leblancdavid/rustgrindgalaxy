@@ -22,6 +22,7 @@ public partial class GameAudio
         _listener.MakeCurrent();
         _groundMob = new(view, "GroundMob");
         _airMob = new(view, "AirMob");
+        RoutePatrol();
         PrepareScenery(view, sites, seed.GetHashCode());
         if (_steps != null) return;
         AudioStreamWav[] Feet(string name) => [GD.Load<AudioStreamWav>($"{Folder}{name}.wav"),
@@ -162,6 +163,9 @@ public partial class GameAudio
             (_source, _send) = Pair(name);
             (_outgoing, _outgoingSend) = Pair(name+"B");
         }
+
+        public bool Active => _current != 0;
+        public void Route(string bus) => _source.Bus = _outgoing.Bus = bus;
 
         public void Probe(Vector2 ear, float dt)
         {

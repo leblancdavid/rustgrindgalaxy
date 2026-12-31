@@ -202,7 +202,12 @@ public partial class GameAudio : Node
         PrepareLayers();
     }
 
-    public override void _ExitTree() => _settings.MixChanged -= ApplyPreset;
+    public override void _ExitTree()
+    {
+        _settings.MixChanged -= ApplyPreset;
+        // Every threaded request needs a matching get, even on the last song.
+        if (_loading != null) ResourceLoader.LoadThreadedGet(_loading);
+    }
 
     private void ApplyPreset()
     {
@@ -210,6 +215,7 @@ public partial class GameAudio : Node
         _left.Pan = -_right.Pan;
         AudioServer.SetBusEffectEnabled(0, _nightEffect, _settings.Preset == ListeningPreset.Night);
         SetMusicRoom(CanProcess());
+        RoutePatrol();
     }
 
     private static int AddBus(string name)
