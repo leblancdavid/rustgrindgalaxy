@@ -43,7 +43,7 @@ public partial class ArcadeFixtures : Node
         var records = new StyleRecords();
         if (ride.Grade!="D" || records.Available!=1) return false;
         if (RideUnits.GrindProgress(479.99f,480)!="23.9/24 m" || RideUnits.GrindProgress(480,480)!="24/24 m" ||
-            MissionRoute.Brief(MissionGoal.RailRush,3)!="Grind 32 m in total") return false;
+            MissionRoute.Brief(MissionGoal.RailRush,3,true)!="Grind 64 m in total") return false;
         foreach (var type in new[] { ModuleType.Flip, ModuleType.Grab, ModuleType.Grind })
             for (int i=0;i<TrickModule.Count(type);i++)
             {
@@ -76,9 +76,9 @@ public partial class ArcadeFixtures : Node
                 ride.Bank(records);
                 int total = records.Mastered.Count;
                 if (!records.Mastered.Contains(id) || records.Best[id]!=(type==ModuleType.Grind ? 315 : 2) ||
-                    records.Available!=(total<3 ? 2 : total<6 ? 3 : 4)) return false;
+                    records.Available!=new[] {0,1,3,6,12,24,48,72}.Count(n=>total>=n)) return false;
             }
-        records.Paint = records.Trail = 3;
+        records.Paint = records.Trail = 7;
         var copy = JsonSerializer.Deserialize<StyleRecords>(JsonSerializer.Serialize(records));
         if (copy.Mastered.Count!=72 || !copy.IsValid() || copy.RailPixels!=315 || ride.Grade!="S" ||
             !ride.Distances.EndsWith("15.75 m rail")) return false;
@@ -173,7 +173,18 @@ public partial class ArcadeFixtures : Node
         try
         {
             var race = state.ActiveMission.Race;
-            return state.ActiveMission.Route.MineralRails && race.Previous.Count==best.Ticks+1;
+            if (!state.ActiveMission.Route.MineralRails || race.Previous.Count!=best.Ticks+1) return false;
+            var wrongCourse = new GhostRace { Path = race.Path, Seed = race.Seed+1 };
+            wrongCourse.Load(best);
+            if (wrongCourse.Previous.Count!=0) return false;
+            // Same recording ID, different clock. A 60 Hz finish that's just
+            // slower than a 120 Hz PB must not be reported as a tie.
+            race.PersonalBest = new TrialRecord { TickRate = 2*Engine.PhysicsTicksPerSecond, Ticks = 119, Recording = best.Recording };
+            var wrongClock = new GhostRace { Path = race.Path, Seed = race.Seed };
+            wrongClock.Load(race.PersonalBest);
+            if (wrongClock.Previous.Count!=0 || state.FinishTrial(race,60)!="Finished") return false;
+            race.PersonalBest.Ticks++;
+            return state.FinishTrial(race,60)=="Matched best" && state.Data.Daily==best;
         }
         finally { state.EndPractice(); }
     }

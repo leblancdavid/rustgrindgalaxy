@@ -48,7 +48,7 @@ public partial class GameState
             if (data.CampaignVersion != 1 || !Enum.IsDefined(launch.Goal) || destination.DifficultyTier is < 1 or > 5)
                 return false;
             if (launch.Area < -1 || launch.Area >= Campaign.VisibleAreas(data,destination) ||
-                launch.Area >= 0 && destination.Areas[launch.Area].Goal != launch.Goal) return false;
+                launch.Area >= 0 && destination.Areas[launch.Area].CurrentGoal != launch.Goal) return false;
             Data = data;
             EnsureRecoveredMineralKeys();
             LastMissionResult = null;

@@ -84,6 +84,17 @@ def bake():
     scratches = noise(5, 200, X, Y+.035*wave(X))*.65 + noise(17, 157)*.35
 
     def add(pigment, height, roughness, depth):
+        # Bake the shadow at the foot of a raised edge. Sample in wrapping
+        # tile space at three distances so the fine cuts survive the first
+        # few mip levels without a second material read in the game.
+        hollow = ridge = 0.
+        for radius, weight in ((1, .46), (3, .35), (8, .19)):
+            rim = sum(np.roll(height, d, axis) for axis in (0, 1) for d in (-radius, radius))*.25
+            curve = (rim-height)*depth
+            hollow += weight*np.clip(curve, 0., .48)
+            ridge += weight*np.clip(-curve, 0., .36)
+        pigment = pigment*(1-1.18*hollow+.54*ridge)[..., None]
+        roughness = roughness+.27*hollow-.18*ridge
         slopes = [(np.roll(height, 1, axis)-np.roll(height, -1, axis))*depth
                   for axis in (1, 0)]
         norm = np.sqrt(1+slopes[0]**2+slopes[1]**2)
@@ -98,11 +109,15 @@ def bake():
     drag = Y+.018*wave(X)+.0018*fleck
     rake = ramp(.16, .018, border(27*drag))*ramp(.06, .45, dirt+.15*brush)
     score = np.maximum(score, rake)
-    add(paint("36455c", "efeee3", .51+.33*brush+.10*dirt+.28*score),
-        brush*.14-score*.25, .43+.16*brush-.25*score, .95)
+    scour = border(16*X+2*Y+.025*patina)
+    cut = ramp(.08, .015, scour)*ramp(.21, .59, fleck+.47*patina)
+    add(paint("36455c", "efeee3", .51+.39*brush+.13*dirt+.32*score-.24*cut),
+        brush*.16-score*.25-.18*cut, .42+.16*brush-.25*score+.24*cut, .95)
     chips = ramp(.58, .91, .55*patina+.48*grain+.66*fleck+.32*rake)
     coat = paint("453641", "e3b9a1", .62+.085*grain+.12*dirt+.23*score)
-    add(glaze(coat, "434754", chips), .035*grain-.34*chips-score*.14, .46+.12*dirt-.21*chips, 1.1)
+    undercoat = ramp(.32, .61, .55*patina+.48*grain+.66*fleck+.32*rake)
+    coat = glaze(glaze(coat, "c0c9cf", undercoat*.57), "383c48", chips)
+    add(coat, .035*grain-.34*chips-score*.14, .46+.14*dirt-.21*chips, 1.1)
     u, v = X*2, Y*3
     dx, dy = border(u), border(v)
     seam = np.minimum(np.minimum(dx, dy*.67), (dx+dy*.67-.056)*.71)
@@ -144,8 +159,10 @@ def bake():
     wx, wy = X+.024*fbm(6), Y+.019*fbm(8)
     radius, edge, mineral = cells(6, 9, wx, wy)
     slab = ramp(.002, .14, edge)
-    add(paint("19182b", "abbbce", .22+.38*mineral+.23*slab-.16*radius+.091*dirt+.055*grain),
-        .43*slab-.33*radius+.1*dirt+.04*grain, .75+.12*dirt, 1.6)
+    split = ramp(.034, .004, np.abs(edge-.091+.014*fleck))*ramp(-.07, .48, patina)
+    basalt = paint("19182b", "abbbce", .22+.38*mineral+.23*slab-.16*radius+.091*dirt+.055*grain)
+    add(glaze(basalt, "c4bcc0", split*.66),
+        .43*slab-.33*radius+.1*dirt+.04*grain-.09*split, .75+.12*dirt-.22*split, 1.6)
 
     # Sandstone beds, dressed stone, fractured ice and moss.
     bed = Y+.041*fbm(2, 3)+.016*wave(X)+.009*noise(10, 8)
@@ -217,8 +234,13 @@ def bake():
     cut = np.maximum(ramp(.021, .002, joint), ramp(.042, .027, hole)-.75*bolt)
     chip = ramp(.43, .78, .42*patina+.29*fleck+.31*grain+.22*bevel)
     coat = paint("1a1d2d", "ebd6c2", .59+.072*dirt+.046*grain+.093*brush+.23*bevel-.5*cut)
-    add(glaze(coat, "98a2af", chip+bolt+.47*score),
-        .11*bevel-.39*cut-.17*chip-.15*score+.039*brush, .43+.14*dirt-.22*chip-.14*bolt, 1.3)
+    # Primer shows first on a raised lip. Wiping across it draws the
+    # graphite from the bolt seat into a short streak below the fastener.
+    streak = ramp(.032, .004, np.abs(border(u)-.068+.011*fleck))*ramp(.07, .11, v%1)*ramp(.4, .11, v%1)
+    coat = glaze(coat, "293343", .57*streak+.21*cut)
+    bare = chip+bolt+.64*score+.42*bevel*ramp(-.42, .19, fleck)
+    add(glaze(coat, "a0b1be", bare), .11*bevel-.39*cut-.17*chip-.15*score+.039*brush,
+        .44+.14*dirt-.22*chip-.14*bolt-.11*score, 1.3)
 
     # Incised stone with tarnished metal diamond inlay.
     u, v = border(2*X+.5), border(2*Y+.5)
@@ -413,7 +435,54 @@ def bake():
     add(glaze(coral, "ffad8f", lip*(.68+.22*wave(46*X)*wave(41*Y))),
         .21*lip-.38*cup+.035*grain, .56-.17*lip+.08*patina, 1.59)
 
-    assert len(colors) == len(relief) == 36
+    # Staggered hull plates with jogged seams, quarter-turn fasteners,
+    # sparse inspection marks and rain streaks below the recessed joints.
+    u = X+.23*ramp(.14, .36, border(Y))
+    v = Y*2+.12*ramp(.29, .44, border(u))
+    dx, dy = border(2*u), border(v)
+    seam = np.minimum(np.minimum(dx, dy), (dx+dy-.13)*.707)
+    gap = ramp(.023, .003, seam)
+    rim = ramp(.021, .006, np.abs(seam-.036))
+    stud = np.hypot(dx-.126, dy-.122)
+    recess = ramp(.043, .027, stud)
+    bolt = ramp(.025, .013, stud)
+    streak = ramp(.042, .008, np.abs(dx-.126+.011*dirt))*ramp(.11, .18, v%1)*ramp(.52, .15, v%1)
+    tick = ramp(.08, .065, dy)*ramp(.038, .055, dy)*ramp(.35, .31, dx)*ramp(.2, .22, dx)
+    field = .54+.06*wave(2*u)+.1*brush+.07*dirt+.12*score-.14*streak
+    skin = paint("0e1a2c", "e3e1d8", field-.46*gap+.32*rim-.44*recess+.57*bolt)
+    add(glaze(skin, "d79d51", tick), .036*brush-.56*gap+.08*rim-.28*recess+.12*bolt,
+        .49+.16*patina+.22*gap-.26*bolt-.09*score, 1.61)
+
+    # Overlapping exhaust petals. Blue temper at the lip, straw at the root.
+    u, v = border(X), border(8*Y+.09*wave(X))
+    split = ramp(.104, .024, v)
+    lip = ramp(.062, .019, np.abs(v-.13))
+    band = ramp(.029, .009, np.abs(u-.15))
+    heat = paint("79503c", "5376a5", .53+.51*wave(X)+.17*dirt)
+    steel = paint("141b26", "d3dceb", .55+.12*brush+.19*lip-.51*split+.16*band)
+    add(steel+.39*(heat-.36), .09*lip-.42*split+.05*brush+.16*band,
+        .31+.27*split+.11*patina+.12*grain, 1.3)
+
+    # Alternating, worn lozenges. The toe of each stud is polished smooth.
+    u, v = 6*(X+Y), 6*(X-Y)
+    a, b = border(u), border(v)
+    raised = np.minimum(a+3.6*b, 3.6*(.5-a)+.5-b)
+    tread = ramp(.39, .18, raised)
+    stain = ramp(.19, .74, patina+.18*fleck)
+    deck = paint("182434", "c7cad2", .39+.36*tread+.11*grain+.13*brush+.12*score)
+    add(glaze(deck, "a26039", stain*(1-tread)*.59), .29*tread+.04*grain-.09*score,
+        .68-.35*tread-.19*stain, 1.46)
+
+    # Quilted foil under the frame rails and around pressure tanks.
+    u, v = border(3*(X+Y)), border(3*(X-Y))
+    seam = np.minimum(u,v)
+    loft = ramp(.012, .34, seam)
+    crease = ramp(.07, .013, seam)
+    fold = .14*wave(39*X+3*Y+.45*dirt)+.12*wave(12*Y+4*X+.24*patina)
+    foil = paint("192330", "b6b8b5", .47+.17*loft-.23*crease+.08*grain+fold*(1-loft))
+    add(foil, .39*loft-.16*crease+.14*fold+.022*grain, .51+.15*dirt-.12*loft, 1.32)
+
+    assert len(colors) == len(relief) == 40
     for name, tiles in (("Surfaces", colors), ("Relief", relief)):
         sheet = np.vstack([np.hstack(tiles[i:i+4]) for i in range(0, len(tiles), 4)])
         Image.fromarray(sheet).save(OUTPUT / f"{name}.png", optimize=True)

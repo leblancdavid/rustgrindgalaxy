@@ -102,12 +102,19 @@ internal partial class OverdriveMenu : Control
                 var tint = i%3 == 0 ? Orange : i%3 == 1 ? Gold : Ice;
                 DrawLine(end-new Vector2(1,-.23f)*rng.Next(18,138),end,new Color(tint,rng.NextSingle()*.65f),1+i%3,true);
             }
-            for (int i=0;i<10;i++)
+            // Tuck the streamers behind the pitched hover coils. Each strand
+            // narrows at the nozzle and fades out independently at the tail.
+            var axis = new Vector2(1,-.23f);
+            for (int i=0;i<11;i++)
             {
-                var end = new Vector2(703,401-i*4);
-                var tail = end-new Vector2(1,-.23f)*rng.Next(175,280);
+                float offset = i-5;
+                var end = new Vector2(713,385)+axis*rng.Next(-21,21)+Vector2.Down*offset*2.7f;
+                var jet = end-axis*rng.Next(31,63)+Vector2.Down*offset*.76f;
+                var tail = jet-axis*rng.Next(147,245)+Vector2.Down*offset*2.1f;
                 var streak = i%3 == 0 ? Ice : new("118ccd");
-                DrawPolygon([tail,end,end+Vector2.Down*4],[new(streak,0),streak,streak]);
+                var width = Vector2.Down*(i%3==0 ? 1.3f : 2.2f);
+                DrawPolygon([tail,jet-width,end,jet+width],
+                    [new(streak,0),new(streak,.82f),new(Ice,.04f),new(streak,.82f)]);
             }
             Rail(new(381,545),new(968,410));
             DrawTextureRect(Rider!,new(426,10,527,527),false);

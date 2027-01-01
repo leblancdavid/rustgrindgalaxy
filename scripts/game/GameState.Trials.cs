@@ -10,12 +10,14 @@ public sealed class TrialRecord
     internal static int MaxTicks => LimitSeconds * Engine.PhysicsTicksPerSecond;
     public int Day { get; set; }
     public int Ticks { get; set; }
+    public int TickRate { get; set; } = 60; // Original slots used the default physics rate.
     public bool ExpandedRoute { get; set; }
     public bool NewCrossings { get; set; }
     public bool MineralRails { get; set; }
+    internal double Seconds => (double)Ticks/TickRate;
     public Guid Recording { get; set; }
-    internal bool Valid => Day>=0 && Day<=DateOnly.MaxValue.DayNumber && Ticks>0 && Ticks<=MaxTicks && Recording!=Guid.Empty &&
-        (!NewCrossings || ExpandedRoute) && (!MineralRails || NewCrossings);
+    internal bool Valid => Day>=0 && Day<=DateOnly.MaxValue.DayNumber && Ticks>0 && TickRate is >0 and <=1000 &&
+        Seconds<=LimitSeconds && Recording!=Guid.Empty && (!NewCrossings || ExpandedRoute) && (!MineralRails || NewCrossings);
 }
 
 public partial class GameState
@@ -74,20 +76,42 @@ public partial class GameState
         run.MissionTitle = daily ? $"Daily sprint  /  {DateOnly.FromDayNumber(day):dd MMM yyyy}" :
             $"{SiteLabels()[site]}  /  {index+1:00}";
         string slot = daily ? "daily" : $"{Data.Discoveries.IndexOf(site)}-{index}";
-        var race = new GhostRace { Solo = true, Day = daily ? day : 0, Area = area,
-            Path = ProjectSettings.GlobalizePath($"{SavePath}.{slot}.ghost"), FirstTicks = record?.Ticks ?? -1 };
-        if (record is { Valid:true }) race.Load(record);
+        var race = new GhostRace { Solo = true, Day = daily ? day : 0, Area = area, Index = index, Seed = seed,
+            Path = ProjectSettings.GlobalizePath($"{SavePath}.{slot}.ghost"),
+            PersonalBest = record };
+        if (record is { Valid:true } && record.TickRate==Engine.PhysicsTicksPerSecond) race.Load(record);
         run.Race = race;
         ActiveMission = run;
+        return true;
+    }
+
+    internal bool RetryTrial()
+    {
+        if (ActiveMission?.Race is not { Solo:true } race || SaveError.Length>0) return false;
+        var previous = ActiveMission;
+        var site = race.Area==null ? null : GetDiscovery(previous.DiscoveryId);
+        if (site==null && race.Area!=null) return false;
+        EndPractice();
+        if (!StartTrial(site,race.Index))
+        {
+            ActiveMission = previous;
+            return false;
+        }
+        // After midnight, show the new course before starting its countdown.
+        ActiveMission!.Race!.AutoStart = race.Day==ActiveMission.Race.Day;
         return true;
     }
 
     internal string FinishTrial(GhostRace race,int ticks)
     {
         if (ActiveMission?.Race!=race || !race.Solo || ticks<=0) return "Time expired";
-        if (race.FirstTicks>0 && ticks>=race.FirstTicks) return ticks==race.FirstTicks ? "Matched best" : "Finished";
+        if (race.PersonalBest is { } best)
+        {
+            long difference = (long)ticks*best.TickRate - (long)best.Ticks*Engine.PhysicsTicksPerSecond;
+            if (difference>=0) return difference==0 ? "Matched best" : "Finished";
+        }
         if (ticks>TrialRecord.MaxTicks || race.Trace.Count!=ticks+1) return "Recording unavailable";
-        var record = new TrialRecord { Ticks = ticks, Day = race.Day,
+        var record = new TrialRecord { Ticks = ticks, TickRate = Engine.PhysicsTicksPerSecond, Day = race.Day,
             ExpandedRoute = ActiveMission.Route.Expanded, NewCrossings = ActiveMission.Route.NewCrossings,
             MineralRails = ActiveMission.Route.MineralRails, Recording = Guid.NewGuid() };
         string before = JsonSerializer.Serialize(Data);

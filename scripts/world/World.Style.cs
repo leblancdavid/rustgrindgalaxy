@@ -7,6 +7,7 @@ public partial class World
     private float _stop, _slow;
     private double _speed = 1;
     private bool _slowing, _hitPending;
+    internal bool FirstRailBoost { get; private set; }
     private void WireStyle()
     {
         var settings = _gameState.Settings;
@@ -89,6 +90,12 @@ public partial class World
                 HudLayer.Notify($"Sky rail   /   Speed boost{reward}");
             }
             if (!longGrind) return;
+            if (_mission.Opening && !FirstRailBoost && !_mission.Practice)
+            {
+                FirstRailBoost = true;
+                Player.ApplyGrindBoost(1.3f,1.2f,55);
+                HudLayer.Notify("First long grind   /   Speed boost!",1.5f);
+            }
             HudLayer.Style($"LONG GRIND   /   {RideUnits.Distance(RideStyle.LongGrind)}",GameUi.Amber);
             Sounds.Landed(2,true);
             Sounds.Play(GameAudio.Cue.Combo,pitch:1.2f);

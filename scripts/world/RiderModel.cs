@@ -19,7 +19,7 @@ internal sealed partial class RiderModel
     // Both shoulders share one axle; the riding pose supplies the lead and reach.
     private const float StanceYaw = -.38f, RestArm = -.24f, RestElbow = .5f;
     private static readonly Vector2 Shoulder = new(-.5f,.75f);
-    private static ArrayMesh _fingerPads;
+    private static ArrayMesh _fingerPads, _shoulderBearing;
     private readonly MeshInstance3D[] _rings = new MeshInstance3D[3];
     private readonly MeshInstance3D[] _glow = new MeshInstance3D[3];
     private readonly List<(PlayerController.LooseBoard Board,MeshInstance3D Model)> _debris = new();
@@ -32,7 +32,8 @@ internal sealed partial class RiderModel
     private int _paint, _trail;
     internal Color TrailTint => _trail switch
     {
-        1 => new("45ffc9"), 2 => new("ff6827"), 3 => new("ca72ff"), _ => BoardTint
+        1 => new("45ffc9"), 2 => new("ff6827"), 3 => new("ca72ff"), 4 => new("bbff37"),
+        5 => new("ff539c"), 6 => new("527eff"), 7 => new("ffdb45"), _ => BoardTint
     };
     internal void ColorsFor(StyleRecords style)
     {
@@ -46,6 +47,7 @@ internal sealed partial class RiderModel
         var tint = _paint switch
         {
             1 => new Color("51cfff"), 2 => new Color("ffae24"), 3 => new Color("cc69ed"),
+            4 => new Color("20cf93"), 5 => new Color("f13058"), 6 => new Color("293784"), 7 => new Color("fff6ce"),
             _ => EquipmentArt.RiderColor(_shown,ModuleType.Hull)
         };
         var paint = tint.SrgbToLinear();
@@ -479,15 +481,16 @@ internal sealed partial class RiderModel
 
     internal static Texture2D Portrait(Node parent, out RiderModel model, bool title = false)
     {
-        var viewport = GameUi.PortraitView(parent,title ? new(768,768) : new(570,840));
+        var viewport = GameUi.PortraitView(parent,title ? new(1152,1152) : new(570,840));
         var view = new Node3D { RotationDegrees = title ? new(0,-27,14) : new(0,-29,0) };
         viewport.AddChild(view);
         viewport.AddChild(new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = title ? 63 : 72,
             Position = title ? new(2,12,100) : new(0,9,100), RotationDegrees = new(title ? -10 : -6,0,0),
             Environment = new Godot.Environment {
                 AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new("accbea"),
-                AmbientLightEnergy = .65f } });
-        viewport.AddChild(new DirectionalLight3D { RotationDegrees = new(-35,25,0), LightEnergy = 1.6f });
+                AmbientLightEnergy = .48f } });
+        viewport.AddChild(new DirectionalLight3D { RotationDegrees = new(-42,32,0), LightEnergy = 1.46f,
+            LightColor = new("fff1df"), LightSpecular = .64f });
         model = Display(view,new PlaceholderModels(),null);
         model._portrait = viewport;
         if (title)
@@ -500,9 +503,9 @@ internal sealed partial class RiderModel
             model._arms[1].Rotation = new(0,0,1.42f);
             model._elbows[1].Rotation = new(0,0,.45f);
             model._antenna.Rotation = new(0,0,.65f);
-            model._light.LightEnergy = 2;
+            model._light.LightEnergy = 1.4f;
             viewport.AddChild(new DirectionalLight3D { RotationDegrees = new(-15,-114,0),
-                LightColor = new("64dfff"), LightEnergy = 2.5f });
+                LightColor = new("64dfff"), LightEnergy = 2.15f });
         }
         return viewport.GetTexture();
     }
@@ -525,8 +528,10 @@ internal sealed partial class RiderModel
         model._light.LightEnergy = .7f;
         for (int i=0;i<3;i++)
         {
-            model._rings[i].Position = new(0,-18-i*2,0);
-            model._rings[i].Scale = new(3+i,2,3+i);
+            model._rings[i].Position = new(0,-17.65f-i*2.3f,0);
+            model._rings[i].Scale = new(3+i,1.75f,3+i);
+            model._rings[i].Rotation = Vector3.Right*.07f;
+            model._rings[i].Transparency = .1f+i*.12f;
         }
         return model;
     }
@@ -548,10 +553,11 @@ internal sealed partial class RiderModel
         _head.Scale = new(.83f,.88f,.88f);
         // The visor and its seals wrap around the nose. The side guards meet
         // the same housing under both ears, even through a turn of the head.
-        model.Cowl(_head,new(0,-1.35f,0),new(18,11,15),shadow,profile:PlaceholderModels.Breastplate);
+        model.Cowl(_head,new(0,-1.35f,0),new(18,11,15),shadow,profile:PlaceholderModels.Breastplate)
+            .PrintPanel(end:PanelPrint.Vent);
         var crown = model.Cowl(_head,new(0,3.2f,0),new(20.4f,11.4f,17.7f),rust,
             finish:FinishMap.Armor,profile:PlaceholderModels.Helmet);
-        crown.PrintPanel(top:PanelPrint.Crown);
+        crown.PrintPanel(end:PanelPrint.Vent,top:PanelPrint.Crown);
         crown.SetInstanceShaderParameter("courier_bands",new Vector2(-.065f,.16f));
         model.Cowl(_head,new(3,.15f,0),new(17.9f,6.7f,18.6f),ink,-.045f,profile:PlaceholderModels.LensShell);
         model.Cowl(_head,new(2.25f,3.18f,0),new(19.45f,1.84f,19.2f),shadow,-.065f,profile:PlaceholderModels.LensShell);
@@ -559,49 +565,65 @@ internal sealed partial class RiderModel
         _glass = glass;
         glass.Name = "Visor";
         glass.MaterialOverride = _visor;
-        model.Cowl(_head,new(2.25f,-4.34f,0),new(17.65f,5.45f,17.8f),steel,profile:PlaceholderModels.Breastplate)
+        model.Cowl(_head,new(2.25f,-4.34f,0),new(17.9f,5.45f,18.3f),steel,profile:PlaceholderModels.Breastplate)
             .PrintPanel(end:PanelPrint.Vent);
         using var helmet = new ArmorDetails(paired:true);
-        helmet.Panel(steel,9.4f,3,ArmorDetails.Mark.Intake,new(4.65f,-4.45f),new(3.5f,1.65f),
-            new(-7,-1),new(7.6f,-2.43f),new(8.55f,-3.02f),new(8.1f,-5.02f),new(7.28f,-6.19f),
+        helmet.Panel(steel,9.4f,3,ArmorDetails.Mark.Cheek,new(3.4f,-4.15f),new(5.2f,2.65f),
+            new(-7,-1),new(6.75f,-2.38f),new(7.72f,-3.1f),new(7.56f,-4.96f),new(6.96f,-6.12f),
             new(6.09f,-6.62f),new(1.1f,-6.62f),new(-1.7f,-6),new(-5,-4.7f));
         var ear = new Vector2(-5.65f,.3f);
         helmet.Disc(ink,9.6f,ear,4,4);
         helmet.Hinge(ear,10,4.1f);
-        helmet.Disc(ink,10.5f,ear,1.8f);
-        helmet.Disc(teal,10.62f,ear,1.04f);
+        helmet.Disc(ink,10.5f,ear,2.08f);
+        helmet.Disc(ArmorDetails.Brass,10.59f,ear,1.7f,.36f);
+        helmet.Disc(teal,10.73f,ear,1.53f,.4f,ArmorDetails.Mark.Lens);
         helmet.Disc(ink,9.5f,new(.28f,-4.34f),.7f,.6f);
         helmet.Disc(ArmorDetails.Brass,9.62f,new(.28f,-4.34f),.46f,.32f);
+        // The hinge carries a short brow rail and a replaceable cheek guard.
+        // Both sit under the larger mineral visor when one is fitted.
+        helmet.Bar(ink,9.18f,new(-4.9f,3.32f),new(4.25f,3.12f),.92f,2.15f);
+        helmet.Bar(steel,9.33f,new(-4.38f,3.44f),new(3.84f,3.23f),.42f,.74f);
+        helmet.Bar(ArmorDetails.Brass,9.42f,new(2.18f,3.25f),new(3.8f,3.21f),.38f,.68f);
+        helmet.Bar(ink,9.49f,new(-2.42f,-5.14f),new(.03f,-6.31f),.5f,.8f);
+        helmet.Bar(ArmorDetails.Alloy,9.5f,new(.03f,-6.33f),new(5.85f,-6.33f),.31f,.7f);
+        helmet.Disc(ink,9.49f,new(6.66f,-3.55f),.46f,.68f);
+        helmet.Disc(ArmorDetails.Alloy,9.59f,new(6.66f,-3.55f),.32f,.26f,ArmorDetails.Mark.Bolt);
         model.Fit(_head,helmet.Bake());
         _antenna.Position = new(-9,2,0);
-        model.Box(_antenna,new(0,5,0),new(.85f,10,.85f),ink);
+        model.Cowl(_antenna,new(0,5,0),new(.92f,10,.92f),ink,profile:PlaceholderModels.Bracer);
         model.Cowl(_antenna,new(0,3,0),new(2.4f,5,2.4f),steel,profile:PlaceholderModels.Bracer);
-        model.Cowl(_antenna,new(0,10,0),new(1.8f,2.2f,2),teal,profile:PlaceholderModels.ShoulderCap);
+        model.Cowl(_antenna,new(0,8.96f,0),new(1.98f,1.17f,1.98f),ArmorDetails.Brass,profile:PlaceholderModels.Bracer);
+        model.Cowl(_antenna,new(0,10,0),new(1.73f,1.75f,1.73f),teal,profile:PlaceholderModels.ShoulderCap);
         model.Cowl(_torso,new(0,4,0),new(15,4,13),ink);
         model.Cowl(_torso,new(-2,-3,0),new(15,18,12),ink,finish:FinishMap.Canvas);
         model.Hull(_torso,new(-10,-1,0),new(6,13,10),steel,-.18f);
         model.Hull(_torso,new(-11,-1,0),new(6,9,11),shadow,-.18f);
         model.Cowl(_torso,new(1,-1,0),new(18.7f,12.9f,16.4f),rust,-.09f,FinishMap.Armor,PlaceholderModels.Breastplate)
-            .PrintPanel(end:PanelPrint.Chest)
-            .SetInstanceShaderParameter("courier_chest",true);
+            .PrintPanel(end:PanelPrint.Parcel);
         using var chest = new ArmorDetails(paired:true);
         chest.Disc(ink,9.5f,Shoulder,3.4f,4);
         chest.Plate(ink,8.25f,3,new(5.4f,1.5f),new(7,1.5f),new(8.2f,-.5f),new(6.6f,-3),new(5.4f,-3));
+        chest.Bar(steel,8.47f,new(5.58f,1.46f),new(7.15f,1.46f),.6f,1.8f);
+        chest.Bar(ArmorDetails.Brass,8.44f,new(5.42f,-2.99f),new(6.91f,-2.99f),.53f,1.6f);
         for (int s=-1;s<=1;s+=2)
             model.Hull(_torso,new(6.55f,-.67f,8.2f*s),new(1.08f,2.9f,.5f),teal);
         model.Cowl(_torso,new(-1,-8.9f,0),new(14,1.6f,14),steel);
         model.Cowl(_torso,new(-1,-12,0),new(12,2.6f,14),ink);
-        chest.Bar(steel,7.3f,new(-2.7f,-12),new(.7f,-12),2.6f);
-        chest.Bar(ArmorDetails.Brass,7.5f,new(-1.9f,-12),new(-.1f,-12),1.1f);
+        chest.Grille(steel,7.3f,1,new(-1,-12),4.5f,2.3f);
+        // Return the locking band around the waist, below the parcel seal.
+        chest.Bar(ink,7.51f,new(-5.72f,-6.85f),new(4.86f,-7.69f),1.3f,3);
+        chest.Bar(steel,7.72f,new(-5.43f,-6.76f),new(4.43f,-7.56f),.49f,1.2f);
+        chest.Bar(ArmorDetails.Brass,7.86f,new(2.18f,-7.4f),new(4.12f,-7.53f),.89f,.85f);
         model.Fit(_torso,chest.Bake());
         // Pouch and power sockets swing together about the shoulder pin.
         _torso.AddChild(_pack);
         using var pack = new ArmorDetails(paired:true);
         model.Cowl(_pack,new(-13.1f,-2,0),new(8.5f,13,12),new("905039"),-.18f,FinishMap.Canvas)
-            .Name = "DispatchPouch";
+            .PrintPanel(PanelPrint.Stitch,PanelPrint.Stitch).Name = "DispatchPouch";
         pack.Plate(ink,7,5,new(-18,3),new(-17,4.2f),new(-11,5),new(-9.6f,4.4f),new(-9,3),
             new(-10.3f,0),new(-11.6f,-1.2f),new(-16,-2),new(-17,-1.5f));
-        pack.Plate(rust,7.3f,1,new(-17.4f,3),new(-16.7f,3.7f),new(-11.1f,4.5f),new(-10,3),
+        pack.Panel(rust,7.3f,1,ArmorDetails.Mark.Stitch,new(-13.7f,1.89f),new(3.85f,2.47f),
+            new(-17.4f,3),new(-16.7f,3.7f),new(-11.1f,4.5f),new(-10,3),
             new(-11,1),new(-12,-.2f),new(-16,-1),new(-17,-.6f));
         pack.Disc(ArmorDetails.Brass,7.48f,new(-12,2.4f),.46f,.45f);
         pack.Bar(ink,7.4f,new(-15.2f,4.1f),new(-13,-8),1.55f,3);
@@ -614,10 +636,19 @@ internal sealed partial class RiderModel
         pack.Plate(ink,5.4f,3.8f,port+new Vector2(.6f,1.8f),port+new Vector2(3.5f,2.4f),
             port+new Vector2(4,-2.1f),port+new Vector2(.6f,-1.8f));
         pack.Bar(steel,5.55f,port+new Vector2(.8f,1.9f),port+new Vector2(.8f,-1.9f),1.2f,4.1f);
-        pack.Bar(teal,5,port+Vector2.Up*1.25f,port+Vector2.Down*1.25f,.56f,3);
+        pack.Bar(ink,5.16f,port+Vector2.Up*1.47f,port+Vector2.Down*1.47f,.56f,3.4f);
+        for (int i=0;i<3;i++)
+            pack.Bar(steel,5.63f,port+new Vector2(1.46f+i*.78f,1.55f),
+                port+new Vector2(1.87f+i*.78f,-1.51f),.38f,.55f);
+        // Three luminous vanes across each exhaust lip.
+        for (int i=-1;i<=1;i++)
+        {
+            var a = port+new Vector2(-.41f,.83f*i);
+            pack.Bar(teal,4.78f,a,a+Vector2.Right*.52f,.47f,2.56f);
+        }
         pack.Disc(ink,6.7f,new(-17.1f,1.6f),1.95f,2.8f);
         pack.Disc(ArmorDetails.Alloy,7,new(-17.1f,1.6f),1.48f);
-        pack.Disc(teal,7.3f,new(-17.1f,1.6f),.91f);
+        pack.Disc(teal,7.56f,new(-17.1f,1.6f),1.14f,1,ArmorDetails.Mark.Lens);
         pack.Bar(ink,5,new(-16,4),new(-15,6),1.5f,5);
         pack.Bar(ink,5,new(-15,6),new(-12,6),1.5f,5);
         pack.Bar(ink,5,new(-12,6),new(-11,4),1.5f,5);
@@ -639,6 +670,8 @@ internal sealed partial class RiderModel
                 new(side*2.62f,-2.5f),new(side*2.32f,-3.2f),new(side*1.57f,-3.2f));
             thrust.Bar(ink,2.8f,new(side*1.56f,.1f),new(side*2.37f,-2.75f),.68f,6);
             thrust.Bar(ArmorDetails.Alloy,1.7f,new(side*1.87f,-.42f),new(side*2.14f,-1.32f),.52f,4);
+            for (int j=-1;j<=1;j++)
+                thrust.Bar(ink,3.91f+j*.86f,new(side*1.74f,-.42f),new(side*2.41f,-2.51f),.54f,.42f);
             model.Fit(vane,thrust.Bake());
             model.Box(vane,new(0,-4.2f,0),new(1.5f,.7f,8),teal);
             vane.Rotation = new(0,0,side*.3f);
@@ -648,20 +681,19 @@ internal sealed partial class RiderModel
             arm.Position = new(Shoulder.X,Shoulder.Y,-side*11.8f);
             model.Hull(arm,new(0,-4,0),new(4,10,5),ink,finish:FinishMap.Canvas);
             model.Cowl(arm,new(-.45f,.74f,0),new(10.1f,9.25f,9),rust,-.08f,FinishMap.Armor,PlaceholderModels.ShoulderCap)
-                .PrintPanel(PanelPrint.Shoulder,PanelPrint.Vent);
-            using var joint = new ArmorDetails(paired:true);
-            joint.Bar(steel,3,new(0,0),new(0,-8),2.6f,2);
-            joint.Hinge(new(-.65f,.55f),4.85f,2.25f);
-            model.Fit(arm,joint.Bake());
+                .PrintPanel(PanelPrint.Shoulder,i==0 ? PanelPrint.Unit : PanelPrint.Vent);
+            model.Fit(arm,_shoulderBearing ??= ShoulderBearing()).Name = "Bearing";
             arm.AddChild(elbow);
             elbow.Position = new(0,-UpperArm,0);
             model.Cowl(elbow,default,new(5,5,7),steel);
             var sleeve = model.Cowl(elbow,new(0,-4,0),new(6.9f,6.5f,6.65f),rust,
                 finish:FinishMap.Armor,profile:PlaceholderModels.Bracer);
-            sleeve.PrintPanel(end:PanelPrint.Shoulder);
+            sleeve.PrintPanel(PanelPrint.Vent,PanelPrint.Shoulder);
             sleeve.SetInstanceShaderParameter("courier_bands",new Vector2(0,.265f));
             using var cuff = new ArmorDetails(paired:true);
             cuff.Hinge(default,3.8f,2.4f);
+            cuff.Bar(ink,3.47f,new(-2.23f,-4.76f),new(2.23f,-4.76f),.9f,1.3f);
+            cuff.Bar(ArmorDetails.Alloy,3.58f,new(-1.87f,-4.71f),new(1.87f,-4.71f),.4f,.6f);
             cuff.Solid(PlaceholderModels.Knuckle,new(0,-6.45f,0),new(6.75f,1.86f,7),ink,ArmorDetails.Seal);
             cuff.Bar(teal,3.61f,new(-1.4f,-6.45f),new(1.4f,-6.45f),.56f,.45f);
             model.Fit(elbow,cuff.Bake());
@@ -682,12 +714,14 @@ internal sealed partial class RiderModel
                 glove.Bar(steel,3,new(j*1.7f,-.4f),new(j*1.7f,-1.5f),1.3f,1.6f);
             glove.Plate(shadow,3.2f,3,new(1.6f,-.6f),new(2.14f,-.22f),new(2.86f,-.39f),new(3.7f,-1.74f),
                 new(3.62f,-2.32f),new(3.06f,-2.76f),new(2.44f,-2.54f),new(1.6f,-1.1f));
+            glove.Disc(ink,3.34f,new(2.56f,-1.27f),.61f,.52f);
+            glove.Disc(ArmorDetails.Brass,3.42f,new(2.56f,-1.27f),.35f,.32f);
             model.Fit(hand,glove.Bake());
             model.Fit(fingers,_fingerPads ??= FingerPads());
         }
-        var ring = new TorusMesh { InnerRadius = .74f,OuterRadius = 1,Rings = 24,RingSegments = 6 };
+        var ring = new TorusMesh { InnerRadius = .87f,OuterRadius = 1,Rings = 40,RingSegments = 6 };
         var beam = new StandardMaterial3D { AlbedoColor = Colors.White, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            BlendMode = BaseMaterial3D.BlendModeEnum.Add, Transparency = BaseMaterial3D.TransparencyEnum.Alpha };
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha };
         for (int i=0;i<_rings.Length;i++)
         {
             _rings[i] = new MeshInstance3D { Mesh = ring, MaterialOverride = beam,
@@ -697,6 +731,34 @@ internal sealed partial class RiderModel
         foreach (MeshInstance3D part in _rider.FindChildren("*","MeshInstance3D",true,false))
             if (part.MaterialOverride is ShaderMaterial material && material != _visor)
                 _painted.Add(part);
+    }
+
+    private static ArrayMesh ShoulderBearing()
+    {
+        using var joint = new ArmorDetails(paired:true);
+        var ink = ArmorDetails.Carbon;
+        Color steel = new("697885");
+        joint.Bar(steel,3,new(0,0),new(0,-8),2.6f,2);
+        // Follow the tilted cap over the crown and both ends. The outer lip
+        // stays below the mineral shoulder plates and above the unit number.
+        joint.Plate(ink,4.12f,4.2f,new(-5.25f,3.57f),new(-4.08f,4.84f),new(-2.5f,5.62f),
+            new(.73f,5.68f),new(2.41f,5.11f),new(3.84f,4.04f),new(4.43f,3.12f));
+        joint.Bar(steel,4.27f,new(-3.84f,4.29f),new(2.58f,3.96f),.86f,1.8f);
+        joint.Bar(ArmorDetails.Brass,4.39f,new(1.11f,4.04f),new(2.44f,3.97f),.74f,.72f);
+        // Wrap the forward edge between the two removable side plates.
+        joint.Bar(ArmorDetails.Iron,3.65f,new(3.78f,4.15f),new(4.43f,3.17f),.39f,4);
+        joint.Bar(ArmorDetails.Alloy,3.42f,new(3.88f,4.06f),new(4.07f,3.78f),.42f,3.5f);
+        joint.Bar(ArmorDetails.Brass,2.86f,new(3.33f,4.62f),new(4.28f,3.48f),.39f,.67f);
+        for (int j=0;j<3;j++)
+        {
+            float x = -2.72f+j*1.32f;
+            joint.Bar(ArmorDetails.Iron,3.18f,new(x,5.59f),new(x+.63f,5.61f),.61f,3.2f);
+        }
+        joint.Disc(ink,4.51f,new(-.65f,.55f),2.8f,1.3f);
+        joint.Hinge(new(-.65f,.55f),4.85f,2.25f);
+        joint.Bar(ink,3.1f,new(-1.52f,-4.43f),new(1.52f,-4.43f),.94f,.77f);
+        joint.Bar(ArmorDetails.Alloy,3.22f,new(-1.18f,-4.42f),new(1.18f,-4.42f),.4f,.5f);
+        return joint.Bake();
     }
 
     private static ArrayMesh FingerPads()
@@ -709,6 +771,7 @@ internal sealed partial class RiderModel
                 ArmorDetails.Iron,ArmorDetails.Carbon);
             pads.Plate(ArmorDetails.Iron,2.77f,1,new(x-.64f,-.08f),new(x+.64f,-.08f),
                 new(x+.64f,-.96f),new(x+.36f,-1.36f),new(x-.36f,-1.36f),new(x-.64f,-.96f));
+            pads.Bar(ArmorDetails.Seal,2.84f,new(x-.39f,-.61f),new(x+.39f,-.61f),.24f,.32f);
         }
         return pads.Bake();
     }
@@ -830,6 +893,16 @@ internal sealed partial class RiderModel
             field.SetShaderParameter("charge",loose.Charge);
             field.SetShaderParameter("power",loose.Charge);
         }
+    }
+
+    // The controller and the award labels stay at the finish.
+    internal void LiftOff(float height)
+    {
+        _rider.Position += Vector3.Up*height;
+        _board.Position += Vector3.Up*height;
+        _contact.Hide();
+        RailShadow = Vector3.Zero;
+        BoardReflection = Vector4.Zero;
     }
 
     public void Update(PlayerController player,float time, CombatFeedback feedback = null,bool inTransit = false)

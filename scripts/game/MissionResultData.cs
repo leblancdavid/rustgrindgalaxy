@@ -7,6 +7,9 @@ public sealed class MissionResultData
     internal string DiscoveryId;
     internal int AreaIndex;
     internal string Failure = "";
+    internal string StageLabel = "";
+    internal string NextStage = "";
+    internal bool ExplorationReward;
     internal readonly List<string> NewMedals = new();
     public string Progress { get; set; } = "";
     public string Transmission { get; set; } = "";

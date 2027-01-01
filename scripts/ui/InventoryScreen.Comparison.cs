@@ -16,6 +16,7 @@ public partial class InventoryScreen
     private readonly VBoxContainer _changes = new() { Name = "Totals", SizeFlagsHorizontal = SizeFlags.ExpandFill };
     private readonly VBoxContainer _parts = new() { Name = "Parts", SizeFlagsHorizontal = SizeFlags.ExpandFill };
     private (PlayerLoadout Before, int Slot)? _lastSwap;
+    private Action _pendingComparison;
     private int? _pinnedView;
     private int _target = -1, _dragSlot = -1;
     private VScrollBar InspectorBar => _comparison.Visible ? _comparison.GetVScrollBar() : _info.GetVScrollBar();
@@ -97,6 +98,11 @@ public partial class InventoryScreen
 
     private void ShowView(int index)
     {
+        if (index is 0 or 1 && _pendingComparison != null)
+        {
+            _pendingComparison();
+            _pendingComparison = null;
+        }
         _views.Visible = index >= 0;
         if (_views.Visible) GameUi.FocusLine(false,true,_views.GetChildren().Cast<Button>().ToArray());
         _changes.Visible = index == 0;
@@ -119,6 +125,7 @@ public partial class InventoryScreen
 
     private void ResetComparison()
     {
+        _pendingComparison = null;
         _detailHost = null;
         ShowView(-1);
         if (_target >= 0) _slots.GetChild<Control>(_target).QueueRedraw();
@@ -208,6 +215,8 @@ public partial class InventoryScreen
                 Column(_changes,$"{attack.Name} interval: {attack.TickInterval(type,before):0.###}s → {attack.TickInterval(type,after):0.###}s",GameUi.Cyan);
             return;
         }
+        if (type == ModuleType.Grab && attack?.BuildsPower == true && before.GripBuildSeconds != after.GripBuildSeconds)
+            Column(_changes,$"{EquipmentArt.Name(host)} grip to ×2: {before.GripBuildSeconds:0.##}s → {after.GripBuildSeconds:0.##}s",GameUi.Cyan);
         float start = trick.Duration(type,before.TrickSpeed(type)), end = trick.Duration(type,after.TrickSpeed(type));
         if (Mathf.IsEqualApprox(start,end)) return;
         string label = EquipmentArt.Name(host) + (type is ModuleType.Grind or ModuleType.Grab ? " minimum" : "");
@@ -236,7 +245,13 @@ public partial class InventoryScreen
         // Keep the selected comparison tab as the player moves between candidates.
         int view = _dragSlot < 0 && _pinnedView.HasValue ? _pinnedView.Value :
             old == null && !_placing && _dragSlot < 0 ? 2 : 0;
-        BuildComparison(before,after,totals,slot);
+        if (view==2 && old==null)
+        {
+            _views.GetChild<Button>(1).Visible = totals.Contributes(item.InstanceId) ||
+                before.GetAllModules().Any(m=>m.InstanceId==item.InstanceId);
+            _pendingComparison = () => BuildComparison(before,after,totals,slot);
+        }
+        else BuildComparison(before,after,totals,slot);
         ShowView(view == 1 && !_views.GetChild<Button>(1).Visible ? 0 : view);
     }
 

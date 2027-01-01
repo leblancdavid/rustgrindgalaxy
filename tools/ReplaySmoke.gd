@@ -88,6 +88,17 @@ func run():
 	await frames(3)
 	Input.action_release("trick_flip")
 	await frames(32)
+	# Keep the second gravity well clear of the delayed-damage targets.
+	target.position.x += 1000
+	close.position.x += 1000
+	fixture = load("res://tools/TrickFixtures.cs").new()
+	for grab in [true,false]:
+		fixture.RebindFirst(rider,grab)
+		Input.action_press("trick_flip")
+		await frames(16 if grab else 3)
+		Input.action_release("trick_flip")
+		await frames(35)
+	fixture.free()
 	Input.action_press("trick_alt_flip")
 	await frames(3)
 	Input.action_release("trick_alt_flip")
@@ -99,9 +110,11 @@ func run():
 	ride = JSON.parse_string(lines[-1]).Ride
 	assert(well_damage > 0 and ride.Damage.gravity_well == well_damage and ride.Damage.backdraft == guard_damage)
 	assert(not ride.Damage.has("periodic") and not ride.Damage.has("blast_furnace"))
-	assert(ride.Attempts == 3 and ride.Completed == 2 and ride.Tricks["2"].Completed == 1)
+	assert(ride.Attempts == 5 and ride.Completed == 4 and ride.Tricks["2"].Completed == 1)
 	assert(ride.Tricks["2"].Holds == 1 and ride.Tricks["2"].HoldSeconds > .9 and ride.Tricks["2"].DuringAttacks == 0)
-	assert(ride.Tricks["1"].Name == ride.Tricks["3"].Name and ride.Tricks["1"].Completed == 1)
+	assert(ride.Tricks["1"].Name == ride.Tricks["3"].Name and ride.Tricks["1"].Completed == 2)
+	var swapped = ride.Tricks["1:"+ride.Tricks["2"].InstanceId]
+	assert(swapped.Holds==1 and swapped.Key==1 and swapped.Completed==1 and ride.Tricks["1"].Holds==0)
 	assert(ride.Tricks["3"].Attempts == 1 and ride.Tricks["3"].Completed == 0)
 	assert(state.PrepareReplay(true, "42", true))
 	reload_current_scene()

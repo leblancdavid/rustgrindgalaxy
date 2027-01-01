@@ -5,18 +5,25 @@ using System;
 internal sealed class ArmorDetails : IDisposable
 {
     // Front-face patterns in Hardware.gdshader. The sides and bevel stay bare.
-    internal enum Mark { None, Courier, Intake, Runner, Dial, Bolt=(int)PanelPrint.Bolt, Bezel=(int)PanelPrint.Bezel }
+    internal enum Mark
+    {
+        None, Courier, Intake, Runner, Glass, Lens, Bolt=(int)PanelPrint.Bolt, Bezel=(int)PanelPrint.Bezel,
+        Dial=(int)PanelPrint.Gauge, Sunstone=(int)PanelPrint.Sunstone,
+        Cheek=(int)PanelPrint.Cheek, Stitch=(int)PanelPrint.Stitch, Unit=(int)PanelPrint.Unit
+    }
 
     private readonly SurfaceTool _mesh = new();
     private readonly bool _paired;
+    private readonly FinishMap _paint;
     internal static readonly Color Carbon = new("161e29"), Iron = new("465365"),
         Alloy = new("a2b0b8"), Brass = new("d59847"), Seal = new("0a101a");
 
     // Paired fittings share one joint and draw. Profiles that reach the
     // centerline form a single solid with a beveled face on each end.
-    public ArmorDetails(bool paired = false)
+    public ArmorDetails(bool paired = false, FinishMap paint = FinishMap.Enamel)
     {
         _paired = paired;
+        _paint = paint;
         _mesh.Begin(Mesh.PrimitiveType.Triangles);
         _mesh.SetSmoothGroup(uint.MaxValue);
         _mesh.SetUV(default);
@@ -46,16 +53,74 @@ internal sealed class ArmorDetails : IDisposable
         _mesh.SetSmoothGroup(uint.MaxValue);
     }
 
+    // A section runs from the aft end to the nose, with returns for hollow
+    // bells. A nonzero lead sweeps the same section along a tapered screw.
+    // These are complete rings; paired assemblies supply both shaft centers.
+    public void Turned(Color tint, Vector3 center, params (float X,float Radius)[] section) =>
+        Turned(tint,center,0,0,section);
+
+    public void Turned(Color tint, Vector3 center, float lead, float taper,
+        params (float X,float Radius)[] section)
+    {
+        const int sides = 24;
+        _mesh.SetColor(SurfaceMaps.WithFinish(tint,Finish(tint)));
+        int steps = lead==0 ? sides : sides*3;
+        Vector3 Point(int k,int i)
+        {
+            var (x,r) = section[k];
+            var d = Vector2.FromAngle((i%sides)*Mathf.Tau/sides);
+            float travel = lead*i/sides;
+            r *= 1-travel*taper;
+            return center+new Vector3(x+travel,d.X*r,d.Y*r);
+        }
+        for (int k=1;k<section.Length;k++)
+        {
+            // Smooth around a barrel but preserve every shoulder in its profile.
+            _mesh.SetSmoothGroup((uint)(10+k));
+            var a = Point(k-1,0);
+            var b = Point(k,0);
+            for (int i=1;i<=steps;i++)
+            {
+                var c = Point(k,i);
+                var d = Point(k-1,i);
+                if (b!=c) { _mesh.AddVertex(a); _mesh.AddVertex(b); _mesh.AddVertex(c); }
+                if (a!=d) { _mesh.AddVertex(a); _mesh.AddVertex(c); _mesh.AddVertex(d); }
+                a = d;
+                b = c;
+            }
+        }
+        _mesh.SetSmoothGroup(uint.MaxValue);
+        if (lead==0) return;
+        // The two cut ends of a helical blade face opposite directions.
+        // Cap the convex section so the shaft cannot show through the root.
+        for (int k=2;k<section.Length;k++)
+        {
+            _mesh.AddVertex(Point(0,0));
+            _mesh.AddVertex(Point(k,0));
+            _mesh.AddVertex(Point(k-1,0));
+            _mesh.AddVertex(Point(0,steps));
+            _mesh.AddVertex(Point(k-1,steps));
+            _mesh.AddVertex(Point(k,steps));
+        }
+    }
+
     public void Plate(Color tint, float z, float depth, params Vector2[] profile) =>
         Panel(tint,z,depth,Mark.None,default,default,profile);
+
+    // A dark gasket and a narrow metal band follow every bend of a deep
+    // housing. Taper the inner lip toward the mount on the underlying armor.
+    public void TrimmedPlate(Color tint, Color trim, float z, float depth, params Vector2[] profile) =>
+        Extrude(tint,z,depth,Mark.None,default,default,profile,false,trim);
 
     public void Panel(Color tint, float z, float depth, Mark mark, Vector2 origin, Vector2 halfSize,
         params Vector2[] profile) => Extrude(tint,z,depth,mark,origin,halfSize,profile,false);
 
     private void Extrude(Color tint, float z, float depth, Mark mark, Vector2 origin, Vector2 halfSize,
-        Vector2[] profile, bool round)
+        Vector2[] profile, bool round, Color? trim = null)
     {
-        tint = SurfaceMaps.WithFinish(tint,Finish(tint));
+        var finish = Finish(tint);
+        // Keep the plate seams off stencils, glass, pinstripes and the bezels.
+        tint = SurfaceMaps.WithFinish(tint,finish==FinishMap.Enamel && mark==Mark.None && profile.Length>4 ? _paint : finish);
         Vector2 center = default;
         float area = 0;
         float chamfer = Mathf.Min(.26f,(_paired ? Mathf.Min(z,depth) : depth)*.3f);
@@ -84,7 +149,12 @@ internal sealed class ArmorDetails : IDisposable
         bool through = _paired && depth >= z;
         void Vertex(Vector3 v, bool marked)
         {
-            if (marked) _mesh.SetUV((new Vector2(v.X,v.Y)-origin)/halfSize);
+            if (marked)
+            {
+                var uv = (new Vector2(v.X,v.Y)-origin)/halfSize;
+                if (_paired && mark==Mark.Unit && v.Z<0) uv.X = -uv.X;
+                _mesh.SetUV(uv);
+            }
             _mesh.AddVertex(v);
         }
         static Vector3 Far(Vector3 p) => new(p.X,p.Y,-p.Z);
@@ -124,10 +194,32 @@ internal sealed class ArmorDetails : IDisposable
             Triangle(u,r,v);
             if (round) _mesh.SetSmoothGroup(2);
             _mesh.SetColor(tint.Darkened(.14f));
-            Triangle(l,l+back,r+back,wall:true);
-            Triangle(l,r+back,r,wall:true);
+            var endL = l+back;
+            var endR = r+back;
+            if (trim is { } band)
+            {
+                var hub = front+Vector3.Forward*depth;
+                endL = endL.Lerp(hub,.18f);
+                endR = endR.Lerp(hub,.18f);
+                void Strip(float t,Color paint)
+                {
+                    var a1 = l.Lerp(endL,t);
+                    var b1 = r.Lerp(endR,t);
+                    _mesh.SetColor(paint);
+                    Triangle(l,a1,b1);
+                    Triangle(l,b1,r);
+                    l = a1;
+                    r = b1;
+                }
+                Strip(.29f,tint);
+                Strip(.24f,SurfaceMaps.WithFinish(band,Finish(band)));
+                Strip(.4f,SurfaceMaps.WithFinish(Seal,FinishMap.Carbon));
+                _mesh.SetColor(tint.Darkened(.24f));
+            }
+            Triangle(l,endL,endR,wall:true);
+            Triangle(l,endR,r,wall:true);
             if (round) _mesh.SetSmoothGroup(uint.MaxValue);
-            if (!through) Triangle(front+Vector3.Forward*depth,r+back,l+back);
+            if (!through) Triangle(front+Vector3.Forward*depth,endR,endL);
             u = v;
         }
     }
@@ -136,6 +228,31 @@ internal sealed class ArmorDetails : IDisposable
     {
         var offset = (b-a).Normalized().Orthogonal()*(width*.5f);
         Plate(tint,z,depth,a-offset,b-offset,b+offset,a+offset);
+    }
+
+    // Span the two side panels with a single reflection across a raked windscreen.
+    public void Windscreen(Color tint, Vector2 top, Vector2 sill, float halfWidth)
+    {
+        _mesh.SetColor(SurfaceMaps.WithFinish(tint,FinishMap.Enamel));
+        SetSurfaceData(new((float)Mark.Glass,0));
+        void Corner(Vector2 xy, int side, int height)
+        {
+            _mesh.SetUV(new(-side,height));
+            _mesh.AddVertex(new(xy.X,xy.Y,side*halfWidth));
+        }
+        Corner(top,1,1); Corner(top,-1,1); Corner(sill,-1,-1);
+        Corner(top,1,1); Corner(sill,-1,-1); Corner(sill,1,-1);
+        _mesh.SetUV(default);
+        SetSurfaceData(default);
+    }
+
+    // Keep a narrow strip of light in the hardware draw, including on
+    // mirrored parts. The hardware shader shades the bevel separately.
+    public void Strip(Color tint,float z,Vector2 a,Vector2 b,float width)
+    {
+        SetSurfaceData(new(0,1));
+        Bar(tint,z,a,b,width);
+        SetSurfaceData(default);
     }
 
     public void Grille(Color tint, float z, float depth, Vector2 center, float width, float height)
@@ -160,6 +277,38 @@ internal sealed class ArmorDetails : IDisposable
         Disc(Seal,z,p,radius,depth);
         Disc(Alloy,z+.22f,p,radius*.82f,.5f,radius>=2.6f ? Mark.Bezel : Mark.None);
         Disc(Iron,z+.34f,p,radius*.59f,.32f,Mark.Bolt);
+    }
+
+    // Six planes meet along a short ridge. Seat the perimeter in a solid
+    // fitting so the stone and its reflected twin stay on the same hinge.
+    public void Jewel(Color tint,float z,Vector2 start,Vector2 end,float width,float rise)
+    {
+        var across = (end-start).Normalized().Orthogonal()*(width*.5f);
+        var center = start.Lerp(end,.44f);
+        Vector3 Point(Vector2 p,float h=0) => new(p.X,p.Y,z+h);
+        var a = Point(start);
+        var b = Point(end);
+        var l = Point(center-across);
+        var r = Point(center+across);
+        var u = Point(start.Lerp(end,.26f),rise);
+        var v = Point(start.Lerp(end,.63f),rise);
+        _mesh.SetColor(SurfaceMaps.WithFinish(tint,FinishMap.Prism));
+        void Facet(Vector3 p,Vector3 q,Vector3 t)
+        {
+            _mesh.AddVertex(p);
+            _mesh.AddVertex(q);
+            _mesh.AddVertex(t);
+            if (!_paired) return;
+            _mesh.AddVertex(new(p.X,p.Y,-p.Z));
+            _mesh.AddVertex(new(t.X,t.Y,-t.Z));
+            _mesh.AddVertex(new(q.X,q.Y,-q.Z));
+        }
+        Facet(a,l,u);
+        Facet(l,v,u);
+        Facet(l,b,v);
+        Facet(b,r,v);
+        Facet(v,r,u);
+        Facet(u,r,a);
     }
 
     public ArrayMesh Bake()

@@ -63,6 +63,31 @@ public partial class GameState
             }
             gear.Build();
         }
+        if (data.PinnedChip==null || data.PinnedChip.Length>0 && PinnedPart(data)==null) data.PinnedChip = "";
+    }
+
+    private static SubmoduleItem PinnedPart(GameData data) => data.PinnedChip.Length==0 ? null :
+        data.Loose.Concat(data.Inventory.Concat(data.StarterTricks).Where(g=>g.Trick!=null)
+            .SelectMany(g=>g.Trick.Slots.Values)).FirstOrDefault(p=>p.InstanceId==data.PinnedChip);
+
+    internal string PinRecipe(SubmoduleItem part)
+    {
+        if (!Data.WorkshopUnlocked) return "Unlock Augments first.";
+        string id = part==null || Data.PinnedChip==part.InstanceId ? "" : part.InstanceId;
+        return SaveShipChange(()=>Data.PinnedChip=id,id=="" ? "Recipe unpinned." : "Recipe pinned. See Materials and the Bridge.");
+    }
+
+    internal (string Text, MineralType[] Shortages) RecipeProgress(Dictionary<MineralType,int> carried = null)
+    {
+        if (PinnedPart(Data) is not { } part) return ("",[]);
+        var price = MineralWheel.NextRecipe(part,Data.TotalMinerals);
+        string title = $"{part.Active.Name} Lv {part.Rank+1}";
+        if (price==null) return ($"{title} · Insufficient stock for this level",[]);
+        var missing = price.Select(p=>(Mineral:p.Key,Need:p.Value-Data.RecoveredMinerals.GetValueOrDefault(p.Key)
+            -(carried?.GetValueOrDefault(p.Key) ?? 0))).Where(p=>p.Need>0).OrderByDescending(p=>p.Need).ToArray();
+        string progress = missing.Length==0 ? "Ready to upgrade" :
+            "Need "+string.Join(", ",missing.Select(p=>$"{p.Need} {p.Mineral}"));
+        return ($"{title} · {progress}",missing.Select(p=>p.Mineral).ToArray());
     }
 
     public string DropEquipment(int tier)
@@ -175,6 +200,7 @@ public partial class GameState
         return SaveShipChange(() =>
         {
             foreach (var (mineral, amount) in recipe) Data.RecoveredMinerals[mineral] -= amount;
+            if (Data.PinnedChip == chip.InstanceId) Data.PinnedChip = "";
             chip.Rank++;
         }, $"{chip.Active.Name} upgraded to {MineralWheel.Label(chip.Rank+1)}.");
     }

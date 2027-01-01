@@ -145,9 +145,13 @@ public sealed partial class PlaceholderModels
             for (int i=0;i<8;i++)
             {
                 var axis = Vector2.FromAngle(i*Mathf.Pi/4);
-                gear.Bar(ArmorDetails.Brass,2,axis*4,axis*8,3,4);
+                var across = axis.Orthogonal();
+                gear.Plate(ArmorDetails.Brass,2,4,axis*5-across*1.83f,axis*7.56f-across*1.36f,
+                    axis*8-across,axis*8+across,axis*7.56f+across*1.36f,axis*5+across*1.83f);
+                if (i%2==1) gear.Disc(ArmorDetails.Brass,2.62f,axis*4.87f,.41f,.45f);
             }
-            gear.Disc(ArmorDetails.Iron,2.4f,default,6,5);
+            gear.Disc(ArmorDetails.Iron,2.4f,default,6,5,ArmorDetails.Mark.Bezel);
+            gear.Disc(Ink,2.58f,default,4.44f,1);
             gear.Disc(ArmorDetails.Alloy,2.9f,default,4,1);
             gear.Disc(Ink,3.2f,default,2.8f,1);
             _scrap = gear.Bake();
@@ -172,7 +176,8 @@ public sealed partial class PlaceholderModels
         armor.Bar(ArmorDetails.Iron,7,new(-4,11),new(4,11),2,7);
         using var shin = new ArmorDetails(paired:true);
         shin.Plate(Steel,3,6,new(-3,0),new(3,0),new(3,-7),new(2,-9),new(-2,-9),new(-3,-7));
-        shin.Plate(rust,4,2,new(-2.4f,-3.4f),new(-1.3f,-2.2f),new(2.6f,-2.2f),new(4,-3.8f),
+        shin.Panel(rust,4,2,ArmorDetails.Mark.Runner,new(1,-3.76f),new(1.62f,1.14f),
+            new(-2.4f,-3.4f),new(-1.3f,-2.2f),new(2.6f,-2.2f),new(4,-3.8f),
             new(3.6f,-6.3f),new(2.6f,-7.3f),new(-1.4f,-6.6f),new(-2.4f,-5.5f));
         shin.Bar(Ink,4.1f,new(-.8f,-5.2f),new(2,-5.6f),.85f,.52f);
         return (armor.Bake(),shin.Bake());
@@ -202,9 +207,17 @@ public sealed partial class PlaceholderModels
     private static ArrayMesh RaiderBoot()
     {
         using var boot = new ArmorDetails(paired:true);
-        boot.Plate(Ink,3.5f,7,new(-3.5f,.7f),new(1.5f,1.8f),new(4.5f,.6f),new(5.5f,-.5f),
-            new(5.5f,-3),new(-3.5f,-3));
-        boot.Plate(ArmorDetails.Iron,3.8f,7.6f,new(2.3f,1.5f),new(4.63f,.57f),new(5.5f,-.42f),new(5.5f,-1.2f),new(2,-.8f));
+        boot.Plate(Ink,3.5f,7,new(-3.5f,.48f),new(-2.6f,1.13f),new(1.5f,1.8f),new(4.5f,.6f),
+            new(5.5f,-.5f),new(5.4f,-1.96f),new(4.8f,-2.5f),new(-2.9f,-2.5f),new(-3.5f,-1.83f));
+        boot.Plate(ArmorDetails.Iron,3.8f,7.6f,new(2.3f,1.5f),new(4.42f,.71f),new(5.24f,.1f),
+            new(5.5f,-.42f),new(5.5f,-1.2f),new(2,-.8f));
+        // Leave a narrow notch between the four rubber ribs at full stride.
+        for (int i=0;i<4;i++)
+        {
+            float x = -2.35f+2.18f*i;
+            boot.Plate(ArmorDetails.Carbon,3.52f,7,new(x-1.15f,-1.97f),new(x+1.08f,-1.97f),
+                new(x+.77f,-3),new(x-.98f,-3));
+        }
         boot.Hinge(default,4,2.1f);
         return boot.Bake();
     }
@@ -228,7 +241,8 @@ public sealed partial class PlaceholderModels
             .PrintPanel(end:PanelPrint.Pack);
         bot.Head = new Node3D { Name = "Head", Position = new(0,23,0) };
         bot.AddChild(bot.Head);
-        Plating(bot.Head,new(1,3,0),new(18,13,15),rust,shape:MobShape.Helmet).PrintPanel(top:PanelPrint.Raider);
+        Plating(bot.Head,new(1,3,0),new(18,13,15),rust,shape:MobShape.Helmet)
+            .PrintPanel(end:PanelPrint.Fairing,top:PanelPrint.Raider);
         Cowl(bot.Head,new(4,3,0),new(15.5f,6.5f,17.6f),Ink,profile:LensShell);
         var lens = Cowl(bot.Head,new(6.25f,3,0),new(12,3.1f,19),Red,profile:LensShell);
         lens.MaterialOverride = _optic;
@@ -268,7 +282,7 @@ public sealed partial class PlaceholderModels
     {
         var bot = new PatrolRig { Name = "Scout" };
         Plating(bot,default,new(24,19,17),colors?.Primary ?? Steel,shape:MobShape.Orb)
-            .PrintPanel(top:PanelPrint.Engine);
+            .PrintPanel(end:PanelPrint.Fairing,top:PanelPrint.Engine);
         Cowl(bot,default,new(15,10,19),Ink);
         var lens = Cowl(bot,new(1,0,10),new(9,5,3),Red,profile:LensShell);
         PairAcrossHull(lens);

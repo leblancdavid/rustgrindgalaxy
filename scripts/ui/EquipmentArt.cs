@@ -239,15 +239,31 @@ internal static partial class EquipmentArt
             int count = active.FlipTicks(duration);
             return count == 1 ? "One pulse at the start of the flip" : $"{count} pulses · {active.TickSeconds:0.##}s apart";
         }
-        float seconds = stats == null ? active.TickSeconds : active.TickInterval(type, stats);
-        return (type == ModuleType.Grab ? "At grip, then every " : "Every ") + $"{seconds:0.###}s";
+        string start = type switch
+        {
+            ModuleType.Grab => "At grip, then every ",
+            ModuleType.Grind => "On rail entry, then every ",
+            _ => "Every "
+        };
+        return start + $"{active.TickInterval(type,stats):0.###}s" +
+            (active.HoldPulses(type) ? $" · {active.PulseStrength(type):0%} per pulse before buildup" : "");
     }
 
     internal static string HoldTiming(SubmoduleActive active, ModuleType type, RiderStats stats)
     {
-        if (type != ModuleType.Grab || active.Id is "purge" or "phase_skin" or "safety_net" or "threat_fade") return "";
-        return stats == null ? "Build to ×2 in 1s of grip before bonuses." :
-            $"Build to ×2 in {1/(1+stats["grip_buildup"]):0.##}s of grip.";
+        if (!active.BuildsPower || type is not (ModuleType.Grab or ModuleType.Grind)) return "";
+        string buildup = type switch
+        {
+            ModuleType.Grab when stats == null => "Build to ×2 in 1s of grip before bonuses.",
+            ModuleType.Grab => $"Build to ×2 in {stats.GripBuildSeconds:0.##}s of grip.",
+            _ => $"Build to ×{1+PlayerController.GrindMaxBonus:0.##} over {PlayerController.GrindBuildSeconds:0.#}s moving in green. Amber holds, red drains."
+        };
+        return buildup + (active.Id switch
+        {
+            "spore_bloom" => " Repeated hits build spread damage up to one full dose.",
+            "judgment_mark" => " Repeat marks build up to one full detonation.",
+            _ => ""
+        });
     }
 
     internal static string AttackRange(SubmoduleActive active, TrickTrigger slot, ModuleType type, RiderStats stats)

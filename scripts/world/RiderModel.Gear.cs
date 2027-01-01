@@ -17,7 +17,7 @@ internal sealed partial class RiderModel
             kit?.GetModule(slot) is { Gear: { } gear } item ? For(gear.Mineral,item.Rarity) : default;
     }
 
-    private enum Mount { Brow, Shoulder, Chest, Jet }
+    private enum Mount { Brow, Shoulder, Chest, Jet, VisorFrame, HullFrame }
     private readonly PlaceholderModels _parts;
     private readonly MeshInstance3D _glass;
     private static readonly Dictionary<(Mount,Fitting),ArrayMesh> Fittings = new();
@@ -34,8 +34,7 @@ internal sealed partial class RiderModel
                 part?.Hide();
                 return;
             }
-            if (!Fittings.TryGetValue((joint,piece),out var shape))
-                Fittings[(joint,piece)] = shape = Machine(joint,piece.Mineral.Value,piece.Trim);
+            var shape = Hardware(joint,piece);
             if (part == null)
             {
                 _worn[parent] = part = _parts.Fit(parent,shape);
@@ -50,16 +49,33 @@ internal sealed partial class RiderModel
         }
 
         Attach(_head,Mount.Brow,visor);
-        _glass.Scale = visor.Mineral switch {
-            MineralType.Cinder or MineralType.Umbra => new(17.5f,3.55f,20.1f),
-            MineralType.Azure or MineralType.Lumen => new(17.4f,5.1f,20),
-            _ => new(16.8f,4.65f,19.7f) };
+        _glass.Scale = LensSize(visor.Mineral);
         Attach(_torso,Mount.Chest,hull);
         foreach (var arm in _arms) Attach(arm,Mount.Shoulder,hull);
         foreach (var vane in _vanes) Attach(vane,Mount.Jet,board);
         _form = Profile(board,_field);
         (_boardSurface,_board.Mesh) = BuildDeck(_form);
     }
+
+    private static Vector3 LensSize(MineralType? mineral) => mineral switch {
+        MineralType.Cinder or MineralType.Umbra => new(17.5f,3.55f,20.1f),
+        MineralType.Azure or MineralType.Lumen => new(17.4f,5.1f,20),
+        _ => new(16.8f,4.65f,19.7f) };
+
+    private static ArrayMesh Hardware(Mount joint,Fitting piece)
+    {
+        if (!Fittings.TryGetValue((joint,piece),out var shape))
+            Fittings[(joint,piece)] = shape = Machine(joint,piece.Mineral.Value,piece.Trim);
+        return shape;
+    }
+
+    // The inventory shows the front of a detached part. Keep the same lens
+    // aspect, fin angles and trim as the side profiles on the moving rig.
+    internal static Vector3 DropLens(MineralType mineral) => LensSize(mineral)*new Vector3(1.85f,1.94f,.73f);
+
+    internal static ArrayMesh DropFrame(GearItem item) =>
+        Hardware(item.Type==ModuleType.Visor ? Mount.VisorFrame : Mount.HullFrame,
+            Fitting.For(item.Gear.Mineral,item.Rarity));
 
     internal static ArrayMesh DropBoard(GearItem item,ShaderMaterial field) =>
         BuildDeck(Profile(Fitting.For(item.Gear.Mineral,item.Rarity),field)).Mesh;
@@ -93,9 +109,15 @@ internal sealed partial class RiderModel
         switch (joint)
         {
             case Mount.Brow:
-                part.Plate(deep,9.86f,4,new(-7,4),new(2,6),new(10,4),new(12.4f,2.7f),new(-4,2.45f));
-                part.Bar(edging,10,new(-2,3.1f),new(10,3.26f),.69f);
-                part.Plate(enamel,9.3f,3,new(-9-rake,4+lift),new(-5,6),new(1,4),new(-6,1));
+                part.TrimmedPlate(deep,edging,9.86f,3.4f,new(-7,4),new(1,6.36f),new(8.7f,4.67f),
+                    new(11.42f,3.1f),new(11.12f,2.56f),new(-4,2.45f));
+                part.Bar(Seal,9.98f,new(-2,3.14f),new(10,3.26f),1.07f);
+                part.Bar(edging,10.13f,new(-2,3.14f),new(10,3.26f),.57f);
+                part.Disc(Carbon,10,new(.8f,4.78f),.9f);
+                part.Disc(edging,10.15f,new(.8f,4.78f),.57f,.4f,Mark.Bolt);
+                var tip = new Vector2(-9-rake,4+lift);
+                part.Plate(enamel,9.3f,3,tip,new(-5,6),new(1,4),new(-6,1));
+                part.Bar(deep,9.48f,tip.Lerp(new(-6,3),.17f),new(-6.5f,3.5f),.59f);
                 if (trim>0)
                 {
                     part.Plate(deep,8,2,new(-7-rake,6+lift+trim),new(-3,7),new(1,5),new(-6,4));
@@ -104,17 +126,25 @@ internal sealed partial class RiderModel
                 if (trim==3) part.Plate(edging,2,2,new(-5,7),new(-4,13),new(5,8),new(6,6));
                 break;
             case Mount.Shoulder:
-                part.Plate(deep,4.95f,4,new(-6-rake*.45f,3+lift*.5f),new(-3,6.2f),new(3,5),
-                    new(5.4f,2),new(4,.1f),new(-3.5f,.6f));
+                var wing = new Vector2(-6-rake*.45f,3+lift*.5f);
+                part.TrimmedPlate(deep,edging,4.95f,3.28f,wing,new(-3,6.2f),new(2.27f,5.37f),
+                    new(3.94f,4.1f),new(4.91f,2.02f),new(4,.36f),new(-3.5f,.6f));
+                part.Bar(Carbon,5.06f,wing.Lerp(new(-2,3),.19f),new(-2.7f,3),1.16f);
+                part.Bar(edging,5.23f,wing.Lerp(new(-2,3),.31f),new(-2.7f,3),.51f);
                 part.Bar(enamel,5.14f,new(-3,3.5f),new(3.3f,2.7f),1.4f);
                 part.Hinge(new(-.65f,.55f),5.45f,2.22f);
+                part.Disc(enamel,5.88f,new(-.65f,.55f),.79f,.46f,Mark.Lens);
+                part.Grille(Carbon,5.29f,1,new(3.15f,1.38f),2.2f,1.33f);
                 if (trim>0) part.Bar(edging,5.3f,new(-3,4.8f),new(1,4.3f),.76f);
                 if (trim==3) part.Plate(edging,4.2f,3,new(-11,8),new(-3,6),new(-3,3),new(-8,4));
                 break;
             case Mount.Chest:
                 // Frame the parcel seal, leaving the center of the breastplate open.
-                part.Plate(deep,7.7f,2.5f,new(5,3),new(9,3.4f),new(11,.7f),new(8,-5),new(5,-5));
+                part.TrimmedPlate(deep,edging,7.7f,2.5f,new(5,3),new(8.25f,3.4f),new(9.68f,2.77f),
+                    new(11,.7f),new(8,-5),new(5,-5));
+                part.Bar(Seal,7.84f,new(10,.5f),new(7.8f,-4.1f),2.1f);
                 part.Bar(enamel,7.98f,new(10,.5f),new(7.8f,-4.1f),1.4f);
+                part.Disc(edging,8.06f,new(6.4f,-3.92f),.53f,.69f,Mark.Bolt);
                 part.Bar(edging,6.4f,new(7,-5.5f),new(9,-3),.77f,2);
                 if (trim>0) part.Bar(edging,7.3f,new(7,2.7f),new(10.3f,.9f),1.1f,3);
                 if (trim==3) part.Plate(Brass,6,6,new(4,-7),new(8,-6),new(7,-9),new(3,-10));
@@ -125,6 +155,45 @@ internal sealed partial class RiderModel
                 part.Bar(enamel,6.1f,new(-1.8f,-3.9f),new(1.8f,-3.9f),1.1f,6.1f);
                 if (trim>0) part.Bar(edging,6.2f,new(-1.42f,-2.45f),new(1.42f,-2.45f),.6f);
                 if (trim==3) part.Bar(enamel,6.3f,new(-1,-1),new(-3,-4),1.2f);
+                break;
+            case Mount.VisorFrame:
+                part.Plate(Seal,7.62f,4,new(-5,-8),new(-2,-3.72f),new(2,-3.72f),new(5,-8));
+                part.Grille(Iron,7.94f,1, new(0,-6.44f),5.3f,2.36f);
+                if (trim==3) part.Plate(Brass,3.7f,4,new(-5,7),new(0,11.5f),new(5,7));
+                for (int s=-1;s<=1;s+=2)
+                {
+                    var pivot = new Vector2(s*15.8f,.1f);
+                    var blade = new Vector2(s*(17+rake*.57f),6.6f+lift);
+                    part.TrimmedPlate(deep,edging,5.1f,2.66f,new(s*11,4),blade,new(s*18,-4),new(s*15,-6));
+                    part.Bar(enamel,5.35f,blade.Lerp(pivot,.23f),pivot,1.3f);
+                    part.Plate(Carbon,6.55f,3,new(s*8,7.2f),new(s*13,7.85f),new(s*18.4f,3.56f),
+                        new(s*17,-5.3f),new(s*12,-7.45f),new(s*12.3f,1.84f));
+                    part.Bar(edging,6.74f,new(s*9.86f,6.66f),new(s*15,5.1f),.89f);
+                    part.Hinge(pivot,6.93f,3.57f,4);
+                    part.Disc(enamel,7.45f,pivot,1.76f,.64f,Mark.Lens);
+                    part.Bar(deep,6.3f,new(s*4,-6.3f),new(s*12.4f,-5.85f),1.92f,3.4f);
+                    if (trim>0) part.Bar(edging,6.45f,new(s*5,-6.24f),new(s*11,-5.92f),.63f);
+                }
+                break;
+            case Mount.HullFrame:
+                part.Grille(Iron,7.71f,2,new(0,-7.58f),8.69f,4.41f);
+                part.Bar(Carbon,7.22f,new(-6,-11.64f),new(6,-11.64f),2.74f,3);
+                part.Bar(edging,7.41f,new(-4.74f,-11.64f),new(4.74f,-11.64f),.82f);
+                for (int s=-1;s<=1;s+=2)
+                {
+                    var hub = new Vector2(s*14,6.7f);
+                    var point = new Vector2(s*(16.7f+rake*.6f),10.3f+lift*.86f);
+                    part.TrimmedPlate(deep,edging,6.88f,3.6f,point,new(s*17.68f,4.3f),new(s*13,2),
+                        new(s*10,8),new(s*11.1f,11.1f));
+                    part.Bar(enamel,7.1f,point.Lerp(hub,.23f),hub,1.3f);
+                    part.Hinge(hub,7.39f,3.46f);
+                    part.Disc(enamel,7.91f,hub,1.18f,.48f,Mark.Lens);
+                    part.Plate(Carbon,8.14f,4,new(s*12.1f,2.5f),new(s*9,-7.6f),
+                        new(s*5.74f,-5.36f),new(s*9.1f,1.95f));
+                    part.Bar(enamel,8.34f,new(s*10.34f,1.42f),new(s*8.1f,-4.55f),1.14f);
+                    if (trim>0) part.Bar(edging,8.38f,new(s*8.14f,-1.56f),new(s*10.78f,-2.56f),1.07f);
+                    if (trim==3) part.Plate(Brass,5.5f,6,new(s*12.5f,9),new(s*11.7f,16),new(s*18,10));
+                }
                 break;
         }
         return part.Bake();

@@ -47,6 +47,7 @@ public partial class InventoryScreen : ColorRect
     private PlayerController _player;
     private CharacterSheet _sheet;
     private Control _materials;
+    private string _bagPin = "";
     private bool _statsFirst;
     private string GearHint => _library ? "Practice copies have empty sockets." :
         _practice ? "Practice only. Changing gear resets the damage meter." :
@@ -97,7 +98,8 @@ public partial class InventoryScreen : ColorRect
         AddChild(_page);
         _page.SetAnchorsAndOffsetsPreset(LayoutPreset.Center, LayoutPresetMode.KeepSize);
         RevealPage(_page);
-        Place(GameUi.Title(_augments ? "AUGMENTS" : "INVENTORY",21),16,11,154,30);
+        Place(GameUi.Title(_augments ? "AUGMENTS" : "INVENTORY",21,
+            _augments ? () => EquipmentArt.StationIcon(ShipDeck.Station.Workshop) : null),16,11,154,30);
         Prefix(_power,"Power",23);
         _power.AddThemeColorOverride("font_color",Gold);
         _power.AddThemeFontOverride("font",GameUi.Display);
@@ -474,7 +476,29 @@ public partial class InventoryScreen : ColorRect
         table.Size = new(496,240);
         Text(_mission ? "Extract to keep carried cargo. Stored counts exclude this run."
             : "Spend stored minerals directly at Augments, Systems and the Foundry.", 30,357,Muted,536);
-        Text("Check Main and Other on the orbital map. Mining ships collect the main mineral and drills collect the other one.",30,384,Colors.White,536);
+        var recipe = _state.RecipeProgress(world?.CollectedMinerals);
+        if (recipe.Text=="")
+            Text("Check Main and Other on the orbital map. Mining ships collect the main mineral and drills collect the other one.",30,384,Colors.White,536);
+        else
+        {
+            var pin = new Label { Name = "RecipeProgress", Position = new(30,383), Size = new(435,50), Text = recipe.Text,
+                AutowrapMode = TextServer.AutowrapMode.WordSmart, MaxLinesVisible = 2, TooltipText = recipe.Text,
+                MouseFilter = MouseFilterEnum.Stop, Modulate = GameUi.Mint };
+            pin.AddThemeFontSizeOverride("font_size",14);
+            _materials.AddChild(pin);
+            if (!_mission)
+            {
+                var unpin = new Button { Name = "Unpin", Position = new(469,384), Size = new(87,33), Text = "Unpin" };
+                _materials.AddChild(unpin);
+                unpin.Pressed += () =>
+                {
+                    pin.Text = _state.PinRecipe(null);
+                    if (_state.SaveError.Length>0) return;
+                    unpin.Hide();
+                    back.GrabFocus();
+                };
+            }
+        }
         Part("Extractor",$"Extractors   {data.Extractors}",30,440);
         Text("Remove a part and keep its upgrades.",239,443,Colors.White,321);
         Part("Installer",$"Installers   {data.Installers}",30,480);
@@ -496,6 +520,7 @@ public partial class InventoryScreen : ColorRect
         _materials.QueueFree();
         _materials = null;
         _page.Show();
+        if (_bagPin!=_state.Data.PinnedChip) Populate(_loose?.InstanceId ?? _selected?.InstanceId);
         _page.GetNode<Button>("Materials").GrabFocus();
     }
 
@@ -589,7 +614,7 @@ public partial class InventoryScreen : ColorRect
         else FocusInspector();
     }
 
-    private bool CanFillSlot() => _chosen?.SlotIndex >= 0 && _items.Any(s => _chosen.Accepts(s.Item));
+    private bool CanFillSlot() => _chosen?.SlotIndex >= 0 && _items.Any(s => _chosen.Accepts(s.Type));
 
     private void UpgradeItem()
     {
@@ -629,7 +654,7 @@ public partial class InventoryScreen : ColorRect
         _page.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Inherited;
         _shortcuts.Show();
         // Browsing alone preserves the bag page, comparison and exact key of a shared trick.
-        if (edited == null && _state.SaveError.Length == 0)
+        if (edited == null && _state.SaveError.Length == 0 && _bagPin==_state.Data.PinnedChip)
         {
             (_beforeWorkshop?.IsVisibleInTree() == true ? _beforeWorkshop : _chosen).GrabFocus();
             return;
@@ -699,6 +724,7 @@ public partial class InventoryScreen : ColorRect
             foreach (Node child in parent.GetChildren()) { parent.RemoveChild(child); child.QueueFree(); }
         var data = _state.Data;
         _recent.Clear();
+        _bagPin = data.PinnedChip;
         if (!_mission && data.CompletedMissionCount > 0)
         {
             foreach (var gear in data.Inventory)
@@ -734,24 +760,25 @@ public partial class InventoryScreen : ColorRect
             if (_mission && _state.ActiveMission is { Practice:false } run)
             {
                 foreach (var gear in run.Cargo.AsEnumerable().Reverse())
-                    if (!equipped.ContainsKey(gear.Id)) spares.Add(new(gear.Build(),null,int.MaxValue));
+                    if (!equipped.ContainsKey(gear.Id)) spares.Add(new(null,null,int.MaxValue,gear));
                 foreach (var sub in run.Parts.AsEnumerable().Reverse()) spares.Add(new(null,sub,int.MaxValue));
             }
             // Older saves have no receipt numbers. Interleave the two old lists
             // so a recent loose part can still appear on page one.
             int order = 0;
             foreach (var gear in data.Inventory.AsEnumerable().Reverse())
-                if (!equipped.ContainsKey(gear.Id)) spares.Add(new(gear.Build(),null,gear.Received > 0 ? gear.Received : order--));
+                if (!equipped.ContainsKey(gear.Id)) spares.Add(new(null,null,gear.Received > 0 ? gear.Received : order--,gear));
             order = 0;
             foreach (var sub in data.Loose.AsEnumerable().Reverse())
                 spares.Add(new(null,sub,sub.Received > 0 ? sub.Received : order--));
             foreach (var gear in data.StarterTricks)
-                if (!equipped.ContainsKey(gear.Id)) spares.Add(new(gear.Build(),null,int.MinValue));
+                if (!equipped.ContainsKey(gear.Id)) spares.Add(new(null,null,int.MinValue,gear));
             var jump = _state.BasicJump();
             if (!equipped.ContainsKey(jump.InstanceId)) spares.Add(new(jump,null,int.MinValue));
-            var newest = spares.OrderByDescending(b => b.Received)
+            if (reveal && _filter!=default && spares.Any(s=>s.Id==selected && !Matches(s))) _filter = default;
+            var newest = spares.Where(Matches).OrderByDescending(b => b.Received)
                 .ThenByDescending(b => b.Received is > 0 and < int.MaxValue && b.Part != null);
-            _items = (_sort.Selected == 1 ? newest.OrderBy(b => Category(b.Item)).ThenBy(b => b.Part?.Active.Role) : newest).ToArray();
+            _items = (_sort.Selected == 1 ? newest.OrderBy(b => Category(b.Type)).ThenBy(b => b.Part?.Active.Role) : newest).ToArray();
         }
         ShowCounts();
         int selectedIndex = Array.FindIndex(_items,s => s.Id == selected);
@@ -764,9 +791,14 @@ public partial class InventoryScreen : ColorRect
     }
 
     private readonly HashSet<string> _recent = new();
-    private readonly record struct Spare(ModuleInstance Item, SubmoduleItem Part, int Received = 0)
+    // Ordinary gear only needs its full stat and category resolution when
+    // it enters the visible grid or a mineral comparison.
+    private sealed record Spare(ModuleInstance Sample, SubmoduleItem Part, int Received = 0, GearItem Gear = null)
     {
-        public string Id => Item?.InstanceId ?? Part.InstanceId;
+        private ModuleInstance _built = Sample;
+        public ModuleInstance Item => _built ??= Gear?.Build();
+        public ModuleType? Type => Gear?.Type ?? Sample?.ModuleType;
+        public string Id => Gear?.Id ?? Sample?.InstanceId ?? Part.InstanceId;
     }
     private Spare[] _items = [];
     private void ShowCounts()
@@ -776,15 +808,18 @@ public partial class InventoryScreen : ColorRect
             _recentLabel.Visible = _bagCounts.Visible = false;
             _bagSummary.Position = new(29,72);
             _bagSummary.Text = "COMPATIBLE ITEMS";
-            _empty.Text = "No matching spares";
+            _empty.Text = _filter == default ? "No matching spares" : "No matches in this filter";
             return;
         }
-        _recentLabel.Visible = !_library && _recent.Count > 0;
-        _empty.Text = "No spare items";
+        _recentLabel.Visible = !_library && (_recent.Count > 0 || _filter!=default);
+        _recentLabel.Text = _filter==default ? "RECENT" : "FILTER";
+        _recentLabel.TooltipText = _filter==default ? "Mint lines mark recent gear and parts, including equipped finds." :
+            "Choose Manage → Edit filters to change or clear this selection.";
+        _empty.Text = _filter==default ? "No spare items" : "No matches · Manage filters";
         _bagSummary.Text = _library ? "TRICK LIBRARY" : "BAG";
         _bagCounts.Visible = !_library && _items.Length > 0;
         int chips = _items.Count(b => b.Part != null);
-        int gear = _items.Count(b => b.Item?.Gear != null);
+        int gear = _items.Count(b => b.Gear?.Gear != null);
         int modules = _items.Length-gear-chips;
         var counts = new List<string>();
         if (modules > 0) counts.Add($"Modules {modules}");
@@ -805,7 +840,7 @@ public partial class InventoryScreen : ColorRect
     private readonly Button _prev = new() { Text = "‹", Name = "PreviousPage" }, _next = new() { Text = "›", Name = "NextPage" };
     private readonly Label _bagTitle = new() { Modulate = Muted, HorizontalAlignment = HorizontalAlignment.Center };
     private int _pageIndex;
-    private static int Category(ModuleInstance item) => item?.ModuleType switch {
+    private static int Category(ModuleType? type) => type switch {
         ModuleType.Flip => 2, ModuleType.Grab => 3, ModuleType.Grind => 4,
         ModuleType.Ollie => 5, ModuleType.Ultimate => 6,
         ModuleType.Visor => 14, ModuleType.Hull => 15, ModuleType.Board => 16, _ => 7
@@ -870,7 +905,7 @@ public partial class InventoryScreen : ColorRect
         var badge = item != null ? new LevelBadge(item) : sub != null ? new LevelBadge(sub) : default;
         string caption = !row && !sample && item != null ? BagName(item) : "";
         int captionSize = GameUi.Body.GetStringSize(caption,fontSize:12).X > 53 ? 11 : 12;
-        b.SetMeta("category",empty ? 0 : Category(item));
+        b.SetMeta("category",empty ? 0 : Category(item?.ModuleType));
         if (row)
         {
             b.PreviewDrop = PreviewDrop;

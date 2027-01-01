@@ -14,13 +14,11 @@ Counts cover attack and trigger combinations with at least one competitive resul
 
 | Set | Cases | Competitive | Led outright | Start | During | Complete |
 |---|---|---|---|---|---|---|
-| Original | 32 | 54 | 52 | 17 | 17 | 18 |
-| Added | 16 | 29 | 24 | 9 | 6 | 9 |
-| All | 48 | 54 | 54 | 18 | 18 | 18 |
+| Original | 32 | 54 | 50 | 17 | 15 | 18 |
+| Added | 16 | 27 | 23 | 9 | 5 | 9 |
+| All | 48 | 54 | 51 | 18 | 15 | 18 |
 
 First outright lead for **Cinder Mortar (Start)**: Flash, Convoy.
-
-First outright lead for **Blast Furnace (During)**: Surprise.
 
 ## Where each attack competes
 
@@ -28,33 +26,33 @@ Each entry reached at least 85% of the best result for that encounter and trigge
 
 | Attack | Start | During | Complete | Weak |
 |---|---|---|---|---|
-| Flamethrower | Charge, Line, Swarm, Pack, **Cone**, Flyby, Clash, Reversal, **Open**, Runners, Zigzag | Sprint, Dodge, Fan, Bend, Arc, Crowd, Swarm, Pack, **Cone**, **Cross**, Inbound, Flash, **Open**, **Cover**, **Runners**, **Patrol**, **Fragile**, **Sturdy**, **Zigzag** | Charge, Line, Swarm, Pack, **Cone**, Cross, **Open**, Zigzag | 44 |
-| Blast Furnace | **Ring**, Risk, **Surprise** | Ring, Risk, **Surprise** | **Ring**, Risk, **Flyby**, Clash, **Surprise** | 124 |
-| Cinder Mortar | Snap, Crowd, Swarm, **Flash**, **Convoy**, Escape | Pursuit, **Crowd**, Swarm, **Convoy**, **Reversal** | Dodge, **Crowd**, Swarm, Cross, Inbound, **Convoy**, **Reversal**, Escape | 63 |
-| Acid Spit | **Duel**, **Pursuit**, **Cross** | **Duel**, Cross | **Duel**, Pursuit, Cross | 113 |
-| Spore Bloom | Pack, **Host**, **Fragile** | Pack, **Host** | Pack, **Host**, Inbound, **Fragile** | 90 |
+| Flamethrower | Charge, Line, Swarm, Pack, **Cone**, Flyby, Clash, Reversal, **Open**, Runners, Zigzag | Sprint, Pursuit, Dodge, Fan, Bend, Arc, Crowd, Swarm, Pack, **Cone**, **Cross**, Inbound, **Flash**, **Open**, **Cover**, **Runners**, **Patrol**, **Fragile**, **Sturdy**, **Zigzag** | Charge, Line, Swarm, Pack, **Cone**, Cross, **Open**, Zigzag | 43 |
+| Blast Furnace | **Ring**, Risk, **Surprise** | Ring, Risk | **Ring**, Risk, **Flyby**, Clash, **Surprise** | 124 |
+| Cinder Mortar | Snap, Crowd, Swarm, **Flash**, **Convoy**, Escape | **Crowd**, Swarm, Pack, Inbound, **Convoy**, **Reversal** | Dodge, **Crowd**, Swarm, Cross, Inbound, **Convoy**, **Reversal**, Escape | 65 |
+| Acid Spit | **Duel**, **Pursuit**, **Cross** | Duel | **Duel**, Pursuit, Cross | 119 |
+| Spore Bloom | Pack, **Host**, **Fragile** | **Host** | Pack, **Host**, Inbound, **Fragile** | 89 |
 | Caustic Wake | Pack, **Below**, **Pass** | Pack, **Below**, **Pass** | Pack, **Below**, **Pass** | 128 |
-| Ice Lance | **Snap**, Pursuit, **Dodge**, Charge, Flyby, Clash, Cross, Escape | **Snap**, Sprint, **Pursuit**, Dodge, Escape | **Snap**, Pursuit, **Dodge**, Charge, Cross, Escape | 82 |
+| Ice Lance | **Snap**, Pursuit, **Dodge**, Charge, Flyby, Clash, Cross, Escape | Snap, Duel, Sprint, Pursuit, Dodge, Escape | **Snap**, Pursuit, **Dodge**, Charge, Cross, Escape | 81 |
 | Frost Nova | **Wide**, Brake | **Wide**, **Brake** | **Wide** | 117 |
 | Shatter | **Frost** | **Frost** | **Frost** | 140 |
-| Chain Lightning | **Arc**, Swarm | Fan, **Bend**, **Arc**, Swarm, Flash | **Arc**, Swarm, Inbound | 91 |
-| Velocity Cannon | **Sprint**, Pursuit, **Overtake**, Flyby, Clash | Pursuit, **Overtake** | **Sprint**, **Pursuit**, **Overtake** | 130 |
+| Chain Lightning | **Arc**, Swarm | Fan, **Bend**, **Arc**, Swarm | **Arc**, Swarm, Inbound | 91 |
+| Velocity Cannon | **Sprint**, Pursuit, **Overtake**, Flyby, Clash | **Pursuit**, **Overtake** | **Sprint**, **Pursuit**, **Overtake** | 130 |
 | Static Discharge | **Charge**, **Flyby**, **Clash**, **Inbound** | **Charge**, **Flyby** | **Charge**, Inbound | 122 |
-| Prism Beam | **Reach**, **Line**, **File** | **Reach**, Sprint, Pursuit, Dodge, **Line**, Fan, Swarm, Cross, Inbound, **File**, **Escape** | **Reach**, **Line**, **File** | 69 |
+| Prism Beam | **Reach**, **Line**, **File** | **Snap**, **Duel**, **Reach**, Sprint, Pursuit, Dodge, **Line**, Fan, Swarm, Cross, Inbound, **File**, **Escape** | **Reach**, **Line**, **File** | 68 |
 | Judgment Mark | **Combo**, **Far**, **Tag** | **Combo**, **Far**, **Tag** | **Combo**, **Far**, **Tag** | 135 |
-| Halo Blades | Line, **Fan**, **Bend**, Swarm, Reversal, Open, **Sturdy**, **Zigzag**, **Threshold** | **Ring**, **Risk** | Line, **Fan**, **Bend**, Swarm, **Flash**, Open, **Cover**, **Sturdy**, **Zigzag**, **Threshold** | 68 |
-| Executioner | **Focus**, **Finish**, Threshold | **Focus**, **Finish**, **Threshold** | **Focus**, **Finish**, Threshold | 93 |
-| Gravity Well | **Crowd**, Swarm, Pack, **Brake**, **Set**, **Cover**, **Runners**, **Patrol**, Escape | Arc, **Set**, Cover | Crowd, Swarm, Pack, **Brake**, **Set**, Inbound, Cover, **Runners**, **Patrol**, Escape | 85 |
+| Halo Blades | Line, **Fan**, **Bend**, Swarm, Reversal, Open, **Sturdy**, **Zigzag**, **Threshold** | **Ring**, **Risk** | Line, **Fan**, **Bend**, Swarm, **Flash**, Open, **Cover**, **Sturdy**, **Zigzag**, **Threshold** | 67 |
+| Executioner | **Focus**, **Finish**, Threshold | **Focus**, **Finish**, **Threshold** | **Focus**, **Finish**, Threshold | 90 |
+| Gravity Well | **Crowd**, Swarm, Pack, **Brake**, **Set**, **Cover**, **Runners**, **Patrol**, Escape | Arc, **Set**, Cover | Crowd, Swarm, Pack, **Brake**, **Set**, Inbound, Cover, **Runners**, **Patrol**, Escape | 84 |
 | Void Rupture | **Risk** | **Clash** | **Risk**, **Clash** | 126 |
 
 ## Review flags
 
-**18 of 18** attacks were competitive in at least one case. **18** led outright in at least one case at every tested position. Across triggers, **54 of 54** attack and trigger combinations were competitive and **54** led outright at least once. The encounters deliberately test specialist setups. Check how often these arise on real rides.
+**18 of 18** attacks were competitive in at least one case. **18** led outright in at least one case at every tested position. Across triggers, **54 of 54** attack and trigger combinations were competitive and **51** led outright at least once. The encounters deliberately test specialist setups. Check how often these arise on real rides.
 
 | Trigger | Widest coverage | Competitive cases | No competitive case | Competitive without an outright lead |
 |---|---|---|---|---|
 | Start | Flamethrower | 11 / 48 | — | — |
-| During | Flamethrower | 19 / 48 | — | — |
+| During | Flamethrower | 20 / 48 | — | Blast Furnace, Acid Spit, Ice Lance |
 | Complete | Halo Blades, Gravity Well | 10 / 48 | — | — |
 
 No attack was outperformed by the same alternative across an entire trigger. This check allows ties but requires the alternative to win at least once.
@@ -169,7 +167,7 @@ Mean score across positions, in the units above. **Bold** reached the competitiv
 | Cinder Mortar | · | *66* | 66 | 66 | 66 | 22 | 22 | 22 |
 | Acid Spit | · | 16 | 16 | 16 | 16 | 16 | 16 | 16 |
 | Spore Bloom | · | 18 | 18 | 18 | 18 | 18 | 18 | 18 |
-| Caustic Wake | · | · | 5 | 5 | 5 | · | 15 | 15 |
+| Caustic Wake | · | · | 5 | 5 | 5 | · | 10 | 10 |
 | Ice Lance | · | 25 | 25 | 25 | 25 | 25 | **25** | **25** |
 | Frost Nova | · | 26.7 | 60 | 60 | 60 | **60** | · | · |
 | Shatter | · | · | · | · | **162** | · | · | · |
@@ -190,7 +188,7 @@ Mean score across positions, in the units above. **Bold** reached the competitiv
 | Cinder Mortar | 24 | 66 | 22 | 22 | 22 | 22 | 22 | · |
 | Acid Spit | 20.9 | 19 | 19 | 19 | 34 | **28** | 34 | · |
 | Spore Bloom | 13.1 | 18 | 18 | 18 | 18 | 18 | 18 | · |
-| Caustic Wake | · | · | · | · | **55** | 12 | **99.3** | · |
+| Caustic Wake | · | · | · | · | **55** | 12 | **98** | · |
 | Ice Lance | 13.2 | 25 | 25 | 25 | 25 | **25** | 25 | · |
 | Frost Nova | **51.6** | 60 | · | · | · | · | · | · |
 | Shatter | 6.3 | · | · | · | · | · | · | · |
@@ -250,34 +248,34 @@ Mean score across positions, in the units above. **Bold** reached the competitiv
 
 | Attack | Snap | Duel | Reach | Sprint | Pursuit | Overtake | Dodge | Charge |
 |---|---|---|---|---|---|---|---|---|
-| Flamethrower | 7.7 | 18 | · | **21.3** | *81* | 94 | **22** | 26 |
-| Blast Furnace | · | · | · | · | · | 45.3 | · | · |
-| Cinder Mortar | · | 18 | · | 18 | **85** | 85 | 18 | 18 |
-| Acid Spit | 8 | **29** | · | 10 | 60 | 60 | 12 | 12 |
-| Spore Bloom | 14 | 14 | · | 14 | 68 | 68 | 14 | 14 |
+| Flamethrower | *7.7* | *18* | · | **21.3** | **83.3** | 94.3 | **22** | 26 |
+| Blast Furnace | · | · | · | · | · | 45 | · | 11.7 |
+| Cinder Mortar | · | 18 | · | 18 | 77 | 77 | 18 | 18 |
+| Acid Spit | 3 | **20** | · | 9 | 45 | 45 | 10 | 10 |
+| Spore Bloom | 6 | 14 | · | 14 | 61 | 61 | 14 | 14 |
 | Caustic Wake | · | · | · | · | · | 20 | · | 9.3 |
-| Ice Lance | **20** | 20 | · | **20** | **95** | 95 | **20** | 20 |
-| Frost Nova | · | · | · | · | · | 28 | · | 10.7 |
+| Ice Lance | **8** | **20** | · | **20** | **85** | 85 | **20** | 20 |
+| Frost Nova | · | · | · | · | · | 27 | · | 13.7 |
 | Shatter | · | · | · | · | · | · | · | · |
-| Chain Lightning | 12 | 12 | · | 12 | 57 | 57 | 12 | 12 |
-| Velocity Cannon | · | · | · | 18 | **90** | **152** | · | · |
-| Static Discharge | · | · | · | · | · | 56 | · | **38.7** |
-| Prism Beam | 9 | 22 | **22** | **22** | **81** | 81 | **22** | 22 |
+| Chain Lightning | 5 | 12 | · | 12 | 51 | 51 | 12 | 12 |
+| Velocity Cannon | · | · | · | 18 | **91** | **152** | · | · |
+| Static Discharge | · | · | · | · | · | 55 | · | **38.7** |
+| Prism Beam | **9** | **22** | **22** | **22** | **81** | 81 | **22** | 22 |
 | Judgment Mark | · | · | · | · | · | · | · | · |
-| Halo Blades | · | · | · | · | · | 36 | · | 13.3 |
-| Executioner | 14 | 14 | · | 14 | 68 | 68 | 14 | 14 |
-| Gravity Well | · | · | · | 7 | · | 46.7 | · | 24 |
-| Void Rupture | · | · | · | · | · | 48 | · | *33* |
+| Halo Blades | · | · | · | · | · | 35.3 | · | 13.3 |
+| Executioner | 6 | 14 | · | 14 | 61 | 61 | 14 | 14 |
+| Gravity Well | · | · | · | 7 | 6.7 | 40 | · | 24 |
+| Void Rupture | · | · | · | · | · | 47 | · | *33* |
 
 | Attack | Line | Fan | Bend | Arc | Crowd | Swarm | Pack | Host |
 |---|---|---|---|---|---|---|---|---|
 | Flamethrower | 65.7 | **23** | **26** | **26** | **67.3** | **3** | **4** | 33.3 |
 | Blast Furnace | · | · | · | · | · | · | · | · |
-| Cinder Mortar | 18 | 18 | 18 | 18 | **72** | **3** | 3 | 12 |
-| Acid Spit | 12 | 10 | 10 | 10 | 12 | 1 | 1 | 12 |
-| Spore Bloom | 14 | 14 | 14 | 14 | 14 | 1 | **4** | **54** |
+| Cinder Mortar | 18 | 18 | 7 | 7 | **72** | **3** | **4** | 12 |
+| Acid Spit | 10 | 9 | 9 | 9 | 10 | 1 | 1 | 12 |
+| Spore Bloom | 14 | 14 | 14 | 14 | 14 | 2 | 2 | **54** |
 | Caustic Wake | · | · | · | · | · | · | **4** | · |
-| Ice Lance | 36 | *20* | 20 | 20 | 20 | 2 | 1 | 12 |
+| Ice Lance | 36 | *20* | 20 | 20 | 20 | 2 | 2 | 12 |
 | Frost Nova | 16 | · | · | 5.3 | · | · | · | · |
 | Shatter | · | · | · | · | · | · | · | · |
 | Chain Lightning | 27 | **21** | **27** | **27** | 27 | **3** | 3 | 27 |
@@ -286,16 +284,16 @@ Mean score across positions, in the units above. **Bold** reached the competitiv
 | Prism Beam | **88** | **22** | 22 | 22 | 44 | **3** | 2 | 18 |
 | Judgment Mark | · | · | · | · | · | · | · | · |
 | Halo Blades | · | · | · | · | · | · | · | · |
-| Executioner | 14 | 14 | 14 | 14 | 14 | 1 | 1 | 12 |
+| Executioner | 14 | 14 | 14 | 14 | 14 | 2 | 2 | 12 |
 | Gravity Well | 24 | · | · | **24** | · | 0.3 | · | 4 |
 | Void Rupture | · | · | · | · | · | · | · | · |
 
 | Attack | Focus | Cone | Ring | Risk | Frost | Wide | Flyby | Clash |
 |---|---|---|---|---|---|---|---|---|
 | Flamethrower | · | **78** | 26 | 26 | 26 | 26 | *26* | 26 |
-| Blast Furnace | · | 11.3 | **78** | **78** | 78 | 11.3 | 11.3 | 11.3 |
+| Blast Furnace | · | 11.3 | **78** | **78** | 78 | 11.3 | 14.7 | 14.7 |
 | Cinder Mortar | · | 54 | 54 | 54 | 54 | 18 | 18 | 18 |
-| Acid Spit | · | 10 | 12 | 12 | 12 | 12 | 12 | 12 |
+| Acid Spit | · | 9 | 10 | 10 | 10 | 10 | 10 | 10 |
 | Spore Bloom | · | 14 | 14 | 14 | 14 | 14 | 14 | 14 |
 | Caustic Wake | · | · | 3.3 | 3.3 | 3.3 | · | 11 | 11 |
 | Ice Lance | · | 20 | 20 | 20 | 20 | 20 | 20 | 20 |
@@ -313,52 +311,52 @@ Mean score across positions, in the units above. **Bold** reached the competitiv
 
 | Attack | Brake | Set | Combo | Far | Below | Cross | Pass | Inbound |
 |---|---|---|---|---|---|---|---|---|
-| Flamethrower | 39.3 | 26 | 20 | 13 | 26 | **23.7** | 25.7 | **3** |
-| Blast Furnace | 17 | 28.3 | · | · | · | · | · | · |
-| Cinder Mortar | 24 | 54 | 18 | 18 | 18 | 18 | 18 | *1* |
-| Acid Spit | 20.9 | 15 | 15 | 15 | 27 | **22** | 27 | 0.3 |
-| Spore Bloom | 13 | 14 | 14 | 14 | 14 | 14 | 14 | *1* |
-| Caustic Wake | · | · | · | · | **44** | 13 | **105.7** | · |
-| Ice Lance | 13.1 | 20 | 20 | 20 | 20 | *20* | 20 | 0.3 |
-| Frost Nova | **48.9** | 48 | · | · | · | · | · | · |
+| Flamethrower | 39.3 | 26 | 20 | 13 | 26 | **23.7** | 25.3 | **3** |
+| Blast Furnace | 37.9 | 28.3 | · | · | · | · | · | · |
+| Cinder Mortar | 24 | 54 | 18 | 18 | 18 | 18 | 17 | **3** |
+| Acid Spit | 34.6 | 12 | 12 | 12 | 18 | 16 | 25 | 1 |
+| Spore Bloom | 24.1 | 14 | 14 | 14 | 14 | 14 | 14 | 1.3 |
+| Caustic Wake | · | · | · | · | **44** | 13 | **103.3** | · |
+| Ice Lance | 24.2 | 20 | 20 | 20 | 20 | *20* | 19 | 1.3 |
+| Frost Nova | **51.3** | 48 | · | · | · | · | · | · |
 | Shatter | 11.6 | · | · | · | · | · | · | · |
-| Chain Lightning | 28.9 | 21 | 12 | 12 | 12 | 12 | 27 | *1* |
+| Chain Lightning | 29.8 | 21 | 12 | 12 | 12 | 12 | 22 | *1.7* |
 | Velocity Cannon | · | · | · | · | · | · | 17 | 1 |
 | Static Discharge | · | · | · | · | · | · | · | · |
 | Prism Beam | 39.3 | 22 | 22 | 22 | 22 | **22** | 21 | **3** |
-| Judgment Mark | · | 28 | **28** | **28** | · | · | · | · |
+| Judgment Mark | · | 12 | **28** | **28** | · | · | · | · |
 | Halo Blades | 4.1 | · | · | · | · | · | · | · |
-| Executioner | 13 | 14 | 14 | 14 | 14 | 14 | 14 | 0.3 |
+| Executioner | 14.4 | 14 | 14 | 14 | 14 | 14 | 14 | 1.3 |
 | Gravity Well | 22.8 | **112** | · | · | · | · | · | · |
 | Void Rupture | · | · | · | · | · | · | · | · |
 
 | Attack | Flash | Surprise | Convoy | Reversal | Open | Cover | Runners | Patrol |
 |---|---|---|---|---|---|---|---|---|
 | Flamethrower | **28.7** | 11 | *66.7* | 57.3 | **71.3** | **26** | **41.7** | **50.3** |
-| Blast Furnace | · | **78** | · | · | · | · | · | · |
+| Blast Furnace | · | *33* | · | · | · | · | · | · |
 | Cinder Mortar | · | · | **72** | **72** | 18 | 18 | *36* | 36 |
-| Acid Spit | 8 | 8 | 12 | 12 | 12 | 12 | 15 | 15 |
-| Spore Bloom | 14 | 14 | 14 | 14 | 14 | 14 | 14 | 14 |
+| Acid Spit | 3 | 3 | 10 | 10 | 10 | 10 | 12 | 12 |
+| Spore Bloom | 6 | 6 | 14 | 14 | 14 | 14 | 14 | 14 |
 | Caustic Wake | · | 3.3 | · | · | · | · | 16 | 19 |
-| Ice Lance | 20 | 20 | 20 | 20 | 28 | 20 | 18 | 20 |
-| Frost Nova | · | 48 | · | · | 10.7 | 10.7 | · | · |
+| Ice Lance | 8 | 8 | 20 | 20 | 28 | 20 | 18 | 20 |
+| Frost Nova | · | 21 | · | · | 10.7 | 10.7 | · | · |
 | Shatter | · | · | · | · | · | · | · | · |
-| Chain Lightning | **27** | 27 | 27 | 27 | 27 | 12 | 27 | 27 |
+| Chain Lightning | 10 | 10 | 27 | 27 | 27 | 12 | 27 | 27 |
 | Velocity Cannon | · | · | · | · | · | · | · | · |
-| Static Discharge | · | 37.3 | · | · | · | · | · | · |
+| Static Discharge | · | *37.3* | · | · | · | · | · | · |
 | Prism Beam | 18 | 9 | 44 | 44 | 44 | 22 | 18 | 22 |
 | Judgment Mark | · | · | · | · | · | · | · | · |
-| Halo Blades | · | 36 | · | · | · | · | · | · |
-| Executioner | 14 | 14 | 14 | 14 | 14 | 14 | 14 | 14 |
+| Halo Blades | · | *36* | · | · | · | · | · | · |
+| Executioner | 6 | 6 | 14 | 14 | 14 | 14 | 14 | 14 |
 | Gravity Well | · | 23.3 | 9 | · | 24 | **24** | · | · |
-| Void Rupture | · | 32 | · | · | · | · | · | · |
+| Void Rupture | · | *32* | · | · | · | · | · | · |
 
 | Attack | Fragile | Sturdy | File | Zigzag | Finish | Threshold | Tag | Escape |
 |---|---|---|---|---|---|---|---|---|
 | Flamethrower | **39.3** | **38** | 55 | **55** | · | · | 19 | *19* |
 | Blast Furnace | · | · | · | · | · | · | · | · |
 | Cinder Mortar | 18 | 18 | 18 | 18 | · | · | 18 | 18 |
-| Acid Spit | 18 | 20 | 12 | 12 | · | · | 15 | 15 |
+| Acid Spit | 18 | 18 | 10 | 10 | · | · | 12 | 12 |
 | Spore Bloom | 14 | 14 | 14 | 14 | · | · | 14 | 14 |
 | Caustic Wake | · | · | · | · | · | · | · | · |
 | Ice Lance | 18 | 20 | 36 | 20 | · | · | 20 | **20** |
@@ -370,7 +368,7 @@ Mean score across positions, in the units above. **Bold** reached the competitiv
 | Prism Beam | 18 | 20 | **80** | 40 | · | · | 22 | **22** |
 | Judgment Mark | · | · | · | · | · | · | **28** | · |
 | Halo Blades | · | · | · | · | · | · | · | · |
-| Executioner | 14 | 14 | 14 | 14 | **36** | **14** | 14 | 14 |
+| Executioner | 14 | 14 | 14 | 14 | **36** | **26** | 14 | 14 |
 | Gravity Well | 6 | 6.7 | 20 | 20 | · | · | · | · |
 | Void Rupture | · | · | · | · | · | · | · | · |
 
@@ -378,7 +376,7 @@ Mean score across positions, in the units above. **Bold** reached the competitiv
 
 | Attack | Snap | Duel | Reach | Sprint | Pursuit | Overtake | Dodge | Charge |
 |---|---|---|---|---|---|---|---|---|
-| Flamethrower | 10.3 | 18 | · | 20 | 16 | 20 | *21* | **26** |
+| Flamethrower | 10.3 | 18 | · | 20 | 16 | 20.7 | *21* | **26** |
 | Blast Furnace | · | · | · | · | · | · | · | 14.7 |
 | Cinder Mortar | · | 22 | · | 22 | 22 | 22 | **22** | 22 |
 | Acid Spit | 10 | **37** | · | 13 | **25** | 25 | 13 | 16 |
@@ -425,7 +423,7 @@ Mean score across positions, in the units above. **Bold** reached the competitiv
 | Cinder Mortar | · | *66* | 66 | 66 | 66 | 22 | 22 | 22 |
 | Acid Spit | · | 13 | 13 | 13 | 13 | 13 | 16 | 16 |
 | Spore Bloom | · | 18 | 18 | 18 | 18 | 18 | 18 | 18 |
-| Caustic Wake | · | · | 5 | 5 | 5 | · | 10 | 10 |
+| Caustic Wake | · | · | 5 | 5 | 5 | · | 15 | 15 |
 | Ice Lance | · | 25 | 25 | 25 | 25 | 25 | 25 | 25 |
 | Frost Nova | · | 26.7 | 60 | 60 | 60 | **60** | 20 | 20 |
 | Shatter | · | · | · | · | **162** | · | · | · |
@@ -441,7 +439,7 @@ Mean score across positions, in the units above. **Bold** reached the competitiv
 
 | Attack | Brake | Set | Combo | Far | Below | Cross | Pass | Inbound |
 |---|---|---|---|---|---|---|---|---|
-| Flamethrower | 37.1 | 26 | 20 | 13 | 26 | **22.7** | 25.7 | 2 |
+| Flamethrower | 37.1 | 26 | 20 | 13 | 26 | **22.7** | 25.3 | 2 |
 | Blast Furnace | 29.7 | 36.7 | · | · | · | · | · | · |
 | Cinder Mortar | 24 | 66 | 22 | 22 | 22 | **22** | 22 | **3** |
 | Acid Spit | 18.8 | 16 | 16 | 16 | 34 | **25** | 34 | 1 |

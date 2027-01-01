@@ -37,7 +37,7 @@ public partial class InventoryScreen
         _pinnedView = null;
         _selectedSocket = null;
         _lastBagTarget = _destination = _linkSlot = null;
-        _replacements = FromRider ? _items.Where(s => _chosen.Accepts(s.Item) && s.Id != _selected?.InstanceId).ToArray() : null;
+        _replacements = FromRider ? _items.Where(s => _chosen.Accepts(s.Type) && s.Id != _selected?.InstanceId).ToArray() : null;
         // Limit focus to compatible destinations and the comparison. Never let a
         // second input act on the source while the player is choosing a target.
         _page.FocusBehaviorRecursive = active ? FocusBehaviorRecursiveEnum.Disabled : FocusBehaviorRecursiveEnum.Inherited;

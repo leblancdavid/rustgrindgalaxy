@@ -4,11 +4,27 @@
 
 ![Rider and ship in the 3D build](docs/art/RidePreview.jpg)
 
+[3D art before and after: Ren, enemies, props, wildlife, scenery and rails](docs/art/ArtReview.jpg)
+
+[Before and after: mission start, minerals, energy board and gantry](docs/art/LandingReview.jpg) · [Compare both landings in motion](docs/art/ArrivalComparison.webp) · [Compare the six mineral finishes](docs/art/MineralFinishes.jpg) · [Watch the crystals turn](docs/art/MineralCuts.webp)
+
+[Landing and extraction side by side](docs/art/OrbitalTransfer.webp) · [Compare extraction, lamps and cable cars](docs/art/ExtractionReview.jpg) · [Watch the overhead lines](docs/art/CableLines.webp)
+
+[Before and after: Ren, gear, module cases and passing ships](docs/art/EquipmentReview.jpg) · [Compare six minerals and six gear qualities](docs/art/EquipmentFinishes.jpg) · [Watch the gear turn](docs/art/EquipmentTurntable.webp)
+
+[Six guardians and their Bridge trophies](docs/art/GuardianModels.jpg) · [Compare the models before and after](docs/art/GuardianReview.jpg) · [Watch the armor come off at half speed](docs/art/GuardianPhases.webp)
+
+[Compare all 19 enemy bodies before and after](docs/art/PatrolReview.jpg) · [Watch six patrols move at half speed](docs/art/PatrolMotion.webp)
+
+[Compare all five crew deck stations](docs/art/DeckReview.jpg) · [Watch the machinery up close](docs/art/DeckMachinery.webp) · [See the upgrades and mining ship](docs/art/ShipStations.jpg)
+
+[Turn the mining ship through 360°](docs/art/Drillship.webp) · [Compare the drillship, wreck, rival fleets, station and local traffic](docs/art/FleetReview.jpg)
+
 [Current HUD, menus and rewards](docs/art/RideFeedback.jpg) · [Guardian warnings and impacts](docs/art/GuardianStrikes.jpg) · [Family rescues and return to the ship (ending spoilers)](docs/art/Homecoming.jpg)
 
 [Before and after: inventory, rewards and guardian briefing](docs/art/ArcadeComparison.jpg) · [Tricks, combat and scenic routes](docs/art/ArcadeRide.jpg) · [Time trials, mastery and photo mode](docs/art/Arcade.jpg)
 
-[Before and after: gear, tricks, lighting and guardians](docs/art/VisualComparison.jpg) · [Mineral exhaust, rail debris, shuttle transfers and the Crown’s three phases](docs/art/VisualDetails.jpg) · [Dawn to night on four planets](docs/art/PlanetLight.jpg)
+[Before and after: gear, tricks, lighting and guardians](docs/art/VisualComparison.jpg) · [Mineral exhaust, rail debris, landing, extraction and the Crown’s three phases](docs/art/VisualDetails.jpg) · [Dawn to night on four planets](docs/art/PlanetLight.jpg)
 
 [Armor and board before and after](docs/art/ArmorComparison.jpg) · [Scenery and ship before and after](docs/art/WorldComparison.jpg) · [Models from six angles](docs/art/ModelTurntable.jpg) · [Watch Ren and enemies turn at quarter speed](docs/art/Turning.webp) · [Compare turn poses](docs/art/Turning.jpg)
 
@@ -42,6 +58,10 @@ Ren is a mining robot on Rill. He wakes under a wrecked lift after an Iron Vow r
 
 Follow the knocks through [Shaft Nine](docs/GAMEPLAY_REVIEW.md#shaft-nine). Try the tricks, rails and wall grinds or take the lower path. Ride through the green gate to teleport aboard your ship. During the opening shots, **E / D-pad down** goes straight to the ride and **Esc / B / Start** skips to the ship. On board, press **E / D-pad down** at the **Bridge** to launch your free first probe. Basic gives the easiest start.
 
+**[Crew deck](docs/art/DeckTour.webp):** Ride freely or click a bay in the ship or on the deck plan. **Shift+Tab / Tab** or **LT / RT** selects the previous or next station. Follow the floor lights, then press **E / D-pad down** or click the lit station to use it. Steering or charging a jump cancels the trip. [See all five stations](docs/GAMEPLAY_REVIEW.md#crew-deck).
+
+If a slot becomes unreadable, **Load game → Restore slot** offers the previous save when it passes validation. Check the timestamp before confirming. The game keeps a copy of the damaged file.
+
 **Menu controls:** Move the amber highlight with the D-pad, left stick or arrow keys. **A / Enter** selects and **B / Esc** goes back. Switch tabs with **LB/RB** or **Q/E** and switch sides with **LT / Tab**. On fields with arrows, press **Left/Right** to change the value in place. The shortcut strip shows when the shoulder buttons turn inventory pages or switch comparison tabs.
 
 On the [orbital map](docs/art/OrbitalMap.jpg), click a landing marker and then the launch button, or use **Left / Right** and **Enter / A**. A question mark hides an unvisited mission, a filled dot means you can retry, and a mint check marks a clear. Check the [factions and minerals](docs/CAMPAIGN_LOOP.md#planetary-control) before landing. On contested worlds, different patrols guard different areas. Defeat their robots to collect the mineral shown beside the patrol name.
@@ -52,13 +72,19 @@ Your first landing teaches Extraction. Other landings can uncover a chase, a tri
 
 **[Escape](docs/art/EscapePlayback.webp):** Outrun a rolling sandstorm in the Desert, a riptide underwater or a lava surge in Cinder vents. The hazard changes as it crosses each region. Watch the distance behind you on the HUD. [See all 22 hazards](docs/art/Escape.jpg).
 
-In a new Rust Belt campaign, probes **2–5** find Cinder vents and Solar storms, an asteroid field, a barren planet and a rival warship. Probes **6 and 8** reveal the other [mineral worlds](docs/GAMEPLAY_REVIEW.md#mineral-worlds-and-rival-ships). Basic probes work for all of them.
+Starting in Glass Reach, newly discovered areas have [two to four stages](docs/CAMPAIGN_LOOP.md#multi-stage-missions). Extract to save each stage and its cargo. Choose **Next stage** on the results screen or resume from the Bridge later. Only the final stage clears the area. Starting with the sixth destination in each sector, the first area you clear at each new site also pays **six main minerals, an extractor and an installer**.
+
+With Basic probes in the Rust Belt, discoveries **2–5** take you to Cinder vents and Solar storms, an asteroid field, a barren planet and a rival warship. Probes **6 and 8** reveal the other [mineral worlds](docs/GAMEPLAY_REVIEW.md#mineral-worlds-and-rival-ships). After your first extraction, Survey and Deep can divert to an abandoned ship or station. Deep also lets you pick the main mineral.
+
+On your first Extraction, release direction as you jump to coast. Catch the high cable over the ravine for four crystals. Your first **15 m** grind on this mission gives a speed boost. In Freestyle, travel at least **4 m** horizontally in the air and land cleanly. Mix tricks, hit enemies and transfer between rails to build [style](docs/GAMEPLAY_REVIEW.md#style-and-arcade).
 
 **[Front flips and backflips](docs/COMBO_SYNERGIES.md#air-flips):** Fully charge a jump and hold Left or Right to spin. Release as the board comes level. One full turn gives **×2 active power**, two give **×3** for the rest of the combo. Try a Kickflip near the top of your jump to double its Ice Lance on the way down.
 
 **[Link your jumps](docs/GAMEPLAY_REVIEW.md#manuals-momentum-and-wall-rides):** Tap **Ctrl / RB** before landing a moving trick to start a manual. Balance with Left/Right and ollie into the next trick. The jump ends the manual and keeps the link. For another manual, tap **Ctrl / RB** again before landing. In **Hold** mode, release and hold again.
 
-The [momentum meter](docs/art/Momentum.jpg) builds during tricks and rides, adding up to **24% speed**. Aim for a [level landing](docs/art/Landings.jpg) to earn more. Slipping out of a manual or grind, or coasting down a wall, ends the combo and preserves momentum.
+The [momentum meter](docs/art/Momentum.jpg) builds during tricks and rides, adding up to **24% speed** before gear bonuses. Aim for a [level landing](docs/art/Landings.jpg) to earn more. Slipping out of a manual or grind, or coasting down a wall, ends the combo and preserves momentum.
+
+**Wall rides:** Look for [rising violet arrows](docs/art/RideWalls.jpg) in the loading yard on Rill, on the final Practice straight and at region changes after the first Extraction. With **Ctrl / RB** on, jump onto any part of the marked surface from either direction. You can also switch it on in midair. Press **Space / A** to jump again. Finish a high flip or grab, then hold **Shift / Y** to catch the hidden sky rail.
 
 **[Rapids and high falls](docs/art/Passages.jpg):** Stay on the rushing water, lava or ice to gain speed downhill. On High Falls Lift, Plunge Gate and Powder Falls, hold right as you roll off the ledge for a level landing. Release and press a direction again to rotate. [Watch the board splash through water, skim lava and ice, and kick up snow.](docs/art/PassagePlayback.webp)
 
@@ -72,7 +98,7 @@ The [lighting](docs/ENVIRONMENT_INVENTORY.md#planet-lighting) cycles through daw
 
 **Gravity outage:** Between the cyan markers aboard a rival ship, Ren's boosters engage automatically. Steer with the arrow keys or left stick. Release to drift, thrust against your motion to turn, or hold **Shift / Y** to brake. Gravity returns at the far marker.
 
-Short on scrap? **Bridge → Discovery** points you to a free landing, even in an earlier sector. Ride within about two rider lengths of a mineral and the tractor beam pulls it in. Extract to keep it.
+Short on scrap? **Bridge → Discovery** points you to a free landing, even in an earlier sector. You can ride as soon as the orbital beam appears. Look for [crystals shaped like their HUD icons](docs/ENVIRONMENT_INVENTORY.md#salvage-and-pickups). Ride within about two rider lengths and the tractor beam pulls them in. Cross the green gate to keep them. The landing beam carries you back to orbit, and you can open results immediately.
 
 From extraction results, press **I** or **View** to open Inventory. **Newest** puts the latest gear and loose parts together at the front of the bag. Switch to **By type** to group them. Mint underlines mark recent finds, including anything you already equipped on the ride. Scrap, minerals and tools are in **Materials**.
 
@@ -81,6 +107,8 @@ From extraction results, press **I** or **View** to open Inventory. **Newest** p
 [Compare replacements](docs/art/InventorySwap.jpg) · [Upgrade a module or chip](docs/art/TrickSockets.jpg) · [Item icons](docs/art/ItemIcons.png) · [All 72 techniques and 72 chips](docs/art/TrickAndChipIcons.png)
 
 Select your first **Nose grab**, then select an open trick slot with **A**, **Enter** or a click. Tap its button in the air to fire Chain Lightning. Every grab takes time to reach, grip and release the board. Hold to extend the grip. Finish before landing for combo credit. Check **Changes** for Power and **Details** for attack range and timing. [Try tapping and holding in Practice](docs/art/PracticeTricks.jpg) to compare casts and damage.
+
+With a chip in **[During](docs/TRICK_SUBMODULES.md#during-buildup)**, hold the board to build up to **×2** power, or keep a moving grind in green to reach **×1.25**. Watch the active trick icon for the multiplier and the cyan strip for the next pulse. Leave time to release before landing.
 
 In **Inventory** and at **Augments**, **LT / Tab** jumps between the bag and the rider. Press **A / Enter** to [pick up an item](docs/GAMEPLAY_REVIEW.md#swapping-equipment). From the bag, choose a compatible slot. From the rider, leave **Unequip** highlighted to return the item to the bag, or press **Down** to browse replacements. Check **Current → Proposed** on the right, then press **A / Enter** to confirm or **B / Esc** to cancel.
 
@@ -94,15 +122,15 @@ After one clear, press **X / F** on a trick in the ship’s Inventory to unlock 
 
 In **Details**, press **A / Enter** on an installed chip to move it or **X / F** to upgrade it. **Extract** uses one extractor to return the chip to the bag with its upgrades. **Swap chip…** compares a replacement before you spend an extractor and an installer. The **Foundry** crafts [chips and tools](docs/CAMPAIGN_LOOP.md#materials-and-spending) from scrap and minerals. Upgrades at Augments and Systems spend stored minerals directly.
 
-**Wall rides:** Look for [rising violet arrows](docs/art/RideWalls.jpg) in the loading yard on Rill, on the final Practice straight and at region changes after the first Extraction. With **Ctrl / RB** on, jump onto any part of the marked surface from either direction. You can also switch it on in midair. Press **Space / A** to jump again. Finish a high flip or grab, then hold **Shift / Y** to catch the hidden sky rail.
-
 Follow the trail of Ren’s sister Iva and their parents through six sectors. **Bridge → Log** keeps the transmissions you’ve uncovered. On the seventh and fourteenth campaign clears in each sector, follow [Iva’s rings](docs/CAMPAIGN_LOOP.md#story-progression) in order for extra scrap and a medal. Missed a ring? You can still extract and try again on a revisit.
 
 To try all 72 riding techniques, choose **Bridge → Arcade → Practice** aboard ship. Press **I → Trick library**, pick a flip, grab or grind and equip it. These copies have empty sockets and disappear when you leave Practice. Switch to **My gear** to test your own abilities against stationary and moving targets.
 
-Open **Bridge → Arcade → Local race** aboard ship to take turns racing a friend’s ghost. **Manage** stores five loadouts and protects favorite items. See the [playtest guide](docs/GAMEPLAY_REVIEW.md) for controls and accessibility options.
+Pin a chip’s next upgrade in its upgrade window. **Inventory → Materials** shows what you still need, and **◆** marks matching destinations at the Bridge. **Manage** (M / L3) filters spares, stores five loadouts and lets you review several items for scrap at once. Favorites, locks, presets and pinned chips are protected.
 
-For a solo run, open **Bridge → [Arcade](docs/GAMEPLAY_REVIEW.md#style-and-arcade)**. Chase your best time on a cleared course or ride the daily sprint. Perfect landings and long grinds in campaign missions unlock paint and trails when you extract. For a close look at your setup, choose **3D view** in Inventory, or pause a mission and open **Photo mode**.
+Open **Bridge → Arcade → Local race** aboard ship to take turns racing a friend’s ghost. See the [playtest guide](docs/GAMEPLAY_REVIEW.md) for controls and accessibility options.
+
+For a solo run, open **Bridge → [Arcade](docs/GAMEPLAY_REVIEW.md#style-and-arcade)**. Chase your best time on a cleared course or ride the daily sprint. A negative split means you’re ahead of the ghost. Press **R / X** at the finish to retry. Perfect landings and long grinds in campaign missions unlock paint and trails when you extract. For a close look at your setup, choose **3D view** in Inventory, or pause a mission and open **Photo mode**.
 
 [Weapons and ship machinery, before and after](docs/audio/DeckCheck.mp3) · [Compare the five presets](docs/audio/PresetCheck.mp3) · [Patrols, five biomes and cover](docs/audio/SpaceCheck.mp3) · [Mountain encounter, surfaces and guardians](docs/audio/FieldCheck.mp3) · [Opening and first ride](docs/audio/SoundCheck.mp3) · [Starter ride comparison](docs/audio/MixComparison.mp3).
 
@@ -112,7 +140,7 @@ With the local [Grind Radio](docs/MUSIC_PLAN.md#grind-radio) tracks installed, *
 
 ## Verify the game
 
-Run `pwsh -File tools/RunTests.ps1` with PowerShell 7 for the build, rider logic tests, sequential Godot checks and seeded balance simulation. Use `-Godot "path/to/godot"` to select a Godot 4.6 .NET executable. See [verification](docs/GAMEPLAY_REVIEW.md#verification-and-remaining-playtests) for individual runs.
+Run `pwsh -File tools/RunTests.ps1` with PowerShell 7 for the build, rider logic tests, sequential Godot checks and seeded balance simulation. It imports assets on a fresh checkout. Use `-Import` to force an import or `-Clean` to test a temporary copy without local caches. Use `-Godot "path/to/godot"` to select a Godot 4.6 .NET executable. See [verification](docs/GAMEPLAY_REVIEW.md#verification-and-remaining-playtests) for individual runs.
 
 For a debug mission with an F3 overlay, run `godot --path . -- --ride-debug`. See [ride diagnostics](docs/GAMEPLAY_REVIEW.md#ride-diagnostics) for optional local logging, seed replay and performance benchmarks.
 

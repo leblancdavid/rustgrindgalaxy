@@ -32,7 +32,7 @@ public partial class ShipDeck
         for (int i=0; i<Names.Length; i++)
         {
             var source = _bays[i] = Source(_machines[i].GetParent<Node3D>(), "Machinery");
-            source.Position = new(0,0,-33);
+            source.Position = new(-ConsoleOffset,0,-33);
             var loop = GD.Load<AudioStreamOggVorbis>($"res://assets/audio/Bay{Names[i]}.ogg");
             loop.Loop = true;
             source.Stream = loop;
@@ -62,7 +62,7 @@ public partial class ShipDeck
         {
             var voice = _bays[i];
             float distance = p.DistanceTo(new(X(i),236));
-            float weight = 1-Mathf.SmoothStep(33,167,distance);
+            float weight = 1-Mathf.SmoothStep(43,BayWidth*.91f,distance);
             float target = weight*Mathf.DbToLinear(i == (int)Station.Bridge ? -25 : -21);
             if (i == (int)Station.Hangar && _away.Visible) target *= .53f;
             if (target > 0 && !voice.Playing)

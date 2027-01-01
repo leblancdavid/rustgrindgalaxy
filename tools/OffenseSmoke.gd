@@ -50,7 +50,8 @@ func ranged():
 	var arc = [Vector2(72,0),Vector2(40,-78),Vector2(-55,-90)]
 	await compare("chain_lightning",arc,[15,11,8])
 	await compare("halo_blades",arc,[21,0,0])
-	await compare("chain_lightning",arc,[12,9,6],12)
+	await compare("chain_lightning",arc,[5,3,2],12)
+	await compare("chain_lightning",arc,[12,9,6],38)
 
 	# A lethal first hit can still relay. The last jump can't double back.
 	await equip("chain_lightning")
@@ -117,7 +118,7 @@ func ranged():
 	fleeing.position.x -= 100
 	await frames(20)
 	assert(fleeing.CurrentHealth == 200 and splash.CurrentHealth == 178)
-	await compare("cinder_mortar",[Vector2(180,0),Vector2(234,0),Vector2(260,0)],[18,18,0],20)
+	await compare("cinder_mortar",[Vector2(180,0),Vector2(234,0),Vector2(260,0)],[7,7,0],20)
 
 	await equip("executioner")
 	var healthy = target(90)
@@ -137,7 +138,7 @@ func ranged():
 	assert(marked.CurrentHealth == 200)
 	await frames(10)
 	Input.action_release("trick_grab")
-	assert(marked.CurrentHealth == 145) # 35 stored + 20 from the first pulse
+	assert(marked.CurrentHealth == 157) # 35 stored + 8.75 from the first pulse
 	await equip("judgment_mark","target_lock")
 	var expired = target(120,0,true)
 	await cast(195)
@@ -151,15 +152,22 @@ func ranged():
 func close_range():
 	var ring = [Vector2(32,0),Vector2(68,0),Vector2(95,0)]
 	await compare("blast_furnace",ring,[33,22,0])
-	# A brief pass favors the burst. Staying in the orbit lets the blades catch up.
-	await compare("blast_furnace",ring,[26,17,0],20)
+	# Pulses reach the outer enemy; the closer one also takes repeated cuts.
+	await compare("blast_furnace",ring,[11,7,0],20)
+	await compare("blast_furnace",ring,[26,17,0],38)
+	await compare("blast_furnace",ring,[45,30,0],49)
 	await compare("halo_blades",ring,[12,0,0],20)
 	await compare("halo_blades",ring,[29,0,0],38)
 	await compare("shatter",ring,[0,0,0],38)
-	# Shatter gets a second pulse before the standard 0.75 s interval.
+	# Shatter keeps its separate 0.65 s chill/detonation cycle.
 	await compare("shatter",ring,[71,71,0],49)
-	await compare("blast_furnace",ring,[26,17,0],49)
-	await compare("blast_furnace",ring,[72,48,0],55)
+	# In the benchmark's inner ring, a longer hold adds one orbit tick
+	# between the third fire pulse and the fourth.
+	var inner = [Vector2(-28,0),Vector2(10,-30),Vector2(26,0)]
+	await compare("halo_blades",inner,[39,39,39],49)
+	await compare("halo_blades",inner,[49,49,49],55)
+	await compare("blast_furnace",inner,[45,45,45],55)
+	await compare("shatter",inner,[71,71,71],55)
 	await compare("static_discharge",[Vector2(25,0),Vector2(10,0),Vector2(60,0)],[16,28,16])
 	await equip("static_discharge")
 	var late = target(100)
@@ -204,9 +212,9 @@ func corrosion():
 	var dosed = target(120,0,true)
 	await cast(12)
 	await frames(175)
-	# The weaker During pulse adds 8 on contact. The original nine ticks
+	# The weaker During pulse adds 3.5 on contact. The original nine ticks
 	# remain at 3 damage each and expire on the original schedule.
-	assert(dosed.CurrentHealth == 155 and dosed.AcidTicks == 0)
+	assert(dosed.CurrentHealth == 160 and dosed.AcidTicks == 0)
 	await equip("spore_bloom")
 	# At base Power a runner can start a bloom, but an unhurt 20 HP flyer survives.
 	var host = dummy(rider,Vector2(75,16),18)

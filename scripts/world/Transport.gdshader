@@ -3,6 +3,7 @@ render_mode unshaded, shadows_disabled, fog_disabled;
 
 uniform vec3 tint;
 uniform vec4 sweep;
+uniform vec2 scan_range = vec2(-14.,14.);
 uniform bool dim;
 varying vec2 offset;
 
@@ -17,7 +18,7 @@ void fragment() {
     vec3 seed = fract(cell.xyx * vec3(.1031,.1030,.0973));
     seed += dot(seed,seed.yzx+33.33);
     float noise = fract((seed.x+seed.y)*seed.z);
-    float h = offset.y + (noise - .5) * 6. - mix(-14., 14., sweep.w);
+    float h = offset.y + (noise - .5) * 6. - mix(scan_range.x, scan_range.y, sweep.w);
     if (h < 0.) discard;
     float scan = 1. - smoothstep(0., 5., h);
     float prism = .46 + .54 * max(0., NORMAL.z);

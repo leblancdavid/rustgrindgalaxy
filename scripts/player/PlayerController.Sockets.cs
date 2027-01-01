@@ -5,6 +5,7 @@ using System.Linq;
 public partial class PlayerController
 {
     internal const float GrindGreen = .5f, GrindRed = .8f;
+    internal const float GrindBuildSeconds = 2, GrindMaxBonus = .25f;
     public RiderStats Stats { get; } = new();
     private readonly EffectTimers _timers = new();
     private readonly Dictionary<string, ModuleType> _storedFamily = new();
@@ -21,7 +22,8 @@ public partial class PlayerController
         public ModuleType Host;
         public bool Ran;
         public int Attacks;
-        public float Time, NextTick, NextVisual, Distance, Earned, Shield;
+        // Time includes stops for the grind pose and Complete. ActiveTime only advances in motion.
+        public float Time, ActiveTime, PowerBonus, NextTick, NextVisual, Distance, Earned, Shield;
         public Vector2 LastPoint;
         public void Stop()
         {
@@ -51,6 +53,23 @@ public partial class PlayerController
     private float _leechBudget, _leechReset;
     public float ChannelPower => Intensity(_normal) * LiveBonus(TrickTrigger.During).Factor;
     public float UltimateChannelPower => Intensity(_ultimate);
+    public float ChannelBuildup => _normal.Host is ModuleType.Grab or ModuleType.Grind &&
+        _normal.Item?.Active.BuildsPower == true ? 1 + _normal.PowerBonus : 0;
+    public float ChannelProgress
+    {
+        get
+        {
+            var c = _normal;
+            if (c.Host is not (ModuleType.Grab or ModuleType.Grind) || c.Item == null) return -1;
+            var a = c.Item.Active;
+            return a.Mode switch
+            {
+                DuringMode.Pulse => Mathf.Clamp(1 - (c.NextTick - c.ActiveTime) / a.TickInterval(c.Host), 0, 1),
+                DuringMode.Distance => Mathf.Min(1, c.Distance / a.DistancePixels),
+                _ => -1
+            };
+        }
+    }
     internal IEnumerable<string> CurrentEffects()
     {
         if (_airLiftUsed) yield return "Air lift spent   ·   Land or catch a rail";
@@ -62,7 +81,7 @@ public partial class PlayerController
             if (until > _clock) yield return text;
         foreach (var channel in new[] { _normal, _ultimate })
             if (channel.Item != null)
-                yield return $"{channel.Item.Active.Name}   ×{(channel == _normal ? ChannelPower : UltimateChannelPower):0.##}   {channel.Time:0.0}s elapsed";
+                yield return $"{channel.Item.Active.Name}   ×{(channel == _normal ? ChannelPower : UltimateChannelPower):0.##}   {channel.ActiveTime:0.0}s elapsed";
         foreach (var (id, effect) in _timers.Buffs)
             if (effect.Until > _clock && id != "magnet_radius" && (id != "barrier" || _shield > 0))
                 yield return (id == "barrier" ? "Shield" : id.Capitalize()) +
@@ -74,8 +93,7 @@ public partial class PlayerController
     }
     public bool DischargeReady => Timed("discharge") > 0 || _normal.Item?.ActiveId == "static_discharge"
         || _ultimate.Item?.ActiveId == "static_discharge";
-    private float Intensity(Channel c) => c.Item == null ? 0 : Output(c.Host, c.Item)
-        * (c.Host == ModuleType.Grab ? 1 + Mathf.Min(1, c.Time * (1 + Stats["grip_buildup"])) : 1);
+    private float Intensity(Channel c) => c.Item == null ? 0 : Output(c.Host, c.Item) * (1 + c.PowerBonus);
     private ModuleInstance Host(ModuleType type)
     {
         if (type == ModuleType.Ultimate) return _ultimate.Source ?? Loadout?.Ultimate;
@@ -158,7 +176,8 @@ public partial class PlayerController
         Running.Item = Host(type)?.Trick?.Slots.GetValueOrDefault(TrickTrigger.During);
         Running.LastPoint = GlobalPosition;
         Running.Ran = false;
-        Running.Time = Running.NextTick = Running.NextVisual = Running.Distance = Running.Earned = 0;
+        Running.Time = Running.ActiveTime = Running.PowerBonus = 0;
+        Running.NextTick = Running.NextVisual = Running.Distance = Running.Earned = 0;
         if (type == ModuleType.Grab) Diagnostics?.HoldGrab(ActiveTrickKey,0);
         RunChannel(0);
     }
@@ -172,22 +191,43 @@ public partial class PlayerController
         Diagnostics?.DuringAttack(ActiveTrickKey);
     }
 
-    private void RunChannel(float dt)
+    private void RunChannel(float dt, float railDistance = 0)
     {
         var c = Running;
         if (c.Item == null) return;
         var a = c.Item.Active;
+        c.ActiveTime += dt;
+        // Build between pulses, including when the previous pulse missed.
+        if (a.BuildsPower && c.Host == ModuleType.Grab)
+            c.PowerBonus = Mathf.Min(1, c.ActiveTime / Stats.GripBuildSeconds);
+        else if (a.BuildsPower && c.Host == ModuleType.Grind)
+        {
+            float drift = Mathf.Abs(GrindBalance);
+            float rate = drift < GrindGreen ? 1 : drift >= GrindRed ? -1 : 0;
+            c.PowerBonus = Mathf.Clamp(c.PowerBonus + rate * dt * GrindMaxBonus / GrindBuildSeconds, 0, GrindMaxBonus);
+        }
         if (a.Mode == DuringMode.Distance)
         {
-            c.Distance += c.LastPoint.DistanceTo(GlobalPosition);
-            c.LastPoint = GlobalPosition;
+            // TravelRail measures along each span, excluding joint offsets and platform motion.
+            if (c.Host == ModuleType.Grind)
+            {
+                if (railDistance <= 0) return;
+                c.Distance += railDistance;
+                // A joint can split the last pixel across two normalized span coordinates.
+                if (Mathf.IsEqualApprox(c.Distance, a.DistancePixels)) c.Distance = a.DistancePixels;
+            }
+            else
+            {
+                c.Distance += c.LastPoint.DistanceTo(GlobalPosition);
+                c.LastPoint = GlobalPosition;
+            }
             if (c.Distance < a.DistancePixels) return;
             c.Distance -= a.DistancePixels;
         }
         else if (a.Mode == DuringMode.Pulse || a.Role == SubmoduleRole.Offense && a.Mode == DuringMode.Continuous
             || a.Id is "thermal_scan" or "trajectory_lens" or "survey_pulse" or "prospector" or "breach_charge")
         {
-            if (c.Time + .00001f < c.NextTick) return;
+            if (c.ActiveTime + .00001f < c.NextTick) return;
             c.NextTick += a.TickInterval(c.Host, Stats);
         }
         float power = Intensity(c);
@@ -222,7 +262,11 @@ public partial class PlayerController
                 Diagnostics?.HoldGrab(ActiveTrickKey,dt);
                 if (!GrabReleaseDue) RunChannel(dt);
             }
-            else if (IsGrinding && Mathf.Abs(_railSpeed) <= .1f) _held.Clear();
+            else if (IsGrinding && !TravellingRail)
+            {
+                // Freeze progress through a stall. Fixed coverage stays in effect.
+                if (_normal.Item?.Active.BuildsPower == true) _held.Clear();
+            }
             else if (!IsFlipping || _channelTime < TrickSeconds(ModuleType.Flip) - .00001f) RunChannel(dt);
         }
         _timers.Recharge(dt, Buff("relay"), Stats["shield_recharge"]);
@@ -324,6 +368,8 @@ public partial class PlayerController
     private Node2D? Utility(string id, float normal, bool held, SocketBonus bonus)
     {
         float p = normal * bonus.Factor;
+        // Scans and lock use fixed base ranges. Limit prediction work to the hold and synergy bonuses.
+        float reach = held ? (1 + Running.PowerBonus) * bonus.Factor : 1;
         Node2D? destination = null;
         void Apply(string key, float value, float seconds)
         {
@@ -345,9 +391,9 @@ public partial class PlayerController
             case "thermal_scan": case "prospector": case "trajectory_lens": case "survey_pulse":
                 Apply(id, held && id == "thermal_scan" ? p : normal,
                     p * (id == "trajectory_lens" ? 2 : id == "prospector" ? 5 : 4));
-                if (held && bonus.Percent > 0 && id != "thermal_scan")
+                if (held && id != "thermal_scan")
                     _held[id switch { "trajectory_lens" => "trajectory_horizon", "survey_pulse" => "survey_reach",
-                        _ => "prospector_reach" }] = bonus.Percent / 100f;
+                        _ => "prospector_reach" }] = reach - 1;
                 break;
             case "salvage_magnet":
                 // Loot also uses magnet power for pull speed. Only extend its reach.
@@ -385,7 +431,7 @@ public partial class PlayerController
                 else _timers.Recharge(.5f * p);
                 break;
             case "target_lock":
-                _lock = Aim(rangeScale: held ? bonus.Factor : 1);
+                _lock = Aim(rangeScale: reach);
                 destination = _lock;
                 Apply("lock", p, 3 * p);
                 if (_lock != null) _lock.LockRemaining = Mathf.Max(_lock.LockRemaining, (held ? .1f : 3 * p) * (1 + Stats["mark_duration"]));
@@ -448,7 +494,7 @@ public partial class PlayerController
         // Continuous slots run every physics tick. Give each channel its own visual cadence.
         bool needsCue = a.Role != SubmoduleRole.Offense || a.Id == "static_discharge" || held && a.Id == "void_rupture";
         if (a.Id == "repair_nanites" && !held && Cooldown(a.Id) > 0) return;
-        bool emit = needsCue && (!held || Running.Time >= Running.NextVisual);
+        bool emit = needsCue && (!held || Running.ActiveTime >= Running.NextVisual);
         var center = RiderCenter;
         var direction = GetVisualTravelDirection();
         Node2D? destination = null;
@@ -460,7 +506,7 @@ public partial class PlayerController
         if (bonus.Percent > 0 && (!held || !Running.Ran))
             AnnounceSynergy(a, power, held, bonus);
         if (!emit) return;
-        if (held) Running.NextVisual = Running.Time + .48f;
+        if (held) Running.NextVisual = Running.ActiveTime + .48f;
         bool field = a.Id == "sanctuary" && !held;
         ShowAttack(a.Id, center, field ? _sanctuary : center + Vector2.Right * direction,
             life: field ? 2 : .48f, follow: !field, activation: true, target: destination, held: held);
@@ -514,10 +560,10 @@ public partial class PlayerController
                 else if (held) _held["lift"] = (id == "blast_lift" ? .65f : .4f) * p;
                 else _pendingBoostImpulse.Y -= (id == "blast_lift" ? 130 : 80) * p;
                 break;
-            case "afterburner": Ground(id, p * (held ? .35f * Mathf.Min(1, .2f + _channelTime / 2) : .25f)); break;
+            case "afterburner": Ground(id, p * (held ? .35f * Mathf.Min(1, .2f + Running.ActiveTime / 2) : .25f)); break;
             case "lubricant_burst": Ground("lubricant", p * (held ? .45f : .6f)); break;
-            case "spring_tendon": Store("launch", p * (held ? .35f * Mathf.Min(1, .2f + _channelTime) : .25f), float.PositiveInfinity); break;
-            case "rebound": Store("bounce", p * (held ? Mathf.Min(1, .3f + _channelTime) : .65f), float.PositiveInfinity); break;
+            case "spring_tendon": Store("launch", p * (held ? .35f * Mathf.Min(1, .2f + Running.ActiveTime) : .25f), float.PositiveInfinity); break;
+            case "rebound": Store("bounce", p * (held ? Mathf.Min(1, .3f + Running.ActiveTime) : .65f), float.PositiveInfinity); break;
             case "vector_jets":
                 if (held) _held["jets"] = p;
                 else PushHorizontal(input * 120 * p);

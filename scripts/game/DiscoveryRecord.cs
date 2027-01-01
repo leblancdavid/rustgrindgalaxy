@@ -1,7 +1,14 @@
 // Index within a discovery is the permanent landing coordinate. Never reroll on a retry.
 public sealed class LandingArea
 {
+    // Goal stays the permanent assignment and Arcade course. Charts made
+    // before staged missions go straight to that assignment.
     public MissionGoal Goal { get; set; }
+    public MissionGoal[] Approach { get; set; } = [];
+    public int StagesCleared { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public bool OnApproach => StagesCleared < Approach.Length;
+    [System.Text.Json.Serialization.JsonIgnore] public MissionGoal CurrentGoal => OnApproach ? Approach[StagesCleared] : Goal;
+    internal string StageLabel => Approach.Length == 0 || Clears > 0 ? "" : $"Stage {StagesCleared+1}/{Approach.Length+1}";
     public int Visits { get; set; }
     public int Clears { get; set; }
     public double BestSeconds { get; set; }

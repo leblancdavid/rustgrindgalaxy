@@ -164,7 +164,7 @@ func run():
 	assert(menu.get_node("Browse/Areas/Area2").has_focus() and menu.get_node("Browse/Areas/Area2").text == "Extraction")
 	assert(menu.get_node("Actions/Track").text == "Find next area")
 	await tap(KEY_ESCAPE)
-	current_scene.get_node("Deck/Player").position = Vector2(196,278)
+	current_scene.get_node("Deck/Player").position = station_stop("Augments")
 	await frames(12)
 	await tap(KEY_E)
 	var augments = current_scene.get_node("Augments")

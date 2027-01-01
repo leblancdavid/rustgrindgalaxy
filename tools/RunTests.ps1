@@ -1,4 +1,4 @@
-param([string]$Godot)
+param([string]$Godot, [switch]$Import, [switch]$Clean)
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path $PSScriptRoot)
 try {
@@ -19,9 +19,46 @@ try {
         if ((& $exe --version) -match '^4\.6\..*mono') { $Godot = $exe; break }
     }
     if (!$Godot) { throw 'Supply -Godot with the path to Godot 4.6 .NET.' }
+    if ($Clean) {
+        # Test the working tree, including new source files, without local
+        # imports, .NET outputs, editor settings or ignored asset experiments.
+        $stage = Join-Path ([IO.Path]::GetTempPath()) "opencode/rgg-test-$([guid]::NewGuid())"
+        try {
+            $files = git -c core.quotePath=false ls-files --cached --others --exclude-standard -- assets scenes scripts animations characters world tools '*.csproj' '*.sln' project.godot icon.svg
+            if ($LASTEXITCODE -or !$files) { throw 'Cannot list project files for clean verification.' }
+            foreach ($name in $files) {
+                if (!(Test-Path -LiteralPath $name -PathType Leaf)) { continue }
+                $dest = Join-Path $stage $name
+                [IO.Directory]::CreateDirectory((Split-Path $dest)) | Out-Null
+                Copy-Item -LiteralPath $name -Destination $dest
+            }
+            # Godot derives user:// from the application name, even when the
+            # project runs from a temporary copy. Isolate the clean suite's
+            # disposable slots, settings and replays from local playtests.
+            @('[application]', 'config/name="Rust Grind Galaxy Clean Tests"') |
+                Set-Content "$stage/override.cfg" -Encoding utf8NoBOM
+            & "$stage/tools/RunTests.ps1" -Godot $Godot -Import
+        } finally {
+            if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+        }
+        return
+    }
     Write-Host "Using $Godot"
     dotnet build --nologo -v:q
     if ($LASTEXITCODE) { throw 'Build failed' }
+    if ($Import -or !(Test-Path '.godot/imported') -or !(Test-Path '.godot/global_script_class_cache.cfg')) {
+        Write-Host 'Importing project assets'
+        $log = & $Godot --headless --path . --import 2>&1
+        $importExit = $LASTEXITCODE
+        if ($importExit -or ($log -match 'ERROR:|Build FAILED')) {
+            if ($log -match 'ERROR:|FAILED') {
+                $log | Select-String -Pattern 'ERROR:|FAILED' -Context 0,2 | Out-Host
+            } else {
+                $log | Select-Object -Last 15 | Out-Host
+            }
+            throw "Godot import failed (exit $importExit)"
+        }
+    }
     dotnet run --project tools/LogicTests
     if ($LASTEXITCODE) { throw 'Rider logic checks failed' }
     $failed = @()
@@ -30,7 +67,7 @@ try {
         'FirstFlight --survey-seed=736','FirstFlight --survey-seed=738','Keeper --starter','Keeper --all-guardians',
         'Keeper --compare-flips','Keeper --ranged-flips','Keeper --close-flips','Keeper --tap-grabs','Keeper --hold-grabs',
         'Practice --campaign','Momentum --campaign','RideWall','Offense --campaign','Channel --campaign',
-        'Campaign --campaign','Frontier --campaign','Gear --campaign','Event --campaign','Arcade --campaign','Mastery --campaign',
+        'Campaign --campaign','Frontier --campaign','Gear --campaign','Event --campaign','Arcade --campaign','Mastery --campaign','Stages --campaign',
         'Replay --campaign','Sector --campaign','Ghost --campaign','Mission','Ui','Trick','Technique','Socket --all-effects','Synergy --campaign','Ship','Mob','CombatArt','Recovery','Respawn','Salvage','Salvage --campaign','Passage',
         'Riding','Lighting','Motion','Defense','Crossing','Downhill','Route','Route --ride','Escape','Environment','Wildlife','Weather',
         'Patrol --campaign','MineralRail --campaign','Biome','Biome --layout=1','Biome --layout=2','BiomeTrail',
@@ -44,6 +81,7 @@ try {
             'Wildlife' { 11000 }
             'Passage' { 8000 }
             'Mob' { 12500 }
+            'Offense --campaign' { 6500 }
             'Channel --campaign' { 6500 }
             'Synergy --campaign' { 6500 }
             'Socket --all-effects' { 9000 }
@@ -59,10 +97,14 @@ try {
             $options += '--survey-seed=731','--ride'
         }
         if ($test -eq 'Arcade') {
-            $frames = 15000
-            $options += '--survey-seed=731','--ride'
+            $frames = 54000
+            $options += '--survey-seed=731','--ride','--ride-daily','--sprint-date=2026-12-28'
         }
         if ($test -in 'Mastery','Momentum','Patrol' -or $flag -contains '--polish') { $options += '--survey-seed=731' }
+        if ($test -eq 'Stages') {
+            $frames = 31000
+            $options += '--survey-seed=731','--ride','--ride-log'
+        }
         if ($test -eq 'Replay') { $options += '--ride-debug','--ride-log' }
         if ($test -eq 'FirstFlight') {
             $frames = if ($flag -eq '--survey-seed=738') { 30000 } else { 20000 }

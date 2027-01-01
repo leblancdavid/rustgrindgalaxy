@@ -37,11 +37,11 @@ The first successful extraction from each guardian plays an eight-second scene w
 
 ## Current build
 
-After the ride on Rill, move between stations aboard the 3D ship and press **E** to use one. The Bridge opens Discovery when you have no local destination. Otherwise it highlights an unfinished landing when available. The Campaign log shows progress, sector conditions and medals.
+After the ride on Rill, Ren boards the ship at the **Bridge**. Press **E / D-pad down** or click the lit Bridge to use it. The Bridge opens Discovery when you have no local destination. Otherwise it highlights an unfinished landing when available. The Campaign log shows progress, sector conditions and medals.
 
 On return from extraction, watch the Hangar unload while maintenance robots work overhead. The crew comments on deliveries. Each family member joins the conversation after their rescue. Reactor and armor upgrades add lit coils at Systems. Guardian medals put miniature trophies above the deck. The signal landing shows tactical advice for that guardian and suggests a ranged trick from the kit or inventory when available. Inspect the proposed swap before launching.
 
-Successful extractions bank [style records and trick mastery](GAMEPLAY_REVIEW.md#style-and-arcade) and unlock solo courses under **Bridge → Arcade**. A daily sprint is available even before the first clear. Solo attempts leave cargo, visits, objectives, expeditions and riding time unchanged.
+Successful extractions bank [style records and trick mastery](GAMEPLAY_REVIEW.md#style-and-arcade). Clearing an area unlocks its final course under **Bridge → Arcade**. A daily sprint is available even before the first clear. Solo attempts leave cargo, visits, objectives, expeditions and riding time unchanged.
 
 After the opening extraction, a gap in Caves or Umbra depths always gets a [powered rail crossing](ENVIRONMENT_INVENTORY.md#grind-segments). Other regions have a one-in-three chance. Its two guards scale with the patrol. A fall returns you to the entrance beacon. On High Road, catching the upper branch earns two units of the mineral opposite the mission's primary mineral on the wheel. The bonus goes into cargo once per crossing and follows normal extraction rules.
 
@@ -53,17 +53,21 @@ Solo trials keep the layout and [mineral rails](ENVIRONMENT_INVENTORY.md#mineral
 | Augments | Press **A / Enter** to move gear. Press **X / F** on a trick in the bag or on the rider to upgrade its main module, [manage individual chips](TRICK_SUBMODULES.md) or tune power and speed. After one clear, the upgrade window offers a free unlock for Augments and the Foundry. |
 | Bridge | **Discovery** compares probe prices and tiers. **Missions** shows destinations, landing areas and objectives discovered so far. **Log** opens the campaign archive. After a guardian, fund engine travel here. |
 | Systems | Spend scrap and minerals on hull and ollie, minerals on reactor, armor and core, and scrap on the mining ship. |
-| Hangar | Deploy drills or dispatch a mining ship. After one successful mission, collect its primary mineral. Yield is two plus the mining ship level at dispatch. |
+| Hangar | Deploy drills or dispatch a mining ship. After one extraction, collect its primary mineral. Yield is two plus the mining ship level at dispatch. |
 
 Use **LB/RB** or **Q/E** to switch Bridge tabs, move between [Main module and chips](GAMEPLAY_REVIEW.md#managing-chips) in the upgrade window, or switch sides at the Foundry and Hangar. For sectors, modules, loose parts and expedition sites, move **Left/Right** to preview a choice. Press **A** or **Enter** to move on. Installing a part, sending a ship or deploying a drill takes a separate press on the named action.
 
-A drill costs 15 scrap and requires a cleared site. It pays that site's secondary mineral for five clears, at two plus the zero-based sector index per clear. Only one drill site can be active at once.
+A drill costs 15 scrap and requires a cleared site. It pays that site's secondary mineral for five extractions, at two plus the zero-based sector index per extraction. Only one drill site can be active at once.
 
 ### Discoveries and cargo
 
 The first probe **of any tier** is free once per campaign and finds a planet. Subsequent probes cost **5 scrap for Basic, 15 for Survey and 25 for Deep**, including after sector travel. Payment and the new destination save together. Retries and revisits cost nothing. One successful Extraction pays for a Basic probe even if you bring back no scrap.
 
-On fresh charts, discoveries 2–5 in each sector cover a [mineral world, asteroid field, barren planet and rival ship](GAMEPLAY_REVIEW.md#mineral-worlds-and-rival-ships). This is the Rust Belt order. It rotates by sector along with the mission pools. The first mineral pair rotates from Cinder/Solar to Lumen/Verdant to Azure/Umbra. Probes 6 and 8 complete the set, and 10 finds another warship. Further probes repeat all four destination types among ordinary planets, abandoned ships and stations. Older slots keep their discoveries and jobs; the next probe uses the current count in that sector.
+With default probe choices, discoveries 2–5 in each sector cover a [mineral world, asteroid field, barren planet and rival ship](GAMEPLAY_REVIEW.md#mineral-worlds-and-rival-ships). This is the Rust Belt order. It rotates by sector along with the mission pools. The first mineral pair rotates from Cinder/Solar to Lumen/Verdant to Azure/Umbra. Probes 6 and 8 complete the set, and 10 finds another warship. Further probes repeat all four destination types among ordinary planets, abandoned ships and stations. Older slots keep their discoveries and jobs; the next probe uses the current count in that sector.
+
+After the first extraction, **Survey** and **Deep** let you keep the scheduled destination or replace it with an abandoned ship or station. Each launch uses one place in the sequence. **Deep** also offers a main mineral of your choice and suggests the largest shortage in your [pinned recipe](TRICK_SUBMODULES.md). Choose **Natural deposit** for the usual roll. Backing out before **Launch** spends nothing and leaves the next discovery unchanged. These choices keep all four assignments hidden.
+
+**Exploration bonus:** Starting with the sixth destination surveyed in each sector, clear any one area at a site for **6 extra units of its main mineral, 1 extractor and 1 installer**. That gives you enough tools for a chip swap. The first such clear also earns the sector’s explorer medal. The Bridge shows the offer before launch. Each eligible site pays once, even if several areas are in progress. A failed ride keeps the offer open. You can earn it after leaving the sector.
 
 Iron Vow and Tidebreak control the asteroid bases and warships. The saved site seed determines ownership on every visit. Each warship has a Siege landing: board the raider, silence its two marked turrets and defeat the Sentinel to defend your ship. This is an optional Bridge mission with the usual cargo rules. There is no timed attack on the crew deck or penalty for leaving the destination alone.
 
@@ -75,9 +79,19 @@ Each destination has **four unknown landing areas**. The first five discoveries 
 
 Older campaigns keep destinations, site totals, gear and campaign milestones. Saves predating landing histories get a deterministic chart of unknown areas at no charge. Progress already earned counts toward the signal. The earlier full-kit mission selector is available only to the isolated debug fixture.
 
+#### Multi-stage missions
+
+The Rust Belt and all guardian signals remain single rides. New charts in Glass Reach have **two stages** per ordinary area, Verdant Rift and Solar Foundry have **three**, and Hollow Crown and Last Orbit have **four**. Previously charted areas keep their original jobs. The Bridge shows the stage count before the first visit and the current job after landing.
+
+An approach stage runs through two passes of 18–22 segments each. It links two routes under the same patrol and has no deadline. Each approach in an area draws from a different group: **Rail rush or Freestyle**, **Salvage or Recovery**, **Hunt, Vault or Siege**. The chart saves the order. The last stage has a different objective on a standard route, with the usual clock for timed jobs. For example, a four-stage area can run **Salvage → Hunt → Rail rush → Time trial**.
+
+- **At each gate**, bank surviving cargo, style and equipment changes. An approach awards one regular find. It also advances mining expeditions and drills. The slot and log count every extraction.
+- **Next stage** launches directly from results. You can also return to the ship, change equipment, ride somewhere else or reload. The Bridge prioritizes work in progress. A failure costs the current ride’s cargo and leaves earlier stages saved. Each retry is free.
+- **The last gate** pays the mission scrap, rolls the normal gear budget and rider bonus, records the area time and unlocks the solo course. This is the stage that can carry Iva’s rings or advance the story. Revisits return directly to the last job. The first successful final route stays available in Arcade.
+
 #### Planetary control
 
-The first probe in each sector finds a planet with the main mineral below. The same six factions can be encountered elsewhere. On the [orbital map](art/OrbitalMap.jpg), check the strip below the globe for control and the selected marker's briefing for local patrols. Each defeated faction robot drops **one raw mineral** of its faction alongside the usual scrap. Collect the drops to count toward quotas and extract to bank them. Gear rolls follow the usual mission budget.
+The first default probe in each sector finds a planet with the main mineral below. The same six factions can be encountered elsewhere. On the [orbital map](art/OrbitalMap.jpg), check the strip below the globe for control and the selected marker's briefing for local patrols. Each defeated faction robot drops **one raw mineral** of its faction alongside the usual scrap. Collect the drops to count toward quotas and extract to bank them. Gear rolls follow the usual mission budget.
 
 | Sector | First planet's main mineral | Faction | Robot paint |
 |---|---|---|---|
@@ -96,11 +110,11 @@ The first extraction keeps its training enemies. Afterward, the landing brief sh
 
 Rank affects local patrols, marked enemies and Lockdown waves. At rank 3 and Power 100, a standard scout has **31 HP**, a ground guard **51 HP** and a pack member **6 HP**. A first Ice Lance leaves the scout open to a follow-up. Direct patrol damage gains 3% per rank before rounding. Attack recovery at rank 3 is 28% shorter, and ranged enemies can start a warning 2.55 m farther away. Guardians keep their own health, phase changes and attack timers.
 
-Planets have one or both neighbors of their main mineral on the [mineral wheel](COMBO_SYNERGIES.md). Expeditions still return the main mineral, and drills return the first listed secondary. Areas 03 and 04 reach the third deposit when present. Loading an older planet preserves its main mineral and replaces an incompatible secondary with a stable neighbor. Existing visits, clears and assignments stay at their saved coordinates.
+Planets have one or both neighbors of their main mineral on the [mineral wheel](COMBO_SYNERGIES.md). Expeditions still return the main mineral, and drills return the first listed secondary. Areas 03 and 04 and all two-pass approach stages reach the third deposit when present. Loading an older planet preserves its main mineral and replaces an incompatible secondary with a stable neighbor. Existing visits, clears and assignments stay at their saved coordinates.
 
 Mission Power sets a seeded gear budget. Story clears 7 and 14 in each sector guarantee at least two finds. The first eligible defeat rolls cargo; subsequent defeats have an 8% chance while budget remains. Extraction fills any remaining rolls. Each roll can also add a tuner (12%). Hosts, loose parts and tuners enter storage on a successful extraction. The test fixture's immediate drops use different rules.
 
-**[Rider gear](RIDER_GEAR.md#campaign-drops-and-levels)** uses an independent bonus roll. After the first Nose grab, successful extractions 2, 3 and 4 add a Visor, Hull and Board in order. Revisits count. Later missions have a **35%** chance of one piece, rising to **75%** for guardians. A piece can appear in the field on the first eligible defeat or go straight onto the receipt after a no-kill clear. Power sets the quality and level (1–21). Gear has 1–5 passive bonuses and a 2% chance of Attunement. These values are provisional.
+**[Rider gear](RIDER_GEAR.md#campaign-drops-and-levels)** uses an independent bonus roll. After the first Nose grab, successful extractions 2, 3 and 4 add a Visor, Hull and Board in order. Revisits count. Later area clears have a **35%** chance of one piece, rising to **75%** for guardians. Approach stages skip this roll. A piece can appear in the field on the first eligible defeat or go straight onto the receipt after a no-kill clear. Power sets the quality and level (1–21). Gear has 1–5 passive bonuses and a 2% chance of Attunement. These values are provisional.
 
 **[Changing equipment on a ride](RIDER_GEAR.md#changing-equipment-on-a-ride):** The paused inventory includes new cargo immediately. Extraction commits the final bindings and banks each item once. Timeout or abandonment restores the previous bindings and forfeits unbanked items.
 
@@ -117,7 +131,7 @@ Open **Inventory → Materials** on the ship or during a ride. **Carried** is at
 | Scrap | Defeated machines, upper caches, events, mission rewards, scrapping spares and salvaging installed parts (1 each) | Probes (5/15/25), hull and ollie upgrades, engine travel, mining ship upgrades, drills (15) and Foundry recipes |
 | Minerals | Faction robots, route pickups, patches, crates, mining ship and drills. Extract with at least one unit to earn `floor(sqrt(mission Power / 100))` extra primary units. | Systems, Foundry recipes, main modules and [chip upgrades](COMBO_SYNERGIES.md#five-submodule-upgrade-tiers) at Augments. Purchases accepting any mineral draw from the largest stacks first. |
 | Tuners | Campaign cargo rolls, first guardian clears and Foundry crafting | Each tuning adjustment at Augments costs one tuner. Move a trick toward power or speed, up to two steps from neutral. |
-| Extractors and installers | Unlock Augments after one clear for 1 extractor and 2 installers. Craft replacements at the Foundry. | Spend an extractor to return a chip to the bag with its upgrades. Spend an installer to fill an empty socket. **Swap** spends one of each to replace a chip and keep the original. |
+| Extractors and installers | Unlock Augments after one clear for 1 extractor and 2 installers. Craft replacements at the Foundry or earn a pair with an exploration bonus. | Spend an extractor to return a chip to the bag with its upgrades. Spend an installer to fill an empty socket. **Swap** spends one of each to replace a chip and keep the original. |
 
 **Main module:** The initial playtest price is **10 × the current module level** in stored minerals of any kind. For example, a level 3 trick costs 30 minerals to raise to level 4. Each step adds 10 base power before technique and tuning multipliers. Chip levels, quality, passive rolls and timing stay the same.
 
@@ -134,9 +148,11 @@ Open **Inventory → Materials** on the ship or during a ride. **Carried** is at
 
 | Upgrade | Currency | Cost per level, starting at level 1 |
 | --- | --- | --- |
-| Hull or ollie | Scrap, then minerals | 25, 50, 85, 130, 185 |
-| Mining ship | Scrap | 30, 45, 60, 75, 90 |
-| Reactor, armor or core | Any minerals | 20, 35, 50, 65, then 15 more per level |
+| Hull or ollie | Scrap, then minerals | 25, 50, 130, 260, 465 |
+| Mining ship | Scrap | 30, 45, 90, 150, 225 |
+| Reactor, armor or core | Any minerals | 20, 35, 75, 130, 200, 285, then 45 more per level |
+
+Levels 1 and 2 keep their original prices. Levels 3, 4 and 5 cost 1.5×, 2× and 2.5× the original base, rounded up to a multiple of five. The multiplier caps at 3× from level 6. This affects future purchases on existing saves. Owned levels, probe prices, engine travel and workshop recipes are unchanged.
 
 For example, with **80 scrap and 50 minerals**, you can buy hull 2 or split the scrap between hull 1 and ollie 1. The first option leaves 5 scrap for a Basic probe. Either way, buying reactor 1 and armor 1 leaves 10 minerals.
 
@@ -150,6 +166,8 @@ Random trick drops can carry [combo synergies](COMBO_SYNERGIES.md#roll-catalog).
 
 There are **126 required clears** across six sectors. Extract from 20 different areas in the current sector to locate a signal at its first discovery. Land at the signal, defeat the guardian and extract for clear 21. You can explore extra destinations to find different jobs. Repeating a cleared area yields loot and advances industry. After defeating a sector guardian, pay 60 / 90 / 120 / 150 / 180 scrap to travel, then launch a probe in the next sector. Prior discoveries remain accessible.
 
+In a new campaign the 120 ordinary areas include **220 approach stages** before their final rides. With six guardians that makes **346 successful extractions** on the direct path. The [current forecast](SIMULATION.md#current-forecast) models direct continuation between stages. Players who return to the ship more often may take longer.
+
 The Bridge shows how much scrap the engine still needs. If travel would leave you with less than five scrap, it shows the remaining balance before departure. You can travel with zero left, revisit a previous sector for free and use the payout to scan the new one. A clear in the old sector leaves the new sector's progress unchanged.
 
 | Sector | Special condition | Guardian | Power | Marked strike |
@@ -161,11 +179,13 @@ The Bridge shows how much scrap the engine still needs. If travel would leave yo
 | Hollow Crown | Unstable rails | The Hollow | 400 | Move toward the center of the arena into the safe lane. |
 | Last Orbit | More combat drones | Crown of Rust | 500 | Watch for a rotation of the five earlier patterns. |
 
-Guardians share a Warden chassis with sector-specific crests, [strike warnings](art/GuardianStrikes.jpg) and movement. Follow the cue under the health bar and reach safety before the two white lights meet. The Crown has a third phase. A [checkpoint](GAMEPLAY_REVIEW.md#ride-recover-extract) at the arena entrance lets you resume the fight after a death. Each guardian's first objective clear adds one guaranteed tuner and lights a trophy on the ship. After victory, challenge the Crown again at Power 525, increasing by 25 per prestige clear. Medals reward 1, 10 and 25 prestige victories, clearing without hull damage and winning below 80% of the challenge rating.
+Guardians share a Warden chassis with sector-specific crests, [strike warnings](art/GuardianStrikes.jpg) and movement. Follow the cue under the health bar and reach safety before the two white lights meet. [Both drive covers come off](art/GuardianPhases.webp) at half health. The Crown raises its diadem again below one third. A [checkpoint](GAMEPLAY_REVIEW.md#ride-recover-extract) at the arena entrance lets you resume the fight after a death.
+
+Each guardian’s first objective clear adds one guaranteed tuner and lights a [miniature above the Bridge](art/GuardianModels.jpg). Look for the emblem from the left drive cover on the medal above it. After victory, challenge the Crown again at Power 525, increasing by 25 per prestige clear. Medals reward 1, 10 and 25 prestige victories, clearing without hull damage and winning below 80% of the challenge rating.
 
 The opening is a short 12-segment extraction with a basic jump, a Kickflip that fires Ice Lance and a grind that grants a two-second Hardlight Shield worth 20% of hull. In new campaigns, Kickflip shortens recovery from failed landings by 10% and Grind adds 6% balance correction. First extraction guarantees a Nose grab with Chain Lightning and +6% Grab speed. At base power Ice Lance deals 25 to the lead enemy and Chain Lightning opens for 15. See [choosing an attack](TRICK_SUBMODULES.md#choosing-an-attack) for piercing, jumps and other options. Unlock Augments after one clear for Rocket Kick, two installers and one extractor. Spend minerals on the reactor (attack), armor (hull), core (system capacity) or submodules. Entering Verdant Rift unlocks Overclock with +10% Ultimate charge earned.
 
-Death restores full hull at the last activated beacon or the mission start. The rider loses half of carried scrap and, by default, half of total carried minerals, rounding each loss down. Verdant retention can lower mineral loss to 30%. Collection quotas count all minerals found during the run. Extraction pays out the surviving cargo. Falls return the rider without a cargo penalty or heal. Aborting forfeits unbanked loot and resources. If the [Escape hazard](ENVIRONMENT_INVENTORY.md#escape-hazards) catches you, results show the cargo lost and distance to the gate. Retry from the bridge for free.
+Death restores full hull at the last activated beacon or the mission start. The rider loses half of carried scrap and, by default, half of total carried minerals, rounding each loss down. Verdant retention can lower mineral loss to 30%. Collection quotas count all minerals found during the run. Extraction pays out the surviving cargo. Falls return the rider without a cargo penalty or heal. Aborting forfeits unbanked loot and resources. If time runs out or the [Escape hazard](ENVIRONMENT_INVENTORY.md#escape-hazards) catches you, results show the cargo lost and distance to the gate. **Retry stage** or **Retry area** starts a free visit with the same objective and a fresh route. You can also retry from the Bridge.
 
 `Campaign.Rating` normalizes aerial attacks for execution time and takes the best equipped attack. Each host counts its strongest offensive effect fully and subsequent effects at half value. Rail attacks contribute 20% and Ultimate attacks 6% of their estimated output. Family damage, aerial execution speed and timed Ultimate attack speed enter the estimate. Survival uses hull, defense effects, mitigation and dodge. The weighted geometric mean starts at 100. Handling, situational bonuses and temporary Attunement boosts can improve a ride without changing Power. The detailed rotation test below is a proposed refinement.
 
@@ -177,7 +197,7 @@ Run `dotnet run --project tools/Simulation` for the [Power benchmarks and progre
 
 Build with `dotnet build`. Run `godot --headless --fixed-fps 60 --script res://tools/CampaignSmoke.gd -- --mission-smoke --campaign` with Godot .NET. This runs the opening and finale scenes with scripted completion, simulates intermediate settlements, reloads the save and checks prestige and equipment comparisons. `DiscoverySmoke.gd` checks paid probes, discovery, migration, retries, first installation and running out of scrap before and after travel. [FirstFlightSmoke](GAMEPLAY_REVIEW.md#first-hour-playtest) uses riding inputs and normal damage. `RouteSmoke.gd` exercises all 15 gate conditions using the separate full-kit fixture. Run these tests sequentially.
 
-10,000 seeded loot rolls per rating yielded 1.194, 1.468, 2.149 and 2.501 finds per clear at Power 100, 250, 500 and 700 respectively. With 18–22 segments per standard route, the model estimates **2:28 per successful mission** for travel and combat. The forecast across 10,000 campaigns including retries and ship time was **10.8 / 11.7 / 12.8 hours** at p10 / median / p90. Inputs include 215–295 px/s travel speed, 68–92% baseline clear probabilities, an additional 15 percentage points of failure risk for bosses and 1–4 minutes of ship time per clear. Combat time is estimated by goal. These are assumptions; the model does not play the levels or predict survival from gear. Actual completion time and difficulty need playtesting.
+10,000 seeded loot rolls per rating yielded 1.194, 1.468, 2.149 and 2.501 regular finds per final clear at Power 100, 250, 500 and 700 respectively. **Historical forecast before stages:** with 18–22 segments per standard route, the model estimated 2:28 per successful mission for travel and combat. The forecast across 10,000 campaigns including retries and ship time was **10.8 / 11.7 / 12.8 hours** at p10 / median / p90. Inputs included 215–295 px/s travel speed, 68–92% baseline clear probabilities, an additional 15 percentage points of failure risk for bosses and 1–4 minutes of ship time per clear. Actual completion time and difficulty need playtesting.
 
 ## Design targets for iteration
 
@@ -207,11 +227,11 @@ Keep both starters recoverable and protected from sale, salvage and extraction o
 
 ## Playable hub: ride around the ship
 
-The robot starts at the bridge and returns there after mission results. Use the arrow keys to ride, Space to jump and Shift to grind. Approach a station on the deck and press E, then Esc to return. Inventory (I) and Stats (C) also work anywhere on deck.
+Ren returns to the Bridge after mission results. Ride with the arrow keys, jump with Space and grind the overhead rail with Shift. To [visit a station](GAMEPLAY_REVIEW.md#crew-deck), click its bay or its icon on the deck plan, or step left and right with **Shift+Tab / Tab** or **LT / RT**. Steer or charge a jump to cancel. On arrival, press **E / D-pad down** or click the lit station to open it. **Esc / B** returns to that bay. Inventory (I) and Stats (C) also work anywhere on deck.
 
 The [stations](#current-build) are listed left to right. Open Inventory to compare, equip or scrap gear. Select a spare and its destination, or select a worn item and choose a replacement or **Unequip**. **Upgrade** (X / F) opens the selected trick or chip. **Scrap** (Y / Delete) shows the payout and asks for confirmation. Loose parts pay one scrap; gear pays one plus its installed part count. Starter items, equipped gear and its chips, favorites, locks, saved bindings and hosts containing protected parts cannot be scrapped. **Manage** (L3 / M) protects items and saves presets.
 
-The first pass uses a flat deck with an optional overhead rail. Station lights show workshop unlock and robot upgrades. The hangar shows whether the ship is docked. Dispatch is free and locks in 2 primary minerals plus 1 per [mining ship upgrade](#materials-and-spending). One successful mission anywhere brings the ship back. Failed attempts leave it away. Collect before dispatching again. Mission-count timing is a prototype for the longer industry loop below.
+The Hangar shows the docked ship, outbound arrows or returned crates. Dispatch is free and locks in 2 primary minerals plus 1 per [mining ship upgrade](#materials-and-spending). One successful mission anywhere brings the ship back. Failed attempts leave it away. Look for **Unload cargo!** on the deck plan and collect before dispatching again. Mission-count timing is a prototype for the longer industry loop below.
 
 Test the deck and expedition loop using `godot --headless --fixed-fps 60 --script res://tools/ShipSmoke.gd -- --mission-smoke` with the .NET build. Run smoke tests sequentially because they share an isolated save.
 
@@ -289,7 +309,7 @@ Interpolate probabilities using mission Power between fixed campaign anchors, ne
 | 20–30 | Optimize a build against sector bosses, complete the final approach and defeat the campaign boss |
 | 30+ | Keep ship, planets and equipment. Discover higher-Power missions and modifiers, chase stronger rolls, earn prestige for no-hit bosses, restricted builds and escalating clears |
 
-The original 96-clear forecast had a 22.4-hour median. Five additional combined objectives per sector brought the forecast near the 30-hour target. Validate mission lengths with real runs. Gate the finale on objectives, never elapsed hours. Avoid mandatory idle waits or dependence on a particular random drop.
+The original 96-clear forecast had a 22.4-hour median. Adding five objectives per sector brought the forecast near 30 hours when routes were 96–112 segments long. Shortening them to 18–22 segments cut travel time. The [price comparison](SIMULATION.md#price-comparison) tested the effect of asking players to fund more expensive upgrades and travel. The current build adds [saved stages](#multi-stage-missions) to later missions. Validate mission lengths with real runs. Gate the finale on objectives, never elapsed hours. Avoid mandatory idle waits or dependence on a particular random drop.
 
 ## Development and validation order
 

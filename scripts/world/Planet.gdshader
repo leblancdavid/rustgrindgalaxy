@@ -30,6 +30,10 @@ vec3 moon(vec3 point) {
         float lip = smoothstep(.94,1.05,radius)*(1.-smoothstep(1.05,1.47,radius));
         n += (.44*lip-.78*bowl)*delta/craters[i].w;
         floor_tint *= .67+.33*smoothstep(.6,.94,radius)+.24*lip;
+        // Broken scree at the rim and a small, lit central rebound peak.
+        float peak = 1.-smoothstep(.045,.28,radius+.08*(grit-.5));
+        floor_tint += (.17*peak+.13*lip*grit)*smoothstep(.05,.16,craters[i].w);
+        n += peak*delta*(3./craters[i].w);
     }
     float light = max(0.,dot(normalize(n),sun_dir));
     return mix(night*.48,sunlit,floor_tint*(.09+.84*light));
@@ -65,6 +69,12 @@ vec3 survey(vec3 point, float day) {
     float clouds = .59*noise_at(wind)+.27*noise_at(wind*2.9)+.14*noise_at(wind*6.8);
     float veil = .68*smoothstep(.55,.82,clouds)+.5*smoothstep(.79,.99,abs(point.y)+.1*clouds);
     float lights = smoothstep(.8,.98,detail)*shelf*(1.-day);
+    // Let the cloud banks cast a narrow shadow on the coast. Project the
+    // same wind field toward the light, including across a mineral boundary.
+    float cloud_shadow = smoothstep(.51,.79,noise_at(wind+sun_dir.xy*vec2(.09,.21)));
+    ground *= 1.-.27*cloud_shadow*day;
+    float surf = 1.-smoothstep(.002,.013+min(.018,fwidth(height)),abs(height-.459));
+    ground += mix(coast,vec3(.46,.81,.89),.56)*surf*(.19+.33*detail);
     vec3 lit = mix(ground,vec3(.93,.95,1.),veil)*(.13+day*(1.-.63*shadow_of_rings(point)));
     return lit+night*.42*(1.-day)+vec3(1.,.58,.17)*lights;
 }
@@ -79,9 +89,14 @@ vec3 giant(vec3 point, float day) {
     float wisps = noise_at(flow*vec2(14.,58.)+eddy*2.);
     vec2 storm = (n.xy-vec2(-.31,.23+.13*sin(terrain_offset.x)))*vec2(1.,2.2);
     float vortex = length(storm);
+    // Shear the belts around a single storm. Use a Cartesian spiral so the
+    // sunlit edge has no angular seam, even on the large ship window.
+    float turn = 17.*vortex;
+    float spiral = dot(storm,vec2(cos(turn),sin(turn)));
+    float cyclone = 1.-smoothstep(.13,.39,vortex);
     float latitude = n.y + .025*sin(8.*n.x+4.*n.y)
                      + .014*sin(23.*n.x+11.*n.y) + .14*exp(-19.*vortex*vortex)
-                     + .039*eddy+.009*(wisps-.5);
+                     + .039*eddy+.009*(wisps-.5)+.29*spiral*cyclone;
     float bands = .54 + .15*sin(latitude*18.) + .08*sin(latitude*53.)
                   + .12*smoothstep(.55,.85,sin(latitude*31.));
     bands += .065*sin(98.*latitude+sin(n.x*17.)) + .19*exp(-7.*vortex)*cos(54.*vortex);
@@ -91,6 +106,9 @@ vec3 giant(vec3 point, float day) {
     bands += .105*(thread-.5)+.08*foam;
     vec3 clouds = mix(sunlit*vec3(.74,.51,.58),sunlit,clamp(bands,0.,1.));
     clouds = mix(clouds,vec3(1.,.9,.77),.24*foam+.09*smoothstep(.67,.8,bands));
+    float eye = vortex+.017*eddy+.011*(thread-.5);
+    clouds *= .7+.3*smoothstep(.01,.083,eye);
+    clouds = mix(clouds,vec3(1.,.86,.65),.24*(1.-smoothstep(.01,.053,abs(eye-.094))));
     return mix(night*(.39+.52*bands),clouds,clamp(bands*light*1.12,0.,1.));
 }
 
@@ -102,6 +120,8 @@ void fragment() {
     if (dot(coast,coast)>0.) surface = survey(point,day);
     else if (dot(ring_normal,ring_normal)>.5) surface = giant(point,day);
     else surface = moon(point);
-    ALBEDO = surface + limb*(sunlit+.11)*(.07+.68*day)
+    float dusk = 1.-smoothstep(.015,.29,abs(dot(point,sun_dir)-.08));
+    ALBEDO = surface + (sunlit+vec3(.03,.043,.11))*.043*dusk
+             + limb*(sunlit+.11)*(.07+.68*day)
              + vec3(.14,.24,.32)*limb*limb*(.34+day);
 }

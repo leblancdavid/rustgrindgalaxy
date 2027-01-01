@@ -237,9 +237,23 @@ public partial class CombatFeedback : Node2D
         return Plane(BoardPose * new Vector3((cue.Id=="air_brake" ? 19 : -19)*sign,1,0));
     }
 
+    private bool _extracting;
+
+    internal void Extract()
+    {
+        // Simulation stops on the crossing tick. A frozen board trail or
+        // shield would otherwise hang over the empty gate.
+        _extracting = true;
+        _casts.ClearSurfaces();
+        _debris.ClearSurfaces();
+        _smoke.ClearSurfaces();
+        QueueRedraw();
+    }
+
     internal void UpdateEffects(CombatLighting lights, PassageTile passage = null)
     {
         PositionDrops();
+        if (_extracting) return;
         if (_player.CanProcess())
         {
             ResolveEmitters();
@@ -501,6 +515,7 @@ public partial class CombatFeedback : Node2D
         GameUi.Wash(this,new(0,0,screen.X,116),shade,clear,true);
         GameUi.Wash(this,new(0,screen.Y-142,screen.X,82),clear,shade,true);
         DrawRect(new(0,screen.Y-60,screen.X,60),shade);
+        if (_extracting) return;
         DrawHealth();
         if (_player.GetParent() is World world)
         {

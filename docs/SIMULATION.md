@@ -8,9 +8,10 @@ Run from the repository root with the game's .NET SDK. The console project refer
 dotnet run --project tools/Simulation
 dotnet run --project tools/Simulation -- 2500 731 baseline.csv
 dotnet run --project tools/Simulation -- 1 972
+dotnet run --project tools/Simulation -- --prices 2500 731 prices.csv
 ```
 
-Arguments are **runs per strategy**, **first seed**, and optionally a new CSV path. The default is 2,500 seeds starting at 731 for each of eight strategies. CSV output refuses to overwrite existing files. Replay any row with its seed and one run; compare the same strategy. Keep the code revision and .NET version alongside results.
+Arguments are **runs per strategy**, **first seed**, and optionally a new CSV path. The default is 2,500 seeds starting at 731 for each of eight strategies. Put `--prices` first for the [price comparison](#price-comparison). CSV output refuses to overwrite existing files. Replay any row with its seed and one run; compare the same strategy. Keep the code revision and .NET version alongside results.
 
 ## Reading the results
 
@@ -28,17 +29,23 @@ The **Rider gear** benchmark adds three Common pieces to that kit. A level 11 Az
 
 | Setup | Damage observed |
 |---|---|
-| Three enemies around the rider, with only the middle one in jump range of the last | Chain Lightning 15, 11, 8; Halo Blades 21, 0, 0. A held lightning pulse deals 12, 9, 6. |
+| Three enemies around the rider, with only the middle one in jump range of the last | Chain Lightning 15, 11, 8; Halo Blades 21, 0, 0. The first held lightning pulse deals 5, 3, 2. Two pulses total 12, 9, 6. |
 | Four airborne targets in line at 90, 155, 240 and 390 px | Ice Lance 25, 10, 10, 0; Prism Beam 18 each; Halo Blades 21, 21, 21, 0. |
 | Targets at 90 and 330 px in the same cone | Flamethrower 26 and 13 on Start. Over four held ticks, Flamethrower dealt 26 and 13; Prism Beam dealt 22 each. |
-| A target moves clear of the predicted impact point, another stays nearby | Cinder Mortar 0 and 22 after 0.25 s. A held shell deals 18 per enemy. |
-| Target inside 40 px, grab held for 20 frames → 38 frames | Blast Furnace 26 → 26, Halo Blades 12 → 29. |
+| A target moves clear of the predicted impact point, another stays nearby | Cinder Mortar 0 and 22 after 0.25 s. The first held shell deals 7 per enemy. |
+| Target inside 40 px, grab held for 20 frames → 38 frames | Blast Furnace 11 → 26, Halo Blades 12 → 29. Blast Furnace reaches 45 by frame 49. |
 | Jump at 225 px/s, tap 5 or 15 frames after takeoff, Start socket | On the same ground enemy 150 px ahead, Chain Lightning dealt 15 either way, Flamethrower 25 either way and Caustic Wake 0 → 47. Against a raised target 120 px ahead, Blast Furnace went from 0 → 22. |
 | Full jump, Shatter on Nose grab, press five frames after takeoff | Release at 46 frames: chill only. At 47–49: 71 damage and a perfect landing. At 50: 71 damage and a crash. A hit after 12 frames cancels the detonation. |
 | Spore Bloom hits a fresh 18 HP runner or 20 HP flyer | The runner dies and spreads corrosion. The flyer has 2 HP left and has yet to spread it. |
 | Rider directly above a stationary enemy | Caustic Wake 15 on a flyer during the fall, 55 on the ground through the last of three overlapping strips, 4 for a late crossing. |
 | Same close target at full and half rider hull | Void Rupture 20 and 36. |
 | Most wounded enemy at 60/200 and 50/200 HP | Executioner 18 and 45. The bonus requires less than 30% HP. |
+
+**[During buildup](TRICK_SUBMODULES.md#during-buildup):** Run `godot --headless --fixed-fps 60 --quit-after 6500 --script res://tools/ChannelSmoke.gd -- --mission-smoke --campaign`. [ChannelSmoke](../tools/ChannelSmoke.gd) uses an unobstructed target at 100 output and checks the HUD's progress against actual hits. With extended airtime, Ice Lance takes 8, 20, 34, 50 and 68 cumulative HP from grip through 1.20 s. At normal gravity, the 18 full-charge input pairs from the [jump report](OFFENSE_EXECUTION.md#release-windows) yield 15 clean landings. All 15 get at least two pulses and six get three. At the previous 0.75 s interval only one of those 15 holds lasted long enough for a second pulse.
+
+On a moving 50-50, six Ice Lance pulses across two linked spans take 59 whole HP through two seconds of green balance. With maximum buildup, sustained damage against the same target is `25 × 0.35 × 1.25 / 0.40 = 27.34 HP/s` before other bonuses. The previous rhythm averaged `25 × 0.80 / 0.75 = 26.67 HP/s`. These rates exclude the initial hit and assume the enemy stays in range. The test holds the needle in amber and red, stops for three intervals, rolls below the speed threshold, resumes, then jumps off.
+
+The distance test links two spans across a 12 px gap. Velocity Cannon stays silent after 99 px of rail travel and fires at 100 px, even when the last pixel is the end of the rail. A separate run subtracts ordinary rail charging to verify that Dynamo earns a buildup bonus on its first trigger and stops at 12% extra charge for the whole grind.
 
 **Tap and hold:** [ChannelSmoke](../tools/ChannelSmoke.gd) taps Nose grab twice for two frames each, then holds a third press through the first release. The first grab fires Chain Lightning on Start, Ice Lance at grip and Prism Beam after release. Only one follow-up starts, at half power. A projectile on frame 15 (grip) or 25 (release) cancels the finish. [TechniqueSmoke](../tools/TechniqueSmoke.gd) checks hand contact and completion timing across the grab catalog, including grabs with an empty During socket.
 
@@ -59,10 +66,10 @@ The **Rider gear** benchmark adds three Common pieces to that kit. A level 11 Az
 | 540 shove-it, early | 170 | 14.02 s | 257 Cinder Mortar, 120 Chain Lightning, 13 board |
 | Corkscrew, early | 173 | 26.98 s | 139 Gravity Well, 237 Chain Lightning, 14 board |
 | Corkscrew, steer closer and start later | 173 | 16.32 s | 224 Gravity Well, 99 Chain Lightning, 67 board |
-| Nose grab, tap | 171 | 16.00 s | 390 Chain Lightning |
+| Nose grab, tap | 171 | 18.89 s | 390 Chain Lightning |
 | Nose grab, hold | 171 | 16.83 s | 390 Chain Lightning |
 
-The earned Nose grab carried Judgment Mark on During. With the minimum grip and the 0.75 s pulse interval, eight taps reached grip and fired eight marks. Seven grabs finished, with 1.53 s of grip across all eight attempts. Seven longer holds totaled 4.07 s of grip and fired seven marks. All seven finished. Both pilots lost 48 hull and survived. The log credits mark damage to the attack that detonated it. The flip examples and longer multi-seed comparisons below come from earlier runs.
+The two grab rides use the mandatory grip and 0.30 s pulse interval. The earned Nose grab carried Judgment Mark on During. Ten taps completed ten grips totaling 2.17 s and produced ten casts. Seven longer grips totaling 4.07 s produced 14 casts. Both pilots lost 48 hull and survived. The log credits mark damage to the attack that detonated it. The flip examples and longer multi-seed comparisons below come from earlier runs.
 
 These are individual scripted rides. Steering closer also made board strikes easier. Use the [offense tables](TRICK_SUBMODULES.md#choosing-an-attack) to compare all 18 abilities. The campaign model uses Power and cannot predict enemy alignment, time spent on a strip or opportunities to trigger a mark. The multi-seed ride comparisons below predate this offensive tuning pass.
 
@@ -94,7 +101,7 @@ Preserve `user://offense-benchmark.csv`, `user://offense-positioning.csv` and `u
 
 - [OffenseBenchmark.gd](../tools/OffenseBenchmark.gd) reads the offense catalog and presses the actual Nose grab input on the opening deck of replay seed 731. Every trial starts with a fresh player, 100 output and one attack. The fixture removes passive rolls from all bindings. Targets shift together by −8, 0 or +8 px horizontally. Each encounter, trigger and shift also runs once with that socket empty.
 - The window starts on **input**. Start and Complete use a three-frame tap. During holds for 38 frames, or until the window closes. Pursuit and Overtake hold for 105 frames to exercise repeated pulses, traveled distance and the grip ramp. A late hit outside the window earns nothing. Compare within a trigger; tap and hold occupy the rider for different lengths of time.
-- [OffenseTarget.cs](../tools/OffenseTarget.cs) uses the game's enemy damage, status and motion code with scripted paths and no loot. Shots normally face 200 HP targets with full knockback resistance. **Brake** allows stagger and knockback and measures mean horizontal distance held back against the empty grab. **Set** allows the well to pull enemies into a fixed blast. **Frost** supplies two seconds of chill up front, so compare it with **Ring** before crediting the payoff.
+- [OffenseTarget.cs](../tools/OffenseTarget.cs) uses the game's enemy damage, status and motion code with scripted paths and no loot. Its named collision shape puts the feet 16 px below the aim point for ground effects. Shots normally face 200 HP targets with full knockback resistance. **Brake** allows stagger and knockback and measures mean horizontal distance held back against the empty grab. **Set** allows the well to pull enemies into a fixed blast. **Frost** supplies two seconds of chill up front, so compare it with **Ring** before crediting the payoff.
 - Most scores are HP removed, capped at the HP available. **Focus**, **Finish** and **Threshold** score only the wounded target. **Swarm**, **Pack** and **Inbound** count kills. **Combo**, **Far**, **Set**, **Tag** and **Escape** apply a 20 HP follow-up within 30 px of the first target's initial position at 1.1 s. Subtracting the empty grab's contribution leaves the attack's own damage, including extra enemies caught or a mark detonated. The empty grab misses in **Escape**.
 - The CSV keeps that net `score`, the raw `control` score, damage in the first 300 ms (`damage_300ms`), and three totals through the end of the window (`damage`, `kills`, `targets_hit`). Those totals include the follow-up. Check them when similar scores hide differences in speed, targeting or overkill.
 
@@ -127,15 +134,17 @@ The [positioning report](OFFENSE_POSITIONING.md) asks two questions: **Can I hit
 
 Blast Furnace averages less than half of Flamethrower’s damage on an ordinary pass, then beats it by 7 HP with the right hop. At ±60 px of takeoff error, the advantage flips: Blast Furnace averages 23.2 and Flamethrower still averages 26. Caustic Wake averages 50.6 even at ±60 px if the enemy stays on the strip. Compare the [runner and flyer results](OFFENSE_POSITIONING.md#start) before extending these conclusions to other targets.
 
-**Across all five setups**, lining up the trick changed the damage leader in [11 of 15 comparisons](OFFENSE_POSITIONING.md#leaders-by-setup) at ±30 px, falling to 7 of 15 at ±60 px. Flamethrower and Chain Lightning each connected on all 105 unsteered passes per trigger. On Start, Flamethrower reached 85% of its own peak on 66 of those passes; Chain Lightning did so on all 105. Acid Spit led the ordinary pass against all four single targets on all three triggers. The three-second window favors corrosion: Acid Spit on Start dealt 10 in the first 300 ms and 34 by the end.
+**Across all five setups**, lining up the trick changed the damage leader in [11 of 15 comparisons](OFFENSE_POSITIONING.md#leaders-by-setup) at ±30 px, falling to 7 of 15 at ±60 px. Flamethrower and Chain Lightning each connected on all 105 unsteered passes per trigger. On Start, Flamethrower reached 85% of its own peak on 66 of those passes; Chain Lightning did so on all 105. Against all four single targets, Acid Spit led the ordinary pass on Start and Complete. On During, Flamethrower led with 24.2–25.1 HP. Lining up the hold let Caustic Wake lead against ground targets and Static Discharge against flyers.
 
-**Review held Halo Blades first.** Its orbit connected on 28 of 105 ordinary passes and reached 85% of its own peak on two. Even with a planned approach it lost to Flamethrower on all five setups. Against the three close flyers it averaged 28.8 HP with ±30 px of error, compared with 68 from Flamethrower. Sustained contact can reverse this: in the controlled **Ring** encounter, Halo Blades dealt 87 to Flamethrower’s 26. On the **Hop** jump their landed means were 52.5 and 28.6. Check whether players can stay close long enough to earn the extra damage before adjusting the orbit. Halo Blades on Start and Complete fires a ranged fan and connected on all 105 passes.
+**Review held Halo Blades first.** Its orbit connected on 29 of 105 ordinary passes and reached 85% of its own peak on two. Even with a planned approach it lost to Flamethrower on all five setups. Against the three close flyers it averaged 28.8 HP with ±30 px of error, compared with 66.8 from Flamethrower. Sustained contact can reverse this: in the controlled **Ring** encounter, Halo Blades dealt 87 to Flamethrower’s 26. On the **Hop** jump their landed means were 52.5 and 28.6. Check whether players can stay close long enough to earn the extra damage before adjusting the orbit. Halo Blades on Start and Complete fires a ranged fan and connected on all 105 passes.
 
 ### Execution difficulty
 
 The [jump report](OFFENSE_EXECUTION.md) uses the mission's jump charge, normal gravity, grip, release, damage and landing code. It starts the encounter clock at **takeoff**. The rider cannot delay approaching enemies by pressing later. Each of the 16 setups gets an empty grab and each offense in each trigger. The full sweep has 23,040 comparisons and 1,280 controls.
 
-Using the landed mean changed the leader in 15 of 48 matchups: three on Start, eight on During and four on Complete. For example, when a convoy turned, held Cinder Mortar peaked at 142 but averaged 30 with landings. Held Flamethrower peaked at 111 and averaged 60.7. When the convoy stayed on course, Mortar led with 72 on average.
+Using the landed mean changed the leader in 13 of 48 matchups: three on Start, six on During and four on Complete. Against a lone target in **Solo**, held Flamethrower peaked at 39 but averaged 18.8 with landings. Ice Lance peaked at 34 and led with 22.7 on average. With a follow-up in **Assist**, Judgment Mark led with 28.
+
+**When to release:** In **Solo**, holding Ice Lance for 42 frames produced 20 HP and nine clean landings across the sampled press times and positions. At 45 frames the third pulse raised damage to 34 HP with all nine landings still clean. Waiting to frame 49 or 53 kept damage at 34 but reduced clean landings to six and three. Watch the pulse strip and leave enough time for the grab's release.
 
 | Variable | Values at 60 Hz |
 |---|---|
@@ -156,15 +165,23 @@ Using the landed mean changed the leader in 15 of 48 matchups: three on Start, e
 
 | During | Setup | Peak on a landing | Near peak | Hold | Raw mean | Landed mean |
 |---|---|---:|---:|---:|---:|---:|
-| Blast Furnace | Scrum | 216 | 2/54 | 38 | 70 | 70 |
-| Blast Furnace | Scrum | 216 | 2/54 | 49 | 100.9 | 60.3 |
+| Blast Furnace | Scrum | 125 | 14/54 | 38 | 62.8 | 62.8 |
+| Blast Furnace | Scrum | 125 | 14/54 | 49 | 113.4 | 75.4 |
 | Shatter | Scrum | 213 | 9/54 | 49 | 142 | 71 |
 | Shatter | Hop | 0 | 0/54 | 49 | 115.7 | 0 |
 | Shatter | Primed | 129 | 45/54 | 38 | 129 | 129 |
 
-For Blast Furnace the shorter hold loses damage but preserves the combo more often. For Shatter the second pulse is essential against fresh targets. On the shorter jump every damaging Shatter hold crashed. Supplying chill up front lets Shatter detonate at grip. That row gives the rider the setup for free; account for the earlier attack or a second socket when judging the payoff.
+Blast Furnace gets a third pulse with the longer hold. It earns 12.6 extra HP on the landed mean, even counting nine crashes in 27 attempts. For Shatter the second pulse is essential against fresh targets. On the shorter jump every damaging Shatter hold crashed. Supplying chill up front lets Shatter detonate at grip. That row gives the rider the setup for free; account for the earlier attack or a second socket when judging the payoff.
+
+### During pulse tuning
+
+In the [48-case sweep](OFFENSE_BALANCE.md#review-flags), all 54 attack and trigger combinations reached 85% of the leader in at least one setup. **51** led outright. Held Blast Furnace, Acid Spit and Ice Lance were competitive without an outright win. Held Flamethrower reached the threshold in 20 of 48 cases. The fixed 38-frame hold in most cases gives ordinary attacks two pulses. Check the [longer holds](OFFENSE_EXECUTION.md#hold-timing) and the shorter **Snap** window before changing damage.
+
+Repeated pulses from one hold can strengthen a pending effect up to one full application. In **Host**, two Spore Bloom hits killed the 12 HP host and spread 14 damage to each neighbor for 54 total. In **Combo**, two Judgment Mark pulses added 28 HP to a single follow-up. A third pulse on the same enemy reaches the 35 HP cap at base output. A follow-up is still required.
 
 ### Base attack tuning
+
+The following two sections record the earlier 0.75 s grab tests. For the current 0.30 s results, use [During pulse tuning](#during-pulse-tuning) and the [coverage report](OFFENSE_BALANCE.md).
 
 The same 32 encounters, three triggers and three placements produced 5,184 measurements and 288 empty-socket controls per run. Before tuning, **51 of 54** attack and trigger combinations were competitive and **46** led outright somewhere. After tuning, **54 of 54** were competitive and **52** led outright. Every attack led outright on at least one trigger in both runs. Removing the remaining starter passives left all 5,184 measurements unchanged. An independent center run matched all 1,728 center trials.
 
@@ -190,7 +207,7 @@ These examples use the same equipment and show mean HP removed across three posi
 |---|---|---|---|
 | Start | Short opening → four seconds on the same target | Ice Lance 25, Acid Spit 10 | Ice Lance 25, Acid Spit 37 |
 | Start | Shallow bend → arc reaching behind the rider | Halo Blades 42, Chain Lightning 34 | Halo Blades 21, Chain Lightning 34 |
-| During | Chase at 260 → 380 px/s | Ice Lance 95, Velocity Cannon 90, Flamethrower 81 | Ice Lance 95, Velocity Cannon 152, Flamethrower 94 |
+| During | Chase at 260 → 380 px/s | Ice Lance 85, Velocity Cannon 91, Flamethrower 83.3 | Ice Lance 85, Velocity Cannon 152, Flamethrower 94.3 |
 | During | Follow-up at 195 → 320 px | Flamethrower 20, Judgment Mark 28 | Flamethrower 13, Judgment Mark 28 |
 | Start | Enemy stays on the acid → crosses the strip late | Caustic Wake 55 | Caustic Wake 12 |
 | Start | Approaching convoy → reverses four frames after input | Cinder Mortar 88 | Cinder Mortar 0 |
@@ -200,17 +217,17 @@ These examples use the same equipment and show mean HP removed across three posi
 | Start | Priority target at 59 → 60 HP out of 200 | Executioner 45, Halo Blades 21 | Executioner 18, Halo Blades 21 |
 | Start | Retreat just inside → just outside the follow-up blast | Judgment Mark 35, Ice Lance 25 | Judgment Mark 0, Ice Lance 25 |
 
-Check the spread as well. Held Caustic Wake dealt 111, 124 and 82 in **Pass** at −8, 0 and +8 px. It led at all three placements, but the centered result alone overstates what a rider can expect from a slightly different line.
+Check the spread as well. Held Caustic Wake dealt 111, 117 and 82 in **Pass** at −8, 0 and +8 px. It led at all three placements, but the centered result alone overstates what a rider can expect from a slightly different line.
 
 **Static Discharge** led against a charging enemy. Its stored charge was the only Start attack that cleared all three flyers in **Inbound**, where the closest flyer starts 390 px away. On Complete, five attacks cleared the flock at every position.
 
-**Timing check:** In a separate test with the same **Ring** formation and a 96-frame observation window, changing only the hold duration changed the winner three times. Damage totals include the grip ramp. All four holds use reduced gravity.
+**Timing check:** With three fresh targets inside the inner **Ring**, compare the same holds under reduced gravity. Damage totals include the grip ramp and whole-HP rounding on each target.
 
 | During, three fresh targets | 20 frames | 38 frames | 49 frames | 55 frames |
 |---|---:|---:|---:|---:|
-| Blast Furnace | **78** | 78 | 78 | **216** |
-| Halo Blades | 36 | **87** | 117 | 147 |
-| Shatter | 0 | 0 | **213** | 213 |
+| Blast Furnace | 33 | 78 | 135 | 135 |
+| Halo Blades | **36** | **87** | 117 | 147 |
+| Shatter | 0 | 0 | **213** | **213** |
 
 Shatter pulses at grip and again 0.65 s later. The [charged-jump check](#offensive-ability-checks) waits for the takeoff frame and four more frames before pressing. In that setup the rider has three release frames to detonate and land safely. In playtests, check how often the rider can keep a moving enemy in range for both pulses, especially under fire. A prepared target lets the rider detonate on the first pulse and release early.
 
@@ -218,15 +235,16 @@ Shatter pulses at grip and again 0.65 s later. The [charged-jump check](#offensi
 
 The multi-seed comparisons from **Earlier routes** through **Guardian inputs** predate adaptive submodule rolls and the +6% Grab speed on the first Nose grab. For current builds see the [live pilot instructions](GAMEPLAY_REVIEW.md#first-guardian-comparison) and [campaign forecast](#current-forecast).
 
-**Ranked patrols:** [FirstFlightSmoke](GAMEPLAY_REVIEW.md#first-hour-playtest) cleared both opening Extractions without a death, equipped Nose grab (Power 102) and bought a second Basic probe. The pilot used normal damage and knew the gap positions in advance. The ride log recorded these individual runs:
+**Ranked patrols:** [FirstFlightSmoke](GAMEPLAY_REVIEW.md#first-hour-playtest) rides with normal damage, scripted inputs and advance knowledge of gap positions. All four opening Extractions cleared with zero deaths. The rider then equipped Nose grab (Power 102) and bought a second Basic probe. These are individual rides timed by the test pilot. The campaign forecast uses estimated combat time and success rates; it does not simulate individual attacks.
 
-| Survey seed | Destination | Mission | Ride time | Deaths | Defeats |
-| --- | --- | --- | ---: | ---: | ---: |
-| 736 | Second | Miniboss | 96.65 s | 2 | 1 |
-| 738 | Second | Time trial | 90.97 s | 1 | 0 |
-| 738 | Third | Salvage rush | 91.08 s | 1 | 0 |
+| Survey seed | Second landing | Ride time | Deaths | Result |
+| --- | --- | ---: | ---: | --- |
+| 731 | Recovery | 118.33 s | 1 | Six kills, 4.12 s in Lockdown |
+| 732 | Courier | 90.40 s | 1 | 55.57 s left |
+| 736 | Miniboss | 113.23 s | 2 | 8.70 s attacking the Sentinel |
+| 738 | Time trial | 91.35 s | 1 | 34.62 s left |
 
-On 738 with `--ride-third`, the pilot bought the third probe with earned scrap and kept the same equipment. It rode past every enemy on the asteroid and extracted with 19 minerals. Patrols dealt 145 damage and hazards dealt another 10.
+On 738 with `--ride-third`, the pilot bought a third Basic probe with earned scrap, kept the same equipment and rode the asteroid Salvage rush through the [24 m gravity drop](art/RegionalPlayback.webp). It extracted after 92.05 s, with one death and 53.67 s left. The pilot could still race past every enemy on this job. Patrols inflicted 145 damage and hazards dealt another 10.
 
 On the funded `PatrolSmoke` chart (731), the third Basic destination had 23 patrol enemies. Only three had 25 HP or less. The ground guard had 56 HP and the scout had 34 HP. Across seven missions, the test found 23 optional [mineral lines](ENVIRONMENT_INVENTORY.md#mineral-rails), including one at a biome boundary, and 24 worn lines.
 
@@ -240,7 +258,7 @@ To isolate attack timing, the test starts the rider 21 m to the left of the shoo
 | Arc Welder | 0 | 53 | 79 | 161 |
 | Arc Welder | 3 | 39 | 61 | 125 |
 
-**Before patrol ranks:** With normal damage, the 4.8 m tractor beam and the Power 102 kit including Nose grab, seed 731 completed Recovery in 110.95 s with 28 minerals. Seed 732 completed Courier in 116.80 s with 24 minerals.
+**Before patrol ranks:** With normal damage, the 96 px tractor beam and the Power 102 kit including Nose grab, seed 731 completed Recovery in 110.95 s with 28 minerals. Seed 732 completed Courier in 116.80 s with 24 minerals.
 
 **Earlier routes:** Eight runs in Godot 4.6.3 .NET used survey seeds 731–738, fixed 60 Hz physics, normal hull damage and the campaign starter kit. Each run bought a second Basic probe immediately after equipping Nose grab. All 16 rides extracted. The table uses one pass through the eight seeds before the arena checkpoint and survey changes; cargo varied on repeats.
 
@@ -259,6 +277,8 @@ Opening cargo ranged from 8–11 scrap and 10–19 minerals before mission rewar
 With the arena checkpoint and [combat diagnostics](GAMEPLAY_REVIEW.md#ride-diagnostics), repeats of 736 and 737 took 91.9 and 147.0 seconds. The pilot spent 6.75 and 9.08 seconds engaged with the Sentinel. All three deaths on the second ride occurred outside the fight. The model's 90-second Miniboss allowance combines many possible delays; tracking combat separately helps identify where a ride slows down.
 
 ## Scrap Keeper
+
+The guardian comparisons below predate the staged campaign. The fixture still buys the same reference builds, with [updated test allowances](GAMEPLAY_REVIEW.md#first-guardian-comparison). Extra launches and finds can change the route seeds and spare equipment from Glass Reach onward.
 
 [KeeperSmoke](GAMEPLAY_REVIEW.md#first-guardian-comparison) settled the first 20 areas by script and rode the entire signal mission with normal damage. Both builds alternated Kickflip and Nose grab against the same Power 130 guardian (390 HP). The upgraded build spent earned resources on hull 5, core 1, reactor 4 and armor 4. Survey seeds 731–738 produced matching route and destination seeds for all four groups. All 32 rides extracted.
 
@@ -321,7 +341,7 @@ This pilot starts a charged jump within 265 horizontal pixels of the boss. It do
 
 ## Guardian inputs
 
-These multi-seed results predate the minimum grip. Taps could skip During in those runs. See [the current Scrap Keeper comparison](#offensive-ability-checks) for the full grab motion.
+These multi-seed results use the earlier 0.75 s grab interval and allowed taps to skip grip. See [the current Scrap Keeper comparison](#offensive-ability-checks) for the mandatory grip and 0.30 s interval.
 
 All **144 additional rides** in three [guardian tests](GAMEPLAY_REVIEW.md#first-guardian-comparison) extracted. Seeds 731–738 matched the previous run seeds, destination seeds, sectors, mission Power and guardian HP. Each sweep accounted for all 48,880 HP in its damage log. Paired pilots matched rider Power and the selected item's name, level, execution time and socket IDs. They earned gear and upgrades through scripted settlements, restored the original bindings between sectors and left the Ultimate unused. Fight times include time away and recovery.
 
@@ -353,59 +373,113 @@ On the 20 close-range routes, the pilot finished 164 of 186 flips and dealt 9,60
 
 On seed 731 against Glass Fang, the same Power 229 Corkscrew that dealt no Shatter damage in the first sweep now dealt 250 of 540 HP through Shatter. Fight time fell from 60.1 to 18.7 seconds. The [Practice example](art/PracticeTricks.jpg) shows how range, pulse timing and chill affect this attack.
 
-The **HOLD** cue tells players how to use a socket. A short tap can still be useful to reach the next attack sooner. These pilots used one release threshold and one approach for every guardian. Power weights, guardian HP, route lengths and the campaign model's combat allowance remain unchanged pending unaided playtests.
+The **HOLD** cue tells players how to use a socket. A short tap can still be useful to reach the next attack sooner. These pilots used one release threshold and one approach for every guardian. Power weights, guardian HP, guardian route lengths and the model's combat allowance for guardians remain unchanged pending unaided playtests.
 
 ## Campaign assumptions
 
-`CampaignSim.cs` buys five probes per sector, clears each destination’s four areas in order, then returns to the first destination for the guardian. That gives **30 probes and 126 required clears** across six sectors. Each survey uses the current build Power and a random probe tier, falling back to Basic if needed. The first probe is free. Later Basic, Survey and Deep probes cost 5, 15 and 25 scrap. The first landing gets Extraction. Failed attempts retry the same area for free. When a Basic probe is unaffordable, the pilot revisits the first known Extraction on a full route, saves the payout and resumes surveying. This earns gear without advancing the campaign.
+`CampaignSim.cs` buys five probes per sector, clears each destination’s four areas in order, then returns to the first destination for the guardian. That gives **30 probes, 220 approach stages and 126 area or guardian clears** across six sectors. Each survey uses the current build Power and a random probe tier, falling back to Basic if needed. The first probe is free. Later Basic, Survey and Deep probes cost 5, 15 and 25 scrap. The first landing gets Extraction. Failed attempts retry the current stage for free. When short of scrap for a Basic probe or engine travel, the pilot repeats the first known Extraction on a full route until the purchase is affordable. These rides earn gear and minerals and save all scrap without advancing the campaign. Each repeat gets fresh rolls from a separate random stream so it leaves later objectives paired by seed.
+
+The pilots complete the [saved stages](CAMPAIGN_LOOP.md#multi-stage-missions) in sequence. An approach covers two passes, earns one find and banks two mineral rolls. The pilot can equip a better drop on the ride. The model allows **15 seconds** to read results and continue, with no visit to Systems between stages. Hunt and Recovery double their combat allowance for the extra targets. Vault and Siege still have one Sentinel. The final ride pays the contract scrap and uses the standard route, deadline, gear and bonus rolls. The pilots never buy a sixth probe in a sector, so their forecasts exclude exploration bonuses.
 
 Game code supplies the charts, Power bands, route lengths, quotas, deadlines, base rewards, gear budgets, cargo types, equipment rolls, swap comparisons and upgrade prices. Clears 7 and 14 in each sector grant at least two regular finds. Counts include unused items, the guaranteed first Nose grab and [bonus rider gear](RIDER_GEAR.md#campaign-drops-and-levels). The regular budget, rider gear and individual regular finds use separate rolls. The simulation and Godot use different random generators; a simulation seed does not reproduce a survey sequence.
 
 All strategies unlock the workshop after the first clear, upgrade core when both systems cap, and equip the free Ultimate in sector three. Before buying hull or ollie they budget for the engine in sectors 1–5, saving a share of the travel price proportional to progress out of 21 clears. This is a simulated spending choice. The game leaves all stored scrap available to spend.
 
-Each variant changes one part of **Balanced**, which buys hull with scrap while reserving a Basic probe, sets aside 3–7 minerals per clear for systems, prioritizes the lower of reactor and armor, and equips only flips that raise Power on key 1.
+Each variant changes one part of **Balanced**, which buys hull with scrap while reserving a Basic probe, sets aside 3–7 minerals per pass for systems, prioritizes the lower of reactor and armor, and equips only flips that raise Power on key 1.
 
 | Variant | Change from Balanced |
 |---|---|
 | ReactorFirst / ArmorFirst | Prioritize one system until it caps. |
 | NoDrops | Ignore all found equipment to stress poor gear luck. |
 | SpendFirst | Buy hull and ollie with available scrap, keeping no probe reserve except after a funding revisit. |
-| AllMinerals | Put an assumed 15–25 minerals per clear toward systems. This tests a larger mineral budget than the baseline. |
+| AllMinerals | Put an assumed 15–25 minerals per pass toward systems. This tests a larger mineral budget than the baseline. |
 | CompareTricks | Equip the first Nose grab, then check each new trick and Ollie in drop order using the reward card’s best-swap estimate. Equip a module only if it raises Power, preserving other bindings. Leave the three passive slots empty. Ignore loose parts and previously discarded options. |
 | CompareGear | Follow CompareTricks and also try each new Visor, Hull and Board before regular finds. Equip the piece if it maintains or raises Power, allowing for useful handling bonuses that have no Power weight. |
 
 The forecast credits base mission scrap only. It omits carried scrap, event bonuses, caches, sales, Courier tips, optional farming, crafting, socket installations and combo execution. It reserves the modeled mineral income for systems and pays for hull and ollie entirely in scrap. Use the [mineral wheel pacing checks](COMBO_SYNERGIES.md#pacing-checks-for-playtests) to compare targeted clears with and without mining ships and drills. Temporary synergy boosts are excluded from loadout Power.
 
-The simulator estimates speed (245–295 px/s with per-attempt variation), baseline skill (68–92%), combat seconds by goal and ship time (1–4 minutes after a clear, 45 seconds after a failure, 15 seconds per probe). The opening adds seven seconds for lessons, jumps and Lockdown, calibrated to the observed median. Each doubling of build Power relative to mission Power adds 25 percentage points to clear chance; bosses subtract 15 points. Relative Power also scales combat time after the opener. A timeout counts as a failure. Failed attempts award nothing. Twelve failed attempts on one area, an unaffordable Basic probe after a funding ride or an unaffordable engine ends the simulated run. A live player can keep revisiting for scrap.
+The simulator estimates speed (245–295 px/s with per-attempt variation), baseline skill (68–92%), combat seconds by goal and time off the board (1–4 minutes after an area clear or revisit, 45 seconds after a failure, 15 seconds per probe or stage transition). The opening adds seven seconds for lessons, jumps and Lockdown, calibrated to the observed median. Each doubling of build Power relative to mission Power adds 25 percentage points to clear chance; bosses subtract 15 points. Relative Power also scales combat time after the opener. A timeout counts as a failure. Failed attempts award nothing. Twelve consecutive failed attempts on one job end the simulated run.
 
-Finish percentiles include finishers only. Sector hours are cumulative through each guardian; sector means cover players who cleared that sector. The CSV retains stalled runs with blank fields for uncleared sectors. `s1_ranged_air_trick` through `s6_ranged_air_trick` record whether a flip or grab had a ranged socket going into the guardian, before counting its drops. The model reports this flag without changing clear chance. First-hour clears count campaign progress at extraction. Power gains count all successful rides including funding revisits. A clear can raise Power both from gear and a purchase, and counts once in the combined total. A dry spell counts consecutive clears without either increase. The gear gap ignores purchases. These counts exclude the free Ultimate at travel.
+Finish percentiles include finishers only. Sector hours are cumulative through each guardian; sector means cover players who cleared that sector. The CSV retains stalled runs with blank fields for uncleared sectors. `s1_ranged_air_trick` through `s6_ranged_air_trick` record whether a flip or grab had a ranged socket going into the guardian, before counting its drops. The model reports this flag without changing clear chance. `clears` and `first_hour_clears` count campaign progress only. Power gains, finds and ride seconds count all successful rides including approaches and funding revisits. An extraction can raise Power both from gear and a purchase, and counts once in the combined total. A dry spell counts consecutive extractions without either increase. The gear gap ignores purchases. These counts exclude the free Ultimate at travel.
 
 ## Current forecast
 
-With [adaptive passives](RIDER_GEAR.md#submodule-rolls) and the [current prices](CAMPAIGN_LOOP.md#materials-and-spending), **19,932 of 20,000** campaigns finished. All 68 stalls hit the attempt limit. No run stopped for lack of probe or engine funds. .NET SDK 9.0.307, seeds 731–3230, 2,500 runs per strategy.
+With staged areas and the [current prices](CAMPAIGN_LOOP.md#materials-and-spending), **19,946 of 20,000** campaigns finished. All 54 stalls hit the attempt limit under NoDrops, including 19 at the Crown. No run stopped for lack of probe or engine funds. Seeds 731–3230, 2,500 runs per strategy.
 
-| Strategy | Finished | Hours p10 / median / p90 | Median failures | Median longest dry spell (clears) | Mean build Power at final guardian |
+| Strategy | Finished | Hours p10 / median / p90 | Median failures | Median longest dry spell (rides) | Mean build Power at final guardian |
 |---|---:|---:|---:|---:|---:|
-| Balanced | 2,499 | 10.6 / 11.4 / 12.3 | 31 | 15 | 481 |
-| ReactorFirst | 2,499 | 10.7 / 11.4 / 12.3 | 32 | 15 | 481 |
-| ArmorFirst | 2,499 | 10.7 / 11.4 / 12.3 | 32 | 15 | 473 |
-| NoDrops | 2,436 | 12.3 / 13.4 / 14.9 | 60 | 18 | 209 |
-| SpendFirst | 2,499 | 10.7 / 11.4 / 12.3 | 32 | 15 | 475 |
-| AllMinerals | 2,500 | 9.9 / 10.5 / 11.2 | 17 | 9 | 696 |
-| CompareTricks | 2,500 | 9.8 / 10.3 / 10.9 | 14 | 10 | 818 |
-| CompareGear | 2,500 | 9.7 / 10.2 / 10.8 | 12 | 10 | 877 |
+| Balanced | 2,500 | 26.5 / 28.9 / 31.9 | 64 | 38 | 597 |
+| ReactorFirst | 2,500 | 26.6 / 29.0 / 32.0 | 66 | 43 | 599 |
+| ArmorFirst | 2,500 | 26.7 / 29.1 / 32.0 | 67 | 43 | 588 |
+| NoDrops | 2,446 | 33.8 / 37.4 / 42.3 | 158 | 43 | 232 |
+| SpendFirst | 2,500 | 26.6 / 29.0 / 31.9 | 66 | 39 | 596 |
+| AllMinerals | 2,500 | 24.6 / 26.2 / 28.4 | 28 | 19 | 837 |
+| CompareTricks | 2,500 | 24.0 / 25.3 / 26.9 | 18 | 31 | 975 |
+| CompareGear | 2,500 | 23.8 / 25.1 / 26.5 | 16 | 29 | 1,043 |
 
-Probe spending was **375 / 435 / 485 scrap** at p10 / median / p90 for finishers with a probe reserve and **355 / 415 / 465** for SpendFirst. The 861 SpendFirst pilots who needed funding rides made 1,018 extra clears in total. Carried scrap can reduce that need in live play.
+**Pacing:** The Balanced median rose from **11.4 to 28.9 hours**, with 1,669 of 2,500 runs in the [28–34 hour window](CAMPAIGN_LOOP.md#campaign-pacing). The new medians are 19.4 hours on successful rides, 2.4 on failed attempts and 7.1 on results, ship visits and probes. The campaign log would show a median **21.8 riding hours**. Cumulative median hours at each guardian: **1.82 / 5.25 / 10.21 / 15.21 / 22.08 / 28.92**. Each additional minute spent between every pair of stages would add 3 hours 40 minutes across 220 transitions.
 
-**Opening:** Balanced reached the first clear in a median 1.3 minutes including the first probe, paid for the next probe at 19.5 minutes and cleared 12 areas in the first hour. The first guardian clear took a median **1.8 hours**, with mean rider Power 144 against 130. AllMinerals reached that fight at mean Power 175. Separately, `CampaignSmoke.gd` stages 80 scrap and 50 minerals over three clears to verify the [example purchases](CAMPAIGN_LOOP.md#materials-and-spending) in Godot.
+**Opening and costs:** Balanced reached the first clear in a median 1.3 minutes including the first probe, paid for the next probe at 19.5 minutes and cleared 12 areas in the first hour. Mean Power at Scrap Keeper was 144 against 130. No Balanced pilot needed a funding revisit. Probe spending was **375 / 435 / 485 scrap** at p10 / median / p90 for Balanced and **365 / 415 / 475** for SpendFirst. The 641 SpendFirst pilots who needed funding made 676 extra clears in total.
 
-**Equipment:** Balanced gained Power from gear on a median 11 clears, from purchases on 15 and from either on 25. CompareTricks produced counts of 29, 16 and 41. CompareGear produced 33, 16 and 44. The median longest gap between gear gains was 31, 15 and 13 clears respectively. NoDrops accounted for 64 stalls, including 34 at the Crown. Seed 2135 reached the attempt limit at The Hollow with Balanced, ReactorFirst, ArmorFirst and SpendFirst.
+**Equipment:** Balanced gained Power from gear on a median 13 rides, purchases on 19 and either source on 30. CompareTricks produced counts of 36, 19 and 50. CompareGear produced 40, 19 and 54. The median longest gap between gear gains was 83, 47 and 43 rides respectively. Check these gaps in play: an upgrade to handling, a new technique or an improved socket fit can still be useful with no Power increase.
 
-**Rider gear:** CompareTricks and CompareGear follow the same trick selection rules. Allowing Visors, Hulls and Boards raised mean Power from 177 to 182 at the first guardian and from 818 to 877 at the last. The effect includes changes to later surveys, retries and equipment choices as Power changes. Check late guardian difficulty in game: both strategies already exceed the Crown's Power 500, and the model omits handling, many conditional bonuses and Attunement.
+**Late balance:** CompareTricks and CompareGear follow the same trick selection rules. Allowing Visors, Hulls and Boards raised mean Power from 177 to 182 at the first guardian and from 975 to 1,043 at the last. Of the CompareGear pilots, 68.4% reached at least twice the Crown’s Power 500. Only 12 of 2,500 took 28–34 hours. Test whether players can translate that Power into hits and how much time they spend comparing equipment. The model omits positioning, handling, many conditional bonuses and Attunement.
 
-**Range:** Balanced cleared 3,753 of 14,998 guardian fights without a ranged flip or grab. CompareTricks did so in 353 of 15,000 fights; CompareGear in 372. Both comparison strategies use all three air tricks and equip Nose grab. See [earned flips](#earned-flips) for what happened with an input-driven rider.
+**Range:** Out of 15,000 guardian fights per strategy, Balanced cleared 3,091 without a ranged flip or grab. CompareTricks did so in 270 fights; CompareGear in 272. Both comparison strategies use all three air tricks and equip Nose grab. See [earned flips](#earned-flips) for the earlier input-driven comparison.
 
-The **11.4-hour** Balanced median remains below the [28–34 hour target](CAMPAIGN_LOOP.md#campaign-pacing). Median components were 4.8 hours on successful rides, 0.8 on failed attempts and 5.8 aboard ship. The campaign log's riding clock excludes ship time. The model does not measure time spent learning the opening controls, searching for a preferred objective or mastering trick rotations. Compare total session time, attack completions, damage and retries with live play before changing route length.
+**Live check:** `StagesSmoke.gd --ride` on survey seed 731 rode a fixed Last Orbit Salvage assignment with normal damage and automated movement inputs. The 40 segments took about **4:23**. Repeat runs brought back 26–28 minerals and four or five scrap. The test scripts the later stages, including positioning the rider on two rails and using balance inputs to reach the distance quota. One route cannot establish a typical speed, income or campaign time. Measure stage transitions and watch for fatigue during the longer sectors.
+
+## Price comparison
+
+**Where the hours went:** In `d5e3952`, standard routes changed from 96–112 segments to 18–22 for a target average of 2:30 including combat. The [earlier pacing forecast](CAMPAIGN_LOOP.md#validation) fell from 29.7 to 11.7 hours in that revision. It also changed quotas and deadlines. To isolate distance, take a tier-three route at 275 px/s: cutting 104 segments to 20 saves `84 × 1,280 / 275` seconds, about 6:31 per ride. Across the 125 required rides after the opener, that example saves **13.6 hours** before retries. The current Power-based forecast uses a different model.
+
+`--prices` tests hypothetical prices in the simulator. It leaves the game and save files alone. Each case uses the same seeds for Balanced, AllMinerals and CompareGear. **Upgrades** covers the hull, reactor, armor and core purchases these pilots make. **Levels 3+** keeps each upgrade’s first two prices. **Skip upgrades** still buys probes and engine travel and equips eligible drops. **All** multiplies upgrades, engine travel and paid probes. The first probe stays free. These pilots make no purchases at the Foundry, Hangar or Augments.
+
+**Cargo** is extra scrap per successful ride, including repeats. Zero uses the standard forecast. Five tests how much the conclusion depends on picking up scrap. The pilots always return to their first Extraction to cover a shortfall. Players can instead choose higher-paying jobs, sell gear, spend on other items or take shorter breaks between rides.
+
+### Staged campaign
+
+**134,903 of 135,000** campaigns finished across 54 combinations of prices, strategies and cargo, each using seeds 731–3230. The 7,500 rows with live prices and zero extra scrap matched the main forecast. These are Balanced finishers’ medians. Each multiplier applies on top of the [live price curve](CAMPAIGN_LOOP.md#materials-and-spending).
+
+| Prices | Hours | Funding rides | Hours with +5 scrap per extraction | Funding rides with +5 |
+|---|---:|---:|---:|---:|
+| Current | 28.92 | 0 | 28.58 | 0 |
+| Levels 3+ doubled | 30.01 | 0 | 29.70 | 0 |
+| Upgrades doubled | 30.25 | 0 | 29.93 | 0 |
+| Skip upgrades | 36.49 | 0 | 36.49 | 0 |
+| Probes doubled | 29.08 | 0 | 28.62 | 0 |
+| Engine doubled | 30.71 | 23 | 28.63 | 0 |
+| All ×2 | 34.60 | 55 | 30.16 | 0 |
+| All ×3 | 43.42 | 169 | 31.48 | 5 |
+| All ×4 | 50.54 | 268 | 36.62 | 73 |
+
+With zero extra cargo, doubling the revised prices from level 3 cut Balanced’s mean Power at the Crown from **597 to 511**. Median failures rose from 64 to 78 and the number of rides with a Power increase from purchases fell from 19 to 14. For CompareGear, that change cut mean Power from **1,043 to 914** and shifted the median from 25.08 to 25.48 hours. Doubling all costs added 3.96 hours of funding rides to the Balanced median, but five extra scrap per ride erased the median need for repeats. Keep the introductory prices and check late fights and gaps between upgrades with players before raising prices further.
+
+### Before staged missions
+
+**Historical comparison before stages and the level-three price increase, 28 December 2026:** 134,854 of 135,000 modeled campaigns finished. The other 146 reached the attempt limit. Each of the 54 combinations used seeds 731–3230. The table shows Balanced finishers’ median hours and successful rides repeated solely for scrap. The final column gives finisher counts out of 2,500 for each cargo assumption. `Current` in this table refers to the old prices. Running `--prices` now uses the live stages and revised prices.
+
+| Prices | Base hours | Repeats | Hours with +5 | Repeats with +5 | Finished, base / +5 |
+|---|---:|---:|---:|---:|---:|
+| Current | 11.38 | 0 | 11.31 | 0 | 2,499 / 2,499 |
+| Levels 3+ doubled | 11.61 | 0 | 11.53 | 0 | 2,498 / 2,499 |
+| Upgrades doubled | 11.77 | 0 | 11.69 | 0 | 2,498 / 2,498 |
+| Skip upgrades | 13.24 | 0 | 13.24 | 0 | 2,475 / 2,475 |
+| Probes doubled | 11.44 | 0 | 11.32 | 0 | 2,499 / 2,499 |
+| Engine doubled | 13.11 | 23 | 11.36 | 0 | 2,499 / 2,499 |
+| All ×2 | 15.99 | 55 | 12.12 | 4 | 2,496 / 2,497 |
+| All ×3 | 24.08 | 169 | 16.65 | 62 | 2,496 / 2,494 |
+| All ×4 | 31.42 | 268 | 21.63 | 131 | 2,496 / 2,495 |
+
+With base rewards, **All ×4** reached the 28–34 hour target. The median pilot spent **19.62 hours** repeating Extraction and visiting the ship between those rides. Of 268 median repeats, 253 funded travel. Comparing the same seeds that finished both cases, the median increase after subtracting repeat time was only **0.35 hours**. At five extra scrap per clear, **All ×4** took 9.53 hours of repeats and fell short of the campaign target.
+
+Doubling upgrades alone reduced mean Power at the Crown from 481 to 398 for Balanced, 696 to 570 for AllMinerals and 877 to 760 for CompareGear with base rewards. The respective median times increased by 0.39, 0.57 and 0.31 hours. Use upgrade prices to tune build strength and purchase frequency. Keep the first hull upgrade and the one-Extraction Basic probe affordable while testing the length and variety of later missions.
+
+**Why timing matters:** A new campaign using only Basic probes earns 1,273 base scrap through the fifth guardian. The first 24 paid probes cost 120 and five engine upgrades cost 600. That leaves 553 before optional spending. Doubling both prices puts the pilot **167 scrap short** of reaching Last Orbit, even if they skip every optional purchase. Last Orbit’s 305 base scrap comes too late to pay for that trip. A pilot bringing home five extra scrap per extraction would have another 525 by that point on the old route, or 1,325 on the staged route.
+
+**Reading the report:** `Repeats` counts successful funding rides. `Engine` counts the subset for travel. `Repeat h` includes those rides, their failed attempts and the corresponding time aboard ship. `Job fails` excludes funding attempts. `Buy +P` counts clears with a Power increase from purchases. `Scrap` is the final balance. Sector time stops at guardian victory; that sector’s revisit count includes any travel funding that follows. To compare individual CSV rows, match `strategy` and `seed` across `prices` and `carried_scrap`. The default forecast keeps its original CSV layout.
+
+**Opening check:** Four [FirstFlight runs](GAMEPLAY_REVIEW.md#first-hour-playtest) with survey seeds 731, 732, 736 and 738 returned **49, 31, 30 and 38** combined scrap and minerals from the opener, including the five-scrap reward. All four could afford the 25-unit hull upgrade. None could afford it at 50. The next landings carried 4, 6, 10 and 3 scrap respectively before rewards. These scripted rides check affordability early in the game; five extra scrap per extraction is a test assumption for later sectors.
 
 ## Historical baseline
 

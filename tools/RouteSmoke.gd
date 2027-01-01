@@ -5,6 +5,23 @@ func hold(action, down):
 		if down: Input.action_press(action)
 		else: Input.action_release(action)
 
+func grind_lines():
+	var generator = current_scene.get_node("LevelRoot/TileLevelIndustrial/TileGenerator")
+	return generator.get_children().filter(func(t): return t.has_method("GetGroundYAt") and t.Event == 6)
+
+func grind_line(tile):
+	var player = current_scene.get_node("Player")
+	player.position = tile.position + Vector2(210,103)
+	player.velocity = Vector2(260,40)
+	Input.action_press("grind")
+	for tick in 220:
+		await physics_frame
+		if current_scene.CanExtract() or player.position.x >= tile.position.x+1050: break
+		hold("ui_left",player.GrindBalance > .04)
+		hold("ui_right",player.GrindBalance < -.04)
+	for action in ["grind","ui_left","ui_right"]: Input.action_release(action)
+	player.ResetTransientState()
+
 func freestyle(player):
 	# Stay on the first flat deck. Gravity varies by destination, so wait
 	# for touchdown before charging the next jump or reversing direction.
@@ -128,9 +145,10 @@ func run():
 				# This run exercises traversal with an invulnerable rider. Clear
 				# the mandatory wave so the route can continue past the dome.
 				if world.EventStatus().begins_with("LOCKDOWN"):
-					var center = level.get_node("SpawnedActors/DomeBarrier").position.x
+					var barrier = level.get_node("SpawnedActors/DomeBarrier")
+					var radius = absf(barrier.get_child(0).shape.segments[0].x)
 					for mob in get_nodes_in_group("mobs"):
-						if absf(mob.position.x-center) < 270:
+						if absf(mob.position.x-barrier.position.x) < radius:
 							mob.TakeDamage(9999,player)
 				await physics_frame
 				peak = maxf(peak,player.position.x)
@@ -361,17 +379,7 @@ func run():
 		if choice == 12:
 			assert(await freestyle(player))
 		if choice == 13:
-			var tile = level.get_node("TileGenerator").get_children().filter(func(t): return t.has_method("GetGroundYAt") and t.Event == 6)[0]
-			player.position = tile.position + Vector2(210,103)
-			player.velocity = Vector2(260,40)
-			Input.action_press("grind")
-			for tick in 220:
-				await physics_frame
-				if world.CanExtract(): break
-				hold("ui_left",player.GrindBalance > .04)
-				hold("ui_right",player.GrindBalance < -.04)
-			for action in ["grind","ui_left","ui_right"]: Input.action_release(action)
-			player.ResetTransientState()
+			await grind_line(grind_lines()[0])
 		if choice == 14 and data.CompletedMissionCount == 15:
 			var hazard = world.Objective().get_slice("  ·  ",0)
 			world._process(16.0)

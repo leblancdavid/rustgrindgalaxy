@@ -5,16 +5,18 @@
 | Slot | Specialty | Empty slot | Equipped |
 | --- | --- | --- | --- |
 | Visor | Offense | Black glass | Tinted glass, a new lens profile and swept helmet fins |
-| Hull | Defense | Gray armor | Shoulder guards, a frame around the chest seal and mineral paint on the suit |
+| Hull | Defense | Gray armor with steel shoulder guards | Outer shoulder plates, a frame around the chest seal and mineral paint on the suit |
 | Board | Movement and agility | White board and hover beam | Curved deck, nozzle housings, energy pattern, steering exhaust and matching light |
 
 Open **Inventory** aboard ship or during a mission. Highlight a visor, hull or board in the bag to see Ren turn in the proposed kit. **By type** groups the spares by slot. Reduced Motion holds the preview still. Select the piece with **A**, **Enter** or a click. Focus moves to its matching slot under **Rider gear** and the inspector compares the bonuses. Select the slot to equip, or press **B / Esc** to cancel. Drag-and-drop also works. During rides, **X / F** quick-equips a spare.
 
-Choose **3D view** to rotate an individual find, including onboard cargo during a ride. On a controller, use **RT** to focus the inspector, then **Up** from its top row for **3D view**. Stop the turntable or step it by 30° in either direction. [Arcade paint and trails](GAMEPLAY_REVIEW.md#style-and-arcade) change the suit color and board wake independently. Choose **Original** and **Mineral** to follow your kit’s colors again. Cosmetics stay with the campaign slot when switching presets.
+Choose **3D view** to [inspect a single find](art/EquipmentReview.jpg), including cargo during a ride. On a controller, use **RT** to focus the inspector, then **Up** from its top row for **3D view**. Each mark on the dial is a 30° step. **Stop** pauses the turntable; **−30°** and **+30°** also stop the spin. With Reduced Motion on, the part starts still.
+
+[Arcade paint and trails](GAMEPLAY_REVIEW.md#style-and-arcade) change the suit color and board wake independently. Choose **Original** and **Mineral** to follow your kit’s colors again. Cosmetics stay with the campaign slot when switching presets.
 
 Use **LT / Tab** to switch between the bag and the rider. Press **A / Enter** on a worn piece to highlight **Unequip** above the grid. Confirm to return it to the bag and restore the slot’s original appearance, or press **Down** to browse matching spares. Other slots keep their fittings. Aboard ship, **Manage** saves the three pieces with each loadout. The permanent hull and armor upgrades at Systems still affect base HP.
 
-The mineral sets the profile. Compare the thin, low Azure deck with Umbra’s tall tips. Rare and Epic pieces gain extra trim, Legendary pieces add brass and Unique pieces have additional fins, plates or higher kicktails. These details are cosmetic. The listed passives and synergies determine the gameplay bonuses.
+[Compare the finishes](art/EquipmentFinishes.jpg). The top half shows six Legendary sets. Follow the angle of the visor fins from the pickup to the helmet, then compare Azure’s low deck with Umbra’s high tips. The bottom half keeps the mineral at Azure. Common and Uncommon share a finish, Rare and Epic gain extra trim, Legendary adds brass and Unique adds fins, plates or higher kicktails. These details are cosmetic. The listed passives and synergies determine the gameplay bonuses.
 
 ![Default rider, mineral colors and the three mission drops](art/RiderGear.jpg)
 
@@ -22,13 +24,15 @@ The mineral sets the profile. Compare the thin, low Azure deck with Umbra’s ta
 
 Each drop shows its name, [item icon](GAMEPLAY_REVIEW.md#reading-item-icons), mineral colors and level diamond. The diamond’s color shows quality. Look for a visor, chest plate or board with mineral-colored accents. A round trick disc shows each distinct mineral once. A loose submodule has gold chip contacts and uses its active ability’s name and symbol. Simultaneous drops stack near the rider for 2.4 seconds of riding time.
 
+[Watch the 3D cases rotate](art/EquipmentTurntable.webp). A trick case shows **Start**, **During** and **Complete** from left to right on either face. Empty sockets expose their contacts. Kickflip’s starter Ice Lance sits on the right, under Complete. A loose part shows one larger mineral inside a brass ring. Count the pins along one edge of a case for its quality, from one for Common to six for Unique.
+
 Open **Inventory** to pause. A mint underline marks unbanked cargo. You can equip both stored and newly found modules. Loose parts are available for inspection; installation, scrapping and preset management stay aboard ship. A swap preserves position, velocity, hull percentage, cooldowns and combo history. A trick already in progress finishes with its original technique, duration and sockets. The next activation uses the new binding.
 
 Extraction saves the final bindings together with cargo. A failed or abandoned mission discards both the finds and the loadout edits, restoring the kit you launched with. Falling or respawning during the same mission keeps the changes. Practice still uses temporary equipment and resets its damage meter on a swap.
 
 ## Campaign drops and levels
 
-These are initial playtest values in [Campaign.cs](../scripts/game/Campaign.cs) and [RiderGear.cs](../scripts/modules/RiderGear.cs). Successful extractions include free revisits.
+These are initial playtest values in [Campaign.cs](../scripts/game/Campaign.cs) and [RiderGear.cs](../scripts/modules/RiderGear.cs). Successful area clears include free revisits. In a [multi-stage mission](CAMPAIGN_LOOP.md#multi-stage-missions), only the last stage can award rider gear. Each approach awards one regular find.
 
 | Successful extraction | Extra rider gear |
 | --- | --- |
@@ -52,9 +56,9 @@ These percentages are conditional on finding a piece. Quality follows the same c
 
 ## Passive pools
 
-Each piece draws from its mineral's **five shared properties** and **four properties specific to its slot**. Each mineral adds an [air flip bonus](#air-flips) to one slot. Visors and Boards also get up to two [trick family choices](#trick-family-damage-and-speed) in their slot-specific pool. For example, any Lumen piece can extend the combo window. A Lumen Visor can also improve flip damage, a Lumen Hull can increase shield capacity, and a Lumen Board can speed up flips.
+Each piece draws from its mineral's **five shared properties** and **four properties specific to its slot**. Boards have a fifth choice for [momentum](#momentum). Each mineral adds an [air flip bonus](#air-flips) to one slot. Visors and Boards also get up to two [trick family choices](#trick-family-damage-and-speed) in their slot-specific pool. For example, any Lumen piece can extend the combo window. A Lumen Visor can also improve flip damage, a Lumen Hull can increase shield capacity, and a Lumen Board can speed up flips.
 
-The [shared catalog](../scripts/modules/PassiveCatalog.cs) contains **113 distinct properties**: 72 original passives, [12 new shared properties](#new-shared-passives), 18 in the **New** columns of the slot tables, eight for trick families and three for air flips. The Visor, Hull and Board restrictions apply only to rider gear. [Submodule rolls](#submodule-rolls) also depend on the installed trick.
+The [shared catalog](../scripts/modules/PassiveCatalog.cs) contains **116 distinct properties**: 72 original passives, [12 new shared properties](#new-shared-passives), 18 in the **New** columns of the slot tables, eight for trick families, three for momentum and three for air flips. The Visor, Hull and Board restrictions apply only to rider gear. [Submodule rolls](#submodule-rolls) also depend on the installed trick.
 
 Ranges are starting values for playtesting. **pp** means percentage points. A minus sign indicates a reduction. Matching mineral damage rolls in 1.5% steps: 4.5%, 6%, 7.5% or 9%.
 
@@ -133,7 +137,7 @@ Use the existing all-damage reduction stat for gear armor. The ship's Armor upgr
 - **Solar:** Recover a fraction of the speed lost when catching a rail. Joining a linked section gives no second gain. Keep the existing speed limits.
 - **Azure:** Divide full charge time by `1 + charge rate` on ground and rail. At +20%, 0.50 s becomes about 0.42 s. Full jump height stays the same. The meter and Full Charge synergy use the same threshold.
 - **Verdant:** At +40%, the current 0.10 s grace period becomes 0.14 s. The rider must already be charging at the edge.
-- **Lumen:** At +20%, the perfect landing window grows from 5° to 6° either side of the slope. It still requires a completed air trick. Safe landing tolerance governs whether the rider stays on the board.
+- **Lumen:** At +20%, the Perfect grade extends from 5° to 6° either side of the slope. The extra speed impulse and Ultimate charge still require a completed air trick. Safe landing tolerance governs whether the rider stays on the board.
 
 ### Trick family damage and speed
 
@@ -143,7 +147,7 @@ Visors can roll **damage** for a family and Boards can roll **speed**. For examp
 | --- | --- | --- | --- | --- |
 | Flip | Solar, Azure, Lumen | +6–12% Flip damage | +6–12% Flip speed | Finish the rotation sooner and start the next trick or land. |
 | Grab | Umbra, Azure, Verdant | +6–12% Grab damage | +6–12% Grab speed | Reach the board and finish the release sooner. Hold time and power buildup stay independent. |
-| Grind | Cinder, Verdant, Lumen | +6–12% Grind damage | +10–20% Grind completion speed | Qualify for Complete sooner. It still fires on a controlled exit. Rail travel speed stays the same. |
+| Grind | Cinder, Verdant, Lumen | +6–12% Grind damage | +10–20% Grind completion speed | Qualify for Complete sooner, including when you lose balance. Rail travel speed stays the same. |
 | Ultimate | Cinder, Solar, Umbra | +8–15% Ultimate damage | +5–10% Ultimate attack speed | Timed attacks in the Ultimate's During socket fire more often throughout the full activation. |
 
 Each pair of families appears together on one mineral. Opposites on the [mineral wheel](COMBO_SYNERGIES.md#wheel-of-elements) cover all four between them. Both Ultimate properties become eligible when the campaign unlocks Overclock in sector three.
@@ -157,6 +161,16 @@ Add family damage to the applicable generic, mineral and conditional bonuses. Fo
 **Speed follows the trick's timing.** For flips, grabs and grinds, add general trick speed and the matching family speed, cap the sum at 50%, then divide the [tuned time](../scripts/modules/TrickModule.cs) by `1 + combined speed`. The trick's power rating and attack intervals stay the same. With +8% trick speed and +12% Flip speed, a 0.50 s Kickflip takes about **0.42 s**. Check **Inventory → Changes** for the timing of other equipped tricks and any change in [During pulses](TRICK_SUBMODULES.md#playing-and-balancing-the-first-build). A shorter flip can lose Shatter's second pulse.
 
 **Ultimate attack speed** divides the interval between [timed offensive pulses or ticks](../scripts/player/PlayerController.Sockets.cs) by `1 + Ultimate attack speed`. Cap this bonus separately at 50%. At +10%, Halo Blades goes from 0.150 s to about 0.136 s between cuts. Overclock still lasts four seconds. Charge gain, immunity, Start and Complete timing, distance and contact triggers keep their usual rules. Show **Inactive · needs a timed During attack** when the equipped Ultimate cannot benefit.
+
+## Momentum
+
+These bonuses can appear on Boards and as extra chip rolls. The bottom-left [momentum meter](GAMEPLAY_REVIEW.md#manuals-momentum-and-wall-rides) shows the current speed bonus. Check the Movement page in rider stats for your equipped bonuses.
+
+| Minerals | Base roll | Total cap | Example |
+| --- | --- | --- | --- |
+| Cinder, Verdant | Maximum momentum +6–12% | +50% | At +10%, the meter holds 110 points and reaches +26.4% speed. |
+| Azure, Lumen | Momentum gain +8–16% | +50% | At +10%, a 15 m grind adds 13.2 points. Landing penalties stay the same. |
+| Solar, Umbra | Momentum speed bonus +5–10% | +40% | At +10%, 50 points give +13.2% speed and 100 points give +26.4%. |
 
 ## Air flips
 
@@ -172,22 +186,22 @@ All three can roll on Flip and Grab chips. Grind chips can also roll the damage 
 
 ## Submodule rolls
 
-Each mineral offers five shared properties, four per gear slot, one air flip bonus and **damage and speed for each of two trick families**. These are the pools before applying rider slot or trick compatibility rules:
+Each mineral offers five shared, four Visor, four Hull and five Board properties, one air flip bonus and **damage and speed for each of two trick families**. These are the pools before applying rider slot or trick compatibility rules:
 
 | Mineral | Family 1 · damage and speed | Family 2 · damage and speed | Before sector 3 | Sector 3 onward |
 | --- | --- | --- | ---: | ---: |
-| Cinder | Grind | Ultimate | 20 | 22 |
-| Solar | Flip | Ultimate | 20 | 22 |
-| Umbra | Grab | Ultimate | 20 | 22 |
-| Azure | Flip | Grab | 22 | 22 |
-| Verdant | Grab | Grind | 22 | 22 |
-| Lumen | Flip | Grind | 22 | 22 |
+| Cinder | Grind | Ultimate | 21 | 23 |
+| Solar | Flip | Ultimate | 21 | 23 |
+| Umbra | Grab | Ultimate | 21 | 23 |
+| Azure | Flip | Grab | 23 | 23 |
+| Verdant | Grab | Grind | 23 | 23 |
+| Lumen | Flip | Grind | 23 | 23 |
 
 Each random submodule has one active plus **1–3 different passives**. The first bonus follows the trick across minerals. Offense gets matching damage or speed; Defense, Movement and Utility get speed. Ultimate uses charge gain for that speed roll. Further rolls come from compatible properties of the part's mineral. See [quality and transfer rules](TRICK_SUBMODULES.md#rolling-and-reading-the-catalog). Combo synergies stay on tricks and rider gear.
 
 **Example:** A Rare Azure Ice Aegis with +12% Flip speed and −10% projectile damage taken gives +12% Grab speed on a grab or +20% Grind completion speed on a grind. The projectile protection works on all three. On an Ultimate the same part gives +20% Ultimate charge and −20% projectile damage taken, including the host’s 2× multiplier before caps. This example assumes rank zero.
 
-Each family property has a single stat ID. A submodule's active determines its mineral and upgrade recipe. [Rolling](../scripts/modules/SubmoduleCatalog.cs) and [save validation](../scripts/game/GameState.Workshop.cs) use the same definitions. The [catalog checks](../tools/TrickFixtures.Gear.cs) cover 132 mineral/property combinations across 113 stats, including both sides of the unlock.
+Each family property has a single stat ID. A submodule's active determines its mineral and upgrade recipe. [Rolling](../scripts/modules/SubmoduleCatalog.cs) and [save validation](../scripts/game/GameState.Workshop.cs) use the same definitions. The [catalog checks](../tools/TrickFixtures.Gear.cs) cover 138 mineral/property combinations across 116 stats, including both sides of the unlock.
 
 ## Rider gear quality and rolls
 
@@ -200,7 +214,7 @@ Each family property has a single stat ID. A submodule's active determines its m
 | Legendary | 3 | 2 | 5 |
 | Unique | 3 | 2 | 5 |
 
-Draw without replacement from each pool. For Unique, roll each value twice and keep the more beneficial result. Choosing three slot-specific and two shared properties gives **40 five-line combinations per Hull mineral** and **200 per Visor or Board mineral** before rolling values. Cinder, Solar and Umbra Visors and Boards have 100 combinations each before Ultimates unlock.
+Draw without replacement from each pool. For Unique, roll each value twice and keep the more beneficial result. Choosing three slot-specific and two shared properties gives **40 five-line combinations per Hull mineral**, **200 per Visor mineral** and **350 per Board mineral** before rolling values. Before Ultimates unlock, Cinder, Solar and Umbra have 100 Visor and 200 Board combinations each.
 
 **Example · two Rare Azure pieces:** A Board rolls +6% jump height, +15% Ollie charge rate and +10% rail snap distance. A Hull rolls −12% projectile damage taken, −15% failed landing recovery time and +8% rail snap distance. Wear both for **+18% rail snap distance** alongside the four slot-specific bonuses.
 

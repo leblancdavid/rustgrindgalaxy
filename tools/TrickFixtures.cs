@@ -80,6 +80,21 @@ public partial class TrickFixtures : Node
         state.CompleteActiveMission(new Dictionary<MineralType, int>(), 36);
     }
 
+    // Test the tightest fit in each cabinet, including cargo below the ship.
+    // This is an in-memory display fixture, never saved as a campaign.
+    public bool FitDeck(GameState state)
+    {
+        if (!GameState.Smoke || !state.FullKit || state.ActiveMission != null) return false;
+        var data = state.Data;
+        data.WorkshopUnlocked = true;
+        data.HullLevel = data.OllieLevel = data.MiningShipLevel = GameState.MaxLevel;
+        data.Armor = data.Reactor = 3;
+        data.ExpeditionDestination = "deck-study";
+        data.ExpeditionReadyAt = data.CompletedMissionCount;
+        data.ExpeditionYield = state.MiningYield;
+        return true;
+    }
+
     // Finalize wrappers for the unloaded scene while Godot's .NET bindings are still alive.
     public void DrainWrappers()
     {
@@ -371,6 +386,14 @@ public partial class TrickFixtures : Node
         if (GameState.Smoke) rider.GetNode<GameState>("/root/GameState").Settings.ToggleStyle = toggle;
     }
 
+    public void MomentumBoard(PlayerController rider,string stat)
+    {
+        if (!GameState.Smoke) return;
+        var kit = rider.Loadout!.WithoutGear(ModuleType.Board);
+        if (stat != "") kit = kit.WithModule(TestGear(stat));
+        rider.SwapLoadout(kit);
+    }
+
     private static ModuleInstance TestGear(string stat)
     {
         var def = PassiveCatalog.Get(stat);
@@ -442,6 +465,34 @@ public partial class TrickFixtures : Node
         var lift = ModulePropertyCatalog.GetDefinition(ModuleType.Ollie,MineralType.Solar,ModuleVariantType.Defensive);
         var jump = new ModuleInstance("jump-evade",ModuleType.Ollie,ModuleRarity.Rare,[new(lift.Id,1.4f)],"Solar Ollie");
         rider.SwapLoadout(rider.Loadout!.WithModule(jump));
+    }
+
+    public void EquipGrindChannel(PlayerController player, string id)
+    {
+        if (!GameState.Smoke) return;
+        var rail = TrickModule.CampaignKit().Single(g => g.Type == ModuleType.Grind);
+        rail.Trick.Slots.Clear();
+        rail.Trick.Slots[TrickTrigger.During] = new("rail-test",ModuleRarity.Common,id,[]);
+        var kit = player.Loadout!.WithModule(rail.Build());
+        // The test Overclock has no bonus to charge earned.
+        if (id == "dynamo") kit = kit.WithModule(TrickModule.StarterUltimate(fullKit:true).Build());
+        player.SetLoadout(kit);
+    }
+
+    public void BoostGrip(PlayerController player)
+    {
+        if (!GameState.Smoke) return;
+        var kit = player.Loadout!;
+        kit.TrickFor(2)!.Trick.Slots[TrickTrigger.OnComplete] =
+            new("grip-test",ModuleRarity.Common,"relay",[new("grip_buildup",20)]);
+        player.SetLoadout(kit);
+    }
+
+    public void RebindFirst(PlayerController player,bool grab)
+    {
+        if (!GameState.Smoke) return;
+        var kit = player.Loadout!;
+        player.SwapLoadout(kit.WithModule(kit.TrickFor(grab ? 2 : 3)!,1));
     }
 
     // Base campaign power. Only the contact test adds passive defenses.
@@ -597,8 +648,8 @@ public partial class TrickFixtures : Node
             if (!ok) throw new InvalidOperationException(message);
         }
 
-        Check(SubmoduleCatalog.Actives.Count == 72 && PassiveCatalog.All.Count == 113 &&
-            PassiveCatalog.All.Sum(p => p.Minerals.Count) == 132, "Shared catalog size");
+        Check(SubmoduleCatalog.Actives.Count == 72 && PassiveCatalog.All.Count == 116 &&
+            PassiveCatalog.All.Sum(p => p.Minerals.Count) == 138, "Shared catalog size");
         CheckRiderGear();
         var random = new Random(42);
         foreach (var active in SubmoduleCatalog.Actives)
@@ -631,6 +682,17 @@ public partial class TrickFixtures : Node
             !Reach("velocity_cannon",TrickTrigger.OnStart).Contains("Every"), "Cannon charge");
         Check(EquipmentArt.AttackTiming(SubmoduleCatalog.Active("static_discharge"),ModuleType.Grab,grabDuration) ==
             "Once per enemy on contact", "Repeated contact does not count as a timed pulse");
+        var lance = SubmoduleCatalog.Active("ice_lance");
+        Check(EquipmentArt.AttackTiming(lance,ModuleType.Grab,grabDuration).Contains("0.3s") &&
+            EquipmentArt.AttackTiming(lance,ModuleType.Grind,.3f).Contains("0.4s") &&
+            lance.TickInterval(ModuleType.Flip) == .75f && lance.PulseStrength(ModuleType.Flip) == .8f &&
+            lance.TickInterval(ModuleType.Ultimate) == .75f && lance.PulseStrength(ModuleType.Ultimate) == .8f,
+            "Pulse timing and strength by host");
+        foreach (var type in new[] { ModuleType.Grab, ModuleType.Grind })
+            Check(SubmoduleCatalog.Active("shatter").TickInterval(type) == .65f &&
+                SubmoduleCatalog.Active("shatter").PulseStrength(type) == .8f &&
+                SubmoduleCatalog.Active("smelter").TickInterval(type) == .75f &&
+                SubmoduleCatalog.Active("prism_beam").TickInterval(type) == .15f, "Special channel intervals");
         foreach (var active in SubmoduleCatalog.Actives)
             Check(EquipmentArt.PartIcon(active).GetWidth() > 0,active.Name);
         var names = new HashSet<string>();

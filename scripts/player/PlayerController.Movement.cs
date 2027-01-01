@@ -71,6 +71,9 @@ public partial class PlayerController : CharacterBody2D
 			_pendingBoostImpulse = Vector2.Zero;
 		}
 
+		if (onFloor && GetParent() is ShipDeck deck && deck.SteerToStation(ref velocity.X, inputDirection, deltaSeconds))
+			return;
+
 		float slopeAcceleration = 0.0f;
 		float coast = CoastDeceleration * FrictionScale;
 		bool current = false;

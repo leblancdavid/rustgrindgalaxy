@@ -76,6 +76,7 @@ func check_parallax(camera,tiles):
 	var view = camera.get_parent()
 	# The mixed gallery always includes terrain with overhead spans.
 	assert(view.get_node("HighCrossings").find_child("Span",true,false) != null)
+	check_cables(view.get_node("HighCrossings"))
 	check_layer_depth(view)
 	# The steepest yaw and largest ring rarely coincide in one random sky.
 	# Rotate the farthest corner of the 303 x 152 foothill through every yaw.
@@ -332,6 +333,21 @@ func check_traffic(traffic, zone, options):
 	# A second flock can cross the frame while we photograph the first.
 	for other in groups: other.visible = other == group
 	await capture("traffic-%02d" % zone)
+	if count == 1:
+		# A correctly mounted exhaust can still disappear behind the distant
+		# cloud bank. Compare the plume with the same patch of sky unlit.
+		var lights = actor.get_node("VistaLights")
+		var batch = lights.multimesh
+		var jet = range(batch.instance_count).filter(func(i): return batch.get_instance_color(i).a > .75)
+		assert(jet.size()==1)
+		var point = lights.to_global(batch.get_instance_transform(jet[0]).origin)
+		var pixel = Vector2i(root.get_final_transform()*lens.unproject_position(point))
+		var lit = root.get_texture().get_image().get_pixelv(pixel)
+		lights.hide()
+		await RenderingServer.frame_post_draw
+		var sky = root.get_texture().get_image().get_pixelv(pixel)
+		assert(lit.b > sky.b+.1, "Exhaust obscured on "+str(actor.name))
+		lights.show()
 	for other in groups: other.visible = true
 	for layer in layers: layer.visible = true
 	camera.current = true
@@ -369,6 +385,9 @@ func check_machine(kind, options):
 	assert(not is_equal_approx(machine.rotation.z,angle))
 	assert(machine.position == pivot and machine.scale.is_equal_approx(scale))
 	var foliage = ridge.find_children("*","MultiMeshInstance3D",true,false).filter(func(n): return n.multimesh.use_custom_data)[0]
+	var lines = camera.get_parent().get_node("HighCrossings").find_children("Span","MultiMeshInstance3D",true,false)
+	for span in lines:
+		if span.multimesh.use_custom_data: assert(span.material_override==foliage.material_override)
 	assert(foliage.material_override.get_shader_parameter("breeze").y > 0)
 	var wake = foliage.material_override.get_shader_parameter("board_wake")
 	assert(abs(wake.x-current_scene.get_node("Player").global_position.x) < 10 and wake.w > 0)
@@ -387,6 +406,78 @@ func check_machine(kind, options):
 			assert(layer.material_override.get_shader_parameter("clock") == 0.0)
 	options.SetVisualOptions(false)
 	camera.current = true
+	lens.queue_free()
+
+func check_cables(layer):
+	# Every window, strap and shoe shares a hinge and swing with its carrier.
+	var mechanical = 0
+	for section in layer.get_children():
+		for span in section.get_children():
+			var batch = span.multimesh
+			if not batch.use_custom_data: continue
+			mechanical += 1
+			var loads = {}
+			var joints = []
+			for i in batch.instance_count:
+				var part = batch.get_instance_transform(i)
+				var offset = batch.get_instance_custom_data(i)
+				if offset.g < 0:
+					var pin = Vector2(part.origin.x,part.origin.y)-Vector2(offset.r,offset.g)/layer.scale.x
+					var sway = Vector2(offset.b,offset.a)
+					assert(sway.y > 0)
+					if not loads.has(sway): loads[sway] = []
+					loads[sway].append(pin)
+				elif part.basis.get_scale().is_equal_approx(Vector3(4,4,8)):
+					joints.append(Vector2(part.origin.x,part.origin.y))
+			assert(joints.size()==5 and loads.size()==5)
+			for pins in loads.values():
+				assert(pins.size()>=5)
+				var hinge = joints.filter(func(joint):return pins[0].distance_to(joint)<.01)
+				assert(hinge.size()==1)
+				assert(pins.all(func(pin):return pin.distance_to(hinge[0])<.01))
+				joints.erase(hinge[0])
+			assert(span.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	assert(mechanical>0)
+
+func record_cables(tiles,rider):
+	# Keep the live sky and the pitch of the ride camera. Clip the nearer
+	# ledges and frame the same two tower heads on either version of a span.
+	var camera = root.get_camera_3d()
+	var layer = camera.get_parent().get_node("HighCrossings")
+	var zoom = layer.scale.x
+	var lens = Camera3D.new()
+	lens.projection = Camera3D.PROJECTION_ORTHOGONAL
+	lens.rotation = camera.rotation
+	lens.near = 750
+	current_scene.add_child(lens)
+	current_scene.get_node("Hud").hide()
+	for take in 3:
+		var zone = [0,5,9][take]
+		var span
+		var index
+		for offset in [1,2,3,0]:
+			index = zone*4+offset
+			span = layer.get_child(index).get_node_or_null("Span")
+			if span: break
+		assert(span!=null)
+		var poles = []
+		for i in span.multimesh.instance_count:
+			var part = span.multimesh.get_instance_transform(i)
+			if is_equal_approx(part.basis.x.length(),32) and is_equal_approx(part.basis.y.length(),7):
+				poles.append(part.origin)
+		assert(poles.size()==2)
+		var center = poles[0].lerp(poles[1],.5)
+		var tile = tiles[index]
+		rider.position = tile.position+Vector2(620,tile.GetGroundYAt(620))
+		await frames(12)
+		lens.size = (poles[0].distance_to(poles[1])+58)*zoom*9./16.
+		lens.position = span.to_global(center+Vector3.DOWN*37)+lens.basis.z*902
+		lens.current = true
+		await capture("cable-%02d"%zone)
+		for tick in 108:
+			if tick%2 == 0: await motion_frame("cable",take,tick)
+			await physics_frame
+		camera.current = true
 	lens.queue_free()
 
 func run():
@@ -425,24 +516,31 @@ func run():
 	assert(deck_material.get_shader_parameter("finish_layer") == 3.0)
 	for uniform in ["pigments","relief_map"]:
 		var library = deck_material.get_shader_parameter(uniform)
-		assert(library is Texture2DArray and library.get_layers() == 36)
+		assert(library is Texture2DArray and library.get_layers() == 40)
 		assert(library.get_width() == 256 and library.get_height() == 256 and library.has_mipmaps())
 		assert(library.get_format() == Image.FORMAT_RGBA8)
 	var sun_angle = sun.rotation
 	var worlds = current_scene.find_children("Limb","MeshInstance3D",true,false).map(
 		func(n): return n.get_parent())
+	var clouds = current_scene.find_child("CloudBank",true,false).material_override
 	assert(worlds.any(func(n): return n.has_node("Rings")))
 	assert(worlds.any(func(n): return not n.has_node("Rings")))
 	for planet in worlds:
 		assert(planet.material_override.get_shader_parameter("sun_dir").is_equal_approx(sun.basis.z))
+		for layer in planet.get_children():
+			assert(layer.material_override.render_priority < clouds.render_priority)
 		if not planet.has_node("Rings"):
 			assert(planet.material_override.get_shader_parameter("craters").size() == 16)
 	var energies = []
 	var sites = {}
+	var kinds = ["Streetlamp","Beacon","DeckStrip","Crystal","Bloom","Lantern"]
 	for glass in rig.get_parent().get_children():
 		if not glass.has_meta("fixture"): continue
 		var kind = glass.get_meta("fixture")
 		assert(glass.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		assert(glass.material_override.shader.resource_path.ends_with("LuminousGlass.gdshader"))
+		if DisplayServer.get_name()!="headless":
+			assert(glass.get_instance_shader_parameter("fixture")==kinds.find(kind))
 		if not sites.has(kind): sites[kind] = glass
 	assert(sites.size() == 6)
 	assert(current_scene.find_child("CrystalTips",true,false).multimesh.instance_count >= 3)
@@ -523,14 +621,23 @@ func run():
 				assert(craft.get_child_count() == 2)
 				var frame = craft.get_node("Fuselage").multimesh
 				assert(frame.instance_count >= 20)
+				var lamps = craft.get_node("VistaLights")
+				assert(lamps.multimesh.instance_count >= 4 and lamps.material_override == vista.material_override)
+				assert(lamps.material_override.render_priority > clouds.render_priority)
+				assert(lamps.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 				if DisplayServer.get_name() != "headless":
-					assert(range(frame.instance_count).any(func(j):
-						return (roundi(frame.get_instance_color(j).a*255) & 63) == 29)) # Engine radiator.
+					var finishes = range(frame.instance_count).map(func(j): return roundi(frame.get_instance_color(j).a*255)&63)
+					assert(28 in finishes and 29 in finishes) # Bulkhead and radiator.
+					assert(37 in finishes) # Engine heat shields.
+					var lenses = lamps.multimesh
+					var optics = range(lenses.instance_count).map(func(j): return roundi(lenses.get_instance_color(j).a*2))
+					assert(optics.count(1)=={0:4,1:22,9:4}[zone]) # Glass on both faces, including the hatch.
+					assert(optics.count(2)==1 and 0 in optics)
 				var shells = craft.get_node("Fuselage/Fairings")
 				assert(shells.multimesh.instance_count >= 3 and shells.multimesh.mesh is ArrayMesh)
+				if DisplayServer.get_name() != "headless":
+					assert(roundi(shells.multimesh.get_instance_color(0).a*255)==36)
 				assert(shells.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-				assert(craft.get_node("VistaLights").multimesh.instance_count >= 4)
-				assert(craft.get_node("VistaLights").material_override == vista.material_override)
 				assert(vista.material_override.get_shader_parameter("power") > 0)
 				if DisplayServer.get_name() != "headless":
 					paused = true
@@ -605,6 +712,8 @@ func run():
 		assert(rider.is_on_floor())
 		await capture("rock-entry" if index == 8 else "rock-join")
 	await check_camera_travel(tiles[12],rider,options)
+	if DisplayServer.get_name() != "headless" and "--cables" in OS.get_cmdline_user_args():
+		await record_cables(tiles,rider)
 	if DisplayServer.get_name() != "headless" and "--props" in OS.get_cmdline_user_args():
 		await capture_props(fixtures.RegionalSamples())
 	fixtures.queue_free()
@@ -621,6 +730,16 @@ func capture_props(stage):
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.global_position = stage.position+Vector3.UP*47+camera.basis.z*500
 	assert(stage.get_child_count() == 22)
+	# The relay and mountain observatory share a panel mesh. A vertex at a
+	# seam sits below the shell but must still face outward on both sides.
+	var dome = stage.get_child(12).find_child("Radomes",true,false).multimesh.mesh
+	var observatory = current_scene.find_child("MiddleDistance",true,false).find_child("Radomes",true,false)
+	assert(dome is ArrayMesh and dome == observatory.multimesh.mesh)
+	var panels = dome.surface_get_arrays(0)
+	for i in panels[Mesh.ARRAY_VERTEX].size():
+		var vertex = panels[Mesh.ARRAY_VERTEX][i]
+		assert(vertex.length() > .48 and vertex.length() <= .501)
+		assert(vertex.dot(panels[Mesh.ARRAY_NORMAL][i]) > .45)
 	for first in [0,10]:
 		var columns = 5 if first == 0 else 6
 		camera.size = 136.0*columns*9/16

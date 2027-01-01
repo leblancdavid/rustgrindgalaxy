@@ -26,8 +26,10 @@ void fragment() {
     if (profile.z == 4.) wave = cos(abs(x)*.85-clock*5.)*1.85;
     if (profile.z == 5.) wave = .8*sign(local.z);
     if (profile.z == 6.) wave = sin(phase*.6)*2.*cos(local.z*.42);
-    float line = 1.-smoothstep(.06,.5,abs(y-.46*wave));
-    float arc = 1.-smoothstep(.04,.36,abs(y+sin(x*.61-clock*8.)*1.48));
+    float line_y = y-.46*wave;
+    float arc_y = y+sin(x*.61-clock*8.)*1.48;
+    float line = 1.-smoothstep(.04,.44+min(.34,.42*fwidth(line_y)),abs(line_y));
+    float arc = 1.-smoothstep(.03,.29+min(.35,.42*fwidth(arc_y)),abs(arc_y));
     float rim = pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),1.7);
     float current = .5+.5*cos(.62*x-clock*11.+local.z*.7);
     float field = mix(.19,.61,current);
@@ -57,18 +59,43 @@ void fragment() {
     // Graphite inserts cup the curved rail without covering the central field.
     float tab = abs(x)-.54*y;
     float aa = clamp(.5*fwidth(tab),.06,.62);
-    float rail = 1.-smoothstep(-aa,aa,max(abs(tab-14.)-4.15,abs(y)-1.51));
+    vec2 cut = abs(vec2(tab-14.,y))-vec2(4.15,1.51);
+    float border = max(max(cut.x,cut.y),.71*(cut.x+cut.y+.59));
+    float rail = 1.-smoothstep(-aa,aa,border);
     rail *= smoothstep(4.9,6.35,across);
     float inlay = 1.-smoothstep(-aa,aa,min(abs(tab-12.85)-.79,abs(tab-15.28)-.42));
     float stud = 1.-smoothstep(.12,.54,length(vec2(abs(tab-14.)-3.22,y)));
     energy += 1.67*power*(edge*.61+arc*.55+trace*.46+line*.66+seal);
-    // Compress white highlights so the currents remain distinct on a bare board.
-    ALBEDO = mineral*energy*.88/(1.+.22*energy*min(mineral.r,min(mineral.g,mineral.b)))
-        + vec3(.32)*core;
-    vec3 insert = vec3(.028,.044,.077)+.08*mineral+.12*smoothstep(-1.,1.5,y);
-    ALBEDO = mix(ALBEDO,insert+mineral*(1.36*inlay+.61*stud),rail);
+    // The rounded tips and rim used to saturate well before the centerline.
+    // Reserve white for thin wires, with a cool return in the stock glass.
+    float sheen = energy/(1.52+energy);
+    float hot = max(seal,max(line,.86*arc));
+    float lip = smoothstep(.64,.94,rim);
+    vec3 glass = profile.z == 0. ? mix(vec3(.15,.41,.64),vec3(.89,.97,1.),sheen) : mineral;
+    ALBEDO = glass*(sheen*(.48+.97*sheen)+.38*hot+.32*lip)
+        + vec3(.29,.32,.36)*(hot+.57*lip+.25*trace*cuts);
+    // A dark return just inside the edge separates the power traces from
+    // bright skies. Break the conductor into short contacts at either end.
+    float gap = abs(path+.67);
+    float shoulder = smoothstep(.35,1.69,abs(y));
+    float blur = clamp(.48*fwidth(path),.035,.46);
+    float inset = (1.-smoothstep(.09,.24+blur,gap))*shoulder;
+    float terminals = smoothstep(10.,13.,abs(x))*(1.-smoothstep(18.,20.,abs(x)));
+    float contact_pad = trace*cuts*terminals*shoulder;
+    ALBEDO = mix(ALBEDO,vec3(.027,.067,.103),inset*.78);
+    ALBEDO += (mineral*.42+vec3(.19,.21,.23))*contact_pad;
+    ALPHA = max(ALPHA,opacity*.91*inset);
+    // Follow the kicktail around the cap even on a tall, thin fitted deck.
+    float cap = tip+.015625*across*across;
+    float seam = smoothstep(.58,.82,tip)*(1.-smoothstep(.025,.092,abs(cap-.88)));
+    ALBEDO *= 1.-.59*seam;
+    ALPHA = max(ALPHA,opacity*(.44+.34*sheen));
+    float bevel = smoothstep(-.41-aa,-.25+aa,border);
+    vec3 insert = vec3(.018,.03,.052)+.036*mineral+.064*smoothstep(-1.,1.5,y);
+    insert += vec3(.16,.21,.26)*bevel*(.63+.27*y);
+    ALBEDO = mix(ALBEDO,insert+glass*(1.14*inlay+.75*stud),rail);
     if (profile.w >= 2.) ALBEDO = mix(ALBEDO,vec3(1.3,.68,.13),rail*inlay);
-    ALPHA = max(ALPHA,opacity*rail*.89);
+    ALPHA = max(ALPHA,min(1.,opacity*rail*1.22));
     // Trace the lower edge in the deck's own curved coordinates. The dark
     // runner separates the field from luminous rail caps, even on a slide.
     float runner = contact*smoothstep(-.74,.48,-y)*smoothstep(2.8,5.3,across);

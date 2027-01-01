@@ -371,8 +371,12 @@ public static class PassiveCatalog
         Family("grind", "Grind", [Cinder, Verdant, Lumen], 10, 20, "Grind completion speed");
         Family("ultimate", "Ultimate", [Cinder, Solar, Umbra], 5, 10, "Ultimate attack speed", ultimate: true);
 
+        // Each mineral gets one momentum roll and one rider rotation roll.
         void Pair(SubmoduleRole role,string id,string label,MineralType a,MineralType b,decimal min,decimal max,float cap) =>
             ById.Add(id,new(id,Array.AsReadOnly(new[]{a,b}),role,label,min,max,1,Percent,Limit:cap));
+        Pair(Movement,"max_momentum","Maximum momentum",Cinder,Verdant,6,12,.5f);
+        Pair(Movement,"momentum_gain","Momentum gain",Azure,Lumen,8,16,.5f);
+        Pair(Movement,"momentum_speed","Momentum speed bonus",Solar,Umbra,5,10,.4f);
         Pair(Offense,"air_flip_damage","Direct trick damage after an air flip",Cinder,Umbra,6,12,.4f);
         Pair(Movement,"air_flip_speed","Speed boost per air flip",Solar,Azure,4,8,.2f);
         Pair(Defense,"air_flip_guard","Damage taken after an air flip",Verdant,Lumen,-15,-8,.3f);

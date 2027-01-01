@@ -73,14 +73,14 @@ public partial class GameState
             int ordinal = counts[site.Sector]++;
             // Older slots have aggregate visit counts but no record of individual landings.
             // Keep their campaign milestones and unlock the new chart without charging again.
-            site.Areas ??= Campaign.Chart(site,ordinal);
+            site.Areas ??= Campaign.Chart(site,ordinal,staged:false);
             if (site.Areas.Length != Campaign.AreasPerSite + (ordinal == 0 ? 1 : 0))
                 throw new System.Text.Json.JsonException("Invalid landing chart.");
             for (int i=0;i<site.Areas.Length;i++)
             {
                 var area = site.Areas[i];
                 if (area == null || !Enum.IsDefined(area.Goal) || (area.Goal == MissionGoal.Boss) != (i == Campaign.Signal)
-                    || area.Clears < 0 || area.Visits < area.Clears || area.BestSeconds < 0 ||
+                    || area.Clears < 0 || area.Visits < area.Clears || area.BestSeconds < 0 || !Campaign.ValidStages(area,site.Sector) ||
                     area.TrialSignal is not (0 or 2 or 3) || area.TrialSignal!=0 && (area.Clears==0 || area.TrialOpening) ||
                     area.TrialBiomePassages && (area.Clears==0 || area.TrialSeed==null) ||
                     area.TrialGravityDrop && !area.TrialBiomePassages ||
@@ -108,7 +108,8 @@ public partial class GameState
         if (FullKit || site.Sector != Data.Sector) return -1;
         return Enumerable.Range(0,Campaign.VisibleAreas(Data,site))
             .Where(i => CanLand(site,i) && Campaign.CountsForCampaign(Data,site,i))
-            .OrderByDescending(i => site.Areas[i].Visits > 0).FirstOrDefault(-1);
+            .OrderByDescending(i => site.Areas[i].StagesCleared)
+            .ThenByDescending(i => site.Areas[i].Visits > 0).FirstOrDefault(-1);
     }
 
     // Even after travel the player can return to the opening Extraction. Older
@@ -121,7 +122,7 @@ public partial class GameState
                        where CanLand(site,i)
                        let area = site.Areas[i]
                        orderby area.Clears > 0 descending, area.Visits > 0 descending,
-                           area.Visits > 0 && area.Goal == MissionGoal.Extraction descending, site.MinPower
+                           area.Visits > 0 && !area.OnApproach && area.Goal == MissionGoal.Extraction descending, site.MinPower
                        select (site,i);
         var best = landings.FirstOrDefault();
         return best.site == null ? null : best;
@@ -176,14 +177,19 @@ public partial class GameState
         if (run.AreaIndex >= 0)
         {
             var area = site.Areas[run.AreaIndex];
-            run.CampaignObjective = Campaign.CountsForCampaign(Data,site,run.AreaIndex);
+            run.OnApproach = area.OnApproach;
+            run.StageLabel = area.StageLabel;
+            run.MaterialTarget = MissionRoute.Materials(run.DifficultyTier,run.OnApproach);
+            run.CampaignObjective = !run.OnApproach && Campaign.CountsForCampaign(Data,site,run.AreaIndex);
+            run.ExplorationReward = !run.OnApproach && Campaign.ExplorationReward(Data,site);
             run.SignalSteps = run.CampaignObjective && Data.Objective is 6 or 13
                 ? (Data.Objective==6 ? 2 : 3) : area.TrialSignal;
             run.MissionTitle += $"  /  Area {run.AreaIndex+1:00}";
+            if (run.StageLabel.Length > 0) run.MissionTitle += $"  /  {run.StageLabel}";
         }
         run.Finale = site.Sector == Campaign.Last && run.Goal == MissionGoal.Boss;
         run.Opening = Data.CompletedMissionCount == 0 && run.Goal == MissionGoal.Extraction;
-        run.GearBudget = Campaign.GearBudget(run.Power,run.RunSeed,run.CampaignObjective ? Data.Objective+1 : 0);
+        run.GearBudget = run.OnApproach ? 1 : Campaign.GearBudget(run.Power,run.RunSeed,run.CampaignObjective ? Data.Objective+1 : 0);
         if (run.Opening)
         {
             run.Modifiers.Clear();
@@ -198,7 +204,7 @@ public partial class GameState
         if (run.GearRolled >= run.GearBudget) return "";
         if (!extracting && run.GearRolled > 0 && _loot.NextDouble() > .08) return "";
         // The first enemy defeat reveals the same bonus as a no-kill extraction.
-        var piece = run.GearRolled == 0 ? Campaign.RiderDrop(Data.CompletedMissionCount, run.Power, run.RunSeed,
+        var piece = run.GearRolled == 0 && !run.OnApproach ? Campaign.RiderDrop(Data.CompletedMissionCount, run.Power, run.RunSeed,
             run.Goal == MissionGoal.Boss, Data.Sector >= 2) : null;
         if (piece != null) run.Cargo.Add(piece);
         string extra = piece == null ? "" : $" + {piece.Rarity} {piece.Name}";
@@ -236,9 +242,23 @@ public partial class GameState
         result.Parts = run.Parts.ToArray();
         result.RewardTuners = run.Tuners - result.CarriedTuners;
         var site = GetDiscovery(run.DiscoveryId)!;
-        site.Clears++;
+        if (run.ExplorationReward)
+        {
+            Data.Extractors++;
+            Data.Installers++;
+            result.ExplorationReward = true;
+        }
+        if (!run.OnApproach) site.Clears++;
         result.Opening = run.Opening;
-        if (run.AreaIndex >= 0)
+        if (run.OnApproach)
+        {
+            var area = site.Areas[run.AreaIndex];
+            area.StagesCleared++;
+            result.NextStage = $"{area.StageLabel}   ·   {MissionRoute.Goals[(int)area.CurrentGoal]}";
+            result.RideSummary = $"{run.StageLabel}   /   {MissionRoute.Goals[(int)run.Goal]}   ·   {run.RideSeconds:0.0}s" +
+                $"   ·   Next: {result.NextStage}";
+        }
+        else if (run.AreaIndex >= 0)
         {
             var area = site.Areas[run.AreaIndex];
             // Freeze the first cleared route for races only. Normal revisits
@@ -259,6 +279,7 @@ public partial class GameState
             if (best) area.BestSeconds = run.RideSeconds;
             string location = run.Goal == MissionGoal.Boss ? Campaign.Guardians[run.Sector] :
                 $"{MissionRoute.Goals[(int)run.Goal]}  ·  Area {run.AreaIndex+1:00}";
+            if (run.StageLabel.Length > 0) location += $"  ·  {run.StageLabel}";
             result.RideSummary = $"{location}   /   " +
                 $"{run.RideSeconds:0.0}s{(best ? "  Best" : "")}   ·   Longest combo ×{run.LongestCombo}   ·   {run.PerfectCount} perfect";
         }
@@ -281,6 +302,7 @@ public partial class GameState
         if (run.LongestCombo >= 3) Medal("Air show");
         if (run.BossPerfect) Medal("Untouchable guardian");
         if (run.SignalAnswered) Medal($"{CampaignStory.Signals[run.Sector]} ×{run.SignalSteps}");
+        if (run.ExplorationReward) Medal($"{Campaign.Sectors[run.Sector]} explorer");
         if (run.CampaignObjective)
         {
             if (Campaign.Finished(Data))
@@ -345,6 +367,6 @@ public partial class GameState
             Data.Drills = 2 + Data.Sector;
             Data.DrillSite = id;
             Data.DrillTrips = 5;
-        }, "Drill online for five mission clears.");
+        }, "Drill online for five extractions.");
     }
 }

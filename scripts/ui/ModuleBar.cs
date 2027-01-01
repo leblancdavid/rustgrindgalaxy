@@ -6,6 +6,7 @@ public partial class ModuleBar : Control
     private int _hp = -1, _maxHp, _active, _barrier;
     private float _charge, _jump, _integrity;
     private int _recoveryTenths;
+    private float _buildup, _progress = -1;
     private int _repeatSlot = -1;
     private int _revision = -1, _airFlips;
     private const int UltimateSlot = EquipmentArt.UltimateSlot, UltimateBit = 1 << UltimateSlot;
@@ -43,6 +44,7 @@ public partial class ModuleBar : Control
             | (player.OverclockActive ? UltimateBit : 0);
         if (_integrity == integrity && _barrier == barrier && _recoveryTenths == recovery &&
             _loadout == player.Loadout && _charge == charge && _jump == player.JumpCharge && _active == active &&
+            _buildup == player.ChannelBuildup && _progress == player.ChannelProgress &&
             _repeatSlot == player.RepeatSlot && _nextPower == player.NextRepeatPower && _revision == player.SynergyRevision &&
             _airFlips == player.AirFlips) return;
         if (player.Loadout != null && (_revision != player.SynergyRevision || _active != active || _loadout != player.Loadout ||
@@ -54,6 +56,7 @@ public partial class ModuleBar : Control
                 _bonuses[i] = player.SocketBonuses(EquipmentArt.Slot(player.Loadout,i), (active & (1 << i)) != 0);
         }
         (_integrity,_barrier) = (integrity,barrier);
+        (_buildup,_progress) = (player.ChannelBuildup,player.ChannelProgress);
         _jump = player.JumpCharge;
         (_repeatSlot, _nextPower) = (player.RepeatSlot, player.NextRepeatPower);
         (_loadout, _charge, _active) = (player.Loadout, charge, active);
@@ -124,6 +127,7 @@ public partial class ModuleBar : Control
             int i = EquipmentArt.RideOrder[column];
             var item = EquipmentArt.Slot(_loadout, i);
             bool lit = (_active & (1 << i)) != 0 || i == UltimateSlot && _charge >= 1 && _recoveryTenths == 0;
+            bool channel = lit && i is > 0 and < UltimateSlot && _buildup > 0;
             int x = SlotsX + Step*column;
             // Let the active socket light up the strip. Idle slots share the
             // background and are separated by short instrument ticks.
@@ -144,14 +148,17 @@ public partial class ModuleBar : Control
                 if (!item.IsPracticeSample) new EquipmentArt.LevelBadge(item).Draw(this,new(x+62,22));
                 int bonus = _bonuses[i].Peak;
                 bool hold = item.ModuleType == ModuleType.Grab;
-                EquipmentArt.Glyph(this,new(x+(hold || bonus > 0 ? 21 : 38),44),item,30,lit);
+                EquipmentArt.Glyph(this,new(x+(hold || bonus > 0 || channel ? 21 : 38),44),item,30,lit);
+                if (channel)
+                    DrawString(GameUi.Display,new(x+35,bonus > 0 ? 42 : 48),$"×{_buildup:0.00}",
+                        HorizontalAlignment.Center,38,12,GameUi.Mint);
                 if (bonus > 0)
                 {
                     string boost = _airFlips > 0 ? $"×{1+bonus/100f:0.##}" : $"+{bonus}%";
-                    DrawString(GameUi.Display,new(x+35,48),boost,HorizontalAlignment.Center,38,
+                    DrawString(GameUi.Display,new(x+35,channel ? 55 : 48),boost,HorizontalAlignment.Center,38,
                         boost.Length > 5 ? 10 : 12,Gold);
                 }
-                else if (hold)
+                else if (hold && !channel)
                     DrawString(GameUi.Display,new(x+36,48),EquipmentArt.TapGrab(item) ? "TAP" : "HOLD",
                         HorizontalAlignment.Center,36,11,GameUi.Muted);
             }
@@ -168,9 +175,17 @@ public partial class ModuleBar : Control
             }
             if (Repeating(item)) { label = RepeatLabel; ink = Gold; }
             DrawString(GameUi.Body,new(x+1,70),label,HorizontalAlignment.Center,74,label.Length>10 ? 12 : 14,ink);
-            if (item == null || i != UltimateSlot && (i != 0 || _jump == 0)) continue;
+            float fill = i switch
+            {
+                0 when _jump > 0 => _jump,
+                UltimateSlot => _charge,
+                _ when channel => _progress,
+                _ => -1
+            };
+            if (item == null || fill < 0) continue;
             GameUi.Slab(this,new(x+2,73,70,4),Ink,2);
-            GameUi.Slab(this,new(x+2,73,70*(i == UltimateSlot ? _charge : _jump),4),i == 0 || (_active & UltimateBit) != 0 ? GameUi.Cyan : Gold,2);
+            var color = i == UltimateSlot && (_active & UltimateBit) == 0 ? Gold : GameUi.Cyan;
+            if (fill > 0) GameUi.Slab(this,new(x+2,73,70*fill,4),color,2);
         }
     }
 }

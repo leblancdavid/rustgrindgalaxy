@@ -69,6 +69,7 @@ func check_options(player,view,options):
 	var model = view.get_child(index)
 	await frames(4)
 	assert(model.get_node("Halo").material_override.get_shader_parameter("dim"))
+	assert(model.get_node("Mineral").material_override.get_shader_parameter("dim"))
 	assert(impacts.get_surface_count()==0 and is_equal_approx(cache.position.x,player.position.x+32))
 	# Touch it without a magnet. Pause while the model is dissolving.
 	cache.position = player.position
@@ -93,6 +94,7 @@ func check_options(player,view,options):
 	model = view.get_child(index)
 	await frames(4)
 	assert(gem.position.x<player.position.x+72 and model.rotation==Vector3.ZERO)
+	assert(not model.get_node("Mineral").material_override.get_shader_parameter("dim"))
 	assert(impacts.get_surface_count()==0)
 	await frames(10)
 	assert(not is_instance_valid(gem) and not is_instance_valid(model))
@@ -128,6 +130,81 @@ func check_flip(player,view):
 			assert(camera.unproject_position(model.position).distance_to(camera.unproject_position(socket))<.05)
 			aligned = true
 	assert(aligned and not is_instance_valid(model))
+
+func check_cut(mesh, mineral):
+	var bounds = mesh.get_aabb()
+	assert(mesh.get_surface_count()==1 and bounds.size.z>6)
+	assert(bounds.position.y>=-7.1 and bounds.end.y<=7.1 and bounds.size.y>11,str([mineral,bounds]))
+	var arrays = mesh.surface_get_arrays(0)
+	assert(arrays[Mesh.ARRAY_COLOR].size()==arrays[Mesh.ARRAY_VERTEX].size())
+	# Verdant uses separate growth bands on each cube face.
+	if mineral==1: assert(arrays[Mesh.ARRAY_TEX_UV].size()==arrays[Mesh.ARRAY_VERTEX].size())
+	for normal in arrays[Mesh.ARRAY_NORMAL]:
+		assert(normal.is_finite() and absf(normal.length_squared()-1.)<.001)
+	var faces = mesh.get_faces()
+	for j in range(0,faces.size(),3):
+		var cross = (faces[j+1]-faces[j]).cross(faces[j+2]-faces[j])
+		assert(cross.is_finite() and cross.length_squared()>.000001)
+
+func mineral_samples(player, origin, view, lens):
+	# Photograph all six on the starting deck, then inspect both sources
+	# at the same scale. Keep launched loot out of the attraction radius.
+	player.position = origin
+	player.velocity = Vector2.ZERO
+	await frames(65)
+	var samples = []
+	var cuts = []
+	var rendered = DisplayServer.get_name()!="headless"
+	for loose in [false,true]:
+		for i in 6:
+			var item = load("res://scripts/world/LootPickup.cs").new() if loose else GEM.instantiate()
+			item.Mineral = i
+			item.position = origin + Vector2(121+47*i,-5000 if loose else -23)
+			item.process_mode = Node.PROCESS_MODE_DISABLED
+			var index = view.get_child_count()
+			current_scene.add_child(item)
+			var model = view.get_child(index)
+			samples.append(model)
+			assert(model.get_child_count()==2 and model.get_child(0).name=="Halo")
+			var gem = model.get_node("Mineral")
+			if rendered:
+				assert(gem.get_instance_shader_parameter("cut")==i)
+				assert(gem.material_override.get_shader_parameter("relief_map").has_mipmaps())
+			if loose:
+				assert(gem.mesh==cuts[i])
+			else:
+				assert(gem.mesh not in cuts)
+				cuts.append(gem.mesh)
+				if rendered: check_cut(gem.mesh,i)
+			assert(gem.material_override==samples[0].get_node("Mineral").material_override)
+	await frames(6)
+	for model in samples: assert(absf(model.rotation.y)<=.57)
+	if not rendered: return
+	await capture("mineral-ride")
+	paused = true
+	# Hide the last 2D flecks left by the flip on the paused ride.
+	var mask = root.canvas_cull_mask
+	root.canvas_cull_mask = 0
+	lens.size = 108
+	lens.position = Vector3(0,5000,0)+lens.basis.z*500
+	lens.current = true
+	for i in samples.size():
+		samples[i].position = Vector3((i%6-2.5)*32,5000+(17 if i<6 else -17),0)
+		samples[i].rotation = Vector3.ZERO if i<6 else Vector3(0,.5,.08)
+	await capture("mineral-cuts")
+	if "--motion" in OS.get_cmdline_user_args():
+		# Turn the actual cut meshes together through the range used while riding.
+		lens.size = 58
+		for i in 6:
+			samples[i+6].hide()
+			samples[i].position = Vector3((i%3-1)*33,5000+(15 if i<3 else -15),0)
+		for frame in 85:
+			var angle = .56*sin(TAU*frame/85.)
+			for i in 6: samples[i].rotation.y = angle
+			await motion_frame("cuts",0,frame*2)
+			await physics_frame
+	root.canvas_cull_mask = mask
+	paused = false
 
 func run():
 	var route = load("res://tools/RouteFixtures.cs").new()
@@ -226,4 +303,5 @@ func run():
 	check_grade(view)
 	camera.current = false
 	await check_flip(player,view)
+	await mineral_samples(player,origin,view,camera)
 	await finish("Salvage smoke passed")

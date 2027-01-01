@@ -76,7 +76,19 @@ func rail_gallery(fixtures):
 	if DisplayServer.get_name() == "headless":
 		paused = false
 		return # The dummy renderer discards mesh vertices and instance data.
+	var strip = gallery.get_node("Timber/GrindEdge").mesh
+	var section = strip.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	# Each end has the full contact width, with matching shoulders and a
+	# narrower underside. A bend must cut exactly the same profile twice.
+	for side in [-.5,.5]:
+		for z in [-.5,.5]:
+			assert(section.has(Vector3(side,.5,z)))
+	for point in section:
+		assert(point.is_finite() and abs(point.y) <= .5 and abs(point.z) <= .5)
+		assert(section.has(Vector3(-point.x,point.y,point.z)))
+		if point.y == -.5: assert(abs(point.z) < .5)
 	for profile in gallery.get_children():
+		assert(profile.get_node("GrindEdge").mesh == strip)
 		check_profile_clearance(profile)
 	# The end rings of the three helices have to match the next repeat.
 	var vertices = strands.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]

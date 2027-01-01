@@ -2,7 +2,7 @@
 
 > Historical results from before taps required a full grip. The window for interrupting a tap is now longer. See [current timing and rerun instructions](SIMULATION.md#situational-benchmark).
 
-**15 of 48** encounter and trigger pairs had a different leader when we ranked attacks by average damage with a successful landing instead of peak damage. A tie that keeps any previous leader counts as unchanged.
+**13 of 48** encounter and trigger pairs had a different leader when we ranked attacks by average damage with a successful landing instead of peak damage. A tie that keeps any previous leader counts as unchanged.
 
 18 attacks, 16 encounters, 23,040 comparisons and 1,280 empty grabs. Each attempt uses normal gravity, a flat deck and a 100-output Nose grab. The input variations have equal weight. They measure tolerance to mistakes; player success rates are unknown.
 
@@ -16,21 +16,19 @@
 
 | Encounter | Trigger | Peak leader | Peak | Its landed mean | Mean leader | Landed mean |
 |---|---|---|---|---|---|---|
-| Scrum | During | Blast Furnace | 216 | 70 | Shatter | 71 |
+| Scrum | During | Shatter | 213 | 71 | Blast Furnace | 75.4 |
 | Hop | Start | Blast Furnace | 99 | 68.4 | Gravity Well | 75 |
-| Hop | During | Halo Blades | 117 | 52.5 | Blast Furnace | 60 |
-| Primed | During | Blast Furnace | 216 | 70 | Shatter | 129 |
-| Hurt | During | Blast Furnace | 216 | 70 | Void Rupture | 73.6 |
-| Crossing | During | Ice Lance | 55 | 20 | Static Discharge | 33 |
+| Hurt | During | Shatter | 213 | 71 | Blast Furnace | 75.4 |
+| Crossing | During | Flamethrower | 45 | 24.4 | Static Discharge | 32.9 |
 | Crossing | Complete | Blast Furnace | 33 | 23.2 | Static Discharge | 28 |
-| Sweep | During | Cinder Mortar | 147 | 54 | Flamethrower | 63.9 |
 | Sweep | Complete | Flamethrower | 77 | 69.8 | Gravity Well | 75 |
 | Curve | Start | Halo Blades | 42 | 28 | Chain Lightning | 34 |
+| Curve | During | Frost Nova | 56 | 21.1 | Chain Lightning | 28.3 |
 | Curve | Complete | Frost Nova | 40 | 24.4 | Chain Lightning | 30.4 |
 | File | Complete | Prism Beam | 72 | 50 | Flamethrower | 64.2 |
 | Turn | Start | Flamethrower | 71 | 62.2 | Halo Blades | 63 |
-| Turn | During | Cinder Mortar | 142 | 30 | Flamethrower | 60.7 |
-| Host | During | Cinder Mortar | 80 | 18.9 | Flamethrower | 40 |
+| Solo | During | Flamethrower | 39 | 18.8 | Ice Lance | 22.7 |
+| Assist | During | Flamethrower | 39 | 18.8 | Judgment Mark | 28 |
 
 ## Release windows
 
@@ -63,21 +61,21 @@ For each held attack, the example is its highest peak in this grid. Ties use the
 | Attack | Example | Peak | Near peak | Plan | Raw mean | Landed mean | No hit | +12 | +24 |
 |---|---|---|---|---|---|---|---|---|---|
 | Flamethrower | Sweep | 124 | 2/54 | 49 | 98.4 | 63.9 | 99 | 10 | 28 |
-| Blast Furnace | Scrum | 216 | 2/54 | 38 | 70 | 70 | 78 | 78 | 78 |
-| Cinder Mortar | Convoy | 165 | 3/54 | 38 | 72 | 72 | 72 | 72 | 72 |
-| Acid Spit | Solo | 60 | 3/54 | 38 | 29 | 29 | 29 | 29 | 29 |
-| Spore Bloom | Scrum | 39 | 3/54 | 38 | 14 | 14 | 14 | 14 | 14 |
-| Caustic Wake | Deck | 140 | 17/54 | 38 | 90.4 | 90.4 | 80 | 29 | 35 |
-| Ice Lance | Sweep | 77 | 1/54 | 38 | 21.8 | 21.8 | 20 | 20 | 20 |
-| Frost Nova | Scrum | 132 | 3/54 | 38 | 48 | 48 | 48 | 48 | 48 |
+| Blast Furnace | Scrum | 125 | 14/54 | 49 | 113.4 | 75.4 | 125 | 33 | 33 |
+| Cinder Mortar | Convoy | 120 | 18/54 | 49 | 117.3 | 79.1 | 120 | 28 | 28 |
+| Acid Spit | Deck | 36 | 18/54 | 49 | 34.9 | 23.1 | 36 | 10 | 10 |
+| Spore Bloom | Host | 72 | 18/54 | 49 | 72 | 48 | 72 | 6 | 6 |
+| Caustic Wake | Deck | 140 | 17/54 | 38 | 92.4 | 92.4 | 122 | 29 | 35 |
+| Ice Lance | File | 48 | 10/54 | 49 | 40.4 | 27.6 | 38 | 8 | 8 |
+| Frost Nova | Scrum | 81 | 18/54 | 49 | 81 | 54 | 81 | 21 | 21 |
 | Shatter | Scrum | 213 | 9/54 | 49 | 142 | 71 | 213 | 0 | 0 |
-| Chain Lightning | Scrum | 75 | 3/54 | 38 | 27 | 27 | 27 | 27 | 27 |
+| Chain Lightning | Scrum | 46 | 18/54 | 49 | 46 | 30.7 | 46 | 10 | 10 |
 | Velocity Cannon | Chase | 63 | 3/54 | 38 | 31.6 | 31.6 | 39 | 0 | 17 |
 | Static Discharge | Scrum | 115 | 1/54 | 38 | 51.4 | 51.4 | 84 | 84 | 84 |
 | Prism Beam | File | 80 | 11/54 | 38 | 47.2 | 47.2 | 61 | 4 | 24 |
-| Judgment Mark | Assist | 28 | 45/54 | 38 | 28 | 28 | 28 | 28 | 28 |
+| Judgment Mark | Assist | 35 | 18/54 | 38 | 28 | 28 | 28 | 12 | 12 |
 | Halo Blades | Hop | 117 | 1/54 | 38 | 60 | 52.5 | 87 | 18 | 36 |
-| Executioner | Focus | 40 | 45/54 | 38 | 36 | 36 | 36 | 36 | 36 |
+| Executioner | Focus | 40 | 45/54 | 38 | 36 | 36 | 36 | 15 | 15 |
 | Gravity Well | Scrum | 109 | 1/54 | 49 | 73.9 | 48.2 | 64 | 10 | 20 |
 | Void Rupture | Hurt | 165 | 1/54 | 38 | 73.6 | 73.6 | 120 | 120 | 120 |
 
@@ -89,10 +87,10 @@ Only matched center attempts that scored and landed without a hit enter this tab
 |---|---|---|---|---|---|---|
 | Start | 3 | 12 | 197 | 197 | 1 | 195 |
 | Start | 3 | 24 | 197 | 0 | 0 | 197 |
-| During | 38 | 12 | 170 | 170 | 10 | 114 |
-| During | 38 | 24 | 170 | 170 | 5 | 117 |
-| During | 49 | 12 | 168 | 168 | 22 | 103 |
-| During | 49 | 24 | 168 | 168 | 18 | 105 |
+| During | 38 | 12 | 173 | 173 | 13 | 12 |
+| During | 38 | 24 | 173 | 173 | 8 | 15 |
+| During | 49 | 12 | 175 | 175 | 29 | 7 |
+| During | 49 | 24 | 175 | 175 | 25 | 9 |
 | Complete | 3 | 12 | 198 | 198 | 198 | 0 |
 | Complete | 3 | 24 | 198 | 0 | 0 | 198 |
 
@@ -132,7 +130,7 @@ Peak / landed mean, in HP. **Bold** means at least 85% of the best positive land
 | Cinder Mortar | 66 / **66** | 66 / **66** | 66 / 66 | 66 / 66 | 22 / 22 | 66 / **66** | 22 / 22 | 22 / 22 |
 | Acid Spit | 22 / 22 | 22 / 22 | 22 / 22 | 22 / 22 | 22 / 22 | 22 / 22 | 22 / 22 | 22 / 22 |
 | Spore Bloom | 18 / 18 | 18 / 18 | 18 / 18 | 18 / 18 | 18 / 18 | 18 / 18 | 18 / 18 | 18 / 18 |
-| Caustic Wake | 30 / 20 | 30 / 20 | 30 / 20 | 30 / 20 | 15 / 8.3 | · | · | · |
+| Caustic Wake | 30 / 20 | 30 / 20 | 30 / 20 | 30 / 20 | 15 / 10 | · | · | · |
 | Ice Lance | 25 / 25 | 25 / 25 | 25 / 25 | 25 / 25 | 25 / **25** | 35 / 32.8 | 25 / 25 | 25 / 25 |
 | Frost Nova | 60 / 60 | 60 / 60 | 60 / 60 | 60 / 60 | 20 / 2.2 | 20 / 6.7 | 20 / 4.4 | 20 / 4.4 |
 | Shatter | · | · | 162 / **156** | · | · | · | · | · |
@@ -172,43 +170,43 @@ Peak / landed mean, in HP. **Bold** means at least 85% of the best positive land
 | Attack | Scrum | Hop | Primed | Hurt | Crossing | Sweep | Curve | File |
 |---|---|---|---|---|---|---|---|---|
 | Flamethrower | 83 / 44.3 | 55 / 28.6 | 83 / 44.3 | 83 / 44.3 | 45 / 24.4 | 124 / **63.9** | 45 / **24.4** | 104 / **58.6** |
-| Blast Furnace | 216 / **70** | 78 / **60** | 216 / 70 | 216 / **70** | 17 / 5.7 | 30 / 3.8 | · | 17 / 3.8 |
-| Cinder Mortar | 147 / 54 | 54 / 48 | 147 / 54 | 147 / 54 | 49 / 18 | 147 / 54 | 49 / 18 | 49 / 18 |
-| Acid Spit | 35 / 17 | 17 / 15.1 | 35 / 17 | 35 / 17 | 35 / 17 | 35 / 17 | 35 / 17 | 35 / 17 |
-| Spore Bloom | 39 / 14 | 14 / 12.4 | 39 / 14 | 39 / 14 | 39 / 14 | 39 / 14 | 39 / 14 | 39 / 14 |
+| Blast Furnace | 125 / **75.4** | 121 / **60** | 125 / 75.4 | 125 / **75.4** | 27 / 16.8 | 30 / 5.8 | 10 / 3.3 | 30 / 5.3 |
+| Cinder Mortar | 90 / 60 | 90 / 48 | 90 / 60 | 90 / 60 | 30 / 20 | 90 / **60** | 30 / 19.7 | 30 / 20 |
+| Acid Spit | 23 / 14.5 | 23 / 12.4 | 23 / 14.5 | 23 / 14.5 | 20 / 13.3 | 20 / 13.3 | 23 / 15 | 20 / 13.3 |
+| Spore Bloom | 24 / 16 | 24 / 12.4 | 24 / 16 | 24 / 16 | 24 / 16 | 24 / 16 | 24 / 16 | 24 / 16 |
 | Caustic Wake | 51 / 23.9 | 35 / 17.5 | 51 / 23.9 | 51 / 23.9 | 14 / 11.9 | · | · | · |
-| Ice Lance | 55 / 20.9 | 20 / 17.8 | 55 / 20.9 | 55 / 20.9 | 55 / 20 | 77 / 21.8 | 55 / 20 | 55 / 20.9 |
-| Frost Nova | 132 / 48 | 48 / 42.7 | 132 / 48 | 132 / 48 | 16 / 10.7 | 44 / 8.9 | 44 / 7.1 | 44 / 8.9 |
+| Ice Lance | 43 / 25.3 | 38 / 19.6 | 43 / 25.3 | 43 / 25.3 | 34 / 22.7 | 39 / 23.5 | 34 / 22 | 48 / 27.6 |
+| Frost Nova | 81 / 54 | 81 / 42.7 | 81 / 54 | 81 / 54 | 27 / 15.5 | 47 / 14.4 | 56 / 21.1 | 27 / 10.8 |
 | Shatter | 213 / **71** | · | 129 / **129** | 213 / **71** | · | 71 / 2.6 | · | 71 / 2.6 |
-| Chain Lightning | 75 / 27 | 27 / 24 | 75 / 27 | 75 / 27 | 33 / 12 | 75 / 27 | 75 / **27** | 75 / 27 |
+| Chain Lightning | 46 / 30.7 | 46 / 23.6 | 46 / 30.7 | 46 / 30.7 | 20 / 13.3 | 46 / 30.7 | 46 / **28.3** | 46 / 30.7 |
 | Velocity Cannon | 13 / 4.3 | · | 13 / 4.3 | 13 / 4.3 | 16 / 11.9 | 13 / 4.3 | 13 / 4.3 | 13 / 4.3 |
-| Static Discharge | 115 / 51.4 | 95 / 50.8 | 115 / 51.4 | 115 / 51.4 | 37 / **33** | · | · | · |
+| Static Discharge | 115 / 51.4 | 95 / 50.8 | 115 / 51.4 | 115 / 51.4 | 37 / **32.9** | · | · | · |
 | Prism Beam | 61 / 30.7 | 41 / 23.3 | 61 / 30.7 | 61 / 30.7 | 37 / 20.2 | 61 / 25.1 | 36 / 19.6 | 80 / 47.2 |
 | Judgment Mark | · | · | · | · | · | · | · | · |
 | Halo Blades | 105 / 41.6 | 117 / **52.5** | 105 / 41.6 | 105 / 41.6 | 16 / 13.4 | · | · | · |
-| Executioner | 39 / 14 | 14 / 12.4 | 39 / 14 | 39 / 14 | 39 / 14 | 39 / 14 | 39 / 14 | 39 / 14 |
+| Executioner | 24 / 16 | 24 / 12.4 | 24 / 16 | 24 / 16 | 24 / 16 | 24 / 16 | 24 / 16 | 24 / 16 |
 | Gravity Well | 109 / 48.2 | 96 / 43.8 | 109 / 48.2 | 109 / 48.2 | 19 / 14.1 | 95 / 31.1 | 54 / **26.2** | 41 / 20 |
 | Void Rupture | 99 / 44 | 82 / 43.6 | 99 / 44 | 165 / **73.6** | 32 / **28.1** | · | · | · |
 
 | Attack | Convoy | Turn | Chase | Deck | Host | Focus | Solo | Assist |
 |---|---|---|---|---|---|---|---|---|
-| Flamethrower | 107 / 54.2 | 111 / **60.7** | 44 / 23.7 | 44 / 23.7 | 71 / **40** | 13 / 5.2 | 39 / 18.8 | 39 / 18.8 |
-| Blast Furnace | 106 / 7.3 | · | 30 / 2.2 | 77 / 13.9 | · | · | · | · |
-| Cinder Mortar | 165 / **72** | 142 / 30 | 49 / 18 | 49 / 18 | 80 / 18.9 | · | 49 / 18 | 49 / 18 |
-| Acid Spit | 39 / 17 | 35 / 17 | 35 / 17 | 59 / 24 | 18 / 18 | · | 60 / **29** | 60 / **29** |
-| Spore Bloom | 39 / 14 | 39 / 14 | 39 / 14 | 39 / 14 | 39 / 14 | 25 / 2.8 | 39 / 14 | 39 / 14 |
-| Caustic Wake | · | · | · | 140 / **90.4** | · | · | · | · |
-| Ice Lance | 55 / 20 | 55 / 20 | 55 / 20 | 55 / 20 | 61 / 18.9 | 22 / 1.9 | 55 / 20 | 55 / 20 |
-| Frost Nova | 84 / 7.3 | · | 28 / 3.1 | 72 / 21.3 | 16 / 1.8 | · | · | · |
+| Flamethrower | 107 / 54.2 | 111 / **60.7** | 44 / 23.7 | 44 / 23.7 | 71 / 40 | 13 / 5.2 | 39 / 18.8 | 39 / 18.8 |
+| Blast Furnace | 52 / 12.1 | · | 22 / 8.1 | 24 / 7.4 | · | · | · | · |
+| Cinder Mortar | 120 / **79.1** | 120 / **64.9** | 30 / 20 | 30 / 19.5 | 42 / 28 | · | 30 / **20** | 30 / 20 |
+| Acid Spit | 21 / 13.4 | 20 / 13.3 | 20 / 13.3 | 36 / 23.1 | 18 / 18 | · | 30 / **20** | 30 / 20 |
+| Spore Bloom | 24 / 16 | 24 / 16 | 24 / 16 | 24 / 16 | 72 / **48** | · | 24 / 16 | 24 / 16 |
+| Caustic Wake | · | · | · | 140 / **92.4** | · | · | · | · |
+| Ice Lance | 43 / 25.3 | 34 / 22.7 | 34 / 22.7 | 34 / 22.2 | 39 / 23.3 | 5 / 0.5 | 34 / **22.7** | 34 / 22.7 |
+| Frost Nova | 53 / 20.3 | · | 20 / 9.7 | 29 / 16 | 18 / 3.9 | · | · | · |
 | Shatter | · | · | · | · | · | · | · | · |
-| Chain Lightning | 74 / 27 | 75 / 27 | 33 / 12 | 74 / 27 | 60 / 27 | · | 33 / 12 | 33 / 12 |
+| Chain Lightning | 46 / 30.6 | 46 / 30.7 | 20 / 13.3 | 46 / 28.7 | 44 / 29.3 | · | 20 / 13.3 | 20 / 13.3 |
 | Velocity Cannon | 13 / 4.3 | 13 / 4.3 | 63 / **31.6** | 36 / 17 | 13 / 4.3 | · | 13 / 4.3 | 13 / 4.3 |
 | Static Discharge | · | · | · | · | · | · | · | · |
-| Prism Beam | 53 / 31.6 | 49 / 32.9 | 37 / 20.2 | 36 / 19.4 | 49 / 27.6 | 12 / 2.3 | 37 / 20.2 | 37 / 20.2 |
-| Judgment Mark | · | · | · | · | · | · | · | 28 / **28** |
-| Halo Blades | 19 / 2.7 | · | 9 / 1.7 | 6 / 0.7 | · | · | · | · |
-| Executioner | 39 / 14 | 39 / 14 | 39 / 14 | 39 / 14 | 18 / 14 | 40 / **36** | 39 / 14 | 39 / 14 |
-| Gravity Well | 85 / 28.4 | · | 30 / 12.4 | 13 / 4.1 | 18 / 5.7 | · | · | · |
+| Prism Beam | 53 / 31.6 | 49 / 32.9 | 37 / 20.2 | 36 / 19.4 | 49 / 27.6 | 12 / 2.3 | 37 / **20.2** | 37 / 20.2 |
+| Judgment Mark | · | · | · | · | · | · | · | 35 / **28** |
+| Halo Blades | 19 / 2.7 | · | 9 / 2 | 6 / 0.7 | · | · | · | · |
+| Executioner | 24 / 16 | 24 / 16 | 24 / 16 | 24 / 16 | 18 / 14 | 40 / **36** | 24 / 16 | 24 / 16 |
+| Gravity Well | 85 / 28.4 | · | 30 / 12.9 | 13 / 4.1 | 18 / 5.7 | · | · | · |
 | Void Rupture | · | · | · | · | · | · | · | · |
 
 ### Complete
@@ -236,21 +234,21 @@ Peak / landed mean, in HP. **Bold** means at least 85% of the best positive land
 
 | Attack | Convoy | Turn | Chase | Deck | Host | Focus | Solo | Assist |
 |---|---|---|---|---|---|---|---|---|
-| Flamethrower | 73 / 62.4 | 73 / 65.8 | 26 / 24.7 | 26 / 25.3 | 50 / 41.7 | 9 / 2.7 | 22 / 19.7 | 22 / 19.7 |
+| Flamethrower | 73 / 62.4 | 73 / 65.8 | 26 / 24.8 | 26 / 25.4 | 50 / 41.7 | 9 / 2.7 | 22 / 19.7 | 22 / 19.7 |
 | Blast Furnace | · | · | · | · | · | · | · | · |
 | Cinder Mortar | 88 / **88** | 88 / **88** | 22 / 22 | 22 / 22 | 18 / 18 | · | 22 / 22 | 22 / 22 |
 | Acid Spit | 22 / 20 | 22 / 20 | 22 / 20 | 31 / 29 | 18 / 18 | · | 37 / **37** | 37 / **37** |
 | Spore Bloom | 18 / 18 | 18 / 18 | 18 / 18 | 18 / 18 | 72 / **72** | · | 18 / 18 | 18 / 18 |
-| Caustic Wake | · | · | · | 141 / **103.1** | · | · | · | · |
+| Caustic Wake | · | · | · | 141 / **102.7** | · | · | · | · |
 | Ice Lance | 25 / 25 | 25 / 25 | 25 / 25 | 25 / 25 | 18 / 18 | · | 25 / 25 | 25 / 25 |
 | Frost Nova | 20 / 2.2 | · | · | 40 / 11.1 | 18 / 6 | · | · | · |
 | Shatter | · | · | · | · | · | · | · | · |
-| Chain Lightning | 34 / 34 | 34 / 34 | 15 / 15 | 34 / 32.2 | 34 / 34 | · | 15 / 15 | 15 / 15 |
+| Chain Lightning | 34 / 34 | 34 / 34 | 15 / 15 | 34 / 31.3 | 34 / 34 | · | 15 / 15 | 15 / 15 |
 | Velocity Cannon | 10 / 10 | 10 / 10 | 34 / **34** | 25 / 25 | 10 / 10 | · | 10 / 10 | 10 / 10 |
 | Static Discharge | 60 / 20 | · | · | 28 / 9.3 | · | · | · | · |
 | Prism Beam | 36 / 26 | 36 / 30 | 18 / 18 | 18 / 18 | 36 / 24 | · | 18 / 18 | 18 / 18 |
 | Judgment Mark | · | · | · | · | · | · | · | 35 / **35** |
-| Halo Blades | 63 / 63 | 63 / 63 | 21 / 21 | 36 / 24 | 60 / 60 | 21 / 21 | 21 / 21 | 21 / 21 |
+| Halo Blades | 63 / 63 | 63 / 63 | 21 / 21 | 36 / 25.3 | 60 / 60 | 21 / 21 | 21 / 21 | 21 / 21 |
 | Executioner | 18 / 18 | 18 / 18 | 18 / 18 | 18 / 18 | 18 / 18 | 40 / **40** | 18 / 18 | 18 / 18 |
-| Gravity Well | 55 / 55 | 25 / 25 | 10 / 10 | 75 / 55.6 | 18 / 18 | · | 25 / 25 | 25 / 25 |
+| Gravity Well | 55 / 55 | 25 / 25 | 10 / 10 | 75 / 58.3 | 18 / 18 | · | 25 / 25 | 25 / 25 |
 | Void Rupture | · | · | · | · | · | · | · | · |

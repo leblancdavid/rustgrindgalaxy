@@ -433,9 +433,9 @@ public sealed partial class PlaceholderModels
                 {
                     var cloth = new Scenery(finish:FinishMap.Canvas);
                     for (int j=0;j<5;j++)
-                        cloth.Part(new(direction*(6+j*8),-j*j*.38f,0),new(9,16-j*2,14-j*2),
-                            j%2==1 ? Ice : direction>0 ? Cyan : new Color("ff5225"),-direction*j*.09f);
-                    var sock = cloth.Attach(root,Casting,"Windsock");
+                        cloth.Part(new(direction*(6+j*8),-j*j*.38f,0),new(16-j*2,9,14-j*2),
+                            j%2==1 ? Ice : direction>0 ? Cyan : new Color("ff5225"),-direction*(Mathf.Pi/2+j*.09f));
+                    var sock = cloth.Attach(root,Vessel,"Windsock");
                     sock.Position = new(x,floor+line+direction*31,-22);
                     _passageMotion.Add(time => sock.Rotation = new(0,0,.14f*Mathf.Sin(time*6+direction+x)));
                 }
@@ -468,10 +468,10 @@ public sealed partial class PlaceholderModels
                 float x = j*18, h = j==0 ? 62 : j<0 ? 42 : 51;
                 var knee = new Vector3(x-6,h*.37f,-j*4);
                 var fork = new Vector3(x+5,h*.73f,0);
-                ground.Limbs.Branch(foot+new Vector3(x*2,0,-24),foot+new Vector3(x,4,0),7,wood);
-                body.Limbs.Branch(new(x,-4,0),knee,16,wood);
-                body.Limbs.Branch(knee,fork,12,wood.Lightened(.12f));
-                body.Limbs.Branch(fork,new(x-1,h,0),8,wood);
+                ground.Limbs.Taper(foot+new Vector3(x*2,0,-24),foot+new Vector3(x,4,0),7,wood);
+                body.Limbs.Taper(new(x,-4,0),knee,16,wood);
+                body.Limbs.Taper(knee,fork,12,wood.Lightened(.12f));
+                body.Limbs.Taper(fork,new(x-1,h,0),8,wood);
                 body.Shards.Part(new(x-3,h,0),new(8,18,8),warning,.39f,lit:true);
                 foreach (int side in new[] {-1,1})
                 {

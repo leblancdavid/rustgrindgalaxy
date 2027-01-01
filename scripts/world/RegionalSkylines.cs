@@ -364,45 +364,26 @@ public sealed partial class PlaceholderModels
                     break;
                 case Biome.Hangar:
                     // An interceptor on its launch cradle, viewed across the bay.
-                    Block(0,-96,283,23,shade,depth:52);
-                    Block(0,-81,255,7,paint,depth:55);
+                    var jet = Fit(middle,InterceptorHull(livery),castShadow:false);
+                    jet.Name = "CradledInterceptor";
+                    jet.Position = origin;
+                    jet.Scale = Vector3.One*scale;
+                    if (direction<0) jet.RotateY(Mathf.Pi);
+                    Block(0,-96,283,23,shade,depth:52,finish:FinishMap.HeatShield);
+                    Block(0,-81,255,7,paint,depth:55,finish:FinishMap.DeckPlate);
                     for (int s=-1;s<=1;s+=2)
                     {
                         Line(new(s*87,-90),new(s*48,-34),12,edge);
                         Block(s*86,-216,27,234,shade);
                         Block(s*102,-109,8,51,stone);
                         Lamp(s*102,-79,6,4);
-                    }
-                    Block(-7,-20,180,39,stone,depth:24,finish:FinishMap.Bulkhead);
-                    Block(65,-23,108,22,paint,-.14f,0,28);
-                    Block(96,-27,70,6,edge,-.21f,13,6);
-                    Block(18,1,71,26,shade,-.22f,0,17);
-                    for (int j=0;j<4;j++)
-                    {
-                        Block(4+j*12,10-j*2.7f,10,11-j*1.5f,edge,-.22f,10);
-                        Lamp(4+j*12,10-j*2.7f,8,2,-.22f);
-                    }
-                    Block(-63,8,19,75,paint,.57f,0,17);
-                    Block(-76,33,24,6,edge,0,10);
-                    Block(-28,-3,90,11,edge,-.6f,17);
-                    Block(-45,-7,66,16,paint,0,21);
-                    Block(-46,-9,43,7,shade,0,27,4,FinishMap.Radiator);
-                    Block(25,-20,11,11,edge,.785f,16);
-                    for (int j=0;j<livery.Stripes;j++) Block(-28-j*9,0,5,15,edge,.57f,25);
-                    for (int s=-1;s<=1;s+=2)
-                    {
                         float x = 4+s*51;
-                        Line(new(x,-33),new(x-s*12,-75),5,stone);
+                        Line(new(x,-31),new(x-s*12,-75),5,stone);
                         Line(new(x-s*12,-75),new(x+s*11,-49),3,shade);
                         Block(x-s*12,-73,26,10,shade);
                         Lamp(x-s*12,-71,17,2);
-                        for (int k=0;k<4;k++) Lamp(s*(28+k*24),-92,11,2);
-                    }
-                    for (int j=0;j<3;j++)
-                    {
-                        Block(-91,-35+j*15,37,12,shade);
-                        Block(-109,-35+j*15,8,14,edge);
-                        Lamp(-114,-35+j*15,4,8);
+                        for (int k=0;k<4;k++)
+                            lights.Lamp(P(s*(28+k*24),-92,27),11*scale,2*scale,glow.Darkened(.22f));
                     }
                     break;
                 case Biome.GunDeck:
@@ -551,6 +532,7 @@ public sealed partial class PlaceholderModels
                     for (int s=-1;s<=1;s+=2)
                     {
                         float x = s*98, y = 28+s*15;
+                        bool lookout = s*variation>.08f;
                         var roof = jungle ? new Color("4f8557") : new Color("b07051");
                         var eave = stone.Lerp(roof,.44f+.26f*s*variation);
                         if (jungle)
@@ -563,6 +545,8 @@ public sealed partial class PlaceholderModels
                         {
                             Block(x,y-191,51,380,shade);
                             Block(x-16,y+46,8,29,shade);
+                            Block(x-16,y+59,12,5,stone,finish:FinishMap.Masonry);
+                            Block(x-16,y+62,10,2,edge);
                             for (int j=0;j<4;j++)
                             {
                                 Block(x,y-15-25*j,53,4,stone,0,5);
@@ -576,6 +560,12 @@ public sealed partial class PlaceholderModels
                         Block(x,y+32,39,3,stone,0,7);
                         Block(x,y+36,7,7,edge,.785f,9);
                         Block(x,y+36,4,4,shade,.785f,11,2);
+                        if (lookout)
+                        {
+                            Block(x,y+52,19,19,shade,z:-3,finish:FinishMap.Timber);
+                            Block(x,y+62,25,4,eave,z:-2);
+                            Lamp(x,y+56,10,4);
+                        }
                         for (int j=-2;j<=2;j++)
                             Block(x+j*15,y+4,2,12,shade,0,10);
                         Block(x,y+9,68,2,edge,0,10);
@@ -583,11 +573,14 @@ public sealed partial class PlaceholderModels
                         {
                             Block(x+j*13,y+15,9,14,shade,0,5);
                             Lamp(x+j*13,y+17,6,7);
+                            Block(x+j*13,y+12,11,2,edge,0,9,3);
                         }
                         for (int t=-1;t<=1;t+=2)
                         {
                             Line(new(x,y+49),new(x+t*36,y+25),9,eave,6);
                             Line(new(x,y+53),new(x+t*38,y+28),2,eave.Lightened(.19f),11);
+                            Block(x+t*34,y+26,6,8,shade,-t*.57f,10,4,FinishMap.Timber);
+                            Block(x+t*27,y+3,7,9,shade,0,8);
                             lights.Lamp(P(x+t*28,y+3,14),4*scale,7*scale,new("ffbd70"));
                             Line(new(x,y-35),new(x+t*31,y-3),5,shade);
                             if (jungle)
@@ -602,7 +595,7 @@ public sealed partial class PlaceholderModels
                                 Block(x+t*28,y+20,4,16,shade);
                             }
                         }
-                        Pennant(x,y+61,18+3*s*variation);
+                        Pennant(x,lookout ? y+77 : y+61,18+3*s*variation);
                     }
                     Vector2 Bridge(float t) => new(-62+124*t,13+30*t-74*t*(1-t));
                     for (int j=0;j<14;j++)
@@ -678,8 +671,7 @@ public sealed partial class PlaceholderModels
                     Block(0,-152,68,330,shade);
                     Block(0,20,96,25,shade);
                     for (int j=-5;j<=5;j++) Lamp(j*7,22,3,3);
-                    for (int j=0;j<8;j++)
-                        Block(0,33+j*5,Mathf.Sqrt(1600-j*j*25)*2,6,shade);
+                    art.Radomes.Part(P(0,33,-12),new Vector3(80,80,28)*scale,stone.Lerp(Ice,.24f));
                     Arc(0,33,41,16,Mathf.Pi,6);
                     Line(new(-8,36),new(37,86),9,shade,9);
                     Block(39,88,17,6,edge,-.73f,10);
@@ -748,7 +740,10 @@ public sealed partial class PlaceholderModels
                         float spread = j*2f/(arms-1)-1;
                         var basePoint = new Vector2(spread*36,-126);
                         var tip = new Vector2(spread*135+rng.Next(-16,17),rng.Next(68,122)-spread*spread*81);
-                        Line(basePoint,tip,12,shade);
+                        var root = P(basePoint.X,basePoint.Y,4);
+                        var crown = P(tip.X,tip.Y,4);
+                        art.Taper(root,crown,12*scale,shade,FinishMap.Reef);
+                        art.Crowns.Part(crown,new Vector3(11,17,10)*scale,edge,-spread*.57f*direction,finish:FinishMap.Polyp);
                         int forks = rng.Next(3,7);
                         for (int k=0;k<forks;k++)
                         {
@@ -756,14 +751,15 @@ public sealed partial class PlaceholderModels
                             var a = basePoint.Lerp(tip,.34f+(k+rng.NextSingle())*.63f/forks);
                             var b = a+new Vector2(side*rng.Next(10,30),rng.Next(12,32));
                             var coral = stone.Lerp(new("d3717f"),.44f+.31f*spread);
-                            Line(a,b,6,coral,6);
+                            art.Taper(P(a.X,a.Y,4),P(b.X,b.Y,8),6*scale,coral,FinishMap.Reef);
                             art.Crowns.Part(P(b.X,b.Y,9),new Vector3(12,15,10)*scale,coral,
                                 -side*.37f*direction,finish:FinishMap.Polyp);
                             Lamp(b.X,b.Y+3,3,3,-side*.37f);
                             var fork = a.Lerp(b,.5f);
                             var bud = fork+new Vector2(-side*5,10+4*variation);
-                            Line(fork,bud,3,stone,7);
-                            Block(bud.X,bud.Y,4,6,edge,.29f*side,9);
+                            art.Taper(P(fork.X,fork.Y,6),P(bud.X,bud.Y,9),3*scale,stone,FinishMap.Reef);
+                            art.Crowns.Part(P(bud.X,bud.Y,9),new Vector3(5,7,5)*scale,edge,
+                                .29f*side*direction,finish:FinishMap.Polyp);
                         }
                     }
                     break;
@@ -851,7 +847,7 @@ public sealed partial class PlaceholderModels
                     }
                     break;
             }
-            var landmark = art.Attach(middle,Casting,"RegionalLandmark");
+            var landmark = art.Attach(middle,zone==Biome.Underwater ? Bough : Casting,"RegionalLandmark");
             landmark.SetMeta("biome",(int)zone);
             AttachLights(lights,middle);
         }

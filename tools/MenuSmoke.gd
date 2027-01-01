@@ -32,14 +32,17 @@ func check_settings():
 			assert(widget.get_parent().get_global_rect().encloses(widget.get_global_rect()))
 			assert(widget.position.x > widget.get_parent().get_minimum_size().x)
 
-func compare(page):
-	if not "--menu-preview" in OS.get_cmdline_user_args(): return
+func restore_capture_size():
 	if DisplayServer.get_name() != "headless":
 		# Applying display settings during the test can restore fullscreen.
 		root.mode = Window.MODE_WINDOWED
 		await frames()
 		root.size = Vector2i(1920,1080) if "--1080p" in OS.get_cmdline_user_args() else Vector2i(960,540)
 		await frames()
+
+func compare(page):
+	if not "--menu-preview" in OS.get_cmdline_user_args(): return
+	await restore_capture_size()
 	var focused = root.gui_get_focus_owner()
 	assert(focused is Button)
 	if page in ["replace","abandon"]: assert(focused.text == "Cancel")
@@ -270,6 +273,8 @@ func run():
 	await pad(JOY_BUTTON_B)
 	await press("Back")
 	assert(root.gui_get_focus_owner().text == "Settings")
+	if "--540p" in OS.get_cmdline_user_args() or "--1080p" in OS.get_cmdline_user_args():
+		await restore_capture_size()
 	await press("New game")
 	await capture("menu-slots")
 	await press("Slot 2")
@@ -281,6 +286,13 @@ func run():
 	await tap(KEY_ENTER)
 	await frames(78)
 	await capture("prologue-raid")
+	if DisplayServer.get_name() != "headless":
+		for part in ["Shell","Drillship","WarshipHull"]:
+			var craft = current_scene.get_node("Prologue/Signal").find_child(part,true,false)
+			var portrait = craft.get_viewport().get_texture().get_image()
+			var bounds = portrait.get_used_rect()
+			assert(bounds.has_area() and Rect2i(Vector2i.ZERO,portrait.get_size()).encloses(bounds.grow(2)),
+				part+" clipped in the opening raid")
 	await tap(KEY_ENTER)
 	await frames(188)
 	await capture("prologue-repair")

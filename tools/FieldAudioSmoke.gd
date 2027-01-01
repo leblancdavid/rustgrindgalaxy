@@ -176,7 +176,10 @@ func sites():
 	source.stop()
 	var last = 0
 	for i in ZONES.size():
-		rider.position = tiles[i*4].position + Vector2(620,132)
+		# The gallery's Jungle and Underwater straights have no sound
+		# source within 340 px of the center. Listen on the next ramp.
+		var tile = tiles[i*4 + (1 if ZONES[i] in ["Jungle","Underwater"] else 0)]
+		rider.position = tile.position + Vector2(620,tile.GetGroundYAt(620)-32)
 		var capture_site = recorder and i in [1,2,6,7]
 		if capture_site: begin_take()
 		var start = Engine.get_physics_frames()

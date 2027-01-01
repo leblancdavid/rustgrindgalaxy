@@ -91,6 +91,11 @@ func manuals():
 					balance()
 					await physics_frame
 				await capture("manual")
+			if i==3: kit.MomentumBoard(rider,"max_momentum")
+	assert(is_equal_approx(rider.Momentum,112))
+	var coast = rider.velocity.x / (1+rider.MomentumBonus)
+	kit.MomentumBoard(rider,"")
+	assert(absf(rider.velocity.x-coast*1.24)<.01)
 	assert(is_equal_approx(rider.MomentumBonus,.24) and rider.Momentum==rider.MaxMomentum)
 	await capture("full-speed")
 	var landed = rider.LastLandedComboSummary
@@ -235,6 +240,8 @@ func boardslide(first,second):
 	var coast = rider.velocity.x
 	var distance = 0.0
 	for tick in 45:
+		if tick==15: kit.MomentumBoard(rider,"momentum_speed")
+		if tick==35: kit.MomentumBoard(rider,"")
 		distance += rider.velocity.x/60
 		await physics_frame
 		assert(rider.IsGrinding and absf(rider.Momentum-distance*.04*1.1)<.01)
@@ -357,6 +364,19 @@ func landings():
 			await capture("landing-"+grade)
 	rider.RotationSpeedDegrees = rotation
 	rider.AirRotationRampUpTime = ramp
+	return true
+
+func passives():
+	var deck = current_scene.find_child("TileGenerator",true,false).get_child(0)
+	for stat in ["max_momentum","momentum_gain","momentum_speed",""]:
+		kit.MomentumBoard(rider,stat)
+		await setup(deck)
+		await charge(26)
+		await flip()
+		await land()
+		assert(is_equal_approx(rider.MaxMomentum,112 if stat=="max_momentum" else 100))
+		assert(absf(rider.Momentum-(29 if stat=="momentum_gain" else 25))<.05,str([stat,rider.Momentum]))
+		assert(absf(rider.MomentumBonus-(.066 if stat=="momentum_speed" else rider.Momentum*.0024))<.0001)
 	return true
 
 func interruptions():
@@ -597,6 +617,7 @@ func run():
 	kit = load("res://tools/TrickFixtures.cs").new()
 	assert(await manuals())
 	assert(await interruptions())
+	assert(await passives())
 	assert(await landings())
 	var straight = current_scene.find_child("TileGenerator",true,false).get_child(3)
 	assert(await wall_edges(straight))

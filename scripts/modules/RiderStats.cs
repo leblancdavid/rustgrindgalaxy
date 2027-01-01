@@ -11,6 +11,7 @@ public sealed class RiderStats
     private readonly Dictionary<string, List<Contribution>> _sources = new();
     private readonly Dictionary<string, decimal> _totals = new();
     public IEnumerable<Contribution> Sources(string id) => _sources.TryGetValue(id, out var list) ? list : Array.Empty<Contribution>();
+    internal bool Contributes(string hostId) => _sources.Values.Any(list => list.Exists(s => s.Host.InstanceId == hostId));
     public float Raw(string id) => (float)(_totals.GetValueOrDefault(id) / 100);
     public float this[string id]
     {
@@ -26,6 +27,7 @@ public sealed class RiderStats
     internal float BurstRadius(float reach) => SubmoduleCatalog.NearbyRange * reach * (1 + this["explosion_radius"]);
     public float ComboSeconds => 2 * (1 + this["combo_duration"]);
     public float BufferSeconds => .2f * (1 + this["trick_buffer"]);
+    public float GripBuildSeconds => 1 / (1 + this["grip_buildup"]);
     public float DamageBonus(MineralType? mineral) => this["all_damage"] + ElementBonus(mineral);
     public float ElementBonus(MineralType? mineral) => mineral switch
     {

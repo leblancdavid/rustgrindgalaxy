@@ -49,7 +49,8 @@ public partial class World : Node2D
         CanRetrace ? $"[{_gameState.Settings.InteractHint}] Return to unfinished task" : Events.Status;
     private int SegmentAt(float x) => Mathf.Clamp((int)(x / MissionRoute.Width), 0, _mission.Route.Segments.Count-1);
     public int SegmentIndex => SegmentAt(Player.Position.X);
-    public string Objective() => ObjectiveText(false);
+    public string Objective() => _mission.StageLabel.Length == 0 ? ObjectiveText(false) :
+        $"{_mission.StageLabel}   ·   {ObjectiveText(false).TrimStart()}";
     private string ObjectiveText(bool onHud)
     {
         if (_mission.Race is { } race) return RaceClock(race);
@@ -84,9 +85,11 @@ public partial class World : Node2D
         var zone = route.Segments[SegmentIndex].Zone;
         if (InMine) return $"Rill   /   {(zone == Biome.Caves ? "Shaft Nine" : "Loading yard")}   {SegmentIndex+1}/{route.Segments.Count}";
         // Leave room for the objective beside the guardian bar on the longest region name.
-        string region = zone == Biome.Station && IsInstanceValid(ActiveLevel.Boss) && ActiveLevel.Boss.ShowArena
+        string region = zone == Biome.Station && (_mission.StageLabel.Length > 0 ||
+            IsInstanceValid(ActiveLevel.Boss) && ActiveLevel.Boss.ShowArena)
             ? "Station" : MissionRoute.Regions[(int)zone].Name;
-        return $"{region}   {SegmentIndex+1}/{route.Segments.Count}";
+        string stage = _mission.StageLabel.Length == 0 ? "" : _mission.StageLabel + "   ·   ";
+        return $"{stage}{region}   {SegmentIndex+1}/{route.Segments.Count}";
     }
 
     private Vector2 _respawnPosition;
@@ -166,7 +169,8 @@ public partial class World : Node2D
             string prefix = _mission.FirstVisit ? "Discovered" : "Landing";
             if (_mission.Route.Boarding && _mission.Goal == MissionGoal.Siege)
                 prefix = $"Defend your ship against {_mission.Route.Owner.Name}";
-            HudLayer.Notify($"{prefix}   /   {name}   ·   {MissionRoute.Brief(_mission.Goal,_mission.DifficultyTier)}",3.5f);
+            if (_mission.StageLabel.Length > 0) prefix = _mission.StageLabel;
+            HudLayer.Notify($"{prefix}   /   {name}   ·   {_mission.Brief}",3.5f);
         }
 
         foreach (var mineral in System.Enum.GetValues<MineralType>())
@@ -528,10 +532,15 @@ public partial class World : Node2D
         if (!missionSucceeded)
         {
             _gameState.FailActiveMission();
-            if (_mission.Goal == MissionGoal.Escape && _gameState.LastMissionResult is { Succeeded:false } result)
+            if (_gameState.LastMissionResult is { Succeeded:false } result)
             {
                 int distance = Mathf.Max(0,Mathf.CeilToInt(ExtractionZone.Position.X-Player.Position.X));
-                string tip = "Grind the crossings and skip detours to build a bigger lead.";
+                string tip = _mission.Goal switch
+                {
+                    MissionGoal.Escape => "Grind the crossings and skip detours to build a bigger lead.",
+                    MissionGoal.Rush when !TasksDone => $"{TaskHint()}. Ride close to crystals to pull them in.",
+                    _ => "Take the rails over gaps. You can skip optional fights."
+                };
                 result.RideSummary = $"{Objective()}   /   {_mission.RideSeconds:0.0}s   ·   {RideUnits.Distance(distance)} to gate   ·   {Defeated} defeats";
                 result.Failure = $"Lost: {ScrapCollected} scrap, {GetTotalCollectedMinerals()} minerals, " +
                     $"{_mission.Cargo.Count+_mission.Parts.Count} items, {_mission.Tuners} tuners.\n{tip}";

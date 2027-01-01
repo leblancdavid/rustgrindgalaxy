@@ -58,10 +58,10 @@ public partial class CombatFeedback
         // Leave room for the 3D pickup above the pack. At the top of a jump,
         // move the stack beside the rider, clear of the objective and action bar.
         float top = rider.Y - 117 - 29*_drops.Count;
-        // The shuttle collects the case directly over the pack at extraction.
-        bool beside = top < 84 || _player.GetParent() is World world && world.IsMissionComplete();
+        // Keep the rising extraction beam clear of the reward labels.
+        bool beside = top < 84 || _extracting;
         if (beside) top = Mathf.Max(84,rider.Y-65);
-        bool crossing = _player.GetParent() is World ride && !ride.IsMissionComplete() &&
+        bool crossing = !_extracting && _player.GetParent() is World ride &&
             ride.ActiveLevel.TileGenerator.ActiveTiles[ride.SegmentIndex].IsRailCourse;
         // Reserve the left column between the cast captions and style awards,
         // including when several awards arrive on the same catch.

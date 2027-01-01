@@ -1,12 +1,179 @@
 extends "res://tools/MissionSmoke.gd"
 
-func visit(x):
+func visit(bay):
 	var player = current_scene.get_node("Deck/Player")
-	player.position = Vector2(x, 278)
+	player.position = station_stop(bay)
 	player.velocity = Vector2.ZERO
 	await frames()
 	await tap(KEY_E)
 	assert(not current_scene.get_node("Deck").visible)
+
+func arrive(bay, reduced := false):
+	var ship = current_scene.get_node("Deck")
+	var rider = ship.get_node("Player")
+	var goal = station_stop(bay)
+	for tick in 220:
+		await physics_frame
+		if absf(rider.position.x-goal.x)<.1 and is_zero_approx(rider.velocity.x): break
+	await frames(19)
+	assert(ship.visible and ship.get_node("UseStation").visible)
+	assert(not ship.get_node("ShipInterior/GuideLights").visible)
+	assert(absf(rider.position.x-goal.x)<.1 and is_zero_approx(rider.velocity.x),bay)
+	assert(absf(root.get_camera_3d().position.x-goal.x)<2)
+	var room = ship.get_node("ShipInterior/"+bay+"Bay")
+	var pad = room.get_node("DockingPad")
+	var signal_fx = room.get_node("Signal").material_override
+	assert(pad.material_override == signal_fx)
+	assert(ship.get_node(bay+"Console").get_global_rect().has_point(root.get_camera_3d().unproject_position(pad.global_position)))
+	if DisplayServer.get_name() != "headless":
+		var power = signal_fx.get_shader_parameter("power")
+		var pulse = signal_fx.get_shader_parameter("arrival")
+		if reduced:
+			assert(is_equal_approx(pulse,1.0) and power>.35 and power<.6)
+		else:
+			assert(pulse>0 and pulse<1 and power>.8)
+	if not reduced: await capture("bay-"+bay.to_lower())
+
+func deck_tour(ship):
+	# Record a continuous pass along the deck using the same controls as a mouse player.
+	var stops = ["Foundry","Augments","Bridge","Systems","Hangar"]
+	for i in stops.size():
+		if i>0: click(ship.get_node(stops[i]+"Stop"))
+		for tick in (48 if i==0 else 108):
+			await physics_frame
+			if tick%2==0: await motion_frame("deck",i,tick)
+		assert(absf(ship.get_node("Player").position.x-station_stop(stops[i]).x)<.1)
+	click(ship.get_node("FoundryStop"))
+	await arrive("Foundry")
+
+func check_floor(deck):
+	var grates = deck.get_node("DeckGrates")
+	assert(grates.get_layer_mask_value(19))
+	for row in ["DeckGrates","Sills","EdgeLamps","Fans"]:
+		var strip = deck.get_node(row)
+		assert(strip.get_layer_mask_value(19) == (strip == grates))
+		var batch = strip.multimesh
+		assert(batch.instance_count==40)
+		# The dummy renderer does not retain the MultiMesh transform buffer.
+		if DisplayServer.get_name()=="headless": continue
+		for i in batch.instance_count:
+			var pose = batch.get_instance_transform(i)
+			assert(pose.origin.x==16+i*32)
+			if strip==grates:
+				var bounds = pose*batch.mesh.get_aabb()
+				assert(is_equal_approx(bounds.end.y,-278))
+
+func check_instruments(deck,settings):
+	var dial = deck.get_node("FoundryBay/Mechanism/Hardware")
+	var liquid = deck.get_node("Foundry/Equipment/Reservoir0/SightGlass").material_override
+	var crystal = deck.get_node("SystemsBay/Mechanism/ReactorCrystal")
+	assert(crystal.get_instance_shader_parameter("cut")==5)
+	for i in 3:
+		var glass = deck.get_node("Foundry/Equipment/Reservoir%d/SightGlass"%i)
+		assert(glass.material_override==liquid and glass.get_instance_shader_parameter("tank")==i)
+	for flags in [[false,false],[true,false],[false,true],[true,true]]:
+		settings.SetFeedback(flags[0],flags[1])
+		await frames(2)
+		var axis = dial.get_instance_shader_parameter("dial_axis")
+		var clock = liquid.get_shader_parameter("clock")
+		var pose = crystal.global_transform
+		await frames(12)
+		assert(is_equal_approx(axis.length(),1.))
+		assert((axis==dial.get_instance_shader_parameter("dial_axis"))==flags[0])
+		assert((pose==crystal.global_transform)==flags[0])
+		assert((clock==liquid.get_shader_parameter("clock"))==(flags[0] or flags[1]))
+		assert(liquid.get_shader_parameter("dim")==flags[1])
+		assert(crystal.material_override.get_shader_parameter("dim")==flags[1])
+	settings.SetVisualOptions(false)
+
+func travel(settings):
+	var ship = current_scene.get_node("Deck")
+	var rider = ship.get_node("Player")
+	var bridge = station_stop("Bridge")
+	var lights = ship.get_node("ShipInterior/GuideLights")
+	click(ship.get_node("HangarStop"))
+	await frames(20)
+	assert(rider.position.x>bridge.x+20 and rider.position.x<station_stop("Systems").x)
+	assert(lights.visible and not ship.get_node("UseStation").visible)
+	await tap(KEY_E)
+	assert(ship.visible)
+	await capture("deck-transit")
+	Input.action_press("ui_left")
+	await frames(30)
+	Input.action_release("ui_left")
+	await frames(24)
+	assert(not lights.visible and is_zero_approx(rider.velocity.x) and rider.position.x<station_stop("Systems").x)
+	click(ship.get_node("FoundryStop"))
+	await arrive("Foundry")
+	if "--motion" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless":
+		await deck_tour(ship)
+	click(ship.get_node("FoundryConsole"))
+	await frames()
+	assert(not ship.visible and current_scene.has_node("Industry"))
+	await tap(KEY_TAB)
+	assert(not lights.visible and absf(rider.position.x-station_stop("Foundry").x)<.1)
+	await tap(KEY_ESCAPE)
+	await tap(KEY_TAB)
+	await arrive("Augments")
+	await move_axis(JOY_AXIS_TRIGGER_RIGHT)
+	await arrive("Bridge")
+	await tap(KEY_TAB)
+	await tap(KEY_TAB)
+	await arrive("Hangar")
+	await move_axis(JOY_AXIS_TRIGGER_LEFT)
+	await arrive("Systems")
+	click(ship.get_node("SystemsStop"))
+	await frames()
+	assert(current_scene.get_node(MENU+"Systems").is_visible_in_tree())
+	await tap(KEY_ESCAPE)
+	# Step back twice from the selected destination while rolling.
+	await tap(KEY_TAB)
+	await frames(9)
+	assert(rider.velocity.x>0)
+	await tap(KEY_TAB,true)
+	await tap(KEY_TAB,true)
+	await arrive("Bridge")
+	# A jump takes control away from the guide and locks out consoles in the air.
+	click(ship.get_node("HangarStop"))
+	await frames(9)
+	Input.action_press("ride_jump")
+	await frames(12)
+	Input.action_release("ride_jump")
+	await frames(4)
+	assert(not rider.is_on_floor() and not lights.visible and ship.get_node("BridgeStop").disabled)
+	await tap(KEY_TAB)
+	await frames(88)
+	assert(rider.is_on_floor() and not lights.visible and rider.position.x<station_stop("Hangar").x)
+	# Opening inventory cancels a trip and never restarts it behind the menu.
+	click(ship.get_node("FoundryStop"))
+	await frames(10)
+	assert(lights.visible)
+	click(ship.get_node("Bag"))
+	await frames()
+	assert(not ship.visible and current_scene.has_node("Loadout"))
+	var stop = rider.position
+	await tap(KEY_ESCAPE)
+	await frames(15)
+	assert(ship.visible and not lights.visible and rider.position == stop)
+	click(ship.get_node("Stats"))
+	await frames()
+	assert(current_scene.has_node("Loadout/CharacterSheet"))
+	await tap(KEY_ESCAPE)
+	click(ship.get_node("Menu"))
+	await frames()
+	assert(paused and current_scene.has_node("PauseMenu"))
+	await tap(KEY_ESCAPE)
+	assert(not paused and ship.visible and rider.position == stop)
+	settings.SetVisualOptions(true)
+	click(ship.get_node("FoundryStop"))
+	await arrive("Foundry",true)
+	settings.SetVisualOptions(false)
+	await frames(12)
+	# The visible portion of the next workbench is itself a travel target.
+	var bench = ship.get_node("AugmentsConsole")
+	assert(bench.visible and bench.size.x>20)
+	click(bench)
+	await arrive("Augments")
 
 func run():
 	change_scene_to_file("res://scenes/game/MissionTerminal.tscn")
@@ -14,6 +181,7 @@ func run():
 	await frames()
 	var deck = current_scene.get_node("Deck/ShipInterior")
 	await frames(12)
+	check_floor(deck)
 	assert(deck.has_node("OrbitalStation/VistaLights"))
 	assert(deck.get_node("Stars").multimesh.instance_count == 120)
 	var tug = deck.get_node("CargoTug")
@@ -25,11 +193,27 @@ func run():
 	var away = hangar.get_node("InTransit")
 	var cargo = hangar.get_node("ReturnedCargo")
 	assert(craft.visible and not away.visible and not cargo.visible)
+	assert(craft.get_node("Drillship").mesh.get_surface_count()==1)
+	var auger = craft.get_node("Auger")
+	assert(auger.mesh.get_surface_count()==1 and auger.get_aabb().size.x>9.)
+	var bearing = auger.position
+	assert(cargo.has_node("Canisters"))
+	for i in 3:
+		assert(deck.get_node("Freight%d"%i).mesh==deck.get_node("Freight0").mesh)
+		for fitting in ["Armor","Reactor"]:
+			assert(not deck.get_node("Systems/"+fitting+str(i)).visible)
+	var satellite = deck.get_node("Bridge/Equipment/Satellite")
+	var center = satellite.get_aabb().get_center()
+	assert(center.x>deck.get_node("Bridge/Equipment/Chart").mesh.radius)
+	var start = satellite.to_global(center)
 	var equipment = [deck.get_node("Foundry/Equipment/Reservoir0"),deck.get_node("Augments/Equipment"),
-		deck.get_node("Bridge/Equipment"),deck.get_node("Systems/Scanner"),craft,tug]
+		deck.get_node("Bridge/Equipment"),deck.get_node("Systems/Scanner"),craft,auger,tug,
+		deck.get_node("BridgeBay/Mechanism"),deck.get_node("SystemsBay/Mechanism"),deck.get_node("HangarBay/Mechanism")]
 	var poses = equipment.map(func(n): return n.transform)
 	await frames(12)
+	assert(satellite.to_global(center).distance_to(start)>1.)
 	for i in equipment.size(): assert(poses[i] != equipment[i].transform)
+	assert(auger.position == bearing and auger.basis.x.is_equal_approx(Vector3.RIGHT))
 	var settings = load("res://tools/MobFixtures.cs").new()
 	current_scene.add_child(settings)
 	settings.SetVisualOptions(true)
@@ -37,6 +221,7 @@ func run():
 	poses = equipment.map(func(n): return n.transform)
 	await frames(10)
 	for i in equipment.size(): assert(poses[i] == equipment[i].transform)
+	await capture("deck-steady")
 	settings.SetVisualOptions(false)
 	# The idle sequence starts over when Reduced Motion is turned off.
 	var torso = deck.get_node("Rider/Torso")
@@ -90,13 +275,14 @@ func run():
 		await physics_frame
 		if player.velocity.x<0 and body.basis.x.normalized().z>.9: turned = true
 	ride_button(JOY_BUTTON_DPAD_LEFT,false)
-	assert(turned and player.position.x < 300 and body.basis.x.x<-.95)
-	player.position = Vector2(196,278)
+	assert(turned and player.position.x < station_stop("Bridge").x-20 and body.basis.x.x<-.95)
+	player.position = station_stop("Bridge")
 	player.velocity = Vector2.ZERO
-	await frames(15)
+	await frames(24)
+	await travel(settings)
 	assert(deck.get_node("BayLight1").light_energy > deck.get_node("BayLight2").light_energy)
-	await capture("bridge-chart")
-	await visit(196)
+	click(current_scene.get_node("Deck/UseStation"))
+	await frames()
 	var items = current_scene.get_node("Augments")
 	assert(items.find_child("RiderPreview",true,false).is_visible_in_tree())
 	assert(items.find_child("Slot2",true,false).has_focus())
@@ -111,10 +297,10 @@ func run():
 	await tap(KEY_ESCAPE)
 	assert(items.find_child("Slot2",true,false).has_focus())
 	await tap(KEY_ESCAPE)
-	await visit(444)
+	await visit("Systems")
 	assert(current_scene.get_node(MENU + "Systems/MiningShip").is_visible_in_tree())
 	await tap(KEY_ESCAPE)
-	await visit(72)
+	await visit("Foundry")
 	await capture("mining")
 	var foundry = current_scene.get_node("Industry")
 	var minerals = foundry.find_child("Mineral",true,false)
@@ -152,15 +338,14 @@ func run():
 	for action in ["CraftPart","BuyTuner","BuyInstaller","BuyExtractor"]:
 		assert(foundry.find_child(action,true,false).disabled)
 	await tap(KEY_ESCAPE)
-	await visit(568)
+	await visit("Hangar")
 	var console = current_scene.get_node("Industry")
 	assert(console.find_child("Dispatch",true,false).has_focus())
 	await tap(KEY_ENTER)
 	assert(console.find_child("Collect", true, false).disabled)
 	await tap(KEY_ESCAPE)
 	assert(away.visible and not craft.visible and not cargo.visible)
-	player.position = Vector2(320,278)
-	await frames(16)
+	await frames(34)
 	await capture("ship-away")
 	var state = root.get_node("GameState")
 	state.LoadData()
@@ -168,7 +353,7 @@ func run():
 	assert(save.ExpeditionDestination == save.Discoveries[0].Id)
 	assert(state.PrepareMission(save.ExpeditionDestination, 0))
 	state.FailActiveMission()
-	await visit(568)
+	await visit("Hangar")
 	assert(current_scene.get_node("Industry").find_child("Collect", true, false).disabled)
 	await tap(KEY_ESCAPE)
 	assert(state.PrepareMission(save.ExpeditionDestination, 0))
@@ -178,10 +363,9 @@ func run():
 	# The fixture completes a trip without the usual scene reload.
 	current_scene.get_node("Deck").Resume()
 	assert(craft.visible and cargo.visible and not away.visible)
-	player.position = Vector2(320,278)
-	await frames(16)
+	await frames(34)
 	await capture("ship-returned")
-	await visit(568)
+	await visit("Hangar")
 	var collect = current_scene.get_node("Industry").find_child("Collect", true, false)
 	assert(not collect.disabled and collect.has_focus())
 	await tap(KEY_ENTER)
@@ -190,7 +374,7 @@ func run():
 	assert(state.GetTotalRecoveredMinerals() == 2)
 	await tap(KEY_ESCAPE)
 	assert(craft.visible and not cargo.visible and not away.visible)
-	await visit(444)
+	await visit("Systems")
 	var mining = current_scene.get_node(MENU + "Systems/MiningShip")
 	var balance = JSON.parse_string(FileAccess.get_file_as_string(SAVE)).Scrap
 	assert(not mining.disabled and mining.text.ends_with("30 scrap"))
@@ -236,9 +420,14 @@ func run():
 		assert(deck.get_node("Systems/Hull0").visible)
 		assert(deck.get_node("Systems/Ollie0").visible == (upgrade == 1))
 		assert(not deck.get_node("Systems/Hull1").visible)
-	player.position = Vector2(320,278)
-	await frames(18)
+	player.position = station_stop("Systems")
+	await frames(36)
 	await capture("ship-upgraded")
+	player.position = station_stop("Hangar")
+	await frames(36)
+	await capture("ship-refit")
+	player.position = station_stop("Bridge")
+	await frames(36)
 	Input.action_press("ride_jump")
 	await frames(32)
 	Input.action_release("ride_jump")
@@ -256,4 +445,23 @@ func run():
 	await frames(2)
 	assert(lights.all(func(l): return not l.visible))
 	settings.SetVisualOptions(false)
+	# The practice rail crosses the bulkheads. Keep the deck controls out of the way.
+	await frames(90)
+	assert(player.is_on_floor())
+	Input.action_press("ui_right")
+	Input.action_press("ride_jump")
+	await frames(32)
+	Input.action_release("ui_right")
+	Input.action_release("ride_jump")
+	Input.action_press("grind")
+	for tick in 85:
+		await physics_frame
+		if player.IsGrinding: break
+	Input.action_release("grind")
+	assert(player.IsGrinding,str(player.position))
+	await tap(KEY_TAB)
+	assert(player.IsGrinding and not deck.get_node("GuideLights").visible)
+	assert(not current_scene.get_node("Deck/UseStation").visible)
+	await capture("ship-rail")
+	if DisplayServer.get_name()!="headless": await check_instruments(deck,settings)
 	await finish("SHIP SMOKE PASSED")

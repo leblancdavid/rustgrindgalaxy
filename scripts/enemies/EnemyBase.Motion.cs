@@ -83,7 +83,7 @@ public abstract partial class EnemyBase
         Velocity = impulse;
     }
 
-    protected virtual void UpdateStaggerState(float delta)
+    protected virtual void MoveStaggered(float delta)
     {
         if (IsHoverMover())
             Velocity *= Mathf.Exp(-4.6f*delta);
@@ -94,6 +94,11 @@ public abstract partial class EnemyBase
                 Velocity.Y+GetGravity().Y*GravityScale*delta);
         }
         MoveAndSlide();
+    }
+
+    private void UpdateStaggerState(float delta)
+    {
+        MoveStaggered(delta);
         if (_stateTimer >= _staggerSeconds)
         {
             FallDirection = 0;

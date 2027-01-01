@@ -51,15 +51,32 @@ void fragment() {
     // Fine fur on the muzzle gives way to bare skin at the nose. Keep the
     // beak, feet, inner ears and horns smooth within the same rigid mesh.
     float smooth_part = eye ? 1. : UV2.y;
-    float contrast = coat_layer == SCALES ? .89 : (soft ? 1.14 : 1.21);
+    float contrast = coat_layer == SCALES ? .89 : (soft ? .96 : 1.21);
     float grain = (1.-smooth_part)*(detail.b-.5);
     vec3 color = pow(clamp(COLOR.rgb,vec3(0.),vec3(1.)),vec3(2.2));
     ALBEDO = color*(1.+contrast*grain);
-    ROUGHNESS = eye ? .22 : mix(detail.a,.44,smooth_part);
+    ROUGHNESS = eye ? .16 : mix(detail.a,.44,smooth_part);
     SPECULAR = eye ? .54 : (soft ? .16 : .32);
-    NORMAL = normalize(NORMAL+.54*(1.-smooth_part)*(slope-NORMAL*dot(NORMAL,slope)));
+    float lift = smoothstep(-.62,.68,NORMAL.y);
+    NORMAL = normalize(NORMAL+(soft ? .39 : .54)*(1.-smooth_part)*(slope-NORMAL*dot(NORMAL,slope)));
     float rim = pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),2.);
     vec3 sheen = soft ? vec3(.13,.12,.11) : vec3(.055,.08,.11);
     if (coat_layer == SKIN || coat_layer == MEMBRANE) sheen += vec3(.025,.08,.11);
-    EMISSION = ALBEDO*(.22+.27*rim)+sheen*rim;
+    if (!eye) {
+        ALBEDO *= mix(vec3(.71,.75,.86),vec3(1.06,1.04,.99),lift);
+        if (soft) sheen *= .48+lift*(.94+.48*grain);
+        else sheen += vec3(.025,.076,.069)*lift;
+        // A raised lock catches light above its shadowed root. The shorter
+        // highlights on wet scales move across the skin as the animal banks.
+        float relief = (1.-smooth_part)*smoothstep(.0,.31,abs(grain));
+        ALBEDO *= 1.+relief*sign(grain)*(soft ? .18 : .13);
+        if (soft) {
+            sheen += vec3(.18,.15,.13)*relief*lift;
+        } else {
+            vec3 ray = reflect(-VIEW,NORMAL);
+            float sky = 1.-smoothstep(.05,.38,abs(ray.y-.27*ray.x-.63));
+            sheen += vec3(.18,.29,.34)*sky*(1.-detail.a);
+        }
+    }
+    EMISSION = ALBEDO*(.18+.27*rim)+sheen*rim;
 }

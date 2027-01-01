@@ -152,9 +152,11 @@ public partial class GameAudio
         if (_phrase<=0) _lift = 0;
         if (rider.IsGrinding && speed > .25f) _phrase = Mathf.Max(_phrase,1);
         if (_onAir) return;
+        float momentum = 4*rider.MomentumFraction;
+        if (momentum>0) Chain(Mathf.CeilToInt(momentum));
         _score.VolumeDb = Mathf.Lerp(_score.VolumeDb,-16-_duck,k);
         _lead.VolumeDb = Mathf.Lerp(_lead.VolumeDb,(_phrase > 0 ? -21+_lift*2 : boss ? -26 : -60)-_duck,k);
-        _drums.VolumeDb = Mathf.Lerp(_drums.VolumeDb,(boss ? -11 : danger ? -14 : -23+speed*4)-_duck,k);
+        _drums.VolumeDb = Mathf.Lerp(_drums.VolumeDb,(boss ? -11 : danger ? -14 : -23+speed*4+momentum)-_duck,k);
         _lead.PitchScale = _score.PitchScale = _drums.PitchScale =
             Mathf.Lerp(_score.PitchScale,boss ? 1.125f : danger ? 1.06f : 1,k);
     }

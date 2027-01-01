@@ -344,12 +344,14 @@ public sealed partial class PlaceholderModels
         else if (species.Walker==Walker.Hare)
         {
             float tip = zone==Biome.Outpost ? 9.24f : 7.56f;
-            ear.Plate(zone==Biome.Hills ? coat : trim,.75f,1,new(-1.06f,-.94f),new(-1.96f,tip*.54f),
-                new(-1.91f,tip-1.32f),new(-1.54f,tip-.38f),new(-.83f,tip),new(-.19f,tip-.16f),
-                new(.44f,tip-1.13f),new(1.31f,tip*.48f),new(1.06f,-.66f));
+            ear.Plate(zone==Biome.Hills ? coat : trim,.75f,1,new(-1.06f,-.94f),new(-1.76f,tip*.32f),
+                new(-1.96f,tip*.54f),new(-1.91f,tip-1.32f),new(-1.76f,tip-.71f),new(-1.49f,tip-.31f),
+                new(-1.12f,tip-.06f),new(-.83f,tip),new(-.38f,tip-.08f),new(.05f,tip-.42f),
+                new(.44f,tip-1.13f),new(1.09f,tip*.61f),new(1.31f,tip*.43f),new(1.06f,-.66f));
             ear.SetSurfaceData(Bare);
-            ear.Plate(zone==Biome.Hills ? trim : coat,.83f,.47f,new(-.71f,.36f),new(-1.09f,tip*.69f),
-                new(-.82f,tip-1.26f),new(-.26f,tip-1.59f),new(.49f,tip*.51f),new(.61f,.29f));
+            ear.Plate(zone==Biome.Hills ? trim : coat,.83f,.47f,new(-.71f,.36f),new(-1.19f,tip*.59f),
+                new(-1.09f,tip-1.56f),new(-.82f,tip-1.26f),new(-.47f,tip-1.32f),
+                new(-.13f,tip-1.77f),new(.49f,tip*.51f),new(.61f,.29f));
             Tuft(ear,cream,.9f,new(-.41f,.34f),new(-.74f,tip*.72f),.41f);
         }
         else

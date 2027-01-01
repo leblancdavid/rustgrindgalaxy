@@ -11,6 +11,8 @@ internal sealed class RideDiagnostics
     internal sealed class TrickUse
     {
         public string Name = "";
+        public string InstanceId = "";
+        public int Key;
         public int Level, Attempts, Completed, Holds, DuringAttacks;
         public float Seconds;
         public double HoldSeconds;
@@ -33,17 +35,19 @@ internal sealed class RideDiagnostics
         public int Sector, Area, Retraces, RiderPower;
         public BossFight? Boss;
         public bool FirstVisit, CampaignObjective;
+        public string Stage;
         public int Jumps, Attempts, Completed, CleanLandings, FailedLandings, Falls, Deaths;
         public int PerfectLandings;
         public double Seconds, MenuSeconds, GrindSeconds, GrindDistance, Distance;
         public float PeakSpeed, LastLandingError;
         public double MeanSpeed => Distance / Math.Max(.001, Seconds);
-        public Dictionary<int,TrickUse> Tricks = new();
+        public Dictionary<string,TrickUse> Tricks = new();
         public Dictionary<string,int> Damage = new();
         public Dictionary<string,float> Received = new();
     }
 
     internal readonly Totals Stats = new();
+    private readonly Dictionary<int,TrickUse> _current = new();
     private readonly World _world;
     private readonly MissionRunData _run;
     private readonly Label _panel;
@@ -89,6 +93,7 @@ internal sealed class RideDiagnostics
         Stats.Area = run.AreaIndex+1;
         Stats.FirstVisit = run.FirstVisit;
         Stats.CampaignObjective = run.CampaignObjective;
+        Stats.Stage = run.StageLabel;
         world.Player.Diagnostics = this;
         world.Player.RailTravelled += distance => Stats.GrindDistance += distance;
         _panel = new Label
@@ -139,11 +144,16 @@ internal sealed class RideDiagnostics
     // A grab's duration includes its minimum grip. HoldSeconds measures actual grip.
     internal void StartTrick(int key)
     {
-        if (!Stats.Tricks.TryGetValue(key,out var use))
+        var rider = _world.Player;
+        var item = rider.Loadout?.TrickFor(key);
+        string id = item?.InstanceId ?? "";
+        // Preserve the original numeric key for the first binding. Subsequent
+        // items keep independent totals, including swaps back to a previous one.
+        string bucket = key.ToString();
+        if (Stats.Tricks.TryGetValue(bucket,out var first) && first.InstanceId!=id) bucket += ":"+id;
+        if (!Stats.Tricks.TryGetValue(bucket,out var use))
         {
-            var rider = _world.Player;
-            var item = rider.Loadout?.TrickFor(key);
-            Stats.Tricks[key] = use = new() { Name = item?.DisplayName ?? "" };
+            Stats.Tricks[bucket] = use = new() { Name = item?.DisplayName ?? "", Key = key, InstanceId = id };
             if (item?.Trick is { } trick)
             {
                 use.Level = trick.Level;
@@ -151,24 +161,25 @@ internal sealed class RideDiagnostics
                 foreach (var (slot,part) in trick.Slots) use.Sockets[slot] = part.ActiveId;
             }
         }
+        _current[key] = use;
         use.Attempts++;
         Stats.Attempts++;
     }
 
     internal void CompleteTrick(int key)
     {
-        Stats.Tricks[key].Completed++;
+        _current[key].Completed++;
         Stats.Completed++;
     }
 
     internal void HoldGrab(int key, float dt)
     {
-        var use = Stats.Tricks[key];
+        var use = _current[key];
         if (dt == 0) use.Holds++;
         use.HoldSeconds += dt;
     }
 
-    internal void DuringAttack(int key) => Stats.Tricks[key].DuringAttacks++;
+    internal void DuringAttack(int key) => _current[key].DuringAttacks++;
 
     internal void Hit(EnemyBase enemy, int dealt, string ability)
     {

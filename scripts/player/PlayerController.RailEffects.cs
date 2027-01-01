@@ -8,7 +8,33 @@ public partial class PlayerController
     [Export] public float VerdantRepairFraction = .02f;
     [Export] public float CinderSparkDamage = 1.5f;
     internal const float SparkRadius = 100, FrostRange = 200, FrostWidth = 62;
-    internal readonly record struct FrostWave(Vector2 From,Vector2 Axis,float Distance);
+    internal sealed class FrostWave(Vector2 from,Vector2 axis)
+    {
+        internal readonly Vector2 From = from, Axis = axis;
+        internal float Distance;
+        private readonly Dictionary<ulong,Vector2> _previous = new();
+
+        private Vector2 Coordinates(Vector2 delta) => new(delta.Dot(Axis),delta.Cross(Axis));
+        internal void Track(EnemyBase enemy) => _previous[enemy.GetInstanceId()] = Coordinates(AimPoint(enemy)-From);
+
+        // Track each target relative to the moving front. A charging rival can
+        // pass the entire strip swept by the wave between two physics ticks.
+        internal bool Crosses(EnemyBase enemy, float next)
+        {
+            var delta = AimPoint(enemy)-From;
+            if (delta.LengthSquared()>4*FrostRange*FrostRange) return false;
+            var id = enemy.GetInstanceId();
+            var point = Coordinates(delta);
+            var previous = _previous.GetValueOrDefault(id,point);
+            if (previous.X<Distance) return false;
+            _previous[id] = point;
+            if (point.X>=next) return false;
+            float before = previous.X-Distance;
+            float t = before/(before+(next-point.X));
+            // The wave can reach its range limit partway through the last tick.
+            return Mathf.Lerp(Distance,next,t)<FrostRange && Mathf.Abs(Mathf.Lerp(previous.Y,point.Y,t))<=FrostWidth;
+        }
+    }
     private readonly List<FrostWave> _frostWaves = new();
     internal IReadOnlyList<FrostWave> FrostWaves => _frostWaves;
     internal event System.Action<Vector2> CinderBurst;
@@ -42,7 +68,9 @@ public partial class PlayerController
                         HitMob(target,CinderSparkDamage,MineralType.Cinder,ability:"cinder_rail",family:ModuleType.Grind);
                 break;
             case MineralType.Azure:
-                _frostWaves.Add(new(contact+Vector2.Up*15,rail.Tangent*Mathf.Sign(_railSpeed),0));
+                var wave = new FrostWave(contact+Vector2.Up*15,rail.Tangent*Mathf.Sign(_railSpeed));
+                foreach (var enemy in Nearby(FrostRange,wave.From)) wave.Track(enemy);
+                _frostWaves.Add(wave);
                 _sounds?.Play(GameAudio.Cue.IceTrail,-5);
                 break;
             case MineralType.Verdant:
@@ -64,17 +92,14 @@ public partial class PlayerController
         for (int i=_frostWaves.Count-1;i>=0;i--)
         {
             var wave = _frostWaves[i];
-            float next = Mathf.Min(FrostRange,wave.Distance+dt*840);
+            float next = wave.Distance+dt*840;
             foreach (var node in mobs)
             {
                 if (node is not EnemyBase enemy || enemy.CurrentHealth<=0 || enemy.IsQueuedForDeletion()) continue;
-                var delta = AimPoint(enemy)-wave.From;
-                float along = delta.Dot(wave.Axis);
-                if (along>=wave.Distance && along<next && Mathf.Abs(delta.Cross(wave.Axis))<=FrostWidth)
-                    Chill(enemy,2*(1+Stats["chill_duration"]));
+                if (wave.Crosses(enemy,next)) Chill(enemy,2*(1+Stats["chill_duration"]));
             }
             if (next>=FrostRange) _frostWaves.RemoveAt(i);
-            else _frostWaves[i] = wave with { Distance = next };
+            else wave.Distance = next;
         }
     }
 
@@ -88,12 +113,12 @@ public partial class PlayerController
 
     private void TickRailEffects(float dt)
     {
-        if (!_onPrismLine) _prismSeconds = Mathf.Max(0,_prismSeconds-dt);
+        if (!_onPrismLine) _prismSeconds = _prismSeconds>dt+.00001f ? _prismSeconds-dt : 0;
         MoveFrostWaves(dt);
         if (IsGrinding)
         {
             _threat = Mathf.Max(_threat, Power(ThreatBlur) * 0.6f);
-            if (Mathf.Abs(_railSpeed) >= MinimumRailEntrySpeed)
+            if (TravellingRail)
             {
                 Repair(Power(RailRepair) * dt * 0.4f);
                 if (Mathf.Abs(_railSpeed) >= 120)

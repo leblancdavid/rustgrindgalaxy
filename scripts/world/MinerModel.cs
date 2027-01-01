@@ -20,12 +20,13 @@ internal sealed class MinerModel
         Frame.AddChild(Head);
         parts.Cowl(Frame,new(0,-2,0),new(welder ? 24 : 19,19,14),shell,profile:PlaceholderModels.Breastplate)
             .PrintPanel(PanelPrint.Chest);
-        parts.Cowl(Frame,new(0,0,5),new(17,12,7),Paint,profile:PlaceholderModels.Breastplate);
+        parts.Cowl(Frame,new(0,0,5),new(17,12,7),Paint,finish:FinishMap.Armor,profile:PlaceholderModels.Breastplate)
+            .PrintPanel(PanelPrint.Chest);
         parts.Cowl(Frame,new(0,-10,0),new(18,5,14),Carbon);
         parts.Cowl(Frame,new(0,-10,7),new(6,4,2),Brass).PrintPanel(PanelPrint.Bolt);
         parts.Cowl(Frame,new(0,5,0),new(12,7,10),Iron);
-        parts.Cowl(Head,new(0,1,0),new(22,16,17),Paint,profile:PlaceholderModels.Helmet)
-            .PrintPanel(top:PanelPrint.Crown);
+        parts.Cowl(Head,new(0,1,0),new(22,16,17),Paint,finish:FinishMap.Armor,profile:PlaceholderModels.Helmet)
+            .PrintPanel(end:PanelPrint.Fairing,top:PanelPrint.Crown);
         parts.Cowl(Head,new(0,0,6),new(19,10,8),Seal,profile:PlaceholderModels.LensShell);
         parts.Cowl(Head,new(0,5,5),new(23,2,12),welder ? Iron : Alloy,profile:PlaceholderModels.Casting);
         parts.Cowl(Head,new(0,-5,6),new(13,4,6),shell).PrintPanel(PanelPrint.Vent);
@@ -47,7 +48,9 @@ internal sealed class MinerModel
             parts.Cowl(joint,new(0,-14,5),new(6,6,6),Carbon);
             parts.Cowl(Frame,new(5*s,-17,0),new(6,13,7),Carbon);
             parts.Cowl(Frame,new(5*s,-21,1),new(8,9,10),Iron).PrintPanel(PanelPrint.Bolt);
-            parts.Cowl(Frame,new(5*s,-25,2),new(9,4,13),shell);
+            parts.Cowl(Frame,new(5*s,-25,2),new(9,4,13),shell).PrintPanel(PanelPrint.Vent);
+            fittings.Bar(Carbon,8.1f,new(s*5-3.6f,-26.6f),new(s*5+3.6f,-26.6f),1.3f,10);
+            fittings.Disc(Brass,9,new(s*5,1),.67f,1,Mark.Bolt);
             fittings.Bar(Carbon,8.2f,new(s*6,4),new(s*4,-7),2,1);
             fittings.Bar(Brass,8.8f,new(s*6,3),new(s*5,0),1);
             fittings.Hinge(new(s*6,-6),8,1.6f);
@@ -59,7 +62,8 @@ internal sealed class MinerModel
             // Survey mast and a single magnifying optic.
             parts.Hull(Head,new(-10,10,0),new(1,15,1),Alloy,.18f);
             parts.Cowl(Head,new(-11,17,0),new(3,3,3),lamp);
-            parts.Cowl(Head,new(-4,0,10),new(9,9,4),Brass,profile:PlaceholderModels.LensShell);
+            parts.Cowl(Head,new(-4,0,10),new(9,9,4),Brass,profile:PlaceholderModels.LensShell)
+                .PrintPanel(PanelPrint.Bezel);
             parts.Cowl(Head,new(-4,0,12),new(7,7,2),Seal,profile:PlaceholderModels.LensShell);
             parts.Cowl(Head,new(-4,0,13),new(4,4,1),lamp,profile:PlaceholderModels.LensShell);
         }

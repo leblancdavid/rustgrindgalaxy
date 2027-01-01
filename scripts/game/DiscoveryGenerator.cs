@@ -55,7 +55,8 @@ public sealed class DiscoveryGenerator
                 _rng.Seed = seed;
     }
 
-    public DiscoveryRecord GenerateDiscovery(ProbeTier probeTier, DestinationType? destination = null, int pair = 0, int sector = 0)
+    public DiscoveryRecord GenerateDiscovery(ProbeTier probeTier, DestinationType? destination = null, int pair = 0, int sector = 0,
+        MineralType? target = null)
     {
         var seed = NextSeed();
         var seededRng = new RandomNumberGenerator { Seed = (ulong)seed };
@@ -85,6 +86,11 @@ public sealed class DiscoveryGenerator
                 1 => (EnvironmentTheme.Rocky,MineralType.Lumen,MineralType.Verdant),
                 _ => (EnvironmentTheme.Frozen,MineralType.Azure,MineralType.Umbra)
             };
+        if (target is { } ore && ore!=primaryMineral)
+        {
+            secondaryMineral = primaryMineral;
+            primaryMineral = ore;
+        }
         var difficultyTier = RollDifficultyTier(seededRng, probeTier);
 
         return new DiscoveryRecord

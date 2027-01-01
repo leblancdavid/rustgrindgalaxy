@@ -8,13 +8,17 @@ internal enum FinishMap
     Sandstone, Masonry, Ice, Moss, Reef, Leaf, Bark, Crystal,
     Scales, Canvas, Armor, Inlay, Canopy, Lichen, Timber, Braid,
     Chitin, Membrane, Spore, Nacre,
-    Bulkhead, Radiator, Solar, Frieze, Fault, Frond, Prism, Polyp
+    Bulkhead, Radiator, Solar, Frieze, Fault, Frond, Prism, Polyp,
+    Cladding, HeatShield, DeckPlate, Insulation
 }
 
-// The twelve tiles in tools/ArmorPrints.py. Zero leaves the finish untouched.
+// Row-major order in tools/ArmorPrints.py. Zero leaves the finish untouched.
 internal enum PanelPrint
 {
-    None, Crown, Chest, Shoulder, Vent, Raider, Fist, Engine, Pod, Bolt, Bezel, Pack, Shell
+    None, Crown, Chest, Shoulder, Vent, Raider, Fist, Engine, Pod, Bolt, Bezel, Pack, Shell,
+    Cheek, Fairing, Drive, Stitch, Unit, Parcel, Circuit, Socket,
+    Keeper, Fang, Spore, Sun, Hollow, CrownOfRust, Gills, Gauge,
+    Eyespot, RayFin, Petal, Bell, Carapace, Sleeve, Turbine, Sunstone
 }
 
 internal static class SurfaceMaps
@@ -53,6 +57,9 @@ internal static class SurfaceMaps
 
     // Opaque batches can carry the layer in the unused vertex/instance alpha byte.
     internal static Color WithFinish(Color color, FinishMap map) => new(color,(int)map/255f);
+
+    // Campaign order, shared by the pressure covers and earned Bridge medals.
+    internal static PanelPrint GuardianSeal(int sector) => PanelPrint.Keeper + sector;
 
     internal static MeshInstance3D PrintPanel(this MeshInstance3D part,PanelPrint side=PanelPrint.None,
         PanelPrint end=PanelPrint.None,PanelPrint top=PanelPrint.None)

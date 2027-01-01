@@ -8,6 +8,18 @@ public partial class RouteFixtures : Node
     public bool CheckScenery() => GameState.Smoke && new PlaceholderModels().CheckFootprints();
     public Node3D RegionalSamples() => GameState.Smoke ? PlaceholderModels.RegionalSamples() : null;
 
+    // Inspect the flight models without the orbital map's location pins.
+    public void FleetSamples()
+    {
+        if (!GameState.Smoke) return;
+        var models = new PlaceholderModels();
+        GameUi.MinerPortrait(this,models);
+        GameUi.MinerPortrait(this,models,wreck:true);
+        GameUi.WarshipPortrait(this,models,Faction.IronVow);
+        GameUi.WarshipPortrait(this,models,Faction.Tidebreak);
+        GameUi.StationPortrait(this,models);
+    }
+
     public bool CheckRoutes()
     {
         var kinds = new HashSet<string>();
@@ -54,6 +66,33 @@ public partial class RouteFixtures : Node
             d.Sector = i % Campaign.Sectors.Length;
             int steps = i%7==0 ? 2+(i/7)%2 : 0;
             var route = new MissionRoute(d,i+10,goal:goal,area:area,signalSteps:steps);
+            var stageGoal = (i%7) switch
+            {
+                0 => MissionGoal.Hunt, 1 => MissionGoal.Salvage, 2 => MissionGoal.Recovery, 3 => MissionGoal.RailRush,
+                4 => MissionGoal.Freestyle, 5 => MissionGoal.Siege, _ => MissionGoal.Vault
+            };
+            var stage = new MissionRoute(d,i+10,goal:stageGoal,area:area,approach:true);
+            if (stage.Segments.Count!=MissionRoute.StageLength(d.DifficultyTier,true) ||
+                stage.Itinerary!=MissionRoute.Preview(d,area,true) || stage.Segments[^1].Kind!="FlatRun" ||
+                stage.Segments.Any(s => s.Wall!=s.Transition) ||
+                stage.Itinerary.Split(" → ").Length!=1+stage.Segments.Count(s=>s.Transition) ||
+                MissionRoute.Materials(d.DifficultyTier,true)!=2*(3+d.DifficultyTier) ||
+                MissionRoute.Targets(stageGoal,d.DifficultyTier,true)!=(MissionRoute.Guardian(stageGoal) ? 2 :
+                    2*MissionRoute.Targets(stageGoal,d.DifficultyTier)) ||
+                stage.Segments.Skip(1).Where((s,j)=>s.Transition!=(s.Zone!=stage.Segments[j].Zone)).Any()) return false;
+            int pass = MissionRoute.Length(d.DifficultyTier);
+            foreach (int start in new[] { 0,pass })
+            {
+                var stretch = stage.Segments.GetRange(start,pass);
+                foreach (var part in stretch)
+                    if (part.Traversal is { Course:not null } course) courses.Add((part.Zone,course.Variant));
+                if (stretch[0].Kind!="FlatRun" || stretch[^1].Kind!="FlatRun" ||
+                    stretch.Count(s=>s.Traversal?.IsCrossing==true)!=1 ||
+                    stretch.Count(s=>TraversalTile.GrindLines.Contains(s.Traversal))!=1 ||
+                    stretch.Count(s=>s.Traversal?.Event>RideEvent.None)!=2 ||
+                    stretch.Any(s=>s.Traversal?.Event==RideEvent.Signal) ||
+                    Enumerable.Range(start,pass).Count(stage.CanPlaceTarget)<MissionRoute.Quota(d.DifficultyTier)) return false;
+            }
             if (Enumerable.Range(0,route.Segments.Count).Count(route.CanPlaceTarget) < MissionRoute.Quota(d.DifficultyTier))
                 return false;
             if (route.Segments.Count != MissionRoute.Length(d.DifficultyTier) ||
@@ -161,7 +200,7 @@ public partial class RouteFixtures : Node
                     pair.First.EndX != pair.Second.StartX || pair.First.EndY != pair.Second.StartY)) return false;
                 if (s.Transition)
                 {
-                    if (s.Kind != "FlatRun") return false;
+                    if (s.Kind != "FlatRun" || !s.Wall) return false;
                     changes++;
                 }
                 if (s.Traversal is { IsCrossing: true })
@@ -171,7 +210,7 @@ public partial class RouteFixtures : Node
             }
             if (changes != route.Zones.Length-1) return false;
         }
-        GD.Print($"{samples} routes: {zones.Count} biomes, {kinds.Count} segment designs, {passages.Count} passages across {passageZones.Count} biomes");
+        GD.Print($"{samples} regular routes and {samples} approaches: {zones.Count} biomes, {kinds.Count} segment designs, {passages.Count} passages across {passageZones.Count} biomes");
         GD.Print($"Regional layouts: {fields.Count}, rail courses: {courses.Count}, rail biomes: {courses.Select(c=>c.Item1).Distinct().Count()}");
         GD.Print("Grind biomes: ",string.Join(", ",grindZones),"; missing: ",
             string.Join(", ",TraversalTile.GrindLines.Where(t => !kinds.Contains(t.Name)).Select(t => t.Name)));
@@ -379,6 +418,10 @@ public partial class RouteFixtures : Node
         return false;
     }
 
+    // Compare first-use stalls with the same inputs after the .NET runtime
+    // has compiled the code on the game thread.
+    public double CompilationMs() => System.Runtime.JitInfo.GetCompilationTime(currentThread:true).TotalMilliseconds;
+
     public void FillBenchmarkInventory(GameState state)
     {
         if (!GameState.Smoke || state.ActiveMission == null) return;
@@ -543,6 +586,47 @@ public partial class RouteFixtures : Node
         if (!GameState.Smoke) return;
         var settings = GetNode<GameState>("/root/GameState").Settings;
         settings.Contrast = settings.ReducedMotion = settings.ReducedFlash = true;
+    }
+
+    // Step a spare guard while the player is still on the starting deck.
+    // Leave the actual patrol and its rewards intact for the riding checks.
+    public bool CheckRivalMotion(LevelTile tile)
+    {
+        if (!GameState.Smoke) return false;
+        var home = tile.CourseEntry.Landing;
+        var guard = GD.Load<PackedScene>("res://scenes/enemies/BiomeMob.tscn").Instantiate<BiomeMob>();
+        guard.Configure(MobRoster.RailPatrol(tile.Zone).Rider,false,100);
+        guard.GuardTransfer(home);
+        AddChild(guard);
+        try
+        {
+            float Step()
+            {
+                var from = guard.Position;
+                guard._Process(1.0/60);
+                return from.DistanceTo(guard.Position);
+            }
+            float normal = Step();
+            guard.Chill(2);
+            for (int i=0;i<5;i++)
+                if (normal<=0 || Mathf.Abs(Step()/normal-.6f)>.01f) return false;
+
+            // Return home from the far line. A hit during the jump must not
+            // throw the board off its arc or restart the flight at the apex.
+            guard.GuardTransfer(home.Landing);
+            Step();
+            if (!guard.Transferring) return false;
+            guard.TakeDamage(1);
+            int ticks = 1;
+            while (guard.Transferring && ticks<70)
+            {
+                if (Step()>14) return false;
+                ticks++;
+            }
+            // A .68 s arc at 60% speed takes 68 physics ticks.
+            return ticks is 68 or 69 && guard.GroundContact().Foot.DistanceTo(home.StartPoint+Vector2.Right*37)<.02f;
+        }
+        finally { guard.Free(); }
     }
 
     public bool CheckPatrol(World world,LevelTile tile)

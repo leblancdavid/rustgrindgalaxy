@@ -60,6 +60,21 @@ func check_caps():
 		count+=1
 	assert(count==24)
 
+func run_into_wave(direction, distance, ticks):
+	# Staggered runners meet the front between physics ticks. One stays above it.
+	var runners = []
+	for i in 6:
+		runners.append(dummy(rider,Vector2(direction*(distance+i*3),-24),500))
+	var above = dummy(rider,Vector2(direction*(distance+5),-92),500)
+	for tick in ticks:
+		for mob in runners: mob.position.x-=5*direction
+		above.position.x-=5*direction
+		await balance(1)
+	assert(above.SlowRemaining==0 and runners.all(func(m): return m.SlowRemaining>0),
+		str(runners.map(func(m): return m.SlowRemaining)))
+	for mob in runners: mob.queue_free()
+	above.queue_free()
+
 func check_attacks():
 	await catch_line(1)
 	var near = dummy(rider,Vector2(93,-19),500)
@@ -89,11 +104,13 @@ func check_attacks():
 	# A remount keeps the distance to the second wave. No free first pulse.
 	await balance(21)
 	assert(front.SlowRemaining==0)
-	await balance(23)
+	await run_into_wave(-1,176,23)
 	assert(front.SlowRemaining>1.8 and behind.SlowRemaining==0)
 	front.queue_free()
 	behind.queue_free()
-	print("Mineral attacks: ground and air sparks, forward and reverse Chill")
+	await catch_line(3)
+	await run_into_wave(1,298,41)
+	print("Mineral attacks: ground and air sparks, forward and reverse Chill against moving targets")
 
 func check_repair():
 	await catch_line(2)
@@ -167,9 +184,13 @@ func check_prism():
 	hold("ride_jump",true)
 	await balance(27)
 	hold("ride_jump",false)
-	await frames(53)
+	var released = Engine.get_physics_frames()
+	await frames(30)
+	await capture("rail-prism-exit")
+	# The release tick exits the grind. Exactly 60 more ticks spend the prism.
+	await frames(60-(Engine.get_physics_frames()-released))
 	assert(rider.PrismReady)
-	await frames(11)
+	await physics_frame
 	assert(not rider.PrismReady)
 	print("Mineral prism: contact, projectile, remount and expiry")
 

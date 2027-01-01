@@ -18,7 +18,38 @@ public sealed partial class PlaceholderModels
         _ => (new Color("708499").Lerp(tint,.29f),FinishMap.Rail)
     };
 
-    private static ArrayMesh _links, _rope;
+    private static ArrayMesh _links, _rope, _runningStrip;
+
+    // The flat top remains the full nine pixels across. Roll only the lower
+    // corners. Every point on the end section receives the same miter cut
+    // as its counterpart on the adjoining span, including on a moving line.
+    private static ArrayMesh RunningStrip()
+    {
+        using var mesh = new SurfaceTool();
+        mesh.Begin(Mesh.PrimitiveType.Triangles);
+        Vector2[] section = [
+            new(.5f,.5f),new(-.2f,.5f),new(-.36f,.48f),new(-.46f,.425f),new(-.5f,.35f),
+            new(-.5f,-.35f),new(-.46f,-.425f),new(-.36f,-.48f),new(-.2f,-.5f),new(.5f,-.5f)
+        ];
+        Vector3 Point(int i,int side) => new(.5f*side,section[i].X,section[i].Y);
+        for (int i=0;i<section.Length;i++)
+        {
+            int j = (i+1)%section.Length;
+            for (int s=-1;s<=1;s+=2)
+            {
+                mesh.SetNormal(Vector3.Right*s);
+                mesh.AddVertex(Vector3.Right*(.5f*s));
+                mesh.AddVertex(Point(s==1 ? j : i,s));
+                mesh.AddVertex(Point(s==1 ? i : j,s));
+            }
+            var n = (section[j]-section[i]).Orthogonal().Normalized();
+            mesh.SetNormal(new(0,n.X,n.Y));
+            mesh.AddVertex(Point(i,-1)); mesh.AddVertex(Point(i,1)); mesh.AddVertex(Point(j,1));
+            mesh.AddVertex(Point(i,-1)); mesh.AddVertex(Point(j,1)); mesh.AddVertex(Point(j,-1));
+        }
+        mesh.Index();
+        return mesh.Commit();
+    }
 
     // Two copies of the same tile can put a rail at identical local
     // coordinates. Include its place on the route in the detail seed.
@@ -134,7 +165,7 @@ public sealed partial class PlaceholderModels
         float Slope(GrindRail other) => other == null ? 0 : Mathf.Tan((other.GlobalRotation-rail.GlobalRotation)*.5f);
         var miter = new Vector2(Slope(rail.PrevRail),Slope(rail.NextRail));
         var cap = new MeshInstance3D {
-            Name = "GrindEdge", Mesh = _box, MaterialOverride = _railCap, Layers = 1 | TrackLayer,
+            Name = "GrindEdge", Mesh = _runningStrip ??= RunningStrip(), MaterialOverride = _railCap, Layers = 1 | TrackLayer,
             Position = Vector3.Down*(height*.5f), Scale = new(rail.Width,height,CapWidth),
             ExtraCullMargin = height*Mathf.Max(Mathf.Abs(miter.X),Mathf.Abs(miter.Y))
         };

@@ -171,6 +171,10 @@ func run():
 	var reef = current_scene.find_child("ReefJets",true,false)
 	var jet = reef.get_node("Current").material_override
 	var bubbles = reef.get_node("Bubbles").material_override
+	var tail = reef.get_node("ReefFish").get_child(0)
+	var sock = current_scene.find_child("Sandstorm",true,false).get_node("Windsock")
+	assert(tail.mesh is ArrayMesh and tail.position == Vector3(-4,0,0))
+	assert(sock.multimesh.instance_count == 5 and sock.multimesh.mesh is ArrayMesh)
 	var debris = current_scene.find_child("DriftingDebris",true,false)
 	assert(debris and not current_scene.find_child("FieldMarkers",true,false))
 	assert(not current_scene.find_child("LowGravity",true,false).has_node("Cascade"))
@@ -180,8 +184,12 @@ func run():
 		motion.SetVisualOptions(reduced)
 		await frames(3)
 		var start = debris.transform
+		var fin = tail.transform
+		var cloth = sock.transform
 		await frames(8)
 		assert(debris.transform.is_equal_approx(start)==reduced)
+		assert(tail.transform.is_equal_approx(fin)==reduced)
+		assert(sock.transform.is_equal_approx(cloth)==reduced)
 		assert((jet.get_shader_parameter("clock")==0)==reduced)
 		assert(bubbles.get_shader_parameter("clock")==jet.get_shader_parameter("clock"))
 		assert(reef.get_node("VentMouth").material_override.get_shader_parameter("clock")==jet.get_shader_parameter("clock"))

@@ -1,7 +1,11 @@
 using Godot;
 using System;
 
-internal enum MobShape { Block, Orb, Dome, Pod, Horn, Cylinder, Shard, Fin, Cowl, Muzzle, Helmet, Chest, Bracer, Shoulder, Lens }
+internal enum MobShape
+{
+    Block, Orb, Dome, Pod, Horn, Cylinder, Shard, Cowl, Muzzle, Helmet, Chest, Bracer, Shoulder, Lens, Crest,
+    MothWing, RayFin, Petal, Bell, Cap, Stalk, Jacket
+}
 internal enum SensorHousing { Visor, Scanner, Rangefinder, Hunter, Flight, Relic, Organic }
 
 // Part positions are in joint rest space with positive Y up. The hidden
@@ -51,12 +55,12 @@ internal static class MobShapes
                     Part(s*10,-5,0,6,12,14,dark,s*.4f);
                     Part(s*12,-10,0,10,4,16,tip,shape:MobShape.Cowl);
                     joint?.Invoke(MobJoint.Barrel);
-                    Part(5,15,s*5,7,24,7,shell,-.72f,MobShape.Cylinder);
+                    Part(5,15,s*5,8,24,8,shell,-.72f,MobShape.Jacket);
                     Muzzle(12,23,s*5,10,-.72f,inset);
                 }
                 break;
             case MobBody.Carrier:
-                Part(0,0,0,34,16,17,shell,0,MobShape.Orb);
+                Part(0,0,0,34,16,17,shell,0,MobShape.Chest);
                 for (int s = -1; s <= 1; s += 2)
                 {
                     joint?.Invoke(s<0 ? MobJoint.Left : MobJoint.Right);
@@ -65,13 +69,13 @@ internal static class MobShapes
                     Part(s*15,-2,0,9,3,10,MobCoat.Thruster,0,MobShape.Cylinder);
                 }
                 joint?.Invoke(MobJoint.Frame);
-                for (int i = -1; i <= 1; i++) Part(i*6,-8,0,5,10,8,accent,0,MobShape.Cylinder);
+                for (int i = -1; i <= 1; i++) Part(i*6,-8,0,5.7f,12,10,accent,Mathf.Pi,MobShape.Jacket);
                 break;
             case MobBody.Cannon:
                 Part(0,-8,0,28,7,16,dark,shape:MobShape.Cowl);
                 Part(-3,0,0,22,18,16,shell,0,MobShape.Orb);
                 joint?.Invoke(MobJoint.Barrel);
-                Part(5,9,0,10,21,10,inset,-.67f,MobShape.Cylinder);
+                Part(5,9,0,11,21,11,inset,-.67f,MobShape.Jacket);
                 Muzzle(11,17,0,14,-.67f,shell);
                 break;
             case MobBody.Rotor:
@@ -85,10 +89,10 @@ internal static class MobShapes
                 }
                 break;
             case MobBody.Fungus:
-                Part(0,-4,0,12,16,11,tip,0,MobShape.Cylinder);
+                Part(0,-4,0,15,16,14,tip,0,MobShape.Stalk);
                 joint?.Invoke(MobJoint.Crown);
-                Part(0,5,0,34,6,20,inset,0,MobShape.Orb);
-                Part(0,11,0,37,15,23,shell,0,MobShape.Dome);
+                Part(0,5,0,33,7,19,inset,0,MobShape.Dome);
+                Part(0,11,0,37,16,23,shell,0,MobShape.Cap);
                 break;
             case MobBody.Crab:
                 Part(0,0,0,25,15,15,shell,0,MobShape.Orb);
@@ -99,9 +103,9 @@ internal static class MobShapes
                     joint?.Invoke(MobJoint.Frame);
                     Part(s*16,3,0,14,12,11,shell,s*.45f,MobShape.Orb);
                     joint?.Invoke(s<0 ? MobJoint.LeftClaw : MobJoint.RightClaw);
-                    Part(s*20,9,0,7,14,8,inset,-s*.23f,MobShape.Shard);
+                    Part(s*19,9,0,7,13,8,shell,s*.13f,MobShape.Bracer);
                     joint?.Invoke(MobJoint.Frame);
-                    Part(s*12,9,0,5,9,6,tip,s*.4f,MobShape.Shard);
+                    Part(s*12,8,0,5,10,6,tip,s*.26f,MobShape.Crest);
                 }
                 break;
             case MobBody.Serpent:
@@ -109,7 +113,8 @@ internal static class MobShapes
                 {
                     joint?.Invoke(SerpentJoint(i));
                     var p = SerpentSegment(i);
-                    Part(p.X,p.Y,0,15-i,16-i*2,15-i,i%2 == 0 ? shell : inset,.4f,MobShape.Orb);
+                    Part(p.X,p.Y,0,17-i,16-i*2,15-i,i%2 == 0 ? shell : inset,.4f,
+                        i==0 ? MobShape.Helmet : MobShape.Orb);
                 }
                 Part(11,9,0,7,13,7,tip,.42f,MobShape.Horn);
                 Part(13,-6,0,4,10,6,tip,2.87f,MobShape.Horn);
@@ -117,7 +122,7 @@ internal static class MobShapes
             case MobBody.Beetle:
                 Part(0,-4,0,25,11,16,inset,0,MobShape.Orb);
                 Part(-3,5,0,29,19,20,shell,.11f,MobShape.Dome);
-                Part(-5,12,0,15,6,12,accent,.16f,MobShape.Orb);
+                Part(-5,12.1f,0,17,6.6f,10,inset,.16f,MobShape.Shoulder);
                 Part(13,6,0,7,20,8,tip,-.47f,MobShape.Horn);
                 for (int i = -1; i <= 1; i++)
                 {
@@ -150,12 +155,12 @@ internal static class MobShapes
                 for (int i = -2; i <= 2; i++)
                 {
                     float angle = i * .71f;
-                    Part(Mathf.Sin(angle)*10, Mathf.Cos(angle)*10+2,0,11,21,14,shell,-angle,MobShape.Fin);
-                    Part(Mathf.Sin(angle)*17, Mathf.Cos(angle)*17+2,0,5,7,6,tip,-angle,MobShape.Orb);
+                    Part(Mathf.Sin(angle)*10, Mathf.Cos(angle)*10+2,0,12,22,9,shell,-angle,MobShape.Petal);
+                    Part(Mathf.Sin(angle)*19, Mathf.Cos(angle)*19+2,0,3.8f,5,4,tip,-angle,MobShape.Petal);
                 }
                 joint?.Invoke(MobJoint.Frame);
                 for (int s = -1; s <= 1; s += 2)
-                    Part(s*8,-7,0,9,20,9,inset,-s*1.07f,MobShape.Fin);
+                    Part(s*8,-7,0,9,20,8,inset,-s*1.07f,MobShape.Petal);
                 break;
             case MobBody.Beast:
                 Part(-4,1,0,24,14,15,shell,0,MobShape.Orb);
@@ -174,16 +179,16 @@ internal static class MobShapes
                 }
                 joint?.Invoke(MobJoint.Frame);
                 if (species.Attack == MobAttack.Pounce)
-                    Part(4,14,0,8,18,7,tip,.5f,MobShape.Fin);
+                    Part(4,14,0,8,18,3.8f,tip,.5f,MobShape.Crest);
                 else Part(15,2,0,6,15,6,tip,-.5f,MobShape.Shard);
                 break;
             case MobBody.Ray:
-                Part(-13,0,0,29,5,5,inset,3.33f,MobShape.Pod);
+                Part(-13,0,0,29,4,5,inset,3.22f,MobShape.Pod);
                 for (int s = -1; s <= 1; s += 2)
                 {
                     joint?.Invoke(s<0 ? MobJoint.Left : MobJoint.Right);
-                    Part(-4,s*7,0,26,11,9,shell,s*.33f,MobShape.Pod);
-                    Part(-15,s*13,0,19,6,6,tip,s*2.54f,MobShape.Pod);
+                    Part(-6,s*10,0,26,21,8,shell,s>0 ? .38f : Mathf.Pi-.38f,MobShape.RayFin);
+                    Part(-15,s*11,0,19,5,5,tip,s*2.63f,MobShape.Pod);
                 }
                 joint?.Invoke(MobJoint.Frame);
                 Part(3,0,0,25,12,14,shell,0,MobShape.Pod);
@@ -194,8 +199,8 @@ internal static class MobShapes
                 for (int s = -1; s <= 1; s += 2)
                 {
                     joint?.Invoke(s<0 ? MobJoint.Left : MobJoint.Right);
-                    Part(-5,s*10,0,23,14,10,shell,-s*.7f,MobShape.Orb);
-                    Part(-12,s*15,0,13,10,10,tip,-s*.7f,MobShape.Orb);
+                    Part(-12,s*7.7f,0,9,20,4.7f,tip,s>0 ? 1.22f : Mathf.Pi-1.22f,MobShape.Petal);
+                    Part(-5.5f,s*12,0,18,24,7,shell,s>0 ? .5f : Mathf.Pi-.5f,MobShape.MothWing);
                     joint?.Invoke(MobJoint.Frame);
                     Part(10,s*7,0,9,2,2,dark,s*.7f);
                 }
@@ -205,8 +210,8 @@ internal static class MobShapes
                 for (int i = -2; i <= 2; i++)
                     Part(i*5,-4,0,3,10,3,tip,i*.08f,MobShape.Cylinder);
                 joint?.Invoke(MobJoint.Frame);
-                Part(0,7,0,31,17,21,shell,0,MobShape.Dome);
-                Part(0,0,0,32,5,20,inset,0,MobShape.Orb);
+                Part(0,7,0,33,18,22,shell,0,MobShape.Bell);
+                Part(0,0,0,32,5,21,inset,0,MobShape.Orb);
                 break;
             case MobBody.Idol:
                 Part(0,1,0,18,18,13,shell,.785f);
@@ -225,7 +230,7 @@ internal static class MobShapes
                 break;
             case MobBody.Sentry:
                 // The spindle stays inside the middle drum, even at the back seam.
-                Part(0,0,0,18,24,14,inset,0,MobShape.Orb);
+                Part(0,0,0,18,20,14,inset,0,MobShape.Bracer);
                 for (int i = -1; i <= 1; i++)
                 {
                     joint?.Invoke(i==0 ? MobJoint.Frame : i<0 ? MobJoint.Left : MobJoint.Right);
@@ -237,8 +242,8 @@ internal static class MobShapes
                 for (int s = -1; s <= 1; s += 2)
                 {
                     joint?.Invoke(s<0 ? MobJoint.Left : MobJoint.Right);
-                    Part(-7,s*7,0,25,7,9,inset,-s*.52f,MobShape.Pod);
-                    Part(-17,s*12,0,5,5,8,MobCoat.Thruster,0,MobShape.Orb);
+                    Part(-8,s*7,0,25,9,10,inset,-s*.52f,MobShape.Pod);
+                    Part(-17,s*12,0,5,5,9,MobCoat.Thruster,0,MobShape.Orb);
                 }
                 break;
         }
@@ -246,11 +251,17 @@ internal static class MobShapes
         if (species.Role == MobRole.Heavy)
         {
             // Curved scutes on beasts, skirt armor on the tracked machines.
-            bool curved = species.Body is MobBody.Crab or MobBody.Beast or MobBody.Beetle or MobBody.Carrier;
-            for (int i = 0; i < 3; i++)
-                Part(-11+i*7,9,0,curved ? 9 : 6,9,20,i == 1 ? tip : shell,.24f,curved ? MobShape.Orb : MobShape.Block);
-            Part(13,-4,0,6,10,19,dark,.18f);
-            Part(16,-4,0,3,8,20,tip,.18f);
+            bool curved = species.Body is MobBody.Crab or MobBody.Beast or MobBody.Beetle;
+            if (species.Body == MobBody.Carrier)
+            {
+                Part(0,9.2f,0,18,7,16,shell,shape:MobShape.Cowl);
+                Part(0,8,0,22,4,19,dark,shape:MobShape.Cowl);
+            }
+            else
+                for (int i = 0; i < 3; i++)
+                    Part(-11+i*7,9,0,curved ? 9 : 7,9,20,i == 1 ? tip : shell,.24f,curved ? MobShape.Orb : MobShape.Bracer);
+            Part(13,-4,0,6,10,19,dark,.18f,MobShape.Cowl);
+            Part(16,-4,0,3.7f,8,20,tip,.18f,MobShape.Bracer);
         }
         joint?.Invoke(MobJoint.Sensor);
         // One pivoting bridge through the chassis carries both optical housings.
@@ -264,7 +275,11 @@ internal static class MobShapes
         else if (housing == SensorHousing.Scanner)
             Part(5,1,11.7f,4.4f,7,2,MobCoat.Optic,shape:MobShape.Lens);
         else Part(7,2,11.6f,6.6f,3.8f,2,MobCoat.Optic,shape:MobShape.Lens);
-        if (species.Attack == MobAttack.Snipe) Part(14,1,0,17,4,12,tip);
+        if (species.Attack == MobAttack.Snipe)
+        {
+            Part(14,1,0,5.6f,16,8,inset,-Mathf.Pi/2,MobShape.Jacket);
+            Muzzle(21,1,0,6.6f,-Mathf.Pi/2,tip);
+        }
         if (species.Attack == MobAttack.Dive) Part(15,0,0,12,6,6,tip,0,MobShape.Pod);
     }
 }

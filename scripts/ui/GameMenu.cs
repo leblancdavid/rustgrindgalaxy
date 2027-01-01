@@ -254,6 +254,24 @@ public partial class GameMenu : CanvasLayer
         {
             int slot = i;
             var preview = _state.Preview(slot);
+            if (!create && preview.Time<0 && _state.Backup(slot) is { Time:>0 } backup)
+            {
+                var recover = Add($"Restore slot {slot}",() =>
+                {
+                    var back = _back;
+                    Page($"Restore slot {slot}?","Load the previous save? The damaged file will be kept.\n"+backup.Summary,
+                        BackTo(()=>Slots(false,back)));
+                    Add("Cancel",_back!,true);
+                    Add("Restore and load",() =>
+                    {
+                        if (_state.RestoreBackup(slot,backup.Time)) OpeningSequence.EnterCampaign(this,_state);
+                        else _message.Text = "Could not restore. Check the slot and free disk space.";
+                    },warning:MenuWarning.Confirm);
+                    LinkMenu();
+                },detail:"Unreadable · backup available",warning:MenuWarning.Confirm);
+                first ??= recover;
+                continue;
+            }
             var button = Add($"Slot {slot}", () =>
             {
                 if (!create || preview.Time == 0) { Start(slot,create,preview.Time); return; }

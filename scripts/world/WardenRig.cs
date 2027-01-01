@@ -5,6 +5,7 @@ internal partial class WardenRig : OrdnanceRig
 {
     private readonly Node3D[] _arms = { new(), new() };
     internal readonly Node3D Mantle = new() { Name = "Mantle" };
+    internal MeshInstance3D PressureGauge;
     internal readonly Node3D[] Gears = { new() { Name = "LeftDrive" }, new() { Name = "RightDrive" } };
     internal readonly Node3D[] Fins = { new() { Name = "LeftFin" }, new() { Name = "RightFin" } };
     internal readonly MeshInstance3D[] Covers = new MeshInstance3D[2];
@@ -61,15 +62,27 @@ internal partial class WardenRig : OrdnanceRig
             {
                 case 0: fin.Position = new(0,open*5+_press*3,0); break;
                 case 1: fin.Rotation = Vector3.Back*(side*(.30f*open+.34f*_open+.09f*pulse)); break;
-                case 2: fin.Scale = Vector3.One*(1+.23f*open+.11f*pulse*side); break;
+                case 2:
+                    // Let the caps breathe behind the sight glasses.
+                    float span = 1+.23f*open+.11f*pulse*side;
+                    fin.Scale = new(span,span,1);
+                    break;
                 case 3: fin.Rotation = Vector3.Back*(side*(.48f*open+.26f*_open)); break;
                 case 4: fin.Rotation = Vector3.Back*(-1.4f*_spin); break;
-                case 5: fin.Rotation = Vector3.Back*(side*(.46f*open+1.05f*_final+.05f*pulse)); break;
+                // The inner feathers counter the wing's lift, then spread
+                // out beside the rising diadem instead of crossing its face.
+                case 5: fin.Rotation = Vector3.Back*(side*(-.12f*open+.31f*_final-.31f*_open+.043f*pulse)); break;
             }
         }
         switch (boss.Sector)
         {
-            case 0: Mantle.Position = Vector3.Up*(open*4+_press*3); break;
+            case 0:
+                Mantle.Position = Vector3.Up*(open*4+_press*3);
+                // Track the physical stroke on the Keeper's scale. Park the
+                // pointer when ambient movement is disabled.
+                float angle = reduced ? 2.67f : 2.67f-3.24f*_press;
+                PressureGauge.SetInstanceShaderParameter("dial_axis",Vector2.FromAngle(angle));
+                break;
             case 1: Mantle.Scale = new(1+open*.21f,1+open*.16f,1); break;
             case 2: Mantle.Scale = Vector3.One*(1+.066f*pulse+.17f*open); break;
             case 3: case 4:

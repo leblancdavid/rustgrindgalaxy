@@ -119,6 +119,15 @@ public partial class MobFixtures : Node
     public bool Warning() => _mob.Telegraphing;
     public bool Attacking() => _mob.CurrentState==EnemyState.Attack;
 
+    public bool CheckSniperPort(Node3D model)
+    {
+        var shell = (MobShell)model;
+        if (_mob.Species.Attack!=MobAttack.Snipe) return shell.SniperBarrel==null;
+        var port = shell.Muzzle(_mob.Species.Body,_mob.AttackPath);
+        return shell.SniperBarrel!=null &&
+            shell.Joint(MobJoint.Sensor).ToLocal(port).DistanceTo(new(24,1,0))<.001f;
+    }
+
     public void SetVisualOptions(bool reduced) => SetFeedback(reduced,reduced);
 
     public void SetContrast(bool enabled) => GetNode<GameState>("/root/GameState").Settings.Contrast = enabled;

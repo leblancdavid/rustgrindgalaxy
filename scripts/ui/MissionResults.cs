@@ -12,6 +12,7 @@ public partial class MissionResults : Control
 	private Label _totalsLabel = null!;
 	private Button _back = null!;
 	private Button _inventory = null!;
+	private Button _launch;
 	private ScrollContainer _details = null!;
 	private float _countTime;
 	private RiderModel _courier;
@@ -44,13 +45,22 @@ public partial class MissionResults : Control
 		_back = GetNode<Button>("Panel/Margin/VBox/Actions/Return");
 		_inventory = GetNode<Button>("Panel/Margin/VBox/Actions/Inventory");
 		_inventory.Visible = _gameState.LastMissionResult != null && _gameState.SaveError.Length == 0;
-		GameUi.Primary(_back);
 		_back.Pressed += () => ReturnToTerminal(false);
 		_inventory.Pressed += () => ReturnToTerminal(true);
 		_back.FocusEntered += RefreshHint;
 		_inventory.FocusEntered += RefreshHint;
-		GameUi.FocusLine(false,true,_back,_inventory);
-		_back.GrabFocus();
+		bool next = _gameState.LastMissionResult is { NextStage.Length:>0 };
+		if (_inventory.Visible && _gameState.LastMissionResult is { AreaIndex:>=0 } result && (!result.Succeeded || next))
+		{
+			_launch = new Button { Name = next ? "ContinueStage" : "Retry", CustomMinimumSize = new(184,40) };
+			_back.GetParent().AddChild(_launch);
+			_launch.FocusEntered += RefreshHint;
+			_launch.Pressed += Relaunch;
+		}
+		GameUi.FocusLine(false,true,_back,_inventory,_launch);
+		var primary = next && _launch!=null ? _launch : _back;
+		GameUi.Primary(primary);
+		primary.GrabFocus();
 
 		UpdateView();
 		if (_gameState.Settings.ReducedMotion) _countTime = 1;
@@ -70,7 +80,7 @@ public partial class MissionResults : Control
 				_showingStory = false;
 				panel.ProcessMode = ProcessModeEnum.Inherit;
 				panel.Show();
-				_back.GrabFocus();
+				primary.GrabFocus();
 			};
 			AddChild(scene);
 		}
@@ -80,8 +90,29 @@ public partial class MissionResults : Control
 	{
 		var action = _gameState.SaveError.Length > 0 ? "Retry save and return" : "Return to ship";
 		var settings = _gameState.Settings;
-		_back.Text = $"{action}   [{(_inventory.HasFocus() ? settings.BackHint : settings.AcceptHint)}]";
+		_back.Text = $"{action}   [{(_back.HasFocus() ? settings.AcceptHint : settings.BackHint)}]";
 		_inventory.Text = $"Inventory   [{(_inventory.HasFocus() ? settings.AcceptHint : settings.InventoryHint)}]";
+		if (_launch!=null)
+		{
+			var result = _gameState.LastMissionResult;
+			string label = result.Succeeded ? "Next stage" : result.StageLabel.Length>0 ? "Retry stage" :
+				$"Retry area {result.AreaIndex+1:00}";
+			_launch.Text = label + (_launch.HasFocus() ? $"   [{settings.AcceptHint}]" : "");
+		}
+	}
+
+	private void Relaunch()
+	{
+		if (_gameState.LastMissionResult is not { } result || result.Succeeded && result.NextStage.Length==0 ||
+			_gameState.SaveError.Length>0 || !_gameState.PrepareMission(result.DiscoveryId,result.AreaIndex)) return;
+		if (GetTree().ChangeSceneToFile("res://scenes/world/World.tscn")!=Error.Ok)
+		{
+			_gameState.CancelLaunch();
+			_detailsLabel.Text = "Unable to land. Your chart is unchanged.";
+			return;
+		}
+		_gameState.ClearLastMissionResult();
+		_gameState.Sounds.Play(GameAudio.Cue.Launch);
 	}
 
 	private void DrawProgress()
@@ -108,7 +139,8 @@ public partial class MissionResults : Control
 		if (inventory || accept || @event.IsActionPressed("ui_cancel"))
 		{
 			GetViewport().SetInputAsHandled();
-			ReturnToTerminal(inventory || accept && _inventory.HasFocus());
+			if (accept && _launch?.HasFocus()==true) Relaunch();
+			else ReturnToTerminal(inventory || accept && _inventory.HasFocus());
 		}
 	}
 
@@ -124,7 +156,7 @@ public partial class MissionResults : Control
 			return;
 		}
 
-		_titleLabel.Text = result.Succeeded ? "Extraction complete" : "Extraction failed";
+		_titleLabel.Text = result.NextStage.Length>0 ? "Stage complete" : result.Succeeded ? "Extraction complete" : "Extraction failed";
 		_summaryLabel.AddThemeFontSizeOverride("font_size",15);
 		_totalsLabel.AddThemeFontSizeOverride("font_size",14);
 		_titleLabel.AddThemeColorOverride("font_color",result.Succeeded ? GameUi.Cream : GameUi.Warning);
@@ -162,6 +194,10 @@ public partial class MissionResults : Control
 			_totalsLabel.Text += _gameState.Data.TrickKeys.Values.Contains(result.Gear.First().Id)
 				? "   ·   Nose grab equipped. Visit Augments for a free part."
 				: "   ·   Equip Nose grab in Inventory, then visit Augments for a free part.";
+		else if (result.ExplorationReward)
+			_totalsLabel.Text += $"   ·   Exploration: +{Campaign.ExplorationMinerals} {result.PrimaryMineral}, extractor & installer";
+		else if (result.NextStage.Length>0 && _inventory.Visible)
+			_totalsLabel.Text += "   ·   Cargo saved. Resume here or at the Bridge.";
 		else if (campaign && result.Succeeded && _inventory.Visible)
 			_totalsLabel.Text += "   ·   Scrap, minerals and tools: Inventory → Materials";
 		if (result.RideSummary.Length > 0 && _gameState.SaveError.Length == 0)

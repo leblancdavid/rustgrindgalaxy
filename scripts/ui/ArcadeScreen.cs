@@ -61,7 +61,7 @@ public partial class ArcadeScreen : ColorRect
         GameUi.Frame(records);
         var data = _state.Data;
         var style = data.Style;
-        string Time(TrialRecord record) => record==null ? "No time yet" : $"Best  {record.Ticks/(double)Engine.PhysicsTicksPerSecond:0.000}s";
+        string Time(TrialRecord record) => record==null ? "No time yet" : $"Best  {record.Seconds:0.000}s";
         var explanation = At(new Label { Text = "No campaign rewards. Pause to leave.",
             AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = GameUi.Muted },39,326,282,38);
         var train = ActionButton("Train","Practice",37,283,139,() => Start(state.StartPractice()));
@@ -172,7 +172,9 @@ public partial class ArcadeScreen : ColorRect
         paint.ItemSelected += PreviewColor;
         trail.ItemSelected += PreviewColor;
         PreviewColor(0);
-        var note = At(new Label { Text = "Earn colors at 1, 3 and 6 mastered tricks.", Modulate = GameUi.Muted },381,407,373,34);
+        int next = style.Available;
+        var note = At(new Label { Text = next==StyleRecords.Unlock.Length ? "All colors unlocked!" :
+            $"Next: {StyleRecords.Paints[next]} + {StyleRecords.Trails[next]} at {StyleRecords.Unlock[next]} mastered", Modulate = GameUi.Muted },381,407,373,34);
         var apply = ActionButton("ApplyColors","Apply colors",380,452,179,() => note.Text = _state.Repaint(paint.Selected,trail.Selected));
         GameUi.FocusLine(true,false,sprint,routes,trial,train);
         GameUi.FocusLine(false,false,train,race);

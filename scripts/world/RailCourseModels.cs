@@ -84,7 +84,7 @@ public sealed partial class PlaceholderModels
         view.AddChild(jet);
         _passageMotion.Add(time =>
         {
-            float lift = _weather.ReducedMotion || _weather.SteadyLights ? .58f :
+            float lift = _weather.SteadyLights ? .58f :
                 1-Mathf.SmoothStep(19,163,Mathf.Abs(_fieldRider.X-gap.X));
             float h = 68+212*lift;
             jet.Position = basePoint+Vector3.Up*(h*.5f);

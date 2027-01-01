@@ -70,11 +70,13 @@ public sealed partial class PlaceholderModels
                 tilt,night.Lerp(day,.81f),_landscapeSeed,_lighting.OrbitMaterials);
             ringed = !ringed;
         }
+        // The atmosphere and rings still belong behind the clouds and hills.
+        foreach (var surface in _lighting.OrbitMaterials) surface.RenderPriority = MissionWeather.CloudPriority-1;
     }
 
     private void Freighter(Vector3 center,Color hull,Color paint,Biome zone)
     {
-        var ship = new Scenery(finish:FinishMap.Panel);
+        var ship = new Scenery(finish:FinishMap.Cladding);
         var lamps = new Scenery();
         var dark = hull.Darkened(.42f);
         var trim = hull.Lerp(Ice,.28f);
@@ -84,25 +86,38 @@ public sealed partial class PlaceholderModels
         Vector3 P(float x,float y,float z=0) => pivot+new Vector3(dir*x,y,z)*scale;
         void Bar(float x,float y,float z,float w,float h,float d,Color color,float tilt=0,FinishMap? finish=null) =>
             ship.Part(P(x,y,z),new Vector3(w,h,d)*scale,color,dir*tilt,finish:finish);
-        Bar(0,0,0,215,26,38,hull);
-        Bar(11,13,0,151,14,30,trim,.06f);
-        Bar(95,-5,0,31,14,33,paint,.22f);
+        Bar(0,0,0,191,24,36,hull);
+        Bar(11,13,0,151,11,30,trim,.06f);
+        Bar(96,-4,0,38,10,33,paint,.22f);
+        Bar(98,5,0,28,10,31,trim,-.26f);
+        Bar(104,1,0,26,4,35,dark);
+        Bar(87,11,0,18,5,36,paint);
+        Bar(99,4,0,6,22,37,paint,.32f);
+        lamps.SideLights(P(111,1),17.8f*scale,6*scale,1.6f*scale,Ice);
         Bar(52,22,0,37,25,25,dark);
-        Bar(58,33,0,48,11,30,hull);
+        Bar(58,33,0,44,11,30,hull);
+        Bar(57,33,0,38,6,32,dark);
+        Bar(56,39,0,50,2,32,trim);
+        Bar(44,43,0,11,4,9,dark);
+        Bar(53,46,0,1.5f,14,2,trim);
         Bar(37,42,0,2,15,3,trim);
         lamps.Lamp(P(37,50),2,2,new("ff893e"));
-        for (int j=0;j<6;j++) lamps.SideLights(P(43+j*6,33),15.3f*scale,3*scale,2*scale,new("bdeaff"));
+        for (int j=0;j<6;j++) lamps.SideLights(P(43+j*6,33),16.3f*scale,3*scale,2*scale,new("bdeaff"));
         for (int j=-2;j<=2;j++)
         {
             int x = j*35;
             // The cargo bays span the hull. Each end has its own running light.
             Bar(x,1,0,31,16,43,dark,finish:FinishMap.Bulkhead);
             Bar(x,6,0,28,3,45,trim);
+            Bar(x,10,0,26,3,41,paint,finish:FinishMap.Radiator);
             lamps.SideLights(P(x-6,1),21.8f*scale,9*scale,1.8f*scale,paint);
+            for (int side=-1;side<=1;side+=2)
+                Bar(x+side*14,-2,0,2.2f,21,46,trim,side*.17f);
             if (zone==Biome.Industrial)
             {
                 Bar(x,-18,0,31,25,26,j%2==0 ? paint : hull,finish:FinishMap.Bulkhead);
                 Bar(x,-27,0,29,5,29,trim);
+                for (int n=-1;n<=1;n++) Bar(x+n*10,-19,0,2,16,30,dark);
             }
             else
             {
@@ -114,10 +129,14 @@ public sealed partial class PlaceholderModels
         }
         for (int j=-1;j<=1;j++)
         {
-            Bar(-98,j*12,0,37,10,34,hull,finish:FinishMap.Radiator);
-            Bar(-108,j*12,0,6,11,36,trim);
-            lamps.Lamp(P(-119,j*12),9,6,new("74d4ff"));
-            lamps.Lamp(P(-132,j*12),26-10*Mathf.Abs(j),2,new("559bfa"));
+            Bar(-98,j*12,0,37,10,34,hull,finish:FinishMap.HeatShield);
+            Bar(-106,j*12,0,4,11,36,trim);
+            Bar(-114,j*12,0,7,8,33,dark,finish:FinishMap.Radiator);
+            Bar(-117,j*12,0,2,10,35,trim);
+            lamps.Lamp(P(-119,j*12),3,6,new("74d4ff"));
+            float tail = 33-10*Mathf.Abs(j);
+            lamps.Lamp(P(-119-tail*.5f,j*12),tail*scale,6*scale,new("559bfa"),
+                dir>0 ? 0 : Mathf.Pi,VistaLight.Exhaust);
         }
         ship.Attach(_skyline,Casting,"Freighter");
         AttachLights(lamps,_skyline);
@@ -295,7 +314,7 @@ public sealed partial class PlaceholderModels
                     ridge.Draw(kind,foot,size,paint,trim);
             ridge.Attach(section.Ridge,Casting,"Grove");
 
-            var high = new Scenery(finish:LandscapeFinish(zone));
+            var high = new Scenery(_foliage,LandscapeFinish(zone));
             if (zone is not (Biome.Barrens or Biome.Caldera or Biome.Dynamo or Biome.SunDunes or Biome.IceFjord) &&
                 !MissionRoute.ShipDeck(zone) && rng.Next(5) != 0)
                 HighSpan(high,MissionRoute.Habitat(zone),new(start/OverheadScale+rng.Next(33,77),rng.Next(69,119),-198),
@@ -441,7 +460,8 @@ public sealed partial class PlaceholderModels
                 batch.Wheel(hub+Vector3.Back*8,12,4,body);
                 batch.Wheel(hub+Vector3.Back*10,5,3,light);
             }
-            batch.Part(end+Vector3.Up*9,new(5,6,5),light);
+            batch.Part(end+Vector3.Up*9,new(5,6,5),body);
+            batch.Part(end+Vector3.Up*11,new(4,3,6),light.Lerp(Gold,.58f),lit:true);
             for (int s=-1;s<=1;s+=2)
             {
                 batch.Part(end+new Vector3(s*7,-12,2),new(3,25,5),body,-s*.58f);
@@ -500,43 +520,146 @@ public sealed partial class PlaceholderModels
                     batch.Leaves.Part(shoot,new(16,length,14),i%3==0 ? light : body,-tilt,yaw:curl);
                 }
             }
-            else if (i%3 == 1)
+        }
+        if (natural) return;
+
+        // Leave room for a whole carrier at both towers. Interpolate the
+        // actual straight links so the trolley wheels sit on the cable.
+        for (int slot=0;slot<5;slot++)
+        {
+            float link = 14*(slot+1)/6f;
+            int index = (int)link;
+            var a = At(index/14f);
+            var b = At((index+1)/14f);
+            var pin = a.Lerp(b,link-index);
+            float pitch = Mathf.Atan2(b.Y-a.Y,b.X-a.X);
+            CableLoad(batch,zone,pin,pitch,slot,body,light);
+        }
+    }
+
+    private static void CableLoad(Scenery batch,Biome zone,Vector3 pin,float pitch,int slot,Color body,Color light)
+    {
+        bool cabin = zone is Biome.Mountain or Biome.City;
+        bool freight = zone==Biome.Industrial;
+        var dark = body.Lerp(Ink,.62f);
+        var edge = light.Lerp(ArmorDetails.Alloy,.57f);
+        var amber = new Color("ffbd6d");
+        var signal = freight ? amber : light.Lerp(Ice,.64f);
+        var axis = new Vector3(Mathf.Cos(pitch),Mathf.Sin(pitch),0);
+        batch.Part(pin,new(cabin || freight ? 13 : 7,3,5),dark,pitch);
+        if (cabin || freight)
+        {
+            for (int s=-1;s<=1;s+=2)
             {
-                batch.Part(mid+Vector3.Down*6,new(2,12,3),body);
-                if (zone==Biome.Industrial)
-                {
-                    var stripe = light.Lerp(Gold,.32f);
-                    batch.Part(mid,new(9,5,5),body);
-                    batch.Part(mid+Vector3.Back*3,new(4,4,2),stripe,.785f);
-                    if (i is 1 or 10)
-                    {
-                        batch.Part(mid+Vector3.Down*14,new(5,6,6),body);
-                        batch.Part(mid+new Vector3(3,-18,0),new(9,3,5),body);
-                        batch.Part(mid+new Vector3(8,-16,0),new(3,6,4),body,-.46f);
-                        continue;
-                    }
-                    batch.Part(mid+Vector3.Down*19,new(25,11,12),body,finish:FinishMap.Bulkhead);
-                    batch.Part(mid+Vector3.Down*13,new(30,4,14),stripe);
-                    batch.Part(mid+Vector3.Down*25,new(21,4,10),body);
-                    for (int s=-1;s<=1;s+=2)
-                    {
-                        batch.Part(mid+new Vector3(s*6,-8,1),new(2,16,3),body,s*.8f);
-                        batch.Part(mid+new Vector3(s*8,-20,6),new(3,12,3),light,-s*.17f);
-                    }
-                }
-                else if (zone is Biome.Mountain or Biome.City)
-                {
-                    batch.Part(mid+Vector3.Down*16,new(24,13,11),body);
-                    batch.Part(mid+Vector3.Down*10,new(27,3,13),light);
-                    batch.Part(mid+Vector3.Down*23,new(22,3,10),body);
-                    for (int j=-1;j<=1;j++)
-                        batch.Part(mid+new Vector3(j*7,-15,0),new(5,5,12),light);
-                    batch.Part(mid,new(9,4,5),body);
-                    batch.Part(mid,new(4,4,6),light,.785f);
-                }
-                else batch.Part(mid+Vector3.Down*13,new(7,10,5),light,.18f);
+                var wheel = pin+axis*(s*4);
+                batch.Part(wheel,new(4.5f,4.5f,6),body,pitch+.785f);
+                batch.Part(wheel,new(2.6f,2.6f,7),edge,pitch+.785f);
             }
         }
+        batch.Part(pin,new(4,4,8),edge,.785f);
+        batch.Part(pin,new(2,2,9),dark,.785f);
+
+        // Offset from the fixed hinge in world units. All pieces below it,
+        // including masks and lights, swing together in the same draw.
+        float phase = Mathf.PosMod(pin.X*.061f,Mathf.Tau);
+        float sway = cabin ? .058f : freight && slot is not (0 or 3) ? .072f : .13f;
+        void Part(float x,float y,float z,float w,float h,float d,Color c,float tilt=0,
+            FinishMap map=FinishMap.Enamel,bool lit=false,bool striped=false) =>
+            batch.Part(pin+new Vector3(x,y,z),new(w,h,d),c,tilt,
+                new(x*OverheadScale,y*OverheadScale,phase,sway),map,lit:lit,striped:striped);
+        Part(0,-5,0,2.3f,10,3,dark);
+        if (freight)
+        {
+            var stripe = light.Lerp(Gold,.62f);
+            if (slot is 0 or 3)
+            {
+                // Empty hook with a painted swivel block.
+                int side = slot==0 ? 1 : -1;
+                Part(0,-11,0,10,7,7,body);
+                Part(0,-11,4,9,5,2,stripe,striped:true);
+                Part(0,-16,0,4,7,5,edge);
+                Part(side*3,-19,0,9,3,5,edge);
+                Part(side*7,-17,0,3,6,4,edge,-side*.46f);
+                return;
+            }
+            for (int s=-1;s<=1;s+=2)
+                Part(s*5,-7,0,2,15,3,body,s*.81f);
+            Part(0,-12,0,29,4,15,dark);
+            Part(0,-12,8,26,2,1,stripe);
+            if (slot==2)
+            {
+                for (int j=0;j<3;j++)
+                    Part(0,-16-3*j,0,32-j*4,2.6f,11,edge, map:FinishMap.Alloy);
+            }
+            else
+            {
+                Part(0,-20,0,24,13,12,slot==1 ? new("b25334") : edge,map:FinishMap.Bulkhead);
+                Part(0,-20,6,8,8,2,dark,.785f);
+                Part(0,-20,7,4.6f,4.6f,1,stripe,.785f,lit:true);
+                Part(0,-27,0,22,3,12,dark);
+            }
+            for (int s=-1;s<=1;s+=2)
+                Part(s*9,-19,0,3,slot==2 ? 12 : 15,15,body,-s*.1f,map:FinishMap.Carbon);
+            return;
+        }
+        if (cabin)
+        {
+            bool snow = zone==Biome.Mountain;
+            int windows = snow ? 3 : 4;
+            float width = 6*windows+4;
+            var paint = snow ? new Color(slot%2==0 ? "c75039" : "3980a9") :
+                new Color(slot%2==0 ? "b5c7ce" : "566589");
+            var trim = snow ? new Color("c4ebff") : new Color("ff78af");
+            for (int s=-1;s<=1;s+=2)
+            {
+                Part(s*2.9f,-6,0,1.6f,11,3,edge,s*.61f);
+                Part(s*(width*.5f-1),-17,0,3,10,10,paint,s*(snow ? .21f : -.29f));
+            }
+            Part(0,-10,0,width+3,3,14,snow ? trim : paint,map:snow ? FinishMap.Ice : FinishMap.Alloy);
+            Part(0,-15,0,width-2,10,12,dark);
+            Part(0,-21,0,width,6,13,paint);
+            Part(0,-24,0,width-4,2.4f,10,dark);
+            Part(0,-19,0,width-1,1.4f,14,trim,lit:!snow);
+            Part(0,-22,7,7,2.8f,1,body,map:FinishMap.Radiator);
+            var pane = snow ? amber : new Color("71dfef");
+            for (int j=0;j<windows;j++)
+            {
+                float x = 6*j-(windows-1)*3;
+                bool on = (slot+j*2)%5!=1;
+                Part(x,-14.8f,0,4.8f,5.4f,12.6f,on ? pane : light,lit:on);
+                Part(x,-13,6.4f,4.4f,1,1,on ? pane.Lightened(.32f) : edge,lit:on);
+            }
+            if (snow)
+            {
+                // Ski rack on the uphill end.
+                Part(12,-21,0,4,5,9,dark);
+                for (int j=0;j<2;j++) Part(13+j*2,-15,0,1.4f,17,3,edge,-.21f);
+            }
+            else
+            {
+                Part(-8,-8,0,7,3,7,body,map:FinishMap.Radiator);
+                Part(11,-21,7,3,1.6f,1,amber,lit:true);
+            }
+            return;
+        }
+        if (zone is Biome.Hills or Biome.Desert)
+        {
+            // Cloth markers with split tails on a short spreader.
+            var cloth = slot%2==0 ? light.Lerp(Gold,.58f) : light;
+            Part(0,-8,0,12,2,4,dark);
+            for (int s=-1;s<=1;s+=2)
+                Part(s*2.3f,-14,0,5,13,2,cloth,-s*.15f,FinishMap.Canvas);
+            Part(0,-13,1,5,5,1,body,.785f);
+            Part(0,-13,2,2.6f,2.6f,1,edge,.785f);
+            return;
+        }
+        bool ruins = zone==Biome.Ruins;
+        Part(0,-10,0,14,3,9,edge);
+        Part(0,-16,0,8,9,7,ruins ? amber : signal,lit:true);
+        Part(0,-21,0,10,3,8,body);
+        if (ruins) Part(0,-24,0,5,5,5,light,.785f);
+        for (int s=-1;s<=1;s+=2)
+            Part(s*5,-16,0,2,12,5,dark,-s*.13f);
     }
 
     private void UpdateTraffic(Vector3 focus,Vector3 rider,float dt,Biome zone)
@@ -616,9 +739,7 @@ public sealed partial class PlaceholderModels
                 {
                     actor.Basis = new Basis(Vector3.Back,.12f*shift)*new Basis(Vector3.Up,.34f*Mathf.Sin(phase))
                         *Basis.FromScale(new Vector3(dir,1,1)*size);
-                    var tail = actor.GetChild<Node3D>(0);
-                    tail.Position = new(-4,0,0);
-                    tail.Rotation = new(0,.83f*Mathf.Sin(phase*1.6f),.13f*Mathf.Cos(phase));
+                    actor.GetChild<Node3D>(0).Rotation = new(0,.83f*Mathf.Sin(phase*1.6f),.13f*Mathf.Cos(phase));
                 }
                 else
                 {
@@ -640,6 +761,14 @@ public sealed partial class PlaceholderModels
 
     private static bool IsFlock(Biome zone) => MissionRoute.Habitat(zone) is Biome.Jungle or Biome.Hills or Biome.Mountain
         or Biome.Desert or Biome.Caves or Biome.Ruins;
+
+    private MeshInstance3D FishParts(Node3D actor,ArrayMesh[] rig)
+    {
+        var tail = AnimalPart(actor,rig[0],AnimalSurface.Skin,airborne:true);
+        tail.Position = new(-4,0,0);
+        AnimalPart(actor,rig[1],AnimalSurface.Scales,airborne:true);
+        return tail;
+    }
 
     // Bake once per biome. The first meshes pivot at the wing roots or tail joint.
     private ArrayMesh[] Wildlife(Biome zone,Color body,Color edge)
@@ -708,20 +837,30 @@ public sealed partial class PlaceholderModels
         var underside = SurfaceMaps.WithFinish(body.Darkened(.35f),finish);
         var stripe = SurfaceMaps.WithFinish(edge,finish);
         var tipColor = SurfaceMaps.WithFinish(body.Darkened(.57f),finish);
-        void Point(int i,int corner)
+        // Round the end of each primary feather, leaving a notch between
+        // neighbors. The shoulder and wingtip still close at one point.
+        int last = span.Length-1;
+        int rows = 2*last;
+        void Point(int row,int corner)
         {
+            int i = (row+1)/2;
             var p = span[i];
+            if (i>0 && i<last)
+                p = p.Lerp(span[i+(row%2==0 ? 1 : -1)],bat ? .11f : .17f);
             float chord = p.Y-p.Z;
             float depth = Mathf.Min(.54f,chord*.16f);
-            wing.SetColor(banded && p.X>=7 ? tipColor : banded && i is 4 or 5 ? stripe : corner==2 ? underside : top);
+            var tint = banded && span[i].X>=7 ? tipColor : banded && i is 4 or 5 ? stripe : corner==2 ? underside : top;
+            if (corner==2 && !bat && i%2==1)
+                tint = tint.Lerp(stripe,.21f);
+            wing.SetColor(tint);
             wing.AddVertex(new(side*p.X,corner==0 ? p.Y : corner==2 ? p.Z : p.Y-chord*.43f,
                 corner==1 ? depth : corner==3 ? -depth : 0));
         }
-        for (int i=1;i<span.Length;i++)
+        for (int i=1;i<rows;i++)
         for (int j=0;j<4;j++)
         {
             int k = (j+side+4)%4;
-            if (i<span.Length-1) { Point(i-1,j); Point(i,j); Point(i,k); }
+            if (i<rows-1) { Point(i-1,j); Point(i,j); Point(i,k); }
             if (i>1) { Point(i-1,j); Point(i,k); Point(i-1,k); }
         }
         wing.GenerateNormals();
@@ -757,11 +896,7 @@ public sealed partial class PlaceholderModels
             if (wildlife!=null)
             {
                 actor.Name = regional ? $"{animals.Flier}{j}" : school ? $"Fish{j}" : $"Flier{j}";
-                if (!regional && school)
-                {
-                    AnimalPart(actor,wildlife[0],AnimalSurface.Skin,airborne:true);
-                    AnimalPart(actor,wildlife[1],AnimalSurface.Scales,airborne:true);
-                }
+                if (!regional && school) FishParts(actor,wildlife);
                 else
                 {
                     var flight = regional ? animals.Flight :
@@ -776,34 +911,52 @@ public sealed partial class PlaceholderModels
     // The broad end sockets into the frame. Turn the shell with the lane
     // direction so the taper always points toward the nose of the craft.
     private static ArrayMesh _fairing;
-    internal static ArrayMesh Fairing => _fairing ??= Sweep(20,2.7f,true,(-.5f,0,0),(-.5f,.34f,0),
-        (-.44f,.466f,0),(-.28f,.5f,0),(.09f,.465f,0),(.28f,.397f,0),(.43f,.265f,0),(.49f,.123f,0),(.5f,0,0));
+    private static ArrayMesh Fairing => _fairing ??= Sweep(16,4.3f,true,(-.5f,0,0),(-.5f,.42f,0),
+        (-.46f,.5f,0),(-.09f,.5f,0),(.18f,.412f,.04f),(.46f,.19f,.11f),(.5f,.119f,.11f),(.5f,0,.11f));
 
     private void BuildShuttle(Node3D actor,Biome zone,int dir,Color hull,Color trim)
     {
         var body = new Scenery();
-        var shells = new Scenery(finish:FinishMap.Enamel);
+        var shells = new Scenery(finish:FinishMap.Cladding);
         var lamps = new Scenery();
-        var steel = hull.Lightened(.26f);
-        var edge = trim.Lerp(Ice,.38f);
+        var steel = hull.Lerp(new Color("b5c2ce"),.47f);
+        var edge = trim.Lerp(new Color("f5e5cc"),.52f);
         var seal = hull.Darkened(.56f);
         var glass = new Color("a9dcff");
         Vector3 P(float x,float y,float z=0) => new(x*dir,y,z);
         void Pod(float x,float y,float z,Vector3 size,Color tint,float tilt=0) =>
             shells.Part(P(x,y,z),size,tint,tilt*dir,yaw:dir<0 ? Mathf.Pi : 0);
+        // Seat each pane on a dark gasket so the window stays readable when
+        // the local lamps dim in daylight. Keep the glass on both sides.
+        void Window(float x,float y,float depth,float w,float h,Color tint,float tilt=0)
+        {
+            body.Part(P(x,y),new(w+.78f,h+.84f,depth*2),seal,tilt*dir,finish:FinishMap.Carbon);
+            lamps.SideLights(P(x,y),depth+.13f,w,h,tint,tilt*dir,VistaLight.Window);
+        }
+        void Spar(float x,float y,float w,float h,float d,Color tint,float tilt=0,FinishMap finish=FinishMap.Alloy) =>
+            body.Part(P(x,y),new(w,h,d),tint,tilt*dir,finish:finish);
         if (zone == Biome.Industrial)
         {
             actor.Name = "CargoTug";
             body.Part(P(-4,0),new(44,6,12),hull,finish:FinishMap.Panel);
-            Pod(21,1,0,new(19,8,12),steel);
-            Pod(18,5,0,new(20,10,11),steel);
+            Pod(21,1,0,new(21,8,12),steel);
+            Pod(18,4.56f,0,new(21,9,11),steel);
             body.Part(P(25,3),new(2,7,11),trim,-dir*.44f);
-            body.Part(P(19,9),new(18,2,12),trim);
-            body.Part(P(19,6),new(15,4,12),seal);
-            lamps.SideLights(P(21.8f,6),6.2f,7,2.1f,new("ffc286"));
-            lamps.SideLights(P(14.8f,6),6.2f,3,2.1f,new("ffb067"));
+            body.Part(P(18.6f,9),new(17.4f,1.57f,12),trim,finish:FinishMap.Bulkhead);
+            body.Part(P(25.55f,8.61f),new(4.3f,1.54f,12.6f),edge,-dir*.26f);
+            body.Part(P(18.4f,6),new(15,4.5f,12),steel);
+            Window(21.8f,6,6.27f,7.2f,1.95f,new("ffbe7e"));
+            Window(14.59f,6,6.27f,3.44f,1.95f,new("ffac55"));
+            Spar(21.84f,6,.51f,3.29f,13.16f,seal,.4f);
+            Spar(27.31f,5.01f,1.34f,8.11f,11.31f,steel,.55f);
+            Spar(24.1f,.14f,13,1.21f,10.8f,seal,.06f);
+            Spar(27.95f,-.52f,7.68f,.62f,11.3f,trim,.1f);
+            body.Part(P(17.13f,6),new(.62f,4.34f,12.9f),trim,-dir*.14f);
+            body.Part(P(25.42f,2.53f),new(4.6f,1.34f,10),edge,-dir*.24f);
+            lamps.SideLights(P(27,2.21f),5.14f,1.9f,1.05f,new("ffda9c"),-dir*.24f);
             // A lifting yoke and three separate sling loads.
-            body.Part(P(-1,1),new(21,2,13),edge);
+            body.Part(P(-1,1),new(21,2,13),edge,finish:FinishMap.Bulkhead);
+            body.Part(P(-1,1),new(18.4f,.92f,13.25f),trim,striped:true);
             for (int k=-1;k<=1;k++)
             {
                 float x = k*14;
@@ -811,92 +964,130 @@ public sealed partial class PlaceholderModels
                 body.Part(P(x,-7),new(13,11,11),enamel,finish:FinishMap.Bulkhead);
                 for (int s=-1;s<=1;s+=2)
                 {
-                    body.Part(P(x+s*4,-6),new(2,12,13),seal);
+                    body.Part(P(x+s*4,-6),new(2,12,13),seal,finish:FinishMap.Braid);
                     body.Part(P(x+s*4,-2),new(3,2,14),edge);
+                    body.Part(P(x+s*4,-2),new(1.38f,.78f,14.3f),seal);
+                    body.Part(P(x+s*4,-10.81f),new(2.35f,1.45f,13.7f),steel);
                 }
-                body.Part(P(x,-6),new(3,3,12),edge,.785f);
-                body.Part(P(x,-6),new(1.7f,1.7f,13),seal,.785f);
-                body.Part(P(x,-10),new(8,1,12),trim);
-                body.Part(P(x,-12),new(11,2,13),hull);
+                Spar(x,-6.5f,5.1f,5.5f,11.44f,enamel,0,FinishMap.Radiator);
+                Spar(x,-4,4.3f,.73f,11.93f,edge);
+                Spar(x,-10,8,1,12,trim);
+                body.Part(P(x,-12),new(11,2,13),hull,finish:FinishMap.Bulkhead);
             }
-            body.Part(P(-20,6),new(5,10,5),steel,.42f*dir);
-            body.Part(P(-21,9),new(6,2,6),trim,.42f*dir);
+            Spar(-20,6,3.6f,9,5,steel,.42f,FinishMap.HeatShield);
+            Spar(-21,9,5,1.51f,6,trim);
             Pod(-4,4,0,new(23,4,8),steel);
-            body.Part(P(3,7),new(7,4,6),steel,finish:FinishMap.Radiator);
+            // Exposed truss joins the bridge to the rear lifting point.
+            Spar(-8.5f,8.05f,19,.74f,6,steel);
+            for (int j=0;j<6;j++) Spar(-16.4f+3*j,6.47f,.69f,4.45f,5,steel,j%2==0 ? .73f : -.73f);
+            body.Part(P(-8.61f,4.06f),new(9.5f,2.92f,8.46f),hull,finish:FinishMap.Radiator);
+            Spar(3,7,7,4,6,steel,0,FinishMap.Radiator);
             body.Part(P(6,9),new(1.4f,6,2),steel);
-            body.Part(P(17,1),new(14,2,14),trim);
+            body.Part(P(6,11.76f),new(2,1.12f,2.55f),trim);
+            body.Part(P(17,1),new(14,2,14),trim,finish:FinishMap.Bulkhead);
             lamps.SideLights(P(-13,0),6.2f,5,1,new("ffd098"));
             lamps.SideLights(P(-21,9),3.2f,2,1.5f,new("ff965b"));
         }
         else if (zone == Biome.Station)
         {
             actor.Name = "StationFerry";
-            body.Part(P(-2,0),new(44,12,12),hull,finish:FinishMap.Panel);
-            Pod(20,0,0,new(17,12,12),steel);
+            body.Part(P(-2,0),new(44,12,12),hull,finish:FinishMap.Cladding);
+            Pod(20,0,0,new(23,12,12),steel);
             body.Part(P(0,6),new(37,3,10),steel);
             body.Part(P(23,0),new(1.7f,10,12),trim,.42f*dir);
-            body.Part(P(22,5),new(9,3,11),edge,-.22f*dir);
+            Spar(23,4.76f,12,1.7f,11,edge,-.34f);
+            Spar(27.34f,.18f,9,.77f,9.8f,seal,-.31f);
+            Spar(26.3f,-2.96f,10,.71f,10.3f,edge,.27f);
             body.Part(P(0,-2),new(43,1.5f,14),trim);
             body.Part(P(-1,2),new(40,5.4f,13),seal);
             // Raised observation deck and a recessed boarding hatch.
-            Pod(-7,8,0,new(21,7,9),hull);
-            body.Part(P(-7,11),new(18,2,10),edge);
-            for (int j=-1;j<=1;j++) lamps.SideLights(P(-7+j*4.6f,8.4f),4.7f,3,1.5f,trim.Lerp(glass,.5f));
+            Pod(-6,8,0,new(24,7,9),hull);
+            Spar(-7,10.67f,18,1.12f,10,edge);
+            Spar(-7,11.75f,11,1.32f,7,steel,0,FinishMap.Radiator);
+            Spar(4,8.77f,8,1.3f,9.33f,steel,-.42f);
+            Spar(-18.25f,8.9f,1.03f,7.8f,3,trim,.49f);
+            Spar(-19.91f,12.29f,3,.84f,2.68f,edge);
+            for (int j=-1;j<=1;j++) Window(-7+j*4.6f,8.43f,4.73f,3.3f,1.69f,trim.Lerp(glass,.5f));
             for (int i=-3;i<=3;i++)
-                if (i!=0) lamps.SideLights(P(-1+i*5.4f,2),6.7f,3,2,glass);
-            body.Part(P(-1,0),new(5,10,16),steel);
-            body.Part(P(-1,0),new(3.3f,8,17),seal);
-            lamps.SideLights(P(-1,2),8.7f,1.6f,1.6f,new("ffc775"));
+                if (i!=0) Window(-1+i*5.4f,2,6.64f,3.93f,2.08f,glass.Lerp(new Color("fff2c6"),i%3==0 ? .48f : .04f));
+            body.Part(P(-1,.1f),new(5.6f,10.8f,16),steel,finish:FinishMap.Bulkhead);
+            body.Part(P(-1,0),new(4.21f,9.3f,16.5f),seal);
+            body.Part(P(-1,0),new(3.68f,8.65f,16.8f),steel,finish:FinishMap.Enamel);
+            body.Part(P(-1,-1.79f),new(.37f,4.84f,17),seal);
+            body.Part(P(-1,-1.26f),new(2.3f,.86f,17.2f),trim);
+            body.Part(P(-1,-4.62f),new(5.8f,.82f,17.6f),edge);
+            Window(-1,2,8.59f,2.31f,2.13f,new("ffc775"));
             for (int s=-1;s<=1;s+=2)
             {
-                Pod(s*13,-7,0,new(17,6,10),steel);
+                Pod(s*13,-7,0,new(19,6,10),steel);
                 body.Part(P(s*13,-7),new(11,4,10.3f),steel,finish:FinishMap.Radiator);
                 body.Part(P(s*13,-9.3f),new(10,1,8),trim);
-                body.Part(P(s*10,-4),new(15,.8f,13),edge);
-                for (int k=0;k<3;k++) body.Part(P(-1+s*(2.7f+5.4f*k),2),new(.6f,5,13.3f),steel);
+                body.Part(P(s*11,-4.12f),new(14,2.28f,12.47f),steel,finish:FinishMap.Bulkhead);
+                body.Part(P(s*11,-4),new(11,.57f,13),edge);
+                for (int k=0;k<3;k++) Spar(-1+s*(2.7f+5.4f*k),2,.6f,5,13.3f,steel,-.18f);
+                Spar(s*11,-.33f,15,.45f,13.89f,edge);
+                Spar(s*16.5f,-7,1.21f,5.5f,11.28f,trim,-s*.27f);
                 // A pair of landing skids under each drive housing.
                 for (int side=-1;side<=1;side+=2)
                     body.Part(P(s*13,-10,side*4),new(15,2.5f,3),hull);
             }
-            lamps.SideLights(P(23,2),6.2f,4,2.6f,new("ffca8c"),-.22f*dir);
+            Window(22.73f,2,6.38f,5.1f,2.67f,new("ffca8c"),-.22f);
+            body.Part(P(23,-2.39f),new(6.15f,1.13f,12.41f),trim,.13f*dir);
         }
         else
         {
             actor.Name = "CitySkimmer";
             Pod(0,0,0,new(48,6,9),hull);
             Pod(7,3,0,new(19,7,9),steel,-.14f);
-            Pod(19,0,0,new(16,5,9),steel,-.17f);
-            body.Part(P(-17,5),new(5,11,5),hull,.63f*dir);
+            Pod(19,0,0,new(23,5,9),steel,-.12f);
+            body.Part(P(-17,5),new(5,11,5),hull,.63f*dir,finish:FinishMap.Bulkhead);
             body.Part(P(-20,9),new(4,1.5f,7),trim);
             body.Part(P(-14,5),new(11,3,4),steel,-dir*.65f);
+            body.Part(P(-16.7f,5.5f),new(1.14f,6.83f,5.46f),edge,.63f*dir);
             body.Part(P(-5,2),new(13,4,11),trim,-dir*.16f,finish:FinishMap.Radiator);
             body.Part(P(7,4),new(15,4,10),seal,-dir*.14f);
-            body.Part(P(5,6.5f),new(13,1,9),edge,-dir*.14f);
-            body.Part(P(-4,-4),new(18,3,6),steel,.12f*dir);
+            Spar(5,6.5f,13,1,9,edge,-.14f);
+            Spar(15.91f,3.35f,10.5f,1.14f,9.6f,steel,-.52f);
+            Spar(22,-.72f,16,.75f,9.1f,edge,-.12f);
+            Spar(18.5f,-1.6f,19,.65f,9.02f,seal,-.13f);
+            Spar(13.61f,-2.1f,13,1.15f,7.58f,trim,-.13f);
+            Spar(-10.4f,2.5f,9,1.1f,12.3f,edge,-.23f);
+            body.Part(P(-4,-4),new(18,3,6),steel,.12f*dir,finish:FinishMap.Bulkhead);
+            body.Part(P(18,1.45f),new(8.4f,.79f,9.15f),edge,-.17f*dir);
             // Swept stabilizers connect the outboard pods to the keel.
             for (int side=-1;side<=1;side+=2)
             {
                 body.Part(P(-10,-1,side*5),new(13,3,7),hull,.18f*dir);
                 Pod(-12,-2,side*8,new(14,4.5f,4),steel,.18f);
                 body.Part(P(-17,-3,side*8),new(3,4.5f,4.5f),trim,.18f*dir);
-                body.Part(P(-13,-2.2f,side*9.8f),new(5,.8f,1),edge,.18f*dir);
+                body.Part(P(-13,-2.2f,side*9.8f),new(6.52f,2.91f,1),steel,.18f*dir,finish:FinishMap.Radiator);
+                body.Part(P(-13,-.82f,side*9.8f),new(6.87f,.61f,1.16f),edge,.18f*dir);
                 body.Part(P(12,0,side*4.3f),new(14,.8f,1),trim,-.16f*dir);
             }
-            lamps.SideLights(P(8,4),5.2f,10,1.8f,glass,-dir*.14f);
-            lamps.SideLights(P(2,-1),4.7f,9,1.3f,new("ef8fd2"));
+            Window(9.3f,3.7f,5.19f,8.2f,1.89f,glass,-.14f);
+            Window(2.48f,4.67f,5.19f,3.29f,1.89f,glass.Darkened(.14f),-.14f);
+            body.Part(P(4.68f,4.36f),new(.72f,4,10.57f),steel,-.46f*dir);
+            lamps.SideLights(P(2,-1),4.7f,9,.61f,new("ef8fd2"));
             lamps.SideLights(P(22,0),4.7f,4,1,glass,-dir*.17f);
             lamps.SideLights(P(-4,-4),3.2f,10,1,trim,.12f*dir);
         }
         int rear = zone == Biome.City ? -21 : -25;
-        Pod(rear,0,0,new(12,10,13),steel);
-        body.Part(P(rear+4,0),new(3,7,12),trim,finish:FinishMap.Radiator);
-        body.Part(P(rear+1,0),new(5,5,15),seal,.785f);
-        body.Part(P(rear+1,0),new(3,3,16),edge,.785f);
-        body.Part(P(rear-4,0),new(2,10,11),hull);
+        // Heat shield, expansion joint and a recessed strip of ionized gas.
+        Pod(rear+2.2f,0,0,new(12,10,13),steel);
+        Spar(rear+4.4f,0,1.9f,7.9f,13.82f,trim,-.21f);
+        Spar(rear+.36f,0,6.19f,6.48f,14.4f,seal);
+        Spar(rear+.46f,0,5.54f,5.81f,14.74f,steel,0,FinishMap.HeatShield);
+        for (int k=-1;k<=1;k++) Spar(rear+.5f+k*1.32f,0,.58f,5.63f,15.06f,hull,-.21f);
+        Spar(rear-3.06f,0,1.05f,9.7f,13.6f,hull);
+        Spar(rear-4.89f,0,2.96f,7.39f,10,steel,0,FinishMap.HeatShield);
+        Spar(rear-6.33f,0,.8f,8,11.2f,seal);
         for (int s=-1;s<=1;s+=2)
-            body.Part(P(rear-5,s*3.8f),new(4,1.6f,11),steel,-s*.31f*dir);
-        lamps.Lamp(P(rear-5,0),2.5f,6,glass);
-        lamps.Lamp(P(rear-11,0),10,1.4f,new("619fcd"));
+        {
+            Spar(rear-5.36f,s*3.94f,4.3f,1,11,steel,-s*.23f);
+            Spar(rear+.48f,s*3.43f,7.4f,.66f,14.7f,edge);
+        }
+        lamps.SideLights(P(rear-6.81f,0),5.65f,.69f,5.52f,glass);
+        lamps.Lamp(P(rear-14.69f,0,5.65f),16,5.15f,new("65b5fb"),dir>0 ? 0 : Mathf.Pi,VistaLight.Exhaust);
         var frame = body.Attach(actor,Casting,"Fuselage");
         shells.Attach(frame,Fairing,"Fairings");
         AttachLights(lamps,actor);

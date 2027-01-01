@@ -379,7 +379,10 @@ public partial class Hud : CanvasLayer
             if (flip != "") return $"Clear the wave to drop the dome. Jump and tap [{flip}] to fire Ice Lance.";
             return player.Loadout.HasRangedAirTrick ? "Use your air attack to clear the wave and drop the dome." : _controls.EquipKickflipHint;
         }
-        if (player.IsGrinding) return $"Balance with {Key(0)} / {Key(1)}. Charge and release {Key(2)} to jump off.";
+        if (player.IsGrinding) return $"Balance with {Key(0)} / {Key(1)}. " +
+            (world.FirstRailBoost ? $"Charge {Key(2)} to jump off." : $"Grind {RideUnits.Distance(RideStyle.LongGrind)} for a boost.");
+        if (player.IsManual) return $"Balance with {Key(0)} / {Key(1)}. Ollie to link tricks. " +
+            $"{(_controls.ToggleStyle ? "Tap" : "Release")} [{_controls.StyleHint}] to stop.";
         if (segment >= 10) return $"Ride {Key(1)} through the green gate to keep your cargo.";
         if (segment == 5 || segment == 4 && player.Position.X > 4.65f * MissionRoute.Width)
             return $"Gap ahead: release a charged {Key(2)} near the edge or hold {Key(3)} for the rail.";
@@ -390,10 +393,11 @@ public partial class Hud : CanvasLayer
         if (player.JumpCharge > 0)
             return player.JumpCharge < .98f ? $"Hold {Key(2)} to charge   {player.JumpCharge:0%}" :
                 flip == "" ? $"Release {Key(2)} to jump." : $"Release {Key(2)}, then tap [{flip}] in the air.";
-        if (player.IsFlipping) return "Let the flip finish. Level the board before touchdown.";
+        if (player.IsFlipping) return "Release direction to coast. Steer to rotate. Level the board before touchdown.";
         if (flip != "" && !player.IsOnFloor() && player.Velocity.Y < 0) return $"Tap [{flip}] now. Finishing the flip fires Ice Lance.";
         if (player.RepeatSlot >= 0) return "Next shows repeat power (minimum 25%). Land or switch tricks for full power.";
-        if (player.Position.X < 220) return $"Ride {Key(1)} to collect crystals. Hold {Key(2)} to charge a jump.";
+        if (!player.IsOnFloor()) return "Release direction to coast. Steer in the air to rotate.";
+        if (player.Position.X < 220) return $"Ride {Key(1)} for crystals. Charge {Key(2)}. Release direction at takeoff to coast.";
         if (flip != "" && segment == 0 && world.Defeated == 0)
             return $"Practice target ahead. Charge {Key(2)}, release, then tap [{flip}] to attack.";
         if (flip != "" && !_landed && segment < 5) return $"Charge {Key(2)} fully. Release, tap [{flip}] and land level.";
@@ -401,6 +405,7 @@ public partial class Hud : CanvasLayer
         if (segment == 6) return "A fall returns you to a beacon. Destruction costs half your carried resources.";
         if (segment == 7) return $"{_controls.StylePrompt} to manual. Ollie to link. " +
             (_controls.ToggleStyle ? "Tap again for another manual." : "Release and hold again for another manual.");
+        if (segment == 8) return "Dodge a shot just after takeoff. A close miss gives you a burst of speed.";
         return "";
     }
 
@@ -551,7 +556,7 @@ public partial class Hud : CanvasLayer
                 _effects.Text = string.Join("\n",player.CurrentEffects().Take(3).Select(effect => $"▶   {effect}"));
             }
             string status = eventActive ? "" : world.EventStatus();
-            string objective = world.HudObjective() + (status.Length == 0 ? "" : "\n" + status);
+            string objective = world.IsMissionComplete() ? "" : world.HudObjective() + (status.Length == 0 ? "" : "\n" + status);
             if (_objective.Text != objective)
             {
                 _objective.Text = objective;

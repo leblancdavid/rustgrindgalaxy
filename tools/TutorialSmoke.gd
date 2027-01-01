@@ -1,5 +1,42 @@
 extends "res://tools/MissionSmoke.gd"
 
+func ravine(rider,guide,notice):
+	var level = current_scene.get_node("LevelRoot/TileLevelIndustrial")
+	var tile = level.get_node("TileGenerator").get_children().filter(func(t): return t.has_method("GetGroundYAt"))[2]
+	var gems = level.get_node("SpawnedActors").get_children().filter(func(node):
+		return node.has_method("SetMineral") and absf(node.position.x-tile.position.x-640)<200)
+	assert(gems.size()==4)
+	for high in [false,true]:
+		rider.ResetTransientState()
+		rider.position = tile.position+Vector2(20,145)
+		rider.velocity = Vector2.ZERO
+		await frames(16)
+		var start = current_scene.GetTotalCollectedMinerals()
+		var boost = false
+		Input.action_press("ui_right")
+		if high:
+			Input.action_press("ride_jump")
+			await frames(33)
+			Input.action_release("ride_jump")
+			Input.action_release("ui_right")
+			Input.action_press("grind")
+		for tick in 430:
+			await physics_frame
+			if rider.IsGrinding:
+				if rider.GrindBalance<-.04: Input.action_press("ui_right")
+				else: Input.action_release("ui_right")
+				if rider.GrindBalance>.04: Input.action_press("ui_left")
+				else: Input.action_release("ui_left")
+				if not boost and notice.text.contains("First long grind"):
+					boost = true
+					assert(rider.HasGrindBoost and not guide.text.contains("for a boost"))
+					await capture("lesson-ravine")
+			if rider.position.x-tile.position.x>970: break
+		for action in ["grind","ui_right","ui_left"]: Input.action_release(action)
+		assert(rider.position.x-tile.position.x>970 and boost==high,str([high,boost,rider.position-tile.position]))
+		assert(current_scene.GetTotalCollectedMinerals()-start==(4 if high else 0))
+		await frames(3)
+
 func run():
 	assert("--campaign" in OS.get_cmdline_user_args())
 	change_scene_to_file("res://scenes/game/MissionTerminal.tscn")
@@ -92,6 +129,7 @@ func run():
 	assert(500 - target.CurrentHealth == first_damage * 2, "Same Ice Lance at full power on consecutive jumps")
 	target.queue_free()
 	await frames(40)
+	await ravine(rider,guide,notice)
 	current_scene.TryCompleteMission()
 	await frames()
 	await tap(KEY_SPACE)

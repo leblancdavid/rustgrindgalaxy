@@ -30,10 +30,12 @@ public static class Campaign
     public static int EngineCost(GameData d) => 60 + 30 * d.Sector;
 
     // Prices use the current level. Hull and ollie accept both scrap and raw minerals.
-    public static int UpgradeCost(int level) => 25 + 20 * level + 5 * level * level;
+    // Add half the base price per rank above two, capped at triple. Round up to five.
+    private static int Price(int level, int basis) => (basis * (2 + Math.Clamp(level-1,0,4)) + 9) / 10 * 5;
+    public static int UpgradeCost(int level) => Price(level,25 + 20 * level + 5 * level * level);
     public static long ModuleCost(int level) => 10L * level;
-    public static int SystemCost(int level) => 20 + 15 * level;
-    public static int MiningUpgradeCost(int level) => 30 + 15 * level;
+    public static int SystemCost(int level) => Price(level,20 + 15 * level);
+    public static int MiningUpgradeCost(int level) => Price(level,30 + 15 * level);
     public const int DrillCost = 15;
     public static readonly (int Scrap, int Minerals) ExtractorCost = (9,3);
     public static readonly (int Scrap, int Minerals) InstallerCost = (6,2);
@@ -53,6 +55,33 @@ public static class Campaign
 
     private static int SurveyGroup(int ordinal, int sector) =>
         ordinal == 0 ? 0 : 1 + (ordinal - 1 + sector) % (Surveys.Length - 1);
+
+    public const int ExplorationMinerals = 6;
+    internal static bool ExtraSurvey(GameData data, DiscoveryRecord site = null) =>
+        data.Discoveries.TakeWhile(s => s != site).Count(s => s.Sector == (site?.Sector ?? data.Sector)) >= Surveys.Length;
+    internal static bool ExplorationReward(GameData data, DiscoveryRecord site) =>
+        site.Clears == 0 && ExtraSurvey(data,site);
+
+    // Each approach mixes different skills. Keep clocks, Escape hazards, the
+    // guardian and the original assignment on the short final route.
+    public static int ApproachCount(int sector) => sector == 0 ? 0 : 1 + sector / 2;
+    private static readonly MissionGoal[][] StagePools =
+    [
+        [MissionGoal.RailRush, MissionGoal.Freestyle],
+        [MissionGoal.Salvage, MissionGoal.Recovery],
+        [MissionGoal.Hunt, MissionGoal.Vault, MissionGoal.Siege]
+    ];
+    internal static bool ValidStages(LandingArea area, int sector)
+    {
+        if (area.Approach == null || area.StagesCleared < 0 || area.StagesCleared > area.Approach.Length ||
+            area.StagesCleared > area.Visits-area.Clears || area.Clears > 0 && area.OnApproach) return false;
+        if (area.Approach.Length == 0) return true;
+        return area.Goal != MissionGoal.Boss && area.Approach.Length == ApproachCount(sector) &&
+            (area.Clears > 0 || area.TrialSeed == null) &&
+            (!MissionRoute.Guardian(area.Goal) || !area.Approach.Any(MissionRoute.Guardian)) &&
+            !area.Approach.Contains(area.Goal) &&
+            StagePools.Count(pool => area.Approach.Any(pool.Contains)) == area.Approach.Length;
+    }
 
     // Rotate the discoveries with their mission pools. The raid always has
     // a Siege landing. Never reassign a site when loading an older chart.
@@ -84,7 +113,7 @@ public static class Campaign
         };
     }
 
-    public static LandingArea[] Chart(DiscoveryRecord site, int ordinal)
+    public static LandingArea[] Chart(DiscoveryRecord site, int ordinal, bool staged = true)
     {
         var rng = new Random((int)(site.Seed ^ (site.Seed >> 32)) ^ 0x41524541);
         int group = SurveyGroup(ordinal,site.Sector);
@@ -94,6 +123,18 @@ public static class Campaign
         if (site.DestinationType == DestinationType.RivalShip && !pool.Take(AreasPerSite).Contains(MissionGoal.Siege))
             pool[0] = MissionGoal.Siege;
         var areas = pool.Take(AreasPerSite).Select(goal => new LandingArea { Goal = goal }).ToArray();
+        if (staged && site.Sector > 0)
+            foreach (var area in areas)
+            {
+                var stages = StagePools.Select(group =>
+                {
+                    var choices = group.Where(g => g != area.Goal &&
+                        (!MissionRoute.Guardian(area.Goal) || !MissionRoute.Guardian(g))).ToArray();
+                    return choices[rng.Next(choices.Length)];
+                }).ToArray();
+                rng.Shuffle(stages);
+                area.Approach = stages[..ApproachCount(site.Sector)];
+            }
         // The sector's first destination also hosts the signal that appears after 20 clears.
         return ordinal == 0 ? [.. areas, new() { Goal = MissionGoal.Boss }] : areas;
     }

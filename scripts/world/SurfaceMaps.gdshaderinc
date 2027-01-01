@@ -37,6 +37,10 @@ const float FAULT = 32.;
 const float FROND = 33.;
 const float PRISM = 34.;
 const float POLYP = 35.;
+const float CLADDING = 36.;
+const float HEAT_SHIELD = 37.;
+const float DECK_PLATE = 38.;
+const float INSULATION = 39.;
 
 // Painted doors, ribs and stone carvings fit whole repeats to a part.
 // Stretch a single stamp over a small fitting, repeat along tall columns.
@@ -66,15 +70,19 @@ vec3 intake(vec3 paint, vec2 q) {
     return mix(paint*(1.+.34*lip),vec3(.009,.014,.023),cut);
 }
 
+void finish_color(vec3 tint, float roughness_map, float amount, inout vec3 paint, inout float roughness) {
+    float value = dot(tint,vec3(.25,.58,.17));
+    vec3 variation = vec3((value-.49)*1.42)+(tint-value)*.87;
+    paint *= max(vec3(.19),1.+amount*variation);
+    roughness = mix(roughness,roughness_map,.74*amount);
+}
+
 vec3 surface_finish(vec2 uv, float layer, float amount, vec3 position,
                     inout vec3 paint, inout vec3 normal, inout float roughness) {
     vec3 sample_at = vec3(uv,layer);
     vec3 tint = texture(pigments,sample_at).rgb;
     vec3 data = texture(relief_map,sample_at).rgb;
-    float value = dot(tint,vec3(.25,.58,.17));
-    vec3 variation = vec3((value-.49)*1.42)+(tint-value)*.87;
-    paint *= max(vec3(.19),1.+amount*variation);
-    roughness = mix(roughness,data.b,.74*amount);
+    finish_color(tint,data.b,amount,paint,roughness);
 
     // Projection derivatives supply the local tangent frame on extruded
     // cliffs and instanced hulls, including mirrored and sloping faces.

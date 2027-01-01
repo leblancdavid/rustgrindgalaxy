@@ -4,6 +4,17 @@ func pad(button, pressed):
 	ride_button(button,pressed)
 	await frames(3)
 
+func check_wrecks(camera):
+	var viewport = camera.get_viewport()
+	var frame = viewport.get_visible_rect()
+	for part in ["Drillship","Auger"]:
+		var twins = viewport.find_children(part,"MeshInstance3D",true,false)
+		assert(twins.size()==2 and twins[0].mesh==twins[1].mesh)
+		for hull in twins:
+			assert(hull.material_override.get_shader_parameter("damage")>.5)
+			for v in hull.global_transform*hull.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				assert(frame.has_point(camera.unproject_position(v)),"Clipped %s in Two tugs down"%part)
+
 func guardian_receipt(sector):
 	change_scene_to_file("res://scenes/ui/MissionResults.tscn")
 	await scene_changed
@@ -21,7 +32,10 @@ func guardian_receipt(sector):
 	assert(not find.is_visible_in_tree() and (find.scale == Vector2.ONE) == (sector==2))
 	await capture("story-"+str(sector))
 	if sector==1:
-		await frames(405)
+		check_wrecks(camera)
+		await frames(388)
+		check_wrecks(camera)
+		await frames(17)
 	elif sector==2:
 		click(caption)
 		await frames()
@@ -42,6 +56,106 @@ func check_crew(cleared):
 	assert(deck.has_node("Iva") == (cleared>=3))
 	assert(deck.has_node("Pa") == (cleared>=4))
 	assert(deck.has_node("Ma") == (cleared>=6))
+	for i in 6:
+		var stand = deck.get_node_or_null("Trophy%d"%i)
+		assert((stand!=null) == (i<cleared))
+		if not stand: continue
+		var model = stand.get_node("Warden")
+		assert(model.get_node("Port").position.x < -10 and model.get_node("Starboard").position.x > 10)
+		assert(not model.get_node("Port/BurstLens").visible and not model.get_node("Starboard/BurstLens").visible)
+		if DisplayServer.get_name()!="headless":
+			var emblem = model.get_node("LeftCover").get_instance_shader_parameter("panel_print").x
+			var marks = stand.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+			assert(emblem == 21+i and marks.has(Vector2(emblem,0)), "Wrong Bridge medal for sector "+str(i))
+
+# Optional close-up replay. Sample every other rendered frame; leave the
+# mission camera in control and follow the chassis with the crop alone.
+func record_guardian(boss,player):
+	var camera = root.get_camera_3d()
+	var rig = camera.get_parent().get_node("Warden")
+	var board = camera.get_parent().get_node("EnergyBoard")
+	var sector = boss.Sector
+	var scale = Vector2(root.size)/root.get_visible_rect().size
+	var size = Vector2i(root.size.x*2/5,root.size.y*3/5)
+	var cover = rig.get_node("LeftCover")
+	current_scene.get_node("Hud").hide()
+	for tick in range(-22,110):
+		if tick == 0:
+			var momentum = boss.velocity
+			boss.TakeDamage(ceili(boss.MaxHealth*(.51 if sector in [0,5] else .71)),player)
+			assert(boss.Enraged and boss.velocity==momentum)
+		if tick == 15: assert(cover.top_level and cover.visible)
+		if tick == 42:
+			assert(not cover.visible)
+			if sector==5: boss.TakeDamage(ceili(boss.MaxHealth*.20),player)
+		if tick%2==0:
+			await RenderingServer.frame_post_draw
+			var center = camera.unproject_position(rig.global_position)*scale
+			# Leave room for the rider at the edges and for the raised diadem.
+			var feet = camera.unproject_position(board.global_position)*scale
+			center += (feet-center)*Vector2(.12,0 if sector==5 else .16)
+			var origin = Vector2i(center)-size/2
+			origin = origin.clamp(Vector2i.ZERO,root.size-size)
+			var crop = Rect2i(origin,size)
+			assert(crop.has_point(Vector2i(feet)))
+			var image = root.get_texture().get_image().get_region(crop)
+			assert(image.save_png("user://smoke-guardian-motion-%d-%02d.png"%[sector,(tick+22)/2])==OK)
+		await physics_frame
+	current_scene.get_node("Hud").show()
+
+func transfer_crop():
+	return Rect2i(root.size.x*2/15,root.size.y/15,root.size.x*2/3,root.size.y*2/3)
+
+func check_extraction(player,beam,record):
+	var camera = root.get_camera_3d()
+	var view = camera.get_parent()
+	var mark = beam.get_node("LandingMark")
+	var rider = view.get_node("Rider")
+	var board = view.get_node("EnergyBoard")
+	var start = player.global_position
+	var tile = current_scene.get_node("LevelRoot/TileLevelIndustrial/TileGenerator").get_children().filter(
+		func(t):return t.has_method("GetGroundYAt")).back()
+	var ground = tile.global_position.y+tile.GetGroundYAt(start.x-tile.global_position.x)
+	assert(view.get_node("OrbitalBeam")==beam and mark.material_override==beam.material_override)
+	assert(absf(start.y-ground)<1 and beam.global_position.is_equal_approx(Vector3(start.x,1-ground,0)),
+		str([start,ground,beam.global_position]))
+	assert(mark.global_position.is_equal_approx(beam.global_position) and mark.global_basis.y.dot(Vector3.UP)>.99)
+	assert(not view.has_node("CourierShuttle") and not view.has_node("FreightCase"))
+	assert(current_scene.get_node("Hud/Objective").text.is_empty())
+	if DisplayServer.get_name()!="headless":
+		var header = view.get_node("ExtractionGate/On/Arrows")
+		for i in 8:
+			var corner = header.to_global(header.get_aabb().get_endpoint(i))
+			assert(beam.to_local(corner).z < 0,"Gate header crosses the orbital beam")
+		for effect in ["AttackGeometry","ImpactGeometry","SmokeGeometry"]:
+			assert(view.get_node(effect).mesh.get_surface_count()==0)
+	var previous = 1.35
+	var docked
+	for tick in 112:
+		if tick in [10,31,47,70]:
+			assert(beam.visible and rider.visible and board.visible)
+			if tick==47: docked = [rider.position,board.position]
+			if tick==70:
+				var rise = rider.position-docked[0]
+				assert(rise.y>90 and rise.distance_to(board.position-docked[1])<3)
+				assert(not view.get_node("RiderContact").visible)
+			if DisplayServer.get_name()!="headless":
+				var age = beam.material_override.get_shader_parameter("age")
+				assert(age>0 and age<previous)
+				previous = age
+		if tick == 47 and DisplayServer.get_name()!="headless":
+			assert(camera.size>410 and previous>.42 and previous<.63)
+			await capture("transfer-out")
+		elif tick==69 and DisplayServer.get_name()!="headless":
+			await capture("transfer-rising")
+		elif record and tick==23:
+			await capture("transfer-ring")
+		else:
+			if record and tick%2 == 0: await motion_frame("extraction",0,tick,transfer_crop())
+			await physics_frame
+	assert(not beam.visible and not mark.is_visible_in_tree() and not rider.visible and not board.visible)
+	assert(player.global_position == start)
+	assert(current_scene.IsMissionComplete() and not player.can_process())
 
 func check_gantries():
 	var view = root.get_camera_3d().get_parent()
@@ -76,6 +190,7 @@ func check_gantries():
 
 func run():
 	var state = root.get_node("GameState")
+	var film = DisplayServer.get_name()!="headless" and "--guardian-motion" in OS.get_cmdline_user_args()
 	var fixtures = load("res://tools/CampaignFixtures.cs").new()
 	root.add_child(fixtures)
 	assert(fixtures.CheckOrganizer(state))
@@ -100,6 +215,7 @@ func run():
 	var player = current_scene.get_node("Player")
 	assert(player.GodMode and current_scene.has_node("LevelRoot/TileLevelIndustrial/SpawnedActors/MovingTarget"))
 	assert(not current_scene.find_child("CourierShuttle",true,false))
+	assert(not current_scene.find_child("OrbitalBeam",true,false))
 	if DisplayServer.get_name() != "headless":
 		for voice in ["Board","Air"] if radio_playing() else ["Orbit","Pulse","Board","Air"]:
 			assert(state.get_node("Sounds/"+voice).playing)
@@ -276,8 +392,21 @@ func run():
 			assert(fixtures.LaunchFirstSector(state,i))
 			change_scene_to_file("res://scenes/world/World.tscn")
 		await scene_changed
+		var record = DisplayServer.get_name()!="headless" and "--extraction" in OS.get_cmdline_user_args()
+		if i==1 and record:
+			# Hold still on the next landing for a side-by-side playback.
+			var hud = current_scene.get_node("Hud")
+			hud.hide()
+			var crop = transfer_crop()
+			# Keep the right-hand gantry caption out and the deck in view.
+			crop.position = Vector2i(0,root.size.y/10)
+			for tick in 86:
+				if tick%2 == 0: await motion_frame("touchdown",0,tick,crop)
+				await physics_frame
+			hud.show()
 		await frames(5)
 		check_gantries()
+		var orbital = root.get_camera_3d().get_parent().get_node("OrbitalBeam")
 		player = current_scene.get_node("Player")
 		var actors = current_scene.get_node("LevelRoot/TileLevelIndustrial/SpawnedActors")
 		if i == 20:
@@ -291,15 +420,21 @@ func run():
 			await capture("guardian-intro-0")
 			var settings = load("res://tools/MobFixtures.cs").new()
 			current_scene.add_child(settings)
-			settings.SetFeedback(true,false)
-			var momentum = boss.velocity
-			boss.TakeDamage(ceili(boss.MaxHealth * 0.51),player)
-			assert(boss.Enraged and not momentum.is_zero_approx() and boss.velocity==momentum)
 			var keeper = root.get_camera_3d().get_parent().get_node("Warden")
 			var lens = keeper.get_node("Port/BurstLens")
+			var gauge = keeper.get_node("Mantle/PressureGauge")
 			var drive = keeper.get_node("LeftDrive").basis
-			await frames(5)
-			assert(keeper.get_node("LeftDrive").basis.is_equal_approx(drive))
+			if film:
+				await record_guardian(boss,player)
+			else:
+				settings.SetFeedback(true,false)
+				var momentum = boss.velocity
+				boss.TakeDamage(ceili(boss.MaxHealth * 0.51),player)
+				assert(boss.Enraged and not momentum.is_zero_approx() and boss.velocity==momentum)
+				await frames(5)
+				assert(keeper.get_node("LeftDrive").basis.is_equal_approx(drive))
+				if DisplayServer.get_name()!="headless":
+					assert(gauge.get_instance_shader_parameter("dial_axis").is_equal_approx(Vector2.from_angle(2.67)))
 			assert(not keeper.get_node("LeftCover").visible)
 			settings.SetVisualOptions(false)
 			var charged = false
@@ -310,6 +445,9 @@ func run():
 			assert(charged and boss.PressWarning and lens.get_instance_shader_parameter("charge")<0)
 			assert(not keeper.get_node("LeftDrive").basis.is_equal_approx(drive))
 			await frames(24)
+			if DisplayServer.get_name()!="headless":
+				var axis = gauge.get_instance_shader_parameter("dial_axis")
+				assert(axis.is_normalized() and axis.angle()<2.2, "Gauge did not follow the press")
 			await capture("keeper")
 			await frames(37)
 			await capture("impact-0")
@@ -334,18 +472,33 @@ func run():
 			player.position.x = gate.position.x
 			await frames(3)
 			assert(arrows.get_instance_shader_parameter("signal_mark").y < .1)
+		elif i==1:
+			var gate = current_scene.get_node("LevelRoot/TileLevelIndustrial/ExtractionZone")
+			player.position = gate.position+Vector2(2,-72)
+			await frames(3)
 		else:
 			current_scene.TryCompleteMission()
 		assert(current_scene.IsMissionComplete())
 		assert(fixtures.CheckStory(state,i+1))
 		if i==0:
-			await frames(47)
-			assert(current_scene.find_child("CourierShuttle",true,false).visible)
-			assert(current_scene.find_child("FreightCase",true,false).scale.x>.8)
-			await capture("transfer-out")
-			await frames(65)
-			assert(not current_scene.find_child("CourierShuttle",true,false).visible)
-			assert(current_scene.IsMissionComplete() and not player.can_process())
+			await check_extraction(player,orbital,record)
+		elif i==1:
+			# The ring stays on the deck on an airborne finish.
+			var options = load("res://tools/MobFixtures.cs").new()
+			current_scene.add_child(options)
+			var gate = current_scene.get_node("LevelRoot/TileLevelIndustrial/ExtractionZone")
+			assert(absf(orbital.position.x-player.global_position.x)<.1)
+			assert(absf(orbital.position.y+gate.position.y+15)<.1 and -player.position.y-orbital.position.y>70)
+			options.SetFeedback(false,true)
+			await frames(43)
+			assert(orbital.is_visible_in_tree())
+			if DisplayServer.get_name()!="headless": assert(orbital.material_override.get_shader_parameter("dim"))
+			if record: await capture("transfer-airborne")
+			options.SetFeedback(true,false)
+			await frames(45)
+			assert(not orbital.visible and orbital.get_parent().get_node("Rider").visible)
+			if record: await capture("transfer-steady")
+			options.SetVisualOptions(false)
 		await frames(3)
 	await guardian_receipt(0)
 	state.LoadData()
@@ -402,18 +555,21 @@ func run():
 		var guard = rig.get_node("LeftCover")
 		assert(guard.visible and not guard.top_level)
 		await capture("guardian-intro-"+str(sector))
-		guardian.TakeDamage(ceili(guardian.MaxHealth * (0.51 if sector==5 else 0.71)),player)
-		await frames(15)
-		assert(guard.visible and guard.top_level)
-		if sector==5:
-			await capture("guardian-shed")
-			await frames(26)
-			assert(not guard.visible and rig.get_node("Mantle").position.y<5)
-			await capture("guardian-open")
-			guardian.TakeDamage(ceili(guardian.MaxHealth * .20),player)
-			await frames(69)
+		if film:
+			await record_guardian(guardian,player)
 		else:
-			await frames(95)
+			guardian.TakeDamage(ceili(guardian.MaxHealth * (0.51 if sector==5 else 0.71)),player)
+			await frames(15)
+			assert(guard.visible and guard.top_level)
+			if sector==5:
+				await capture("guardian-shed")
+				await frames(26)
+				assert(not guard.visible and rig.get_node("Mantle").position.y<5)
+				await capture("guardian-open")
+				guardian.TakeDamage(ceili(guardian.MaxHealth * .20),player)
+				await frames(69)
+			else:
+				await frames(95)
 		assert(not guard.visible and not rig.get_node("RightCover").visible)
 		if sector==5:
 			var mantle = rig.get_node("Mantle")
@@ -547,5 +703,9 @@ func run():
 		assert(current_scene.get_node("Deck/Dialogue").stream.resource_path.ends_with("Crew.wav"))
 		assert(not current_scene.has_node("Deck/Receiver"))
 	await capture("family-home")
+	if DisplayServer.get_name()!="headless":
+		# Between the two lines of radio chatter the full Bridge display is clear.
+		await frames(169)
+		await capture("guardian-trophies")
 	fixtures.queue_free()
 	await finish("SECTOR SMOKE PASSED")

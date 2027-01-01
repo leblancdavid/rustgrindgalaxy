@@ -18,13 +18,13 @@ The [wall gallery](art/RideWalls.jpg) shows both variants in all 22 regions. Wit
 
 ## Starts, approaches and exits
 
-![Shaft Nine, campaign start, final approach, locked and ready states, shuttle pickup, guardian warning and race finish](art/GateStudy.jpg)
+![Shaft Nine, campaign start, final approach, locked and ready states, orbital extraction, guardian warning and race finish](art/GateStudy.jpg)
 
-[Watch the gate unlock and the shuttle arrive at half speed](art/GateMotion.webp)
+[Watch the gate unlock and Ren beam up at half speed](art/GateMotion.webp) · [Compare landing and extraction at riding speed](art/OrbitalTransfer.webp)
 
 - **Start:** Lift wheels, return cables and gold arrows frame the Shaft Nine sign. A campaign ride starts under the sector number and moving winch. Follow the cyan arrows beside **START**. Ren can already move.
 - **Approach:** The last gantry points to **EXTRACTION** 480 mission pixels ahead on an ordinary final stretch. **GUARDIAN** and amber warning stripes mark an arena approach. The gantry sits before the fight to keep the first volley in view.
-- **Extraction:** An amber cross and three closed pairs of bolts mean tasks remain. The green arrows light up as the bolts retract, top pair first. With Reduced Motion on, the bolts move straight to their final positions. The arrows dim when Ren crosses, leaving the shuttle beam and cargo visible.
+- **Extraction:** An amber cross and three closed pairs of bolts mean tasks remain. The green arrows light up as the bolts retract, top pair first. The arrows dim when Ren crosses. The landing ring forms under the board and the beam carries Ren back to orbit. With Reduced Motion on, the bolts move straight to their final positions and the beam stays off.
 - **Race:** The checkered stripe continues above the arch. A jump across the finish counts at any height. Solo trials keep the region signs and omit the inactive event markers.
 
 ## Trackside fixtures and background equipment
@@ -37,8 +37,8 @@ The [wall gallery](art/RideWalls.jpg) shows both variants in all 22 regions. Wit
 | Legs under a grind rail | Steel clamps and wide feet support the rail. On tall supports the fork extends below the truss. Grind along the bright top edge. |
 | Small colored lamp | A hood and cage surround the glass. Its light falls on the deck. A checkpoint has a rising beam and a check mark. |
 | Platforms below the deck | Service crews store loose scrap and strapped metal here. Empty racks expose the retaining arms. |
-| Distant towers | Round pulleys carry freight cables across the Industrial skyline. Follow the hooks and suspended bins to trace each span. |
+| Distant towers | Round pulleys carry freight cables across the Industrial skyline. Look for [hooks, cases and bundles of beams](art/CableLines.webp). |
 
 The [Gun Deck rack and hoist](art/GunDeck.jpg) use blue steel. The horizontal rounds have silver noses, brass bands and a retaining strap. The same rack fits beside the track, on the bunker roof and at the foot of the hoist. The twin cannons behind the observation port are unchanged.
 
-**Capture notes:** The region signs, walls and trackside samples use test routes to compare regions. The opening ride, campaign gantries and shuttle use regular mission scenes. The playback starts with a test mission that grants the required minerals to show the lock retracting, then cuts to a campaign extraction.
+**Capture notes:** The region signs, walls and trackside samples use test routes to compare regions. The opening ride, campaign gantries and extraction use regular mission scenes. The playback starts with a test mission that grants the required minerals to show the lock retracting, then cuts to a campaign extraction.

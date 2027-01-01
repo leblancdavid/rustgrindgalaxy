@@ -5,6 +5,109 @@ using System.Linq;
 
 public partial class CampaignFixtures : Node
 {
+    public bool StageExploration(GameState state)
+    {
+        if (!GameState.Smoke || state.FullKit || state.ActiveMission!=null) return false;
+        var data = state.Data;
+        Check(Enumerable.Range(0,5).Select(Campaign.UpgradeCost).SequenceEqual([25,50,130,260,465]) &&
+            Enumerable.Range(0,5).Select(Campaign.MiningUpgradeCost).SequenceEqual([30,45,90,150,225]) &&
+            Enumerable.Range(0,7).Select(Campaign.SystemCost).SequenceEqual([20,35,75,130,200,285,330]),"upgrade curve");
+        data.HullLevel = data.Reactor = data.MiningShipLevel = 2;
+        data.Scrap = 89;
+        data.RecoveredMinerals[MineralType.Azure] = 40;
+        state.Purchase(GameState.Upgrade.Hull);
+        state.UpgradeMiningShip();
+        state.ImproveSystem("Reactor");
+        Check(data.HullLevel==2 && data.MiningShipLevel==2 && data.Reactor==2 && data.Scrap==89 && data.TotalMinerals==40,
+            "third levels reject short payments");
+        data.Scrap++;
+        state.Purchase(GameState.Upgrade.Hull);
+        Check(data.HullLevel==3 && data.Scrap==0 && data.TotalMinerals==0,"mixed third level");
+        data.Scrap = 90;
+        data.RecoveredMinerals[MineralType.Azure] = 75;
+        state.UpgradeMiningShip();
+        state.ImproveSystem("Reactor");
+        Check(data.Reactor==3 && data.MiningShipLevel==3 && data.Scrap==0 && data.TotalMinerals==0,"exact third levels");
+
+        // Choose a known sequence to exercise movement, marks, clocks and
+        // late failure without depending on the random survey order.
+        data.Sector = Campaign.Last;
+        data.Objective = 6;
+        data.CompletedMissionCount = 111;
+        data.Scrap = 100;
+        data.Core = 5;
+        data.Armor = data.Reactor = 12;
+        data.WorkshopUnlocked = true;
+        state.PinRecipe(state.FindGear("starter-Flip").Trick.Slots[TrickTrigger.OnComplete]);
+        for (int i=0;i<5;i++)
+            Check(!Campaign.ExplorationReward(data,state.GenerateDiscovery(ProbeTier.Basic)),"no early exploration grant");
+        var site = state.GenerateDiscovery(ProbeTier.Basic);
+        // Same-second discoveries put the new destination at the bottom of the list.
+        foreach (var discovery in data.Discoveries) discovery.CreatedAtUnix = site.CreatedAtUnix;
+        var area = site.Areas[0];
+        area.Approach = [MissionGoal.Salvage,MissionGoal.Hunt,MissionGoal.RailRush];
+        area.Goal = MissionGoal.Timed;
+        Check(Campaign.ExplorationReward(data,site) && Campaign.ValidStages(area,site.Sector),"sixth destination");
+        return state.SaveCampaign() && state.OpenSlot(1,false,0);
+    }
+
+    public bool CheckStageTrial(GameState state)
+    {
+        if (!GameState.Smoke || !state.OpenSlot(1,false,0)) return false;
+        var site = state.Data.Discoveries[5];
+        var area = site.Areas[0];
+        if (!state.StartTrial(site,0)) return false;
+        var trial = state.ActiveMission!;
+        Check(area.TrialBiomePassages && area.TrialExpandedRoute && area.TrialNewCrossings && area.TrialMineralRails &&
+            trial.Route.MineralRails && trial.Route.NewCrossings && trial.Route.Expanded && trial.RunSeed==area.TrialSeed &&
+            trial.Route.Segments.Count==MissionRoute.Length(site.DifficultyTier) &&
+            trial.Route.Segments.Any(s=>s.Traversal?.Event==RideEvent.Signal),"only the final stage enters Arcade");
+        state.EndPractice();
+        int tools = state.Data.Extractors;
+        Check(state.PrepareMission(site.Id) && state.ActiveMission is { Goal:MissionGoal.Timed, OnApproach:false,
+            ExplorationReward:false, CampaignObjective:false } && state.ConfirmLanding(),"direct final revisit");
+        state.CompleteActiveMission(new Dictionary<MineralType,int>(),0);
+        Check(state.Data.Extractors==tools && state.Data.Installers==tools && state.Data.Objective==7 &&
+            area.Clears==2 && area.TrialSeed==trial.RunSeed,"no repeat exploration bonus");
+
+        Check(state.PrepareMission(site.Id,1) && state.ConfirmLanding(),"launch second area");
+        var run = state.ActiveMission!;
+        Check(run.OnApproach && run.Goal!=site.Areas[1].Goal,"capture approach");
+        state.CaptureLaunch(run);
+        state.FailActiveMission();
+        Check(state.PrepareReplay(true,"",true) && state.ActiveMission!.Goal==run.Goal &&
+            state.ActiveMission.Route.Segments.Select(s=>s.Kind).SequenceEqual(run.Route.Segments.Select(s=>s.Kind)),
+            "replay saved stage on the same terrain");
+        state.FailActiveMission();
+
+        // Finishing a different area here must not pay again. A seventh
+        // discovery pays its own bonus, with just one medal for the sector.
+        var next = state.GenerateDiscovery(ProbeTier.Basic);
+        foreach (var destination in new[] { state.GetDiscovery(site.Id), next })
+        {
+            bool extra = destination == next;
+            var stock = state.Data.RecoveredMinerals[destination.PrimaryMineral];
+            Check(state.PrepareMission(destination.Id,1) && FinishApproaches(state)==3 &&
+                state.ActiveMission!.ExplorationReward==extra && state.ConfirmLanding(),"pending site bonus");
+            state.CompleteActiveMission(new Dictionary<MineralType,int>(),0);
+            if (extra) tools++;
+            Check(state.Data.RecoveredMinerals[destination.PrimaryMineral]==stock+(extra ? Campaign.ExplorationMinerals : 0) &&
+                state.Data.Extractors==tools && state.Data.Installers==tools,"one bonus per additional destination");
+        }
+        state.DeployDrill(site.Id);
+        state.DispatchMiningShip(site.Id);
+        Check(state.PrepareMission(site.Id,2) && state.ConfirmLanding(),"industry approach");
+        state.FailActiveMission();
+        Check(!state.ExpeditionReady && state.Data.DrillTrips==5 && state.PrepareMission(site.Id,2) &&
+            state.ConfirmLanding() && state.ActiveMission!.OnApproach,"failed stage leaves industry unchanged");
+        var stockBefore = state.Data.RecoveredMinerals[site.SecondaryMineral];
+        state.CompleteActiveMission(new Dictionary<MineralType,int>(),0);
+        Check(state.ExpeditionReady && state.Data.DrillTrips==4 && state.LastMissionResult!.DrillYield==7 &&
+            state.Data.RecoveredMinerals[site.SecondaryMineral]==stockBefore+7,"stage extraction advances both mining operations");
+        return state.SaveError=="" && state.OpenSlot(1,false,0) && state.Data.Objective==9 &&
+            state.Data.Medals.Count(m=>m=="Last Orbit explorer")==1 && state.Data.Installers==2 && state.Data.Extractors==2;
+    }
+
     public bool StageOrganizer(GameState state)
     {
         if (!GameState.Smoke || state.FullKit) return false;
@@ -12,6 +115,12 @@ public partial class CampaignFixtures : Node
         if (!state.PrepareMission(first.Id) || !state.ConfirmLanding()) return false;
         state.CompleteActiveMission(new Dictionary<MineralType,int>(),70);
         state.ClearLastMissionResult();
+        state.Modify(GameState.Work.Unlock,"starter-Flip",TrickTrigger.OnComplete);
+        var data = state.Data;
+        var sample = data.Loose.Single();
+        for (int i=0;i<24;i++) data.Loose.Add(sample with { InstanceId=$"test-{i}" });
+        data.Favorites.Add("test-1");
+        data.Locked.Add("test-2");
         return state.SaveCampaign();
     }
 
@@ -20,9 +129,10 @@ public partial class CampaignFixtures : Node
         if (!GameState.Smoke || state.FullKit || state.ActiveMission!=null) return false;
         state.Data.Sector = sector;
         state.Data.Objective = steps==2 ? 6 : 13;
-        var site = sector==0 && steps==3 ? state.Data.Discoveries[0] : state.GenerateDiscovery(ProbeTier.Basic);
+        var site = sector==0 ? state.Data.Discoveries[steps==2 ? 1 : 0] : state.GenerateDiscovery(ProbeTier.Basic);
         MissionGoal goal = sector>0 ? MissionGoal.Extraction : steps==2 ? MissionGoal.Timed : MissionGoal.Freestyle;
         if (!state.PrepareMission(site.Id,Array.FindIndex(site.Areas,a=>a.Goal==goal))) return false;
+        FinishApproaches(state);
         var run = state.ActiveMission!;
         return run.SignalSteps==steps && run.Route.Segments.Count(s=>s.Traversal?.Event==RideEvent.Signal)==1 &&
             (goal!=MissionGoal.Freestyle || run.Route.Segments.Any(s=>s.Traversal==TraversalTile.Freestyle));
@@ -148,12 +258,32 @@ public partial class CampaignFixtures : Node
         return site != null && state.PrepareMission(site.Id,state.NextArea(site));
     }
 
+    private static int FinishApproaches(GameState state, int minerals = 0)
+    {
+        int count = 0;
+        while (state.ActiveMission is { OnApproach:true } run)
+        {
+            var site = state.GetDiscovery(run.DiscoveryId);
+            var area = site.Areas[run.AreaIndex];
+            int stage = area.StagesCleared, objective = state.Data.Objective;
+            Check(run.Goal == area.CurrentGoal && !run.CampaignObjective && run.SignalSteps==0 && run.Reward==0 &&
+                run.Route.Segments.Count==MissionRoute.StageLength(run.DifficultyTier,true) && state.ConfirmLanding(),"stage launch");
+            state.CompleteActiveMission(new Dictionary<MineralType,int> { [run.PrimaryMineral] = minerals },0);
+            Check(area.StagesCleared==stage+1 && state.Data.Objective==objective && area.Clears==0 && area.TrialSeed==null &&
+                state.LastMissionResult is { NextStage.Length:>0, Transmission:"", ExplorationReward:false, ScrapReward:0 } &&
+                state.GearFound==1 && !state.StartTrial(site,run.AreaIndex) &&
+                state.SaveError=="" && state.PrepareMission(site.Id,run.AreaIndex),"bank stage without clearing area");
+            count++;
+        }
+        return count;
+    }
+
     // Simulate only the long score and rail requirements for the sector sweep.
     // RouteSmoke also plays both with the rider's actual input.
     public void FinishScoreTasks(GameState state,World world)
     {
         if (GameState.Smoke && state.ActiveMission?.Goal is MissionGoal.RailRush or MissionGoal.Freestyle)
-            world.Credit(1000);
+            world.Credit(state.ActiveMission.Target);
     }
 
     public bool FirstSectorCleared(GameState state) => GameState.Smoke && state.Data.Medals.Contains("Scrap Keeper")
@@ -171,9 +301,11 @@ public partial class CampaignFixtures : Node
             return false;
         for (int i=0;i<Campaign.AreaClears;i++)
         {
-            Check(LaunchNext(state) && state.ConfirmLanding(),"guardian approach");
+            Check(LaunchNext(state) && FinishApproaches(state,30)==Campaign.ApproachCount(sector) &&
+                state.ConfirmLanding(),"guardian approach");
             var mineral = state.ActiveMission!.PrimaryMineral;
-            state.CompleteActiveMission(new Dictionary<MineralType,int> { [mineral] = 20 },18);
+            // Fund the fixed reference build independently of real player income.
+            state.CompleteActiveMission(new Dictionary<MineralType,int> { [mineral] = 30 },45);
         }
         int level = upgraded ? new[] { 4,6,8,9,10,11 }[sector] : 0;
         if (sector == 0) state.Equip(state.Data.Inventory[0].Build(),2);
@@ -234,6 +366,8 @@ public partial class CampaignFixtures : Node
                 var chart = Campaign.Chart(new DiscoveryRecord { Sector=sector,Seed=731+i },i);
                 var goals = chart.Take(Campaign.AreasPerSite).Select(a => a.Goal).ToHashSet();
                 Check(goals.Count == Campaign.AreasPerSite && !goals.Contains(MissionGoal.Boss),"distinct areas");
+                Check(chart.All(a=>Campaign.ValidStages(a,sector) &&
+                    a.Approach.Length==(a.Goal==MissionGoal.Boss ? 0 : Campaign.ApproachCount(sector))),"distinct untimed stages");
                 Check(chart.Length == Campaign.AreasPerSite + (i == 0 ? 1 : 0) &&
                     (i != 0 || chart[Campaign.Signal].Goal == MissionGoal.Boss),"one guardian signal");
                 if (i < sites) pool.UnionWith(goals);
@@ -372,13 +506,21 @@ public partial class CampaignFixtures : Node
             var legacy = System.Text.Json.JsonSerializer.SerializeToNode(old)!.AsObject();
             legacy.Remove("Style");
             legacy.Remove("Daily");
+            legacy.Remove("PinnedChip");
+            // An older late-sector chart must not acquire approaches on load.
+            legacy["Sector"] = Campaign.Last;
+            legacy["Discoveries"]![0]!["Sector"] = Campaign.Last;
             foreach (var landing in legacy["Discoveries"]![0]!["Areas"]!.AsArray())
-                foreach (string key in new[] { "TrialSeed", "TrialOpening", "TrialBiomePassages", "TrialGravityDrop", "TrialExpandedRoute", "TrialNewCrossings", "TrialMineralRails", "Trial" })
+                foreach (string key in new[] { "TrialSeed", "TrialOpening", "TrialSignal", "TrialBiomePassages", "TrialGravityDrop", "TrialExpandedRoute", "TrialNewCrossings", "TrialMineralRails", "Trial", "Approach", "StagesCleared" })
                     landing!.AsObject().Remove(key);
             System.IO.File.WriteAllText(path,legacy.ToJsonString());
             Check(state.Preview(1).Time > 0 && state.OpenSlot(1,false,0), "load four-key save");
             Check(state.Data.Style.Available==1 && state.Data.Daily==null && !state.StartTrial(site),
                 "older slot starts with original colors and no uncleared race");
+            Check(state.Data.Discoveries[0].Areas.All(a=>!a.TrialBiomePassages && !a.TrialGravityDrop && !a.TrialExpandedRoute &&
+                !a.TrialNewCrossings && !a.TrialMineralRails && !a.OnApproach && a.StageLabel=="") &&
+                state.Data.Discoveries[0].Areas.Select(a=>a.CurrentGoal).SequenceEqual(site.Areas.Select(a=>a.Goal)),
+                "older slot keeps its single-stage assignments");
             Check(state.Data.TrickKeys.Count == 1 && state.Data.TrickKeys[3] == "starter-Flip" &&
                 state.Data.Presets[1].Keys.Count == 1 && state.SalePrice(spare.Id) > 0, "retired binding frees the item");
             state.Preset(1,"Use");
@@ -399,6 +541,16 @@ public partial class CampaignFixtures : Node
             state.Data.Locked.Add(part);
             Check(state.SalePrice(spare.Id) == 0,"protected installed part keeps its host safe");
             state.Data.Locked.Remove(part);
+            state.Data.WorkshopUnlocked = true;
+            state.PinRecipe(spare.Trick.Slots.Values.First());
+            Check(state.SalePrice(spare.Id)==0,"pin protects the host");
+            state.SellItems([spare.Id]);
+            Check(state.FindGear(spare.Id)!=null,"cannot bulk scrap a pinned chip");
+            state.PinRecipe(null);
+            var starter = state.FindGear("starter-Flip").Trick.Slots[TrickTrigger.OnComplete];
+            state.PinRecipe(starter);
+            state.Modify(GameState.Work.Inject,"starter-Flip",TrickTrigger.OnComplete);
+            Check(starter.Rank==1 && state.Data.PinnedChip=="" && state.RecipeProgress().Text=="","upgrade clears pin");
             int balance = state.Data.Scrap;
             BlockWrite(() =>
             {
@@ -434,6 +586,26 @@ public partial class CampaignFixtures : Node
         RejectInvalid(d => d.Discoveries[0].Areas[0].TrialExpandedRoute = true);
         RejectInvalid(d => d.Discoveries[0].Areas[0].TrialNewCrossings = true);
         RejectInvalid(d => d.Discoveries[0].Areas[0].TrialMineralRails = true);
+        RejectInvalid(d => d.Discoveries[0].Areas[0].Approach = null);
+        RejectInvalid(d => d.Discoveries[0].Areas[0].StagesCleared = 1);
+        RejectInvalid(d => d.Discoveries[0].Areas[0].Approach = [MissionGoal.Boss]);
+        RejectInvalid(d =>
+        {
+            d.Sector = d.Discoveries[0].Sector = Campaign.Last;
+            d.Discoveries[0].Areas[0].Approach = [MissionGoal.Hunt,MissionGoal.Hunt,MissionGoal.RailRush];
+        });
+        RejectInvalid(d =>
+        {
+            d.Sector = d.Discoveries[0].Sector = 1;
+            d.Discoveries[0].Areas[0] = new() { Goal = MissionGoal.Siege, Approach = [MissionGoal.Vault] };
+        });
+        RejectInvalid(d =>
+        {
+            d.Sector = d.Discoveries[0].Sector = 1;
+            d.Discoveries[0].Areas[0] = new() { Goal = MissionGoal.Extraction, Approach = [MissionGoal.Hunt],
+                StagesCleared = 1, Visits = 1, TrialSeed = 731 };
+        });
+        RejectInvalid(d => d.Daily = new() { Day = 1, Ticks = 1, TickRate = 0, Recording = Guid.NewGuid() });
         RejectInvalid(d => d.Style.Mastered.Add(200));
         RejectInvalid(d => { d.Style.Best[100] = 299; d.Style.Mastered.Add(100); });
         RejectInvalid(d => d.Daily = new() { Day = GameState.Today, Ticks = TrialRecord.MaxTicks+1, Recording = Guid.NewGuid() });
@@ -467,7 +639,7 @@ public partial class CampaignFixtures : Node
         state.Data.Daily = new() { Day = GameState.Today-1, Ticks = 1, Recording = Guid.NewGuid() };
         Check(state.StartTrial(),"start next daily");
         var race = state.ActiveMission!.Race!;
-        Check(race.FirstTicks<0 && race.Previous.Count==0,"reset daily target");
+        Check(race.PersonalBest==null && race.Previous.Count==0,"reset daily target");
         race.Trace.AddRange(new RiderModel.RacePose[3]);
         BlockWrite(() =>
         {
@@ -481,7 +653,7 @@ public partial class CampaignFixtures : Node
         }, ".daily.ghost");
         state.EndPractice();
         Check(state.OpenSlot(1,false,0) && state.Data.Daily.Ticks==2 && state.StartTrial() &&
-            state.ActiveMission!.Race is { FirstTicks:2, Previous.Count:0 }, "reload time without ghost");
+            state.ActiveMission!.Race is { PersonalBest.Ticks:2, Previous.Count:0 }, "reload time without ghost");
         state.EndPractice();
         System.IO.File.WriteAllText(path,original);
         Check(state.OpenSlot(1,false,0), "restore slot after daily");
@@ -553,6 +725,7 @@ public partial class CampaignFixtures : Node
             site.Areas[failed.AreaIndex].Clears == 0,"failed cargo and permanent reveal");
         state.Modify(GameState.Work.Unlock,"starter-Flip",TrickTrigger.OnComplete);
         int total = Campaign.Objectives * Campaign.Sectors.Length;
+        int stages = 0;
         for (int i = 1; i < total; i++)
         {
             if (Campaign.Gate(d))
@@ -566,6 +739,7 @@ public partial class CampaignFixtures : Node
                 }
             }
             Check(LaunchNext(state),"prepare contract");
+            stages += FinishApproaches(state);
             if (i == 1) Check(state.ActiveMission.Goal == failed.Goal && state.ActiveMission.AreaIndex == failed.AreaIndex,"retry area");
             Check(state.ActiveMission!.CampaignObjective,"objective flag");
             if (d.Objective+1 is 7 or 14) Check(state.ActiveMission.GearBudget >= 2,"milestone cargo");
@@ -605,7 +779,7 @@ public partial class CampaignFixtures : Node
                 Check(d.DrillTrips == 5 && d.Scrap == balance - 15,"drill");
             }
             if (i == 9) Check(d.DrillTrips == 0,"depletion");
-            Check(d.CompletedMissionCount == i+1,"settle once");
+            Check(d.CompletedMissionCount == i+1+stages,"settle once");
         }
         return false;
     }
@@ -623,7 +797,8 @@ public partial class CampaignFixtures : Node
     {
         if (!OS.GetCmdlineUserArgs().Contains("--mission-smoke")) return false;
         var d = state.Data;
-        Check(state.SaveError == "" && Campaign.Finished(d) && d.CompletedMissionCount == Campaign.Objectives * Campaign.Sectors.Length,"reload finale");
+        Check(state.SaveError == "" && Campaign.Finished(d) && d.CompletedMissionCount == 346 &&
+            d.Discoveries.Sum(s=>s.Areas.Sum(a=>a.Clears))==126,"reload finale");
         Check(d.ProbeLaunchCount == 30, "five surveys per sector");
         var site = d.Discoveries.First(s => s.Sector == Campaign.Last);
         Check(state.PrepareMission(site.Id,Campaign.Signal) && state.ActiveMission!.Power == 525 &&

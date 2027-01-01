@@ -73,7 +73,7 @@ public partial class BiomeMob : EnemyBase
             _hopNormal = RailNormal;
             Facing = _hopTo==home ? -1 : 1;
         }
-        _hop = Mathf.Min(1,_hop+dt/.68f);
+        _hop = Mathf.Min(1,_hop+dt*ChillSpeed/.68f);
         float arc = 4*_hop*(1-_hop);
         var previous = Position;
         var end = _hopTo.StartPoint+new Vector2(37,-RideHeight);
@@ -96,7 +96,7 @@ public partial class BiomeMob : EnemyBase
     private void SlideLine(float dt)
     {
         var previous = Position;
-        _along = Mathf.Clamp(_along+dt*_direction*Species.MoveSpeed*.81f*Pace,18,_length-18);
+        _along = Mathf.Clamp(_along+dt*ChillSpeed*_direction*Species.MoveSpeed*.81f*Pace,18,_length-18);
         if (_along<=18) _direction = 1;
         else if (_along>=_length-18) _direction = -1;
         float distance = _along;
@@ -169,6 +169,15 @@ public partial class BiomeMob : EnemyBase
         if (!Grinding && !Rooted && _motion <= 0) base.UpdateSteering(delta);
     }
 
+    protected override void MoveStaggered(float dt)
+    {
+        // A hit stops the rival on a rail. In flight the board still has to
+        // complete its jump while the stagger timer runs.
+        if (!Grinding) base.MoveStaggered(dt);
+        else if (Transferring) ChaseAcrossGap(dt);
+        else Velocity = Vector2.Zero;
+    }
+
     protected override void ExitState(EnemyState state)
     {
         // Interrupts and stagger cancel both the windup and any remaining burst.
@@ -188,9 +197,7 @@ public partial class BiomeMob : EnemyBase
         {
             if (CurrentState == EnemyState.Attack) SetState(EnemyState.Patrol);
         }
-        bool stagger = Grinding && CurrentState==EnemyState.Stagger;
-        if (stagger || !Grinding || !ChaseAcrossGap(dt)) base.UpdateState(dt);
-        if (stagger && !Transferring) SlideLine(0);
+        if (!Grinding || CurrentState==EnemyState.Stagger || !ChaseAcrossGap(dt)) base.UpdateState(dt);
         FaceDirection(Facing);
         FacingNode!.Modulate = IsHurtFlashing ? Colors.Red : Colors.White.Lerp(Colors.OrangeRed, Charge);
         QueueRedraw();

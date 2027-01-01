@@ -17,7 +17,7 @@ public partial class World
         }
         return $"Entering {MissionRoute.Regions[(int)zone].Name}";
     }
-    private int Target => MissionRoute.Targets(_mission.Goal,_mission.DifficultyTier);
+    private int Target => _mission.Target;
     internal float WaveX => _mission.Goal == MissionGoal.Escape
         ? ExtractionZone.Position.X * (1 - Remaining / (MissionRoute.TimeLimit(_mission.Goal,_mission.DifficultyTier)-12f))
         : float.NegativeInfinity;

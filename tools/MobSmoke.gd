@@ -45,6 +45,7 @@ func run():
 		if i == 1: # First airborne target after a ground enemy.
 			assert(helmet.rotation.z > 0.1)
 		assert(sensor.transform.is_finite() and not sensor.transform.is_equal_approx(Transform3D.IDENTITY), mob.name)
+		assert(fixtures.CheckSniperPort(shell), mob.name)
 		assert(shell.scale.is_equal_approx(Vector3.ONE * fixtures.BodyScale(i)), mob.name)
 		if fixtures.BodyName(i) == "SiegeWalker":
 			assert(shell.get_node("Left").position.x < 0 and shell.get_node("Right").position.x > 0)

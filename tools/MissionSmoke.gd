@@ -85,6 +85,32 @@ func check_beam(beacon,beam,camera):
 	assert(camera.unproject_position(top).y < 0)
 	assert(beam.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
+# Verify that both the beacon and the orbital arrival light the top of the
+# frame. Checking the projected mesh alone misses a shader fading too soon.
+func check_sky(camera,beam):
+	if DisplayServer.get_name()=="headless": return
+	# The HUD darkens the sky behind the cargo and distance counters.
+	var hud = current_scene.get_node("Hud")
+	var was_visible = hud.visible
+	hud.hide()
+	paused = true
+	await RenderingServer.frame_post_draw
+	var lit = root.get_texture().get_image()
+	var screen = camera.unproject_position(beam.global_position)
+	var x = roundi(screen.x*lit.get_width()/root.get_visible_rect().size.x)
+	beam.hide()
+	await RenderingServer.frame_post_draw
+	var unlit = root.get_texture().get_image()
+	beam.show()
+	hud.visible = was_visible
+	paused = false
+	var changed = 0
+	for y in 8:
+		for column in range(x-3,x+4):
+			var delta = lit.get_pixel(column,y)-unlit.get_pixel(column,y)
+			if maxf(delta.g,delta.b)>.08: changed += 1
+	assert(changed>=8,str("Missing beam at x=",x," in ",lit.get_size(),": ",changed," samples"))
+
 func check_traffic_lanes(traffic):
 	if DisplayServer.get_name()=="headless": return
 	# Groups can pass at the same X. Include the moving wings, tail fins
@@ -243,9 +269,10 @@ func check_rock_gap(tile, gap):
 		var side = vertices[indices[i]].x <= left+.01
 		assert((vertices[indices[i+1]].x <= left+.01) == side and (vertices[indices[i+2]].x <= left+.01) == side)
 
-func tap(key):
+func tap(key, shift := false):
 	var event = InputEventKey.new()
 	event.keycode = key
+	event.shift_pressed = shift
 	event.pressed = true
 	Input.parse_input_event(event)
 	await frames(2)
@@ -294,6 +321,10 @@ func dummy(player, offset, hp := 2):
 	current_scene.get_node("LevelRoot/TileLevelIndustrial/SpawnedActors").add_child(mob)
 	return mob
 
+func station_stop(bay: String) -> Vector2:
+	var room = current_scene.get_node("Deck/ShipInterior/"+bay+"Bay")
+	return Vector2(room.position.x,278)
+
 func open_bridge():
 	await frames()
 	assert(current_scene.get_node("Deck").visible)
@@ -318,8 +349,8 @@ func inspect_actor(actor, label, size := 62.0, offset := Vector3.ZERO):
 	# Look behind the rail and rider plane for the fixture detail sheet.
 	if actor.has_meta("fixture"):
 		lens.rotation = Vector3.ZERO
-		# Leave the lamp hoods and cage bars in front of the glass intact.
-		lens.near = 486 if actor.get_meta("fixture") in ["Streetlamp","Beacon","Lantern"] else 492
+		# Include the full crystal outcrop and the lamp guards in front of the glass.
+		lens.near = 492 if actor.get_meta("fixture")=="DeckStrip" else 486
 	else:
 		# Keep player effects out of the fuse close-ups without changing their timing.
 		lens.cull_mask = 1 << 19
@@ -607,20 +638,28 @@ func run():
 	loot[0].grab_focus()
 	await capture("loadout")
 	await tap(KEY_ENTER)
+	var destination = root.gui_get_focus_owner().name
+	var original_id = root.gui_get_focus_owner().get_meta("id")
+	assert(destination.begins_with("Slot") and original_id.begins_with("starter-"))
 	await tap(KEY_ENTER)
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	assert((saved.Equipped.values() + saved.TrickKeys.values()).has(recovered.Inventory[-1].Id))
 	root.get_node("GameState").LoadData()
-	assert(actions.get_node("Equip").text.contains("Swap"))
+	# After placement, focus returns to the fitted item and the next action is Pick up.
+	var fitted = root.gui_get_focus_owner()
+	assert(fitted.name == destination and fitted.get_meta("id") == recovered.Inventory[-1].Id)
+	assert(actions.get_node("Equip").text.begins_with("Pick up"))
 	# Restore the displaced starter before checking the fixed six-HP hull.
 	# Random socket passives can change maximum life, dodge and jump height.
 	var spares = screen.find_child("SpareItems", true, false).get_children()
-	var original = spares.filter(func(b): return b.get_meta("id", "").begins_with("starter-") and b.get_meta("id") != "starter-Tail")
+	var original = spares.filter(func(b): return b.get_meta("id", "") == original_id)
 	assert(original.size() == 1)
 	original[0].grab_focus()
 	await tap(KEY_ENTER)
+	assert(root.gui_get_focus_owner().name == destination)
 	await tap(KEY_ENTER)
-	assert(actions.get_node("Equip").text.contains("Swap"))
+	assert(root.gui_get_focus_owner().get_meta("id") == original_id)
+	assert(actions.get_node("Equip").text.begins_with("Pick up"))
 	actions.get_node("Back").pressed.emit()
 	await frames()
 	assert(recovered.Scrap >= 50)

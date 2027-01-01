@@ -33,9 +33,9 @@ func run():
 	var smoke = view.get_node("SmokeGeometry").mesh
 	var blast = preload("res://scenes/effects/ExplosionEffect.tscn")
 	var start = rider.position
-	# Begin all three passes on the same settled lens after the arrival flyby.
+	# Begin all three passes on the same settled lens after the landing.
 	await frames(120)
-	assert(not view.get_node("CourierShuttle").visible)
+	assert(not view.get_node("OrbitalBeam").visible)
 	assert(absf(root.get_camera_3d().size-400)<.05)
 	var focus = root.get_camera_3d().global_position
 	print(RenderingServer.get_video_adapter_name(), " ", root.size)

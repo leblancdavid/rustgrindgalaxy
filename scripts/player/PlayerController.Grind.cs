@@ -11,6 +11,8 @@ public partial class PlayerController : CharacterBody2D
 	public bool OnHighRoad => _activeRail?.Upper == true;
 	private GrindRail? _lateRail;
 	private bool _lateCompleted;
+	internal GrindRail? LandingPreview => TransferAhead && RailRemaining<=RailCourse.ChargeDistance
+		? _activeRail!.Target(JumpCharge) : _edgeGrace>0 ? _lateRail?.Target(JumpCharge) : null;
 	public float RailRemaining
 	{
 		get
@@ -23,6 +25,7 @@ public partial class PlayerController : CharacterBody2D
 			return distance;
 		}
 	}
+	private bool TravellingRail => IsGrinding && Mathf.Abs(_railSpeed) >= MinimumRailEntrySpeed;
 
 	private bool CanStartGrinding(bool wasOnFloor)
 	{
@@ -97,7 +100,7 @@ public partial class PlayerController : CharacterBody2D
 		}
 
 		_activeRail = rail;
-		if (rail.IsSticky || rail.CourseLine>0) _balanceValue = 0;
+		if (rail.HasTraction) _balanceValue = 0;
 		ClearQueuedTrick();
 		if (newGrind)
 		{
@@ -143,7 +146,7 @@ public partial class PlayerController : CharacterBody2D
 		var tangentSpeed = Velocity.Dot(rail.Tangent);
 		var playerSpeed = Velocity.Length();
 
-		if ((rail.IsSticky || rail.CourseLine>0) && Mathf.Abs(Velocity.X)>15)
+		if (rail.HasTraction && Mathf.Abs(Velocity.X)>15)
 			_grindDirection = Mathf.Sign(Velocity.X);
 		else if (!Mathf.IsZeroApprox(tangentSpeed))
 		{
@@ -299,7 +302,7 @@ public partial class PlayerController : CharacterBody2D
 			if (strain < .61f && rail.Strain >= .61f) _sounds?.Play(GameAudio.Cue.Creak);
 
 			_grindElapsedTime += deltaSeconds;
-			if (rail.IsSticky || rail.CourseLine>0) _balanceValue = 0;
+			if (rail.HasTraction) _balanceValue = 0;
 			else UpdateGrindBalance(deltaSeconds, inputDirection);
 
 			if (Mathf.Abs(_balanceValue) >= BalanceMaxOffset - 0.001f)
@@ -335,7 +338,7 @@ public partial class PlayerController : CharacterBody2D
 				_railSpeed += _grindDirection*SolarAcceleration*deltaSeconds;
 			}
 			_railSpeed = Mathf.Clamp(_railSpeed, -maxRailSpeed, maxRailSpeed);
-			if (rail.IsSticky || rail.CourseLine>0)
+			if (rail.HasTraction)
 			{
 				// Keep traction through climbs. Powered transfers govern downhill
 				// speed too, leaving time to charge the next jump even after a dive.
@@ -400,6 +403,9 @@ public partial class PlayerController : CharacterBody2D
 		if (_activeRail is { Mineral: { } mineral } rail && distance>0 &&
 			(mineral!=MineralType.Verdant || Life<Capacity) && rail.AdvanceMineral(distance))
 			PulseMineral(rail,mineral);
+		// The final fraction of a span can trigger a shot just before ExitRail.
+		if (TravellingRail && _normal.Item?.Active.Mode == DuringMode.Distance)
+			RunChannel(0, distance);
 		if (distance > 0 && GetParent() is World)
 			ChangeMomentum(distance*.01f*RailMomentumPer100*VisualForm(ModuleType.Grind).Difficulty,ref _railSpeed);
 		RailTravelled?.Invoke(distance);

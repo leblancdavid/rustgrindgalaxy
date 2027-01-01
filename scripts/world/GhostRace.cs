@@ -11,7 +11,13 @@ internal sealed class GhostRace
     internal readonly List<RacePose> Trace = new();
     internal readonly List<RacePose> Previous = new();
     internal int FirstTicks;
+    internal TrialRecord PersonalBest;
     internal bool Solo;
+    internal bool AutoStart;
+    internal int Index;
+    internal long Seed;
+    // Bump when route generation or the recorded skeleton changes.
+    private const int Format = 1;
     internal int Day;
     internal LandingArea Area;
     internal string Path;
@@ -24,6 +30,9 @@ internal sealed class GhostRace
         using var file = File.Create(Path+".tmp");
         using var compressed = new DeflateStream(file,CompressionLevel.Fastest);
         using var w = new BinaryWriter(compressed);
+        w.Write(Format);
+        w.Write(Seed);
+        w.Write(record.TickRate);
         w.Write(record.Recording.ToByteArray());
         void V(Vector3 v) { w.Write(v.X); w.Write(v.Y); w.Write(v.Z); }
         void B(Basis b) { V(b.X); V(b.Y); V(b.Z); }
@@ -49,7 +58,8 @@ internal sealed class GhostRace
             using var file = File.OpenRead(Path);
             using var compressed = new DeflateStream(file,CompressionMode.Decompress);
             using var r = new BinaryReader(compressed);
-            if (!r.ReadBytes(16).AsSpan().SequenceEqual(record.Recording.ToByteArray())) return;
+            if (r.ReadInt32()!=Format || r.ReadInt64()!=Seed || r.ReadInt32()!=record.TickRate ||
+                !r.ReadBytes(16).AsSpan().SequenceEqual(record.Recording.ToByteArray())) return;
             float F(float limit = 128)
             {
                 float value = r.ReadSingle();

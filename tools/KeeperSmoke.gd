@@ -26,7 +26,7 @@ func run():
 			assert(state.Preset(1,"Use") == "Equipped loadout 1." and state.Power == baseline)
 		if sector == POWER.size()-1:
 			var saved = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-			assert(saved.CompletedMissionCount == 126 and saved.ProbeLaunchCount == 30 and saved.Prestige == 0)
+			assert(saved.CompletedMissionCount == 346 and saved.ProbeLaunchCount == 30 and saved.Prestige == 0)
 	fixture.free()
 	await finish("KEEPER SMOKE PASSED")
 
@@ -94,7 +94,7 @@ func ride_signal(state,sector,upgraded,mode):
 		var choice = ride_log.Tricks["3"]
 		if mode.ends_with("-grabs"):
 			assert(choice.Sockets.During == "judgment_mark" and power == 171)
-			assert(choice.DuringAttacks == choice.Holds)
+			assert(choice.DuringAttacks > choice.Holds if mode == "--hold-grabs" else choice.DuringAttacks == choice.Holds)
 		elif mode == "--ranged-flips":
 			assert(choice.Sockets.OnStart == "cinder_mortar" and power == 170 and fight.Damage.cinder_mortar > 0)
 		else:

@@ -185,6 +185,19 @@ public partial class TileLevelIndustrial : MissionLevel
                         actors.AddChild(rival);
                     }
                 }
+                if (mission.Opening && line == TraversalTile.Ravine)
+                {
+                    // The four middle spans are beyond tractor range from the deck.
+                    foreach (var span in tile.GetChildren().OfType<GrindRail>().Where(r =>
+                        r.Suspended && Mathf.Abs(r.Position.X-MissionRoute.Width/2f)<200))
+                    {
+                        var crystal = pickup.Instantiate<MineralPickup>();
+                        crystal.Position = tile.Position + span.Position + new Vector2(0,-14);
+                        crystal.Mineral = deposit ?? mission.SecondaryMineral;
+                        actors.AddChild(crystal);
+                    }
+                    continue;
+                }
                 if (Fork == null && TraversalTile.GrindLines.Contains(line))
                 {
                     PlaceFork(tile,line,mission,actors,pickup,player.GetParent<World>());
@@ -479,7 +492,7 @@ public partial class TileLevelIndustrial : MissionLevel
         var tiles = TileGenerator.ActiveTiles;
         var decks = Enumerable.Range(0,tiles.Count).Where(i =>
             mission.Route.CanPlaceTarget(i) && tiles[i].GetGroundYAt(MarkerX(i)) != -1).ToArray();
-        int count = MissionRoute.Targets(mission.Goal,mission.DifficultyTier);
+        int count = mission.Target;
         for (int i=0;i<count;i++)
         {
             int index = decks[(2*i+1)*decks.Length/(2*count)];

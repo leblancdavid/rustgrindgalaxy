@@ -16,7 +16,11 @@ public partial class GameState : Node
 
     public (long Time, string Summary) Preview(int slot)
     {
-        string path = PathFor(slot);
+        return PreviewFile(PathFor(slot));
+    }
+
+    private (long Time, string Summary) PreviewFile(string path)
+    {
         if (!FileAccess.FileExists(path)) return (0, "Empty");
         try
         {
@@ -27,6 +31,30 @@ public partial class GameState : Node
             return (date.Ticks, $"{progress}   ·   {date.ToLocalTime():g}");
         }
         catch (Exception) { return (-1, "Unreadable · file protected"); }
+    }
+
+    internal (long Time,string Summary) Backup(int slot) => PreviewFile(PathFor(slot)+".previous");
+
+    internal bool RestoreBackup(int slot,long expectedTime)
+    {
+        if (slot is <1 or >3 || ActiveMission!=null || expectedTime<=0 || Preview(slot).Time>=0 ||
+            Backup(slot).Time!=expectedTime) return false;
+        var path = ProjectSettings.GlobalizePath(PathFor(slot));
+        try
+        {
+            // Keep both the known-good backup and the damaged bytes. Validate
+            // the exact copy we will promote before changing the live slot.
+            System.IO.File.Copy(path+".previous",path+".restore",true);
+            ReadSlot(path+".restore");
+            if (Preview(slot).Time>=0) return false;
+            System.IO.File.Replace(path+".restore",path,$"{path}.{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}.damaged");
+            return OpenSlot(slot,false,0);
+        }
+        catch (Exception error)
+        {
+            GD.PushWarning($"Could not restore slot: {error.Message}");
+            return false;
+        }
     }
 
     public bool OpenSlot(int slot, bool create, long expectedTime)
@@ -233,13 +261,18 @@ public partial class GameState : Node
             .ToList();
     }
 
-    public DiscoveryRecord? GenerateDiscovery(ProbeTier probeTier)
+    public DiscoveryRecord? GenerateDiscovery(ProbeTier probeTier) => Probe(probeTier,null,null);
+
+    internal DiscoveryRecord? Probe(ProbeTier probeTier, DestinationType? alternate, MineralType? target)
     {
         if (_unreadable || ActiveMission != null || !Enum.IsDefined(probeTier)) return null;
+        if ((alternate!=null || target!=null) && (FullKit || Data.CompletedMissionCount==0 || probeTier==ProbeTier.Basic)) return null;
+        if (alternate is not (null or DestinationType.AbandonedShip or DestinationType.AbandonedStation) ||
+            target is { } mineral && (probeTier!=ProbeTier.DeepScan || !Enum.IsDefined(mineral))) return null;
         int price = Campaign.ProbeCost(Data,probeTier);
         if (Data.Scrap < price) return null;
         var (destination, pair) = Campaign.NextDestination(Data);
-        var discovery = _generator.GenerateDiscovery(probeTier,destination,pair,Data.Sector);
+        var discovery = _generator.GenerateDiscovery(probeTier,alternate ?? destination,pair,Data.Sector,target);
         if (Data.CampaignVersion > 0)
         {
             Campaign.Survey(Data, discovery, Power);
@@ -266,7 +299,7 @@ public partial class GameState : Node
         if (discovery == null || _unreadable || ActiveMission != null || !CanLand(discovery,areaIndex)) return false;
 
         var goal = FullKit ? (MissionGoal)areaIndex : Data.CompletedMissionCount == 0
-            ? MissionGoal.Extraction : discovery.Areas[areaIndex].Goal;
+            ? MissionGoal.Extraction : discovery.Areas[areaIndex].CurrentGoal;
         GearFound = 0;
         ActiveMission = BuildRun(discovery,goal,FullKit ? -1 : areaIndex);
         ActiveMission.ArrivalPending = true;
@@ -284,7 +317,7 @@ public partial class GameState : Node
         run.Goal = goal;
         run.AreaIndex = areaIndex;
         if (Data.CampaignVersion > 0) BeginContract(discovery, run);
-        run.Route = new MissionRoute(discovery,run.RunSeed,run.Opening,goal,Math.Max(0,areaIndex),run.SignalSteps);
+        run.Route = new MissionRoute(discovery,run.RunSeed,run.Opening,goal,Math.Max(0,areaIndex),run.SignalSteps,run.OnApproach);
         if (!FullKit) run.RobotColors = run.Route.Owner?.Paint;
         return run;
     }
@@ -320,6 +353,7 @@ public partial class GameState : Node
         }
 
         int bonus = collectedMinerals.Values.Sum() > 0 ? ActiveMission.MineralBonus : 0;
+        if (ActiveMission.ExplorationReward) bonus += Campaign.ExplorationMinerals;
         if (bonus > 0)
         {
             var hauled = new Dictionary<MineralType,int>(collectedMinerals);
@@ -475,7 +509,8 @@ public partial class GameState : Node
             var json = JsonSerializer.Serialize(Data, _jsonOptions);
             var path = ProjectSettings.GlobalizePath(SavePath);
             System.IO.File.WriteAllText(path + ".tmp", json);
-            System.IO.File.Move(path + ".tmp", path, true);
+            if (System.IO.File.Exists(path)) System.IO.File.Replace(path+".tmp",path,path+".previous");
+            else System.IO.File.Move(path+".tmp",path);
             SaveError = "";
         }
         catch (Exception exception)
@@ -501,6 +536,7 @@ public partial class GameState : Node
             Succeeded = succeeded,
             DiscoveryId = mission.DiscoveryId,
             AreaIndex = mission.AreaIndex,
+            StageLabel = mission.StageLabel,
             Style = mission.Style,
             MissionTitle = $"{mission.MissionTitle}  /  {MissionRoute.Goals[(int)mission.Goal]}",
             ThemeLabel = mission.ThemeLabel,

@@ -7,7 +7,9 @@ internal partial class OrbitPreview : Control
 {
     private readonly Texture2D _sky = GameUi.Nebula;
     private SubViewport _ringed, _cratered;
-    private Texture2D _wreck, _station, _belt;
+    private Texture2D _wreck, _station, _belt, _ship;
+    private PlaceholderModels _parts;
+    private PlaceholderModels Parts => _parts ??= new();
     private readonly Dictionary<Faction,Texture2D> _warships = new();
     private readonly List<Button> _markers = new();
     private DiscoveryRecord _site;
@@ -15,13 +17,16 @@ internal partial class OrbitPreview : Control
     private int _count;
     private Color _accent;
     private bool Chart => _markers.Count > 0;
+    private bool FrameCraft => Chart && _site?.DestinationType is DestinationType.AbandonedShip
+        or DestinationType.RivalShip or DestinationType.AbandonedStation;
+    private const float MarkerInset = 56, MarkerHeight = 46;
     private float Radius => Chart ? Mathf.Min(Size.X*.3f,(Size.Y-51)*.5f) : Mathf.Min(Size.X*.22f,Size.Y*.43f);
     private bool Rocky => _site?.DestinationType == DestinationType.BarrenPlanet || _site is { DestinationType: DestinationType.Planet,
         EnvironmentTheme: EnvironmentTheme.Rocky or EnvironmentTheme.Derelict };
 
-    internal static OrbitPreview Create(Color accent, int height) => new()
+    internal static OrbitPreview Create(Color accent, int height, Texture2D ship = null) => new()
     {
-        _accent = accent, CustomMinimumSize = new(0,height), ClipContents = true,
+        _accent = accent, _ship = ship, CustomMinimumSize = new(0,height), ClipContents = true,
         MouseFilter = MouseFilterEnum.Ignore
     };
 
@@ -77,13 +82,13 @@ internal partial class OrbitPreview : Control
             view.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
         }
         if (site.DestinationType == DestinationType.AbandonedShip && _wreck == null)
-            _wreck = GameUi.Craft(this,GameUi.Wreck(new PlaceholderModels(),ShipDeck.MiningShip()),26);
+            _wreck = GameUi.MinerPortrait(this,Parts,wreck:true);
         if (site.DestinationType == DestinationType.AbandonedStation && _station == null)
-            _station = GameUi.Craft(this,new PlaceholderModels().OrbitalStation(),83);
+            _station = GameUi.StationPortrait(this,Parts);
         if (site.DestinationType == DestinationType.Asteroid)
             _belt ??= GameUi.Craft(this,PlaceholderModels.BeltPreview(),94);
         if (site.DestinationType == DestinationType.RivalShip && !_warships.ContainsKey(fleet))
-            _warships[fleet] = GameUi.Craft(this,PlaceholderModels.Warship(fleet),96);
+            _warships[fleet] = GameUi.WarshipPortrait(this,Parts,fleet);
         PositionMarkers();
         QueueRedraw();
     }
@@ -107,7 +112,7 @@ internal partial class OrbitPreview : Control
         for (int i=0;i<_markers.Count;i++)
         {
             var button = _markers[i];
-            button.Size = new(134,46);
+            button.Size = new(134,MarkerHeight);
             var pin = Size*.5f;
             if (i != Campaign.Signal)
             {
@@ -115,6 +120,12 @@ internal partial class OrbitPreview : Control
                 int bits = _site.ChartSeed >> (i*6);
                 float dx = Mathf.Min(Radius*.46f+(bits&7),Size.X*.5f-button.Size.X+14);
                 float dy = Mathf.Clamp(Radius*.44f+((bits>>3)&7),48,Size.Y*.5f-54);
+                if (FrameCraft)
+                {
+                    // Keep the engines and prow between the two rows of callouts.
+                    dx = Size.X*.5f-button.Size.X+12;
+                    dy = Size.Y*.5f-MarkerInset;
+                }
                 pin += new Vector2(side*dx,i<2 ? -dy : dy);
             }
             button.Position = (pin - PinOffset(i)).Round();
@@ -167,6 +178,13 @@ internal partial class OrbitPreview : Control
         var center = Size*new Vector2(Chart ? .5f : _sector != null ? .69f : .53f,.5f);
         float radius = Radius;
         if (radius <= 0) return;
+        // The expedition preview shows the craft facing the selected site.
+        // Leave the drill, Bridge chart and sector views at their own scale.
+        if (_ship!=null)
+        {
+            center.X = Size.X*(Rocky ? .75f : .775f);
+            radius = Mathf.Min(radius,Size.X*(Rocky ? .113f : planet ? .123f : .095f));
+        }
         var skySize = new Vector2(3,1)*Mathf.Max(Size.X/3,Size.Y);
         DrawRect(new Rect2(Vector2.Zero,Size),new Color("09111e"));
         DrawTextureRect(_sky,new Rect2((Size-skySize)*.5f,skySize),false,new Color(1,1,1,.63f));
@@ -174,13 +192,21 @@ internal partial class OrbitPreview : Control
         for (int i=0;i<100;i++)
             DrawCircle(new Vector2(random.NextSingle(),random.NextSingle())*Size,
                 .35f+random.NextSingle()*.6f,new Color("a4c7ee"),true,-1,true);
-        for (int i=0;i<(Chart ? 5 : 19);i++)
+        for (int i=0;i<(Chart || _ship!=null ? 5 : 19);i++)
         {
             var point = new Vector2(random.NextSingle(),random.NextSingle())*Size;
             DrawLine(point,point+new Vector2(1,-.23f)*random.Next(20,90),new Color(i%3==0 ? GameUi.Rust : _accent,.36f),1,true);
         }
         for (int i=1;i<=4;i++)
             DrawArc(center,radius*(1+i*.38f),0,Mathf.Tau,128,new Color(_accent,.22f),1,true);
+        if (_ship!=null)
+        {
+            bool docked = _site==null;
+            float w = Mathf.Min(Size.X*(docked ? .94f : .58f),Size.Y*(docked ? 3 : 2));
+            var pos = Size*new Vector2(docked ? .5f : .296f,.51f);
+            DrawTextureRect(_ship,new Rect2(pos-new Vector2(w*.5f,w*.25f),new Vector2(w,w*.5f)),false);
+            if (docked) return;
+        }
         var tint = _accent.Lerp(Colors.White,.24f);
         if (planet)
         {
@@ -204,6 +230,14 @@ internal partial class OrbitPreview : Control
                 _ => _station
             };
             var size = new Vector2(4.6f,2.3f)*(Chart ? Mathf.Min(radius,Size.X*.225f) : radius);
+            if (FrameCraft)
+            {
+                // The hulls occupy up to 31% of the portrait width in height.
+                // The station's taller antennae fit between the inner pins.
+                float gap = Size.Y-2*MarkerInset-MarkerHeight-4;
+                size.X = Mathf.Min(size.X,Mathf.Max(1,gap/.31f));
+                size.Y = size.X*.5f;
+            }
             DrawTextureRect(craft,new Rect2(center-size*.5f,size),false);
         }
 

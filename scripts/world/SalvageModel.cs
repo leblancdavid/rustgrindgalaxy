@@ -44,12 +44,24 @@ internal partial class SalvageModel : Node3D
 
 public sealed partial class PlaceholderModels
 {
+    // Keep the same material and mineral identity on the long crystals,
+    // the smaller growths at their feet and the chips thrown on impact.
+    private MeshInstance3D OreShard(Node3D parent,LootProp loot,int index,Vector3 center,Vector3 size,float angle=0)
+    {
+        var part = new MeshInstance3D { Mesh = Quartz, MaterialOverride = _gem,
+            Position = center, Scale = size, Rotation = Vector3.Back*angle };
+        parent.AddChild(part);
+        var c = loot.OreColor(index);
+        part.SetInstanceShaderParameter("raw_ore",new Vector4(c.R,c.G,c.B,1+(int)loot.OreMineral(index)));
+        return part;
+    }
+
     internal MeshInstance3D SalvageFragment(Node3D parent,LootProp loot,int i)
     {
         MeshInstance3D part;
         if (loot.Type == LootType.MineralPatch)
         {
-            part = Cowl(parent,default,new(4,9+i,5),loot.OreColor(i),finish:FinishMap.Prism,profile:Quartz);
+            part = OreShard(parent,loot,i,default,new(4,9+i,5));
         }
         else if (loot.Type == LootType.Scrap && i==0)
         {
@@ -95,10 +107,12 @@ public sealed partial class PlaceholderModels
         var leather = new Color("703831");
         var fabric = alloy.Lerp(new Color("d78a4c"),.71f);
         Cowl(root,new(0,-1,0),new(26,22,19),leather,finish:FinishMap.Canvas);
-        Cowl(root,default,new(24,20,21),fabric,finish:FinishMap.Canvas);
+        Cowl(root,default,new(24,20,21),fabric,finish:FinishMap.Canvas)
+            .PrintPanel(PanelPrint.Stitch,PanelPrint.Stitch);
         Cowl(root,new(0,10,0),new(9,29,10),fabric.Lightened(.16f),Mathf.Pi/2,FinishMap.Canvas,Collar);
         parts.Part(new(0,5,10),new(23,9,5),leather,finish:FinishMap.Canvas);
-        parts.Part(new(0,5.7f,11),new(22,8,4),fabric.Lightened(.09f),finish:FinishMap.Canvas);
+        Cowl(root,new(0,5.7f,11),new(22,8,4),fabric.Lightened(.09f),finish:FinishMap.Canvas,profile:Casting)
+            .PrintPanel(PanelPrint.Stitch);
         for (int s=-1;s<=1;s+=2)
         {
             // The webbing returns behind the roll and under the pack.
@@ -109,10 +123,14 @@ public sealed partial class PlaceholderModels
             parts.Part(new(s*7,-2,14.3f),new(4,3.4f,1),ArmorDetails.Alloy);
             parts.Part(new(s*7,-2,15),new(2,1.6f,.6f),leather);
             parts.Part(new(s*13,-4,2),new(6.4f,13,14),leather,s*.09f,finish:FinishMap.Canvas);
-            parts.Part(new(s*13,1,4),new(7,4,13),alloy,s*.09f,finish:FinishMap.Canvas);
+            parts.Part(new(s*13,1,4),new(7,4,13),alloy,s*.09f,finish:FinishMap.Insulation);
             parts.Part(new(s*13,-1,10),new(2.4f,4,2),ArmorDetails.Brass);
+            parts.Part(new(s*13,-1.9f,11),new(1.17f,1.17f,.58f),Ink,Mathf.Pi/4);
+            parts.Part(new(s*13.4f,-6.8f,9),new(4.9f,.68f,.75f),fabric,s*.09f,finish:FinishMap.Braid);
         }
         parts.Part(new(0,-6,11),new(10,5,2),leather,finish:FinishMap.Canvas);
+        parts.Part(new(0,-7,12),new(9,.84f,1),Ink);
+        parts.Part(new(2.82f,-7.66f,12.67f),new(1.13f,2,.66f),ArmorDetails.Brass,-.24f);
         parts.Part(new(0,2,11.9f),new(8,8,4.2f),Ink,Mathf.Pi/4);
         Box(root,new(0,2,14.3f),new(5,5,1),Gold,Mathf.Pi/4);
         parts.Part(new(0,2,15),new(2,2,1),Ice,Mathf.Pi/4);
@@ -128,13 +146,18 @@ public sealed partial class PlaceholderModels
         {
             Cowl(root,new(s*13,0,0),new(23,4,23),Ink,Mathf.Pi/2,FinishMap.Carbon,Collar);
             Cowl(root,new(s*9,0,0),new(22,3,22),Gold,Mathf.Pi/2,profile:Collar);
-            parts.Part(new(s*11,-9.6f,0),new(8,5,18),Steel);
+            parts.Part(new(s*11,-9.6f,0),new(8,5,18),Steel,finish:FinishMap.DeckPlate);
             parts.Part(new(s*11,-9.6f,0),new(4,2,19),Ink);
             parts.Part(new(s*6,9,0),new(3,7,6),Ink,-s*.16f);
-            Cowl(root,new(s*15,0,0),new(14,3,14),Steel,Mathf.Pi/2,profile:Collar);
+            parts.Part(new(s*9,0,10.8f),new(4.4f,3.6f,1.16f),Ink);
+            parts.Part(new(s*9,0,11.46f),new(2.38f,2.38f,.62f),ArmorDetails.Brass,Mathf.Pi/4);
+            parts.Part(new(s*9,0,11.81f),new(1.1f,1.1f,.4f),Ink,Mathf.Pi/4);
+            Cowl(root,new(s*15,0,0),new(14,3,14),Steel,-s*Mathf.Pi/2,profile:Collar)
+                .PrintPanel(top:PanelPrint.Bezel);
             Cowl(root,new(s*16,0,0),new(8,2,8),Ink,Mathf.Pi/2,profile:Collar);
         }
         parts.Part(new(0,13,0),new(14,2.1f,4),ArmorDetails.Alloy);
+        parts.Part(new(0,13,0),new(8,2.56f,4.46f),Steel,finish:FinishMap.Grate);
         parts.Part(new(-3,5,9),new(3,7,5),Steel);
         parts.Part(new(-3,8,10),new(7,2,3),new("d76535"));
         // A pressure dial and a separate cargo seal remain legible at ride scale.
@@ -148,6 +171,9 @@ public sealed partial class PlaceholderModels
             _pressureDial = dial.Bake();
         }
         Fit(root,_pressureDial);
+        // The feed exits the top valve and passes behind the vented guard.
+        parts.Part(new(1.2f,7.28f,8.24f),new(8.18f,1.32f,2),ArmorDetails.Brass,-.16f);
+        parts.Part(new(4.83f,4.6f,9.37f),new(1.72f,4.54f,2.38f),Steel,-.17f);
         parts.Part(new(5,0,10.5f),new(6,6,3),Ink,Mathf.Pi/4);
         Box(root,new(5,0,12),new(4,4,1),Gold,Mathf.Pi/4);
     }

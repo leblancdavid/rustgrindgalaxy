@@ -36,11 +36,18 @@ void fragment() {
         slit = 1.-smoothstep(.05,.21,length(spot));
         collar = 1.-smoothstep(.025,.095,abs(radius-.58));
     }
-    float glint = 1.-smoothstep(.04,.125,length(p-vec2(-.24,.41)));
-    ALBEDO = vec3(.065,.004,.011);
-    ROUGHNESS = .19;
+    // A polished outer lens sits above the tracking aperture. The two
+    // reflections stay on the glass as the iris follows the rider.
+    float aa = clamp(.54*fwidth(radius),.012,.17);
+    float focus = 1.-smoothstep(.018-aa,.018+aa,abs(radius-.551));
+    float bezel = smoothstep(.49,.72,radius);
+    float glint = 1.-smoothstep(.025,.092+aa,length((p-vec2(-.24,.41))*vec2(.76,1.36)));
+    glint += .68*(1.-smoothstep(.012,.049+aa,length(p-vec2(-.39,.33))));
+    float bounce = (1.-smoothstep(.01,.074+aa,abs(p.y+.41-.24*p.x*p.x)))*(1.-bezel);
+    ALBEDO = mix(vec3(.071,.006,.012),vec3(.012,.005,.015),bezel);
+    ROUGHNESS = .16;
     METALLIC = .31;
-    EMISSION = vec3(1.65,.018,.045)*(.13+.58*lens+slit+.54*collar)
+    EMISSION = vec3(1.65,.018,.045)*(.07+.48*lens+slit+.72*collar+.17*focus)
              + vec3(1.,.37,.12)*(core*1.42+.68*slit+windup*windup*(lens*2.+slit))
-             + vec3(1.,.72,.65)*glint;
+             + vec3(1.,.72,.65)*glint + vec3(.42,.074,.09)*bounce;
 }

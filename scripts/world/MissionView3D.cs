@@ -179,7 +179,7 @@ public partial class MissionView3D : Node3D
         _models.BuildSky(this,mission,tiles);
         if (mission.Goal == MissionGoal.Escape) _escape = new EscapeFront(this,mission.RunSeed);
         if (!mission.Practice && mission.Race == null)
-            _shuttle = _models.BuildTransfer(this,Point(world.Player.GlobalPosition));
+            _transfer = new MissionTransfer(this,tiles[0],world.Player.GlobalPosition.X);
         if (mission.Power > 0 && !mission.Practice) BuildSectorRig(mission);
         _rider = new RiderModel(this,world.Player,_models);
         _feedback.Initialize(_camera,world.Player,_rider);
@@ -196,7 +196,7 @@ public partial class MissionView3D : Node3D
                 Billboard = BaseMaterial3D.BillboardModeEnum.Enabled };
             _ghost.AddChild(_ghostMarker);
         }
-        _gate = _models.Gate(mission.Race!=null);
+        _gate = _models.Gate(mission.Race!=null,orbital:_transfer!=null);
         AddChild(_gate);
         _gate.Position = Point(world.ExtractionZone.Position);
         _models.ReserveSignal(_gate.Position.X,45);
@@ -388,16 +388,30 @@ public partial class MissionView3D : Node3D
         var tile = tiles[segment];
         var gate = tile is PassageTile { Kind:Passage.Portal or Passage.GateFalls } portal ? portal : null;
         bool inTransit = _beamingUp || gate is { PhaseFlight:<1 } && !_preferences.ReducedMotion && !player.IsDead;
+        if (_transfer != null)
+        {
+            if (!_transfer.Leaving && _world.IsMissionComplete())
+            {
+                _transfer.Extract(tile,player.GlobalPosition.X);
+                _feedback.Extract();
+                foreach (var warning in _warnings.Values) warning.Hide();
+            }
+            inTransit |= _transfer.Advance(playing,(float)delta,_preferences);
+        }
+        bool extracting = _transfer is { Leaving:true };
+        // Let short-lived visuals finish even when the gate stops the simulation.
+        bool animateEffects = playing || extracting;
         if (playing) _wearTime += (float)delta;
         DropRivals();
         _models.CoolArmor(_wearTime,_preferences.ReducedFlash,player.IsDead ? _rider.Frame : null);
         _rider.Update(player,_time,_feedback,inTransit);
+        if (_transfer is { Lift:>0 }) _rider.LiftOff(_transfer.Lift);
         _models.SetSalvageLight(_wearTime,_preferences);
         var visibleCenter = new Vector2(_rider.Position.X,-_rider.Position.Y);
         _combatLights.Rider = Point(visibleCenter);
-        UpdateSectorRig(player.CanProcess());
+        UpdateSectorRig(playing);
         UpdateEventModels();
-        for (int i = _flares.Count - 1; i >= 0 && player.CanProcess(); i--)
+        for (int i = _flares.Count - 1; i >= 0 && animateEffects; i--)
         {
             var (burst, age, radius, mineral, tint) = _flares[i];
             age += (float)delta;
@@ -419,7 +433,7 @@ public partial class MissionView3D : Node3D
             _combatLights.Offer(burst.Position,tint,radius+70,radius*.066f*(1-Mathf.SmoothStep(.08f,1,t)));
             _flares[i] = (burst, age, radius, mineral, tint);
         }
-        for (int i = _pulses.Count - 1; i >= 0 && player.CanProcess(); i--)
+        for (int i = _pulses.Count - 1; i >= 0 && animateEffects; i--)
         {
             var (ring, radius, age) = _pulses[i];
             age += (float)delta;
@@ -465,8 +479,13 @@ public partial class MissionView3D : Node3D
         bool arena = IsInstanceValid(boss) && boss.ShowArena;
         if (arena && !_preferences.ReducedMotion)
             target.X = player.Position.X + Mathf.Clamp((boss.Position.X-player.Position.X)*.4f,-115,115);
-        if (_world.Events.Locked) target = Point(_world.Events.DomeCenter) + Vector3.Up*80;
-        float zoom = arena && !_preferences.ReducedMotion ? 48 : _world.Events.Locked ? 50 : 0;
+        float zoom = arena && !_preferences.ReducedMotion ? 48 : 0;
+        if (_world.Events.Locked)
+        {
+            // Keep the roof below the event panel and the deck above the trick bar.
+            target = Point(_world.Events.DomeCenter) + Vector3.Up*(RideEvents.Height*.5f-35);
+            zoom = RideEvents.Height+225-RideViewSize;
+        }
         if (plunge && !_preferences.ReducedMotion) zoom = 90*Mathf.SmoothStep(0,480,player.Velocity.Y);
         FrameMission((float)delta,arena ? boss : null,playing,ref target,ref zoom);
         FrameHeight(_camera,Mathf.Lerp(_camera.Size,RideViewSize + zoom,1-Mathf.Exp(-7*(float)delta)));
@@ -489,7 +508,7 @@ public partial class MissionView3D : Node3D
         _camera.Position = cameraCenter + _camera.Basis.Z * RideDistance;
         _escape?.Update(_world,tiles,cameraCenter,_camera.Size,_preferences,_combatLights);
         // Use this frame's sightline when bringing the pickup in front of the pack.
-        for (int i = _absorbing.Count-1; playing && i >= 0; i--)
+        for (int i = _absorbing.Count-1; animateEffects && i >= 0; i--)
         {
             var pickup = _absorbing[i];
             if (!player.IsDead && pickup.Absorb(_rider.Pack,(float)delta,_models.Transport,_feedback,_preferences)) continue;
@@ -528,6 +547,11 @@ public partial class MissionView3D : Node3D
             : float.PositiveInfinity;
         foreach (var (source, model) in _moving)
         {
+            if (extracting && source is BulletProjectile or MuzzleFlash or HitSpark)
+            {
+                model.Hide();
+                continue;
+            }
             var last = model.Position;
             model.Position = Point(source.GlobalPosition, last.Z);
             switch (source)
@@ -653,7 +677,7 @@ public partial class MissionView3D : Node3D
                     TurnEnemy(enemy,turn,player.GlobalPosition.X,(float)delta);
                     if (enemy is BombBot bomb)
                     {
-                        _warnings[bomb].Visible = bomb.FuseRemaining >= 0;
+                        _warnings[bomb].Visible = !extracting && bomb.FuseRemaining >= 0;
                         _warnings[bomb].Position = Point(bomb.GlobalPosition,10);
                         ((OrdnanceRig)model).Roll(bomb,(float)delta,_preferences);
                     }
@@ -677,11 +701,11 @@ public partial class MissionView3D : Node3D
                         shell.Animate(mob,player.RiderCenter,_time,(float)delta,_preferences.ReducedMotion,
                             _preferences.ReducedFlash,push,fall);
                         footfall = shell.Footfall;
-                        UpdateMobWarning(mob);
+                        if (!extracting) UpdateMobWarning(mob);
                     }
                     _world.Sounds.Consider(enemy, enemy.GlobalPosition - player.RiderCenter, footfall);
                     PoseEnemy(enemy,model,contact,turn,push,fall);
-                    _feedback.TrackAttack(enemy,model,_combatLights);
+                    if (!extracting) _feedback.TrackAttack(enemy,model,_combatLights);
                     break;
                 case ExplosionEffect:
                     ((BreakupModel)model).Advance((float)delta,_combatLights,_feedback);

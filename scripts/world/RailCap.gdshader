@@ -12,10 +12,12 @@ instance uniform vec3 inlay = vec3(0.);
 instance uniform vec2 repair = vec2(0.); // progress and length across the entire worn line
 varying vec3 edge;
 varying vec2 ends;
+varying float down_fraction;
 
 void vertex() {
     float width = length(MODEL_MATRIX[0].xyz);
-    float down = (.5-VERTEX.y)*length(MODEL_MATRIX[1].xyz);
+    down_fraction = .5-VERTEX.y;
+    float down = down_fraction*length(MODEL_MATRIX[1].xyz);
     ends = vec2(.5+VERTEX.x,.5-VERTEX.x)*width;
     edge = vec3(section.x+ends.x,down,.5-VERTEX.z);
     // The top endpoints stay on the simulated line. Below them cut both
@@ -38,13 +40,31 @@ void fragment() {
     ROUGHNESS = .67-.27*metal-.18*polish;
     METALLIC = .45*metal;
     vec3 grain = surface_finish(vec2(x/48.,across/21.),layer,.91,VERTEX,ALBEDO,NORMAL,ROUGHNESS);
+    // The top is burnished along the board path. A pair of recessed scores
+    // follows the full chain, with a bright return at the front of the tread.
+    float width = clamp(.55*fwidth(across),.09,.86);
+    float groove = abs(abs(across-4.5)-2.62);
+    float score = 1.-smoothstep(.23-width,.23+width,groove);
+    float track = 1.-smoothstep(1.55,2.62,abs(across-4.5));
+    float heel = smoothstep(.62,.96,down_fraction);
+    float channel = 1.-smoothstep(.025,.12+min(.14,.4*fwidth(down_fraction)),abs(down_fraction-.67));
+    float brushed = .77+.46*grain.g;
+    ALBEDO *= (1.-.56*score-.4*heel-.38*channel)*(1.+.31*track)*brushed;
+    ROUGHNESS = mix(ROUGHNESS,.21+.16*grain.r,.84*track);
+    METALLIC += metal*.21*track;
     // Two recessed, inward-facing strokes at a real catch or release point.
     // Shared joints and the bends of a cable have no extra markers.
     float dist = min(ends.x+64.*(1.-section.z),ends.y+64.*(1.-section.w));
     float slot = abs(abs(dist-7.+edge.y*.58)-2.2);
     float stamp = (1.-smoothstep(.61,1.24,slot))*smoothstep(.62,1.32,edge.y);
     ALBEDO *= .66+.34*smoothstep(9.,13.,dist);
-    EMISSION = substrate*(.14+.27*polish);
+    EMISSION = substrate*(.09+.24*polish+.17*track)*(1.-.68*channel-.31*heel);
+    // Stainless ferrules stop short of the two painted strokes. Omit them
+    // at every internal miter, just like the catch marks themselves.
+    float collar = 1.-smoothstep(.68,1.28,abs(dist-12.6));
+    float seat = 1.-smoothstep(1.1,2.2,abs(dist-12.6));
+    ALBEDO = mix(ALBEDO,vec3(.034,.051,.079),seat);
+    ALBEDO += vec3(.32,.39,.46)*collar*(1.-heel);
     if (worn) {
         // Unfold the top and front face around the lip. A dark fissure
         // forks part way down, with a thin exposed edge on one side.
@@ -76,8 +96,10 @@ void fragment() {
             ROUGHNESS = .78;
             EMISSION = inlay*((1.1+.43*flux)*line+.54*rim+stamp);
         } else {
-            ALBEDO = inlay*(.36+.23*polish);
-            EMISSION = inlay*(.62+.45*flux+.64*line)+vec3(.62)*stamp;
+            float glass = (1.-.78*heel)*(1.-.48*channel-.51*score);
+            ALBEDO = mix(substrate*.16,inlay*(.32+.19*polish)*brushed,glass);
+            EMISSION = inlay*((.56+.41*flux)*glass+.72*line+.24*track)+vec3(.71)*stamp;
+            EMISSION += vec3(.15,.17,.21)*collar*glass;
         }
     }
     if (repair.y > 0.) {

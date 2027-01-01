@@ -222,11 +222,11 @@ func deck_take():
 	var bays = ["Foundry","Augments","Bridge","Systems","Hangar"]
 	var motors = bays.map(func(b): return deck.get_node(b+"/Machinery"))
 	assert(deck.get_node("DeckListener").is_current())
-	pilot.position = Vector2(72,278)
+	pilot.position = station_stop("Foundry")
 	await frames(24)
 	begin_take()
 	for bay in 5:
-		pilot.position = Vector2(72+124*bay,278)
+		pilot.position = station_stop(bays[bay])
 		pilot.velocity = Vector2.ZERO
 		await frames(80)
 		var motor = motors[bay]

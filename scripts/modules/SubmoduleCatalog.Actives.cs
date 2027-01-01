@@ -36,14 +36,14 @@ public static partial class SubmoduleCatalog
         Add(Cinder, Utility, "breach_charge", "Breach Charge", PerTarget,
             "Break nearby crates and weak barricades, releasing their contents.", $"Break destructible props within {RideUnits.Distance(40)}.");
         Add(Cinder, Utility, "smelter", "Smelter", Pulse,
-            "Tag the nearest enemy for one extra scrap if defeated within 4 s.", "Tag one untagged nearby enemy per pulse. One bonus per enemy.");
+            "Tag the nearest enemy for one extra scrap if defeated within 4 s.", "Tag one nearby enemy immediately, then another every 0.75 s. One bonus per enemy.");
         Add(Cinder, Utility, "thermal_scan", "Thermal Scan", Continuous,
             "Reveal nearby hazards and destructibles for 4 s.", "Highlight hazards and breakable objects ahead.");
 
         Add(Verdant, Offense, "acid_spit", "Acid Spit", Pulse,
             "Light hit, then 3 s of corrosion. Reapplying refreshes it.", "Refresh corrosion on the nearest enemy. Doses don't stack.");
         Add(Verdant, Offense, "spore_bloom", "Spore Bloom", Pulse,
-            $"Infect for 3 s. A kill spreads 2 s of acid within {RideUnits.Distance(105)}.", "Favor fresh targets. Kill within 3 s to spread acid once.");
+            $"Infect for 3 s. A kill spreads 2 s of acid within {RideUnits.Distance(105)}.", "Infect nearby targets. Kill within 3 s to spread acid once.");
         Add(Verdant, Offense, "caustic_wake", "Caustic Wake", Continuous,
             "Drop acid three times. Hits on the way down and coats the ground for 2 s.",
             "Rain acid below the board. The trail burns for 1.5 s. Overlaps don't stack.");
@@ -122,7 +122,7 @@ public static partial class SubmoduleCatalog
         Add(Lumen, Offense, "prism_beam", "Prism Beam", Continuous,
             "Pierce a line of enemies at full damage with 20% extra range.", "Track the nearest enemy. The beam pierces at full damage.");
         Add(Lumen, Offense, "judgment_mark", "Judgment Mark", Pulse,
-            "Mark the nearest enemy for 3 s. Hit it again to detonate.", "Mark one fresh target per pulse. Hit within 3 s to detonate.");
+            "Mark the nearest enemy for 3 s. Hit it again to detonate.", "Favor unmarked targets. Hit within 3 s to detonate.");
         Add(Lumen, Offense, "halo_blades", "Halo Blades", Continuous,
             "Fan blades at up to three enemies. Strong against airborne targets.", "Orbit close to the rider. Keep enemies inside for repeated cuts.");
         Add(Lumen, Defense, "hardlight_shield", "Hardlight Shield", Reactive,

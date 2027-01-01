@@ -22,8 +22,8 @@ public partial class PlayerController
     public bool IsManual { get; private set; }
     public bool IsWallRiding => _wall != null;
     public float Momentum { get; private set; }
-    public float MaxMomentum => 100;
-    public float MomentumBonus => MomentumFraction * MomentumSpeed;
+    public float MaxMomentum => 100 * (1 + Stats["max_momentum"]);
+    public float MomentumBonus => Momentum * .01f * MomentumSpeed * (1 + Stats["momentum_speed"]);
     public int PerfectDodges { get; private set; }
     public int AirFlips => _sequence.AirFlips;
     internal event System.Action<string> AirFlipped;
@@ -44,6 +44,7 @@ public partial class PlayerController
     private void ChangeMomentum(float points, ref float speed)
     {
         float before = MomentumBonus;
+        if (points > 0) points *= 1 + Stats["momentum_gain"];
         Momentum = Mathf.Clamp(Momentum+points,0,MaxMomentum);
         speed *= (1+MomentumBonus)/(1+before);
         _momentumTime = MomentumSeconds;

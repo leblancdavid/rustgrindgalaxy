@@ -16,7 +16,7 @@ public sealed class RideEvents(World world, MissionRunData mission)
     private readonly HashSet<int> _ringsHit = new();
 
     internal const int GateX = 1160;
-    internal const float CenterX = MissionRoute.Width / 2f, Radius = 270, Height = 240;
+    internal const float CenterX = MissionRoute.Width / 2f, Radius = 320, Height = 280;
     internal const float RingRadius = 39;
     internal static readonly Vector2[] Rings = [new(280,36), new(640,20), new(1000,36)];
     internal Vector2[] Hoops { get; private set; } = Rings;

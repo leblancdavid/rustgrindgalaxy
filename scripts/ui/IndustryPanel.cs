@@ -11,6 +11,7 @@ public partial class IndustryPanel : PanelContainer
     private Button[] _left = [], _right = [];
     private string _lastLeft, _lastRight;
     private bool _hangar;
+    private Texture2D _ship;
     private string _shipSite = "", _drillSite = "";
     private MineralType? _mineral;
     private int _effectIndex, _trickIndex;
@@ -44,7 +45,8 @@ public partial class IndustryPanel : PanelContainer
         var data = _state.Data;
         var top = new HBoxContainer();
         _rows.AddChild(top);
-        var title = GameUi.Title(_hangar ? "Hangar   /   Expeditions" : "Foundry   /   Crafting",23);
+        var title = GameUi.Title(_hangar ? "Hangar   /   Expeditions" : "Foundry   /   Crafting",23,
+            () => EquipmentArt.StationIcon(_hangar ? ShipDeck.Station.Hangar : ShipDeck.Station.Mining));
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         top.AddChild(title);
         top.AddChild(new RichTextLabel { BbcodeEnabled = true, FitContent = true, ScrollActive = false,
@@ -86,7 +88,8 @@ public partial class IndustryPanel : PanelContainer
         var names = _state.SiteLabels();
         if (_hangar)
         {
-            var expedition = OrbitPreview.Create(new("52d8f2"),126);
+            _ship ??= GameUi.MinerPortrait(this,new PlaceholderModels());
+            var expedition = OrbitPreview.Create(new("52d8f2"),126,_ship);
             var seam = OrbitPreview.Create(new("ffc163"),126);
             main.AddChild(expedition);
             side.AddChild(seam);
@@ -97,14 +100,14 @@ public partial class IndustryPanel : PanelContainer
                 var cargo = new Label { Text = $"{(_state.ExpeditionReady ? "Docked" : "Mining")}   /   {names[site]}\nCargo   {data.ExpeditionYield} {site.PrimaryMineral}" };
                 EquipmentArt.Prefix(cargo,site.PrimaryMineral.ToString(),30);
                 main.AddChild(cargo);
-                Add(main,"Collect", _state.ExpeditionReady ? $"Unload {data.ExpeditionYield} {site.PrimaryMineral}" : "Returns after one clear",
+                Add(main,"Collect", _state.ExpeditionReady ? $"Unload {data.ExpeditionYield} {site.PrimaryMineral}" : "Returns after one extraction",
                     _state.ExpeditionReady, () => Refresh(_state.CollectExpedition()));
             }
             else
             {
                 var sites = _state.GetDiscoveries();
                 main.AddChild(new Label { Text = sites.Count == 0 ? "Find sites at the Bridge."
-                    : "Primary mineral   ·   Returns after one clear" });
+                    : "Main mineral   ·   Returns after one extraction" });
                 if (sites.Count > 0)
                 {
                     var target = new OptionButton { Name = "Destination", AccessibilityName = "Mining ship destination" };
@@ -131,7 +134,7 @@ public partial class IndustryPanel : PanelContainer
             {
                 var mine = _state.GetDiscovery(data.DrillSite);
                 if (mine != null) seam.ShowSite(mine,true);
-                var output = new Label { Text = $"Online   /   {data.DrillTrips} clears left\n+{data.Drills} {mine?.SecondaryMineral} per clear" };
+                var output = new Label { Text = $"Online   /   {data.DrillTrips} remaining\n+{data.Drills} {mine?.SecondaryMineral} per extraction" };
                 if (mine != null) EquipmentArt.Prefix(output,mine.SecondaryMineral.ToString(),30);
                 side.AddChild(output);
             }
@@ -139,7 +142,7 @@ public partial class IndustryPanel : PanelContainer
             {
                 side.AddChild(new Label { Text = "Secondary mineral   ·   Automatic collection" });
                 var target = new OptionButton { Name = "Seam", AccessibilityName = "Drill site" };
-                foreach (var mine in mines) target.AddItem($"{names[mine]} · +{2+data.Sector} {mine.SecondaryMineral} × 5 clears");
+                foreach (var mine in mines) target.AddItem($"{names[mine]} · +{2+data.Sector} {mine.SecondaryMineral} × 5");
                 target.Select(Math.Max(0,Array.FindIndex(mines,site => site.Id == _drillSite)));
                 seam.ShowSite(mines[target.Selected],true);
                 target.ItemSelected += _ =>
@@ -149,14 +152,14 @@ public partial class IndustryPanel : PanelContainer
                 };
                 side.AddChild(target);
                 var deploy = new Button { Name = "Drill", Text = $"Deploy drill · {Campaign.DrillCost} scrap",
-                    TooltipText = "Automatically collects secondary minerals for your next five successful missions." };
+                    TooltipText = "Automatically collects secondary minerals on your next five extractions." };
                 GameUi.SetEnabled(deploy,data.Scrap >= Campaign.DrillCost);
                 side.AddChild(deploy);
                 deploy.Pressed += () => Refresh(_state.DeployDrill(mines[target.Selected].Id));
                 GameUi.InlineChoice(target,() => (deploy.Disabled ? back : deploy).GrabFocus());
                 GameUi.SetEnabled(target,mines.Length > 1);
             }
-            else side.AddChild(new Label { Text = "Clear a site to deploy a drill." });
+            else side.AddChild(new Label { Text = "Clear an area to deploy a drill." });
         }
         else
         {

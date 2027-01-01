@@ -55,7 +55,11 @@ public sealed class MissionRoute
     internal static bool ShipDeck(Biome zone) => zone is Biome.Hangar or Biome.GunDeck or Biome.Reactor;
     internal bool InOrbit => Boarding || Zones.Contains(Biome.Asteroid);
     public string Itinerary => Describe(Zones);
-    public static string Preview(DiscoveryRecord destination, int area = 0) => Describe(Geography(destination,area));
+    public static string Preview(DiscoveryRecord destination, int area = 0, bool approach = false)
+    {
+        var zones = Geography(destination,area);
+        return Describe(approach ? [..Geography(destination,area^2),..zones] : zones);
+    }
     // Only the six rich variants have exposed seams and guaranteed extra pickups.
     internal static MineralType? Deposit(Biome zone) => zone >= Biome.Caldera ? Regions[(int)zone].Mineral : null;
     private static readonly Dictionary<MineralType,Biome[]> Terrain = Enum.GetValues<Biome>()
@@ -71,7 +75,9 @@ public sealed class MissionRoute
     };
     private static Biome MineralZone(MineralType mineral) =>
         (Biome)Array.FindIndex(Regions,(int)Biome.Caldera,r => r.Mineral == mineral);
-    private static string Describe(Biome[] zones) => string.Join(" → ", zones.Select(z => Regions[(int)z].Name));
+    // Boarding passes can meet on the same deck without crossing a biome boundary.
+    private static string Describe(Biome[] zones) => string.Join(" → ", zones
+        .Where((z,i) => i == 0 || zones[i-1] != z).Select(z => Regions[(int)z].Name));
     public static readonly string[] Goals = { "Extraction", "Time trial", "Hunt", "Miniboss", "Boss", "Salvage",
         "Recovery", "Salvage rush", "Bounty", "Vault", "Siege", "Courier", "Freestyle", "Rail rush", "Escape" };
     public static bool NeedsKills(MissionGoal goal) => goal is MissionGoal.Hunt or MissionGoal.Recovery or MissionGoal.Bounty or MissionGoal.Siege;
@@ -82,15 +88,18 @@ public sealed class MissionRoute
         goal is MissionGoal.Rush or MissionGoal.Courier ? 20 : goal == MissionGoal.Escape ? 10 : 0);
     // At 275 px/s, 84–102 seconds of travel leaves room for combat in a 2:30 ride.
     public static int Length(int tier) => 17 + tier;
+    public static int StageLength(int tier,bool approach) => Length(tier) * (approach ? 2 : 1);
     public static int Deadline(int tier) => (int)Math.Ceiling((Length(tier) * Width / 275f + 45 - tier * 4) / 5) * 5;
     public static int Quota(int tier) => 3 + tier / 2;
     internal bool CanPlaceTarget(int index) => index > 0 && index < Segments.Count-1 &&
         Segments[index] is { Traversal: null, Downhill: false, Transition: false };
-    public static int Targets(MissionGoal goal,int tier) => goal switch
+    public static int Materials(int tier,bool approach) => (3+tier) * (approach ? 2 : 1);
+    public static int Targets(MissionGoal goal,int tier,bool approach = false) => goal switch
     {
         MissionGoal.Bounty => 1, MissionGoal.Siege => 2, MissionGoal.Vault => 2,
-        MissionGoal.Freestyle => 4 + tier, MissionGoal.RailRush => 400 + 80*tier,
-        _ => Quota(tier)
+        MissionGoal.Freestyle => (4 + tier) * (approach ? 2 : 1),
+        MissionGoal.RailRush => (400 + 80*tier) * (approach ? 2 : 1),
+        _ => Quota(tier) * (approach ? 2 : 1)
     };
     public static int Reward(MissionGoal goal, int tier) => 3 + tier * 2 + (goal switch
     {
@@ -98,21 +107,21 @@ public sealed class MissionRoute
         MissionGoal.Miniboss => 7, MissionGoal.Vault or MissionGoal.Siege => 11,
         MissionGoal.Recovery or MissionGoal.Bounty or MissionGoal.Rush => 8, _ => 4
     });
-    public static string Brief(MissionGoal goal, int tier) => goal switch
+    public static string Brief(MissionGoal goal, int tier, bool approach = false) => goal switch
     {
         MissionGoal.Timed => $"Extract in {Deadline(tier)/60}:{Deadline(tier)%60:00}",
-        MissionGoal.Hunt => $"Defeat {Quota(tier)} marked targets and extract",
+        MissionGoal.Hunt => $"Defeat {Targets(goal,tier,approach)} marked targets and extract",
         MissionGoal.Miniboss => "Defeat the Sentinel and extract",
         MissionGoal.Boss => "Defeat the Warden and extract",
-        MissionGoal.Salvage => $"Collect {3+tier} minerals and extract",
-        MissionGoal.Recovery => $"Collect {3+tier} minerals and defeat {Quota(tier)} enemies",
+        MissionGoal.Salvage => $"Collect {Materials(tier,approach)} minerals and extract",
+        MissionGoal.Recovery => $"Collect {Materials(tier,approach)} minerals and defeat {Targets(goal,tier,approach)} enemies",
         MissionGoal.Rush => $"Collect {3+tier} minerals and extract in {TimeLimit(goal,tier)/60}:{TimeLimit(goal,tier)%60:00}",
         MissionGoal.Bounty => $"Catch the marked elite and extract in {TimeLimit(goal,tier)/60}:{TimeLimit(goal,tier)%60:00}",
         MissionGoal.Vault => "Collect both marked keys and defeat the Sentinel",
         MissionGoal.Siege => "Destroy both marked turrets and defeat the Sentinel",
         MissionGoal.Courier => $"Deliver the case in {TimeLimit(goal,tier)/60}:{TimeLimit(goal,tier)%60:00} · Avoid hits for up to +5 scrap",
-        MissionGoal.Freestyle => $"Score {Targets(goal,tier)} · {RideStyle.FreestyleHint} · Perfect +1",
-        MissionGoal.RailRush => $"Grind {RideUnits.Distance(Targets(goal,tier))} in total",
+        MissionGoal.Freestyle => $"Score {Targets(goal,tier,approach)} · {RideStyle.FreestyleHint} · Perfect +1",
+        MissionGoal.RailRush => $"Grind {RideUnits.Distance(Targets(goal,tier,approach))} in total",
         MissionGoal.Escape => "Outrun each region’s hazard to the extraction gate",
         _ => "Reach the extraction gate"
     };
@@ -177,7 +186,7 @@ public sealed class MissionRoute
     internal static MissionRoute Mine() => new();
 
     public MissionRoute(DiscoveryRecord destination, long seed, bool opening = false,
-        MissionGoal goal = MissionGoal.Extraction, int area = 0, int signalSteps = 0,
+        MissionGoal goal = MissionGoal.Extraction, int area = 0, int signalSteps = 0, bool approach = false,
         bool biomePassages = true, bool gravityDrop = true, bool expanded = true, bool newCrossings = true,
         bool mineralRails = true)
     {
@@ -319,6 +328,17 @@ public sealed class MissionRoute
             Segments.Add(new(zone,kind,floor,change,Trail:trail,Wall:change && !opening));
         }
         if (!opening) AddPassages(rng,gap,biomePassages,gravityDrop,variety);
+        if (approach)
+        {
+            // Approach from the other side of the same patrol. Plan each pass
+            // separately so both have a full event, passage and crossing layout.
+            var first = new MissionRoute(destination,seed ^ 0x50415353,goal:Guardian(goal) ? MissionGoal.Hunt : goal,
+                area:area^2,biomePassages:biomePassages,gravityDrop:gravityDrop,expanded:expanded,newCrossings:newCrossings,
+                mineralRails:mineralRails);
+            if (first.Zones[^1] != Zones[0]) Segments[0] = Segments[0] with { Transition = true, Wall = !opening };
+            Segments.InsertRange(0,first.Segments);
+            Zones = [..first.Zones,..Zones];
+        }
     }
 
     private void AddPassages(Random rng,int gap,bool biomePassages,bool gravityDrop,Random variety)

@@ -1,25 +1,5 @@
 extends "res://tools/MissionSmoke.gd"
 
-func check_sky(camera,beam):
-	if DisplayServer.get_name()=="headless": return
-	# Check the actual rendered strip at the top edge with the HUD hidden.
-	paused = true
-	await RenderingServer.frame_post_draw
-	var lit = root.get_texture().get_image()
-	var screen = camera.unproject_position(beam.global_position)
-	var x = roundi(screen.x*lit.get_width()/root.get_visible_rect().size.x)
-	beam.hide()
-	await RenderingServer.frame_post_draw
-	var unlit = root.get_texture().get_image()
-	beam.show()
-	var changed = 0
-	for y in 8:
-		for column in range(x-3,x+4):
-			var delta = lit.get_pixel(column,y)-unlit.get_pixel(column,y)
-			if maxf(delta.g,delta.b)>.08: changed += 1
-	paused = false
-	assert(changed>=8,str("Missing beam at x=",x," in ",lit.get_size(),": ",changed," samples"))
-
 func run():
 	var record = "--motion" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless"
 	change_scene_to_file("res://scenes/game/MissionTerminal.tscn")
@@ -275,7 +255,12 @@ func run():
 	for i in 3:
 		assert(not salvage[i].get_node("Intact").visible)
 		assert(salvage[i].get_child_count() == 1+[6,8,5][i])
-	assert(salvage[2].get_child(1).mesh == salvage[2].get_node("Intact/OreSplinters").multimesh.mesh)
+	var splinters = salvage[2].get_node("Intact/OreSplinters")
+	for i in 5:
+		var fragment = salvage[2].get_child(i+1)
+		assert(fragment.mesh == splinters.multimesh.mesh and fragment.material_override == splinters.material_override)
+		if DisplayServer.get_name()!="headless":
+			assert(fragment.get_instance_shader_parameter("raw_ore").w == (3 if i==2 else 2))
 	# Leave room for the outer slats and the highest launched drops.
 	camera.size = 128
 	camera.position.y += 7
@@ -303,11 +288,20 @@ func run():
 				var mat = model.get_child(0).material_override
 				assert(mat.get_shader_parameter("finish_layer") == [5,17,6][row]) # Carbon, canvas, copper.
 			if i == 2:
-				var shards = model.get_node("OreSplinters").multimesh
+				var batch = model.get_node("OreSplinters")
+				var shards = batch.multimesh
 				assert(shards.instance_count >= 15)
 				assert(model.get_child(0).material_override.get_shader_parameter("finish_layer") == 32) # Rock fissures.
-				assert(model.get_child(1).mesh == shards.mesh)
-				assert(model.get_child(1).material_override.get_shader_parameter("finish_layer") == 34) # Quartz.
+				assert(batch.material_override.get_shader_parameter("finish_layer") == 34) # Quartz.
+				for j in 3:
+					var shard = model.get_child(j+1)
+					assert(shard.mesh == shards.mesh and shard.material_override == batch.material_override)
+					if DisplayServer.get_name()!="headless":
+						assert(shard.get_instance_shader_parameter("raw_ore").w == 2*row+(2 if j==2 else 1))
+				if DisplayServer.get_name()!="headless":
+					var types = {}
+					for j in shards.instance_count: types[roundi(shards.get_instance_color(j).a*255)] = true
+					assert(types.size()==2 and types.has(2*row+1) and types.has(2*row+2))
 	await frames(3)
 	await capture("salvage-types")
 	await finish("Respawn smoke passed")

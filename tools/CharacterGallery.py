@@ -9,11 +9,13 @@ from PIL import Image, ImageDraw, ImageFont
 source = Path(os.environ["APPDATA"]) / "Godot/app_userdata/Rust Grind Galaxy"
 output = Path(__file__).resolve().parents[1] / "docs/art"
 font = ImageFont.truetype("C:/Windows/Fonts/segoeuib.ttf", 23)
+# MineralType order shared by the pickup, gear and combat captures.
+MINERALS = ("Cinder", "Verdant", "Azure", "Solar", "Lumen", "Umbra")
 
 
-def shot(name, folder=source):
+def shot(name, folder=source, *, size=(1920, 1080)):
     with Image.open(folder / f"smoke-{name}.png") as image:
-        return image.convert("RGB").resize((1920, 1080), Image.Resampling.LANCZOS)
+        return image.convert("RGB").resize(size, Image.Resampling.LANCZOS)
 
 
 def label(sheet, x, y, text):
@@ -151,6 +153,67 @@ def gear_gallery():
     sheet.save(output / "RiderGear.jpg", quality=94, subsampling=0)
 
 
+def equipment_review(before):
+    """Matched menu, fitted gear, inventory inspection, live drops and passing ships."""
+    rows = [
+        (920, [("gear-title", "Title   /   Glass, enamel and hover trail", (978, 96, 1830, 1016))]),
+        (432, [("turn-armor-45", "Courier markings", (50, 105, 890, 969)),
+               ("turn-armor-225", "Power sockets and exhaust", (50, 105, 890, 969))]),
+        (456, [("arcade-camera", "Photo mode   /   Salute", (522, 353, 1374, 809))]),
+        (420, [("turn-outfit-0", "Cinder   /   Side", (160, 10, 680, 530)),
+               ("turn-outfit-45", "Verdant   /   Three-quarter", (700, 10, 1220, 530))]),
+        (314, [("arcade-"+name, title, (40, 138, 690, 878)) for name, title in
+               [("visor", "Azure visor"), ("model", "Kickflip"), ("part", "Gravity Well")]]),
+        (354, [("turn-visordrop-45", "Brow and lens", (700, 55, 1220, 493)),
+               ("turn-hulldrop-45", "Shoulders and chest", (700, 55, 1220, 493))]),
+        (320, [("turn-modulecase-0", "Three occupied sockets", (1250, 87, 1750, 468)),
+               ("turn-modulecase-0", "Loose Solar chip", (710, 613, 1210, 994))]),
+        (314, [("gear-default-ship", "Bridge   /   Stock", (755, 554, 1175, 868)),
+               ("gear-ship", "Bridge   /   Fitted", (755, 554, 1175, 868))]),
+        (380, [("gear-VisorDrop", "Visor   /   Desert", (535, 160, 1071, 645)),
+               ("gear-HullDrop", "Hull   /   Industrial", (535, 160, 1071, 645))]),
+    ]
+    for zone, craft in [(0, "Industrial cargo tug"), (1, "Station ferry"), (9, "City skimmer")]:
+        rows.append((376, [(f"traffic-{zone:02}", craft, (0, 143, 1800, 937))]))
+    paired_review(before, rows, "EquipmentReview.jpg")
+
+
+def equipment_gallery():
+    """ModelTurntable --equipment, repeated with --grades. Each stand is 540 pixels wide."""
+    sheet = Image.new("RGB", (1668, 6*354+64), "#0a1121")
+    pen = ImageDraw.Draw(sheet)
+    for group, (prefix, names) in enumerate([
+        ("", MINERALS), ("grades-", ("Common", "Uncommon", "Rare", "Epic", "Legendary", "Unique"))
+    ]):
+        top = 32+group*1062
+        pen.text((834, top), "LEGENDARY   /   MINERALS" if group == 0 else "AZURE   /   QUALITY",
+                 anchor="mm", fill="#74eff4", font=font)
+        for row, model in enumerate(["visordrop-0", "hulldrop-45", "outfit-45"]):
+            frame = shot(f"turn-{prefix}{model}")
+            for i, name in enumerate(names):
+                cx, cy = 420+540*(i%3), 277+526*(i//3)
+                x = 12+276*i
+                y = top+88+row*305
+                if row == 0:
+                    label(sheet, x+132, top+55, name)
+                cell = frame.crop((cx-264, cy-263, cx+264, cy+263))
+                sheet.paste(cell.resize((264, 263), Image.Resampling.LANCZOS), (x, y))
+    sheet.save(output / "EquipmentFinishes.jpg", quality=96, subsampling=0)
+
+
+def equipment_playback():
+    """ModelTurntable --equipment --motion. One revolution at 30 frames per second."""
+    frames = []
+    for i in range(120):
+        shot_path = source / f"smoke-turn-gear-{i:03}.png"
+        with Image.open(shot_path) as capture:
+            assert capture.size == (1920, 1080)
+            frame = capture.convert("RGB").crop((150, 0, 1770, 1080))
+            frames.append(frame.resize((972, 648), Image.Resampling.LANCZOS))
+    frames[0].save(output / "EquipmentTurntable.webp", save_all=True, append_images=frames[1:],
+                   duration=[33, 34, 33]*40, loop=0, quality=90, method=5)
+
+
 def opening_gallery():
     sheet = Image.new("RGB", (1280, 1146), "#111b2b")
     sheet.paste(shot("menu-title").resize((1280, 720), Image.Resampling.LANCZOS))
@@ -184,7 +247,7 @@ def panel_gallery(frames, filename):
     rows = (len(frames) + 1) // 2
     sheet = Image.new("RGB", (1932, 552 * rows - 12), "#0a1121")
     for i, name in enumerate(frames):
-        frame = shot(name).resize((960, 540), Image.Resampling.LANCZOS)
+        frame = shot(name, size=(960, 540))
         sheet.paste(frame, (972*(i%2), 552*(i//2)))
     sheet.save(output / filename, quality=95, subsampling=0)
 
@@ -233,6 +296,10 @@ def feedback_gallery():
     """Windowed Sector, Campaign, Menu, Momentum, MineralRail and Mastery smoke captures."""
     panel_gallery(FEEDBACK_FRAMES, "RideFeedback.jpg")
     panel_gallery(STORY_FRAMES, "Homecoming.jpg")
+    strike_gallery()
+
+
+def strike_gallery():
     # Keep the camera, timing edge and player together in both columns.
     sheet = Image.new("RGB", (1932, len(STRIKE_PAIRS)*450-12), "#0a1121")
     for sector, pair in enumerate(STRIKE_PAIRS):
@@ -260,30 +327,120 @@ def event_gallery():
     sheet.save(output / "RouteEvents.jpg", quality=94, subsampling=0)
 
 
-def ship_gallery():
-    sheet = Image.new("RGB", (1488, 916), "#111b2b")
-    for i, (name, center, caption) in enumerate([
-        ("deck", 216, "Refinery vessels"),
-        ("deck", 588, "Augment workbench"),
-        ("bridge-chart", 960, "Navigation globe"),
-        ("ship-upgraded", 1332, "Hull and ollie: level 1"),
-        ("deck", 1704, "Docked"),
-        ("ship-away", 1704, "On expedition"),
-        ("ship-returned", 1704, "Cargo ready"),
-        ("ship-upgraded", 1704, "Mining ship: level 1"),
+SHIP_UPGRADES = [
+    ("campaign-bench-augments", "Workshop unlocked"),
+    ("campaign-bench-systems", "Hull 3   /   Ollie 0"),
+    ("refit-systems", "Hull 5   /   Ollie 5"),
+    ("refit-hangar", "Mining ship 5   /   Cargo ready"),
+]
+
+
+def ship_gallery(upgrades=False):
+    """ShipSmoke stops, with optional DeckStudy --campaign and --refit close-ups."""
+    sheet = Image.new("RGB", (1928, 1344 if upgrades else 1008), "#0a1121")
+    for i, name in enumerate(("deck", "deck-transit")):
+        sheet.paste(shot(name).resize((960, 540), Image.Resampling.LANCZOS), (968*i, 0))
+    for i, bay in enumerate(("foundry", "augments", "bridge", "systems", "hangar")):
+        room = shot("bay-"+bay).crop((530, 414, 1390, 844))
+        sheet.paste(room.resize((376, 188), Image.Resampling.LANCZOS), (388*i, 552))
+    for i, (name, caption) in enumerate([
+        ("ship-upgraded", "Hull and ollie: level 1"),
+        ("bay-hangar", "Docked"),
+        ("ship-away", "On expedition"),
+        ("ship-returned", "Cargo ready"),
+        ("ship-refit", "Mining ship: level 1"),
     ]):
-        x, y = (i%4)*372, (i//4)*298
-        sheet.paste(shot(name).crop((center-183, 554, center+183, 800)), (x+3, y))
-        label(sheet, x+186, y+269, caption)
-    sheet.paste(shot("deck").crop((0, 479, 1920, 892)).resize((1488, 320), Image.Resampling.LANCZOS), (0, 596))
-    sheet.save(output / "CrewDeck.jpg", quality=96)
+        sheet.paste(shot(name).crop((993, 550, 1369, 758)), (388*i, 752))
+        label(sheet, 388*i+188, 983, caption)
+    if upgrades:
+        for i, (name, caption) in enumerate(SHIP_UPGRADES):
+            frame = shot(name).crop((984, 264, 1712, 684))
+            sheet.paste(frame.resize((473, 273), Image.Resampling.LANCZOS), (485*i, 1020))
+            label(sheet, 485*i+236, 1317, caption)
+    sheet.save(output / "ShipStations.jpg", quality=94, subsampling=0)
+
+
+def ship_playback():
+    """ShipSmoke --motion: a real-time ride from the Foundry to the Hangar."""
+    frames = []
+    for i in range(5):
+        for tick in range(24 if i == 0 else 54):
+            with Image.open(source / f"smoke-deck-{i}-{tick:02d}.png") as frame:
+                frames.append(frame.convert("RGB"))
+    frames[0].save(output / "DeckTour.webp", save_all=True, append_images=frames[1:],
+                   duration=[33, 33, 34]*80, loop=0, quality=82, method=4)
+
+
+def fleet_frame(path):
+    """Composite the transparent map portraits against the same dark sky."""
+    with Image.open(path) as image:
+        assert image.size == (1024, 512)
+        background = Image.new("RGB", image.size, "#152238")
+        background.paste(image, mask=image.getchannel("A"))
+        return background
+
+
+def fleet_review(before):
+    """FleetStudy portraits, opening raid, Hangar and three traffic lanes."""
+    rows = [
+        (426, [("fleet-miner", "Mining ship", None)]),
+        (210, [("fleet-angle38", "Engines", None), ("fleet-angle-52", "Cutter", None)]),
+        (426, [("fleet-wreck", "Abandoned ship", None)]),
+        (426, [("fleet-vow", "Iron Vow", None)]),
+        (426, [("fleet-tide", "Tidebreak", None)]),
+        (210, [("fleet-station", "Orbital station", None),
+               ("ship-returned", "Cargo ready", (986, 547, 1386, 747))]),
+        (276, [("hangar-destinations", "Hangar   /   Expedition target", (140, 308, 912, 558))]),
+        (275, [("prologue-raid", "Shaft Nine   /   Iron Vow raid", (0, 0, 1920, 620))]),
+    ]
+    for zone, craft in [(0, "Cargo tug"), (1, "Station ferry"), (9, "City skimmer")]:
+        rows.append((320, [(f"traffic-{zone:02}", craft, (0, 200, 1920, 921))]))
+    paired_review(before, rows, "FleetReview.jpg")
+
+
+def fleet_playback():
+    """Six seconds on the inspection stand at 24 frames per second."""
+    frames = [fleet_frame(source / f"smoke-fleet-spin-{i:03}.png").resize((800, 400), Image.Resampling.LANCZOS)
+              for i in range(144)]
+    frames[0].save(output / "Drillship.webp", save_all=True, append_images=frames[1:],
+                   duration=[42, 41, 42]*48, loop=0, quality=90, method=5)
+
+
+def deck_review(before):
+    """DeckStudy close-ups and ShipSmoke stops, in the same order on both builds."""
+    rooms = [("foundry", "Foundry   /   Pressure and fill levels"),
+             ("augments", "Augments   /   Chip and welding heads"),
+             ("bridge", "Bridge   /   Radar and orbital chart"),
+             ("systems", "Systems   /   Reactor and coils"),
+             ("hangar", "Hangar   /   Cargo lift and mining ship")]
+    rows = [(362, [("bench-"+bay, title, (84, 96, 1836, 840))]) for bay, title in rooms]
+    rows.append((234, [("ship-upgraded", "Hull and ollie at level 1", (993, 550, 1369, 760)),
+                       ("ship-returned", "Expedition complete", (993, 550, 1369, 760))]))
+    rows.append((338, [("deck-transit", "Riding to the Hangar", (0, 82, 1920, 844))]))
+    paired_review(before, rows, "DeckReview.jpg")
+
+
+def bench_playback():
+    """DeckStudy --motion: two seconds of each working bay at normal speed."""
+    frames = []
+    for i in range(5):
+        for tick in range(60):
+            with Image.open(source / f"smoke-bench-{i}-{tick:02d}.png") as frame:
+                assert frame.size == (876, 372)
+                frames.append(frame.convert("RGB"))
+    frames[0].save(output / "DeckMachinery.webp", save_all=True, append_images=frames[1:],
+                   duration=[33, 33, 34]*100, loop=0, quality=85, method=5)
 
 
 def destination_gallery():
-    sheet = Image.new("RGB", (1088, 648), "#111b2b")
-    for i, site in enumerate([0, 3, 1, 2]):
-        sheet.paste(shot(f"destination-{site}").crop((740, 276, 1828, 432)), (0, 164*i))
-    sheet.save(output / "Destinations.jpg", quality=95)
+    """CampaignSmoke: keep the whole map, including the four landing markers."""
+    sheet = Image.new("RGB", (1460, 1208), "#111b2b")
+    for i, (site, caption) in enumerate([(0, "Frozen planet"), (3, "Rocky planet"),
+                                         (1, "Abandoned ship"), (2, "Abandoned station")]):
+        x, y = 736*(i % 2), 604*(i // 2)
+        sheet.paste(shot(f"destination-{site}").crop((576, 276, 1300, 828)), (x, y))
+        label(sheet, x+362, y+578, caption)
+    sheet.save(output / "Destinations.jpg", quality=95, subsampling=0)
 
 
 def ghost_gallery():
@@ -314,7 +471,7 @@ def signal_gallery():
     ]):
         x, y = 728*(i%2), 358*(i//2)
         frame = shot(name).resize((720, 405), Image.Resampling.LANCZOS)
-        top = [50, 34, 0, 55][i//2]
+        top = [50, 34, 0, 28][i//2]
         sheet.paste(frame.crop((0, top, 720, top+308)), (x, y))
         label(sheet, x+360, y+330, caption)
     sheet.save(output / "RouteSignals.jpg", quality=96)
@@ -361,8 +518,8 @@ def riding_gallery():
     ]
     recovery = [
         ("hit-protection", 810, 525, "Hit protection"),
-        ("fall-90", 874, 733, "Board ejection"),
-        ("recover-90", 805, 733, "Leftward remount"),
+        ("fall-90", 982, 694, "Board ejection"),
+        ("recover-90", 966, 694, "Leftward remount"),
     ]
     if all((source / f"smoke-{name}.png").exists() for name, *_ in recovery):
         shots.extend(recovery)
@@ -450,7 +607,7 @@ def combat_gallery():
         if (source / "smoke-elements-wear.png").exists():
             stages.append("wear")
         sheet = Image.new("RGB", (1536, 48+352*len(stages)), "#111b2b")
-        for i, mineral in enumerate(["Cinder", "Verdant", "Azure", "Solar", "Lumen", "Umbra"]):
+        for i, mineral in enumerate(MINERALS):
             label(sheet, round(768+(i-2.5)*94*864/324), 24, mineral)
         for row, stage in enumerate(stages):
             frame = shot(f"elements-{stage}").crop((0, 322, 1920, 754))
@@ -563,7 +720,7 @@ def technique_gallery():
                 frame = image.convert("RGB").resize((304,304), Image.Resampling.LANCZOS)
             sheet.paste(frame, (310*col+3,346*row))
             label(sheet, 310*col+155,346*row+323,caption)
-    deck = shot("ship-flip").crop((679,328,1293,632))
+    deck = shot("ship-flip").crop((679,256,1293,560))
     sheet.paste(deck, (623,1038))
     label(sheet,930,1361,"Kickflip and Kiln Plating aboard ship")
     sheet.save(output / "TrickMotion.jpg", quality=95, subsampling=0)
@@ -588,6 +745,40 @@ def salvage_playback():
     """SalvageSmoke --motion."""
     playback("salvage", "SalvagePlayback", ["Crystal  /  tractor beam and transfer",
                                            "Reinforced case", "Scrap pile", "Mineral patch"])
+    captions = [(320+(i%3-1)*205, 169+178*(i//3), name) for i, name in enumerate(MINERALS)]
+    playback("cuts", "MineralCuts", ["Mineral finishes"], realtime_counts=[85], captions=captions)
+
+
+def arrival_playback(before=None):
+    """GearSmoke --campaign --arrival: move off the landing mark at 0.5 s."""
+    playback("arrival", "OrbitalArrival", ["Orbital arrival   /   Rust Belt"], realtime_counts=[57])
+    if before is not None:
+        paired_motion("ArrivalComparison", 57, (Path(before), "arrival", "Before   /   Shuttle"),
+                      (source, "arrival", "After   /   Orbital beam"))
+
+
+def paired_motion(name, count, left, right):
+    """Keep both windowed captures on the same 30 Hz clock."""
+    frames = []
+    for i in range(count):
+        frame = Image.new("RGB", (1288, 406), "#0a1121")
+        pen = ImageDraw.Draw(frame)
+        for x, (folder, prefix, title), color in [(0, left, "#ffc572"), (648, right, "#74eff4")]:
+            with Image.open(folder / f"smoke-{prefix}-0-{i:02d}.png") as screen:
+                frame.paste(screen, (x, 46))
+            pen.text((x+320, 22), title, font=font, fill=color, anchor="mm")
+        frames.append(frame)
+    frames[0].save(output / f"{name}.webp", save_all=True, append_images=frames[1:],
+                   duration=([33, 34, 33]*((count+2)//3))[:count], loop=0, quality=86, method=5)
+
+
+def extraction_playback(before=None):
+    """SectorSmoke --campaign --extraction: exit and the following arrival."""
+    paired_motion("OrbitalTransfer", 43, (source, "touchdown", "Landing   /   From orbit"),
+                  (source, "extraction", "Extraction   /   To orbit"))
+    if before is not None:
+        paired_motion("ExtractionComparison", 56, (Path(before), "extraction", "Before   /   Freight shuttle"),
+                      (source, "extraction", "After   /   Orbital beam"))
 
 
 def impact_gallery():
@@ -648,14 +839,17 @@ def defense_playback():
                                             "Adaptive Shell  /  12 of 20 blocked", "Kiln Plating  /  60% absorbed"])
 
 
-def playback(prefix, name, titles, realtime_counts=None):
+def playback(prefix, name, titles, realtime_counts=None, captions=()):
     frames = []
+    small = font.font_variant(size=16) if captions else None
     for take, title in enumerate(titles):
         for i in range(realtime_counts[take] if realtime_counts else 30):
             with Image.open(source / f"smoke-{prefix}-{take}-{i:02d}.png") as frame:
                 panel = Image.new("RGB", (640, 406), "#111b2b")
                 panel.paste(frame)
             draw = ImageDraw.Draw(panel)
+            for x, y, text in captions:
+                draw.text((x, y), text, font=small, fill="#e0e9ef", anchor="mm", stroke_width=1, stroke_fill="#0a1121")
             draw.text((16, 382), title, font=font, fill="#e0e9ef", anchor="lm")
             draw.text((624, 382), "1×" if realtime_counts else "0.5×", font=font, fill="#86edf2", anchor="rm")
             for j in range(len(titles)):
@@ -730,23 +924,27 @@ def armor_comparison(before):
     sheet.save(output / "ArmorComparison.jpg", quality=95, subsampling=0)
 
 
+MOB_BODIES = ("Tread", "Sentry", "Cannon", "Rotor", "Beast", "Wing", "Crystal", "Mask",
+              "Crab", "Idol", "Beetle", "Bloom", "Moth", "Fungus", "Serpent", "Ray",
+              "Bell", "Siege Walker", "Carrier")
+
+
+def body_center(body):
+    # The raised barrel projects above the walker toward the moth's wings.
+    index = MOB_BODIES.index(body)
+    rise = {"Siege Walker": 29, "Moth": 12}.get(body, 0)
+    return (round(960 + (index % 5 - 2) * 70 * 1080 / 228),
+            round(540 + (index // 5 - 1.5) * 57 * 1080 / 228 * .974) - rise)
+
+
 def mob_gallery():
     roster = shot("mob-gallery")
-    bodies = ["Tread", "Sentry", "Cannon", "Rotor", "Beast", "Wing", "Crystal", "Mask",
-              "Crab", "Idol", "Beetle", "Bloom", "Moth", "Fungus", "Serpent", "Ray",
-              "Bell", "Siege Walker", "Carrier"]
-    def body_center(index):
-        # The raised barrel projects above the walker toward the moth's wings.
-        rise = {"Siege Walker": 29, "Moth": 12}.get(bodies[index], 0)
-        return (round(960 + (index % 5 - 2) * 70 * 1080 / 228),
-                round(540 + (index // 5 - 1.5) * 57 * 1080 / 228 * .974) - rise)
-
     sheet = Image.new("RGB", (1720, 1280), "#111b2b")
-    for i, body in enumerate(bodies):
+    for i, body in enumerate(MOB_BODIES):
         x, y = i % 5 * 344, i // 5 * 320
         if i >= 15:
             x += 172  # Center the four remaining silhouettes.
-        cx, cy = body_center(i)
+        cx, cy = body_center(body)
         sheet.paste(roster.crop((cx-166, cy-130, cx+166, cy+130)), (x+6, y+6))
         label(sheet, x+172, y+291, body)
     sheet.save(output / "MobGallery.jpg", quality=95)
@@ -756,7 +954,7 @@ def mob_gallery():
         sheet.paste(shot("mob-paint"), (144, 60))
         for col, name in enumerate(["Tread", "Wing", "Crab", "Beetle", "Fungus", "Bell", "Carrier"]):
             label(sheet, round(1104+(col-3)*61*1080/264), 30, name)
-        for row, name in enumerate(["Cinder", "Verdant", "Azure", "Solar", "Lumen", "Umbra"]):
+        for row, name in enumerate(MINERALS):
             label(sheet, 72, round(600+(row-2.5)*44*1080/264*.974), name)
         sheet.save(output / "RobotPaint.jpg", quality=96, subsampling=0)
 
@@ -767,7 +965,7 @@ def mob_gallery():
         frame = shot(f"mob-motion-{step}") if step else roster
         label(sheet, 300+i*288, 25, f"{step/60:.1f} s" if step else "Rest")
         for row, body in enumerate(moving):
-            cx, cy = body_center(bodies.index(body))
+            cx, cy = body_center(body)
             y = 50+row*264
             if not i:
                 label(sheet, 76, y+128, body)
@@ -775,21 +973,100 @@ def mob_gallery():
     sheet.save(output / "MobMotion.jpg", quality=95)
 
 
+def patrol_review(before):
+    """All 19 chassis, followed by the same encounter at mission scale."""
+    def sample(body):
+        x, y = body_center(body)
+        return ("mob-gallery", body, (x-138, y-128, x+138, y+128))
+
+    rows = [(256, [sample(body) for body in group]) for group in [
+        ("Moth", "Bloom", "Fungus"), ("Ray", "Bell", "Serpent"),
+        ("Crystal", "Mask", "Idol"), ("Tread", "Siege Walker", "Crab"),
+        ("Sentry", "Rotor", "Wing")]]
+    rows.append((340, [("turn-shells-0", "Beast", (13, 132, 853, 812)),
+                       ("turn-shells-0", "Beetle", (1050, 166, 1890, 846))]))
+    rows.append((388, [("turn-guns-45", "Cannon", (1020, 190, 1860, 966)), sample("Carrier")]))
+    rows.append((396, [("packs", "Sky City   /   Patrol formation", (704, 162, 1720, 634))]))
+    paired_review(before, rows, "PatrolReview.jpg")
+
+
+def patrol_playback():
+    """MobGallery --motion: two seconds of travel, played at half speed."""
+    frames = [shot(f"patrol-{i:03}", size=(960, 540)) for i in range(120)]
+    frames[0].save(output / "PatrolMotion.webp", save_all=True, append_images=frames[1:],
+                   duration=[33, 34, 33]*40, loop=0, quality=90, method=5)
+
+
+GUARDIANS = ("Scrap Keeper", "Glass Fang", "Spore Engine", "Sun Eater", "The Hollow", "Crown of Rust")
+# The rider can cross to the other side of the arena during the first burst.
+OPEN_CENTERS = (930, 982, 930, 894, 902, 963)
+
+
+def guardian_models():
+    """ModelTurntable --guardians, with the earned Bridge display from SectorSmoke."""
+    sheet = Image.new("RGB", (1920, 2*646+344), "#111b2b")
+    for pair in range(3):
+        frame = shot(f"turn-guardians-{pair}-0")
+        for side in range(2):
+            i = 2*pair+side
+            x, y = 640*(i%3), 646*(i//3)
+            left = 960*side
+            cell = frame.crop((left, 96, left+960, 984))
+            sheet.paste(cell.resize((640, 592), Image.Resampling.LANCZOS), (x, y))
+            label(sheet, x+320, y+618, GUARDIANS[i])
+    sheet.paste(shot("guardian-trophies").crop((0, 77, 1920, 421)), (0, 1292))
+    sheet.save(output / "GuardianModels.jpg", quality=96, subsampling=0)
+
+
+def guardian_playback():
+    """SectorSmoke --campaign --guardian-motion: three pairs of live armor releases."""
+    frames = []
+    for pair in range(3):
+        panel = Image.new("RGB", (1036, 478), "#111b2b")
+        for side in range(2):
+            label(panel, side*524+256, 455, GUARDIANS[2*pair+side])
+        for tick in range(66):
+            frame = panel.copy()
+            for side in range(2):
+                path = source / f"smoke-guardian-motion-{2*pair+side}-{tick:02d}.png"
+                with Image.open(path) as capture:
+                    assert capture.size == (768, 648), "Run SectorSmoke at --1080p"
+                    image = capture.convert("RGB").resize((512, 432), Image.Resampling.LANCZOS)
+                    frame.paste(image, (side*524, 0))
+            frames.append(frame)
+    frames[0].save(output / "GuardianPhases.webp", save_all=True, append_images=frames[1:],
+                   duration=[67, 66, 67]*66, loop=0, quality=85, method=5)
+
+
 def guardian_gallery():
     """SectorSmoke: keep Ren and the entire opened mechanism in frame."""
-    bosses = ["Scrap Keeper", "Glass Fang", "Spore Engine", "Sun Eater", "The Hollow", "Crown of Rust"]
     sheet = Image.new("RGB", (1360, 6*524), "#111b2b")
-    for i, name in enumerate(bosses):
+    for i, name in enumerate(GUARDIANS):
         y = i*524
         for col, (frame, phase, left, top) in enumerate([
             (f"guardian-intro-{i}", "I", 648, 176),
-            ("keeper" if i == 0 else f"guardian-{i}", "III" if i == 5 else "II", 596 if i == 0 else 644, 156),
+            ("keeper" if i == 0 else f"guardian-{i}", "III" if i == 5 else "II", OPEN_CENTERS[i]-420, 142),
         ]):
             x = col*688
             label(sheet, x+336, y+26, f"{name}   /   {phase}")
             crop = shot(frame).crop((left, top, left+840, top+590))
             sheet.paste(crop.resize((672, 472), Image.Resampling.LANCZOS), (x, y+52))
     sheet.save(output / "GuardianGallery.jpg", quality=94, subsampling=0)
+
+
+def guardian_review(before):
+    """Campaign phases and the same six rigs under the turntable lights."""
+    rows = []
+    for i, name in enumerate(GUARDIANS):
+        x = i%2*960
+        rows.append((424, [(f"turn-guardians-{i//2}-{angle}", f"{name}   /   {title}",
+                            (x, 55, x+960, 1025)) for angle, title in [(0, "Front"), (45, "Three-quarter")]]))
+        cx = OPEN_CENTERS[i]
+        rows.append((338, [(f"guardian-intro-{i}", "Arrival", (693, 177, 1413, 757)),
+                           ("keeper" if i==0 else f"guardian-{i}", "Phase III" if i==5 else "Phase II",
+                            (cx-378, 128, cx+378, 736))]))
+    rows.append((273, [("guardian-trophies", "Bridge   /   All six trophies", (497, 85, 1423, 382))]))
+    paired_review(before, rows, "GuardianReview.jpg")
 
 
 def visual_rows(sheet, rows, folder, x, y, span):
@@ -800,6 +1077,8 @@ def visual_rows(sheet, rows, folder, x, y, span):
             left = x+i*(width+12)
             if bounds:
                 frame = shot(name, folder).crop(bounds)
+            elif name.startswith("fleet-"):
+                frame = fleet_frame(folder / f"smoke-{name}.png")
             else:
                 with Image.open(folder / f"smoke-{name}.png") as image:
                     frame = image.convert("RGB")
@@ -807,6 +1086,99 @@ def visual_rows(sheet, rows, folder, x, y, span):
             label(sheet, left+width//2, y+height+24, caption)
         y += height+52
     return y
+
+
+def art_review(before):
+    """Pair identical crops of the turntable, regional samples and playable scenes."""
+    rows = [
+        (464, [("gear-title", "Ren and the energy board", (1038, 102, 1878, 1030)),
+               ("turn-armor-45", "Visor and cheek vents", (236, 164, 742, 723))]),
+        (276, [("turn-guns-45", "Gunner", (107, 155, 851, 899)),
+               ("turn-shells-0", "Beast", (20, 55, 865, 900)),
+               ("turn-mobs-0", "Moth", (850, 554, 1070, 774))]),
+        (276, [("turn-crew-0", "Scrap Keeper", (616, 387, 944, 715)),
+               ("turn-crew-0", "Sun Eater", (254, 726, 586, 1058)),
+               ("turn-crew-0", "Crown of Rust", (972, 688, 1308, 1024))]),
+        (228, [("turn-cargo-45", "Reinforced case", (269, 63, 571, 312)),
+               ("turn-cargo-45", "Scrap tray", (623, 62, 925, 311)),
+               ("turn-cargo-45", "Ore cluster", (989, 48, 1291, 297))]),
+        (276, [("turn-signals-45", "Extraction gate", (190, 44, 650, 504)),
+               ("turn-cargo-45", "Shock trap", (1374, 771, 1626, 1023)),
+               ("turn-signals-top", "Boost pad", (276, 658, 564, 946))]),
+        (304, [("regional-0", "Kiln", (16, 142, 368, 530)),
+               ("regional-10", "Relay radome", (656, 208, 944, 525)),
+               ("regional-10", "Loader", (976, 208, 1264, 525))]),
+        (304, [("regional-0", "Heliconia", (784, 142, 1136, 530)),
+               ("regional-0", "Sunflowers", (1168, 142, 1520, 530)),
+               ("regional-10", "Lantern caps", (976, 538, 1264, 855))]),
+        (366, [("wildlife-03", "Kestrel", (181, 271, 801, 811)),
+               ("wildlife-03", "Cottontail", (1101, 242, 1780, 834))]),
+        (318, [("grove-04", "Cactus spines", (929, 99, 1589, 599)),
+               ("grove-06", "Coral forks", (273, 141, 933, 641))]),
+        (420, [("deck", "Crew deck   /   Service drone, gas giant and practice rail", (827, 118, 1713, 555))]),
+        (448, [("environment-03-0", "Rolling hills   /   Rooftops and foliage", (890, 109, 1672, 520))]),
+        (336, [("rail-verdant", "Verdant grove   /   Rail inlay and board contact", (498, 431, 1350, 767))]),
+    ]
+    paired_review(before, rows, "ArtReview.jpg")
+
+
+def mineral_finishes(before, shaped):
+    """Same light and angle, from the original diamond to the finished surface."""
+    sheet = Image.new("RGB", (1920, 1120), "#0a1121")
+    pen = ImageDraw.Draw(sheet)
+    for row, (folder, title) in enumerate([(Path(before), "ORIGINAL"), (Path(shaped), "NEW CUTS"),
+                                            (source, "FINISHED MINERALS")]):
+        y = row*356
+        pen.text((960, y+26), title, font=font, fill="#74eff4" if row == 2 else "#ffc572", anchor="mm")
+        sheet.paste(shot("mineral-cuts", folder).crop((0, 217, 1920, 521)), (0, y+52))
+    finishes = ("Hot seams", "Growth bands", "Fractured ice", "Brushed gold", "Pearl", "Dark glass")
+    for i, (name, finish) in enumerate(zip(MINERALS, finishes)):
+        label(sheet, 160+320*i, 1092, f"{name}   /   {finish}")
+    sheet.save(output / "MineralFinishes.jpg", quality=96, subsampling=0)
+
+
+def landing_review(before):
+    """Matched 1080p Gear, Salvage, Respawn and Riding captures from two builds."""
+    rows = [
+        (802, [("gear-default-ride", "Mission start", (432, 0, 1256, 776))]),
+        (228, [("mineral-ride", "At riding distance", (1024, 405, 1876, 633))]),
+        (230, [("salvage-types", name, (1252, y, 1666, y+345)) for y, name in
+               [(28, "Cinder and Verdant"), (373, "Azure and Solar"), (718, "Lumen and Umbra")]]),
+        (372, [("gear-title", "Energy board", (1014, 648, 1866, 1020))]),
+        (245, [("gear-ride-preview", "Solar preview", (756, 490, 1056, 665)),
+               ("gear-inventory", "Umbra fitted", (756, 490, 1056, 665))]),
+        (324, [("rail-contact", "Board on rail", (440, 399, 860, 723)),
+               ("salvage-ride", "Start gantry", (914, 0, 1334, 324))]),
+    ]
+    paired_review(before, rows, "LandingReview.jpg")
+
+
+def extraction_review(before):
+    """Matched SectorSmoke --extraction and EnvironmentSmoke --cables captures."""
+    rows = [
+        (540, [("transfer-out", "Extraction   /   At the gate", (320, 84, 1418, 780))]),
+        (479, [("extraction-0-33", "Extraction   /   Lift-off", None)]),
+        (414, [("fixture-Streetlamp", "Work lamp", (566, 16, 1246, 1021)),
+               ("fixture-Beacon", "Caged beacon", (549, 0, 1274, 1072)),
+               ("fixture-Lantern", "Stone lantern", (606, 0, 1331, 1072))]),
+        (184, [("fixture-DeckStrip", "Deck strip", (482, 432, 1438, 638))]),
+        (526, [("fixture-Bloom", "Luminous bloom", (550, 0, 1368, 1024)),
+               ("fixture-Crystal", "Crystal cluster", (550, 0, 1368, 1024))]),
+        (245, [("cable-00", "Industrial   /   Freight line", (0, 214, 1920, 766))]),
+        (245, [("cable-05", "Mountain   /   Gondolas", (0, 198, 1920, 750))]),
+        (245, [("cable-09", "City   /   Sky trams", (0, 196, 1920, 748))]),
+    ]
+    paired_review(before, rows, "ExtractionReview.jpg")
+
+
+def paired_review(before, rows, name):
+    sheet = Image.new("RGB", (1752, 64+sum(h+52 for h, _ in rows)), "#0a1121")
+    pen = ImageDraw.Draw(sheet)
+    pen.line((876, 64, 876, sheet.height-12), fill="#344761", width=2)
+    for x, folder, title, color in [(12, Path(before), "BEFORE", "#ffc572"), (888, source, "AFTER", "#74eff4")]:
+        pen.text((x+426, 31), title, font=font, anchor="mm", fill=color)
+        visual_rows(sheet, rows, folder, x, 64, 852)
+    sheet.save(output / name, quality=96, subsampling=0)
 
 
 def visual_comparison(before):
@@ -845,15 +1217,14 @@ def visual_comparison(before):
 
 def visual_details():
     """Technique, Riding, Gear and Sector captures from the current build."""
-    minerals = ["Cinder", "Verdant", "Azure", "Solar", "Lumen", "Umbra"]
     surfaces = ["Girder", "Vine", "IceShelf", "Timber", "Stone", "Geode", "Neon"]
     contacts = [("contact-"+s, "Ice shelf" if s == "IceShelf" else s, None) for s in surfaces]
     rows = [
-        (248, [(f"drive-{i}", mineral, None) for i, mineral in enumerate(minerals)]),
+        (248, [(f"drive-{i}", mineral, None) for i, mineral in enumerate(MINERALS)]),
         (378, contacts[:4]),
-        (378, contacts[4:]+[("perfect-sweep", "Perfect landing", (613, 345, 1009, 741))]),
-        (432, [("transfer-in", "Shuttle arrival", (205, 128, 1357, 776)),
-               ("transfer-out", "Cargo extraction", (318, 128, 1470, 776))]),
+        (378, contacts[4:]+[("perfect-sweep", "Perfect landing", (643, 354, 1021, 732))]),
+        (432, [("transfer-in", "Orbital arrival", None),
+               ("transfer-rising", "Orbital extraction", (242, 84, 1490, 786))]),
         (406, [("guardian-intro-5", "Crown of Rust   /   I", (719, 249, 1354, 757)),
                ("guardian-shed", "Armor release   /   II", (682, 244, 1317, 752)),
                ("guardian-5", "Raised diadem   /   III", (583, 147, 1333, 747))]),
@@ -896,7 +1267,7 @@ def mineral_gallery():
     rows = [
         (306, [("rail-verdant", "Verdant   /   Repair hull", (170, 267, 1250, 726)),
                ("rail-umbra", "Umbra   /   Automatic balance and traction", (152, 269, 1232, 728))]),
-        (306, [("rail-cinder", "Cinder   /   Strike nearby enemies", (276, 295, 1356, 754)),
+        (306, [("rail-cinder", "Cinder   /   Strike nearby enemies", (276, 264, 1356, 723)),
                ("rail-azure", "Azure   /   Chill enemies ahead", (251, 266, 1331, 725))]),
         (306, [("rail-solar", "Solar   /   Carry speed into a jump", (144, 267, 1224, 726)),
                ("rail-lumen", "Lumen   /   Block one projectile", (352, 267, 1432, 726))]),
@@ -980,9 +1351,9 @@ def arcade_gallery(folder=source, before=output.parents[1] / "_staging/visual-be
         (520, [("arcade-reactions", "Mixed mineral impacts", None),
                ("arcade-rail-end", "Rail end warning", None)]),
         (520, [("arcade-finale-hit", "Crown of Rust   /   Final hit", None),
-               ("arcade-finale", "Secondary detonations", (502, 140, 1446, 671))]),
-        (520, [("arcade-deck", "Unloading after extraction", (1216, 484, 1920, 880)),
-               ("arcade-trophy", "Scrap Keeper trophy and maintenance bot", (474, 120, 1178, 516))]),
+               ("arcade-finale", "Secondary detonations", (465, 100, 1441, 649))]),
+        (520, [("arcade-deck", "Unloading after extraction", (1376, 537, 1920, 843)),
+               ("arcade-trophy", "Scrap Keeper trophy and maintenance bot", (465, 87, 1105, 447))]),
     ])
     comparisons = [("gear-inventory", "Rider gear"), ("gear-ride-preview", "Comparing a spare"),
                    ("guardian-signal", "Guardian briefing"), ("gear-results", "Extraction rewards")]
@@ -1001,8 +1372,8 @@ def ride_preview():
     sheet = Image.new("RGB", (1472, 1340), "#111b2b")
     for name, bounds, size, origin in [
         ("gear-inventory", (604, 116, 1208, 942), (510, 694), (0, 0)),
-        ("guardian-intro-1", (420, 158, 1761, 724), (950, 401), (522, 0)),
-        ("environment-00-1", (0, 245, 1920, 813), (950, 281), (522, 413)),
+        ("guardian-intro-1", (506, 218, 1714, 728), (950, 401), (522, 0)),
+        ("environment-00-1", (0, 176, 1920, 744), (950, 281), (522, 413)),
         ("deck", (0, 86, 1920, 913), (1472, 634), (0, 706)),
     ]:
         sheet.paste(shot(name).crop(bounds).resize(size, Image.Resampling.LANCZOS), origin)
@@ -1031,8 +1402,8 @@ if __name__ == "__main__":
         feedback_gallery()
     if all((source / f"smoke-{name}.png").exists() for name in EVENT_FRAMES):
         event_gallery()
-    if (source / "smoke-ship-upgraded.png").exists():
-        ship_gallery()
+    if (source / "smoke-ship-refit.png").exists():
+        ship_gallery(upgrades=all((source / f"smoke-{name}.png").exists() for name, _ in SHIP_UPGRADES))
     if (source / "smoke-destination-3.png").exists():
         destination_gallery()
     if (source / "smoke-ghost-flip.png").exists():
@@ -1050,7 +1421,7 @@ if __name__ == "__main__":
     if (source / "smoke-gear-BoardDrop.png").exists():
         gear_gallery()
     if all((source / f"smoke-{name}.png").exists() for name in (
-            "contact-Neon", "perfect-sweep", "transfer-in", "transfer-out", "guardian-shed", "strike-5")):
+            "contact-Neon", "perfect-sweep", "transfer-in", "transfer-rising", "guardian-shed", "strike-5")):
         visual_details()
     if (source / "smoke-daylight-3.png").exists():
         daylight_gallery()

@@ -15,13 +15,14 @@ internal partial class EquipmentCell : Button
     public bool Accepts(EquipmentCell source) => Editable && source.Editable && source != this &&
         (source.Part != null ? SlotIndex >= 0 && Item?.Trick != null : Accepts(source.Item));
 
-    public bool Accepts(ModuleInstance item) => Editable && item != null && SlotIndex switch
+    public bool Accepts(ModuleInstance item) => Accepts(item?.ModuleType);
+    public bool Accepts(ModuleType? type) => Editable && SlotIndex switch
     {
-        0 => item.ModuleType == ModuleType.Ollie,
-        1 => item.ModuleType == ModuleType.Grind,
-        >= 2 and < EquipmentArt.UltimateSlot => item.ModuleType is ModuleType.Flip or ModuleType.Grab,
-        EquipmentArt.UltimateSlot => item.ModuleType == ModuleType.Ultimate,
-        >= EquipmentArt.FirstGearSlot => item.Gear != null && SlotIndex == EquipmentArt.GearIndex(item.ModuleType),
+        0 => type == ModuleType.Ollie,
+        1 => type == ModuleType.Grind,
+        >= 2 and < EquipmentArt.UltimateSlot => type is ModuleType.Flip or ModuleType.Grab,
+        EquipmentArt.UltimateSlot => type == ModuleType.Ultimate,
+        >= EquipmentArt.FirstGearSlot => type is { } slot && RiderGear.Supports(slot) && SlotIndex == EquipmentArt.GearIndex(slot),
         _ => false
     };
 

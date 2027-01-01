@@ -35,8 +35,13 @@ vec3 star_field(vec2 p) {
     float w = max(.013,fwidth(p.x));
     float core = 1.-smoothstep(.009,.02+.95*w,d);
     float halo = 1.-smoothstep(0.,.12,d);
+    // Reserve a narrow diffraction cross for the few brightest stars.
+    // Let it vanish below pixel size when the view pulls back.
+    vec2 rays = abs(delta)*vec2(1.,.75);
+    float flare = (1.-smoothstep(.0,.013+w,min(rays.x,rays.y)))*halo;
+    flare *= smoothstep(.969,.999,n)*(1.-smoothstep(.03,.09,w));
     vec3 tint = mix(vec3(.42,.68,1.),vec3(1.,.79,.53),hash(cell+11.));
-    return tint*smoothstep(.69,.99,n)*(.95*core+.14*halo*halo);
+    return tint*smoothstep(.69,.99,n)*(.95*core+.14*halo*halo+.64*flare);
 }
 
 void vertex() {
@@ -62,14 +67,19 @@ void fragment() {
     color += dusk*.08*stripe*smoothstep(.57,.64,dust);
     color += stars*(.52+.09*weather.z)*(1.-.61*weather.x)*starlight;
     color += (dusk*.14+vec3(.035,.018,.072))*stripe*filament*(.34+.66*lace)*(1.-.74*weather.x);
+    float bank = smoothstep(.38,.72,dust+.11*(lace-.5));
+    color *= 1.-.31*stripe*(1.-bank);
+    color += vec3(.031,.063,.096)*stripe*bank*filament*starlight*(1.-weather.x);
     color += star_field(p*21.)*(.83-.54*weather.x)*(1.-.7*light)*starlight;
     if (polar > .001) {
         float fold = .13*sin(4.3*p.x)+.034*sin(16.*p.x)+dust*.08;
         float curtain = p.y - .21 - fold;
         float strands = noise_at(vec2(p.x*118.+p.y*14.,1.));
         vec3 ice = mix(vec3(.25,.12,.83),vec3(.055,.92,.62),smoothstep(-.13,0.,curtain));
-        color += ice*polar*(1.-.68*weather.x)*(.16+.27*strands)
-            *smoothstep(-.22,0.,curtain)*(1.-smoothstep(.0,.034,curtain));
+        float arc = smoothstep(-.22,0.,curtain)*(1.-smoothstep(.0,.034,curtain));
+        float echo = curtain+.09+.06*cos(7.*p.x+.64*strands);
+        arc += .37*smoothstep(-.16,0.,echo)*(1.-smoothstep(0.,.019,echo));
+        color += ice*polar*(1.-.68*weather.x)*(.16+.27*strands)*arc;
     }
     if (lumen > .001) {
         float r = length(panorama-vec2(sun_x/400.,sun_y));

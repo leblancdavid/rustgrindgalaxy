@@ -31,7 +31,11 @@ internal sealed class MissionWeather
     private readonly GameSettings _settings;
     private readonly MeshInstance3D _veil, _foreground, _sky, _clouds;
     private readonly ShaderMaterial _horizon = SurfaceMaps.Sky();
-    private readonly ShaderMaterial _bank = new() { Shader = GD.Load<Shader>("res://scripts/world/CloudBank.gdshader") };
+    // The panorama spans the whole route. Distance sorting its center against
+    // a nearby lamp can paint distant hills over the lamp's transparent glow.
+    internal const int CloudPriority = -1;
+    private readonly ShaderMaterial _bank = new() { Shader = GD.Load<Shader>("res://scripts/world/CloudBank.gdshader"),
+        RenderPriority = CloudPriority };
     private readonly ShaderMaterial _material = new(), _near = new();
     private float _lastTime;
     public float WindTravel { get; private set; }

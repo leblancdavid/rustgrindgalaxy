@@ -55,4 +55,36 @@ func run():
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	assert(saved.CompletedMissionCount == 1 and saved.Scrap == 19 and saved.Inventory[0].Name == "Nose grab")
 	assert(state.SaveError == "" and current_scene.name == "MissionTerminal")
+	assert(state.SaveCampaign(false))
+	var previous = FileAccess.get_file_as_string(SAVE+".previous")
+	var file = FileAccess.open(SAVE,FileAccess.WRITE)
+	file.store_string("damaged test slot")
+	file.close()
+	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
+	await scene_changed
+	await frames()
+	for action in ["Load game","Restore slot 1","Cancel","Restore slot 1","Restore and load"]:
+		var button = current_scene.find_children("*","Button",true,false).filter(func(b): return b.is_visible_in_tree() and b.text.begins_with(action))[0]
+		assert(root.get_visible_rect().encloses(button.get_global_rect()))
+		if action=="Load game":
+			button.grab_focus()
+		elif action in ["Cancel","Restore and load"]:
+			var focus = root.gui_get_focus_owner()
+			assert(focus is Button and focus.text=="Cancel","Expected Cancel before %s, got %s" % [action,focus])
+			if action=="Restore and load":
+				await capture("save-restore")
+				await tap(KEY_DOWN)
+		else:
+			await capture("save-slots")
+		if action!="Load game":
+			assert(FileAccess.get_file_as_string(SAVE)=="damaged test slot","Slot changed before %s" % action)
+		assert(button.has_focus(),"Expected keyboard focus on %s" % action)
+		await tap(KEY_ENTER)
+		await frames(8)
+	assert(current_scene.name=="MissionTerminal" and FileAccess.get_file_as_string(SAVE)==previous)
+	var damaged = Array(DirAccess.get_files_at("user://")).filter(func(path): return path.begins_with("mission-smoke.json.") and path.ends_with(".damaged"))
+	assert(not damaged.is_empty())
+	var archive = "user://"+damaged.back()
+	assert(FileAccess.get_file_as_string(archive)=="damaged test slot")
+	DirAccess.remove_absolute(archive)
 	await finish("SAVE SMOKE PASSED")

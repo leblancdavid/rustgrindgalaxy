@@ -13,9 +13,9 @@ public sealed class StyleRecords
     public int HighScore { get; set; }
     public int Paint { get; set; }
     public int Trail { get; set; }
-    internal static readonly string[] Paints = ["Original","Glacier","Solar flare","Wild orchid"];
-    internal static readonly string[] Trails = ["Mineral","Mint","Ember","Ultraviolet"];
-    internal static readonly int[] Unlock = [0,1,3,6];
+    internal static readonly string[] Paints = ["Original","Glacier","Solar flare","Wild orchid","Verdigris","Cherry","Midnight","Starlight"];
+    internal static readonly string[] Trails = ["Mineral","Mint","Ember","Ultraviolet","Lime","Rose","Ion blue","Gold"];
+    internal static readonly int[] Unlock = [0,1,3,6,12,24,48,72];
     internal int Available => Unlock.Count(n => n<=Mastered.Count);
     internal static int Id(ModuleType type,int variant) => (int)type*100+variant;
     internal static bool Valid(int id) => (ModuleType)(id/100) is ModuleType.Flip or ModuleType.Grab or ModuleType.Grind &&
@@ -87,7 +87,7 @@ internal sealed class RideStyle
             _takeoff = rider.Position.X;
             if (!rider.IsGrinding && Chain==0) Clear();
         }
-        // A drop from the shuttle or a respawn beacon isn't a landed jump.
+        // Only count the rider's jumps. Ignore arrival and respawn drops.
         else if (_takeoff.HasValue) _airTime += dt;
     }
     internal string Complete(int id)

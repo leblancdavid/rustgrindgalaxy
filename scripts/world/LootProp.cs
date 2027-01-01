@@ -28,8 +28,8 @@ public partial class LootProp : Area2D
     internal float FloorDepth => (_height * .5f - _groundOffset) * Mathf.Cos(Rotation);
     internal int FragmentCount => _debris?.Count ?? 0;
     internal Sprite2D Fragment(int index) => _debris[index].Node;
-    internal Color OreColor(int index) => LevelColorPalette.GetMineralLight(
-        index % 3 == 2 ? _secondaryMineral : _primaryMineral);
+    internal MineralType OreMineral(int index) => index % 3 == 2 ? _secondaryMineral : _primaryMineral;
+    internal Color OreColor(int index) => LevelColorPalette.GetMineralLight(OreMineral(index));
     private float _groundOffset;
 
     private struct FragmentState

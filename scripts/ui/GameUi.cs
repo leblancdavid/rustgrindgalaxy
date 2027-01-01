@@ -392,7 +392,7 @@ internal static class GameUi
         dialog.TreeExiting += dim.QueueFree;
     }
 
-    internal static void Title(Label label, int size)
+    internal static void Title(Label label, int size, System.Func<Texture2D> insignia = null)
     {
         label.Uppercase = true;
         label.VerticalAlignment = VerticalAlignment.Center;
@@ -405,15 +405,20 @@ internal static class GameUi
         label.AddThemeStyleboxOverride("normal",new StyleBoxEmpty { ContentMarginLeft = 32 });
         label.Draw += () =>
         {
+            if (insignia != null)
+            {
+                label.DrawTextureRect(insignia(),new Rect2(0,label.Size.Y*.5f-13,26,26),false);
+                return;
+            }
             Stripes(label,new(0,label.Size.Y*.5f+6),2,Rust);
             Stripes(label,new(16,label.Size.Y*.5f+6),1,Amber);
         };
     }
 
-    internal static Label Title(string text, int size = 21)
+    internal static Label Title(string text, int size = 21, System.Func<Texture2D> insignia = null)
     {
         var label = new Label { Text = text };
-        Title(label,size);
+        Title(label,size,insignia);
         return label;
     }
 
@@ -467,7 +472,12 @@ internal static class GameUi
         return box;
     }
 
-    public static Theme Create()
+    // All screens use per-control overrides. Share the base styles and icons
+    // across the HUD, inventory and ship menus.
+    private static Theme? _theme;
+    public static Theme Create() => _theme ??= BuildTheme();
+
+    private static Theme BuildTheme()
     {
         var theme = new Theme { DefaultFont = Body, DefaultFontSize = 15 };
         theme.SetFont("bold_font","RichTextLabel",Italic);
@@ -613,24 +623,35 @@ internal static class GameUi
         return viewport;
     }
 
-    internal static Texture2D Craft(Node parent, Node3D model, float size, int width = 512)
+    internal static Texture2D Craft(Node parent, Node3D model, float size, int width = 512, bool ship = false)
     {
         var viewport = PortraitView(parent,new(width,width/2));
         viewport.AddChild(model);
         viewport.AddChild(new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal,
             Size = size, Position = new(0,7,100), RotationDegrees = new(-4,0,0) });
-        viewport.AddChild(new DirectionalLight3D { RotationDegrees = new(-39,-24,0), LightEnergy = 2 });
+        if (ship)
+        {
+            viewport.AddChild(new DirectionalLight3D { RotationDegrees = new(-47,-32,0), LightEnergy = 1.65f,
+                LightColor = new("ffe7cb"), ShadowEnabled = true, DirectionalShadowMaxDistance = 205 });
+            viewport.AddChild(new DirectionalLight3D { RotationDegrees = new(-17,139,0),
+                LightEnergy = 1.94f, LightColor = new("8eccff") });
+        }
+        else viewport.AddChild(new DirectionalLight3D { RotationDegrees = new(-39,-24,0), LightEnergy = 2 });
         return viewport.GetTexture();
     }
 
-    internal static Node3D Wreck(PlaceholderModels models, ArrayMesh mesh)
-    {
-        var hull = new Node3D { Position = new(-3,-2,0) };
-        models.Fit(hull,mesh);
-        models.ApplyWear(hull,.65f);
-        models.Box(hull,new(8,4,6),new(7,1.5f,1),new("d6814a"));
-        return hull;
-    }
+    internal static Texture2D ShipPortrait(Node parent, Node3D model, float size) =>
+        Craft(parent,model,size,1024,ship:true);
+
+    // Use the same framing on the map, in the opening and on the inspection stand.
+    internal static Texture2D MinerPortrait(Node parent, PlaceholderModels models, bool wreck = false) =>
+        ShipPortrait(parent,ShipModels.Miner(models,wreck),wreck ? 28 : 27);
+
+    internal static Texture2D WarshipPortrait(Node parent, PlaceholderModels models, Faction fleet) =>
+        ShipPortrait(parent,models.Warship(fleet),96);
+
+    internal static Texture2D StationPortrait(Node parent, PlaceholderModels models) =>
+        ShipPortrait(parent,models.OrbitalStation(),112);
 
     internal static Texture2D Nebula => GD.Load<Texture2D>("res://assets/materials/Nebula.png");
 }

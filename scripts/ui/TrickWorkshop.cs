@@ -26,7 +26,7 @@ public partial class TrickWorkshop : ScrollContainer
     private readonly VBoxContainer _sockets = new() { SizeFlagsVertical = SizeFlags.ExpandFill }, _tools = new();
     private readonly Dictionary<TrickTrigger,Button> _tabs = new();
     private readonly Dictionary<Work,Button> _buttons = new();
-    private Button _main, _replace, _back;
+    private Button _main, _replace, _back, _pin;
     private Button[] _actions, _moduleActions;
     private Control _shortcuts;
     private GameState _state;
@@ -187,6 +187,14 @@ public partial class TrickWorkshop : ScrollContainer
         _replace.FocusEntered += () => Guidance(_replace.TooltipText);
         ActionButton(actions,Work.Extract,AllowUpgrades ? "Extract" : "Extract   ·   1 extractor");
         ActionButton(actions,Work.Salvage,"Scrap…");
+        _pin = Add(actions,"PinRecipe","Pin",() =>
+        {
+            var message = _state.PinRecipe(Installed);
+            Refresh();
+            Guidance(message);
+        });
+        _pin.TooltipText = "Track this upgrade in Materials and on the Bridge. Pinning protects the chip from scrap.";
+        _pin.FocusEntered += () => Guidance(_pin.TooltipText);
         _actions = actions.GetChildren().Cast<Button>().ToArray();
         right.AddChild(_guidance);
         _guidance.AddThemeFontSizeOverride("font_size",13);
@@ -738,6 +746,8 @@ public partial class TrickWorkshop : ScrollContainer
         Set(Work.Install,!locked && part == null,fitBlock == "");
         Set(Work.Swap,PreviewingSwap && part != null,fitBlock == "");
         _replace.Visible = !locked && !fitting;
+        _pin.Visible = upgrade;
+        _pin.Text = Data.PinnedChip==part?.InstanceId ? "Unpin" : "Pin";
         GameUi.SetEnabled(_replace,fitBlock == "");
         _replace.TooltipText = fitBlock != "" ? fitBlock : "Preview a replacement. A swap returns the current chip to your bag.";
         Set(Work.Inject,upgrade,affordable);

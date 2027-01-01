@@ -95,28 +95,30 @@ def passage_gallery():
 def frontier_gallery():
     """Compare the regional terrain, faction markings and outage on campaign rides."""
     samples = [(i, regions[i]) for i in (16, 17, 18, 19, 20, 21, 10, 11, 12, 13, 14, 15)]
-    samples += [(None, "Warships on the Bridge"), ("booster-turn", "Gravity outage")]
-    grid = Image.new("RGB", (1448, 6*294+445), "#111b2b")
+    grid = Image.new("RGB", (1448, 6*294+366), "#111b2b")
     pen = ImageDraw.Draw(grid)
     for i, (sample, name) in enumerate(samples):
         x, y = 728*(i % 2), 294*(i // 2)
         pen.text((x+10, y+4), name.upper(), font=font, fill="#ffc572")
-        if sample is None:
-            for row, site in enumerate([4, 9]):
-                with Image.open(source / f"smoke-survey-{site}.png") as chart:
-                    frame = chart.resize((1920, 1080), Image.Resampling.LANCZOS)
-                    preview = frame.crop((575, 274, 1834, 624))
-                    grid.paste(preview.resize((720, 200), Image.Resampling.LANCZOS), (x, y+36+row*205))
-            continue
-        label = f"frontier-{sample}" if isinstance(sample, int) else sample
-        with Image.open(source / f"smoke-{label}.png") as shot:
+        with Image.open(source / f"smoke-frontier-{sample}.png") as shot:
             frame = shot.resize((1920, 1080), Image.Resampling.LANCZOS)
             if sample in (13, 15):
                 # The longer boarding briefing occupies two lines at spawn.
                 frame = frame.crop((128, 134, 1792, 716))
-            elif isinstance(sample, int):
+            else:
                 frame = frame.crop((0, 134, 1920, 806))
             grid.paste(frame.resize((720, round(frame.height*720/frame.width)), Image.Resampling.LANCZOS), (x, y+36))
+    # Show the whole chart, including the lower two landing markers.
+    y = 6*294
+    for x, name, label in [(0, "IRON VOW", "survey-4"), (434, "TIDEBREAK", "survey-9"),
+                           (868, "GRAVITY OUTAGE", "booster-turn")]:
+        pen.text((x+10, y+4), name, font=font, fill="#ffc572")
+        with Image.open(source / f"smoke-{label}.png") as shot:
+            frame = shot.resize((1920, 1080), Image.Resampling.LANCZOS)
+            if label.startswith("survey-"):
+                frame = frame.crop((576, 276, 1300, 828))
+            width = round(frame.width*326/frame.height)
+            grid.paste(frame.resize((width, 326), Image.Resampling.LANCZOS), (x, y+36))
     grid.save(output.with_name("Frontier.jpg"), quality=92, subsampling=0)
 
 
@@ -304,6 +306,27 @@ def ridge_gallery(filename, prefix, views):
     detail.save(output.with_name(filename), quality=96)
 
 
+def traffic_gallery():
+    traffic = Image.new("RGB", (1356, 1152), "#111b2b")
+    draw = ImageDraw.Draw(traffic)
+    for i, (zone, title) in enumerate([
+        (0, "INDUSTRIAL  /  CARGO TUG"), (1, "STATION  /  FERRY"),
+        (2, "JUNGLE  /  FLOCK"), (6, "REEF  /  SCHOOL"),
+        (7, "CAVES  /  BATS"), (9, "CITY  /  SKIMMER"),
+    ]):
+        x, y = (i % 2)*684, (i // 2)*384
+        draw.text((x+12, y+5), title, font=font, fill="#ffc572")
+        with Image.open(source / f"smoke-traffic-{zone:02}.png") as image:
+            frame = image.resize((672, 378), Image.Resampling.LANCZOS)
+            traffic.paste(frame.crop((0, 20, 672, 360)), (x, y+40))
+    traffic.save(output.with_name("Traffic.jpg"), quality=96)
+
+
+if "--traffic-only" in sys.argv:
+    traffic_gallery()
+    sys.exit(0)
+
+
 if "--frontier-only" in sys.argv:
     frontier_gallery()
     sys.exit(0)
@@ -479,19 +502,7 @@ if all((source / f"smoke-pier-{zone:02}.png").exists() for zone, _ in piers):
     detail.save(output.with_name("Piers.jpg"), quality=96)
 
 if (source / "smoke-traffic-09.png").exists():
-    traffic = Image.new("RGB", (1356, 1152), "#111b2b")
-    draw = ImageDraw.Draw(traffic)
-    for i, (zone, title) in enumerate([
-        (0, "INDUSTRIAL  /  CARGO TUG"), (1, "STATION  /  FERRY"),
-        (2, "JUNGLE  /  FLOCK"), (6, "REEF  /  SCHOOL"),
-        (7, "CAVES  /  BATS"), (9, "CITY  /  SKIMMER"),
-    ]):
-        x, y = (i % 2)*684, (i // 2)*384
-        draw.text((x+12, y+5), title, font=font, fill="#ffc572")
-        with Image.open(source / f"smoke-traffic-{zone:02}.png") as image:
-            frame = image.resize((672, 378), Image.Resampling.LANCZOS)
-            traffic.paste(frame.crop((0, 20, 672, 360)), (x, y+40))
-    traffic.save(output.with_name("Traffic.jpg"), quality=96)
+    traffic_gallery()
 
 if (source / "smoke-lift-ollie.png").exists():
     passage_gallery()
@@ -551,8 +562,8 @@ if (source / "smoke-ring-shadow.png").exists() and (source / "smoke-parallax-2.p
     planets = Image.new("RGB", (1372, 1072), "#111b2b")
     draw = ImageDraw.Draw(planets)
     for i, (name, caption, left, top) in enumerate([
-        ("deck", "CREW DECK", 1000, 100),
-        ("ring-shadow", "LOW SUN  /  TEST ONLY", 1000, 100),
+        ("deck", "CREW DECK", 822, 72),
+        ("ring-shadow", "LOW SUN  /  TEST ONLY", 822, 72),
         ("environment-00-2", "CRATERED MOON  /  FOUNDRY", 600, 4),
         ("parallax-2", "GAS GIANT  /  HILLS", 868, 8),
     ]):
@@ -583,7 +594,7 @@ if (source / "smoke-vapor-36.png").exists():
     skyline.save(output.with_name("Skyline.jpg"), quality=96)
 
 if all((source / f"smoke-{name}.png").exists() for name in ("deck", "dry-metal", "weather-rain")):
-    ambience = Image.new("RGB", (1412, 1104), "#111b2b")
+    ambience = Image.new("RGB", (1412, 1194), "#111b2b")
     draw = ImageDraw.Draw(ambience)
     def panel(name, box, size, x, y, title):
         with Image.open(source / f"smoke-{name}.png") as image:
@@ -591,11 +602,11 @@ if all((source / f"smoke-{name}.png").exists() for name in ("deck", "dry-metal",
             ambience.paste(scene.crop(box).resize(size, Image.Resampling.LANCZOS), (x, y+40))
         draw.text((x+12, y+6), title, font=font, fill="#ffc572")
 
-    panel("deck", (0, 110, 1920, 908), (1092, 454), 160, 0, "CREW DECK  /  BRIDGE ACTIVE")
+    panel("deck", (0, 72, 1920, 844), (1130, 454), 141, 0, "CREW DECK  /  BRIDGE ACTIVE")
     for col, (zone, title) in enumerate([("06", "REEF"), ("07", "CAVES")]):
         panel(f"environment-{zone}-0", (0, 132, 1920, 900), (700, 280), 712*col, 504, title)
     for col, (name, title) in enumerate([("dry-metal", "DRY FINISH"), ("weather-rain", "RAIN ON METAL")]):
-        panel(name, (660, 438, 1360, 658), (700, 220), 712*col, 836, title)
+        panel(name, (660, 304, 1360, 614), (700, 310), 712*col, 836, title)
     ambience.save(output.with_name("Ambience.jpg"), quality=95)
 
 fronts = ["overcast", "mist", "rain", "sun", "sand", "snow"]

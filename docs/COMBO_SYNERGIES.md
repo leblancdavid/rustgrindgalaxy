@@ -178,7 +178,7 @@ Each turn refreshes the combo timer and adds **+100% active output** for the res
 
 Apply `(1 + gear synergy) × (1 + completed air flips)` to the same value listed for each active below. The +50% cap applies to gear synergy. A 50% repeat with +20% synergy and one air flip delivers 120% of normal output before ability limits. Flip, Grab and Grind use the current multiplier at Start, on each During activation and at Complete. A turn can strengthen a trick already in progress. Earlier hits stay resolved and Ultimate runs independently.
 
-A rail catch carries completed turns into the grind. Landing on the deck, losing the combo, taking an unprotected hull hit or using a portal or gravity well clears the multiplier. See [air flip passives](RIDER_GEAR.md#air-flips) for the optional damage, speed and defense rolls.
+A rail catch carries completed turns into the grind. Landing on the deck, losing the combo, taking an unprotected hull hit or using an assisted transfer clears the multiplier. See [air flip passives](RIDER_GEAR.md#air-flips) for the optional damage, speed and defense rolls.
 
 ## What +20% means
 

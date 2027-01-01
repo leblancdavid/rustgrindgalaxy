@@ -16,7 +16,7 @@ The offense rows give live base damage for the 3D campaign. Other rows include d
 - **Character (C):** The terminal preview uses the player scene and the same equipment and upgrade calculations as the mission. A mission snapshot includes fractional hull and shield HP, speed, charge and temporary effects. The four passive pages show upgraded contributions, including the Ultimate multiplier, then apply caps to the sum. Intrinsic flip and grab properties apply to their own techniques. A mixed strike applies each mineral bonus to its own damage component.
 - **Timing:** A separate trick key can queue an attack up to 200 ms before starting a jump or during the charge. A shared jump button needs a fresh press in the air. Trick buffer extends the pre-jump interval and the grind input window. Repair, Heat Screen, Hardlight Shield and individual reactive defenses have separate cooldowns. Relay advances these timers; shield recharge affects Hardlight and Adaptive Shell.
 - **Power:** Start at 100 and add 10 per level above one. Multiply by the technique's difficulty and its authored time relative to the family baseline (Flip 0.50 s, Grab 0.44 s, Grind 0.30 s, Ultimate 4 s). Divide power by 100 to get the active multiplier. The workshop displays this as an output rating. Repeated flip attacks split a fixed budget across their ticks.
-- **Grab:** During power grows from 1× to 2× over one second of established grip. Reach and recovery are outside the channel.
+- **[During buildup](#during-buildup):** A grab reaches 2× power after one second of grip. A moving grind reaches 1.25× after two seconds in green. Amber holds that bonus and red drains it. Watch the multiplier beside the active icon and the cyan bar for the next pulse or distance trigger.
 - **Grind:** Start on rail entry and sustain while moving. After the technique's minimum time, an ollie, the end of the rail or a balance slip triggers Complete. Linked rails preserve progress. Slipping early still preserves [momentum](GAMEPLAY_REVIEW.md#manuals-momentum-and-wall-rides).
 - **[Mineral rails](ENVIRONMENT_INVENTORY.md#mineral-rails):** The line’s effect works alongside grind sockets. Green Verdant repairs hull, blue Azure sets up Shatter and black Umbra centers balance on climbs. Each airborne transfer starts a new grind. A charged jump from the gold bars uses a launch speed set for local gravity and the next landing. The usual sockets still fire; takeoff impulses share the powered jump’s speed limit. Complete a flip or grab in the gap and catch the target rail to earn Death Defying. The bonus adds style points without firing extra sockets or advancing a trick objective.
 - **[Tap and hold](art/PracticeTricks.jpg):** A tap plays the whole grab. At base speed, Nose grab takes 0.10 s to reach, 0.22 s to grip and 0.12 s to release. Each phase rounds up to a physics step. The first campaign Nose grab has +6% Grab speed. Hold to extend the grip. Timed attacks first fire at grip. Contact attacks require a new enemy and distance attacks require travel. Further presses can queue one follow-up, which starts after release. Compare the last two air tricks with the damage meter in Practice.
@@ -51,7 +51,7 @@ After Overclock, the Ultimate slot needs **0.9 s** to recover. Landings, normal 
 ### Catalog in code
 
 - [SubmoduleCatalog.cs](../scripts/modules/SubmoduleCatalog.cs) exposes the pools, quality rules, roll generation, trigger descriptions and mineral damage calculation. `Roll` accepts a seeded `System.Random` for repeatable effect choices and values; each physical item gets a fresh ID.
-- [Active definitions](../scripts/modules/SubmoduleCatalog.Actives.cs) have permanent IDs, a role, a mineral, one-shot and sustained descriptions, and a During mode. Pulses fire on entry and repeat at the listed interval. Reactive intervals limit how often a response can fire. Per-target effects remember affected objects until the trick ends. Distance effects measure travel in pixels.
+- [Active definitions](../scripts/modules/SubmoduleCatalog.Actives.cs) have permanent IDs, a role, a mineral, one-shot and sustained descriptions, and a During mode. Pulses fire on entry and repeat at the listed interval. Reactive intervals limit how often a response can fire. Per-target effects remember affected objects until the trick ends. [RideUnits](../scripts/game/RideUnits.cs) displays distances at 20 world pixels per meter.
 - [PassiveCatalog](../scripts/modules/PassiveCatalog.cs) specifies minerals, roles, signed roll ranges, steps, units and limits for both submodules and rider gear. `BaseDamageMultiplier` handles generic and matching elemental bonuses only. Combat also checks the originating trick family and conditions at impact.
 - Keep IDs stable when editing names or tuning. [TrickModule](../scripts/modules/TrickModule.cs) stores placement, variant, level and tuning. [Workshop operations](../scripts/game/GameState.Workshop.cs) handle transfers and save validation. [Trigger timing](../scripts/player/PlayerController.Sockets.cs) and [combat handlers](../scripts/player/PlayerController.SocketCombat.cs) drive the rider.
 
@@ -131,7 +131,7 @@ Aim for roughly comparable sustained damage per second at equal level, with the 
 For a direct hit:
 
 1. `trick rating = base power at level × difficulty/time modifier × tuning multiplier` (also ×3 for an Ultimate).
-2. `socket power = trick rating / 100 × submodule upgrade multiplier × repeat power`. A held grab ramps up over the first second of grip. A flip divides the attack budget of a pulsing or continuous channel across its expected ticks.
+2. `socket power = trick rating / 100 × submodule upgrade multiplier × repeat power`. Apply [buildup](#during-buildup) to the During effect on a grab or grind. A flip divides the attack budget of a pulsing or continuous channel across its expected ticks.
 3. `hit = base hit × socket power × (1 + socket synergy)` before character and target modifiers. [Other effects](COMBO_SYNERGIES.md#scaling-guide-for-the-72-actives) apply the bonus to a specific quantity, such as shield HP, range or duration. Existing limits still apply.
 
 Use authored timing for the difficulty modifier. A speed bonus lets the player perform a trick faster without reducing its base rating.
@@ -141,15 +141,24 @@ Use authored timing for the difficulty modifier. A speed bonus lets the player p
 - **Trick speed:** Add Solar's +4–8% general speed to the matching Flip, Grab or Grind speed bonus. `Effective time = tuned time / (1 + min(0.50, combined speed))`. This shortens flip execution, all three grab phases and the minimum grind time. Grab reach, grip and release take 10/44, 22/44 and 12/44 of the minimum respectively. Power buildup and Hold Fast use actual grip time. Ultimate attack speed changes only its timed offensive During intervals.
 - **Tuner:** move one step toward more power and slower execution or less power and faster execution. Each step changes both power and duration by 15% of base, up to two steps in either direction. Reversing a step uses another tuner.
 
-## Grabs as channeled skills
+## During buildup
 
-A grab's **During** slot should have a greater overall impact when the rider commits to a sustained hold. The benefit grows with actual time held. A longer hold also leaves less time to release safely before landing.
+**Start** pays out immediately. **During** rewards holding the board or keeping a grind balanced. **Complete** pays out once the technique finishes. All pulses in a hold share the same repeat penalty and combo bonuses. A miss costs that pulse, but the rider keeps building power. The mint multiplier on the action bar shows buildup alone. Gold shows synergy and the next repeat's power separately.
 
-- Start the channel clock when the grip is established. Exclude reach, release recovery, paused time and time spent queuing the grab. Reset on release or interruption. A tap counts for the full minimum grip unless interrupted.
-- Give immediate value on entering the hold, then increase the strength of subsequent ticks or the sustained effect. On Start and On Complete remain single events. Passives stay constant throughout.
-- For a flamethrower, ramp damage per second. For healing, ramp life restored per second. For a reflective shield such as **Mirror Coil**, increase the amount it can block or return as the hold continues. A long hold should outperform a series of taps at the same total hold time.
-- **Grip curve:** `1 + min(1, grip seconds × (1 + held grab power buildup))`. A +20% buildup bonus reaches 2× after 0.83 seconds. Pulse intervals and Hold Fast's grip requirement stay fixed.
-- For movement and utility effects, select a useful scaling dimension per effect. Respect per-target limits and avoid unlimited rewards. Test how often players choose utility over damage, defense or movement, and whether it changes a route, prevents a hit or improves recovery.
+| Host | Ordinary offensive pulses | How buildup works |
+|---|---|---|
+| Grab | At grip, then every 0.30 s | `1 + min(1, grip seconds × (1 + held grab power buildup))`. At +20% buildup, reach 2× after 0.83 s. Reach, release, pauses and queuing add no time. Release or interruption ends the channel. Leave time for recovery before landing. |
+| Grind | On entry, then every 0.40 s of travel | Starts at 1×. Green (offset under 50%) adds 0.125× per second, amber holds and red (80% or more) removes 0.125× per second. Stays within 1–1.25×. Linked spans carry the bonus and pulse progress across the joint. Leaving the rail resets both. |
+| Flip | At rotation start, then every 0.75 s | Split a fixed attack budget across the available ticks. |
+| Ultimate | On activation, then every 0.75 s before Ultimate speed bonuses | Independent of the normal trick, its buildup and its repeat power. |
+
+Ordinary offensive pulses use **35% of the one-shot amount** on grabs and grinds, **80%** on flips and Ultimates. **Shatter** retains its 0.65 s cycle and 80% detonation. Continuous attacks tick every 0.15 s. Ultimate speed modifies timed offensive intervals. **Smelter** keeps its 0.75 s utility timer.
+
+**Ice Lance example:** At 100 output, a Start hit deals 25 HP. During a grab, the same enemy takes 8.75 immediately, 11.375 after 0.30 s and 14 after 0.60 s, for 34 whole HP with the fraction carried forward. A balanced 50-50 delivers six hits for 59 whole HP through the two-second mark. See [the release tests](SIMULATION.md#offensive-ability-checks).
+
+Below the minimum rail speed (1 m/s by default), buildup and pulse progress freeze. Resuming continues the interval. Velocity Cannon and Dynamo require actual distance along the rail. Moving platforms and gaps between linked spans contribute nothing. Grind completion still uses time attached.
+
+Continuous effects scale their damage, healing, force, range or other relevant amount. Reactive defenses keep their cooldowns. Contact attacks still require a new enemy; stronger late contacts never reset the list. Dynamo, Capacitor Guard, Siphon Veil and crate rewards keep their limits. Purge, Phase Skin, Safety Net and Threat Fade provide coverage throughout the hold and have no buildup meter. Passives, Hold Fast's grip requirement and the other two sockets stay independent.
 
 ## Storing movement gains
 
@@ -162,6 +171,8 @@ Proposed safeguards: keep the strongest pending instance of the same effect, con
 ## Mineral upgrades and stat limits
 
 Upgrade a submodule with minerals from its [mineral wheel](COMBO_SYNERGIES.md#wheel-of-elements). A Cinder part uses Cinder alone in Focus and adds Lumen and Solar in Triad. Its host's other sockets have no effect on the recipe. Extraction and reinstallation preserve the investment.
+
+Choose **Pin** on an installed chip to track its next upgrade. Each slot remembers one chip, including when you move it into the bag or onto another trick. **Materials** shows the remaining quantities and includes what you’re carrying during a mission. Extract to bank those minerals. The Bridge marks matching sites with **◆**, and Deep probes suggest the largest shortage. The pin protects the chip and any host containing it from scrapping. Upgrading it clears the pin. To stop tracking early, choose **Unpin** at Augments or in Materials aboard ship.
 
 - Upgrading improves the item's passive values and increases its active's strength. Identity and quality stay fixed. The price curve and strength gains need campaign playtesting.
 - Apply character stat limits **after** aggregating all equipped bonuses. Several items must not bypass the dodge cap. Distinguish a passive's initial roll range, its upgraded value and the final character cap. The candidate caps below remain provisional.
@@ -187,11 +198,11 @@ Extraction and scrapping must leave at least one chip installed. Swapping keeps 
 ## Rolling and reading the catalog
 
 - **72 actives:** six minerals × four roles × three choices. Choose the mineral, then the role, then one of that role's three actives. Start with equal weights within each pool.
-- **Trick bonuses:** A random part’s first passive follows the trick. Offense can roll matching damage or speed. The other roles get speed. On Ultimate, speed becomes charge gain. Extra rolls draw from the mineral’s compatible bonuses without repeating a stat. The [shared catalog](RIDER_GEAR.md#submodule-rolls) contains 113 properties, including three [air flip bonuses](RIDER_GEAR.md#air-flips). Starter and older parts keep their authored or saved rolls.
+- **Trick bonuses:** A random part’s first passive follows the trick. Offense can roll matching damage or speed. The other roles get speed. On Ultimate, speed becomes charge gain. Extra rolls draw from the mineral’s compatible bonuses without repeating a stat. The [shared catalog](RIDER_GEAR.md#submodule-rolls) contains 116 properties, including three [momentum bonuses](RIDER_GEAR.md#momentum) and three [air flip bonuses](RIDER_GEAR.md#air-flips). Starter and older parts keep their authored or saved rolls.
 - **Moving parts:** The loose chip lists each upgraded roll once. For example, **+9% Trick damage** becomes **+9% Grab damage** on a grab. Preview a specific trick at Augments to see its fitted values. Moving a part to a family with a different range maps its roll to the nearest step in that range. A rail-only bonus adapts when installed in an air trick. Returning the part restores its original roll. General bonuses stay in place.
 - **Submodule quality:** Common and Uncommon roll one passive; Rare and Epic roll two; Legendary and Unique roll three. The Foundry makes Common parts with the minimum damage roll for Offense or the minimum speed or charge roll for the other roles.
 - **Stacking:** Add matching bonuses across equipped pieces and installed parts. Keep fractional life and damage internally; round the final displayed total. `pp` means percentage points. Caps include 35% dodge, 60% critical chance, 50% total passive damage reduction and 50% cooldown reduction. Changing maximum life during a ride preserves the current hull percentage.
-- **One-shot** means On Start or On Complete. Unless specified, temporary one-shot buffs last 1.5 seconds. **During** effects run while the trick is active. Pulses fire on entry and repeat at the listed interval (default 0.75 s). Refresh a matching temporary effect instead of stacking copies. Limit repair, extra loot and free charge from repeated activations to once per target or reward event as described below.
+- **One-shot** means On Start or On Complete. Unless specified, temporary one-shot buffs last 1.5 seconds. **During** effects run while the trick is active. [Pulse timing depends on the host](#during-buildup). Matching temporary effects refresh. Limits on repair, extra loot and free charge appear below.
 - **Targeting:** In the tables, nearest means the closest living enemy within a base range of 17.25 m with a clear line of sight. Nearby means within 4 m. No valid target means no shot and no cost. Forward follows travel direction, falling back to facing when stationary. A marked enemy is visibly tagged for the specified effect.
 - **Movement:** Horizontal socket impulses share a speed limit of 21 m/s off rails or the rider’s rail limit while grinding. A faster entry keeps its speed. Blast Lift and Updraft on the ground or a rail store a launch bonus for two seconds. In the air, the first lift or fall cancellation spends the shared use. Ghost Descent only spends it while falling and can reduce downward speed to zero. A queued trick, rider rotation, inventory swap or combo timeout cannot restore the use.
 - **Guaranteed evades:** Flash Step, Evasive Lift on takeoff and Voltage Buffer on rail entry share a timer. The first evade lasts up to 0.6 s. Afterward, allow 0.3 s before triggering another. Relay cannot shorten the wait. Flash Step’s During dodge chance remains available. Check **Character** for spent lift and evade recovery.
@@ -209,7 +220,7 @@ Apply the bonus to each matching damage component across all equipped tricks. Wi
 
 ### Choosing an attack
 
-**Base damage** below is in campaign HP at 100 output, before upgrades, passives, repeats, grip ramp and synergies. The full-kit test fixture uses one tenth of this scale. Fractional damage carries over on each enemy. During values are per pulse, tick or contact before [flip timing adjustments](#balancing-fast-and-slow-tricks). Pulses repeat every 0.75 s (Shatter: 0.65 s). Continuous attacks tick every 0.15 s.
+**Base damage** below is in campaign HP at 100 output, before upgrades, passives, repeats, buildup and synergies. The full-kit test fixture uses one tenth of this scale. Fractional damage carries over on each enemy. During values are per pulse, tick or contact on a grab or grind at 1×. For ordinary pulses on flips and Ultimates use [their own timing and strength](#during-buildup).
 
 - **Starter pair:** Finish Kickflip for 25 from Ice Lance. Tap the first Nose grab for 15 from Chain Lightning. Landing or alternating the two gives full power. A single isolated enemy takes 40 from the pair.
 - **Lining up a jump:** When you need to watch the landing, Chain Lightning and Flamethrower aim for a visible enemy in range. For Blast Furnace on Start, try a short hop just before a ground enemy. On a full jump the rider can already be too high when the burst fires. For Caustic Wake, delay the grab until the drops will cross the enemy’s path.
@@ -231,8 +242,8 @@ Cinder rewards closing distance, hitting hard and breaking through obstacles.
 | Role | Active | One-shot | During |
 | --- | --- | --- | --- |
 | Offense | Flamethrower | Track the nearest enemy for 0.4 s: 15 up front, then two ticks of 5.5. Damage falls from 100% at 6 m to 50% at 14 m. | 5.5 per tick in a tracking cone, with the same falloff. |
-| Offense | Blast Furnace | Hit all around the rider for 33 within 2 m, 22 out to 4 m. | Pulse for 26.4 in the inner half and 17.6 in the outer half. |
-| Offense | Cinder Mortar | Lead the nearest enemy. After 0.25 s, deal 22.5 within 3.2 m of the predicted position. A change of course can dodge it. | Lob one shell per pulse for 18 per enemy. |
+| Offense | Blast Furnace | Hit all around the rider for 33 within 2 m, 22 out to 4 m. | Pulse for 11.55 in the inner half and 7.7 in the outer half. |
+| Offense | Cinder Mortar | Lead the nearest enemy. After 0.25 s, deal 22.5 within 3.2 m of the predicted position. A change of course can dodge it. | Lob one shell per pulse for 7.875 per enemy. |
 | Defense | Kiln Plating | Reduce the next incoming hit by 60%. | Reduce incoming contact damage by 35%. |
 | Defense | Backdraft | Surround the rider with a shell that absorbs one hit and explodes. | The shell absorbs one hit, then takes 2 s to reform while the trick continues. |
 | Defense | Heat Screen | Vaporize nearby hostile bullets. | Burn one incoming bullet every 0.4 s within 2.25 m. |
@@ -256,8 +267,8 @@ Verdant rewards sustained contact, recovery and collecting resources along a rou
 
 | Role | Active | One-shot | During |
 | --- | --- | --- | --- |
-| Offense | Acid Spit | Hit for 10, then corrode for nine ticks of 3 over 3 s. | Hit for 8 per pulse and refresh nine ticks of 2.4. Corrosion doesn't stack. |
-| Offense | Spore Bloom | Hit for 18 and infect for 3 s. If the host dies, enemies within 5.25 m take six ticks of 3 over 2 s. Secondary spores cannot spread. | Prefer fresh hosts. Hit for 14.4 per pulse; a kill spreads six ticks of 2.4. |
+| Offense | Acid Spit | Hit for 10, then corrode for nine ticks of 3 over 3 s. | Hit for 3.5 per pulse and refresh nine ticks of 1.05. Corrosion doesn't stack. |
+| Offense | Spore Bloom | Hit for 18 and infect for 3 s. If the host dies, enemies within 5.25 m take six ticks of 3 over 2 s. Secondary spores cannot spread. | Hit for 6.3 per pulse. Each hit on the same host in one hold adds 1.05 per spread tick before buildup, capped at one full dose. A kill spreads it once. |
 | Offense | Caustic Wake | Drop acid three times over 0.3 s. Deal 15 on impact and 4 per ground tick for up to 2 s per strip. | Drop acid along the ride. Deal 10 on impact and 3.2 per ground tick for up to 1.5 s per strip. |
 | Defense | Repair Nanites | Restore 8% of maximum life over 2 s. A 5 s cooldown prevents repeated healing. | Regenerate 3% maximum life per second while moving. |
 | Defense | Adaptive Shell | Gain a barrier worth 12% maximum life, lasting up to 3 s. | Grow a barrier at 5% maximum life per second, capped at 20%. |
@@ -282,8 +293,8 @@ Azure rewards aerial positioning, precise corrections and controlling enemy move
 
 | Role | Active | One-shot | During |
 | --- | --- | --- | --- |
-| Offense | Ice Lance | Deal 25 to the nearest enemy and 10 to others in a narrow line. Leaves targets unchilled. | Pulse for 20 on the main target, 8 on each aligned enemy. |
-| Offense | Frost Nova | Deal 20 within 5 m and chill for 2 s, slowing movement by 40%. | Pulse for 16 in the same wide circle and refresh chill. |
+| Offense | Ice Lance | Deal 25 to the nearest enemy and 10 to others in a narrow line. Leaves targets unchilled. | Pulse for 8.75 on the main target, 3.5 on each aligned enemy. |
+| Offense | Frost Nova | Deal 20 within 5 m and chill for 2 s, slowing movement by 40%. | Pulse for 7 in the same wide circle and refresh chill. |
 | Offense | Shatter | Within 4 m, consume chill for 54 or apply chill for 2 s with zero damage. | Pulse every 0.65 s, alternating chill and detonation for 43.2 per chilled target. |
 | Defense | Ice Aegis | Block one projectile and freeze its shooter for 0.5 s. | Block one projectile per second and briefly chill its shooter. |
 | Defense | Cold Snap | Freeze nearby melee attackers for 0.6 s. | Slow nearby enemy attack windups by 35%. |
@@ -308,7 +319,7 @@ Solar rewards sustained speed, evasive timing and charging the Ultimate.
 
 | Role | Active | One-shot | During |
 | --- | --- | --- | --- |
-| Offense | Chain Lightning | Strike for 15, then jump up to twice, losing 25% per jump. Each link needs a new visible enemy within 5.25 m of the last. Ultimate allows five jumps with longer reach. | Pulse for 12 and jump up to twice for 9 and 6.75. |
+| Offense | Chain Lightning | Strike for 15, then jump up to twice, losing 25% per jump. Each link needs a new visible enemy within 5.25 m of the last. Ultimate allows five jumps with longer reach. | Pulse for 5.25 and jump up to twice, losing 25% per jump. |
 | Offense | Velocity Cannon | Fire one bolt for 10 at rest, 25 at normal riding speed and up to 34 at 1.6× speed. Uses horizontal or rail speed. | Fire every 5 m traveled for 8–14.4. Speed also increases the firing rate. |
 | Offense | Static Discharge | Store one charge for 1.5 s. Get within 1.6 m to deal 28 to that enemy and 16 to others within 2.75 m of it. | Deal 28 once per enemy within 1.5 m of the board per trick. |
 | Defense | Mirror Coil | For 1.5 s, block the next direct hit and reflect its damage at the attacker. | Block up to 2 HP × hold power and return the blocked damage once every 0.75 s. The shield reappears when the coil is ready. Environmental damage bypasses it. |
@@ -335,7 +346,7 @@ Lumen rewards accuracy, shielding, landing quality and balance.
 | Role | Active | One-shot | During |
 | --- | --- | --- | --- |
 | Offense | Prism Beam | Deal 18 to each enemy along a line with 20.7 m reach. | Track the nearest target for 4.5 per tick on each aligned enemy. |
-| Offense | Judgment Mark | Store 35 on the nearest enemy. The next hit within 3 s detonates it once. Target Lock cannot prolong it. | Store 28 on one enemy without a pending detonation per pulse. |
+| Offense | Judgment Mark | Store 35 on the nearest enemy. The next hit within 3 s detonates it once. Target Lock cannot prolong it. | Store 12.25 per pulse before buildup. Favor unmarked enemies, then reinforce a mark from this hold up to one full detonation. |
 | Offense | Halo Blades | Fan out to three targets at most. Each takes one hit: 21 in the air or 12.5 on the ground. | Orbit within 2.3 m for 6 per enemy every 0.15 s. |
 | Defense | Hardlight Shield | Gain a barrier worth 20% maximum life for 2 s. | Maintain a barrier worth 15% maximum life. It reforms after 2 s without damage. |
 | Defense | Safety Net | Prevent the next interruption from a nonlethal hit. Damage still applies. | Resist knockback and hit interruption while the trick continues. |
@@ -360,7 +371,7 @@ Umbra rewards risky proximity, weakening enemies and finishing fights.
 
 | Role | Active | One-shot | During |
 | --- | --- | --- | --- |
-| Offense | Executioner | Target the lowest visible HP percentage. Deal 18, or 45 below 30% HP. | Pulse for 14.4, or 36 below the same threshold. |
+| Offense | Executioner | Target the lowest visible HP percentage. Deal 18, or 45 below 30% HP. | Pulse for 6.3, or 15.75 below the same threshold. |
 | Offense | Gravity Well | Pull enemies within 3.6 m toward the nearest target's initial position. Five ticks of 5 over 1 s if they stay inside. Knockback resistance reduces pull. | Pull and deal 5 per tick in a field centered 2.25 m ahead. |
 | Offense | Void Rupture | Burst within 4 m for 20 at full hull, plus 3.2 per 10% hull missing. | Deal 24 plus the same missing-hull bonus once per enemy within 1.5 m per trick. |
 | Defense | Siphon Veil | Convert 20% of the next trick hit's actual damage into life. | Leech 8% of actual trick damage, capped at 10% maximum life per second. |

@@ -161,6 +161,7 @@ public sealed partial class PlaceholderModels
         _vistaLights.SetShaderParameter("power",.64f+.23f*weather.Cloud+.22f*weather.Fog-.18f*weather.Sun+.38f*_lighting.Hour.Night);
         _lighting.SetRegion(previous,zone,blend,weather);
         rider.ReflectSky(_lighting.SkyReflection);
+        _gem.SetShaderParameter("sky_tint",_lighting.SkyReflection);
         float elapsed = Mathf.Max(0,time-_lastLandscapeTime);
         float dt = _weather.ReducedMotion ? 0 : elapsed;
         _lastLandscapeTime = time;
@@ -586,7 +587,7 @@ public sealed partial class PlaceholderModels
         int seed = loot.GetParent() is LevelTile owner ? TileSeed(owner) : 0;
         // Stable at a given site, independent of the reward and combat RNGs.
         int variant = Mathf.PosMod(unchecked(seed+Mathf.RoundToInt(loot.Position.X)),3);
-        var details = new Scenery(finish:loot.Type==LootType.MineralPatch ? FinishMap.Prism : FinishMap.Alloy);
+        var details = new Scenery();
         switch (loot.Type)
         {
             case LootType.Crate:
@@ -594,20 +595,27 @@ public sealed partial class PlaceholderModels
                 else if (variant==1) FieldPack(root,details,body);
                 else
                 {
-                    Cowl(root,default,new(31,24,17),Ink,finish:FinishMap.Carbon,profile:Casting);
-                    Cowl(root,default,new(28,21,19),body,finish:FinishMap.Bulkhead,profile:Casting)
+                    // The carbon shell forms the lid and both ends. The
+                    // bulkhead panels project through it on the long faces.
+                    Cowl(root,default,new(31,24,17),Ink,finish:FinishMap.Carbon,profile:Casting)
                         .PrintPanel(end:PanelPrint.Vent,top:PanelPrint.Pack);
+                    Cowl(root,default,new(28,21,19),body,finish:FinishMap.Bulkhead,profile:Casting);
                     for (int s=-1;s<=1;s+=2)
                     {
-                        Cowl(root,new(s*9,0,0),new(3.2f,24.6f,21),Gold);
-                        details.Part(new(0,s*8,0),new(28,3,20),Steel);
+                        Cowl(root,new(s*9,0,0),new(3.2f,24.6f,21),Gold,finish:FinishMap.Braid);
+                        details.Part(new(0,s*8,0),new(28,3,20),Steel,finish:FinishMap.DeckPlate);
                         details.Part(new(s*13,0,0),new(3,12,20),Steel,finish:FinishMap.Grate);
+                        details.Part(new(s*15.43f,5,0),new(.88f,2.4f,11),Steel);
+                        details.Part(new(s*15.84f,5,0),new(.54f,1.1f,8),Ink);
                         for (int end=-1;end<=1;end+=2)
                         {
                             var buckle = new Vector3(s*9,end*7,0);
                             details.Part(buckle,new(5,4,22),Ink);
                             details.Part(buckle,new(3.6f,2.8f,23),ArmorDetails.Alloy);
+                            details.Part(buckle,new(2.1f,1.23f,23.35f),Ink);
+                            details.Part(buckle,new(.7f,1.55f,23.65f),ArmorDetails.Brass);
                             details.Part(new(s*13,end*9,0),new(7,3,21),Steel,-s*end*.73f,finish:FinishMap.Armor);
+                            details.Part(new(s*13,end*9,0),new(3.7f,.73f,21.4f),ArmorDetails.Alloy,-s*end*.73f);
                         }
                     }
                     Cowl(root,default,new(11,11,22),Ink,profile:Casting).PrintPanel(PanelPrint.Bezel);
@@ -624,7 +632,7 @@ public sealed partial class PlaceholderModels
                 else if (variant==1)
                 {
                     // A cut motor with exposed copper windings.
-                    Cowl(root,new(1,4,0),new(15,27,15),Ink,1.38f,profile:Collar);
+                    Cowl(root,new(1,4,0),new(15,27,15),Steel,1.38f,FinishMap.HeatShield,Collar);
                     for (int i=-2;i<=2;i++)
                         Cowl(root,new(i*4,4-i*.77f,0),new(16,2.7f,16),ArmorDetails.Brass,
                             1.38f,FinishMap.Copper,Collar);
@@ -639,10 +647,13 @@ public sealed partial class PlaceholderModels
                 }
                 Cowl(root,new(0,-3,0),new(34,3,20),Gold);
                 details.Part(new(0,-6,0),new(34,3,21),Ink,finish:FinishMap.Grate);
+                details.Part(new(0,-3,0),new(13,2.55f,20.33f),ArmorDetails.Brass,striped:true);
                 for (int s=-1;s<=1;s+=2)
                 {
                     details.Part(new(14*s,-4,0),new(5,8,21.5f),ArmorDetails.Iron);
                     details.Part(new(14*s,-4,0),new(3,3,22),ArmorDetails.Alloy,.785f);
+                    details.Part(new(14*s,-4,0),new(1.45f,1.45f,22.4f),Ink,.785f);
+                    details.Part(new(9*s,-3,0),new(1.24f,3.6f,20.35f),ArmorDetails.Brass,-s*.38f);
                 }
                 if (variant!=0)
                 {
@@ -669,29 +680,36 @@ public sealed partial class PlaceholderModels
                 var crystals = SiteRandom(new(loot.Position.X,loot.Position.Y,0),seed);
                 for (int i=-1; i<=1; i++)
                 {
-                    Color ore = loot.OreColor(i+1);
                     float angle = variant switch { 1 => .32f-i*.17f, 2 => -i*.7f, _ => -i*.48f };
                     float h = variant switch { 1 => 18-i*5, 2 => i==0 ? 13 : 20, _ => i==0 ? 22 : 15+i*2 };
                     h += (crystals.NextSingle()-.5f)*3;
                     angle += (crystals.NextSingle()-.5f)*.21f;
                     var axis = new Vector3(-Mathf.Sin(angle),Mathf.Cos(angle),0);
                     var center = new Vector3(i*5,-5,i==0 ? -3 : 0)+axis*(h*.5f);
-                    Cowl(root,center,new(variant==2 ? 6 : 8,h,8),ore,angle,FinishMap.Prism,Quartz);
-                    details.Part(new(i*6+2,2,5),new(4,8+i,4),ore.Lightened(.2f),.34f-i*.53f);
-                    details.Part(new(i*7,-1+i,-6),new(3.5f,7+i,4),ore,-i*.6f+.21f);
+                    OreShard(root,loot,i+1,center,new(variant==2 ? 6 : 8,h,8),angle);
+                    details.Splinter(loot,i+1,new(i*6+2,2,5),new(4,8+i,4),.34f-i*.53f,.2f);
+                    details.Splinter(loot,i+1,new(i*7,-1+i,-6),new(3.5f,7+i,4),-i*.6f+.21f);
                     if (variant==2)
-                        details.Part(new(i*4-1,2,3),new(4,15-i*3,5),ore,-.18f-i*.34f);
+                        details.Splinter(loot,i+1,new(i*4-1,2,3),new(4,15-i*3,5),-.18f-i*.34f);
                     for (int k=0;k<3;k++)
                     {
                         float size = 1.4f+crystals.NextSingle()*2.6f;
                         var at = new Vector3(i*8+3*crystals.NextSingle()-1.5f,-2+k*.91f,k==1 ? -7 : 9);
-                        details.Part(at,new(size*.86f,size*1.54f,size),ore.Lightened(k*.12f),
-                            crystals.NextSingle()*1.6f-.8f);
+                        details.Splinter(loot,i+1,at,new(size*.86f,size*1.54f,size),crystals.NextSingle()*1.6f-.8f,k*.12f);
                     }
                 }
+                // Turn each exposed rock to a different face and let a few
+                // slivers of the same ore emerge between the front stones.
                 for (int i=-1;i<=1;i++)
-                    Cowl(root,new(i*8,-3,8),new(11,9+i,8),body.Lightened(.16f),i*.42f,FinishMap.Basalt,Boulder);
-                details.Attach(root,Quartz,"OreSplinters",castShadow:true);
+                {
+                    var rock = Cowl(root,new(i*8,-3.8f,8),new(10.6f-i,8+i,8),body.Lightened(.1f+i*.045f),
+                        finish:FinishMap.Fault,profile:Boulder);
+                    rock.Rotation = new(.11f*i,variant*.85f+i*1.7f,i*.42f);
+                    if (i==0) continue;
+                    details.Splinter(loot,i+1,new(i*4,-1.9f,10.4f),new(2.1f,5+i,2.8f),-i*.48f);
+                    details.Splinter(loot,1,new(i*5.5f,-2.4f,10.1f),new(1.4f,3.4f,2.1f),-i*.86f);
+                }
+                details.Attach(root,Quartz,"OreSplinters",castShadow:true).MaterialOverride = _gem;
                 return;
         }
         details.Attach(root,Casting,"SalvageHardware",castShadow:true);
@@ -703,6 +721,9 @@ public sealed partial class PlaceholderModels
         Mathf.RoundToInt(p.X*8)*73856093 ^ Mathf.RoundToInt(p.Y*8)*19349663 ^
         Mathf.RoundToInt(p.Z*8)*83492791 ^ kind*104729));
 
+    // VistaLights reads the optic from instance alpha in place of a finish.
+    private enum VistaLight { Lamp, Window, Exhaust }
+
     // Batch static, non-interactive pieces locally so offscreen tiles can be culled.
     private sealed partial class Scenery
     {
@@ -711,7 +732,8 @@ public sealed partial class PlaceholderModels
         private readonly FinishMap _finish;
         private bool _flexible;
         private Scenery _leaves, _shards, _crowns, _rocks, _stems, _sprigs, _sponges, _limbs, _vessels, _caps, _blades;
-        private Scenery _asteroids, _columns, _cones;
+        private Scenery _asteroids, _columns, _cones, _radomes;
+        public Scenery Radomes => _radomes ??= new(_foliage,FinishMap.Alloy);
         public Scenery Columns => _columns ??= new(_foliage,FinishMap.Basalt);
         public Scenery Cones => _cones ??= new(_foliage,FinishMap.Fault);
         public Scenery Asteroids => _asteroids ??= new(_foliage,FinishMap.Basalt);
@@ -732,12 +754,17 @@ public sealed partial class PlaceholderModels
             _foliage = foliage;
             _finish = finish;
         }
-        public void Lamp(Vector3 center, float width, float height, Color tint, float angle = 0)
-            => Part(center,new(width+10,height+10,1),tint,angle);
-        public void SideLights(Vector3 center, float offset, float width, float height, Color tint, float angle = 0)
+        public void Lamp(Vector3 center, float width, float height, Color tint, float angle = 0,
+            VistaLight kind = VistaLight.Lamp)
         {
-            Lamp(center+Vector3.Back*offset,width,height,tint,angle);
-            Lamp(center+Vector3.Forward*offset,width,height,tint,angle);
+            var pose = new Basis(Vector3.Back,angle)*Basis.FromScale(new(width+10,height+10,1));
+            _pieces.Add((new(pose,center),new(tint,.5f*(int)kind),default));
+        }
+        public void SideLights(Vector3 center, float offset, float width, float height, Color tint, float angle = 0,
+            VistaLight kind = VistaLight.Lamp)
+        {
+            Lamp(center+Vector3.Back*offset,width,height,tint,angle,kind);
+            Lamp(center+Vector3.Forward*offset,width,height,tint,angle,kind);
         }
         public void Wheel(Vector3 center,float diameter,float depth,Color color)
         {
@@ -752,6 +779,26 @@ public sealed partial class PlaceholderModels
             // Aim the local X axis along the limb, overlapping at each joint.
             Part((a+b)*.5f,new(length+width*.8f,width,width*1.2f),wood,
                 Mathf.Atan2(d.Y,d.X),finish:finish,yaw:-Mathf.Asin(d.Z/length));
+        }
+
+        // The bough mesh grows along local Y, with its wide end at the root.
+        // Swing it onto the full 3D segment so deep forks still meet the stem.
+        public void Taper(Vector3 root,Vector3 tip,float width,Color color,FinishMap finish=FinishMap.Bark)
+        {
+            var d = tip-root;
+            float length = d.Length();
+            if (length<.01f) return;
+            var aim = new Basis(new Quaternion(Vector3.Up,d/length));
+            var pose = aim*Basis.FromScale(new(width*1.2f,length+width*.69f,width*1.2f));
+            _pieces.Add((new(pose,(root+tip)*.5f),SurfaceMaps.WithFinish(color,finish),default));
+        }
+
+        public void Splinter(LootProp loot,int index,Vector3 center,Vector3 size,float angle,float pale=0)
+        {
+            // MineralCut reads the mineral ID in place of the scenery finish byte.
+            var tint = new Color(loot.OreColor(index).Lightened(pale),(1+(int)loot.OreMineral(index))/255f);
+            var basis = new Basis(Vector3.Back,angle)*Basis.FromScale(size);
+            _pieces.Add((new Transform3D(basis,center),tint,default));
         }
 
         public void Part(Vector3 center, Vector3 size, Color color, float angle = 0, Color bend = default,
@@ -786,6 +833,7 @@ public sealed partial class PlaceholderModels
             if (_asteroids != null) Group(_asteroids,_asteroid ??= ImpactRock(),"ImpactBasins");
             if (_columns != null) Group(_columns,_column ??= Escarpment(false),"Columns");
             if (_cones != null) Group(_cones,_cone ??= Escarpment(true),"Volcanoes");
+            if (_radomes != null) Group(_radomes,_radome ??= Radome(),"Radomes");
             if (_stems != null) Group(_stems,CactusStem,"CactusStems");
             if (_sprigs != null) Group(_sprigs,Sprig,"EvergreenSprigs");
             if (_sponges != null) Group(_sponges,Sponge,"SpongeTubes");
@@ -1616,7 +1664,7 @@ public sealed partial class PlaceholderModels
                         float w = i==0 ? 22+5*habit : 13;
                         if (i!=0)
                         {
-                            B(x*.5f,y+1,Mathf.Abs(x)+9,14,skin,i*.24f,0,14);
+                            B(x*.5f,y+1,15,Mathf.Abs(x)+13,skin,i*(.24f-Mathf.Pi/2),0,15,Stems);
                             B(x,y+4,16,24,skin,-i*.34f,0,15,Crowns);
                         }
                         B(x,y+h*.5f+1,w,h+10,ribs,0,0,w,Stems);
@@ -1627,9 +1675,17 @@ public sealed partial class PlaceholderModels
                             float t = (j+Range(.28f,.78f))/buds;
                             float r = w*(.49f-.055f*Mathf.Abs(t*2-1));
                             float level = y+h*t;
-                            // Follow the front pair of ribs and the shoulders.
-                            B(x+side*r*.31f,level,2.4f,3.4f,thorn,0,r*.94f,2.5f,Crowns);
-                            B(x+side*(r*.81f+1),level+1,6,1.2f,thorn,side*.64f,r*.58f,2);
+                            // Each pair of spines fans out from one raised pad.
+                            B(x+side*r*.31f,level,2.1f,2.7f,thorn,0,r*.93f,2.4f,Crowns);
+                            float pad = x+side*r*.79f;
+                            B(pad,level,2.5f,2.6f,ribs.Lightened(.21f),0,r*.56f,2.6f,Crowns);
+                            for (int k=0;k<2;k++)
+                            {
+                                float a = side*(.64f+k*.54f+.11f*variant);
+                                float len = 5.8f-1.2f*k;
+                                B(pad+Mathf.Sin(a)*len*.36f,level+Mathf.Cos(a)*len*.36f,1.04f,len,
+                                    thorn,-a,r*.61f,1.4f,Leaves,FinishMap.Leaf);
+                            }
                         }
                         if (i!=0 && random.Next(3)!=0) continue;
                         Flower(new(x,y+h+4),Range(-.48f,.48f),Range(.64f,1.05f));

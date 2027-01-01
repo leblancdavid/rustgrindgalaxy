@@ -16,34 +16,98 @@ public partial class ShipDeck
             var bot = _bots[i] = new Node3D { Name = $"Mechanic{i}" };
             _scene.AddChild(bot);
             var color = i==0 ? GameUi.Amber : GameUi.Cyan;
-            _models.Cowl(bot,default,new(18,12,10),ArmorDetails.Carbon);
-            _models.Cowl(bot,new(0,4,0),new(19,6,11),color);
-            _models.Hull(bot,new(2,0,6),new(8,2,2),GameUi.Cyan);
+            _models.Cowl(bot,default,new(18,12,10),ArmorDetails.Carbon).PrintPanel(end:PanelPrint.Vent);
+            _models.Cowl(bot,new(0,4,0),new(19,6,11),color,finish:FinishMap.Armor)
+                .PrintPanel(PanelPrint.Shoulder,top:PanelPrint.Engine);
+            using var fittings = new ArmorDetails(paired:true);
+            fittings.Bar(ArmorDetails.Alloy,5.3f,new(-1,-.4f),new(7,-.4f),5.2f,3);
+            fittings.Bar(ArmorDetails.Seal,5.6f,new(-1,-.4f),new(7,-.4f),4.3f,2);
+            fittings.Strip(GameUi.Cyan,6,new(.2f,-.4f),new(2.6f,-.4f),1.5f);
+            fittings.Disc(GameUi.Cyan,6,new(5,-.4f),1.85f,1,ArmorDetails.Mark.Lens);
+            fittings.Grille(ArmorDetails.Iron,5.4f,2,new(-4.4f,-1),4.2f,3.2f);
+            fittings.Bar(ArmorDetails.Iron,4,new(-6,4),new(-7,10),1.1f,3);
+            fittings.Disc(ArmorDetails.Brass,4.4f,new(-7,10),1.5f,3);
+            fittings.Bar(ArmorDetails.Alloy,5.18f,new(-3.5f,-4),new(4,-4),1.1f,3);
             for (int s=-1;s<=1;s+=2)
             {
                 _models.Hull(bot,new(9*s,-3,0),new(4,7,6),ArmorDetails.Alloy,s*.31f);
-                _models.Cowl(bot,new(10*s,-7,0),new(5,3,5),color);
+                _models.Cowl(bot,new(10*s,-7,0),new(5,3,5),color,profile:PlaceholderModels.Vessel);
+                fittings.Hinge(new(9*s,-3),3.7f,2.1f);
+                fittings.Bar(ArmorDetails.Carbon,2.6f,new(8.4f*s,-8.52f),new(11.6f*s,-8.52f),1.1f,5.2f);
             }
+            _models.Fit(bot,fittings.Bake());
             var torch = new Node3D { Name = "Tool", Position = new(0,-5,0) };
             bot.AddChild(torch);
-            _models.Hull(torch,new(0,-5,0),new(3,11,3),ArmorDetails.Iron);
-            _models.Hull(torch,new(0,-11,0),new(5,3,4),GameUi.Amber);
+            _models.Cowl(torch,new(0,-5,0),new(3,11,3),ArmorDetails.Iron,profile:PlaceholderModels.Vessel);
+            _models.Cowl(torch,new(0,-11,0),new(5,4,5),GameUi.Amber,profile:PlaceholderModels.Bracer)
+                .PrintPanel(PanelPrint.Vent);
+            _models.Cowl(torch,new(0,-13.5f,0),new(2.4f,2,2.4f),GameUi.Cyan);
         }
+        // Freight crosses the window in three trips. The strap, latch and
+        // courier badge all travel with the case, using one shared mesh.
+        using var crate = new ArmorDetails();
+        crate.Solid(PlaceholderModels.Casting,default,new(24,20,18),new("f28b42"),new("a74f31"));
+        for (int s=-1;s<=1;s+=2)
+        {
+            crate.Bar(ArmorDetails.Iron,9.6f,new(s*8.6f,-10),new(s*8.6f,10),3,19.2f);
+            crate.Bar(ArmorDetails.Brass,10,new(s*8.6f,-3),new(s*8.6f,3),3.4f,1);
+            crate.Disc(ArmorDetails.Alloy,10.2f,new(s*8.6f,0),1.3f,1,ArmorDetails.Mark.Bolt);
+        }
+        crate.Panel(ArmorDetails.Carbon,9.4f,2,ArmorDetails.Mark.Courier,default,new(6,3.6f),
+            new(-6.5f,5),new(6.5f,5),new(6.5f,-5),new(-6.5f,-5));
+        crate.Jewel(GameUi.Cyan,9.7f,new(0,-2.5f),new(0,2.5f),3.2f,1.2f);
+        var freight = crate.Bake();
         for (int i=0;i<_crates.Length;i++)
         {
-            var box = _crates[i] = new Node3D { Name = $"Freight{i}", Visible = false };
-            _scene.AddChild(box);
-            _models.Cowl(box,default,new(24,20,18),new Color("cd6b33"),profile:PlaceholderModels.Casting);
-            for (int s=-1;s<=1;s+=2)
-                _models.Box(box,new(s*7,0,0),new(3,21,19),ArmorDetails.Iron);
-            _models.Box(box,new(0,0,9),new(6,6,2),GameUi.Cyan,.785f);
+            var box = _crates[i] = _models.Fit(_scene,freight);
+            box.Name = $"Freight{i}";
+            box.Visible = false;
         }
-        for (int i=0;i<_coils.Length;i++)
+    }
+
+    private Node3D Trophy(int sector)
+    {
+        // Keep the silhouettes separate against the planet. Reuse the stamp
+        // from the armor above each miniature, with the shelf in the same draw.
+        using var stand = new ArmorDetails();
+        var brass = ArmorDetails.Brass;
+        var iron = ArmorDetails.Iron;
+        var dark = ArmorDetails.Carbon;
+        var accent = PlaceholderModels.TrophyLight(sector);
+        stand.Bar(iron,-4,new(0,-31),new(0,-10),4,4);
+        stand.Bar(dark,-3.6f,new(0,-31),new(0,-11),2.25f);
+        stand.Bar(brass,-3.4f,new(-3,-28),new(3,-28),1.1f,5);
+        stand.TrimmedPlate(iron,brass,-5,3,new(-11,-11),new(-11,10),new(-6,15),
+            new(6,15),new(11,10),new(11,-11));
+        stand.Plate(dark,-4.65f,1,new(-10.3f,-11),new(-10.3f,9.65f),new(-6,14),
+            new(6,14),new(10.3f,9.65f),new(10.3f,-11));
+        var medal = new Vector2(0,19);
+        stand.Disc(brass,-3,medal,8.45f,3);
+        stand.Disc(iron,-2.5f,medal,7.64f,1,(ArmorDetails.Mark)SurfaceMaps.GuardianSeal(sector));
+        stand.TrimmedPlate(iron,brass,7,14,new(-11,-10),new(11,-10),new(11,-12),
+            new(8,-15),new(-8,-15),new(-11,-12));
+        stand.Bar(dark,7.24f,new(-7,-12.4f),new(7,-12.4f),2.8f);
+        stand.Strip(accent,7.5f,new(-4,-12.4f),new(4,-12.4f),1.15f);
+        foreach (int s in new[]{-1,1})
         {
-            int s = i%2==0 ? -1 : 1;
-            _coils[i] = _models.Hull(_machines[3],new(s*25,8-i/2*8,4),new(8,5,12),
-                s<0 ? GameUi.Amber : GameUi.Cyan,s*.15f);
+            stand.Bar(brass,-4.3f,new(s*10.3f,9.5f),new(s*6,13.8f),.96f);
+            stand.Disc(ArmorDetails.Alloy,7.4f,new(s*8.28f,-12.05f),.97f,1,ArmorDetails.Mark.Bolt);
         }
+        var display = _models.Fit(_scene,stand.Bake(),castShadow:false);
+        display.Name = $"Trophy{sector}";
+        int x = sector<3 ? -92+sector*24 : 44+(sector-3)*24;
+        display.Position = new(X((int)Station.Bridge)+x,-128,-21);
+        var drone = new CombatDroneEnemy();
+        drone.ConfigureBoss(true,1,sector);
+        var miniature = (WardenRig)_models.For(drone);
+        drone.Free();
+        miniature.Scale = Vector3.One*.244f;
+        foreach (var lens in miniature.Lenses) lens.Hide();
+        // At this size the moving shadow map obscures the fine inlays.
+        foreach (var part in miniature.FindChildren("*","GeometryInstance3D",true,false))
+            ((GeometryInstance3D)part).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        display.AddChild(miniature);
+        return display;
     }
 
     private void DisplayTrophies(GameData d)
@@ -52,20 +116,11 @@ public partial class ShipDeck
         if (cleared>=3) CrewStation(MinerModel.Crew.Iva,Station.Bridge);
         if (cleared>=4) CrewStation(MinerModel.Crew.Pa,Station.Mining);
         if (cleared>=6) CrewStation(MinerModel.Crew.Ma,Station.Hangar);
-        for (int i=0;i<_badges.Length;i++)
+        for (int i=0;i<_trophies.Length;i++)
         {
             bool earned = d.Medals.Contains(Campaign.Guardians[i]);
-            _badges[i].Visible = earned;
-            if (!earned || _trophies[i]!=null) continue;
-            var drone = new CombatDroneEnemy();
-            drone.ConfigureBoss(true,1,i);
-            var trophy = _trophies[i] = _models.For(drone);
-            drone.Free();
-            trophy.Name = $"Trophy{i}";
-            trophy.Position = new(260+24*i,-77,-21);
-            trophy.Scale = Vector3.One*.30f;
-            _scene.AddChild(trophy);
-            _models.Cowl(_scene,new(260+i*24,-89,-21),new(22,4,17),ArmorDetails.Alloy);
+            if (_trophies[i]!=null) _trophies[i].Visible = earned;
+            else if (earned) _trophies[i] = Trophy(i);
         }
         for (int i=0;i<_coils.Length;i++)
             _coils[i].Visible = (i%2==0 ? d.Armor : d.Reactor)>i/2;
@@ -76,7 +131,7 @@ public partial class ShipDeck
     private void CrewStation(MinerModel.Crew who,Station station)
     {
         if (_family[(int)who]!=null) return;
-        int x = X((int)station)-15;
+        int x = X((int)station);
         var miner = _family[(int)who] = new MinerModel(_scene,_models,who);
         miner.Frame.Position = new(x,-128,-45);
         miner.Frame.Scale *= .86f;
@@ -124,7 +179,7 @@ public partial class ShipDeck
             float stop = Mathf.Floor(trip)+Mathf.SmoothStep(.27f,.97f,trip%1);
             // Move the service stops beside occupied consoles. The mechanics
             // pass behind the crew and nameplates on the way to the next bay.
-            float x = 72+124*(4-Mathf.Abs(4-stop));
+            float x = X(0)+BayWidth*(4-Mathf.Abs(4-stop));
             foreach (var miner in _family)
                 if (miner!=null) x += 14*(1-Mathf.SmoothStep(16,72,Mathf.Abs(x-miner.Frame.Position.X)));
             bot.Position = new(x,-112-19*i+3*Mathf.Sin(8*t),_family[0]==null ? -24+i*14 : -68-i*14);
@@ -145,7 +200,9 @@ public partial class ShipDeck
             float t = elapsed-i*.75f;
             box.Visible = elapsed<5 && (still || t is >=0 and <3.2f);
             if (!box.Visible) continue;
-            float x = still ? 521+i*28 : Mathf.Lerp(657,472,Mathf.SmoothStep(0,2.6f,t));
+            // Freight crosses the viewing window on the way from the Hangar to the Bridge lift.
+            float lift = X((int)Station.Bridge)+118;
+            float x = still ? lift+i*28 : Mathf.Lerp(X((int)Station.Hangar)+88,lift,Mathf.SmoothStep(0,2.6f,t));
             box.Position = new(x,still ? -267 : -267-47*Mathf.SmoothStep(2.6f,3.2f,t),14);
         }
         var d = _state.Data;

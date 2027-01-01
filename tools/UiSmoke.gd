@@ -433,7 +433,7 @@ func compare_spare():
 	await capture("ui-loose-bonuses")
 	await pad(JOY_BUTTON_X)
 	var upgrade = inventory.get_node("ChipUpgrade")
-	assert(upgrade.find_child("Upgrade",true,false).disabled and upgrade.get_ok_button().has_focus())
+	assert(upgrade.find_child("Upgrade",true,false).disabled and upgrade.find_child("PinRecipe",true,false).has_focus())
 	assert(upgrade.position.y >= 0 and upgrade.position.y + upgrade.size.y <= 540,str([upgrade.position,upgrade.size]))
 	await capture("ui-loose-upgrade")
 	await pad(JOY_BUTTON_B)
@@ -668,7 +668,7 @@ func check_chip_swap():
 	assert(saved.Installers == 0 and saved.Extractors == 0 and saved.Loose.size() == 3)
 	assert(saved.Loose.back().Rank == 2 and saved.Loose.back().InstanceId == "swap-lance")
 	assert(saved.Locked.has("swap-lance") and state.SalePrice("swap-lance") == 0)
-	# Upgrade a spare without touching its host, the other chips or the tool stock.
+	# Upgrade a pinned spare without touching its host, the other chips or the tool stock.
 	await tap(KEY_I)
 	bag = current_scene.get_node("Loadout")
 	chip = bag.find_child("SpareItems",true,false).get_children().filter(func(b): return b.get_meta("id","") == "swap-chain").front()
@@ -676,13 +676,19 @@ func check_chip_swap():
 	await pad(JOY_BUTTON_X)
 	var dialog = bag.get_node("ChipUpgrade")
 	assert(dialog.find_child("Upgrade",true,false).has_focus())
+	await pad(JOY_BUTTON_DPAD_DOWN)
+	assert(dialog.find_child("PinRecipe",true,false).has_focus())
 	await pad(JOY_BUTTON_A)
+	assert(root.gui_get_focus_owner().get_meta("id") == "swap-chain" and state.SalePrice("swap-chain") == 0)
+	assert(JSON.parse_string(FileAccess.get_file_as_string(SAVE)).PinnedChip == "swap-chain")
+	await tap(KEY_F)
+	await tap(KEY_ENTER)
 	assert(not bag.has_node("ChipUpgrade") and root.gui_get_focus_owner().get_meta("id") == "swap-chain")
 	assert(bag.find_child("ItemDetails",true,false).get_parsed_text().contains("3.24 pp"))
 	await pad(JOY_BUTTON_B)
 	state.LoadData()
 	var upgraded = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-	assert(state.SalePrice("swap-chain") == 1 and state.GetTotalRecoveredMinerals() == 0)
+	assert(upgraded.PinnedChip == "" and state.SalePrice("swap-chain") == 1 and state.GetTotalRecoveredMinerals() == 0)
 	var index = saved.Loose.find_custom(func(c): return c.InstanceId == "swap-chain")
 	saved.Loose[index].Rank += 1
 	assert(upgraded.Loose == saved.Loose and upgraded.StarterTricks == saved.StarterTricks)
@@ -691,7 +697,7 @@ func check_chip_swap():
 func check_augments():
 	var player = current_scene.get_node("Deck/Player")
 	var origin = player.position
-	player.position = Vector2(196,278)
+	player.position = station_stop("Augments")
 	await frames(12)
 	await tap(KEY_E)
 	var items = current_scene.get_node("Augments")

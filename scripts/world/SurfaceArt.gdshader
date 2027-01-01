@@ -39,7 +39,11 @@ void fragment() {
     vec2 material_uv = uv/(deck ? 54. : metal ? 148. : 178.);
     uv /= vec2(textureSize(detail,0)) * (metal ? 1. : 1.35);
     float swap_tile = step(.5,fract(dot(floor(uv),vec2(.38197,.75488))));
-    float value = mix(texture(detail,fract(uv)).r,texture(alternate,fract(uv)).r,swap_tile);
+    // Both maps repeat. Leave UVs continuous for filtering at the tile edges,
+    // and fade the second sample back to the first at every shared boundary.
+    vec2 margin = .5-abs(fract(uv)-.5);
+    float blend = smoothstep(0.,.12,min(margin.x,margin.y));
+    float value = mix(texture(detail,uv).r,texture(alternate,uv).r,swap_tile*blend);
     if (!metal) {
         // Offset two different scales of the rock grain to disguise repeated tiles.
         vec2 drift = mat2(vec2(.47,.26),vec2(-.26,.47))*uv;
@@ -86,7 +90,10 @@ void fragment() {
         float seam = pos.y + 6.*sin(pos.x*.035) + value*9. + pos.z*.16+34.*fold;
         float strata = cos(seam*(sandstone ? .38 : .19)+sin(seam*.083));
         float bed = smoothstep(.75,.99,strata)*(1.-plane.y);
-        ALBEDO *= 1. - .18*bed;
+        // Pick out the worn lip directly above each recessed bedding plane.
+        float shelf = smoothstep(.68,.98,cos((seam-1.9)*(sandstone ? .38 : .19)+sin(seam*.083)));
+        ALBEDO *= 1.-.31*bed+.15*shelf*(1.-plane.y);
+        ALBEDO *= mix(vec3(.79,.83,.93),vec3(1.08,1.05,1.),smoothstep(-.78,.38,NORMAL.y));
         float ore = smoothstep(.58,.9,fold+.27*strata)*veins;
         ALBEDO += vec3(.21,.135,.064)*ore;
         if (organic) {
@@ -99,7 +106,8 @@ void fragment() {
             vec3 stone = texture(pigments,vec3(material_uv*1.18,BASALT)).rgb;
             vec3 rock = vec3(.134,.149,.136)*stone*(.56+.75*value)*(.37+.63*COLOR.a)*(.62+.93*fault.g);
             ALBEDO = mix(rock,ALBEDO*(.90+pigment.g*.55),moss);
-            ALBEDO += vec3(.054,.068,.012)*moss*exposure;
+            float tips = smoothstep(.39,.68,pigment.g)*smoothstep(.32,.72,exposure);
+            ALBEDO += vec3(.054,.068,.012)*moss*(.68*exposure+.66*tips);
             float damp = moss*smoothstep(.32,.79,fold+.19*strata+.32*(1.-exposure));
             ALBEDO *= mix(vec3(1.),vec3(.41,.68,.72),damp);
             ROUGHNESS = mix(ROUGHNESS,.28,damp);
@@ -146,6 +154,28 @@ void fragment() {
         ALBEDO *= .67+.67*steel.g;
         ALBEDO += vec3(.17,.078,.018)*smoothstep(.2,.48,steel.r-steel.b);
     } else {
+        // Offset the joints of the two shoulder plates. Their recessed
+        // screws stay outside the board path and follow the same deck UVs
+        // across successive slope samples.
+        if (plane.y > .62) {
+            float z = abs(pos.z);
+            float joint = abs(mod(pos.x+(pos.z>0. ? 0. : 48.),96.)-48.);
+            float shoulder = smoothstep(14.,18.,z);
+            float gap = 1.-smoothstep(.32,1.1,joint);
+            float stud = length(vec2(joint-4.,z-18.));
+            float seat = 1.-smoothstep(1.36,2.16,stud);
+            float head = 1.-smoothstep(.52,1.19,stud);
+            float wear = 1.-smoothstep(.4,1.3,abs(z-14.));
+            // Diamond plate ends at the polished lane. Keep the board path
+            // smooth and the raised toes visible between the outer fasteners.
+            float tread = texture(pigments,vec3(pos.xz/32.,DECK_PLATE)).g;
+            float grip = smoothstep(17.,21.,z)*(1.-smoothstep(28.,31.,z));
+            ALBEDO *= 1.+grip*(tread-.44)*.94;
+            ROUGHNESS += grip*(.44-tread)*.26;
+            ALBEDO *= 1.-.73*gap*shoulder-.78*seat;
+            ALBEDO += vec3(.22,.26,.31)*(head+.33*wear*(.38+.62*value));
+            ROUGHNESS = mix(ROUGHNESS,.26,max(head,wear*.58));
+        }
         // Broken streaks run toward the camera on the wet shoulder. Height
         // rejection keeps an upper platform's lamp off the lower route.
         if (plane.y > .62 && rain > .001) {

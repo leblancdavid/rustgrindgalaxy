@@ -80,6 +80,7 @@ public abstract partial class EnemyBase : CharacterBody2D
     internal void Thaw() => SlowRemaining = 0;
     public bool AirTarget => this is not BiomeMob { Grinding:true } && (IsHoverMover() || !IsOnFloor());
     public float SlowRemaining { get; private set; }
+    protected float ChillSpeed => SlowRemaining>0 ? .6f : 1;
     public float WeaknessRemaining { get; private set; }
     public float DistractionRemaining { get; private set; }
     public int AcidTicks { get; private set; }
@@ -227,7 +228,10 @@ public abstract partial class EnemyBase : CharacterBody2D
         var before = GlobalPosition;
         UpdateState(dt);
         WindupSlow = 0;
-        if (SlowRemaining > 0) GlobalPosition = before.Lerp(GlobalPosition, 0.6f);
+        // Rail riders advance along a fixed path. Interpolating their position
+        // here would pull them off a bend without slowing their actual progress.
+        if (SlowRemaining>0 && this is not BiomeMob { Grinding:true })
+            GlobalPosition = before.Lerp(GlobalPosition,ChillSpeed);
     }
 
     public void TakeDamage(int amount, Node2D? damageSource = null) =>

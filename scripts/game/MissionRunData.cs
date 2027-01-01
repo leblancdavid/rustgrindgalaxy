@@ -19,6 +19,10 @@ public sealed class MissionRunData
     public int Sector { get; set; }
     public int MineralBonus => Power == 0 ? 0 : (int)System.Math.Sqrt(Power / 100d);
     public bool CampaignObjective { get; set; }
+    internal bool OnApproach, ExplorationReward;
+    internal string StageLabel = "";
+    internal int Target => MissionRoute.Targets(Goal,DifficultyTier,OnApproach);
+    internal string Brief => MissionRoute.Brief(Goal,DifficultyTier,OnApproach);
     public bool Finale { get; set; }
     public bool Undamaged { get; set; }
     public bool Opening { get; set; }
@@ -35,7 +39,7 @@ public sealed class MissionRunData
     public int Tuners { get; set; }
     public MissionRoute Route { get; set; } = null!;
     public int CourierTip { get; set; } = 5;
-    public int Reward => MissionRoute.Reward(Goal, DifficultyTier) + (Goal == MissionGoal.Courier ? CourierTip : 0);
+    public int Reward => OnApproach ? 0 : MissionRoute.Reward(Goal, DifficultyTier) + (Goal == MissionGoal.Courier ? CourierTip : 0);
     public bool HasBoss => MissionRoute.Guardian(Goal);
     public string DiscoveryId { get; set; } = string.Empty;
 

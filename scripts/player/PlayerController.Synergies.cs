@@ -42,8 +42,7 @@ public partial class PlayerController
         if (!GrantsGrace(part.ActiveId)) return;
         var bonus = LiveBonus(TrickTrigger.During);
         float seconds = bonus.Grace(_sequence.Power);
-        float strength = Output(host.ModuleType, part);
-        if (host.ModuleType == ModuleType.Grab) strength *= 1 + Mathf.Min(1, _normal.Time);
+        float strength = Output(host.ModuleType, part) * (1 + _normal.PowerBonus);
         bool bank = part.ActiveId == "momentum_bank";
         Store(bank ? "momentum" : part.ActiveId, bank ? Mathf.Min(3, strength) : 1, seconds);
         Notice(part.Active, bonus, $"+{seconds:0.###} s grace");

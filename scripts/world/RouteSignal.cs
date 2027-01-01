@@ -71,10 +71,12 @@ public sealed partial class PlaceholderModels
     private void Sign(Node3D parent,Vector3 center,Vector3 size,Color color,SignalMark mark)
         => PaintSignal(Cowl(parent,center,size,Ink),color,mark);
 
-    internal RouteSignal Gate(bool race)
+    internal RouteSignal Gate(bool race,bool orbital)
     {
         var gate = new RouteSignal { Name = "ExtractionGate" };
-        const float track = -6;
+        // Seat the shoes on the far lip so the whole header stays behind the
+        // tilted beam. The signal light and the crossing plane stay in place.
+        float track = orbital ? -30 : -6;
         var arch = new Node3D { Name = "Arch", Position = new(0,0,track) };
         gate.AddChild(arch);
         gate.On.Position = gate.Off.Position = arch.Position;
@@ -86,7 +88,7 @@ public sealed partial class PlaceholderModels
         var ready = Cowl(gate.On,header,size,Ink,profile:Casting);
         ready.Name = "Arrows";
         PaintSignal(ready,Green,SignalMark.Forward);
-        // Leave the lower guides on while the shuttle takes the foreground.
+        // Leave the lower guides on under the orbital beam.
         gate.DimHeader = () => PaintSignal(ready,Green.Darkened(.82f),SignalMark.Forward);
         PaintSignal(Cowl(gate.Off,header,size,Ink,profile:Casting),Gold,SignalMark.Locked);
         if (race) RaceFinish(gate);
@@ -98,7 +100,8 @@ public sealed partial class PlaceholderModels
         using var latch = new ArmorDetails(paired:true);
         latch.Plate(ArmorDetails.Iron,4,4,new(0,1),new(9,3),new(13,3),new(13,-3),new(2,-3),new(0,-1));
         latch.Bar(Gold,4.5f,new(1,-1.6f),new(2,.9f),1.8f,3);
-        latch.Disc(ArmorDetails.Alloy,4.3f,new(9,0),1.2f);
+        latch.Disc(ArmorDetails.Alloy,4.3f,new(9,0),1.2f,1,ArmorDetails.Mark.Bolt);
+        latch.Bar(Ink,4.16f,new(3.3f,-1.1f),new(6.7f,-1.1f),.68f,.5f);
         var tongue = latch.Bake();
         for (int s=-1;s<=1;s+=2)
         {
@@ -108,9 +111,20 @@ public sealed partial class PlaceholderModels
             frame.Bar(Ink,8,new(s*35,-10),new(s*35,21),13,9);
             frame.Bar(Steel,8.5f,new(s*35,18),new(s*32,36),12,10);
             frame.Bar(Steel,8,new(s*32,33),new(s*19,49),15,9);
-            frame.Bar(Steel,10,new(s*34,-16),new(s*34,-4),18,11);
+            // Recess the foot light into a chamfered shoe. The bolts sit
+            // above the lens, clear of the moving locks on the inner track.
+            frame.Plate(Steel,10,11,new(s*25,-16),new(s*25,-4),new(s*40,-4),
+                new(s*43,-6.8f),new(s*43,-14.2f),new(s*41.2f,-16));
+            frame.Bar(Ink,10.3f,new(s*26,-11),new(s*40,-11),4.4f,1.5f);
+            for (int i=0;i<2;i++)
+                frame.Disc(ArmorDetails.Iron,10.4f,new(s*(30.4f+i*8.1f),-6.74f),1.34f,1,ArmorDetails.Mark.Bolt);
+            frame.Bar(ArmorDetails.Alloy,8.7f,new(s*39.7f,18.8f),new(s*37.5f,31.8f),1.04f,1.3f);
             frame.Grille(ArmorDetails.Iron,9,3,new(s*35,8),9,22);
             frame.Hinge(new(s*32,27),10,5);
+            // Bridge the depth change from the sloping rib to the display.
+            // Both signal colors sit in the same pair of recessed sockets.
+            frame.Bar(Ink,9.64f,new(s*31.8f,34),new(s*22.2f,44),5.7f,2.3f);
+            frame.Bar(Ink,10.74f,new(s*22,39.8f),new(s*22,52.2f),4.8f,3);
             foreach (var state in new[]{gate.On,gate.Off})
             {
                 var lens = state==gate.On ? Green : Gold;
@@ -135,7 +149,7 @@ public sealed partial class PlaceholderModels
                 // Open guides leave room for the lock to retract between them.
                 frame.Bar(Ink,7,new(s*12,y),new(s*19,y),7,2.4f);
                 frame.Bar(ArmorDetails.Alloy,7.4f,new(s*12,y-2.8f),new(s*12,y+2.8f),1.3f,2.8f);
-                frame.Disc(ArmorDetails.Brass,7.6f,new(s*16,y),.85f);
+                frame.Disc(ArmorDetails.Brass,7.6f,new(s*16,y),.85f,1,ArmorDetails.Mark.Bolt);
                 var bolt = new MeshInstance3D { Mesh=tongue, MaterialOverride=_hardware,
                     Name=(s<0 ? "LeftLock" : "RightLock")+i, Scale=new(s,1,1) };
                 gate.AddChild(bolt);
@@ -182,7 +196,8 @@ public sealed partial class PlaceholderModels
         Sign(post.Off,new(0,14,0),new(13,10,12),Cyan,SignalMark.Up);
         Sign(post.On,new(0,14,0),new(13,10,12),Ice,SignalMark.Check);
         using var cap = new ArmorDetails(paired:true);
-        cap.Bar(Steel,2,new(0,0),new(0,7),3,5);
+        cap.Plate(Steel,2,5,new(-1.5f,0),new(-1.5f,6),new(-.74f,7),new(.74f,7),new(1.5f,6),new(1.5f,0));
+        cap.Bar(ArmorDetails.Alloy,2.15f,new(0,2.3f),new(0,5.85f),.8f,.56f);
         cap.Hinge(default,3,1.9f);
         var reflector = cap.Bake();
         var fins = new Node3D[2];
@@ -239,7 +254,8 @@ public sealed partial class PlaceholderModels
         for (int s=-1;s<=1;s+=2)
         {
             baseplate.Bar(ArmorDetails.Iron,8,new(s*11.6f,-7),new(s*11.6f,-1),2.6f,15);
-            baseplate.Disc(ArmorDetails.Alloy,8.5f,new(s*11.6f,-5),.8f);
+            baseplate.Disc(ArmorDetails.Alloy,8.5f,new(s*11.6f,-5),.8f,1,ArmorDetails.Mark.Bolt);
+            baseplate.Bar(ArmorDetails.Iron,7.35f,new(s*4,-6.7f),new(s*4,-2.36f),1.2f,1);
         }
         Fit(trap,baseplate.Bake());
         Fit(rack,sleeves.Bake());
@@ -279,6 +295,11 @@ public sealed partial class PlaceholderModels
             frame.Part(new(x,h*.4f+1.5f,0),new(w*.16f,2,14),
                 up ? ArmorDetails.Brass : source is GrindBoost ? ArmorDetails.Alloy : Ink,
                 finish:up ? FinishMap.Grate : source is GrindBoost ? FinishMap.Alloy : FinishMap.Carbon);
+            // Shallow traction grooves across each block, behind the arrows.
+            if (!up)
+                for (int j=-1;j<=1;j++)
+                    frame.Part(new(x,h*.4f+2.45f,j*3.4f),new(w*.135f,.42f,.9f),
+                        source is GrindBoost ? Steel : ArmorDetails.Iron);
             if (source is GrindBoost)
                 PairAcrossHull(Strip(root,new(x,h*.5f,8),new(w*.18f,2,2),Green));
         }
@@ -290,6 +311,11 @@ public sealed partial class PlaceholderModels
                 .PrintPanel(end:PanelPrint.Vent,top:PanelPrint.Engine);
             frame.Part(new(x,h*.5f,0),new(3,2.4f,19),collar);
             frame.Part(new(x,0,0),new(3.4f,h*.8f,25),Ink);
+            for (int j=-1;j<=1;j+=2)
+            {
+                frame.Part(new(x,j*h*.425f,0),new(1.47f,1.47f,25.32f),ArmorDetails.Alloy,Mathf.Pi/4);
+                frame.Part(new(s*(w*.5f-.15f),j*1.15f,0),new(.84f,.79f,7),collar);
+            }
             Strip(root,new(x,0,0),new(2,h*.6f,26),signal);
         }
         frame.Attach(root,Casting,"PadHardware",castShadow:true);

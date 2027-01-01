@@ -136,11 +136,11 @@ The same suspension spring sits under six clean landing sounds. Ship, Industrial
 
 At speed, the steady wind eases down as a rougher stereo rush comes up. Descents bring out more of that rush. Above 245 px/s, passing a nearby vent, column or tree adds a brief puff of air on **Ambience**. The sound stays at the prop as it falls behind. Rail clacks follow actual joints in either direction, with an 80 ms minimum gap.
 
-[Projectile passes](../scripts/world/ProjectileModel.cs) use the shot's movement relative to the rider. Both positions are sampled at the same physics tick so a faster display doesn't change the pitch. A near miss between 21 and 52 px from the center of the collision box makes a short falling whistle toward the side the shot exits. A vertical shot sounds on the side it passes. A returning blade gets one sound, even if it comes close twice. Hits, blocks and wide misses keep their usual feedback. Near misses work with reduced motion enabled. The marked guardian strike suppresses new whistles and joint clacks.
+[Projectile passes](../scripts/projectiles/BulletProjectile.cs) use the shot's movement relative to the rider. Both positions are sampled at the same physics tick so a faster display doesn't change the pitch. A near miss between 21 and 52 px from the center of the collision box makes a short falling whistle toward the side the shot exits. A [perfect dodge](GAMEPLAY_REVIEW.md#manuals-momentum-and-wall-rides) adds a higher chime. A vertical shot sounds on the side it passes. A returning blade gets one sound, even if it comes close twice. Hits, blocks and wide misses keep their usual feedback. Near misses work with reduced motion enabled. The marked guardian strike suppresses new whistles and joint clacks.
 
 ### Hearing enemies approach
 
-The [3D listener](../scripts/game/GameAudio.Mobs.cs) travels with Ren, keeping screen left and right stable when she flips or the camera looks ahead. An enemy can be heard from up to 620 px away. Listen for a quiet, muffled sound at the edge of the screen, a brighter sound as it approaches and a small pitch drop as it passes. Distance includes height. A flyer directly overhead stays centered.
+The [3D listener](../scripts/game/GameAudio.Mobs.cs) travels with Ren, keeping screen left and right stable when he flips or the camera looks ahead. An enemy can be heard from up to 620 px away. Listen for a quiet, muffled sound at the edge of the screen, a brighter sound as it approaches and a small pitch drop as it passes. Distance includes height. A flyer directly overhead stays centered.
 
 | Movement | What to hear |
 | --- | --- |
@@ -208,7 +208,9 @@ Listen for progressively higher salvage notes from Common through Unique. Legend
 
 Ride from left to right across the [ship deck](../scripts/world/ShipDeck.Audio.cs). The furnace pump, Augments motor, soft Bridge hum, Systems buzz and Hangar fans stay with their machines. Jump and land to compare the close workbench with the more reflective cargo bay. The Hangar quiets while the mining ship is away. Behind the bulkhead, a ratchet, welder, service robot or occasional hull creak sounds between stretches of quiet.
 
-Entering a station opens a hydraulic door. Returning to the deck releases the seal. Machinery and maintenance stop during station work and inventory. These sounds follow **Ambience**. The station's button feedback and transaction confirmations stay on **UI**.
+Select the Hangar on the deck plan from the Bridge. Listen for the click, the passing Systems buzz and a single arrival chime at the gold pad. The chime rises in pitch from Foundry to Hangar. It follows **UI** volume along with button feedback and transaction confirmations.
+
+Entering a station opens a hydraulic door. Returning to the deck releases the seal. Machinery and maintenance stop during station work and inventory. These sounds follow **Ambience**.
 
 | Where | What to hear |
 | --- | --- |

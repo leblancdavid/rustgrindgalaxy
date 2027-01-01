@@ -4,7 +4,7 @@ const RIDE_LOG := "user://smoke-rides.jsonl"
 
 # Drive the real rider from the first probe to the gate. No respawn edits,
 # teleports, scripted hits, cargo grants or invulnerability.
-func ride_to_gate(opening, spare := ""):
+func ride_to_gate(opening, spare := "", approach := false):
 	var world = current_scene
 	var rider = world.get_node("Player")
 	assert(not rider.GodMode)
@@ -51,7 +51,7 @@ func ride_to_gate(opening, spare := ""):
 			hold("trick_grab",false)
 			ride(rider,gaps)
 		await physics_frame
-		if Engine.get_physics_frames()-start > 60*(480 if spare != "" else 240):
+		if Engine.get_physics_frames()-start > 60*(480 if approach or spare != "" else 240):
 			push_error("Ride stalled at %s: %s" % [rider.position,world.ProgressText()])
 			quit(1)
 			return
@@ -66,7 +66,8 @@ func ride_to_gate(opening, spare := ""):
 		assert(file and file.get_length() > log_start)
 		file.seek(log_start)
 		var ride_log = JSON.parse_string(file.get_line()).Ride
-		assert(ride_log.Outcome == "extracted" and ride_log.FirstVisit and ride_log.CampaignObjective)
+		assert(ride_log.Outcome == "extracted" and ride_log.FirstVisit and ride_log.CampaignObjective!=approach)
+		if approach: assert(ride_log.Stage.begins_with("Stage 1/"))
 		var attempts = 0
 		var completed = 0
 		for use in ride_log.Tricks.values():

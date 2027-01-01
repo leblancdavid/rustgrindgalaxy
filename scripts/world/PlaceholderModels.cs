@@ -7,7 +7,9 @@ using System.Linq;
 public sealed partial class PlaceholderModels
 {
     private readonly BoxMesh _box = new();
-    private ArrayMesh? _crystal;
+    private readonly Dictionary<MineralType,ArrayMesh> _crystals = new();
+    private readonly ShaderMaterial _gem = SurfaceMaps.Bind(new ShaderMaterial {
+        Shader = GD.Load<Shader>("res://scripts/world/MineralCut.gdshader") },FinishMap.Prism);
     private readonly Dictionary<(Color,bool,FinishMap,bool), ShaderMaterial> _materials = new();
     private readonly Shader _enamel = GD.Load<Shader>("res://scripts/world/Enamel.gdshader");
     private readonly ShaderMaterial _optic = new() { Shader = GD.Load<Shader>("res://scripts/world/Optic.gdshader") };
@@ -249,7 +251,7 @@ public sealed partial class PlaceholderModels
                 } : new(25,15,16);
                 Plating(root,default,shellSize,colors?.Primary ?? new Color("b47b35"),
                     shape:source is CombatDroneEnemy { IsWarden:true, Sector:2 or 3 } ? MobShape.Orb : MobShape.Chest)
-                    .PrintPanel(top:PanelPrint.Engine);
+                    .PrintPanel(end:PanelPrint.Fairing,top:PanelPrint.Engine);
                 Plating(root,new(0,-7,0),new(12,5,12),ArmorDetails.Iron,Mathf.Pi,FinishMap.Alloy,MobShape.Muzzle);
                 Plating(root,new(0,-8,0),new(7.5f,1,7.5f),Ink,shape:MobShape.Cylinder);
                 FitDrone(root,boss,colors);
@@ -271,7 +273,9 @@ public sealed partial class PlaceholderModels
                                 var ram = rig.Arm(side);
                                 Hull(root,new(side*25,1,0),new(7,19,15),Ink);
                                 Hull(ram,new(side*26,-8,0),new(10,21,21),Steel,side*.16f);
-                                Box(ram,new(side*25,-17,0),new(16,7,29),Gold)
+                                // Project the band past the innermost tooth so the
+                                // striped return stays clear as the press banks.
+                                Box(ram,new(side*24.75f,-17,0),new(16.5f,7,29),Gold)
                                     .SetInstanceShaderParameter("hazard_stripes",true);
                             }
                     }
@@ -286,9 +290,11 @@ public sealed partial class PlaceholderModels
                 {
                     if (root is not WardenRig)
                         Plating(root,new(side*15,1,0),new(9,20,12),colors?.Secondary ?? Steel,side*.5f,shape:MobShape.Shoulder)
-                            .PrintPanel(end:PanelPrint.Pod);
+                            .PrintPanel(PanelPrint.Fairing,PanelPrint.Pod);
                     Hull(root,new(side*15,2,0),new(5,9,15),Ink,side*.5f);
-                    var pod = new Node3D { Name = side<0 ? "Port" : "Starboard" };
+                    // A Bridge miniature has no attack clock. Start at the
+                    // retracted position so both pods sit under their drives.
+                    var pod = new Node3D { Name = side<0 ? "Port" : "Starboard", Position = new(side*13,-7,0) };
                     root.AddChild(pod);
                     gunner.Pods[side<0 ? 0 : 1] = pod;
                     // Each telescoping carriage supports both ends of a single pod.
@@ -373,11 +379,20 @@ public sealed partial class PlaceholderModels
                     BuildScrap(pickup);
                     break;
                 }
-                var gem = Hull(root,default,new(12,14,12),tint,finish:FinishMap.Crystal);
-                gem.Mesh = _crystal ??= CutGem();
+                var mineral = source is MineralPickup cache ? cache.Mineral : ((LootPickup)source).Mineral;
+                MineralInset(root,mineral).Name = "Mineral";
                 break;
         }
         return root;
+    }
+
+    internal MeshInstance3D MineralInset(Node3D root,MineralType mineral)
+    {
+        if (!_crystals.TryGetValue(mineral,out var cut)) _crystals[mineral] = cut = CutGem(mineral);
+        var gem = new MeshInstance3D { Mesh = cut, MaterialOverride = _gem };
+        root.AddChild(gem);
+        gem.SetInstanceShaderParameter("cut",(int)mineral);
+        return gem;
     }
 
     // Also used by the opening raid, which has no mission lighting rig.
@@ -402,19 +417,9 @@ public sealed partial class PlaceholderModels
             var material = coat == MobCoat.Seal ? FinishMap.Carbon :
                 shape==MobShape.Cylinder && casing is FinishMap.Spore or FinishMap.Nacre ? FinishMap.Alloy : casing;
             var part = Plating(mount,center,size,palette.Resolve(coat),tilt,material,shape);
-            if (shape == MobShape.Muzzle)
-                part.PrintPanel(PanelPrint.Vent,PanelPrint.Vent);
-            else if (coat == MobCoat.Primary)
-            {
-                if (shape == MobShape.Dome && species.Body == MobBody.Beetle)
-                    part.PrintPanel(top:PanelPrint.Shell);
-                else if (shape == MobShape.Helmet)
-                    part.PrintPanel(top:PanelPrint.Crown);
-                else if (material == FinishMap.Armor && size.X >= 20)
-                    part.PrintPanel(top:PanelPrint.Engine);
-            }
-            if (shape == MobShape.Cowl && coat == MobCoat.Seal)
-                part.SetInstanceShaderParameter("end_intake",true);
+            DressMobPart(part,species.Body,shape,coat,material);
+            if (shape==MobShape.Muzzle && species.Attack==MobAttack.Snipe)
+                shell.SniperBarrel = part;
             if (coat == MobCoat.Optic)
             {
                 PairAcrossHull(part);

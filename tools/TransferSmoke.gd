@@ -128,11 +128,25 @@ func miss_transfer(rider,tile):
 	hold("ui_right",true)
 	var mounted = false
 	var dropped = false
+	var past_edge = 0
 	for tick in 240:
 		await physics_frame
 		var local = rider.position-tile.position
 		assert(rider.CourseLine<=1 and not rider.IsDead)
 		if rider.CourseLine==1: mounted = true
+		if tile.CourseVariant==4 and mounted:
+			# Hold the charge through Breakaway's collapse, past the grace
+			# period. Releasing it now must not rescue the missed transfer.
+			if rider.CourseLine==1:
+				if rider.RailRemaining<140: hold("ride_jump",true)
+			else:
+				past_edge+=1
+				if past_edge==1:
+					assert(rider.JumpCharge>=.25)
+					await capture("rail-late-grace")
+				if past_edge==6:
+					assert(is_zero_approx(rider.JumpCharge) and rider.velocity.y>0)
+					hold("ride_jump",false)
 		if local.y>340:
 			if tile.CourseVariant==4 and not dropped: assert(tile.get_node("Transfer1_1").IsCollapsed)
 			dropped = true
@@ -286,6 +300,7 @@ func run():
 	var courses = tiles.filter(func(t): return t.IsRailCourse)
 	assert(fixtures.CheckDeck(current_scene))
 	if DisplayServer.get_name()!="headless": check_sticky_caps(tiles)
+	if sweep==-2: assert(fixtures.CheckRivalMotion(courses[0]),"Chilled rival lost pace or missed the return rail")
 	if sweep==-1:
 		# Count only hazard damage on the dodge courses. Leave the rail rivals active.
 		for scout in get_nodes_in_group("route_scouts"):
@@ -308,6 +323,7 @@ func run():
 			count+=1
 	if sweep==-2:
 		assert(saw_rival_jump)
+		assert(get_nodes_in_group("mobs").all(func(m): return not ("Grinding" in m and m.Grinding)))
 		rider.GravityScale = 1
 		fixtures.HighlightTransfers()
 		for tile in [courses[0],courses[2]]:

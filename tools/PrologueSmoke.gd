@@ -142,6 +142,7 @@ func run():
 	assert(rider.is_on_floor() and guide.visible and guide.text.contains("crystals"))
 	assert(radio.text.contains("Iva") and is_instance_valid(sentry))
 	assert(not view.has_node("CourierShuttle") and not current_scene.has_node("Hud/PracticeTricks"))
+	assert(not view.has_node("OrbitalBeam"))
 	for prop in ["ShaftNine","ChargingBays","PipeRecorder","EmptyBerth"]: assert(view.has_node(prop))
 	assert(not radio.get_global_rect().intersects(current_scene.get_node("Hud/Objective").get_global_rect()))
 	await tap(KEY_I)

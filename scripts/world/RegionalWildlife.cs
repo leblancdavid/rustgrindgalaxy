@@ -300,7 +300,8 @@ public sealed partial class PlaceholderModels
         if (species.Flight==Flight.Ray)
         {
             float point = zone==Biome.Asteroid ? 4 : 1.4f;
-            wing.Plate(ink,.42f,1,P(0,3.7f),P(5,3.1f),P(12,point),P(7,-2.3f),P(0,-4.1f));
+            wing.Plate(ink,.42f,1,P(0,3.7f),P(5,3.1f),P(12,point),
+                P(10.42f,Mathf.Lerp(point,-2.3f,.46f)),P(7,-2.3f),P(3.6f,-3.54f),P(0,-4.1f));
             wing.Plate(mark,.5f,.2f,P(3,2.3f),P(5,3.1f),P(12,point),P(7,1.1f));
             if (zone==Biome.Dynamo)
                 wing.Plate(mark,.53f,.3f,P(4,.6f),P(6,1.32f),P(8,-1.2f),P(7,-1.61f));
@@ -325,9 +326,12 @@ public sealed partial class PlaceholderModels
             float rise = butterfly ? 7 : zone==Biome.Caves ? 5.6f : 4.1f;
             if (zone is Biome.SunDunes or Biome.Station)
                 wing.Plate(mark,.23f,.6f,P(3,-2.3f),P(5,-2.6f),P(6.35f,-7.87f),P(5,-6.24f));
-            wing.Plate(ink,.28f,.6f,P(.42f,0),P(4,1),P(6,-2.3f),P(4.5f,-4.82f),P(2,-4.48f));
+            wing.Plate(ink,.28f,.6f,P(.42f,0),P(4,1),P(5.66f,-1.63f),P(6,-2.3f),
+                P(5.62f,-3.67f),P(4.5f,-4.82f),P(3.24f,-4.95f),P(2,-4.48f),P(1.14f,-3.42f));
             wing.Plate(mark,.36f,.22f,P(1,-.54f),P(4,.2f),P(5,-2.4f),P(3,-3.58f));
-            wing.Plate(ink,.44f,1,P(.43f,.33f),P(4,rise*.88f),P(8,rise),P(8.5f,1),P(6,-1.7f),P(2,-1.23f));
+            wing.Plate(ink,.44f,1,P(.43f,.33f),P(2.55f,rise*.62f),P(4,rise*.88f),P(6.7f,rise),
+                P(7.72f,rise*.97f),P(8.24f,rise*.85f),P(8.58f,rise*.52f),P(8.5f,1),
+                P(7.8f,-.45f),P(6,-1.7f),P(2,-1.23f));
             wing.Plate(mark,.53f,.28f,P(1,.2f),P(4.4f,rise*.71f),P(7,rise*.72f),P(7.21f,1),P(5,-.65f));
             wing.Bar(ink,.59f,P(1,.2f),P(7.4f,rise*.51f),.26f,.19f);
             Tuft(wing,ink,.57f,P(3.47f,rise*.21f),P(5.29f,rise*.78f),.21f);

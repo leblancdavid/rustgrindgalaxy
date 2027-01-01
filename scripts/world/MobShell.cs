@@ -13,13 +13,42 @@ internal partial class MobShell : Node3D
 {
     private readonly Dictionary<MobJoint,Node3D> _joints = new();
     internal MeshInstance3D Optic { get; set; }
+    internal MeshInstance3D SniperBarrel { get; set; }
     private float _spin, _lastCharge, _kick, _aim, _brightness, _lensPitch;
     private float _bank, _brace, _climb, _speed, _thrust, _surge;
     private GroundStride _walk;
     internal bool Footfall => _walk.Footfall;
 
+    // One drive revolution advances eight links. Use the same signed travel
+    // as the wheels, including knockback, pauses and changes of direction.
+    internal static readonly float LinkPitch = (MobShapes.Axle(1).X-MobShapes.Axle(-1).X)/5;
+    private MeshInstance3D _track;
+    private float _lastStep = -1;
+
+    internal void FitTrack(MeshInstance3D frame)
+    {
+        _track = frame;
+        // The unposed links are all at the origin. Include the full loop in culling.
+        var axle = MobShapes.Axle(0);
+        var half = new Vector3(LinkPitch*2.5f+6,6,11);
+        frame.CustomAabb = frame.GetAabb().Merge(new Aabb(new Vector3(axle.X,axle.Y,0)-half,2*half));
+        MoveTrack(0);
+    }
+
+    private void MoveTrack(float angle)
+    {
+        float step = Mathf.PosMod(angle*8/Mathf.Tau,1);
+        if (_lastStep==step) return;
+        var axle = MobShapes.Axle(0);
+        _track.SetInstanceShaderParameter("tread",new Vector4(axle.X,axle.Y,LinkPitch,step));
+        _lastStep = step;
+    }
+
     internal Vector3 Muzzle(MobBody body, Vector2 direction)
     {
+        // The rifle spans the centerline. Its rolled lip is the top of
+        // the unit mesh, even when the sensor is pitched or recoiling.
+        if (SniperBarrel != null) return SniperBarrel.ToGlobal(Vector3.Up*.5f);
         // Each weapon has a matching port on the opposite flank. Follow the
         // one facing the play camera after the shell turns through depth.
         float side = GlobalBasis.Z.Z<0 ? -1 : 1;
@@ -54,10 +83,11 @@ internal partial class MobShell : Node3D
         return node;
     }
 
-    private void Pose(MobJoint key, Vector2 hinge, float angle, float dx=0, float dy=0)
+    private void Pose(MobJoint key, Vector2 hinge, float angle, float dx=0, float dy=0, float fold=0)
     {
         var p = new Vector3(hinge.X,hinge.Y,0);
         var turn = new Basis(Vector3.Back,angle);
+        if (fold!=0) turn *= new Basis(Vector3.Right,fold);
         _joints[key].Transform = new(turn,p-turn*p+new Vector3(dx,dy,0));
     }
 
@@ -76,7 +106,7 @@ internal partial class MobShell : Node3D
         float cycle = reduced ? 0 : clock*(5.3f+.84f*Mathf.Sin(mob.MotionPhase))/Mathf.Sqrt(size)+mob.MotionPhase;
         float speed = Mathf.Clamp(mob.Velocity.X*mob.Facing/size,-230,230);
         float rate = body switch { MobBody.Crab => .41f, MobBody.SiegeWalker => .21f,
-            MobBody.Beetle => .35f, MobBody.Tread => 1/3.84f, _ => .28f };
+            MobBody.Beetle => .35f, MobBody.Tread => Mathf.Tau/(8*LinkPitch), _ => .28f };
         // The rail pose already follows the bank. Keep claws on the board
         // instead of treating every climb and descent as a free jump.
         float pace = mob.IsFlyer || mob.Grinding ? 0 : _walk.Advance(mob,mob.Facing,size,rate,58,dt);
@@ -165,6 +195,7 @@ internal partial class MobShell : Node3D
                 Pose(MobJoint.Rotor,default,_spin);
                 break;
             case MobBody.Tread:
+                MoveTrack(reduced ? 0 : stride);
                 for (int j=-1;j<=1;j++)
                     Pose(MobShapes.Wheel(j),MobShapes.Axle(j),reduced ? 0 : -stride);
                 Pose(MobJoint.Shield,new(13,-4),-.21f*charge+.23f*tuck-.17f*land+.076f*breathe,
@@ -207,8 +238,12 @@ internal partial class MobShell : Node3D
                             float phase = cycle*wingRate;
                             float beat = arc*Mathf.Sin(phase-.31f*Mathf.Sin(phase))*(1-brace)
                                 *(reduced ? 0 : 1+.48f*_climb-.64f*surge);
+                            // Cup both membranes toward the same side on the
+                            // downstroke. The rigid interceptor wings stay level.
+                            float fold = reduced || body==MobBody.Wing ? 0 :
+                                s*arc*(1-brace)*(1.14f*Mathf.Cos(phase)-.38f);
                             Pose(side,new(-2,s*3),s*(beat+.33f*brace-.24f*surge+.15f*kick)-bank*.56f,
-                                -3*Mathf.Abs(beat)-2*surge,beat*2);
+                                -3*Mathf.Abs(beat)-2*surge,beat*2,fold);
                             break;
                         case MobBody.Crab or MobBody.Beast or MobBody.Beetle:
                             float step = s*Mathf.Sin(stride);

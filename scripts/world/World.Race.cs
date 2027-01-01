@@ -5,6 +5,7 @@ public partial class World
     private int RaceLimitSeconds => _mission.Race.Solo ? TrialRecord.LimitSeconds : 120;
     private Label _racePanel = null!;
     private int _raceTick, _countdown, _finishTicks;
+    private int _splitIndex = 1, _ghostTick;
     private bool _racing, _finishedTurn, _leavingRace;
     private static string RaceTime(int ticks) => ticks < 0 ? "DNF" : $"{(double)ticks/Engine.PhysicsTicksPerSecond:0.000}s";
 
@@ -13,7 +14,7 @@ public partial class World
     // Keep the ghost's jump clear of the HUD and show the time to beat mid-ride.
     private string RaceClock(GhostRace race)
     {
-        if (race.Solo) return $"{RaceTime(_raceTick)}   /   " + (race.FirstTicks>0 ? $"Best   {RaceTime(race.FirstTicks)}" : $"Limit   {RaceLimitSeconds}s");
+        if (race.Solo) return $"{RaceTime(_raceTick)}   /   " + (race.PersonalBest is { } best ? $"Best   {best.Seconds:0.000}s" : $"Limit   {RaceLimitSeconds}s");
         string target = race.Turn == 1 ? $"Limit   {RaceLimitSeconds}s" : $"P1   {RaceTime(race.FirstTicks)}";
         return $"P{race.Turn}   {RaceTime(_raceTick)}      /      {target}";
     }
@@ -38,6 +39,7 @@ public partial class World
         HudLayer.AddChild(_racePanel);
         _racePanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center,Control.LayoutPresetMode.KeepSize);
         GameUi.FollowInput(_racePanel,_gameState.Settings,() => RacePrompts(race));
+        if (race.AutoStart) _countdown = 3 * Engine.PhysicsTicksPerSecond;
     }
 
     private void RacePrompts(GhostRace race)
@@ -46,10 +48,11 @@ public partial class World
         var accept = _gameState.Settings.AcceptHint;
         if (race.Solo)
         {
-            string best = race.FirstTicks<0 ? _finishedTurn ? "First attempt" : "Set a time" :
-                $"{(_finishedTurn ? "Previous best" : "Best")}   {RaceTime(race.FirstTicks)}";
+            string best = race.PersonalBest==null ? _finishedTurn ? "First attempt" : "Set a time" :
+                $"{(_finishedTurn ? "Previous best" : "Best")}   {race.PersonalBest.Seconds:0.000}s";
+            string retry = _gameState.SaveError.Length==0 ? $"[{(_gameState.Settings.Pad<0 ? "R" : _gameState.Settings.ButtonName(JoyButton.X))}]   Retry      " : "";
             _racePanel.Text = _finishedTurn
-                ? $"{race.Verdict}   /   {RaceTime(_finishTicks)}\n{best}     ·     {_mission.Style.Score} style\n[{accept}]   Return to ship"
+                ? $"{race.Verdict}   /   {RaceTime(_finishTicks)}\n{best}     ·     {_mission.Style.Score} style\n{retry}[{accept}]   Return to ship"
                 : $"{_mission.MissionTitle}\n{best}   ·   Reach the gate within {RaceLimitSeconds}s\n[{accept}]   Ready      [{_gameState.Settings.BackHint}]   Quit";
             return;
         }
@@ -74,6 +77,15 @@ public partial class World
     private void RaceInput(InputEvent e)
     {
         if (_leavingRace) return;
+        if (_finishedTurn && _mission.Race.Solo && e is (InputEventKey { Pressed:true, Echo:false, Keycode:Key.R }
+            or InputEventJoypadButton { Pressed:true, ButtonIndex:JoyButton.X }))
+        {
+            GetViewport().SetInputAsHandled();
+            if (!_gameState.RetryTrial()) return;
+            _leavingRace = true;
+            if (GetTree().ReloadCurrentScene()!=Error.Ok) LeavePractice();
+            return;
+        }
         if (e.IsActionPressed(_racing || _countdown > 0 ? "ride_pause" : "ui_cancel"))
         {
             _leavingRace = true;
@@ -89,6 +101,22 @@ public partial class World
         if (race.Solo || race.Turn == 2) { LeavePractice(); return; }
         race.Turn = 2;
         if (GetTree().ReloadCurrentScene() != Error.Ok) LeavePractice();
+    }
+
+    // Compare the first crossing of each tile boundary. Never replay a split
+    // on a reversal or respawn. The two cursors only move forward.
+    private void CheckSplit(GhostRace race)
+    {
+        var ghost = race.Solo ? race.Previous : race.Trace;
+        if (ghost.Count==0 || race.Turn==1 && !race.Solo || _splitIndex>=_mission.Route.Segments.Count) return;
+        float x = _splitIndex * MissionRoute.Width;
+        if (Player.Position.X<x) return;
+        _splitIndex++;
+        while (_ghostTick<ghost.Count && ghost[_ghostTick].Center.X<x) _ghostTick++;
+        if (_ghostTick==ghost.Count) return;
+        double diff = (double)(_raceTick-_ghostTick)/Engine.PhysicsTicksPerSecond;
+        HudLayer.Style($"Split {_splitIndex-1:00}   /   {diff:+0.00;-0.00;0.00}s vs {(race.Solo ? "PB" : "P1")}",
+            diff<=0 ? GameUi.Mint : GameUi.Amber);
     }
 
     public override void _PhysicsProcess(double delta)
@@ -116,6 +144,7 @@ public partial class World
         if (race.Turn == 1)
             race.Trace.Add(_raceView.RecordRider());
         bool crossed = Player.Position.X >= ExtractionZone.Position.X;
+        if (!crossed) CheckSplit(race);
         if (!crossed && _raceTick < RaceLimitSeconds * Engine.PhysicsTicksPerSecond) { _raceTick++; return; }
         _racing = false;
         _finishedTurn = true;

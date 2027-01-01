@@ -22,8 +22,18 @@ public sealed record SubmoduleActive(
 
     internal float TickSeconds => IntervalSeconds > 0 ? IntervalSeconds : .15f;
     internal bool TimedAttack => Role == SubmoduleRole.Offense && Mode is DuringMode.Continuous or DuringMode.Pulse;
-    internal float TickInterval(ModuleType type, RiderStats stats) =>
-        type == ModuleType.Ultimate && TimedAttack ? TickSeconds / (1 + stats["ultimate_trick_speed"]) : TickSeconds;
+    // Keep Shatter's chill/detonate rhythm, utility timers and reactive cooldowns independent.
+    internal bool HoldPulses(ModuleType type) => type is ModuleType.Grab or ModuleType.Grind &&
+        Role == SubmoduleRole.Offense && Mode == DuringMode.Pulse && Id != "shatter";
+    internal float TickInterval(ModuleType type, RiderStats stats = null)
+    {
+        if (HoldPulses(type)) return type == ModuleType.Grab ? .30f : .40f;
+        return type == ModuleType.Ultimate && TimedAttack && stats != null
+            ? TickSeconds / (1 + stats["ultimate_trick_speed"]) : TickSeconds;
+    }
+    internal float PulseStrength(ModuleType type) => HoldPulses(type) ? .35f : .8f;
+    // These effects provide coverage for the entire hold, with no magnitude to ramp.
+    internal bool BuildsPower => Id is not ("purge" or "phase_skin" or "safety_net" or "threat_fade");
     internal int FlipTicks(float duration) => Math.Max(1,(int)MathF.Ceiling(duration / TickSeconds - .0001f));
     internal float AimScale => Id == "prism_beam" ? 1.2f : 1;
     internal float BurstScale => Id == "frost_nova" ? 1.25f : 1;

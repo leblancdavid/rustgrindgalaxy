@@ -1,5 +1,38 @@
 extends "res://tools/CampaignSmoke.gd"
 
+func check_arrival():
+	var camera = root.get_camera_3d()
+	var view = camera.get_parent()
+	var beam = view.get_node("OrbitalBeam")
+	var player = current_scene.get_node("Player")
+	assert(player.can_process() and beam.is_visible_in_tree())
+	assert(not view.has_node("CourierShuttle") and not view.has_node("FreightCase"))
+	var base = beam.global_position
+	var mark = beam.get_node("LandingMark")
+	assert(mark.global_position.is_equal_approx(base) and mark.global_basis.y.dot(Vector3.UP)>.99)
+	var tile = current_scene.get_node("LevelRoot/TileLevelIndustrial/TileGenerator").get_child(0)
+	var floor_y = tile.global_position.y+tile.GetGroundYAt(base.x-tile.global_position.x)
+	assert(absf(base.x-player.global_position.x)<.01 and is_equal_approx(base.y,1.-floor_y))
+	if DisplayServer.get_name()!="headless":
+		var top = camera.unproject_position(beam.to_global(Vector3.UP*beam.get_aabb().end.y))
+		assert(top.y<0 and absf(top.x-camera.unproject_position(base).x)<.05)
+		assert(mark.get_instance_shader_parameter("ground"))
+	return beam
+
+func record_arrival():
+	var player = current_scene.get_node("Player")
+	var start = player.position.x
+	var beam = root.get_camera_3d().get_parent().get_node("OrbitalBeam")
+	var foot = beam.global_position
+	for tick in 114:
+		if tick == 25: check_arrival()
+		if tick == 30: Input.action_press("ui_right")
+		if tick == 54: assert(player.position.x>start+12 and beam.visible and beam.global_position==foot)
+		if tick%2 == 0: await motion_frame("arrival",0,tick)
+		await physics_frame
+	Input.action_release("ui_right")
+	assert(player.position.x > start+100 and not beam.visible)
+
 # Use the standard isolated save. Stage a mixed palette, then let the campaign
 # generate the next three finds. Only the extraction objectives are skipped.
 func run():
@@ -22,12 +55,24 @@ func run():
 	assert(test.LaunchFirstSector(state,1))
 	change_scene_to_file("res://scenes/world/World.tscn")
 	await scene_changed
+	if "--arrival" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless":
+		await record_arrival()
+		test.free()
+		options.queue_free()
+		await finish("Arrival smoke passed")
+		return
 	await frames(25)
 	check_colors(current_scene,0)
+	var arrival = check_arrival()
 	await capture("gear-default-ride")
+	await check_sky(root.get_camera_3d(),arrival)
+	options.SetFeedback(false,true)
+	await frames(2)
+	assert(arrival.visible)
+	if DisplayServer.get_name()!="headless": assert(arrival.material_override.get_shader_parameter("dim"))
 	options.SetFeedback(true,false)
 	await frames()
-	assert(not current_scene.find_child("CourierShuttle",true,false).visible)
+	assert(not arrival.visible)
 	options.SetVisualOptions(false)
 	var bank = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	await swap_during_flip(test,state)
@@ -148,11 +193,11 @@ func run():
 		await scene_changed
 		await frames(25)
 		check_colors(current_scene)
-		assert(current_scene.find_child("CourierShuttle",true,false).visible)
+		var beam = check_arrival()
 		if i == 0: await capture("transfer-in")
-		# Photograph the loot after the shuttle clears the drop labels.
+		# Photograph the loot once the arrival has cleared the deck.
 		await frames(86)
-		assert(not current_scene.find_child("CourierShuttle",true,false).visible)
+		assert(not beam.visible)
 		var player = current_scene.get_node("Player")
 		assert(test.StageRideDrop(state,i == 1))
 		var source = dummy(player,Vector2(94,-26))
@@ -211,7 +256,10 @@ func run():
 					await unequip(bag,slot)
 			await tap(KEY_I)
 			assert(player.can_process() and is_instance_valid(model))
-		await frames(55)
+		await frames(38)
+		if DisplayServer.get_name()!="headless":
+			check_drop_scan(model)
+		await frames(17)
 		assert(not current_scene.find_child(drop,true,false))
 		await frames(72)
 		assert(not current_scene.find_child("DropLabel*",true,false))
@@ -255,6 +303,18 @@ func run():
 	test.free()
 	options.queue_free()
 	await finish("GEAR SMOKE PASSED")
+
+func check_drop_scan(model):
+	var material = model.get_child(1).material_override
+	assert(material.shader.resource_path.ends_with("/Transport.gdshader"))
+	var limits = material.get_shader_parameter("scan_range")
+	var up = root.get_camera_3d().global_basis.y
+	for part in model.get_children():
+		if part.name == "Halo": continue
+		assert(part.material_override == material)
+		for vertex in part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var h = up.dot(model.global_basis*(part.transform*vertex))
+			assert(limits.x <= h-2.99 and limits.y >= h+2.99, "Clipped scan on "+str(model.name))
 
 func unequip(kit,slot):
 	kit.find_child(slot,true,false).grab_focus()
@@ -323,8 +383,11 @@ func check_colors(scene, pieces := 3):
 		var amount = 2 if part in ["Shoulder","Jet"] else 1
 		assert(fitted.size() == (amount if pieces>=expected else 0),part)
 	assert((board.mesh.get_aabb().size.y>7) == (pieces>=3))
-	var ring = rider.get_children().filter(func(n): return n is MeshInstance3D and n.mesh is TorusMesh).front()
-	assert(ring.material_override.albedo_color.is_equal_approx(beam))
+	var rings = rider.get_children().filter(func(n): return n is MeshInstance3D and n.mesh is TorusMesh)
+	assert(rings.size()==3 and rings[0].mesh.inner_radius>.8*rings[0].mesh.outer_radius)
+	for ring in rings:
+		assert(ring.mesh==rings[0].mesh and ring.material_override==rings[0].material_override)
+		assert(ring.material_override.albedo_color.is_equal_approx(beam))
 	if DisplayServer.get_name() == "headless": return
 	assert(board.material_override.get_shader_parameter("mineral").is_equal_approx(beam))
 	var glass = rider.find_child("Visor",true,false)

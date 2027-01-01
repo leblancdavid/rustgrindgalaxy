@@ -64,7 +64,7 @@ func run():
 	var contact_height = shoulders.position.y
 	await frames(2)
 	var low = shoulders.position.y
-	assert(low < contact_height-.6 and low < -1.2)
+	assert(low < contact_height-.6 and low < -1.2,str([contact_height,low]))
 	await frames(4)
 	var dust = root.get_camera_3d().get_parent().get_node("SmokeGeometry").mesh
 	assert(dust.get_surface_count()==1)

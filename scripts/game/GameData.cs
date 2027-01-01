@@ -17,6 +17,7 @@ public sealed class GameData : IJsonOnDeserialized
     public Dictionary<int,Outfit> Presets { get; set; } = new();
     public HashSet<string> Favorites { get; set; } = new();
     public HashSet<string> Locked { get; set; } = new();
+    public string PinnedChip { get; set; } = "";
     public int CampaignVersion { get; set; }
     // Missing in older slots, which already start aboard ship.
     public bool ProloguePending { get; set; }

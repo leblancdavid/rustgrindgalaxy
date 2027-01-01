@@ -93,7 +93,7 @@ func run():
 	change_scene_to_file("res://scenes/world/World.tscn")
 	await scene_changed
 	current_scene.get_node("Hud/ModuleBar").mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# The first weather comparison should start after the shuttle departs.
+	# The first weather comparison should start after the landing beam fades.
 	await frames(115)
 	var rider = current_scene.get_node("Player")
 	rider.GodMode = true

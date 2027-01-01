@@ -6,7 +6,7 @@ internal partial class OpeningSequence : Control
     private int _shot;
     private float _age;
     private GameState _state = null!;
-    private Texture2D _sky, _planet, _ship, _carrier, _rider, _miner, _board;
+    private Texture2D _sky, _planet, _ship, _carrier, _warship, _rider, _miner, _board;
     private readonly Label _caption = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart };
 
     internal static void EnterCampaign(Node host, GameState state)
@@ -41,15 +41,13 @@ internal partial class OpeningSequence : Control
         _miner = RiderModel.MinePortrait(this,false);
         _board = RiderModel.MinePortrait(this,true);
         var models = new PlaceholderModels();
-        var hull = new Node3D { Position = new(-3,-2,0) };
-        var mesh = ShipDeck.MiningShip();
-        models.Fit(hull,mesh);
-        models.Hull(hull,new(-20,0,0),new(2,8,9),new("33eeff"));
-        models.Hull(hull,new(8,4,0),new(7,1.5f,11),new("33eeff"));
-        _ship = GameUi.Craft(this,hull,26);
+        _ship = GameUi.MinerPortrait(this,models);
+        _warship = GameUi.WarshipPortrait(this,models,Faction.IronVow);
         var carrier = models.MobModel(MobRoster.Carrier,Faction.IronVow.Paint);
-        carrier.RotationDegrees = new(0,24,6);
-        _carrier = GameUi.Craft(this,carrier,34);
+        carrier.RotationDegrees = new(6,26,6);
+        // Leave room above the banked wingtip and below the drop tubes.
+        carrier.Position = new(0,-2.5f,0);
+        _carrier = GameUi.ShipPortrait(this,carrier,44);
         AddChild(_caption);
         _caption.AddThemeFontSizeOverride("font_size",21);
         _caption.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -99,11 +97,18 @@ internal partial class OpeningSequence : Control
 
     private void Tug(Vector2 p, float scale, Color flame)
     {
-        var nozzle = p+new Vector2(-67,6)*scale;
-        var tail = nozzle+Vector2.Left*97*scale;
-        DrawPolygon([nozzle+Vector2.Up*10*scale,tail,nozzle+Vector2.Down*10*scale],
-            [new(flame,.64f),new(flame,0),new(flame,.64f)]);
-        DrawLine(nozzle.Lerp(tail,.54f),nozzle,flame,3*scale,true);
+        for (int side=-1;side<=1;side+=2)
+        {
+            var nozzle = p+new Vector2(-66-side*3,6+side*3)*scale;
+            for (int i=1;i<=3;i++)
+            {
+                var tail = nozzle+Vector2.Left*((19+i*15)*scale);
+                var edge = Vector2.Up*((2+i*2)*scale);
+                var hot = new Color(flame.Lerp(Colors.White,.61f/i),.74f/i);
+                DrawPolygon([nozzle-edge,tail-edge*.25f,tail+edge*.25f,nozzle+edge],
+                    [hot,new(flame,0),new(flame,0),hot]);
+            }
+        }
         DrawTextureRect(_ship,new Rect2(p-new Vector2(78,39)*scale,new Vector2(156,78)*scale),false);
     }
 
@@ -126,10 +131,24 @@ internal partial class OpeningSequence : Control
             DrawLine(new(x-164,262),new(x+29,9),ink,20,true);
             DrawLine(new(x,0),new(x,265),ink,32);
             DrawLine(new(x+13,0),new(x+13,265),steel,4);
-            for (int j=0;j<5;j++) GameUi.Slab(this,new(x-13,74+j*15,22,7),new("986141"));
+            DrawLine(new(x-11,0),new(x-11,265),steel.Darkened(.5f),3);
+            for (int j=0;j<5;j++)
+            {
+                float y = 41+j*46;
+                DrawLine(new(x-9,y),new(x+11,y+27),steel.Darkened(.24f),4,true);
+                DrawLine(new(x+11,y+27),new(x-10,y+46),steel,3,true);
+                GameUi.Slab(this,new(x-15,y+24,29,5),new("a86233"));
+                DrawCircle(new(x+8,y+26),1.8f,ink);
+            }
         }
         DrawLine(new(0,4),new(880,38),ink,42,true);
         DrawLine(new(0,23),new(873,57),steel,4,true);
+        for (int i=0;i<12;i++)
+        {
+            float y = 11+i*2.79f;
+            DrawLine(new(i*72,y),new(i*72+59,y+2),steel,3,true);
+            DrawLine(new(i*72+61,y-8),new(i*72+67,y+8),steel,5,true);
+        }
         if (_shot == 1) return;
         for (int i=0;i<3;i++)
         {
@@ -148,13 +167,50 @@ internal partial class OpeningSequence : Control
         }
     }
 
+    private void Sleeve(float x,float y,float radius,float height,Color tint)
+    {
+        var shine = tint.Lightened(.25f);
+        GameUi.Wash(this,new(x-radius,y,radius*.7f,height),tint.Darkened(.47f),shine);
+        GameUi.Wash(this,new(x-radius*.3f,y,radius*1.3f,height),shine,tint.Darkened(.68f));
+        DrawLine(new(x-radius*.3f,y),new(x-radius*.3f,y+height),new Color(Colors.White,.32f));
+    }
+
     // The copper windings on the miner's actuators reappear under the deck.
     private void Coil(float x, float y, Color glow)
     {
-        GameUi.Faceplate(this,new(x-9,y-12,18,24),3,new("273646"));
+        Sleeve(x,y-12,9,24,new("253142"));
+        Sleeve(x,y-13,10,3,ArmorDetails.Iron);
+        Sleeve(x,y+10,10,3,ArmorDetails.Iron);
         for (int i=-2;i<=2;i++)
-            DrawLine(new(x-8,y+i*4+1),new(x+8,y+i*4-1),glow,2.6f,true);
-        DrawLine(new(x-4,y-10),new(x-4,y+9),new Color(Colors.White,.36f),2);
+        {
+            float h = y+i*3.7f;
+            DrawLine(new(x-8,h+1),new(x+8,h-1),glow.Darkened(.52f),3,true);
+            DrawLine(new(x-6,h+.7f),new(x+5,h-.65f),glow,2,true);
+            DrawLine(new(x-4,h+.3f),new(x-1,h),glow.Lightened(.72f),1.4f,true);
+        }
+    }
+
+    private void RockDrill(float t)
+    {
+        float y = 208+1.4f*Mathf.Sin(t*31);
+        var ink = GameUi.Ink;
+        var steel = ArmorDetails.Iron;
+        DrawLine(new(251,y),new(297,y),ink,8);
+        DrawLine(new(251,y-2),new(297,y-2),ArmorDetails.Alloy,2);
+        Sleeve(278,y+23,4,34,steel);
+        for (int i=0;i<4;i++)
+        {
+            float h = y+39+i*4;
+            DrawLine(new(273,h),new(283,h-3),ArmorDetails.Alloy,2,true);
+        }
+        Sleeve(278,y+26,7,10,ArmorDetails.Carbon);
+        Sleeve(278,y+29,8,3,ArmorDetails.Brass);
+        Sleeve(278,y-8,11,36,steel);
+        Sleeve(278,y-5,13,29,new("db6d23"));
+        Sleeve(278,y+21,13,4,ink);
+        GameUi.Faceplate(this,new(269,y,17,16),3,ink);
+        for (int i=0;i<3;i++) DrawLine(new(272,y+5+i*4),new(283,y+3+i*4),steel,2,true);
+        DrawLine(new(288,y-2),new(288,y+12),GameUi.Amber,1.5f);
     }
 
     private void Shift(float t)
@@ -163,29 +219,83 @@ internal partial class OpeningSequence : Control
         var steel = new Color("62758c");
         var left = new Vector2(157,86);
         var right = new Vector2(354-4*drop,86+38*drop);
-        DrawLine(new(157,21),left,steel,6);
-        DrawLine(new(354,28),new(354,77),steel,6);
-        DrawLine(right,new(354+9*drop,77+32*drop),steel,6,true);
+        foreach (int x in new[]{157,354})
+        {
+            DrawLine(new(x,19),new(x,59),GameUi.Ink,11);
+            DrawLine(new(x,21),new(x,59),steel,6);
+            DrawLine(new(x-2,21),new(x-2,59),new("abc0c6"),1);
+            DrawRect(new(x-7,47,14,9),GameUi.Rust);
+            for (int s=-1;s<=1;s+=2)
+                DrawLine(new(x+s*2,58),new(x+s*2,x==157 ? 84 : 77),steel,2);
+        }
+        DrawLine(right,new(354+9*drop,77+32*drop),steel,5,true);
         DrawLine(left,right,GameUi.Ink,38,true);
         DrawLine(left,right,steel,24,true);
+        DrawLine(left+Vector2.Up*13,right+Vector2.Up*13,ArmorDetails.Alloy,2,true);
         for (int i=0;i<10;i++)
         {
             var p = left.Lerp(right,(i+.5f)/10);
             DrawLine(p+new Vector2(-5,9),p+new Vector2(5,-9),GameUi.Ink,7,true);
         }
         DrawLine(left+Vector2.Down*16,right+Vector2.Down*16,GameUi.Amber,3,true);
+        foreach (var pivot in new[]{left,right})
+        {
+            DrawCircle(pivot,18,GameUi.Ink,true,-1,true);
+            DrawCircle(pivot,14,steel,true,-1,true);
+            DrawCircle(pivot,11,GameUi.Ink,true,-1,true);
+            DrawCircle(pivot,8,ArmorDetails.Brass,false,2,true);
+            DrawCircle(pivot,5,steel,true,-1,true);
+            DrawLine(pivot+new Vector2(-3,2),pivot+new Vector2(3,-2),GameUi.Ink,2,true);
+            for (int i=0;i<6;i++)
+                DrawCircle(pivot+Vector2.FromAngle(i*Mathf.Tau/6)*12.5f,1.2f,ArmorDetails.Alloy,true,-1,true);
+        }
         foreach (int x in new[] { 211,239 })
         {
-            DrawLine(new(x,209),new(x,258),steel,13);
-            Coil(x,241,GameUi.Amber);
-            GameUi.Faceplate(this,new(x-12,253,32,12),3,steel,GameUi.Ink);
+            Sleeve(x,209,6,48,ArmorDetails.Alloy);
+            Coil(x,240,GameUi.Amber);
+            GameUi.Faceplate(this,new(x-11,252,27,12),3,ArmorDetails.Carbon);
+            GameUi.Faceplate(this,new(x-10,253,25,7),3,steel);
+            DrawLine(new(x-6,254),new(x+12,254),ArmorDetails.Alloy,1.5f);
+            DrawCircle(new(x-4,257),2.5f,GameUi.Ink,true,-1,true);
+            DrawCircle(new(x-4,257),1,ArmorDetails.Brass,true,-1,true);
         }
-        float drill = 208+1.4f*Mathf.Sin(t*31);
-        DrawLine(new(255,drill),new(278,drill),steel,8);
-        DrawLine(new(278,drill),new(278,264),steel,7);
-        GameUi.Faceplate(this,new(265,drill-8,26,36),5,GameUi.Amber,GameUi.Rust);
-        for (int i=0;i<3;i++) DrawLine(new(273,drill+6*i),new(285,drill+6*i),GameUi.Ink,3);
+        RockDrill(t);
         DrawTextureRect(_miner,new(146,110,158,158),false);
+    }
+
+    private void FirstHover(Transform2D canvas, float t)
+    {
+        float lift = Mathf.SmoothStep(.45f,3,t);
+        float bob = lift*4*Mathf.Sin(t*2);
+        var board = new Vector2(526-98*lift,232-11*lift+bob);
+        var rider = new Vector2(198+102*lift,67-83*lift+bob);
+        DrawSetTransformMatrix(canvas*new Transform2D(.23f,board));
+        var copper = GameUi.Amber.Lerp(GameUi.Cyan,lift);
+        Coil(-61,28,copper);
+        Coil(61,10,copper);
+        DrawTextureRect(_board,new(-166,-166,332,332),false,new Color("596a88").Lerp(Colors.White,lift));
+        DrawSetTransformMatrix(canvas);
+
+        // As the two portraits converge, keep the rings between the jet and deck.
+        float power = Mathf.SmoothStep(.71f,.98f,lift);
+        if (power>0)
+        {
+            var jet = rider+new Vector2(124,182);
+            var contact = board+new Vector2(2,-11);
+            var light = GameUi.Cyan;
+            DrawPolygon([jet+Vector2.Left*8,jet+Vector2.Right*8,contact+Vector2.Right*25,contact+Vector2.Left*25],
+                [new(light,.28f*power),new(light,.28f*power),new(light,0),new(light,0)]);
+            for (int i=0;i<3;i++)
+            {
+                var p = jet.Lerp(contact,.18f+.275f*i);
+                DrawSetTransformMatrix(canvas*new Transform2D(new(1,.04f),new(0,.22f),p));
+                float radius = (13+5*i)*power;
+                DrawCircle(default,radius,new Color(light,.4f*power),false,3*power,true);
+                DrawArc(default,radius,0,Mathf.Pi,32,new Color(light.Lightened(.54f),power),3*power,true);
+            }
+            DrawSetTransformMatrix(canvas);
+        }
+        DrawTextureRect(_miner,new Rect2(rider,new(242,242)),false);
     }
 
     private void Signal(float time, Color ice)
@@ -235,7 +345,7 @@ internal partial class OpeningSequence : Control
                 break;
             case 1:
                 Shaft(t);
-                Tug(new(57+t*10,127),.67f,ice);
+                Tug(new(91+t*6,128-t*4),1.06f,ice);
                 Shift(t);
                 var hit = new Vector2(354,77);
                 var muzzle = new Vector2(695-t*13,135);
@@ -248,27 +358,13 @@ internal partial class OpeningSequence : Control
                     DrawLine(p,p.Lerp(hit,.06f),new Color(amber,1-f),2+i%4,true);
                 }
                 DrawSetTransformMatrix(canvas*new Transform2D(new(-1,0),new(0,1),new(960,0)));
-                DrawTextureRect(_carrier,new(368+t*9,26,165,83),false,new Color("e7b3b4"));
-                DrawTextureRect(_carrier,new(-13+t*13,25,440,220),false);
+                DrawTextureRect(_warship,new(354+t*6,3,199,99.5f),false,new Color("d5b7b8"));
+                DrawTextureRect(_carrier,new(-45+t*13,-4,504,252),false);
                 DrawSetTransformMatrix(canvas);
                 break;
             case 2:
                 Shaft(t);
-                float lift = Mathf.SmoothStep(.45f,3,t);
-                float bob = lift*4*Mathf.Sin(t*2);
-                float center = 526-98*lift;
-                DrawSetTransformMatrix(canvas*new Transform2D(.23f,new(center,232-11*lift+bob)));
-                var copper = amber.Lerp(ice,lift);
-                Coil(-61,28,copper);
-                Coil(61,10,copper);
-                DrawTextureRect(_board,new(-166,-166,332,332),false,new Color("596a88").Lerp(Colors.White,lift));
-                DrawSetTransformMatrix(canvas);
-                for (int i=0;i<3;i++)
-                {
-                    float w = (12+6*i)*lift;
-                    DrawLine(new(center-w,179+i*13+bob),new(center+w,179+i*13+bob),new Color(ice,lift),4,true);
-                }
-                DrawTextureRect(_miner,new(198+102*lift,67-83*lift+bob,242,242),false);
+                FirstHover(canvas,t);
                 break;
             case 3:
                 DrawTextureRect(_planet,new(-192-t*4,-184,800,600),false,new Color("7295b2"));

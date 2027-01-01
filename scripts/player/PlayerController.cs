@@ -203,14 +203,14 @@ public partial class PlayerController : CharacterBody2D
 	private float _railTransitionTimer;
 	private float _railTransitionVisualRotation;
 	private float _grindElapsedTime;
-	private CollisionShape2D _hull = null!;
-	internal Vector2 HullCenter => _hull.GlobalPosition;
 	private float _airRotationRamp;
 	private float _airRotationRampDirection;
 	private Node2D _balanceIndicator = null!;
 	private Polygon2D _balanceArrow = null!;
 	private bool _isChargingJump;
 	private Marker2D _boardContact = null!;
+	private CollisionShape2D _hull = null!;
+	internal Vector2 HullCenter => _hull.GlobalPosition;
 	private Node2D _visualContainer = null!;
 	private Sprite2D _boardVisual = null!;
 	private Sprite2D _visual = null!;
@@ -284,7 +284,7 @@ public partial class PlayerController : CharacterBody2D
 		if (Loadout?.Ultimate == null && !OverclockActive) return;
 		if (!OverclockActive && !(UltimateReady && Input.IsActionJustPressed("ultimate")))
 		{
-			if (IsGrinding && Mathf.Abs(_railSpeed) >= MinimumRailEntrySpeed) ChargeUltimate(delta * 0.12f);
+			if (TravellingRail) ChargeUltimate(delta * 0.12f);
 			return;
 		}
 		_castingUltimate = true;
@@ -399,13 +399,13 @@ public partial class PlayerController : CharacterBody2D
 		{
 			if (!cue.Activation || !cue.Held || !Running.Ran) _sounds.Cast(cue);
 		};
-		_hull = GetNode<CollisionShape2D>("CollisionShape2D");
 		HullImpact += _sounds.Impact;
 		Intercepted += (_, _) => _sounds.Play(GameAudio.Cue.Block, -3, 1.18f);
 		DamageDealt += (enemy, point, dealt, _, _, _, critical, periodic, _) =>
 			_sounds.EnemyHit(enemy, point.X - GlobalPosition.X, dealt, critical, periodic);
 		AddToGroup("player");
 		_boardContact = GetNode<Marker2D>("BoardContact");
+		_hull = GetNode<CollisionShape2D>("CollisionShape2D");
 		_visualContainer = GetNode<Node2D>("VisualContainer");
 		_boardVisual = GetNode<Sprite2D>("VisualContainer/BoardSprite");
 		_visual = GetNode<Sprite2D>("VisualContainer/PlayerSprite");
@@ -447,8 +447,18 @@ public partial class PlayerController : CharacterBody2D
 			ResetSynergies();
 			_flipEffects = _grabEffects = new();
 		}
+		float driveBefore = 1 + MomentumBonus;
 		Loadout = loadout;
 		Stats.Resolve(loadout);
+		Momentum = Mathf.Min(Momentum,MaxMomentum);
+		// Apply a board swap once to the speed we already carry. Removing
+		// capacity or a speed bonus must also remove its contribution to a coast.
+		if (riding && driveBefore != 1 + MomentumBonus)
+		{
+			float ratio = (1 + MomentumBonus) / driveBefore;
+			if (IsGrinding) _railSpeed *= ratio;
+			Velocity = new Vector2(Velocity.X * ratio, IsGrinding ? Velocity.Y * ratio : Velocity.Y);
+		}
 		_resolvedEffects = ModuleEffectResolver.Resolve(loadout);
 		for (int key = 1; key <= PlayerLoadout.TrickCount; key++)
 			_trickEffects[key - 1] = loadout.TrickFor(key) is { } item ? ModuleEffectResolver.ResolveModule(item) : new();

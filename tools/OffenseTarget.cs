@@ -14,7 +14,8 @@ public partial class OffenseTarget : EnemyBase
     {
         CollisionLayer = 0;
         CollisionMask = OnDeck ? 1u : 0u;
-        AddChild(new CollisionShape2D { Shape = new RectangleShape2D { Size = new(20,32) } });
+        // EnemyBase reads this node by name to locate the feet for ground effects.
+        AddChild(new CollisionShape2D { Name = "CollisionShape2D", Shape = new RectangleShape2D { Size = new(20,32) } });
         base._Ready();
     }
 

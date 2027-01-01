@@ -107,8 +107,7 @@ public partial class CombatFeedback
             }
         }
         if (!_settings.Hints) return;
-        var target = _player.TransferAhead && _player.RailRemaining<=RailCourse.ChargeDistance
-            ? rail.Target(_player.JumpCharge) : (_player.GetParent() as World)?.TransferTarget;
+        var target = _player.LandingPreview ?? (_player.GetParent() as World)?.TransferTarget;
         if (target==null || target.IsCollapsed) return;
         var start = RailPoint(target.StartPoint);
         var finish = RailPoint(target.EndPoint);

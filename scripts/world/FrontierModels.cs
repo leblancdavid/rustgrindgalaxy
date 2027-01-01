@@ -1,4 +1,6 @@
 using Godot;
+using System.Collections.Generic;
+using static ArmorDetails;
 
 public sealed partial class PlaceholderModels
 {
@@ -118,39 +120,168 @@ public sealed partial class PlaceholderModels
         return root;
     }
 
-    internal static Node3D Warship(Faction fleet)
+    private static readonly Dictionary<Faction,ArrayMesh> WarshipHulls = new();
+
+    internal Node3D Warship(Faction fleet)
     {
-        var root = new Node3D { RotationDegrees = new(-9,15,4) };
-        var hull = new Scenery(finish:FinishMap.Panel);
+        if (!WarshipHulls.TryGetValue(fleet,out var hull))
+            WarshipHulls[fleet] = hull = WarshipHull(fleet);
+        var root = new Node3D { Position = new(0,-4,0), RotationDegrees = new(12,22,5) };
+        Fit(root,hull).Name = "WarshipHull";
+        return root;
+    }
+
+    private static ArrayMesh WarshipHull(Faction fleet)
+    {
+        // The two fleets share the drive frame and the hangar rails. Iron Vow
+        // carries stepped batteries; Tidebreak has a long fork and swept fins.
+        bool lancer = fleet==Faction.Tidebreak;
+        using var hull = new ArmorDetails(paired:true,paint:FinishMap.Cladding);
         var paint = fleet.Paint;
-        void Plate(float x,float y,float z,float width,float height,float depth,Color color,float tilt=0)
-            => hull.Part(new(x,y,z),new(width,height,depth),color,tilt);
-        Plate(0,0,0,139,20,26,paint.Secondary);
-        Plate(13,-7,0,113,14,30,paint.Primary,.05f);
-        Plate(62,4,0,38,12,23,paint.Trim,.16f);
-        Plate(66,-6,0,25,6,22,paint.Primary,.19f);
-        Plate(-21,12,0,73,10,20,paint.Primary);
-        Plate(-25,19,0,23,9,14,paint.Secondary);
-        Plate(-23,24,0,31,5,17,paint.Trim);
-        Plate(-31,28,0,2,16,2,paint.Secondary);
-        for (int i=0;i<5;i++) Plate(-35+5*i,20,7,3,2,2,paint.Accent);
-        for (int s=-1;s<=1;s+=2)
+        var dark = paint.Secondary.Lerp(Carbon,.45f);
+        var coat = paint.Primary.Lerp(Iron,.28f);
+        var edge = paint.Trim.Lerp(Alloy,.39f);
+        hull.Plate(dark,11,14,new(-67,6),new(-47,14),new(-15,14),new(63,7),new(70,-6),
+            new(31,-14),new(-24,-19),new(-61,-10));
+        hull.Plate(Iron,13,4,new(-47,8),new(-13,13),new(60,6),new(46,-4),new(-33,-6));
+        hull.Plate(coat,14,6,new(-38,-6),new(58,-3),new(41,-12),new(-11,-18),new(-29,-15));
+        hull.Bar(edge,14.4f,new(-20,-15.75f),new(28,-12.65f),1.18f,2);
+        hull.Plate(Carbon,8,9,new(-22,-15),new(20,-13),new(4,-22),new(-14,-22));
+        hull.Bar(Iron,8.3f,new(-13,-21),new(4,-21),1.7f,3);
+        // Two outboard drives, a smaller centerline booster and armored cowls.
+        for (int s=-1;s<=1;s++)
         {
-            Plate(-53,-2,s*15,41,17,10,paint.Primary);
-            Plate(-71,0,s*15,12,11,13,paint.Secondary);
-            Plate(-77,0,s*15,3,8,10,paint.Accent);
-            Plate(-7,3,s*15,70,8,6,paint.Secondary);
-            for (int i=0;i<9;i++) Plate(-36+i*7,4,s*18,4,2,1,paint.Accent);
-            for (int i=0;i<fleet.Stripes;i++) Plate(-53+i*7,-2,s*20,4,16,2,paint.Trim,-.27f);
-            for (int i=0;i<3;i++)
+            var shaft = new Vector3(s==0 ? 3 : 0,s==0 ? 6 : -3,s*15);
+            hull.Turned(Iron,shaft,(-82,0),(-85,5),(-85,7),(-73,6),(-69,9),(-52,9),(-52,0));
+            hull.Turned(Carbon,shaft,(-82,0),(-85.2f,5.8f),(-85.2f,6.4f),(-84,6.4f));
+            hull.SetSurfaceData(new(0,1));
+            hull.Turned(paint.Accent,shaft,(-84.2f,0),(-84.2f,5.25f),(-83,5.1f));
+            hull.Turned(paint.Accent,shaft,(-81.5f,6.83f),(-80,6.73f));
+            hull.SetSurfaceData(default);
+            hull.Turned(Carbon,shaft,(-85,0),(-84.92f,1.33f),(-83.86f,2.26f));
+            hull.Turned(Iron,shaft,(-84.73f,3.28f),(-84.73f,4.22f),(-83.92f,4.22f));
+            for (int j=0;j<3;j++)
             {
-                float x = 24+i*14;
-                Plate(x,12,s*7,12,7,9,paint.Primary);
-                Plate(x+9,16,s*7,16,2,2,paint.Trim,.22f);
+                int x = -78+j*2;
+                hull.Turned(Carbon,shaft,(x,6),(x,7.3f),(x+1,7.3f),(x+1,6));
             }
         }
-        hull.Attach(root,Casting,"WarshipHull");
-        return root;
+        hull.Plate(dark,20,13,new(-70,4),new(-59,12),new(-34,12),new(-19,4),new(-30,-12),new(-68,-12));
+        hull.Plate(coat,24,6,new(-70,4),new(-62,8),new(-39,8),new(-26,1),new(-36,-9),new(-66,-9));
+        for (int i=0;i<fleet.Stripes;i++)
+            hull.Bar(edge,24.3f,new(-47-i*6,7.8f),new(-54-i*6,-8.9f),3.23f,1.38f);
+        hull.Grille(Iron,24.56f,1.7f,new(-62,-.46f),8.2f,9.1f);
+        hull.Bar(Carbon,24.48f,new(-44,-6.1f),new(-35,-6.1f),1.32f);
+        hull.Bar(edge,20,new(-63,9.2f),new(-39,9.2f),1.16f,6);
+        // Recessed launch slots along the waist. Armor overlaps both ends.
+        hull.Bar(Seal,14.5f,new(-36,1),new(45,1),8.6f,4);
+        hull.Bar(Alloy,15,new(-34,5.52f),new(39,5.52f),1.21f,2);
+        for (int j=0;j<8;j++)
+        {
+            int x = -30+j*8;
+            hull.Bar(Iron,15.41f,new(x-2,-3),new(x,5),1.26f,2);
+            hull.Strip(paint.Accent,14.71f,new(x+1,2.8f),new(x+5.6f,2.8f),1.33f);
+            hull.Bar(Carbon,15,new(x+1,-1),new(x+5,-1),2);
+            hull.Bar(dark,14.4f,new(x,-12.7f),new(x+2,-5),1.4f,2);
+        }
+        hull.Plate(coat,11,12,new(-53,11),new(-40,16),new(-12,16),new(6,9),new(-29,8));
+        hull.Plate(dark,8,10,new(-40,14),new(-33,25),new(-18,25),new(-9,14));
+        hull.Bar(edge,9,new(-38,25),new(-14,25),2.24f,10);
+        for (int j=0;j<5;j++)
+            hull.Strip(paint.Accent,8.32f,new(-33+j*3.51f,22),new(-30.4f+j*3.51f,22),1.63f);
+        hull.Bar(Iron,2,new(-31,25),new(-34,37),1.9f,3);
+        hull.Bar(Alloy,2.2f,new(-39,34),new(-28,34),1.54f,4);
+        hull.Bar(Iron,5.33f,new(-38,27),new(-28,27),1.7f,5);
+        hull.Bar(dark,8.42f,new(-32,17.75f),new(-17,17.75f),2);
+        hull.Bar(Alloy,8.65f,new(-28,17.75f),new(-18,17.75f),.64f);
+        hull.Bar(Iron,1,new(-24,25),new(-24,31),1.3f,3);
+        hull.Strip(paint.Accent,2.4f,new(-34.9f,37),new(-33,37),1.34f);
+        if (lancer)
+        {
+            hull.Plate(coat,16,8,new(-72,24),new(-60,24),new(-33,8),new(-57,6));
+            hull.Bar(edge,16.5f,new(-68,23),new(-45,10.2f),2);
+            hull.Plate(dark,15,9,new(5,7),new(16,13),new(88,7),new(70,-1),new(30,-5));
+            hull.Plate(coat,16.5f,3,new(12,9),new(24,13),new(87,7),new(30,3));
+            hull.Bar(edge,16.8f,new(26,12),new(85,6.8f),1.46f);
+            hull.Plate(coat,14,12,new(25,-5),new(83,-4),new(61,-11),new(38,-12));
+            for (int j=0;j<5;j++)
+            {
+                float x = 17+j*7;
+                hull.Bar(Iron,6,new(x,10),new(x-3,15-j*.56f),3.26f,7);
+                hull.Bar(edge,6.4f,new(x-5,15-j*.56f),new(x-1,15-j*.56f),.92f,7);
+                hull.Bar(dark,16.92f,new(x+8,5),new(x+11,11-j*.49f),1.38f,2);
+            }
+            hull.Strip(paint.Accent,16,new(38,1.5f),new(68,1.5f),1.12f);
+        }
+        else
+        {
+            hull.Plate(coat,16,9,new(29,5),new(70,12),new(81,8),new(74,-10),new(36,-12));
+            hull.Plate(dark,17,3,new(54,5),new(80,7),new(75,-8),new(57,-7));
+            hull.Bar(edge,17.43f,new(68,11),new(60,-8),3.5f,3);
+            hull.Bar(Iron,12,new(73,-3),new(86,-3),4.44f,14);
+            hull.Grille(dark,16.47f,1,new(46,-2.2f),14,8);
+            hull.Bar(edge,16.4f,new(40,-9.2f),new(54,-9.2f),1.14f);
+            hull.Strip(paint.Accent,17.4f,new(70,2.22f),new(76,2.22f),1.18f);
+            for (int j=0;j<3;j++)
+            {
+                int x = 7+j*17, y = 12-j;
+                hull.Bar(Carbon,9,new(x-6,y-3),new(x+7,y-3),5.4f,10);
+                hull.Plate(coat,10,9,new(x-7,y-2),new(x-4,y+5),new(x+3,y+5),new(x+7,y-2));
+                hull.Bar(Alloy,8,new(x+3,y+3),new(x+19,y+7),1.84f,2);
+                hull.Bar(Iron,8.4f,new(x+16,y+6.25f),new(x+20,y+7.25f),2.65f,3);
+                hull.Disc(Iron,10.45f,new(x,y+1),2.14f,1,ArmorDetails.Mark.Bolt);
+            }
+        }
+        return hull.Bake();
+    }
+
+    // Parked fighters face either way along the middle-distance launch rail.
+    // Keep the folded wings inside the cradle and the glass dimmer than a target.
+    private static readonly Dictionary<Faction,ArrayMesh> Interceptors = new();
+
+    private static ArrayMesh InterceptorHull(Faction fleet)
+    {
+        if (Interceptors.TryGetValue(fleet,out var mesh)) return mesh;
+        using var p = new ArmorDetails(paired:true,paint:FinishMap.Cladding);
+        var coat = fleet.Paint.Primary.Lerp(Iron,.46f);
+        var trim = fleet.Paint.Trim.Lerp(Iron,.67f);
+        var dark = fleet.Paint.Secondary.Lerp(Carbon,.54f);
+        var glass = fleet.Paint.Accent.Lerp(new("172234"),.65f);
+        p.Plate(dark,11,12,new(-86,-3),new(-12,3),new(55,-6),new(123,-24),
+            new(65,-35),new(-53,-38),new(-88,-29));
+        p.Plate(coat,12,5,new(-12,-10),new(52,-6),new(123,-24),new(77,-23),new(10,-20));
+        p.Bar(trim,12.5f,new(42,-10),new(113,-24),1.8f,3);
+        p.Bar(Iron,6,new(109,-24),new(134,-24),2.4f,7);
+        p.Plate(Iron,13,5,new(8,-21),new(73,-25),new(65,-33),new(15,-37));
+        p.Grille(Carbon,14,3,new(28,-28),20,8);
+        p.Bar(trim,14,new(46,-29),new(63,-29),1.7f,3);
+        // Canopy, sloping front pane and two seat frames.
+        p.Plate(Carbon,9,10,new(-22,-3),new(-7,14),new(21,14),new(61,-7),new(-12,-9));
+        p.Panel(glass,9.5f,2,ArmorDetails.Mark.Glass,new(17,3),new(33,10),
+            new(-9,-4),new(-3,11),new(21,11),new(49,-4));
+        p.Bar(trim,10,new(-7,13),new(21,13),2.7f,11);
+        p.Bar(Iron,10,new(20,12),new(51,-5),2.7f,11);
+        p.Bar(Iron,10,new(8,12),new(3,-5),3,2);
+        p.Bar(Carbon,10,new(-11,-5),new(55,-5),3,3);
+        p.Strip(glass,10,new(12,8),new(22,8),1.7f);
+        p.Plate(coat,14,7,new(-91,39),new(-71,39),new(-22,-5),new(-70,-9));
+        p.Bar(trim,14.5f,new(-87,36),new(-70,36),3,3);
+        p.Bar(dark,14.5f,new(-78,29),new(-55,-1),4,4);
+        foreach (int z in new[] { -13,13 })
+        {
+            var axle = new Vector3(0,-21,z);
+            p.Turned(Carbon,axle,(-103,0),(-112,7),(-112,10),(-96,8),(-86,12),(-47,11),(-43,0));
+            p.Turned(Iron,axle,(-112,9),(-112,10.5f),(-108,10.1f),(-96,8.3f));
+            p.Turned(trim,axle,(-99,8.5f),(-98,10),(-94,10),(-92,8));
+        }
+        p.Plate(coat,24,9,new(-90,-12),new(-74,-3),new(-37,-3),new(4,-17),new(-12,-31),new(-89,-30));
+        p.Grille(dark,24.5f,3,new(-70,-18),30,15);
+        for (int j=0;j<fleet.Stripes;j++)
+            p.Bar(trim,25,new(-43-j*9,-7),new(-34-j*9,-27),4,2);
+        p.Plate(dark,26,6,new(-36,1),new(-20,1),new(15,-17),new(12,-27),new(-15,-27));
+        p.Bar(Iron,26.5f,new(-28,-1),new(9,-19),3,3);
+        p.Strip(glass,26.5f,new(-9,-21),new(6,-21),2);
+        return Interceptors[fleet] = p.Bake();
     }
 
     // A continuous interior behind the play plane with open observation ports.

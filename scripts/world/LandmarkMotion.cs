@@ -27,25 +27,37 @@ public sealed partial class PlaceholderModels
             var at = new Vector2(x,y).Rotated(pitch);
             Part(at.X-21,at.Y+50-stage*11,z,w,h,depth,c,angle+pitch,map);
         }
-        Wreck(-2,-2,0,103,34,27,hull,0,FinishMap.Bulkhead);
-        Wreck(-28,16,0,64,11,30,red);
-        Wreck(-47,32,0,21,42,14,red,.49f);
-        Wreck(-55,43,0,21,7,15,ivory,.49f);
-        Wreck(-61,2,0,18,28,24,Ink,0,FinishMap.Radiator);
-        Wreck(32,12,0,43,20,25,Ink,-.34f);
-        Wreck(31,14,13,33,11,3,new("45829a"),-.34f);
-        Wreck(48,-4,0,27,22,26,red,-.26f);
-        Wreck(-4,1,16,46,24,6,red);
+        Wreck(-2,-2,0,103,31,27,hull,0,FinishMap.Cladding);
+        Wreck(-28,16,0,64,9,30,red,0,FinishMap.Cladding);
+        Wreck(-47,32,0,16,42,14,red,.49f,FinishMap.Cladding);
+        Wreck(-55,43,0,17,4,15,ivory,.49f);
+        Wreck(-38,29,0,5,26,9,hull,.69f,FinishMap.Alloy);
+        Wreck(-57,0,0,22,24,24,Ink,0,FinishMap.HeatShield);
+        Wreck(-68,0,0,3,27,26,hull);
+        for (int j=0;j<3;j++)
+            Wreck(-61+4*j,0,0,2,25,26,j==1 ? ArmorDetails.Brass : hull);
+        Wreck(-41,1,13,23,17,6,Ink,0,FinishMap.Radiator);
+        Wreck(-39,11,13,26,2,7,ivory);
+        Wreck(30,12,0,41,18,25,Ink,-.34f);
+        Wreck(30,15,13,32,8,3,new("326080"),-.34f);
+        Wreck(28,21,0,36,3,29,ivory,-.34f);
+        for (int j=-1;j<=1;j++) Wreck(29+j*9,15-j*3,15,2,11,3,Ink,.24f);
+        Wreck(43,0,0,38,14,29,red,-.26f,FinishMap.Cladding);
+        Wreck(46,-6,0,27,5,31,ivory,.4f);
+        Wreck(-4,1,16,46,24,6,red,0,FinishMap.Cladding);
         Wreck(-4,1,20,11,11,2,ivory,.785f);
         for (int s=-1;s<=1;s+=2)
         {
             Wreck(-4+s*13,4,20,12,4,2,ivory,s*.13f);
             Wreck(-4+s*11,-2,20,7,2,2,ivory);
         }
-        Part(51,26,7,74,13,15,hull,.43f,FinishMap.Panel);
+        Part(51,26,7,74,13,15,hull,.43f,FinishMap.Cladding);
+        Part(51,27,15,69,3,2,Ink,.43f);
         Part(78,39,8,17,14,16,red,.43f);
         Part(72,29,26,31,33,24,ivory,-.2f,FinishMap.Bulkhead);
         Part(72,29,39,28,7,2,red,-.2f);
+        for (int s=-1;s<=1;s+=2)
+            Part(72+s*9,29-s*1.8f,39,3,33,3,hull,-.2f,FinishMap.Braid);
         if (stage==0)
         {
             // A bent distress mast still carries a faded pennant.
@@ -163,18 +175,28 @@ public sealed partial class PlaceholderModels
 
     private static void DockRing(Scenery parts,Scenery lights,Color body,Color accent)
     {
-        var dark = body.Darkened(.32f);
+        var dark = body.Lerp(Ink,.68f);
         var edge = accent.Lerp(Ice,.17f);
         for (int i=0;i<12;i++)
         {
             float a = i*Mathf.Tau/12;
             var axis = new Vector3(-Mathf.Sin(a),Mathf.Cos(a),0);
-            parts.Part(axis*31,new(18,6,7),body,a,finish:FinishMap.Bulkhead);
-            parts.Part(axis*24,new(14,1.6f,3),accent,a);
+            parts.Part(axis*31,new(17,6,7),dark,a,finish:FinishMap.Cladding);
+            parts.Part(axis*24,new(13.4f,1.2f,3),accent,a);
             parts.Part(axis*27,new(2.4f,8,3),dark,a);
+            for (int s=-1;s<=1;s+=2)
+            {
+                float b = a+s*Mathf.Pi/24;
+                var radial = new Vector3(-Mathf.Sin(b),Mathf.Cos(b),0);
+                parts.Part(radial*31,new(7.51f,6.73f,8),body,b,finish:FinishMap.Bulkhead);
+                parts.Part(radial*33,new(7.15f,.89f,8.54f),dark,b);
+                parts.Part(radial*27,new(1.05f,6.3f,4),dark,b+s*.42f);
+                if (i%3!=0) lights.SideLights(radial*31,4.15f,3.74f,.74f,Ice,b);
+            }
             if (i%3==0)
             {
-                parts.Part(axis*16,new(3,29,4),dark,a);
+                parts.Part(axis*16,new(2.6f,29,4),dark,a);
+                parts.Part(axis*17,new(.78f,19,4.6f),accent,a);
                 parts.Part(axis*31,new(11,10,9),dark,a);
                 parts.Part(axis*31,new(8,3,11),edge,a);
                 lights.SideLights(axis*31,5.7f,7,1.5f,new("b1b0ff"),a);
@@ -189,30 +211,41 @@ public sealed partial class PlaceholderModels
     // The orbital view shows the same docking ring, with its hub and solar arrays in frame.
     internal Node3D OrbitalStation()
     {
-        var station = new Node3D { Name = "OrbitalStation", RotationDegrees = new(-8,22,-11) };
+        var station = new Node3D { Name = "OrbitalStation", RotationDegrees = new(11,24,-12) };
         var parts = new Scenery();
         var lights = new Scenery();
-        DockRing(parts,lights,Ice,Gold);
-        parts.Part(Vector3.Zero,new(18,18,21),Steel,.785f);
-        parts.Part(Vector3.Zero,new(12,12,25),Ice,.785f);
-        parts.Part(Vector3.Zero,new(8,8,29),Ink,.785f);
-        lights.SideLights(Vector3.Zero,14.7f,5,5,Cyan,.785f);
+        DockRing(parts,lights,new("b5c4ce"),new("cd8139"));
+        parts.Wheel(default,18,17,Steel);
+        parts.Wheel(default,15,21,Ink);
+        parts.Wheel(default,12.7f,23,ArmorDetails.Alloy);
+        parts.Wheel(default,10,24,Ink);
+        parts.Wheel(default,6,25,Steel);
+        for (int j=0;j<8;j++)
+        {
+            float a = j*Mathf.Tau/8;
+            var axis = new Vector3(-Mathf.Sin(a),Mathf.Cos(a),0);
+            parts.Part(axis*7.6f,new(3,2.3f,20),j%2==0 ? Steel : Gold,a);
+            lights.SideLights(axis*5.5f,11.72f,1.65f,.84f,Cyan,a);
+        }
         for (int s=-1;s<=1;s+=2)
         {
             parts.Part(new(0,s*23,-8),new(5,47,4),Steel);
-            parts.Part(new(0,s*40,-8),new(12,5,6),Ice);
-            parts.Part(new(0,s*47,-8),new(2,10,3),Gold);
-            lights.SideLights(new(0,s*51,-8),1.7f,2,2,Cyan);
+            parts.Part(new(0,s*39,-8),new(11,4,6),Steel,finish:FinishMap.Radiator);
+            parts.Part(new(0,s*43,-8),new(1.5f,7,3),Gold);
+            parts.Part(new(0,s*44,-8),new(7,.85f,2),ArmorDetails.Alloy);
+            lights.SideLights(new(0,s*46,-8),1.7f,1.5f,1.5f,Cyan);
             parts.Part(new(s*36,0,-6),new(72,4,5),Steel);
-            parts.Part(new(s*56,0,-5),new(27,34,2),Gold);
-            for (int i=0;i<3;i++)
+            parts.Part(new(s*40,0,-6),new(6,9,9),Steel,finish:FinishMap.Radiator);
+            parts.Part(new(s*60,0,-5),new(33,1.5f,6),Gold);
+            for (int i=0;i<4;i++)
             for (int j=-1;j<=1;j++)
             {
-                var cell = new Vector3(s*(48+i*8),j*10,-5);
-                parts.Part(cell,new(7,9,4),new("416098"),finish:FinishMap.Solar);
+                var cell = new Vector3(s*(48+i*8),j*12,-5);
+                parts.Part(cell,new(7.8f,11.8f,1.14f),Steel);
+                parts.Part(cell,new(7.24f,11.2f,1.53f),new("324977"),finish:FinishMap.Solar);
             }
-            parts.Part(new(s*71,0,-6),new(4,7,6),Ink);
-            lights.SideLights(new(s*71,0,-6),3.2f,2,3,Red);
+            parts.Part(new(s*77,0,-6),new(3,5,6),Ink);
+            lights.SideLights(new(s*77,0,-6),3.2f,2,2,Red);
         }
         parts.Attach(station,Casting);
         AttachLights(lights,station);

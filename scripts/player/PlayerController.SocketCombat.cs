@@ -137,7 +137,7 @@ public partial class PlayerController
         var mineral = a.Mineral;
         // Base hits are in socket units (10 campaign HP before upgrades).
         // Continuous and distance attacks have their own per-tick budgets.
-        float strike = p * (held && a.Mode == DuringMode.Pulse ? .8f : 1);
+        float strike = p * (held && a.Mode == DuringMode.Pulse ? a.PulseStrength(family) : 1);
         float reach = _castingUltimate ? SubmoduleCatalog.UltimateReach : 1;
         float radius = Stats.BurstRadius(reach * a.BurstScale);
         float missingHull = 1 - _life / _capacity;
@@ -210,16 +210,26 @@ public partial class PlayerController
             Store("flame", p, .4f, family);
             _flameTick = _clock + a.TickSeconds;
         }
+        bool charging = held && a.HoldPulses(family);
+        bool ChargedHere(EnemyBase enemy) => charging && _affected.Contains(enemy.GetInstanceId());
         var target = a.Id switch
         {
-            "spore_bloom" when held => Aim(eligible: e => e.Infected <= 0) ?? Aim(),
-            "judgment_mark" when held => Aim(eligible: e => e.Judgment == 0),
+            "spore_bloom" when held => Aim(eligible: e => e.Infected <= 0 || e.SporeFamily == family && ChargedHere(e)) ?? Aim(),
+            "judgment_mark" when held => Aim(eligible: e => e.Judgment == 0) ??
+                (charging ? Aim(eligible: e => e.JudgmentFamily == family && ChargedHere(e)) : null),
             _ => Aim(wounded: a.Id == "executioner", rangeScale: a.AimScale)
         };
         if (target == null)
         {
             ShowAttack(a.Id, RiderCenter, RiderCenter + Vector2.Right * GetVisualTravelDirection() * 43, miss: true);
             return;
+        }
+        // A mark or infection can pay out only once. Combine pulses of this same
+        // hold on that target, up to one Start-strength payload, with no extra detonations.
+        float Payload(float previous, float amount)
+        {
+            if (!ChargedHere(target)) return amount * strike;
+            return Mathf.Min(previous + amount * strike, amount * Output(family, Running.Item) * factor);
         }
         switch (a.Id)
         {
@@ -272,11 +282,13 @@ public partial class PlayerController
                 Hit(target, 1);
                 break;
             case "spore_bloom":
-                if (target.Infected <= 0 || strike >= target.SporePower)
+                float spores = Payload(target.Infected > 0 && target.SporeFamily == family ? target.SporePower : 0, 1);
+                if (target.Infected <= 0 || spores >= target.SporePower)
                 {
                     target.Infected = 3;
-                    target.SporePower = strike;
+                    target.SporePower = spores;
                     target.SporeFamily = family;
+                    if (charging) _affected.Add(target.GetInstanceId());
                 }
                 ShowAttack(a.Id, RiderCenter, AimPoint(target), life: .36f);
                 Hit(target, 1.8f);
@@ -308,7 +320,8 @@ public partial class PlayerController
                 Hit(target, held ? .8f + .4f * speed : 1 + 1.5f * speed);
                 break;
             case "judgment_mark":
-                target.ApplyJudgment(3.5f * strike, 3 * (1 + Stats["mark_duration"]), family);
+                target.ApplyJudgment(Payload(target.Judgment,3.5f), 3 * (1 + Stats["mark_duration"]), family);
+                if (charging) _affected.Add(target.GetInstanceId());
                 ShowAttack(a.Id, RiderCenter, AimPoint(target), life: .48f, target: target);
                 break;
             case "executioner":

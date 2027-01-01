@@ -24,10 +24,15 @@ func ride_trial(player,panel,id):
 	var gaps = fixture.Gaps(current_scene)
 	fixture.free()
 	var start = Engine.get_physics_frames()
+	var ghost = current_scene.find_child("Ghost",true,false)
+	var split = current_scene.get_node("Hud/Style")
+	var saw_split = false
 	while not panel.visible:
 		ride(player,gaps)
 		await physics_frame
+		if split.visible and split.text.contains("vs PB"): saw_split = true
 		assert(Engine.get_physics_frames()-start < 18000,id+" rider stalled at "+str(player.position))
+	assert(saw_split==(ghost!=null))
 	for action in ["ui_left","ui_right","ride_jump","grind"]: hold(action,false)
 	print(id," ridden to the gate in ",(Engine.get_physics_frames()-start)/60.0,"s")
 
@@ -313,12 +318,20 @@ func run():
 			if attempt==0: record = best.Recording
 			else: assert(record==best.Recording)
 			assert(data.CompletedMissionCount==1 and data.Discoveries[0].Areas[0].Visits==1 and data.Style.HighScore==175)
-			await tap(KEY_ENTER)
+			if attempt==1:
+				assert(panel.text.contains("Retry"))
+				await tap(KEY_R)
+				await frames(15)
+				assert(course()==layout and find("RacePanel").text.contains("Rider"))
+				assert(saved()==data)
+				await tap(KEY_ESCAPE)
+			else:
+				await tap(KEY_ENTER)
 			await frames(10)
 			state.LoadData()
 			assert(state.SaveError.is_empty())
-	assert(fixtures.CheckTrialCompatibility(state))
 	# A stale, truncated or missing file must leave the time and career intact.
+	assert(fixtures.CheckTrialCompatibility(state))
 	var path = SAVE+".daily.ghost"
 	var bytes = FileAccess.get_file_as_bytes(path)
 	assert(bytes.size()>16)

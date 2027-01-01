@@ -7,6 +7,11 @@ func check_scenery(tiles):
 	for i in tiles.size():
 		assert(landmarks[i].get_meta("biome") == tiles[i].Zone)
 		assert(landmarks[i].cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	var jets = view.get_node("MiddleDistance").find_children("CradledInterceptor","MeshInstance3D",true,false)
+	assert(jets.size()==tiles.filter(func(t): return t.Zone==13).size())
+	for jet in jets:
+		assert(jet.mesh==jets[0].mesh and jet.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		assert(jet.get_parent().has_node("RegionalLandmark"))
 	# Check the actual survey layout, with the patrol and pickups in place.
 	var animals = view.get_node("AmbientProps/GroundWildlife").get_children()
 	assert(not animals.is_empty())

@@ -60,7 +60,7 @@ internal partial class GuardianSequence : Control
     {
         for (int i=0;i<2;i++)
         {
-            var ship = _wrecks[i] = GameUi.Wreck(_parts,ShipDeck.MiningShip());
+            var ship = _wrecks[i] = ShipModels.Miner(_parts,wreck:true);
             ship.Scale = Vector3.One*(i==0 ? 1.65f : 1.07f);
             _stage.AddChild(ship);
             _parts.Halo(ship,new("ff732c"),28,17).Position = new(-14,0,6);

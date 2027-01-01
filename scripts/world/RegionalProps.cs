@@ -96,7 +96,10 @@ public sealed partial class PlaceholderModels
             {
                 // Stems, petals and fruit share a root and a wind phase.
                 var mid = (a+b)*.5f;
-                Part(mid.X,mid.Y,z,a.DistanceTo(b)+width*.8f,width,width*1.2f,color,(b-a).Angle(),map);
+                float length = a.DistanceTo(b)+width*.8f;
+                if (map is FinishMap.Bark or FinishMap.Polyp)
+                    Part(mid.X,mid.Y,z,width*1.24f,length,width*1.24f,color,(b-a).Angle()-Mathf.Pi/2,map,Limbs);
+                else Part(mid.X,mid.Y,z,length,width,width*1.2f,color,(b-a).Angle(),map);
             }
             void Tube(float x,float y,float w,float h,Color color,FinishMap map=FinishMap.Panel,float z=0)
                 => Part(x,y,z,w,h,w,color,map:map,shape:Vessels);
@@ -106,7 +109,16 @@ public sealed partial class PlaceholderModels
             {
                 Part(0,5,0,width,23,21,dark,map:FinishMap.Bulkhead);
                 Part(0,17,0,width+3,5,24,steel);
-                Part(0,12,11,width-6,3,2,trim);
+                Part(0,12,11,width-9,2.4f,2,trim);
+                // Cast feet, a recessed intake and two captive fasteners.
+                Part(0,4,11,width*.51f,9,3,body,map:FinishMap.Radiator);
+                for (int s=-1;s<=1;s+=2)
+                {
+                    float x = s*(width*.5f-4);
+                    Part(x,5,10,7,21,6,steel);
+                    Part(x,9,13,4.6f,4.6f,2,dark,.785f);
+                    Part(x,9,14,2.3f,2.3f,1.4f,brass,.785f);
+                }
             }
             void Stone(float x,float y,float z,float w,float h,Color color,float tilt=0,FinishMap map=FinishMap.Basalt)
                 => Part(x,y,z,w,h,w*.76f,color,tilt,map,Rocks,yaw:variation+x*.29f);
@@ -132,8 +144,12 @@ public sealed partial class PlaceholderModels
                     {
                         Tube(26*s,40,7,44,brass,FinishMap.Copper);
                         Rod(new(26*s,60),new(12*s,73),0,7,brass,FinishMap.Copper);
-                        Part(s*12,96,0,12,21,12,dark,map:FinishMap.Grate);
+                        Tube(s*26,51,10,4,steel);
+                        Tube(s*26,29,10,4,steel);
+                        Tube(s*12,96,13,21,dark,FinishMap.Grate);
+                        Tube(s*12,92,15,4,brass,FinishMap.Copper);
                         Tube(s*12,105,16,5,steel);
+                        Tube(s*12,107,11,2,Ink,FinishMap.Carbon);
                     }
                     break;
                 case Form.Collector:
@@ -146,6 +162,13 @@ public sealed partial class PlaceholderModels
                     Rod(center-axis*43,center+axis*43,0,6,dark);
                     for (int s=-1;s<=1;s+=2)
                     {
+                        var end = center+axis*s*44;
+                        Part(end.X,end.Y,2,3,41,7,dark,angle);
+                        for (int k=-1;k<=1;k+=2)
+                        {
+                            var cap = end+axis.Orthogonal()*k*18;
+                            Part(cap.X,cap.Y,3,5,6,9,brass,angle);
+                        }
                         for (int j=0;j<3;j++)
                         {
                             var c = center+axis*s*(14+j*12);
@@ -157,13 +180,15 @@ public sealed partial class PlaceholderModels
                             }
                         }
                     }
-                    Part(0,65,7,15,18,9,body,angle);
+                    Part(0,65,7,15,18,9,body,angle,FinishMap.Radiator);
                     Slot(0,65,12,3,9,new("ffad78"),angle);
                     Tube(0,94,6,7,trim);
                     break;
                 case Form.Windsock:
                     Stone(0,3,0,45,21,body,map:FinishMap.Ice);
                     Tube(0,45,4,94,steel);
+                    Tube(0,15,11,13,dark,FinishMap.Copper);
+                    Tube(0,21,13,4,steel);
                     for (int j=0;j<3;j++) Tube(0,36+j*13,6,5,brass);
                     Tube(0,93,7,6,ivory);
                     for (int s=-1;s<=1;s+=2) Rod(new(0,86),new(12,86+s*9),0,1.5f,dark);
@@ -173,18 +198,28 @@ public sealed partial class PlaceholderModels
                         float a = -.06f-j*.079f+.15f*variation;
                         var end = lip+Vector2.FromAngle(a)*7;
                         var c = (end+lip)*.5f;
-                        Part(c.X,c.Y,0,9,19-j*2.5f,17-j*2,j%2==0 ? new("dc5532") : ivory,a,FinishMap.Canvas);
+                        Part(c.X,c.Y,0,19-j*2.5f,9,17-j*2,j%2==0 ? new("dc5532") : ivory,
+                            a-Mathf.Pi/2,FinishMap.Canvas,Vessels);
+                        if (j==0 || j==4)
+                        {
+                            var seam = c+Vector2.FromAngle(a)*(j==0 ? -3.3f : 3.3f);
+                            Part(seam.X,seam.Y,0,20-j*2.5f,2,18-j*2,brass,a-Mathf.Pi/2,FinishMap.Canvas,Vessels);
+                        }
                         lip = end;
                     }
                     break;
                 case Form.SunShrine:
                     Part(0,30,0,36,68,31,body,map:FinishMap.Masonry);
+                    Part(0,6,0,49,14,41,dark,map:FinishMap.Masonry);
+                    Part(0,13,0,44,5,37,brass,map:FinishMap.Frieze);
                     for (int i=0;i<3;i++) Part(0,55+i*6,0,41+i*6,6,36,steel,map:FinishMap.Frieze);
                     Part(0,37,16,17,32,4,dark,map:FinishMap.Inlay);
                     for (int s=-1;s<=1;s+=2)
                     {
                         Part(s*15,35,17,6,37,5,brass,map:FinishMap.Copper);
                         Part(s*22,79,0,8,24,9,body,-s*.29f,FinishMap.Masonry);
+                        for (int k=0;k<3;k++)
+                            Part(s*(13+k*5),87+k*4,-2,3,18-2*k,5,brass,-s*(.45f+.35f*k),FinishMap.Copper);
                         for (int i=0;i<5;i++)
                             Blade(new(s*20,69-i*6),s*(2.4f+i%2),20,8,15,new("65854a"));
                     }
@@ -199,6 +234,9 @@ public sealed partial class PlaceholderModels
                         Part(s*10,36,0,4,41,6,steel);
                         Part(s*27,65,1,5,34,9,body);
                         Slot(s*27,67,6,2,23,trim);
+                        Part(s*10,29,0,9,6,9,brass);
+                        Part(0,66+s*25,4,43,4,5,steel,map:FinishMap.Radiator);
+                        Part(s*20,66+s*24,6,6,5,3,brass);
                     }
                     Part(0,66,0,51,54,9,dark,map:FinishMap.Carbon);
                     var neon = variation<0 ? new Color("f378b7") : new Color("68dceb");
@@ -209,6 +247,9 @@ public sealed partial class PlaceholderModels
                         Slot(14*Mathf.Sin(a),67+14*Mathf.Cos(a),5,5.3f,2,neon,-a);
                     }
                     Slot(0,67,7,43,3,ivory,.34f);
+                    Slot(-15,81,6,2,6,ivory);
+                    Slot(-15,81,6,5,2,ivory);
+                    Slot(17,57,6,2,2,neon);
                     for (int j=-2;j<=2;j++) Slot(j*7,46,5,4,2,neon);
                     break;
                 case Form.CoreDrill:
@@ -218,10 +259,13 @@ public sealed partial class PlaceholderModels
                         Rod(new(s*32,8),new(s*10,79),0,6,steel);
                         Rod(new(s*24,36),new(-s*11,69),-5,3,dark);
                         Part(s*27,23,1,9,21,10,brass,-s*.29f);
+                        Part(s*17,55,3,9,14,8,dark,-s*.29f,FinishMap.Radiator);
                         Stone(s*29,6,6,29,23,body);
                     }
                     Tube(0,42,10,62,brass,FinishMap.Copper);
-                    for (int j=0;j<5;j++) Part(0,22+8*j,0,16,4,13,steel,.27f);
+                    for (int j=0;j<5;j++) Part(0,22+8*j,0,17,4,17,steel,.27f,FinishMap.Alloy,Vessels);
+                    Tube(0,61,21,10,dark,FinishMap.Radiator);
+                    Tube(0,58,22,3,brass);
                     Part(0,76,0,38,22,21,body,map:FinishMap.Bulkhead);
                     Part(0,88,0,42,5,23,brass);
                     Part(-11,97,0,4,17,4,ivory);
@@ -235,8 +279,11 @@ public sealed partial class PlaceholderModels
                         Rod(new(s*16,19),new(-s*10,50),0,3,dark);
                     }
                     Tube(0,53,45,13,trim);
-                    Part(0,76,0,56,54,56,ivory,map:FinishMap.Inlay,shape:Crowns);
+                    Part(0,76,0,56,54,56,ivory,map:FinishMap.Alloy,shape:Radomes);
                     Tube(0,61,51,6,body);
+                    Tube(0,65,54,2,brass);
+                    Tube(0,102,11,4,steel);
+                    Tube(0,106,4,7,trim);
                     for (int j=-2;j<=2;j++) Slot(j*7,53,22,4,2,ivory);
                     Part(-26,70,0,2,38,3,steel);
                     Slot(-26,90,1,3,4,trim);
@@ -250,6 +297,9 @@ public sealed partial class PlaceholderModels
                     Rod(new(-3,32),elbow+new Vector2(10,0),2,4,ivory);
                     Rod(elbow,wrist,0,11,trim);
                     Rod(elbow+Vector2.Down*8,wrist+Vector2.Down*8,0,4,steel);
+                    Rod(elbow.Lerp(wrist,.24f),elbow.Lerp(wrist,.74f),6,6,dark);
+                    Rod(elbow.Lerp(wrist,.29f),elbow.Lerp(wrist,.61f),8,2,brass);
+                    Rod(new(-10,30),elbow.Lerp(new(-10,30),.47f),8,7,steel,FinishMap.Radiator);
                     foreach (var hinge in new[]{elbow,wrist})
                     {
                         Part(hinge.X,hinge.Y,0,18,18,18,dark,.785f);
@@ -261,6 +311,8 @@ public sealed partial class PlaceholderModels
                         var claw = wrist+new Vector2(s*13,-18);
                         Rod(wrist,claw,0,5,ivory);
                         Rod(claw,claw+new Vector2(-s*4,-9),0,5,brass);
+                        Part(claw.X,claw.Y,3,6,6,2,dark,.785f);
+                        Part(claw.X,claw.Y,4,3,3,2,steel,.785f);
                     }
                     break;
                 case Form.Magazine:
@@ -276,6 +328,8 @@ public sealed partial class PlaceholderModels
                         if (j==2 && variation<-.5f) continue;
                         Part(-8,y,5,13,54,13,casing,Mathf.Pi/2,FinishMap.Alloy,Vessels);
                         Part(-34,y,5,14,5,14,ivory,Mathf.Pi/2,FinishMap.Alloy,Vessels);
+                        Part(-28,y,5,14,2,14,dark,Mathf.Pi/2,FinishMap.Carbon,Vessels);
+                        Part(7,y,5,14,2,14,brass,Mathf.Pi/2,FinishMap.Copper,Vessels);
                         Part(23,y,5,14,26,14,ivory,-Mathf.Pi/2,FinishMap.Alloy,Shards);
                         Part(12,y,5,15,6,15,Gold,Mathf.Pi/2,FinishMap.Copper,Vessels);
                     }
@@ -289,6 +343,9 @@ public sealed partial class PlaceholderModels
                     Part(-21,46,14,8,66,5,Ink);
                     Part(-21,19,17,12,7,4,trim);
                     Part(-21,75,17,12,7,4,trim);
+                    Part(-21,45,17,14,12,4,steel);
+                    Part(-21,45,19,9,7,2,Ink);
+                    Part(-21,45,20,3,11,2,brass);
                     for (int j=-1;j<=1;j++) Part(8+j*9,75,17,5,7,3,Gold,-.4f);
                     break;
                 case Form.CoolantPump:
@@ -300,6 +357,13 @@ public sealed partial class PlaceholderModels
                         for (int j=0;j<9;j++) Tube(0,28+j*6,29-j,4,brass,FinishMap.Copper);
                         Tube(0,87,51,14,steel,FinishMap.Alloy);
                         Tube(0,89,53,3,trim);
+                        Tube(0,81,43,4,dark,FinishMap.Radiator);
+                        Tube(0,94,27,5,brass,FinishMap.Copper);
+                        for (int s=-1;s<=1;s+=2)
+                        {
+                            Rod(new(s*17,18),new(s*8,37),-3,4,steel);
+                            Tube(s*17,21,9,7,brass);
+                        }
                         Tube(0,99,7,11,ivory);
                         Slot(0,105,2,5,4,new("fff4ac"));
                     }
@@ -310,6 +374,7 @@ public sealed partial class PlaceholderModels
                         {
                             Tube(s*22,43,8,48,steel,FinishMap.Copper);
                             Rod(new(s*22,65),new(s*12,79),0,7,steel);
+                            for (int j=0;j<3;j++) Tube(s*22,29+j*16,11,4,brass);
                         }
                         for (int j=-2;j<=2;j++) Slot(j*6,51,19,3,44,new("58bbb6"));
                         for (int j=0;j<3;j++) Tube(0,27+j*25,44,9,j==1 ? trim : body);
@@ -319,6 +384,8 @@ public sealed partial class PlaceholderModels
                         Part(0,52,27,17,17,4,dark,.785f);
                         Slot(0,52,30,3,3,ivory);
                         Slot(3,54,30,8,1.8f,new("ffb65b"),.6f);
+                        for (int k=-2;k<=2;k++)
+                            Part(7*Mathf.Sin(k*.64f),52+7*Mathf.Cos(k*.64f),29.5f,1.1f,2,1.4f,ivory,-k*.64f);
                     }
                     break;
                 case Form.BasaltColumns: case Form.Fumarole: case Form.Serac:
@@ -333,6 +400,7 @@ public sealed partial class PlaceholderModels
                             Part(x,h*.42f,0,24,h*1.17f,19,rock.Lerp(trim,.27f),a,FinishMap.Ice,Shards,yaw:j);
                             Part(x,h*.21f,10,14,h*.62f,15,trim,a*1.75f,FinishMap.Prism,Shards,yaw:j);
                             Stone(x,8,13,29,27,ivory,a,FinishMap.Ice);
+                            Part(x+5,16,22,7,15+j*j,6,rock.Lerp(ivory,.42f),a+.51f,FinishMap.Ice,Shards,yaw:j+.5f);
                             continue;
                         }
                         float lean = variation*.13f;
@@ -341,6 +409,14 @@ public sealed partial class PlaceholderModels
                         Part(x+lean*h*.5f,h*.44f,j*2,22,h*1.12f,19,rock,-lean,
                             active ? FinishMap.Fault : FinishMap.Basalt,Columns,yaw:j*1.37f);
                         Stone(x,5,10,29,22,dark);
+                        // Shorter, broken columns in front interrupt the regular
+                        // row. Reflected heat picks out the inner edges.
+                        float stump = 13+h*(.14f+.08f*Mathf.Sin(j*4+variation));
+                        Part(x-6,stump*.43f,14,13,stump,14,rock.Lerp(dark,.4f),-.07f*j,
+                            FinishMap.Basalt,Columns,yaw:j+.27f);
+                        Stone(x+3,5,20,13+2*j,10,steel.Lerp(rock,.6f),-.17f*j);
+                        if (active)
+                            Part(x-2,12,16,4,14+j*5,6,new("db4c17"),-.31f,FinishMap.Fault,Shards,lit:true);
                     }
                     break;
                 case Form.Heliconia: case Form.Sunflower: case Form.Yucca: case Form.SunAloe: case Form.Pitcher:
@@ -363,8 +439,11 @@ public sealed partial class PlaceholderModels
                     {
                         float a = i*spread+variation*.1f;
                         float length = height-i*i*.95f+rng.Next(-6,6);
-                        Blade(new(i*2,1),a,i%3*3,width,length,
-                            i%3==0 ? foliage.Lightened(.14f) : foliage.Darkened(.06f*(i+5)));
+                        float twist = Mathf.Sin(3.4f*i+variation);
+                        Blade(new(i*2,1),a+.11f*twist,i%3*3,width*(1+.19f*twist),length,
+                            i%3==0 ? foliage.Lightened(.14f) : foliage.Darkened(.04f*(i+5)),yaw:.53f*a+.77f*twist);
+                        if (i%2==0)
+                            Blade(new(i*1.4f,2),a*1.24f+.21f,9,width*.56f,length*.54f,foliage.Lerp(flower,.15f),yaw:twist);
                     }
                     int stems = kind==Form.Yucca ? 1 : rng.Next(1,4);
                     for (int i=0;i<stems;i++)
@@ -379,18 +458,27 @@ public sealed partial class PlaceholderModels
                                 Blade(joint,s*1.08f+.19f*variation,2,12,28,foliage);
                         if (kind==Form.Sunflower)
                         {
-                            for (int j=0;j<13;j++)
-                                Blade(tip,j*Mathf.Tau/13+variation,3,9,(i==0 ? 21 : 16)-j%2*2,
-                                    j%2==0 ? flower : new("ef8a2d"),yaw:.18f);
+                            for (int j=0;j<18;j++)
+                                Blade(tip,j*Mathf.Tau/18+variation,3+j%2*2,9,(i==0 ? 22 : 16)-j%2*4,
+                                    j%2==0 ? flower : new("ef8a2d"),yaw:j%2==0 ? -.48f : .21f);
                             float disk = i==0 ? 17 : 13;
-                            Part(tip.X,tip.Y,7,disk,disk,7,new("793b24"),map:FinishMap.Spore,shape:Crowns);
+                            Part(tip.X,tip.Y,7,disk,disk,7,new("71321f"),map:FinishMap.Reef,shape:Crowns);
+                            for (int j=0;j<17;j++)
+                            {
+                                var grain = Vector2.FromAngle(2.4f*j)*Mathf.Sqrt(j)*disk*.088f;
+                                Part(tip.X+grain.X,tip.Y+grain.Y,10.5f-.093f*j,2,2,2,
+                                    j<6 ? new("af6128") : new("eb9936"),shape:Crowns);
+                            }
                         }
                         else if (kind==Form.Pitcher)
                         {
                             var bell = tip+new Vector2(9,-5);
                             Rod(tip,bell,0,3,foliage);
+                            for (int s=-1;s<=1;s+=2)
+                                Blade(bell,s*1.21f,3,6,11,foliage.Lightened(.18f));
                             Part(bell.X,bell.Y-9,0,16,25,15,flower,.15f,FinishMap.Spore,Crowns);
                             Part(bell.X+2,bell.Y-18,0,20,8,19,flower.Lerp(brass,.58f),.15f,FinishMap.Nacre,Crowns);
+                            Part(bell.X+2,bell.Y-20,0,16,6,16,new("69234c"),.15f,FinishMap.Reef,Crowns);
                             for (int j=-1;j<=1;j++) Blade(bell+new Vector2(2,-16),3.14f+j*.44f,2,4,12,trim,true);
                         }
                         else if (kind==Form.Yucca)
@@ -401,7 +489,9 @@ public sealed partial class PlaceholderModels
                                 var root = tip.Lerp(joint,j*.117f);
                                 var bud = root+new Vector2(s*(4+j*1.38f),5);
                                 Rod(root,bud,1,2,foliage);
-                                Part(bud.X,bud.Y-3,2,7,12,8,flower,-s*.2f,FinishMap.Frond,Crowns);
+                                Part(bud.X,bud.Y-3,2,7,12,8,flower,-s*.2f,FinishMap.Nacre,Crowns);
+                                Blade(bud,2.73f*s,5,5,10,flower.Lerp(foliage,.22f));
+                                Part(bud.X,bud.Y-9,2,2.8f,4,3,brass,shape:Crowns);
                             }
                         }
                         else if (kind==Form.SunAloe)
@@ -411,18 +501,25 @@ public sealed partial class PlaceholderModels
                                 float a = (j%2==0 ? 1 : -1)*(.29f+.24f*j);
                                 var at = tip.Lerp(joint,j*.086f);
                                 Blade(at,a,4,7,13,flower.Lerp(new("ffce55"),1-j/7f),j==0,yaw:.32f);
+                                var pollen = at+new Vector2(Mathf.Sin(a),Mathf.Cos(a))*10;
+                                Part(pollen.X,pollen.Y,4,3,5,3,new("ffe677"),-a,FinishMap.Nacre,Crowns);
                             }
                         }
                         else
                         {
                             for (int j=0;j<7;j++)
-                                Blade(tip.Lerp(joint,j*.12f),j==0 ? 0 : j%2==0 ? .98f : -.98f,
-                                    4,10,17,j<2 ? new("ffaf4f") : flower,yaw:.32f);
+                            {
+                                var at = tip.Lerp(joint,j*.12f);
+                                float a = j==0 ? 0 : j%2==0 ? .98f : -.98f;
+                                Blade(at,a,4,11,17,j<2 ? new("ffaf4f") : flower,yaw:.32f);
+                                Blade(at,a*.72f,6,5,17,new("ffc04d"),yaw:-.28f);
+                            }
                         }
                     }
                     break;
                 case Form.SeaFan:
                     var polyp = new Color(variation<0 ? "d58196" : "e68755");
+                    Stone(0,1,-2,37,19,body,map:FinishMap.Reef);
                     for (int j=-3;j<=3;j++)
                     {
                         var joint = new Vector2(j*9+rng.Next(-3,4),39-j*j*1.8f+rng.Next(-5,6));
@@ -450,6 +547,12 @@ public sealed partial class PlaceholderModels
                         float y = 25+j*12+rng.Next(-3,4), w = rng.Next(30,45);
                         Part(x,y,12,w*.94f,8,26,new("5edacb"),map:FinishMap.Nacre,shape:Crowns,lit:true);
                         Part(x,y+4,11,w,13,30,new("5989af"),map:FinishMap.Spore,shape:Caps);
+                        if (j%2==0)
+                        {
+                            float offset = x*.63f;
+                            Part(offset,y+2,23,w*.52f,7,14,new("8361aa"),.14f,FinishMap.Spore,Caps);
+                            Part(offset,y,23,w*.49f,4,14,new("82c6f2"),.14f,FinishMap.Nacre,Crowns,lit:true);
+                        }
                     }
                     break;
                 case Form.LanternCaps:
@@ -465,7 +568,12 @@ public sealed partial class PlaceholderModels
                         Part(top.X,top.Y-3,i,w*.86f,7,w*.7f,gills,map:FinishMap.Nacre,shape:Crowns,lit:true);
                         Part(top.X,top.Y+5,i,w,24,w*.8f,new("9955c7"),.1f*i,FinishMap.Spore,Caps);
                         for (int j=-1;j<=1;j++)
-                            Blade(top+new Vector2(j*6,-3),Mathf.Pi+j*.11f,4,2.6f,rng.Next(7,21),gills,true);
+                        {
+                            float length = rng.Next(7,21);
+                            Blade(top+new Vector2(j*6,-3),Mathf.Pi+j*.11f,4,2.6f,length,gills,true);
+                            Part(top.X+j*(6-.09f*length),top.Y-3-.85f*length,4,3,5,3,
+                                new("f0b8ee"),map:FinishMap.Nacre,shape:Crowns,lit:true);
+                        }
                     }
                     break;
                 default: throw new System.ArgumentOutOfRangeException(nameof(kind));

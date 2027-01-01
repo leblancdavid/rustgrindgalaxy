@@ -29,6 +29,7 @@ func run():
 	for turn in [1,2]:
 		await frames(12)
 		assert(not current_scene.find_child("CourierShuttle",true,false))
+		assert(not current_scene.find_child("OrbitalBeam",true,false))
 		var gate = root.get_camera_3d().get_parent().get_node("ExtractionGate")
 		assert(gate.has_node("RaceFinish"))
 		assert(gate.position.x == current_scene.get_node("LevelRoot/TileLevelIndustrial/ExtractionZone").position.x)

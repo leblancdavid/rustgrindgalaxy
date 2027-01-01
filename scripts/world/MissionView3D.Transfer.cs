@@ -2,8 +2,8 @@ using Godot;
 
 public partial class MissionView3D
 {
-    private MissionTransfer? _shuttle;
-    private float _arrival, _extraction, _intro;
+    private MissionTransfer? _transfer;
+    private float _intro;
     private bool _metGuardian;
     private Vector3 _defeatCenter;
     private float _defeatTime = 1;
@@ -27,21 +27,14 @@ public partial class MissionView3D
     // Frame the handoff while the existing landing/results prompt is active.
     private void FrameMission(float dt,CombatDroneEnemy? boss,bool playing,ref Vector3 target,ref float zoom)
     {
-        if (_shuttle==null) return;
+        if (_transfer==null) return;
         bool steady = _preferences.ReducedMotion;
-        if (_world.IsMissionComplete())
+        _transfer.Illuminate(_preferences,_combatLights);
+        if (_transfer.Leaving)
         {
-            _extraction += dt;
-            _shuttle.Handoff(_rider.Position,_extraction,true,_preferences);
-            if (!steady)
-            {
-                float ease = Mathf.SmoothStep(0,1.15f,_extraction);
-                target = target.Lerp(_rider.Position+new Vector3(21,39,-5),ease);
-                zoom = -51*ease;
-            }
+            if (!steady) _transfer.Frame(ref target,ref zoom);
             return;
         }
-        if (playing) _arrival += dt;
         if (_defeatTime<.9f)
         {
             if (playing) _defeatTime += dt;
@@ -81,80 +74,84 @@ public partial class MissionView3D
                 target.X = Mathf.Lerp(target.X,rider+reveal,sight);
             }
         }
-        _shuttle.Handoff(_rider.Position,_arrival,false,_preferences);
-        if (!steady && _arrival<1.35f && !_metGuardian && !_world.Events.Locked)
-        {
-            float wide = 1-Mathf.SmoothStep(.12f,1.35f,_arrival);
-            target.Y += 31*wide;
-            zoom += 45*wide;
-        }
+        if (!steady && !_metGuardian && !_world.Events.Locked) _transfer.Frame(ref target,ref zoom);
     }
 }
 
-// The landing craft releases a supply case, then returns for the cargo.
-// All positions are visual only. Ren is free to ride out of the column.
-internal sealed class MissionTransfer(Node3D craft,Node3D freight,MeshInstance3D cone,MeshInstance3D[] rings,Vector3 origin)
+// One orbital transfer, played down to the starting deck and back up at the exit.
+internal sealed class MissionTransfer
 {
-    internal void Handoff(Vector3 rider,float seconds,bool outgoing,GameSettings settings)
-    {
-        float t = seconds/1.8f;
-        bool visible = t<1 && !settings.ReducedMotion;
-        if (craft.Visible!=visible)
-        {
-            craft.Visible = freight.Visible = cone.Visible = visible;
-            foreach (var ring in rings) ring.Visible = visible;
-        }
-        if (!visible) return;
-        Vector3 at = outgoing ? rider : origin;
-        float approach = outgoing ? 1-Mathf.SmoothStep(0,.29f,t) : 0;
-        float departure = Mathf.SmoothStep(outgoing ? .67f : .47f,1,t);
-        float flight = departure-approach;
-        var berth = at+new Vector3(0,112,-24);
-        craft.Position = berth+new Vector3(555*flight,176*flight*flight,0);
-        craft.Rotation = Vector3.Back*(.31f*flight);
-        float hoist = outgoing ? Mathf.SmoothStep(.28f,.64f,t) : 1-Mathf.SmoothStep(0,.4f,t);
-        float beam = (1-approach)*(1-Mathf.SmoothStep(outgoing ? .56f : .36f,outgoing ? .67f : .47f,t));
-        cone.Position = at+new Vector3(0,53,-21);
-        cone.Transparency = 1-beam*(settings.ReducedFlash ? .36f : .77f);
-        freight.Position = at.Lerp(berth+Vector3.Down*19,hoist);
-        freight.Scale = Vector3.One*Mathf.Max(.01f,Mathf.Sin(Mathf.Pi*hoist));
-        freight.Rotation = Vector3.Up*(hoist*2.2f);
-        for (int i=0;i<rings.Length;i++)
-        {
-            float u = Mathf.PosMod(t*(outgoing ? 2 : -2)+i/3f,1);
-            var ring = rings[i];
-            ring.Position = at+new Vector3(0,3+88*u,-21);
-            ring.Scale = new(38-24*u,11,38-24*u);
-            ring.Transparency = 1-Mathf.Sin(u*Mathf.Pi)*beam*(settings.ReducedFlash ? .32f : .86f);
-        }
-    }
-}
+    private const float Duration = 1.35f;
+    private readonly MeshInstance3D _column, _mark;
+    private readonly ShaderMaterial _beam = new() { Shader = GD.Load<Shader>("res://scripts/world/OrbitalBeam.gdshader") };
+    private float _age;
+    internal bool Leaving { get; private set; }
+    internal float Lift { get; private set; }
 
-public sealed partial class PlaceholderModels
-{
-    internal MissionTransfer BuildTransfer(Node3D view,Vector3 origin)
+    internal MissionTransfer(Node3D view,LevelTile start,float x)
     {
-        var craft = new Node3D { Scale = Vector3.One*1.9f };
-        BuildShuttle(craft,Biome.Station,1,new("394767"),new("d55832"));
-        craft.Name = "CourierShuttle";
-        view.AddChild(craft);
-        var cargo = new Node3D { Name = "FreightCase" };
-        view.AddChild(cargo);
-        using var crate = new ArmorDetails(paired:true);
-        crate.Panel(new("d26a37"),7,7,ArmorDetails.Mark.Courier,default,new(8,6),
-            new(-10,7),new(10,7),new(10,-7),new(-10,-7));
-        for (int s=-1;s<=1;s+=2) crate.Bar(Ink,8,new(s*9,-8),new(s*9,8),2,8);
-        Fit(cargo,crate.Bake(),false);
-        var cone = LampBeam(view,default,Cyan);
-        cone.Name = "TransferBeam";
-        var rings = new MeshInstance3D[3];
-        var shape = new TorusMesh { InnerRadius = .946f,OuterRadius = 1,Rings = 48,RingSegments = 6 };
-        for (int i=0;i<rings.Length;i++)
+        _column = new MeshInstance3D {
+            Name = "OrbitalBeam", Basis = MissionView3D.RideBasis,
+            Mesh = new QuadMesh { Size = new(156,720), CenterOffset = Vector3.Up*360 },
+            MaterialOverride = _beam, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        };
+        view.AddChild(_column);
+        _mark = new MeshInstance3D {
+            Name = "LandingMark", Mesh = new PlaneMesh { Size = new(136,42) },
+            MaterialOverride = _beam, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        };
+        _column.AddChild(_mark);
+        _mark.SetInstanceShaderParameter("ground",true);
+        Place(start,x);
+    }
+
+    private void Place(LevelTile tile,float x)
+    {
+        // Project straight up the screen but seat the ellipse on the actual deck,
+        // including when the player crosses the extraction plane in midair.
+        float local = x-tile.GlobalPosition.X;
+        float y = tile.GetGroundYAt(local);
+        _column.Position = new(x,1-tile.GlobalPosition.Y-(y == -1 ? tile.RightGroundY : y),0);
+        _mark.Basis = _column.Basis.Inverse()*new Basis(Vector3.Back,-tile.GetGroundAngleAt(local));
+    }
+
+    internal void Extract(LevelTile tile,float x)
+    {
+        Leaving = true;
+        Place(tile,x);
+        _age = Duration;
+    }
+
+    internal bool Advance(bool playing,float dt,GameSettings settings)
+    {
+        // Extraction continues while the results prompt holds the controller.
+        if (Leaving) _age = Mathf.Max(0,_age-dt);
+        else if (playing) _age = Mathf.Min(Duration,_age+dt);
+        bool visible = !settings.ReducedMotion && (Leaving ? _age>0 : _age<Duration);
+        if (_column.Visible!=visible) _column.Visible = visible;
+        if (visible)
         {
-            rings[i] = new MeshInstance3D { Mesh = shape,MaterialOverride = _lighting.Lens(Cyan),
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-            view.AddChild(rings[i]);
+            _beam.SetShaderParameter("age",_age);
+            _beam.SetShaderParameter("dim",settings.ReducedFlash);
         }
-        return new(craft,cargo,cone,rings,origin);
+        // On entry Ren falls under live physics. Play the last part of that
+        // movement upward with the pulse and carry both models out of frame.
+        float launch = Leaving && visible ? Mathf.Max(0,1-_age/.38f) : 0;
+        Lift = 345*launch*launch;
+        return Leaving && _age<=0 && !settings.ReducedMotion;
+    }
+
+    internal void Illuminate(GameSettings settings,CombatLighting lights)
+    {
+        if (!_column.Visible || settings.ReducedFlash) return;
+        float strength = Mathf.SmoothStep(.06f,.34f,_age)*(1-Mathf.SmoothStep(.44f,1.13f,_age));
+        lights.Offer(_column.Position+Vector3.Up*16,new("54e6ff"),87,3.6f*strength);
+    }
+
+    internal void Frame(ref Vector3 target,ref float zoom)
+    {
+        float wide = 1-Mathf.SmoothStep(.12f,Duration,_age);
+        target.Y += 31*wide;
+        zoom += 45*wide;
     }
 }

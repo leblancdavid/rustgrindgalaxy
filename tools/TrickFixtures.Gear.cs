@@ -20,6 +20,33 @@ public partial class TrickFixtures
         player.SetLoadout(kit);
     }
 
+    // The same rolled pieces on the inspection stand and on the rider.
+    // Parent the samples to the test scene without changing the save or kit.
+    public void DisplayGear(Node3D stand,int index,int grade)
+    {
+        if (!GameState.Smoke) return;
+        var parts = new PlaceholderModels();
+        var rng = new Random(816);
+        var kit = ModuleGenerator.CreateStarterLoadout();
+        foreach (var slot in RiderGear.Slots)
+        {
+            var item = RiderGear.Roll(slot,(MineralType)index,(ModuleRarity)grade,3,rng);
+            kit.Wear(item.Build());
+            stand.AddChild(parts.GearDrop(item));
+        }
+        var dressed = new Node3D { Name = "Outfit" };
+        stand.AddChild(dressed);
+        RiderModel.Display(dressed,parts,kit);
+        var module = index switch
+        {
+            0 => TrickModule.PracticeSample(Flip,0),
+            1 => TrickModule.CampaignKit()[0].Build(),
+            _ => TrickModule.Starters()[1].Build()
+        };
+        stand.AddChild(index<3 ? parts.ModuleCase(module,null) :
+            parts.ModuleCase(null,module.Trick.Slots[(TrickTrigger)(index-3)]));
+    }
+
     public GrindRail ContactRail(World world,string profile)
     {
         var tile = new LevelTile { Zone = profile switch {
@@ -67,13 +94,13 @@ public partial class TrickFixtures
         {
             int families = !unlocked && mineral is Cinder or Solar or Umbra ? 1 : 2;
             var pool = PassiveCatalog.Pool(mineral,unlocked);
-            Check(pool.Count == 18 + 2*families && pool.Count(p => p.Slot == null) == 5, $"{mineral} eligibility");
+            Check(pool.Count == 19 + 2*families && pool.Count(p => p.Slot == null) == 5, $"{mineral} eligibility");
             var flipSlot = mineral switch { Cinder or Umbra => Visor, Solar or Azure => Board, _ => Hull };
             Check(pool.Single(p => p.Id.StartsWith("air_flip_")).Slot == flipSlot, $"{mineral} air flip bonus");
             foreach (var slot in RiderGear.Slots)
             {
                 var eligible = PassiveCatalog.GearPool(mineral,slot,unlocked).ToArray();
-                Check(eligible.Length == (slot == Hull ? 9 : 9 + families) + (slot == flipSlot ? 1 : 0) &&
+                Check(eligible.Length == (slot == Hull ? 9 : (slot == Board ? 10 : 9) + families) + (slot == flipSlot ? 1 : 0) &&
                     eligible.All(p => ReferenceEquals(p,PassiveCatalog.Get(p.Id)) &&
                         (p.Role == SubmoduleRole.Utility || p.Role == RiderGear.Role(slot))), $"{mineral} {slot}");
                 foreach (var quality in Enum.GetValues<ModuleRarity>())

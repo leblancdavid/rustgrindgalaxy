@@ -2,27 +2,29 @@ using Godot;
 
 public sealed partial class PlaceholderModels
 {
+    private ArrayMesh[] _goldFish, _blueFish;
+
     private void ReefSchool(Node3D root,Vector3 vent)
     {
+        // Use the same forked tails, fins and gill bars as the passing school.
+        _goldFish ??= Wildlife(Biome.Underwater,new("ffad39"),new("ffde79"));
+        _blueFish ??= Wildlife(Biome.Underwater,new("28bac6"),new("78efdf"));
         for (int i=0;i<6;i++)
         {
             int side = i%2==0 ? -1 : 1;
             float seed = vent.X*.08f+i*2.4f;
             var origin = vent+new Vector3(side*(62+14*i),46+21*i,-7*i);
-            var fish = new Scenery();
-            var color = i%3==0 ? new Color("ffad39") : new Color("44d7d8");
-            fish.Leaves.Part(default,new(11,24,7),color,Mathf.Pi*.5f);
-            fish.Leaves.Part(new(1,-2,3),new(5,15,4),Ice,Mathf.Pi*.5f);
-            fish.Shards.Part(new(-12,0,0),new(12,10,4),color,-Mathf.Pi*.5f);
-            fish.Part(new(6,1,3),new(2,2,2),Ink);
-            var dart = fish.Attach(root,Casting,"ReefFish");
+            var dart = new Node3D { Name = "ReefFish", Scale = Vector3.One*(1.88f+.14f*(i%3)) };
+            root.AddChild(dart);
+            var tail = FishParts(dart,i%3==0 ? _goldFish : _blueFish);
             _passageMotion.Add(time =>
             {
                 float t = time*2.3f+seed;
                 var offset = root.Position+origin-_fieldRider;
                 float flee = 1-Mathf.SmoothStep(60,218,offset.Length());
                 dart.Position = origin+new Vector3(16*Mathf.Sin(t)+side*76*flee,7*Mathf.Sin(t*1.3f)+44*flee,-26*flee);
-                dart.Rotation = new(0,(side<0 ? Mathf.Pi : 0)+(.12f+.27f*flee)*Mathf.Sin(5*t),side*(.09f*Mathf.Cos(t)+.4f*flee));
+                dart.Rotation = new(0,(side<0 ? Mathf.Pi : 0)+(.12f+.27f*flee)*Mathf.Sin(5*t),.09f*Mathf.Cos(t)+.4f*flee);
+                tail.Rotation = new(0,(.54f+.39f*flee)*Mathf.Sin(5*t-.8f),.11f*Mathf.Cos(t*3));
             });
         }
     }
@@ -30,21 +32,36 @@ public sealed partial class PlaceholderModels
     private void LavaCracks(Node3D root,Vector3 vent)
     {
         var seams = new Scenery();
-        for (int side=-1;side<=1;side+=2)
-        for (int j=0;j<9;j++)
+        // Each fork follows the deck in XZ. Keep a dark crust outside the
+        // glowing seam, with less exposed lava as it leaves the vent.
+        void Fissure(Vector2 a,Vector2 b,float width)
         {
-            float shift = Mathf.Sin(j*2.85f+side);
-            var p = new Vector3(side*(65+11*j),0,6+shift*6);
-            seams.Part(p,new(16,2,4),new("ff7118"),yaw:shift*.72f,lit:true);
-            if (j%2==0) seams.Part(p+Vector3.Back*6,new(19,1.7f,2),Gold,yaw:side*.92f,lit:true);
+            var mid = (a+b)*.5f;
+            float yaw = -(b-a).Angle(), length = a.DistanceTo(b)+width*.72f;
+            seams.Part(new(mid.X,0,mid.Y),new(length,1,width*2.1f),new("52242a"),finish:FinishMap.Basalt,yaw:yaw);
+            seams.Part(new(mid.X,.39f,mid.Y),new(length,.52f,width),new("ff631b"),yaw:yaw,lit:true);
+            if (width>1.65f)
+                seams.Part(new(mid.X,.6f,mid.Y),new(length,.44f,width*.43f),Gold,yaw:yaw,lit:true);
+        }
+        for (int side=-1;side<=1;side+=2)
+        {
+            var start = new Vector2(side*55,2);
+            for (int j=0;j<9;j++)
+            {
+                float shift = Mathf.Sin(j*2.85f+side);
+                var end = new Vector2(side*(65+11*j),3+shift*8);
+                Fissure(start,end,3.1f-.27f*j);
+                if (j%3==1) Fissure(end,end+new Vector2(side*6,shift>0 ? 8 : -10),1.42f);
+                start = end;
+            }
         }
         var lava = seams.Attach(root,Casting,"LavaFractures");
         _passageMotion.Add(_ =>
         {
-            float heat = _weather.ReducedMotion || _weather.SteadyLights ? .6f :
+            float heat = _weather.SteadyLights ? .6f :
                 1-Mathf.SmoothStep(72,276,(root.Position+vent-_fieldRider).Length());
-            lava.Position = vent;
-            lava.Scale = new(.53f+.47f*heat,1+heat*2,1);
+            lava.Position = vent-Vector3.Up*.71f;
+            lava.Scale = new(.53f+.47f*heat,1+heat*.49f,1);
             lava.Transparency = .74f*(1-heat);
         });
     }

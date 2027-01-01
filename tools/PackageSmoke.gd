@@ -45,6 +45,8 @@ func equip_grab(menu):
 	if not details.get_parsed_text().contains("Reach 0.09s · Grip 0.21s · Release 0.11s"): return false
 	kit.find_child("Equip",true,false).pressed.emit()
 	await tree.physics_frame
+	kit.find_child("Slot3",true,false).pressed.emit()
+	await tree.physics_frame
 	saved = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	if saved.TrickKeys.get("2") != saved.Inventory[0].Id: return false
 	print("Ranged Nose grab equipped")

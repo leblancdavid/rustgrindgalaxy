@@ -19,7 +19,7 @@ public partial class GameState
         return 1 + (item.Trick?.Slots.Count ?? 0);
     }
 
-    internal bool Protected(string id) => Data.Favorites.Contains(id) || Data.Locked.Contains(id) ||
+    internal bool Protected(string id) => Data.PinnedChip==id || Data.Favorites.Contains(id) || Data.Locked.Contains(id) ||
         Data.Presets.Values.Any(p => p.Equipment.ContainsValue(id) || p.Keys.ContainsValue(id));
 
     internal string Mark(string id, bool favorite)

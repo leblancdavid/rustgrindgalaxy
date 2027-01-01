@@ -36,15 +36,22 @@ public partial class MissionTerminal : Control
         Theme = GameUi.Create();
         _gameState = GetNode<GameState>("/root/GameState");
         _deck = GetNode<ShipDeck>("Deck");
+        _deck.StationRequested += Interact;
+        _deck.InventoryRequested += OpenGear;
+        _deck.PauseRequested += () => GameMenu.Pause(this);
         var backdrop = GetNode<ColorRect>("Backdrop");
-        MenuArt.Backdrop(backdrop);
+        backdrop.Color = new Color(GameUi.Ink,.59f);
         _deck.VisibilityChanged += () => backdrop.Visible = !_deck.Visible;
         _panel = GetNode<Control>("Panel");
         GameUi.Frame(_panel);
         var title = GetNode<Label>($"{ContentRoot}/Header/TitleLabel");
-        GameUi.Title(title,25);
+        GameUi.Title(title,25,() => EquipmentArt.StationIcon(_systems.Visible
+            ? ShipDeck.Station.Upgrades : ShipDeck.Station.Bridge));
         _catalogList = GetNode<ItemList>($"{ContentRoot}/Browse/Sites/CatalogList");
         _catalogList.ItemActivated += _ => FocusArea();
+        // The Bridge selects saved work while its list is still hidden. Recheck
+        // after the first layout and whenever a longer briefing changes its height.
+        _catalogList.Resized += _catalogList.EnsureCurrentIsVisible;
         _sector = GetNode<OptionButton>($"{ContentRoot}/Browse/Sites/Sector");
         GameUi.InlineChoice(_sector,() => _catalogList.GrabFocus());
         _sector.ItemSelected += _ => RefreshCatalog();
@@ -183,7 +190,11 @@ public partial class MissionTerminal : Control
     private void AddProbe(ProbeTier type,string name)
     {
         var button = GetNode<Button>($"{ContentRoot}/ProbeButtons/{type}Button");
-        button.Pressed += () => LaunchProbe(type);
+        button.Pressed += () =>
+        {
+            if (type==ProbeTier.Basic || _gameState.FullKit || _gameState.Data.CompletedMissionCount==0) LaunchProbe(type);
+            else ChooseProbe(type);
+        };
         if (_gameState.Data.CampaignVersion == 0) return;
 
         // Keep native button input; never reveal the landing assignments from orbit.
@@ -275,10 +286,10 @@ public partial class MissionTerminal : Control
             return;
         }
         var data = _gameState.Data;
-        var next = data.Discoveries.FirstOrDefault(site => _gameState.NextArea(site) >= 0);
-        if (next == null) { OpenScanner(); return; }
+        if (!data.Discoveries.Any(site => _gameState.NextArea(site) >= 0)) { OpenScanner(); return; }
         _sector.Select(_sector.GetItemIndex(data.Sector+1));
-        RefreshCatalog(next.Id);
+        // Use the same in-progress landing as the Bridge after a reload.
+        RefreshCatalog();
         FocusArea();
     }
 
@@ -328,10 +339,11 @@ public partial class MissionTerminal : Control
             Cell(Campaign.BossPower[i].ToString(),color);
             Cell(clear ? "Clear" : i == d.Sector ? Campaign.Progress(d) : "Locked",color);
         }
-        Line($"Best power   {d.BestPowerCleared}      Clears   {d.CompletedMissionCount}      Lost   {d.FailedMissionCount}      Prestige   {d.Prestige}","ffd493");
+        Line($"Best power   {d.BestPowerCleared}      Extractions   {d.CompletedMissionCount}      Lost   {d.FailedMissionCount}      Prestige   {d.Prestige}","ffd493");
         Line($"Active riding   /   {(int)(d.RideSeconds/3600)}h {(int)(d.RideSeconds/60)%60:00}m {(int)d.RideSeconds%60:00}s   ·   Completed and failed rides","94a6bd");
         Line($"Medals   /   {string.Join(", ", d.Medals.DefaultIfEmpty("None"))}","c0cfdf");
         Line("Ride medals   /   Extract with three perfect landings, a three-trick combo or a guardian kill without hull damage.","94a6bd");
+        Line("Iva’s signals   /   Answer the rings on clears 7 and 14. Revisit those areas to earn missed medals.","94a6bd");
         Line("Prestige medals   /   1, 10 or 25 wins, no hull damage or under 80% Power.","94a6bd");
         rows.AddChild(GameUi.Heading("TRANSMISSIONS   /   NEWEST FIRST"));
         foreach (var entry in archive)
@@ -452,7 +464,11 @@ public partial class MissionTerminal : Control
             if (ProbeShortfall > 0) OfferFreeLanding();
             root.GetNode<Label>("Empty").Text = ProbeShortfall > 0
                 ? $"Need {ProbeShortfall} more scrap for a Basic probe. All landings are free. Extract to bank the reward."
-                : "Each probe locates a planet, ship or station. Land in different areas to discover their missions.";
+                : !_gameState.FullKit && Campaign.ExtraSurvey(d)
+                    ? $"Exploration bonus   /   Clear one area here for +{Campaign.ExplorationMinerals} main minerals, an extractor and an installer."
+                : d.CompletedMissionCount>0 && !_gameState.FullKit
+                    ? "Survey: choose a destination. Deep: also choose its main mineral. Missions appear on landing."
+                    : "Each probe locates a planet, ship or station. Land in different areas to discover their missions.";
         }
         _travel.Visible = !upgrades && !discovery && Campaign.Gate(d);
         // Leave room for travel or a free landing without scrolling the heading off screen.
@@ -494,6 +510,11 @@ public partial class MissionTerminal : Control
 
     public override void _Input(InputEvent e)
     {
+        if (_deck.Visible && _deck.TravelShortcut(e))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (_panel.Visible && !_gameState.FullKit && _catalogList.IsVisibleInTree() && GameSettings.SwitchSide(e))
         {
             if (_catalogList.HasFocus()) FocusArea();
@@ -550,9 +571,9 @@ public partial class MissionTerminal : Control
         }, stats);
     }
 
-    private void LaunchProbe(ProbeTier probeTier)
+    private void LaunchProbe(ProbeTier probeTier,DestinationType? alternate = null,MineralType? target = null)
     {
-        var discovery = _gameState.GenerateDiscovery(probeTier);
+        var discovery = _gameState.Probe(probeTier,alternate,target);
         if (discovery == null)
         {
             _statusLabel.Text = _gameState.SaveError.Length > 0 ? _gameState.SaveError :
@@ -593,7 +614,13 @@ public partial class MissionTerminal : Control
             return;
         }
 
-        var selectedIndex = _discoveryIds.FindIndex(id => _gameState.NextArea(_gameState.GetDiscovery(id)!) >= 0);
+        var selectedIndex = _discoveryIds.FindIndex(id =>
+        {
+            var site = _gameState.GetDiscovery(id)!;
+            int index = _gameState.NextArea(site);
+            return index >= 0 && site.Areas[index].StagesCleared > 0;
+        });
+        if (selectedIndex < 0) selectedIndex = _discoveryIds.FindIndex(id => _gameState.NextArea(_gameState.GetDiscovery(id)!) >= 0);
         if (selectedIndex < 0) selectedIndex = 0;
         if (string.IsNullOrEmpty(selectedDiscoveryId) == false)
         {
@@ -605,7 +632,6 @@ public partial class MissionTerminal : Control
         }
 
         _catalogList.Select(selectedIndex);
-        _catalogList.EnsureCurrentIsVisible();
         ShowDiscoveryDetails(selectedIndex);
     }
 
@@ -621,8 +647,9 @@ public partial class MissionTerminal : Control
         var data = _gameState.Data;
         var focus = GetViewport().GuiGetFocusOwner();
         RefreshProbes();
+        RefreshRecipeMarkers();
         _summaryLabel.Text = $"{EquipmentArt.Inline("Power",21)} [color=#ffcc44]Power {_gameState.Power}[/color]     {MaterialTable.Storage(_gameState)}";
-        _summaryLabel.TooltipText = $"{data.CompletedMissionCount} missions cleared, {data.FailedMissionCount} failed";
+        _summaryLabel.TooltipText = $"{data.CompletedMissionCount} extractions, {data.FailedMissionCount} failed rides";
         SetUpgrade(_hull, GameState.Upgrade.Hull);
         if (Campaign.Gate(data))
         {
@@ -697,13 +724,16 @@ public partial class MissionTerminal : Control
         }
 
         _preview.ShowSite(discovery);
+        _catalogList.EnsureCurrentIsVisible();
         static string Ore(MineralType mineral) => $"{EquipmentArt.Inline(mineral.ToString(),17)} " +
             $"[color=#{EquipmentArt.Mineral(mineral).ToHtml(false)}]{mineral}[/color]";
         _survey.Text = $"[b]{_preview.SiteType.ToUpperInvariant()}[/b]\n" +
             $"Main    {Ore(discovery.PrimaryMineral)}\nOther   {Ore(discovery.SecondaryMineral)}" +
             (discovery.ThirdMineral is { } third ? $"    {Ore(third)}" : "");
         _survey.TooltipText = $"{Faction.Control(discovery)}\n{discovery.Deposits}";
-        _conditions.Text = $"{Campaign.Sectors[discovery.Sector]}\n{Campaign.Conditions[discovery.Sector]}";
+        // The sector filter already names the sector unless it shows all destinations.
+        _conditions.Text = (_sector.GetSelectedId() == 0 ? $"{Campaign.Sectors[discovery.Sector]}\n" : "") +
+            Campaign.Conditions[discovery.Sector];
         SelectArea(discovery,retainArea ? _areaIndex : System.Math.Max(0,_gameState.NextArea(discovery)));
     }
 

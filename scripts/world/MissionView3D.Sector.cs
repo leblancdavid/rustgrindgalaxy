@@ -62,7 +62,7 @@ public partial class MissionView3D
                 Position = new(sign,155,7),PixelSize = .32f,FontSize = 46,Modulate = paint,OutlineSize = 4 });
             if (index != 0) continue;
             _hookOrigin = rig.Position + new Vector3(75,198,11);
-            _hoist = new Node3D { Position = _hookOrigin };
+            _hoist = new Node3D { Name = "SalvageHoist", Position = _hookOrigin };
             AddChild(_hoist);
             _models.Cowl(_hoist,default,new(42,18,12),paint,0,FinishMap.Bulkhead,PlaceholderModels.Casting);
             using var winch = new ArmorDetails();
@@ -70,11 +70,22 @@ public partial class MissionView3D
             foreach (int side in new[]{ -1,1 })
             {
                 _models.Cowl(_hoist,new(side*10,-31,0),new(2,56,3),steel,0,FinishMap.Braid,PlaceholderModels.Vessel);
-                _models.Cowl(_hoist,new(side*11,-70,0),new(7,24,7),paint,side*-.45f,FinishMap.Enamel,PlaceholderModels.Casting);
+                // The casting, knuckle and replaceable shoe share the same end pin.
+                var pivot = new Vector2(side*10,-58);
+                var pin = new Vector2(side*16,-78);
+                var arm = pin-pivot;
+                var mid = pivot.Lerp(pin,.5f);
+                _models.Cowl(_hoist,new(mid.X,mid.Y,0),new(7,arm.Length()+3,7),paint,
+                    Mathf.Atan2(arm.X,-arm.Y),FinishMap.Enamel,PlaceholderModels.Casting);
                 winch.Hinge(new(side*12,0),7,7);
-                winch.Hinge(new(side*10,-58),5,4);
+                winch.Hinge(pivot,5,4);
                 winch.Bar(ArmorDetails.Brass,3,new(side*10,-49),new(side*10,-54),4,4);
-                winch.Bar(ArmorDetails.Carbon,4,new(side*16,-80),new(side*10,-83),4,6);
+                winch.Bar(ink,3.6f,pivot+arm*.28f,pivot+arm*.73f,2.8f);
+                winch.Bar(ArmorDetails.Brass,3.8f,pivot+arm*.31f,mid,1.3f);
+                var toe = new Vector2(side*6,-83);
+                winch.Bar(ArmorDetails.Carbon,4,pin,toe,5.5f,8);
+                winch.Hinge(pin,4.4f,3.7f);
+                winch.Bar(ArmorDetails.Alloy,4.2f,toe,toe+new Vector2(side*4,2),2,8);
             }
             _models.Fit(_hoist,winch.Bake());
             _models.Cowl(_hoist,new(0,-58,0),new(28,12,9),ink,0,FinishMap.Radiator,PlaceholderModels.Casting);

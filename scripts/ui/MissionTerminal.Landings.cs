@@ -11,6 +11,26 @@ public partial class MissionTerminal
     private bool HasLocalSite => _gameState.Data.Discoveries.Any(s => s.Sector == _gameState.Data.Sector);
     private int ProbeShortfall => Campaign.ProbeCost(_gameState.Data,ProbeTier.Basic) - _gameState.Data.Scrap;
 
+    private static bool Supplies(DiscoveryRecord site, MineralType mineral, int area) =>
+        mineral==site.PrimaryMineral || mineral==site.SecondaryMineral ||
+        (area>=2 || site.Areas?[area].OnApproach==true) && mineral==site.ThirdMineral || mineral==Faction.Owner(site,area)?.Mineral;
+
+    private void RefreshRecipeMarkers()
+    {
+        var needs = _gameState.RecipeProgress().Shortages;
+        for (int row=0;row<_discoveryIds.Count;row++)
+        {
+            var site = _gameState.GetDiscovery(_discoveryIds[row])!;
+            // Area 03 includes the far-side deposit and the main patrol.
+            bool match = needs.Any(m=>Supplies(site,m,2));
+            string label = _catalogList.GetItemText(row);
+            bool marked = label.StartsWith("◆ ",StringComparison.Ordinal);
+            if (match==marked) continue;
+            _catalogList.SetItemText(row,match ? "◆ "+label : label[2..]);
+            _catalogList.SetItemCustomFgColor(row,match ? GameUi.Mint : default);
+        }
+    }
+
     private void OpenScanner()
     {
         _scanning = true;
@@ -33,7 +53,7 @@ public partial class MissionTerminal
         _track.Visible = false;
         if (_fundingLanding is not { } landing || landing.Site == selected && landing.Index == _areaIndex) return;
         var area = landing.Site.Areas[landing.Index];
-        _track.Text = area.Visits == 0 ? "Find free landing" :
+        _track.Text = area.Visits == 0 || area.OnApproach ? "Find free landing" :
             $"Find free {(area.Clears > 0 ? "revisit" : "retry")}   ·   {MissionRoute.Goals[(int)area.Goal]}   +{MissionRoute.Reward(area.Goal,landing.Site.DifficultyTier)} scrap";
         _track.TooltipText = $"Show {landing.Site.DisplayName}, area {landing.Index+1:00}. Extract to bank the reward.";
         _track.Visible = true;
@@ -54,6 +74,55 @@ public partial class MissionTerminal
                 (button.Disabled ? $" Need {cost-data.Scrap} more scrap." : "");
             button.QueueRedraw();
         }
+    }
+
+    private void ChooseProbe(ProbeTier tier)
+    {
+        // Resolve only the destination category. Browsing and canceling do not
+        // consume a seed, spend scrap or expose any of the four assignments.
+        var dialog = new AcceptDialog { Name = "ProbeTarget", Title = tier==ProbeTier.Survey ? "Survey probe" : "Deep probe" };
+        AddChild(dialog);
+        GameUi.Dialog(dialog);
+        var rows = new VBoxContainer { CustomMinimumSize = new(420,0) };
+        dialog.AddChild(rows);
+        rows.AddChild(GameUi.Heading("DESTINATION"));
+        var site = new OptionButton { Name = "Destination" };
+        rows.AddChild(site);
+        site.AddItem(Campaign.NextDestination(_gameState.Data).Destination switch
+        {
+            DestinationType.Planet => "Sector planet", DestinationType.MineralWorld => "Mineral world",
+            DestinationType.Asteroid => "Asteroid field", DestinationType.BarrenPlanet => "Barren planet",
+            DestinationType.RivalShip => "Rival warship", _ => "Local signal"
+        });
+        site.AddItem("Abandoned ship");
+        site.AddItem("Abandoned station");
+        var ore = new OptionButton { Name = "Mineral" };
+        var launch = new Button { Name = "Launch", Text = $"Launch   /   {Campaign.ProbeCost(_gameState.Data,tier)} scrap" };
+        if (tier==ProbeTier.DeepScan)
+        {
+            rows.AddChild(GameUi.Heading("MAIN MINERAL"));
+            rows.AddChild(ore);
+            ore.AddItem("Natural deposit");
+            var needed = _gameState.RecipeProgress().Shortages;
+            foreach (var mineral in MineralWheel.Order)
+                ore.AddItem(mineral + (needed.Contains(mineral) ? "   ·   Pinned recipe" : ""));
+            if (needed.Length>0) ore.Select(1+MineralWheel.Order.ToList().IndexOf(needed[0]));
+            GameUi.InlineChoice(ore,launch.GrabFocus);
+        }
+        else ore.Free();
+        GameUi.InlineChoice(site,() => (tier==ProbeTier.DeepScan ? (Control)ore : launch).GrabFocus());
+        rows.AddChild(new Label { Text = "Four areas · Missions revealed on landing" });
+        rows.AddChild(launch);
+        GameUi.Primary(launch);
+        launch.Pressed += () =>
+        {
+            DestinationType? alternate = site.Selected switch { 1=>DestinationType.AbandonedShip, 2=>DestinationType.AbandonedStation, _=>null };
+            MineralType? target = tier==ProbeTier.DeepScan && ore.Selected>0 ? MineralWheel.Order[ore.Selected-1] : null;
+            dialog.Hide();
+            LaunchProbe(tier,alternate,target);
+        };
+        dialog.PopupCentered();
+        site.GrabFocus();
     }
 
     private void SetupAreas()
@@ -127,7 +196,7 @@ public partial class MissionTerminal
             button.Visible = i < count;
             if (!button.Visible) continue;
             var entry = site.Areas[i];
-            button.Text = entry.Visits == 0 ? "Unknown" : MissionRoute.Goals[(int)entry.Goal];
+            button.Text = entry.Visits == 0 ? "Unknown" : MissionRoute.Goals[(int)entry.CurrentGoal];
             GameUi.SetEnabled(button,_gameState.CanLand(site,i));
             button.SetPressedNoSignal(i == index);
             button.FocusNeighborBottom = button.GetPathTo(_launchButton);
@@ -137,6 +206,7 @@ public partial class MissionTerminal
             button.AccessibilityDescription = button.TooltipText = $"{button.AccessibilityName}\n" +
                 (Faction.Owner(site,i) is { } owner ? $"{owner.Name} · {patrol} · {owner.Mineral} drops\n" : $"{patrol}\n") +
                 (button.Disabled ? "Finish your first landing to unlock." : $"{entry.Visits} visits · {entry.Clears} clears") +
+                (entry.StageLabel.Length > 0 ? $"\n{entry.StageLabel} · Each extraction saves your progress." : "") +
                 (entry.BestSeconds > 0 ? $"\nBest ride: {entry.BestSeconds:0.0}s" : "");
             button.QueueRedraw();
         }
@@ -145,6 +215,8 @@ public partial class MissionTerminal
         _catalogList.FocusNeighborRight = _catalogList.FocusNeighborBottom = _catalogList.GetPathTo(_areas[index]);
         _launchButton.FocusNeighborTop = _launchButton.GetPathTo(_areas[index]);
         bool known = area.Visits > 0;
+        var goal = area.CurrentGoal;
+        bool explore = Campaign.ExplorationReward(data,site);
         bool objective = Campaign.CountsForCampaign(data,site,index);
         bool canExplore = data.Discoveries.Any(s => _gameState.NextArea(s) >= 0);
         bool gate = Campaign.Gate(data);
@@ -161,17 +233,19 @@ public partial class MissionTerminal
         string location = index == Campaign.Signal ? "Signal" : $"Area {index+1:00}";
         bool board = site.DestinationType == DestinationType.RivalShip;
         _launchButton.Text = _launchButton.Disabled ? "Finish your first landing" :
+            area.StagesCleared > 0 && area.Clears == 0 ? $"Continue  ·  {area.StageLabel}" :
             board && index != Campaign.Signal && !known ? $"Board ship  ·  {index+1:00}" :
             !known ? index == Campaign.Signal ? "Follow the signal" : $"Land in area {index+1:00}" :
-            $"{(area.Clears == 0 ? "Retry" : "Revisit")}  ·  {MissionRoute.Goals[(int)area.Goal]}";
+            $"{(area.Clears == 0 ? "Retry" : "Revisit")}  ·  {MissionRoute.Goals[(int)goal]}";
         int tier = site.DifficultyTier;
         // The new signal can exceed the original survey's Power range.
-        string power = known ? _gameState.ContractPower(site,area.Goal).ToString() :
+        string power = known ? _gameState.ContractPower(site,goal).ToString() :
             index == Campaign.Signal ? "unknown" : $"{site.MinPower}–{site.MaxPower}";
         _patrolOwner = Faction.Owner(site,index);
         _location.Text = $"{location}   /   {_areas[index].Text}".ToUpperInvariant();
         _location.Modulate = area.Clears > 0 ? GameUi.Mint : GameUi.Amber;
-        _rating.Text = $"Power {power}   ·   Tier {tier}";
+        _rating.Text = $"Power {power} · Tier {tier}" + (area.StageLabel.Length > 0 ? $" · {area.StageLabel}" : "");
+        _rating.AddThemeFontSizeOverride("font_size",area.StageLabel.Length > 0 ? 14 : 16);
         string patrolName = _patrolOwner?.Name ?? "Independent";
         _patrol.Text = rank > 0 ? $"{patrolName} · {patrol}" : $"{patrolName} patrols";
         if (_patrolOwner is { } faction) _patrol.Text += $" · {faction.Mineral} drops";
@@ -183,15 +257,27 @@ public partial class MissionTerminal
             ContentMarginLeft = _patrolOwner == null ? 8 : 36, ContentMarginTop = 7, ContentMarginBottom = 7 });
         _patrol.AddThemeColorOverride("font_color",_patrolOwner?.Paint.Trim ?? GameUi.Paper);
         _objective.Text = !known ? "Mission revealed on landing." :
-            area.Goal == MissionGoal.Boss ? $"Defeat {Campaign.Guardians[site.Sector]} and extract" : MissionRoute.Brief(area.Goal,tier);
-        string reward = known ? $"+{MissionRoute.Reward(area.Goal,tier)} scrap   ·   {area.Clears} clears\n" : "";
-        _detailLabel.Text = $"{reward}Route   /   {MissionRoute.Preview(site,index)}";
-        if (area.TrialSignal>0 || objective && data.Objective is 6 or 13)
+            goal == MissionGoal.Boss ? $"Defeat {Campaign.Guardians[site.Sector]} and extract" : MissionRoute.Brief(goal,tier,area.OnApproach);
+        string reward = !known ? "" : area.OnApproach ? $"Final: {MissionRoute.Goals[(int)area.Goal]}   ·   +{MissionRoute.Reward(area.Goal,tier)} scrap\n" :
+            $"+{MissionRoute.Reward(goal,tier)} scrap   ·   {area.Clears} clears\n";
+        _detailLabel.Text = $"{reward}Route   /   {MissionRoute.Preview(site,index,area.OnApproach)}";
+        if (area.TrialSignal>0 || !area.OnApproach && objective && data.Objective is 6 or 13)
             _detailLabel.Text += $"\nIva’s signal   /   {CampaignStory.Signals[site.Sector]}";
+        if (explore) _detailLabel.Text += $"\nFirst area: +{Campaign.ExplorationMinerals} {site.PrimaryMineral}, extractor & installer";
+        var recipe = _gameState.RecipeProgress();
+        if (recipe.Text.Length>0)
+        {
+            var sources = recipe.Shortages.Where(m=>Supplies(site,m,index)).ToArray();
+            _detailLabel.Text += "\nPinned   /   "+(recipe.Shortages.Length==0 ? "See Materials" :
+                sources.Length>0 ? string.Join(", ",sources) : "No match here");
+            _detailLabel.TooltipText = recipe.Text;
+        }
+        else _detailLabel.TooltipText = "";
         _statusLabel.Text = _gameState.SaveError.Length > 0 ? _gameState.SaveError :
             data.CompletedMissionCount == 0 ? FlightHint :
             index==Campaign.Signal ? GuardianTip(site.Sector) :
-            board && known && area.Goal == MissionGoal.Siege && area.Clears==0 ?
+            area.OnApproach ? "Extract to bank cargo and save each stage. Finish the last stage to clear the area." :
+            board && known && goal == MissionGoal.Siege && area.Clears==0 ?
                 $"Defend your ship   /   Board the {Faction.Owner(site).Name} raider and silence its guns." :
             board && !gate ? "Artificial gravity is failing. Your boosters engage automatically." :
             Campaign.Finished(data) ? "Return to the signal in Last Orbit to raise your prestige." :
