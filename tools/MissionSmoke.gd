@@ -74,6 +74,16 @@ func motion_frame(prefix, take, tick, crop := Rect2i()):
 	image.resize(640,360,Image.INTERPOLATE_LANCZOS)
 	assert(image.save_png("user://smoke-%s-%d-%02d.png"%[prefix,take,tick/2])==OK)
 
+# Keep assertions and ordinary stills at their original ticks. When a still
+# occupies an even tick, sample the frame after it for the rest of the shot.
+func reveal(take, start, stop, crop := Rect2i()):
+	if DisplayServer.get_name()=="headless" or "--reveals" not in OS.get_cmdline_user_args():
+		if start==0: await frames(stop)
+		return
+	for tick in range(start,stop):
+		if (tick-start)%2==0: await motion_frame("reveal",take,tick-1 if start>0 else tick,crop)
+		await physics_frame
+
 func check_beam(beacon,beam,camera):
 	var source = beacon.to_global(Vector2.UP*24)
 	var lens = Vector3(source.x,-source.y,0)
@@ -519,6 +529,8 @@ func run():
 	await inspect_actor(roller,"fuse-middle")
 	await frames(6)
 	assert(drone.BurstWarning and bomb.FuseRemaining > 0 and bomb.CurrentHealth == bomb.MaxHealth)
+	var circle = roller.get_node("WarningRing")
+	assert(circle.visible and is_equal_approx(circle.get_instance_shader_parameter("charge"),1.-bomb.FuseRemaining/bomb.SelfDestructTimer))
 	assert(tread.rotation.z != spin)
 	assert(fuse.filter(func(n): return n.visible).size() < lit)
 	assert(gunner.get_node("Port").position.y < -7)

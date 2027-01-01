@@ -713,15 +713,17 @@ public partial class PlayerController : CharacterBody2D
 		float hitScale = _hitScale * (source?.PatrolDamage ?? 1);
 		float exposed = Mathf.RoundToInt(amount * hitScale) * passive;
 		int remaining = amount - LegacyArmor;
+		float barrier = Barrier;
 		MineralType? guard = null;
 		float damage = remaining <= 0 ? 0 : Defend(Mathf.RoundToInt(remaining * hitScale),
 			source, bullet, hazard, contact, passive, out guard);
+		bool broken = barrier > 0 && Barrier <= 0;
 		if (OverclockImmune) damage = 0;
 		element ??= explosion ? MineralType.Cinder : hazard ? MineralType.Solar : null;
 		if (exposed > damage) HullFeedback?.Invoke(exposed - damage, "block");
 		if (damage <= 0)
 		{
-			HullImpact?.Invoke(new(incoming, element, round, 0, guard));
+			HullImpact?.Invoke(new(incoming, element, round, 0, guard, ShieldBroken:broken));
 			return;
 		}
 		float through = Mathf.Min(1, damage / exposed);
@@ -733,7 +735,7 @@ public partial class PlayerController : CharacterBody2D
 		bool braced = !IsDead && (source != null || bullet) && Buff("safety_net") > 0;
 		if (!braced) BreakLine();
 		// The impact listener needs the final hull state to identify a lethal hit.
-		HullImpact?.Invoke(new(incoming, element, round, through, guard, braced));
+		HullImpact?.Invoke(new(incoming, element, round, through, guard, braced, broken));
 		HullFeedback?.Invoke(before - _life, "hit");
 		Diagnostics?.Hurt(source?.GetType().Name ?? (hazard ? "hazard" : bullet ? "projectile" : "other"),
 			before - _life, IsDead);

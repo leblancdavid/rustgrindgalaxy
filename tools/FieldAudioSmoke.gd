@@ -85,11 +85,15 @@ func landings():
 		rider.velocity = Vector2(0,280)
 		rider.set_physics_process(true)
 		var heard = false
+		var suspension = sounds.get_node("Suspension")
+		var thump = false
 		for i in 60:
 			await physics_frame
 			if i in [16,21,26]:
 				heard = heard or takes(entry[1]).any(func(n): return n.playing)
+				thump = thump or (suspension.playing and suspension.bus=="Board")
 		assert(rider.is_on_floor() and heard, str(entry))
+		assert(thump,str(entry))
 		rider.set_physics_process(false)
 	end_take("surfaces")
 	return true

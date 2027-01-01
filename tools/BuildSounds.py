@@ -772,6 +772,27 @@ def ship_deck():
                        (.24, .43*foley("metalClick", .71))))
 
 
+def contact_accents():
+    """Short layers for the physical contact, independent of the surface take."""
+    # Use an independent noise stream so these can also be built in isolation.
+    noise = np.random.default_rng(416)
+
+    def hiss(seconds, lo, hi):
+        return peak(band(noise.standard_normal(len(time(seconds))), lo, hi))
+
+    # The shield releases in three falling intervals as its panels separate.
+    drain = shape(tone(.29, 1130, 127, bend=2.3, bite=.37), .003, 11)
+    render("ShieldBreak", mix(.29*drain, .44*steel(470, .17),
+           (.032, .67*shape(hiss(.18, 2100, 8100), .002, 22)),
+           (.055, .39*steel(312, .19)), (.095, .44*steel(182, .25)), (.077, .53*punch(88, .18))))
+    # Suspension bottoms out, then the two stops return at slightly different times.
+    render("Suspension", mix(punch(56, .31), .55*shape(hiss(.27, 61, 470), .002, 17),
+           (.048, .26*steel(153, .15)), (.09, .19*steel(232, .13))))
+    # A short, dry impact underneath the material-specific hit.
+    render("Hammer", mix(.68*punch(94, .155), .56*shape(hiss(.125, 370, 3500), .0008, 45),
+           (.008, .35*steel(207, .145))))
+
+
 def check_clips():
     """Measure decoded assets, including any changes introduced by Vorbis."""
     clips = [*OUT.glob("*.wav"), *OUT.glob("*.ogg")]
@@ -782,6 +803,7 @@ def check_clips():
     required.update(f"Bay{bay}.ogg" for bay in BAYS)
     required.update(f"{name}.ogg" for name in ("Strain", "Coils", "Unsteady", "Rattle"))
     required.update(f"{name}.wav" for name in ("Ratchet", "Welder", "DockBot", "HullCreak", "Hydraulic", "Seal"))
+    required.update(f"{name}.wav" for name in ("ShieldBreak", "Suspension", "Hammer"))
     required.update(f"Hit{material}{take}.wav" for material in ("Bloom", "Crystal", "Plate") for take in ("", "2", "3"))
     required.update(name + ".wav" for name in (
         "Crack", "Critical", "Debris", "Debris2", "Combo", "Ignite", "Mortar", "MortarAir", "MortarBurst",
@@ -843,6 +865,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="Validate existing sounds without rerendering")
+    mode.add_argument("--contacts", action="store_true", help="Build only the three synthesized contact layers")
+    mode.add_argument("--contact-preview", type=Path, metavar="DIR", help="Encode the MixSmoke --contacts recording")
     mode.add_argument("--preview", type=Path, metavar="DIR", help="Build the MP3 from AudioSmoke recordings")
     mode.add_argument("--space", type=Path, metavar="DIR", help="Build the MP3 from AcousticsSmoke recordings")
     mode.add_argument("--field", type=Path, nargs=2, metavar=("BEFORE", "AFTER"), help="Build a FieldAudioSmoke comparison")
@@ -850,7 +874,9 @@ if __name__ == "__main__":
     mode.add_argument("--presets", type=Path, metavar="DIR", help="Compare MixSmoke --long-mix listening presets")
     mode.add_argument("--compare", type=Path, nargs=2, metavar=("BEFORE", "AFTER"), help="Compare two AudioSmoke rides")
     args = parser.parse_args()
-    if args.preview:
+    if args.contact_preview:
+        preview("Landing, strikes, shield and hull", "Contacts", [(args.contact_preview, "contacts", .14)])
+    elif args.preview:
         preview("Sound check", "SoundCheck", [(args.preview, name, fade) for name, fade in
                 (("radio", .06), ("opening", .1), ("ride", .32), ("keeper", .33))])
     elif args.space:
@@ -873,7 +899,9 @@ if __name__ == "__main__":
     elif args.compare:
         preview("Starter ride: before and after", "MixComparison", [(folder, "ride", .32) for folder in args.compare])
     else:
-        if not args.check:
+        if args.contacts:
+            contact_accents()
+        elif not args.check:
             rides()
             combat()
             terminals()
@@ -890,4 +918,5 @@ if __name__ == "__main__":
             weapons()
             drive()
             ship_deck()
+            contact_accents()
         check_clips()

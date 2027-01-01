@@ -22,6 +22,19 @@ float flecks(vec2 p, vec2 cell, vec2 half_size) {
     return (1.-smoothstep(.28,1.,length(d))) * (.26+.74*size);
 }
 
+// Taper each drop along its travel. Scatter both ends inside one cell so
+// a drop never splits when the wind carries it past a column boundary.
+float rainfall(vec2 p, vec2 cell, float width) {
+    vec2 id = floor(p/cell);
+    float seed = hash(id);
+    vec2 center = vec2(.14+.72*hash(id+29.),.29+.42*hash(id+13.));
+    vec2 d = (fract(p/cell)-center)*cell;
+    float y = d.y/(cell.y*(.086+.17*seed));
+    float taper = smoothstep(-1.,.64,y)*(1.-smoothstep(.64,1.,y));
+    float x = abs(d.x+.049*d.y*(seed-.5));
+    return (1.-smoothstep(.08,width*(.43+.52*seed)+.19,x))*taper*(.3+.7*seed);
+}
+
 // Sparse suspended bubbles, each with a crescent facing the water surface.
 float bubbles(vec2 p) {
     vec2 cell = vec2(56.,69.);
@@ -60,18 +73,20 @@ vec4 distant_weather(vec2 screen, vec2 world) {
     float flakes = 0.;
     if (storm.x > .001) {
         vec2 rain = vec2(p.x-world.y*.14,p.y-clock*420.);
-        flakes += .53*storm.x*(flecks(rain,vec2(23.,46.),vec2(.82,10.))+
-            .52*flecks(rain*1.51+vec2(0.,clock*116.),vec2(21.,44.),vec2(.9,9.)));
+        flakes += .56*storm.x*(rainfall(rain,vec2(20.,42.),.79)+
+            .61*rainfall(rain*1.51+vec2(0.,clock*116.),vec2(19.,39.),.87));
     }
     if (storm.y > .001) {
         vec2 snow = p-vec2(6.*sin(clock*1.7+p.y*.015),clock*53.);
+        snow.y += 5.*sin(p.x*.047+clock*1.3);
         flakes += storm.y*(flecks(snow,vec2(32.),vec2(2.2))+
             .7*flecks(snow*1.7+vec2(0.,clock*31.),vec2(33.),vec2(1.6)));
     }
     if (storm.z > .001) {
         vec2 gust = p-vec2(clock*66.,clock*8.);
         gust.y += sin(gust.x*.036+clock)*2.6+1.8*wisps;
-        flakes += storm.z*(.23+.66*wisps)*flecks(gust,vec2(51.,17.),vec2(11.,1.1));
+        float grains = flecks(gust*1.6+vec2(clock*36.,0.),vec2(37.,13.),vec2(4.,1.4));
+        flakes += storm.z*(.17+.69*wisps)*(flecks(gust,vec2(51.,17.),vec2(11.,1.1))+.53*grains);
     }
     vec3 dust = vec3(.86,.43,.13);
     vec3 mist = mix(vec3(.32,.42,.54),horizon,.19);
@@ -132,11 +147,13 @@ vec4 near_weather(vec2 world, float height) {
     float fleck = 0.;
     if (storm.x > .001) {
         vec2 rain = vec2(p.x-world.y*.15,p.y-clock*660.);
-        fleck += storm.x*flecks(rain,vec2(54.,96.),vec2(1.45,18.));
+        fleck += .78*storm.x*rainfall(rain,vec2(41.,77.),1.21);
     }
     if (storm.y > .001) {
         vec2 snow = p-vec2(13.*sin(clock*1.5+p.y*.012),clock*91.);
-        fleck += storm.y*flecks(snow,vec2(74.,68.),vec2(4.6,4.2));
+        snow.y += 8.*sin(p.x*.064-clock*1.8);
+        fleck += storm.y*(.72*flecks(snow,vec2(74.,68.),vec2(4.6,4.2))+
+            .37*flecks(snow+vec2(13.,clock*27.),vec2(51.,47.),vec2(1.7,2.2)));
     }
     if (storm.z > .001) {
         vec2 gust = p-vec2(clock*122.,clock*14.);

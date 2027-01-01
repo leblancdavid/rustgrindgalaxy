@@ -70,18 +70,27 @@ public partial class PlayerController
             };
         }
     }
-    internal IEnumerable<string> CurrentEffects()
+    internal (string Trick, string Ultimate, bool Shield) EffectSources =>
+        (_normal.Item?.ActiveId, _ultimate.Item?.ActiveId, _shield>0);
+
+    internal IEnumerable<string> CurrentEffects(bool compact = false)
     {
+        // Keep both live channels in the three-line ride readout even when
+        // several passive effects and cooldowns are counting down.
+        if (_normal.Item != null)
+            yield return $"{_normal.Item.Active.Name}   ×{ChannelPower:0.##}" +
+                (compact ? "" : $"   {_normal.ActiveTime:0.0}s elapsed");
+        if (_ultimate.Item != null)
+            yield return $"ULT  /  {_ultimate.Item.Active.Name}   ×{UltimateChannelPower:0.##}" +
+                (compact ? "" : $"   {_ultimate.ActiveTime:0.0}s elapsed");
         if (_airLiftUsed) yield return "Air lift spent   ·   Land or catch a rail";
         if (_evadeReadyIn > 0) yield return $"Evade   {Mathf.Ceil(_evadeReadyIn*10)/10:0.0}s until ready";
-        if (UltimateRecovery > 0) yield return $"Ultimate   {Mathf.Ceil(UltimateRecovery*10)/10:0.0}s recovery";
+        // The ride bar already counts down recovery in the Ultimate slot.
+        if (!compact && UltimateRecovery > 0) yield return $"Ultimate   {Mathf.Ceil(UltimateRecovery*10)/10:0.0}s recovery";
         if (PrismReady && !_onPrismLine)
             yield return $"Lumen prism   {Mathf.Ceil(_prismSeconds*10)/10:0.0}s";
         foreach (var (text, until) in _synergyNotices)
             if (until > _clock) yield return text;
-        foreach (var channel in new[] { _normal, _ultimate })
-            if (channel.Item != null)
-                yield return $"{channel.Item.Active.Name}   ×{(channel == _normal ? ChannelPower : UltimateChannelPower):0.##}   {channel.ActiveTime:0.0}s elapsed";
         foreach (var (id, effect) in _timers.Buffs)
             if (effect.Until > _clock && id != "magnet_radius" && (id != "barrier" || _shield > 0))
                 yield return (id == "barrier" ? "Shield" : id.Capitalize()) +

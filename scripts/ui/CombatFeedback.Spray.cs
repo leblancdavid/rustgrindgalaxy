@@ -8,6 +8,7 @@ public partial class CombatFeedback
     private readonly List<Spray> _spray = new();
     private readonly List<(Vector3 A, Vector3 B, FlowSurface Surface, float Born)> _tracks = new();
     private Vector3? _lastSkim;
+    private FlowSurface _lastSurface;
     private (Vector2 At, Vector2 Up, FlowSurface Surface, float Force, float Born) _splash;
     private static readonly Color Foam = new("bcfaff"), Glacier = new("56caff"), Powder = new("edf6ff");
 
@@ -22,7 +23,22 @@ public partial class CombatFeedback
             return;
         }
         float alpha = _settings.ReducedFlash ? .48f : 1;
-        if (tile == null || !_player.IsOnFloor() || !moving) _lastSkim = null;
+        if (!_player.IsOnFloor() || !moving || _player.IsGrinding) _lastSkim = null;
+        else if (tile == null)
+        {
+            // Snow also collects outside Powder Falls. Reject the underside of
+            // bridges, lift platforms and the empty space beyond a ramp lip.
+            if (_player.GetParent() is World world)
+            {
+                var floor = world.ActiveLevel.TileGenerator.ActiveTiles[world.SegmentIndex];
+                float x = _player.Position.X;
+                float y = floor.GetGroundYAt(x-floor.Position.X);
+                if ((MissionRoute.Habitat(floor.Zone)==Biome.Mountain || RideWeather.Snow>.55f)
+                    && y!=-1 && Mathf.Abs(floor.Position.Y+y-_player.Position.Y)<10)
+                    TrackTo(new(x,1-floor.Position.Y-y,0),FlowSurface.Snow,Vector2.Zero,0);
+                else _lastSkim = null;
+            }
+        }
         if (tile != null && _player.IsOnFloor())
         {
             // The rider's box rides on its uphill corner. Anchor the spray and
@@ -52,18 +68,7 @@ public partial class CombatFeedback
                 if (surface == FlowSurface.Water)
                     Fan(at-back*15,-back,up,surface,.36f*power,.7f*alpha*power);
 
-                // Distance sampling keeps the wake continuous between physics
-                // ticks. Break the line on takeoff, even for a short hop.
-                var start = _lastSkim ?? point;
-                var step = start.DirectionTo(point)*9;
-                while (start.DistanceSquaredTo(point) >= 81)
-                {
-                    var end = start+step;
-                    _tracks.Add((start,end,surface,_time));
-                    Scatter(Plane(end)+back*13,back,up,surface,power);
-                    start = end;
-                }
-                _lastSkim = start;
+                TrackTo(point,surface,back,power);
             }
         }
         DrawTracks(alpha);
@@ -85,6 +90,25 @@ public partial class CombatFeedback
             if (age>=p.Life) { _spray.RemoveAt(i); continue; }
             DrawDrop(p,age,alpha);
         }
+    }
+
+    private void TrackTo(Vector3 point,FlowSurface surface,Vector2 back,float spray)
+    {
+        var start = _lastSkim ?? point;
+        if (_lastSurface!=surface || start.DistanceSquaredTo(point)>90*90) start = point;
+        // Record world positions by distance, so the grooves stay fixed during
+        // a camera move. Ordinary snow already has its own powder spray.
+        var step = start.DirectionTo(point)*9;
+        while (start.DistanceSquaredTo(point)>=81)
+        {
+            var end = start+step;
+            if (_tracks.Count==160) _tracks.RemoveAt(0);
+            _tracks.Add((start,end,surface,_time));
+            if (spray>0) Scatter(Plane(end)+back*13,back,_player.GetFloorNormal(),surface,spray);
+            start = end;
+        }
+        _lastSkim = start;
+        _lastSurface = surface;
     }
 
     private void Scatter(Vector2 at,Vector2 side,Vector2 up,FlowSurface surface,float power,bool impact=false)
@@ -165,22 +189,24 @@ public partial class CombatFeedback
         for (int i=_tracks.Count-1;i>=0;i--)
         {
             var (a,b,surface,born) = _tracks[i];
-            float t = (_time-born)/(surface == FlowSurface.Snow ? .95f : .4f);
+            bool snow = surface==FlowSurface.Snow;
+            float t = (_time-born)/(snow ? 3.2f : .4f);
             if (t>=1) { _tracks.RemoveAt(i); continue; }
+            if (Mathf.Abs(a.X-_camera.GlobalPosition.X)>_camera.Size*1.4f) continue;
             bool water = surface == FlowSurface.Water;
             var tint = surface switch
             {
                 FlowSurface.Ice => Glacier, FlowSurface.Lava => Gold.Lerp(Ember,t),
                 FlowSurface.Snow => new Color("6686b0"), _ => Foam
             };
-            float width = water ? 2+3*t : surface == FlowSurface.Snow ? 3.7f : 1.7f;
+            float width = water ? 2+3*t : snow ? 7.8f-1.6f*t : 1.7f;
             for (int s=-1;s<=1;s+=2)
             {
-                var spread = Vector3.Back*(s*(5+(water ? 14*t : 0)));
+                var spread = Vector3.Back*(s*(snow ? 9 : 5+(water ? 14*t : 0)));
                 var edge = Vector3.Back*width;
                 var ink = Fade(tint,alpha*(1-t*t));
                 Quad(a+spread-edge,a+spread+edge,b+spread+edge,b+spread-edge,
-                    ink,ink,a.X*.025f,b.X*.025f,new((float)(water ? Brush.Wave : Brush.Ribbon),0));
+                    ink,ink,a.X*.025f,b.X*.025f,new((float)(water ? Brush.Wave : snow ? Brush.Groove : Brush.Ribbon),s));
             }
         }
     }

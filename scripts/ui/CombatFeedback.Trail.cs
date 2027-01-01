@@ -122,7 +122,7 @@ public partial class CombatFeedback
         var side = Vector3.Zero;
         var data = new Vector2((float)Brush.Ribbon,near ? .1f : .65f);
         var tint = _rider.TrailTint.Lightened(.24f*intensity);
-        float opacity = .54f+.36f*intensity;
+        float opacity = (.67f+.26f*intensity)*(_settings.ReducedFlash ? .55f : 1);
         var ice = tint.Lightened(.58f);
         for (int i=_wake.Count-1;i>0;i--)
         {
@@ -136,11 +136,11 @@ public partial class CombatFeedback
             float v = (_time-_wake[i-1].Born)/life;
             float start = (1-u)*_wake[i].Strength*(near ? 1 : .7f);
             float end = (1-v)*_wake[i-1].Strength*(near ? 1 : .7f);
-            var left = side*(3.2f*start);
-            var right = next*(3.2f*end);
+            var left = side*(4.2f*start);
+            var right = next*(4.2f*end);
             Quad(a-left,a+left,b+right,b-right,Fade(tint,opacity*start),Fade(tint,opacity*end),u,v,data);
-            Quad(a-left*.21f,a+left*.21f,b+right*.21f,b-right*.21f,
-                Fade(ice,.77f*start),Fade(ice,.77f*end),u,v,default);
+            Quad(a-left*.14f,a+left*.14f,b+right*.14f,b-right*.14f,
+                Fade(ice,opacity*start),Fade(ice,opacity*end),u,v,default);
             side = next;
         }
     }
@@ -157,8 +157,9 @@ public partial class CombatFeedback
         if (zone is { } biome && !_settings.ReducedMotion && !_player.IsRecovering &&
             ScatterGround(biome,origin,outward,up,force)) return;
 
+        var at = Plane(MissionView3D.Point(origin));
         var velocity = force>0
-            ? (outward*(34+index*9)+up*_trailRandom.RandfRange(12,52))*force
+            ? (outward*(66+index*15)+up*_trailRandom.RandfRange(11,48))*force
             : outward*_trailRandom.RandfRange(16,42)+up*_trailRandom.RandfRange(20,42);
         float life = force>0 ? .24f+index*.018f : _trailRandom.RandfRange(.26f,.42f);
         var tint = Dust.Lerp(new Color("f9bb73"),RideWeather.Sand)
@@ -170,12 +171,12 @@ public partial class CombatFeedback
             // Overlapping dust catches the track lamps. Leave the bright accents
             // to the fragments, especially on a landing under a light.
             var soil = zone is { } region ? tint.Lerp(Accents[(int)region],.22f).Darkened(.24f) : tint;
-            Smoke(origin+Vector2.Up*2,velocity,Fade(soil,(force>0 ? .63f : .37f)*(1-.73f*RideWeather.Rain)),
-                7+force*6,life+.12f,force>0 ? 15 : 7);
+            Smoke(at+up*2,velocity,Fade(soil,(force>0 ? .69f : .37f)*(1-.73f*RideWeather.Rain)),
+                8+force*7,life+.12f,force>0 ? 15 : 7,surfaceNormal:up);
             _nextDust = _time+1f/12;
         }
         velocity.X += RideWeather.Wind*.18f;
-        _trail.Add((origin,velocity,_time,life,Chip.Dust,tint,RideWeather.Rain));
+        _trail.Add((at,velocity,_time,life,Chip.Dust,tint,RideWeather.Rain));
     }
 
     private float _touchTime = -1;
@@ -205,12 +206,12 @@ public partial class CombatFeedback
             var tail = center+axis*(12+spread*25);
             Sweep(tail,tip+_normal*4,tip+_normal*10,3.4f,Fade(Gold,opacity));
             Filament(tail,tip,1.6f,Fade(Hot,opacity));
-            Glint(tip,6*(1-t),Fade(Hot,opacity),axis.Angle());
+            Stamp(Brush.Optical,tip,new Vector2(12,5)*(1-t),Fade(Gold,opacity),axis.Angle());
             if (_landedCount<2 || _settings.ReducedMotion) continue;
             for (int i=0;i<Mathf.Min(_landedCount+1,6);i++)
             {
                 var star = center+axis*(21+spread*(18+13*i))+_normal*(10+(i%3+1)*14*4*t*(1-t));
-                Glint(star,6*(1-t),Fade(i%2==0 ? Gold : _rider.TrailTint,opacity),s*t*3);
+                Stamp(Brush.Optical,star,new Vector2(8,5)*(1-t),Fade(i%2==0 ? Gold : _rider.TrailTint,opacity),s*t*3);
             }
         }
     }
@@ -365,8 +366,13 @@ public partial class CombatFeedback
             {
                 float pulse = reduced || _settings.ReducedFlash ? 0 : Mathf.Sin(_time*37);
                 var flare = Fade(cooling,(_settings.ReducedFlash ? .46f : 1)*(hot ? .91f : .37f));
-                Stamp(Brush.Flash,contact,new(10+pulse*1.2f,5),flare,direction.Angle());
-                if (hot) Filament(contact-direction*(16+3*pulse),contact,1.17f,flare);
+                Stamp(Brush.Flash,contact,new(13+pulse*1.2f,4),flare,direction.Angle());
+                if (hot)
+                {
+                    float speed = Mathf.Clamp(_player.Velocity.Length()/280,0,1);
+                    Filament(contact-direction*(8+speed*15+2*pulse),contact,1.3f,flare);
+                    Stamp(Brush.Halo,contact-direction*4,new(15,3+3*speed),Fade(cooling,flare.A*.57f),direction.Angle());
+                }
                 if (kind is not (Chip.Leaf or Chip.Arc) && EmitAt(kind==Chip.Rock ? 15 : 7))
                     Smoke(contact,-direction*53+up*21,Fade(Ash.Lerp(cooling,hot ? .2f : .74f),.52f),7,.31f,17);
             }
@@ -381,6 +387,8 @@ public partial class CombatFeedback
                     {
                         var velocity = -direction * _trailRandom.RandfRange(65, 201)
                             + up * _trailRandom.RandfRange(17, i==1 ? 165 : 94);
+                        if (kind==Chip.Filing)
+                            velocity += -direction*Mathf.Min(121,_player.Velocity.Length()*.39f)+up*(i==1 ? 43 : 9);
                         float life = _trailRandom.RandfRange(.16f,.28f);
                         if (kind==Chip.Leaf) { velocity *= .46f; life *= 1.7f; }
                         if (kind==Chip.Arc) life *= .57f;
@@ -419,12 +427,11 @@ public partial class CombatFeedback
             else if (p.Kind == Chip.Filing)
             {
                 center.Y += 320 * age * age;
-                float span = Mathf.Min(age,.09f-.044f*t);
+                float span = Mathf.Min(age,.092f-.056f*t);
                 var tail = center-(p.Velocity+Vector2.Down*(640*age-320*span))*span;
-                var tint = p.Tint.Lerp(Hot,.21f*(1-t));
+                var tint = p.Tint.Lerp(Hot,.42f*(1-t)*(1-t)).Darkened(.23f*t);
                 float alpha = (1-Mathf.SmoothStep(.42f,1,t))*(_settings.ReducedFlash ? .48f : 1);
-                Filament(tail,center,.94f-.54f*t,Fade(tint,alpha));
-                if (p.Life > .23f) Spike(center,center+p.Velocity*.021f,.79f,Fade(Hot,alpha));
+                Filament(tail,center,(.66f+(p.Life-.16f)*3.5f)*(1-.48f*t),Fade(tint,alpha));
             }
             else if (p.Kind != Chip.Dust)
             {

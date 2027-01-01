@@ -16,6 +16,9 @@ internal partial class OrbitPreview : Control
     private GameData _sector;
     private int _count;
     private Color _accent;
+    private Texture2D _arrival;
+    private float _approach = 1, _scan = 1;
+    private Tween _sweep;
     private bool Chart => _markers.Count > 0;
     private bool FrameCraft => Chart && _site?.DestinationType is DestinationType.AbandonedShip
         or DestinationType.RivalShip or DestinationType.AbandonedStation;
@@ -43,6 +46,52 @@ internal partial class OrbitPreview : Control
         QueueRedraw();
     }
 
+    // The flight plays inside the scrollable log. Closing the log immediately
+    // returns focus to the scanner, even while the ship is still in frame.
+    internal void Arrive(GameData data,GameSettings settings)
+    {
+        ShowSector(data);
+        AccessibilityName = $"{Campaign.Title(data)}. {Campaign.Conditions[data.Sector]}";
+        var view = GameUi.PortraitView(this,new(820,410));
+        view.AddChild(ShipModels.Miner(Parts,false));
+        var lens = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal };
+        view.AddChild(lens);
+        view.AddChild(new DirectionalLight3D { RotationDegrees = new(-47,-32,0), LightColor = new("ffe7cb"),
+            LightEnergy = 1.63f, ShadowEnabled = true, DirectionalShadowMaxDistance = 205 });
+        var rim = new DirectionalLight3D { LightColor = _accent, LightEnergy = 2.12f };
+        view.AddChild(rim);
+        _arrival = view.GetTexture();
+        void Frame(float t)
+        {
+            _approach = Mathf.SmoothStep(0,1,t);
+            lens.RotationDegrees = new(-8+4*_approach,-19+19*_approach,0);
+            lens.Position = lens.Basis.Z*100;
+            lens.Size = 32-5*_approach;
+            rim.RotationDegrees = new(-18,119+27*_approach,0);
+            view.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+            QueueRedraw();
+        }
+        if (settings.ReducedMotion) Frame(1);
+        else
+        {
+            Frame(0);
+            CreateTween().TweenMethod(Callable.From<float>(Frame),0f,1f,2.6);
+        }
+    }
+
+    internal void Survey(GameSettings settings)
+    {
+        _sweep?.Kill();
+        _scan = 1;
+        if (settings.ReducedMotion || settings.ReducedFlash) return;
+        _sweep = CreateTween();
+        _sweep.TweenMethod(Callable.From<float>(value =>
+        {
+            _scan = value;
+            QueueRedraw();
+        }),0f,1f,1.15);
+    }
+
     internal void ShowLandings(int count)
     {
         _count = count;
@@ -63,6 +112,7 @@ internal partial class OrbitPreview : Control
     internal void ShowSite(DiscoveryRecord site, bool drill = false)
     {
         bool changed = _site != site;
+        if (changed && _sweep!=null) { _sweep.Kill(); _sweep = null; _scan = 1; }
         _site = site;
         var fleet = Faction.Owner(site);
         _accent = drill ? EquipmentArt.Mineral(site.SecondaryMineral) :
@@ -177,6 +227,11 @@ internal partial class OrbitPreview : Control
         bool planet = kind is DestinationType.Planet or DestinationType.BarrenPlanet or DestinationType.MineralWorld;
         var center = Size*new Vector2(Chart ? .5f : _sector != null ? .69f : .53f,.5f);
         float radius = Radius;
+        if (_arrival!=null)
+        {
+            center = Size*new Vector2(.84f-.043f*_approach,.3f);
+            radius = Size.Y*.87f;
+        }
         if (radius <= 0) return;
         // The expedition preview shows the craft facing the selected site.
         // Leave the drill, Bridge chart and sector views at their own scale.
@@ -241,6 +296,18 @@ internal partial class OrbitPreview : Control
             DrawTextureRect(craft,new Rect2(center-size*.5f,size),false);
         }
 
+        if (_arrival!=null)
+        {
+            float w = Mathf.Min(316,Size.X*.44f);
+            var ship = Size*new Vector2(.53f+.12f*_approach,.6f);
+            DrawTextureRect(_arrival,new Rect2(ship-new Vector2(w*.5f,w*.25f),new Vector2(w,w*.5f)),false);
+            GameUi.Wash(this,new(0,0,Size.X*.68f,Size.Y),GameUi.Ink,new Color(GameUi.Ink,0));
+            DrawString(GameUi.Italic,new(18,27),$"SECTOR  {_sector.Sector+1:00}   /   ARRIVAL",fontSize:14,modulate:_accent);
+            DrawString(GameUi.Italic,new(16,64),Campaign.Sectors[_sector.Sector].ToUpperInvariant(),fontSize:31,modulate:GameUi.Cream);
+            DrawString(GameUi.Body,new(18,91),Campaign.Conditions[_sector.Sector],fontSize:16,modulate:GameUi.Paper);
+            DrawString(GameUi.Italic,new(18,114),Campaign.Progress(_sector),fontSize:13,modulate:GameUi.Mint);
+            return;
+        }
         if (_sector != null)
         {
             DrawColoredPolygon([Vector2.Zero,new(379,0),new(326,Size.Y),new(0,Size.Y)],new Color(GameUi.Ink,.89f));
@@ -253,6 +320,22 @@ internal partial class OrbitPreview : Control
             return;
         }
         if (!Chart || _site == null) return;
+        if (_scan<1)
+        {
+            // Sweep behind the live markers. Pins stay at their final hit
+            // positions and the player can launch on the first frame.
+            float x = _scan*(Size.X+58);
+            GameUi.Wash(this,new(x-58,28,58,Size.Y-56),new Color(tint,0),new Color(tint,.21f));
+            DrawLine(new(x,28),new(x,Size.Y-28),new Color(tint,.76f),1.5f);
+            for (int i=0;i<_markers.Count;i++)
+            {
+                var button = _markers[i];
+                if (!button.Visible) continue;
+                var pin = button.Position+PinOffset(i);
+                float t = (x-pin.X)/115;
+                if (t>=0 && t<1) DrawArc(pin,16+17*t,0,Mathf.Tau,40,new Color(tint,1-t),2,true);
+            }
+        }
         var band = new Color(GameUi.Ink,.9f);
         DrawRect(new(0,0,Size.X,28),band);
         DrawRect(new(0,Size.Y-28,Size.X,28),band);

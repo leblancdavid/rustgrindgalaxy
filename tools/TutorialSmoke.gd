@@ -61,7 +61,9 @@ func run():
 	await frames(40)
 	var guide = current_scene.get_node("Hud/RideGuide")
 	var rider = current_scene.get_node("Player")
+	var grade = current_scene.get_node("Hud/Style")
 	assert(rider.is_on_floor())
+	assert(not grade.visible) # Arriving from orbit earns no jump grade.
 	var sounds = root.get_node("GameState/Sounds")
 	assert(guide.visible and guide.text.contains("crystals"),"%s at %s" % [guide.text,rider.position])
 	ride_button(JOY_BUTTON_A,true)
@@ -69,6 +71,7 @@ func run():
 	assert(guide.text.contains("Release [A], then tap [X]"))
 	ride_button(JOY_BUTTON_A,false)
 	await frames(75)
+	assert(grade.visible and grade.text.contains("PERFECT"),grade.text)
 	await tap(KEY_I)
 	current_scene.get_node("Hud/Loadout").find_child("Slot4",true,false).grab_focus()
 	await tap(KEY_ENTER)

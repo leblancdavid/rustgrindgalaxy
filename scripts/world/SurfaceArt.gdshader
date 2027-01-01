@@ -23,6 +23,21 @@ varying vec3 pos;
 varying vec3 plane;
 varying float exposure;
 
+// The droplets disturb the reflected light on the exposed metal. Their
+// centers stay in deck space, independent of camera travel or board speed.
+float rain_ring(vec2 p) {
+    vec2 tile = floor(p/21.);
+    float cycle = clock*1.58+hash(tile);
+    vec2 seed = tile+floor(cycle)*7.;
+    vec2 center = .32+.36*vec2(hash(seed+31.),hash(seed+21.));
+    vec2 d = (fract(p/21.)-center)*21.;
+    float age = fract(cycle);
+    float edge = length(d)-6.5*age*(2.-age);
+    float rim = 1.-smoothstep(.21,1.05,abs(edge));
+    float echo = 1.-smoothstep(.14,.93,abs(edge+2.));
+    return (rim+.4*echo)*(.62+.38*smoothstep(-2.,2.,d.y))*(1.-smoothstep(.18,.87,age));
+}
+
 void vertex() {
     pos = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
     vec3 face = MODEL_NORMAL_MATRIX*NORMAL;
@@ -183,7 +198,8 @@ void fragment() {
             float film = rain*smoothstep(.07,.54,grain+.22*value);
             ALBEDO *= 1.-.36*film;
             ROUGHNESS = mix(ROUGHNESS,.19,film);
-            float ripple = sin(pos.z*1.3+clock*3.+value*12.)*1.6;
+            float ring = rain_ring(pos.xz)*smoothstep(.67,.98,exposure);
+            float ripple = sin(pos.z*1.3+clock*3.+value*12.)*1.6+ring*3.;
             vec3 shine = vec3(0.);
             for (int i=0; i<source_count; i++) {
                 vec3 d = sources[i].xyz-pos;
@@ -199,6 +215,7 @@ void fragment() {
             float strip = 1.-smoothstep(board.z*.62,board.z+6.,across);
             float band = 1.-smoothstep(1.,13.,abs(pos.z-9.-height*.53+ripple));
             shine += board_tint*1.2*reach*strip*(.18+band)*board.w;
+            shine += ring*(vec3(.16,.24,.32)+shine*.58);
             EMISSION = shine*film*(.48+.52*smoothstep(-24.,20.,pos.z));
         }
         if (plane.z > .95 && pos.z > 32.9) {

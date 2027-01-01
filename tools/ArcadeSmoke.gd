@@ -140,7 +140,9 @@ func run():
 	assert(player.LastLandingPerfect and find("Style").text.contains("Kickflip"))
 	assert(find("StyleScore").accessibility_name == "Style C: 175 points")
 	var pulse = Input.get_joy_vibration_strength(0)
-	assert(is_equal_approx(pulse.x,.09) and pulse.y>.3,str(pulse))
+	assert(pulse.x>.09 and pulse.x<=.231 and pulse.y>.32 and pulse.y<=.651,str(pulse))
+	player.ApplySpeedBoost(1.0,.01,Vector2.ZERO,1.0)
+	assert(Input.get_joy_vibration_strength(0)==pulse) # Boost cannot cut off a hard landing.
 	await capture("arcade-combo")
 	await tap(KEY_ESCAPE)
 	assert(paused)

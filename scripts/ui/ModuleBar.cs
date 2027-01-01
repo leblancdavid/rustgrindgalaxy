@@ -132,17 +132,18 @@ public partial class ModuleBar : Control
             // Let the active socket light up the strip. Idle slots share the
             // background and are separated by short instrument ticks.
             DrawLine(new(x-3,18),new(x-3,74),column==0 ? rule : new("58779969"));
+            var accent = i == UltimateSlot && (_active & UltimateBit) == 0 ? Gold : GameUi.Cyan;
             if (lit)
             {
-                GameUi.Wash(this,new(x,9,Step-5,70),new Color(GameUi.Cyan,.31f),new Color(GameUi.Cyan,0),true);
-                DrawLine(new(x,9),new(x+Step-5,9),GameUi.Cyan,2);
+                GameUi.Wash(this,new(x,9,Step-5,70),new Color(accent,.31f),new Color(accent,0),true);
+                DrawLine(new(x,9),new(x+Step-5,9),accent,2);
             }
             string key = EquipmentArt.Keys[i];
             int keyWidth = key.Length <= 2 ? 23 : 43;
             var ink = item == null ? GameUi.Muted : GameUi.Paper;
-            if (lit) GameUi.Slab(this,new(x+3,12,keyWidth+2,18),Gold,3);
+            if (lit) GameUi.Slab(this,new(x+3,12,keyWidth+2,18),accent,3);
             DrawString(GameUi.Display,new(x+4,26),key,HorizontalAlignment.Center,keyWidth,key.Length > 5 ? 11 : 13,
-                lit ? Ink : item == null ? GameUi.Muted : GameUi.Cyan);
+                lit ? Ink : item == null ? GameUi.Muted : GameUi.Paper);
             if (item != null)
             {
                 if (!item.IsPracticeSample) new EquipmentArt.LevelBadge(item).Draw(this,new(x+62,22));
@@ -183,9 +184,8 @@ public partial class ModuleBar : Control
                 _ => -1
             };
             if (item == null || fill < 0) continue;
-            GameUi.Slab(this,new(x+2,73,70,4),Ink,2);
-            var color = i == UltimateSlot && (_active & UltimateBit) == 0 ? Gold : GameUi.Cyan;
-            if (fill > 0) GameUi.Slab(this,new(x+2,73,70*fill,4),color,2);
+            GameUi.Slab(this,new(x+2,74,70,4),new Color("354658"),2);
+            if (fill > 0) GameUi.Slab(this,new(x+2,74,70*fill,4),accent,2);
         }
     }
 }

@@ -88,6 +88,8 @@ public partial class GameAudio
             _ => Cue.Hit
         };
         bool accent = critical && !periodic;
+        if (!periodic && !_press && (accent || dealt>=25))
+            Play(Cue.Hammer,accent ? -2 : -4,armored ? .83f : 1,dx);
         if (!(cracked && TryPlay(Cue.Crack, accent ? -2 : 0, dx:dx)))
         {
             float gain = periodic && !destroyed ? -8 : accent ? -3 : 0;

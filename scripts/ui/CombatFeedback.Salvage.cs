@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 public partial class CombatFeedback
 {
-    private readonly List<(Vector2 Item, Color Tint, float Scan)> _tractors = new();
+    private readonly List<(Vector3 Item, Color Tint, float Scan, float Height)> _tractors = new();
 
     internal void BreakSalvage(Vector3 center, Node2D source)
     {
@@ -15,44 +15,37 @@ public partial class CombatFeedback
         AddImpact(null,Plane(center),Vector2.Down,null,material,.88f,lethal:true);
     }
 
-    internal void Tractor(Vector3 item, Color tint, float scan = 0) =>
-        _tractors.Add((Plane(item),tint,scan));
+    internal void Tractor(Vector3 item, Color tint, float scan = 0, float height = 0) =>
+        _tractors.Add((item,tint,scan,height));
 
     private void DrawTractors()
     {
         if (_tractors.Count == 0) return;
-        var pack = Plane(_rider.Pack);
+        var port = _rider.Pack;
+        var pack = Plane(port);
+        var socket = MissionView3D.AtDepth(_camera,port,-15);
         float strength = (_settings.ReducedFlash ? .45f : 1) / Mathf.Sqrt(_tractors.Count);
-        foreach (var (item,tint,scan) in _tractors)
+        foreach (var (item,tint,scan,height) in _tractors)
         {
-            var axis = item.DirectionTo(pack);
-            var side = axis.Orthogonal();
-            float length = item.DistanceTo(pack);
+            // Project both ends behind the suit. The visor occludes the beam
+            // even when a crystal crosses the rider during a turn.
+            var mouth = MissionView3D.AtDepth(_camera,item,-15);
+            float length = mouth.DistanceTo(socket);
             float alpha = .72f*strength*Mathf.SmoothStep(6,24,length)*(1-Mathf.SmoothStep(185,290,length));
             if (alpha > 0)
             {
-                // A broad, translucent mouth tapers to the pack. The curved
-                // bands travel inward at a constant speed as the cone closes.
-                Paint(item,pack,side*11,side*2,Fade(Ion,.19f*alpha),Fade(Ion,.36f*alpha),Brush.Ribbon);
-                for (int s=-1;s<=1;s+=2)
-                    Strip(item+side*(s*8),pack+side*s,side*.55f,side*.24f,
-                        Fade(tint,.37f*alpha),Fade(Ion,.66f*alpha));
-                for (float d=Mathf.PosMod(_time*113,22);d<length;d+=22)
-                {
-                    float u = d/length;
-                    var p = item.Lerp(pack,u);
-                    float width = 8-6*u;
-                    float fade = Mathf.Sin(Mathf.Pi*u)*alpha;
-                    Crescent(p,axis,2,width*2,1.3f,Fade(Ion,.65f*fade));
-                    Filament(p-axis*6,p,.72f,Fade(Hot,.75f*fade));
-                }
+                var side = mouth.DirectionTo(socket).Cross(Vector3.Back);
+                // Keep the UVs rectangular. Apply the taper in the shader
+                // so the bands have no diagonal crease through the quad.
+                Quad(mouth-side*12,mouth+side*12,socket+side*12,socket-side*12,
+                    Fade(tint.Lerp(Ion,.31f),alpha),Fade(Ion,alpha),0,1,new((float)Brush.Tractor,length));
             }
             if (scan <= 0) continue;
             // Follow the same rising cut as Transport.gdshader. Bright grains
             // lift from the cut and converge on the live pack socket.
             float glow = strength*Mathf.Sin(scan*Mathf.Pi);
-            var front = item + Vector2.Up*Mathf.Lerp(-14,14,scan);
-            Glow(front-Vector2.Right*9,front+Vector2.Right*9,Vector2.Up*3,Fade(Ion,.58f*glow));
+            var front = Plane(item+_camera.GlobalBasis.Y*height);
+            Stamp(Brush.Optical,front,new(14,3),Fade(Ion,.68f*glow));
             for (int i=0;i<13;i++)
             {
                 float t = Mathf.PosMod(i*.618f + scan*1.4f,1);

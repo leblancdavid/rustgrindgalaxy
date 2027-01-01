@@ -222,7 +222,8 @@ func run():
 		Input.action_release(action)
 	var view = root.get_camera_3d().get_parent()
 	var impacts = view.get_node("ImpactGeometry").mesh
-	var record = "--motion" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless"
+	var rendered = DisplayServer.get_name()!="headless"
+	var record = "--motion" in OS.get_cmdline_user_args() and rendered
 	for node in get_nodes_in_group("salvage")+get_nodes_in_group("breakables"): node.queue_free()
 	for enemy in get_nodes_in_group("mobs"): enemy.process_mode = Node.PROCESS_MODE_DISABLED
 	for layer in world.find_children("*","CanvasLayer",true,false): layer.visible = false
@@ -264,6 +265,14 @@ func run():
 		if tick==4:
 			assert(gem.position.x<origin.x+76 and impacts.get_surface_count()==1)
 			assert(world.GetTotalCollectedMinerals()==before)
+			if rendered:
+				var beam = impacts.surface_get_arrays(0)
+				var found = 0
+				for i in beam[Mesh.ARRAY_TEX_UV2].size():
+					if beam[Mesh.ARRAY_TEX_UV2][i].x!=15: continue
+					assert(beam[Mesh.ARRAY_VERTEX][i].z<0) # Behind the helmet.
+					found+=1
+				assert(found==6)
 		if not collected and not is_instance_valid(gem):
 			collected = true
 			assert(is_instance_valid(model) and world.GetTotalCollectedMinerals()==before+1)
@@ -273,7 +282,7 @@ func run():
 				var scan = face.get_shader_parameter("sweep")
 				assert(scan.w>0 and scan.w<1 and Vector3(scan.x,scan.y,scan.z).is_equal_approx(model.position))
 				dissolved = true
-		if not record and DisplayServer.get_name()!="headless" and tick in [4,24]:
+		if not record and rendered and tick in [4,24]:
 			await capture("salvage-pull" if tick==4 else "salvage-transfer")
 			continue
 		if record and tick%2==0: await motion_frame("salvage",0,tick)

@@ -143,6 +143,8 @@ public sealed class GameSettings
         };
         UsingPad = pad >= 0;
         if (pad == Pad) return;
+        if (Pad>=0 && _impactUntil>Time.GetTicksMsec()) Input.StopJoyVibration(Pad);
+        _impactUntil = 0;
         Pad = pad;
         var name = pad < 0 ? "" : Input.GetJoyName(pad).ToLowerInvariant();
         _sony = name.Contains("sony") || name.Contains("playstation") || name.Contains("dual");
@@ -154,16 +156,24 @@ public sealed class GameSettings
         for (int i = 0; i < EquipmentArt.Keys.Length; i++) EquipmentArt.Keys[i] = NameOf(i+2);
     }
     private ulong _impactUntil;
-    public void Rumble(float strength = 1)
+    internal enum Pulse { Grind, Ride, Strike, Landing, Hull }
+    private Pulse _pulsePriority;
+    internal void HullPulse(PlayerController.HullStrike hit)
+    {
+        // Fast motor for the glassy snap; low motor for transmitted force.
+        if (hit.ShieldBroken) BoardPulse(.73f,.24f+.45f*hit.Through,.17f,Pulse.Hull);
+        else if (hit.Through>0) BoardPulse(.21f+.07f*hit.Through,.62f*hit.Through,.15f,Pulse.Hull);
+        else BoardPulse(.41f,.055f,.064f,Pulse.Strike);
+    }
+
+    internal void BoardPulse(float weak,float strong,float seconds,Pulse priority = Pulse.Ride)
     {
         if (!Vibration || Pad<0) return;
-        _impactUntil = Time.GetTicksMsec()+155;
-        Input.StartJoyVibration(Pad,.28f*strength,.62f*strength,.15f);
-    }
-    internal void BoardPulse(float weak,float strong,float seconds)
-    {
-        if (Vibration && Pad>=0 && Time.GetTicksMsec()>=_impactUntil)
-            Input.StartJoyVibration(Pad,weak,strong,seconds);
+        ulong now = Time.GetTicksMsec();
+        if (now<_impactUntil && priority<=_pulsePriority) return;
+        _pulsePriority = priority;
+        _impactUntil = now+(ulong)Mathf.CeilToInt(seconds*1000);
+        Input.StartJoyVibration(Pad,weak,strong,seconds);
     }
     public static string LeftAction { get; private set; } = "ui_left";
     public static bool UsingPad { get; private set; }

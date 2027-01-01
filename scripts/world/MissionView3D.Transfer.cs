@@ -65,12 +65,26 @@ public partial class MissionView3D
                 target.Y = Mathf.Max(target.Y,headroom-arena.Position.Y-arena.RightGroundY);
                 if (!steady) zoom += 26;
             }
-            if (!steady && _intro<1.32f)
+            if (_intro<1.32f && !_world.Player.IsDead && !boss.Enraged && !boss.PressWarning)
             {
                 float sight = 1-Mathf.SmoothStep(.48f,1.32f,_intro);
                 float rider = _world.Player.Position.X;
+                float side = Mathf.Sign(boss.Position.X-rider);
+                if (boss.IsWarden && !_preferences.ReducedFlash)
+                {
+                    // Rake a light over the armor from the outer edge inward.
+                    // Leave the press countdown and shot lamps in charge once
+                    // an attack begins. Share the six ordinary combat lights.
+                    float sweep = steady ? .5f : Mathf.SmoothStep(0,.92f,_intro);
+                    var key = Point(boss.GlobalPosition)+new Vector3(side*(65-113*sweep),38-34*sweep,15);
+                    var tint = PlaceholderModels.TrophyLight(boss.Sector);
+                    _combatLights.Offer(key,tint,143,sight*4.2f*Mathf.SmoothStep(0,.16f,_intro));
+                }
+                if (steady) return;
+                float wide = 1-Mathf.SmoothStep(.22f,1.05f,_intro);
+                zoom += (boss.IsCrown ? 53 : 36)*wide;
                 float margin = Mathf.Max(0,_camera.Size*GetViewport().GetVisibleRect().Size.Aspect()*.5f-73);
-                float reveal = Mathf.Clamp((boss.Position.X-rider)*.5f,-margin,margin);
+                float reveal = Mathf.Clamp((boss.Position.X-rider)*(.5f+.086f*wide),-margin,margin);
                 target.X = Mathf.Lerp(target.X,rider+reveal,sight);
             }
         }
@@ -83,13 +97,15 @@ internal sealed class MissionTransfer
 {
     private const float Duration = 1.35f;
     private readonly MeshInstance3D _column, _mark;
+    private readonly Color? _discovery;
     private readonly ShaderMaterial _beam = new() { Shader = GD.Load<Shader>("res://scripts/world/OrbitalBeam.gdshader") };
     private float _age;
     internal bool Leaving { get; private set; }
     internal float Lift { get; private set; }
 
-    internal MissionTransfer(Node3D view,LevelTile start,float x)
+    internal MissionTransfer(Node3D view,LevelTile start,float x,Color? discovery)
     {
+        _discovery = discovery;
         _column = new MeshInstance3D {
             Name = "OrbitalBeam", Basis = MissionView3D.RideBasis,
             Mesh = new QuadMesh { Size = new(156,720), CenterOffset = Vector3.Up*360 },
@@ -146,6 +162,12 @@ internal sealed class MissionTransfer
         if (!_column.Visible || settings.ReducedFlash) return;
         float strength = Mathf.SmoothStep(.06f,.34f,_age)*(1-Mathf.SmoothStep(.44f,1.13f,_age));
         lights.Offer(_column.Position+Vector3.Up*16,new("54e6ff"),87,3.6f*strength);
+        if (!Leaving && _discovery is { } tint)
+        {
+            float scan = Mathf.SmoothStep(.05f,Duration,_age);
+            var position = _column.Position+new Vector3(58+224*scan,17,8);
+            lights.Offer(position,tint,127,3.7f*Mathf.Sin(scan*Mathf.Pi));
+        }
     }
 
     internal void Frame(ref Vector3 target,ref float zoom)
@@ -153,5 +175,10 @@ internal sealed class MissionTransfer
         float wide = 1-Mathf.SmoothStep(.12f,Duration,_age);
         target.Y += 31*wide;
         zoom += 45*wide;
+        if (!Leaving && _discovery.HasValue)
+        {
+            target.X += 38*wide;
+            zoom += 53*wide;
+        }
     }
 }

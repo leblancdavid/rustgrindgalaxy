@@ -4,7 +4,11 @@ public partial class CombatFeedback
 {
     // Keep one surface per batch. The shared UVs follow the curve through every
     // bend, so filaments and fractures don't restart at segment boundaries.
-    private enum Brush { Plain, Ribbon, Fire, Crystal, Wave, Shield, Bubble, Flash, Halo, Spark, Foam }
+    private enum Brush
+    {
+        Plain, Ribbon, Fire, Crystal, Wave, Shield, Bubble, Flash, Halo, Spark, Foam,
+        Tracer, Vortex, Optical, Discharge, Tractor, Groove
+    }
 
     private bool Crossed(float when) => _previousTime<=when && when<_time && !_settings.ReducedMotion;
 

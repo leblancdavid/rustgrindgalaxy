@@ -179,7 +179,11 @@ public partial class MissionView3D : Node3D
         _models.BuildSky(this,mission,tiles);
         if (mission.Goal == MissionGoal.Escape) _escape = new EscapeFront(this,mission.RunSeed);
         if (!mission.Practice && mission.Race == null)
-            _transfer = new MissionTransfer(this,tiles[0],world.Player.GlobalPosition.X);
+        {
+            _transfer = new MissionTransfer(this,tiles[0],world.Player.GlobalPosition.X,
+                mission.FirstVisit ? EquipmentArt.Mineral(mission.PrimaryMineral) : null);
+            if (mission.FirstVisit && !_preferences.ReducedMotion) FrameHeight(_camera,RideViewSize+98);
+        }
         if (mission.Power > 0 && !mission.Practice) BuildSectorRig(mission);
         _rider = new RiderModel(this,world.Player,_models);
         _feedback.Initialize(_camera,world.Player,_rider);
@@ -291,19 +295,10 @@ public partial class MissionView3D : Node3D
         }
         else if (source is BombBot or BiomeMob)
         {
-            var warning = Ring(new Color("ff473d"));
-            warning.Visible = false;
+            var warning = _models.AttackWarning(model);
             _warnings.Add((EnemyBase)source, warning);
-            model.AddChild(warning);
-            warning.Scale = Vector3.One * (source is BombBot bomb ? bomb.ExplosionRadius : 24);
             if (source is BiomeMob { Species.Attack: MobAttack.Snipe or MobAttack.Dive or MobAttack.Ram or MobAttack.RushShot })
-            {
-                var path = _models.Box(warning, default, Vector3.One, new Color("ff4356"));
-                path.TopLevel = true;
-                path.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-            }
-            // A radius belongs to the attack plane, even when the hull is end-on.
-            warning.TopLevel = true;
+                _models.AttackWarning(warning,path:true);
         }
         model.Position = Point(source.GlobalPosition, model.Position.Z);
         model.Rotation = new Vector3(0, 0, -source.GlobalRotation);
@@ -677,9 +672,10 @@ public partial class MissionView3D : Node3D
                     TurnEnemy(enemy,turn,player.GlobalPosition.X,(float)delta);
                     if (enemy is BombBot bomb)
                     {
-                        _warnings[bomb].Visible = !extracting && bomb.FuseRemaining >= 0;
-                        _warnings[bomb].Position = Point(bomb.GlobalPosition,10);
-                        ((OrdnanceRig)model).Roll(bomb,(float)delta,_preferences);
+                        float fuse = ((OrdnanceRig)model).Roll(bomb,(float)delta,_preferences);
+                        var warning = _warnings[bomb];
+                        warning.Visible = !extracting && bomb.FuseRemaining >= 0;
+                        if (warning.Visible) ShowWarning(warning,bomb.GlobalPosition,bomb.ExplosionRadius,fuse);
                     }
                     if (enemy is CombatDroneEnemy drone)
                     {
@@ -718,7 +714,7 @@ public partial class MissionView3D : Node3D
             }
         }
         _rider.LookAhead(threat,(float)delta);
-        _models.StirPlants(player,mobWake);
+        _models.StirPlants(player,mobWake,playing ? (float)delta : 0);
         // Use this frame's rider and board transforms for the shield, wake and cast lights.
         if (!_world.IsMissionComplete())
             _world.Sounds.Landscape(player, _feedback.RideWeather, previous, tile, blend, (float)delta);

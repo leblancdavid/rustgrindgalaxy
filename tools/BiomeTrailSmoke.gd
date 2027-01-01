@@ -133,6 +133,43 @@ func run():
 		assert(rider.is_on_floor() and mesh.get_surface_count()==1,str(i))
 		if i in [4,5,16,18,20]: assert(smoke.get_surface_count()==1)
 		await capture("biome-ride-"+str(i))
+		if i==2 and DisplayServer.get_name()!="headless":
+			var ridge = view.get_node("NearRidge")
+			var plants = ridge.find_children("*","MultiMeshInstance3D",true,false).filter(
+				func(n): return n.multimesh.use_custom_data)[0].material_override
+			var wake = plants.get_shader_parameter("board_wake")
+			var spring = plants.get_shader_parameter("rebound")
+			assert(wake.z>.5 and spring.z<0 and spring.x<wake.x-16,str([wake,spring]))
+			rider.velocity = Vector2.ZERO
+			await frames(2)
+			assert(plants.get_shader_parameter("board_wake").z==0 and plants.get_shader_parameter("rebound").z<0)
+			await frames(28)
+			assert(plants.get_shader_parameter("rebound").z==0)
+		if i==5 and DisplayServer.get_name()!="headless":
+			var grooves = mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+			assert(grooves.has(Vector2(16,-1)) and grooves.has(Vector2(16,1)))
+			rider.velocity = Vector2.ZERO
+			await frames(84)
+			assert(mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2].has(Vector2(16,1)))
+			paused = true
+			await capture("snow-tracks")
+			var tracks = root.get_texture().get_image()
+			view.get_node("AttackGeometry").hide()
+			await capture("snow-clear")
+			var bare = root.get_texture().get_image()
+			var changed = 0
+			for y in range(tracks.get_height()/3,tracks.get_height()*2/3):
+				for x in range(tracks.get_width()/2):
+					var diff = tracks.get_pixel(x,y)-bare.get_pixel(x,y)
+					if absf(diff.g)>.085: changed+=1
+			print("Snow grooves at rest: ",changed," changed pixels")
+			assert(changed>tracks.get_width()/3)
+			view.get_node("AttackGeometry").show()
+			paused = false
+			options.SetFeedback(true,false)
+			await frames(4)
+			assert(mesh.get_surface_count()==0)
+			options.SetVisualOptions(false)
 		rider.position.y -= 99
 		rider.velocity = Vector2(0,210)
 		await frames(4)

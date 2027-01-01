@@ -14,7 +14,7 @@ internal partial class OrdnanceRig : Node3D
     private float? _lastX;
     private GroundStride _suspension;
 
-    internal void Roll(BombBot bot, float dt, GameSettings settings)
+    internal float Roll(BombBot bot, float dt, GameSettings settings)
     {
         _clock += dt;
         float travel = bot.GlobalPosition.X-(_lastX ?? bot.GlobalPosition.X);
@@ -31,6 +31,7 @@ internal partial class OrdnanceRig : Node3D
         Eye.Position = new(1.45f*scan,1+.53f*scan,13);
         Wheel.Position = settings.ReducedMotion ? default :
             new(0,.86f*_suspension.Air-.93f*_suspension.Land+.34f*charge*Mathf.Sin(_clock*21),0);
+        return charge;
     }
 
     internal void Aim(CombatDroneEnemy drone, Vector2 target, float dt, GameSettings settings, float facing)
@@ -72,6 +73,18 @@ public sealed partial class PlaceholderModels
 {
     private ArrayMesh _tread;
     private readonly ShaderMaterial _burstLens = new() { Shader = GD.Load<Shader>("res://scripts/world/BurstLens.gdshader") };
+    private readonly ShaderMaterial _warning = new() {
+        Shader = GD.Load<Shader>("res://scripts/world/AttackWarning.gdshader"), RenderPriority = 1 };
+
+    internal MeshInstance3D AttackWarning(Node3D parent,bool path = false)
+    {
+        var cue = new MeshInstance3D {
+            Name = path ? "AttackPath" : "WarningRing", Mesh = _halo, MaterialOverride = _warning,
+            Visible = false, TopLevel = true, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        parent.AddChild(cue);
+        if (path) cue.SetInstanceShaderParameter("path",true);
+        return cue;
+    }
 
     internal MeshInstance3D BurstLens(Node3D mount, int side, Vector3? optic = null)
     {

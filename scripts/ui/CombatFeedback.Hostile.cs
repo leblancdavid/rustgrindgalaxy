@@ -169,44 +169,45 @@ public partial class CombatFeedback
 
     private void DrawFlightPath(ProjectileModel round, float alpha)
     {
-        var path = round.History;
-        var last = path[0];
-        var half = path[0].DirectionTo(path[1]).Orthogonal()*3;
-        var edge = Fade(round.Tail,alpha*.85f);
-        var core = Fade(Hot,alpha);
+        var previous = round.TrailPoint(0);
+        var last = previous;
+        var half = Vector2.Zero;
+        var edge = Fade(round.Tail,alpha);
         var fork = last;
         float phase = _settings.ReducedFlash ? 0 : _time*9;
+        int steps = round.Coils ? 2 : 1;
         for (int i=1;i<round.Samples;i++)
         {
-            var side = path[i-1].DirectionTo(path[i]).Orthogonal();
+            var point = round.TrailPoint(i);
+            var side = previous.DirectionTo(point).Orthogonal();
+            if (side == Vector2.Zero) continue;
+            if (half==Vector2.Zero) half = side*5;
             // On the return leg the tangent flips. Keep the two edges in
             // the same order so the strip doesn't cross itself at the turn.
             if (side.Dot(half)<0) side = -side;
-            for (int step=1;step<=2;step++)
+            for (int step=1;step<=steps;step++)
             {
-                float part = step*.5f;
-                float u = (i-1+part)/(round.Samples-1);
-                var center = path[i-1].Lerp(path[i],part);
-                float wave = Mathf.Sin(u*7.5f-phase)*u;
-                var p = center+side*(wave*(round.Coils ? 4.5f : 2.1f));
-                var next = side*((1-u)*(3+u*1.5f));
-                // Both edges and colors meet at each sample, including the hot center.
-                var tint = Fade(round.Tail,alpha*.85f*(1-u*u));
-                var thread = Fade(Hot.Lerp(round.Tail,u),alpha*(1-u));
-                float u0 = (i-1+part-.5f)/(round.Samples-1);
-                Paint(last,p,half*1.37f,next*1.37f,edge,tint,Brush.Ribbon,1-u0,1-u);
-                Strip(last,p,half*.36f,next*.36f,core,thread);
+                float part = (float)step/steps;
+                float u = (i-1+part)/(round.History.Length-1);
+                var center = previous.Lerp(point,part);
+                // Only recall and helix weave around the actual trajectory.
+                float wave = round.Coils ? Mathf.Sin(u*9-phase)*u*4.8f : 0;
+                var p = center+side*wave;
+                var next = side*(5-3.6f*u);
+                var tint = Fade(round.Tail,alpha*(1-Mathf.SmoothStep(.34f,1,(i-1+part)/(round.Samples-1))));
+                float u0 = (i-1+part-1f/steps)/(round.History.Length-1);
+                Paint(last,p,half,next,edge,tint,Brush.Tracer,u0,u);
                 if (round.Coils)
                 {
-                    var other = center-side*(wave*5);
-                    Strip(fork,other,half*.46f,next*.46f,edge,tint);
+                    var other = center-side*wave;
+                    Paint(fork,other,half*.45f,next*.45f,edge,tint,Brush.Ribbon,u0,u);
                     fork = other;
                 }
                 last = p;
                 half = next;
                 edge = tint;
-                core = thread;
             }
+            previous = point;
         }
     }
 
@@ -220,7 +221,6 @@ public partial class CombatFeedback
             Sweep(port,turn,end,4+charge*3,Fade(color,.78f*alpha),1);
             Sweep(port,turn,port.Lerp(end,.77f),1.8f,Fade(Hot,alpha),1);
         }
-        foreach (var round in _tracers) DrawFlightPath(round,alpha);
         foreach (var (point,axis,born,shot) in _muzzles)
         {
             float age = (_time-born)/.16f;

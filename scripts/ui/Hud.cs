@@ -1,4 +1,5 @@
 using Godot;
+using System.Collections.Generic;
 using System.Linq;
 
 public partial class Hud : CanvasLayer
@@ -146,9 +147,26 @@ public partial class Hud : CanvasLayer
     private readonly HBoxContainer _cargo = new() { Name = "Cargo", MouseFilter = Control.MouseFilterEnum.Ignore };
     private int _lastSegment = -1, _previewed = -1;
     private int _lastRaw = -1, _lastScrap = -1;
-    private readonly Label _effects = new() { MouseFilter = Control.MouseFilterEnum.Ignore, Position = new(16,55) };
-    internal float CastCaptionTop => _effects.Position.Y + (_effects.Text.Length == 0 ? 0 : _effects.GetMinimumSize().Y + 5);
-    private ulong _nextEffects;
+    private readonly Label _effects = new() { Name = "ActiveEffects", MouseFilter = Control.MouseFilterEnum.Ignore, Position = new(16,51) };
+    internal float CastCaptionTop => _effects.Position.Y + (_effects.Text.Length == 0 ? 0 : _effects.GetMinimumSize().Y + 3);
+    private (string Trick, string Ultimate, bool Shield) _effectSources;
+    private int _powerHundredths;
+    internal bool ShowsChannel(string id,bool ultimate) =>
+        id == (ultimate ? _effectSources.Ultimate : _effectSources.Trick);
+
+    // Read the controls once per draw, even when a dozen hits compete for space.
+    internal void ReserveReadouts(List<Rect2> reserved)
+    {
+        if (_style.Visible) reserved.Add(_style.GetGlobalRect());
+        if (_edge.Visible) reserved.Add(_edge.GetGlobalRect());
+        if (_notice.Visible) reserved.Add(_notice.GetGlobalRect());
+        if (_guide is { Visible:true }) reserved.Add(_guide.GetGlobalRect());
+        if (_effects.Text.Length>0) reserved.Add(_effects.GetGlobalRect());
+        if (_practiceTricks is { Visible:true }) reserved.Add(_practiceTricks.GetGlobalRect());
+        reserved.Add(_objective.GetGlobalRect());
+    }
+
+    private double _effectsIn;
     private Label _guide;
     private Label _practiceTricks;
     private GameSettings _controls;
@@ -293,11 +311,16 @@ public partial class Hud : CanvasLayer
         _event.Draw += DrawEvent;
         AddChild(_effects);
         _effects.VerticalAlignment = VerticalAlignment.Top;
-        _effects.Modulate = new("90f5e5");
+        _effects.AddThemeColorOverride("font_color",new("a8ffea"));
         _effects.AddThemeFontOverride("font",GameUi.Body);
-        _effects.AddThemeFontSizeOverride("font_size",15);
-        _effects.AddThemeConstantOverride("outline_size",3);
-        _effects.AddThemeColorOverride("font_outline_color",new Color("091224"));
+        _effects.AddThemeFontSizeOverride("font_size",14);
+        _effects.AddThemeStyleboxOverride("normal",new StyleBoxEmpty { ContentMarginLeft = 11 });
+        Lettering(_effects);
+        _effects.Draw += () =>
+        {
+            if (_effects.Text.Length>0)
+                _effects.DrawLine(new(2,3),new(2,_effects.Size.Y-2),GameUi.Mint,3);
+        };
         foreach (var label in new[]{_style,_edge})
         {
             AddChild(label);
@@ -420,22 +443,30 @@ public partial class Hud : CanvasLayer
             PlaceNotice();
         }
         _notice.Visible = true;
+        _notice.Modulate = Colors.White;
         _remaining = duration;
     }
 
     public override void _Process(double delta)
     {
+        _effectsIn -= delta;
         if (_style.Visible)
         {
             _styleAge += (float)delta;
             if (_grade.Length>0 && !_controls.ReducedMotion && _styleAge<.4f) _style.QueueRedraw();
-            _style.Position = new(15,StyleTop+(_controls.ReducedMotion ? 0 : 11*(1-Mathf.SmoothStep(0,.16f,_styleAge))));
+            float y = StyleTop+(_controls.ReducedMotion ? 0 : 11*(1-Mathf.SmoothStep(0,.16f,_styleAge)));
+            // A wrapped route notice and a tutorial can share the bottom edge.
+            // Keep the entire trick receipt above them when their widths overlap.
+            if (_notice.Visible && 15+_style.Size.X+8>_notice.Position.X)
+                y = Mathf.Min(y,_notice.Position.Y-_style.Size.Y-5);
+            _style.Position = new(15,y);
             _style.Modulate = new Color(Colors.White,1-Mathf.SmoothStep(.9f,1.3f,_styleAge));
             if (_styleAge>=1.3f) _style.Hide();
         }
         if (_remaining <= 0) return;
         _remaining -= (float)delta;
         _notice.Visible = _remaining > 0;
+        if (_remaining<.18f) _notice.Modulate = new Color(Colors.White,Mathf.SmoothStep(0,.18f,_remaining));
     }
 
     public void ShowRespawnMessage()
@@ -548,12 +579,19 @@ public partial class Hud : CanvasLayer
                 _practiceTricks.Text = player.PracticeResult;
                 _practiceTricks.Visible = player.PracticeResult.Length > 0;
                 _practiceTricks.ResetSize();
-                _effects.Position = new(16,Mathf.Max(55,_practiceTricks.Size.Y+18));
+                _effects.Position = new(16,Mathf.Max(51,_practiceTricks.Size.Y+18));
             }
-            if (Time.GetTicksMsec() >= _nextEffects)
+            // Show the current output as the slot builds power. Avoid rebuilding
+            // the label for sub-hundredth changes during a long grind.
+            var sources = player.EffectSources;
+            int power = sources.Trick == null ? 0 : Mathf.RoundToInt(player.ChannelPower*100);
+            if (_effectsIn<=0 || _effectSources != sources || _powerHundredths != power)
             {
-                _nextEffects = Time.GetTicksMsec() + 100;
-                _effects.Text = string.Join("\n",player.CurrentEffects().Take(3).Select(effect => $"▶   {effect}"));
+                _effectSources = sources;
+                _powerHundredths = power;
+                _effectsIn = .1;
+                _effects.Text = string.Join("\n",player.CurrentEffects(compact:true).Take(3));
+                _effects.ResetSize();
             }
             string status = eventActive ? "" : world.EventStatus();
             string objective = world.IsMissionComplete() ? "" : world.HudObjective() + (status.Length == 0 ? "" : "\n" + status);

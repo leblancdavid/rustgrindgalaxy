@@ -17,7 +17,8 @@ public partial class GameAudio : Node
         HitPlate, HitBloom, HitCrystal, Crack, Critical, Debris,
         Ignite, Mortar, MortarAir, MortarBurst, Spores, BloomPop, AcidSplash, Wake, WakeDrop,
         IceTrail, Nova, Shatter, ChainArc, Cannon, BoltTrail, Discharge, RayTrail,
-        Mark, Blades, BladeSweep, Sever, VoidSlice, Well, Combo, Hydraulic, Seal
+        Mark, Blades, BladeSweep, Sever, VoidSlice, Well, Combo, Hydraulic, Seal,
+        ShieldBreak, Suspension, Hammer
     }
 
     private sealed class Effect(float db, int delay, bool ui, AudioStreamPlayer[] takes)
@@ -143,6 +144,9 @@ public partial class GameAudio : Node
         Add(Cue.BreakHeavy, -11, takes:2);
         Add(Cue.BreakCrystal, -13, takes:2);
         Add(Cue.Block, -9, 145);
+        Add(Cue.ShieldBreak, -12, 185);
+        Add(Cue.Suspension, -14, 155);
+        Add(Cue.Hammer, -16, 130);
         Add(Cue.Damage, -7);
         Add(Cue.LowHull, -10);
         Add(Cue.Shield, -16, 320);
@@ -259,16 +263,16 @@ public partial class GameAudio : Node
         {
             voice.Bus = family switch
             {
-                Cue.Joint or Cue.Combo => GameSettings.BoardBus,
+                Cue.Joint or Cue.Combo or Cue.Suspension => GameSettings.BoardBus,
                 Cue.Hydraulic or Cue.Seal => "Ambience",
                 _ => Side(dx)
             };
             gain -= 8 * Mathf.SmoothStep(90, 450, Mathf.Abs(dx));
             if (family is Cue.Loot or Cue.Hit or Cue.Mineral or Cue.Break or Cue.Salvage or Cue.Crate or Cue.Quartz
                 or Cue.Joint or Cue.Whiz or Cue.Spot or Cue.Snarl or Cue.Sputter or Cue.Combo or Cue.Debris
-                or Cue.Crack or Cue.Critical || IsWeapon(cue))
+                or Cue.Crack or Cue.Critical or Cue.Hammer or Cue.Suspension || IsWeapon(cue))
                 gain -= _duck;
-            if (CombatFocus && (family is Cue.Hit or Cue.Break or Cue.Debris || IsWeapon(cue))) gain -= 2;
+            if (CombatFocus && (family is Cue.Hit or Cue.Break or Cue.Debris or Cue.Hammer || IsWeapon(cue))) gain -= 2;
             if (cue is Cue.Ultimate or Cue.Blast or Cue.MortarBurst or Cue.Critical or Cue.Crack)
                 _duck = Mathf.Max(_duck, cue == Cue.Ultimate ? 3.4f : 2.2f);
             // Keep warnings, musical intervals and UI confirmations pitch-stable.
@@ -288,7 +292,12 @@ public partial class GameAudio : Node
 
     internal void Impact(PlayerController.HullStrike hit)
     {
-        if (hit.Through < 1) Play(Cue.Block, hit.Through > 0 ? -3 : 0);
+        if (hit.ShieldBroken)
+        {
+            Play(Cue.ShieldBreak,hit.Through>0 ? -2 : 0);
+            _duck = Mathf.Max(_duck,2.6f);
+        }
+        if (hit.Through < 1) Play(Cue.Block,hit.ShieldBroken ? -6 : hit.Through>0 ? -3 : 0);
         if (hit.Through <= 0) return;
         _duck = 4;
         Play(Cue.Damage, -6 * (1 - hit.Through));

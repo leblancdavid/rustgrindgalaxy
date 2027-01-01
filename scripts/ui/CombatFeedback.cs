@@ -26,11 +26,11 @@ public partial class CombatFeedback : Node2D
     private readonly List<(ulong Id, Vector2 Point, int Amount, int Left, Color Color, float Born, uint Sequence, Impact Style, bool Critical, bool Periodic)> _hits = new();
     private readonly List<(EnemyBase Enemy, float Until)> _bars = new();
     private readonly List<(string Kind, float Amount, float Born)> _hull = new();
-    private readonly Vector2[] _numberPositions = new Vector2[12];
+    private readonly List<Rect2> _reserved = new(32);
     private GameSettings _settings;
     private CombatDroneEnemy _boss;
     private float _time;
-    private readonly List<(string Id, bool Ultimate, string Text, Color Color, float Until)> _captions = new();
+    private readonly List<(string Id, bool Ultimate, bool Miss, string Text, Color Color, float Until)> _captions = new();
     private static readonly Color Ink = new("13101f"), Hot = new("fff9ce");
 
     internal void Initialize(Camera3D camera, PlayerController player, RiderModel rider)
@@ -107,11 +107,15 @@ public partial class CombatFeedback : Node2D
             role = active.Role;
             cue = cue with { Tint = Tint(active.Mineral) };
             string text = (cue.Ultimate ? "ULT  /  " : "") + active.Name + (cue.Miss ? "   ·   No target" : "");
-            var caption = (cue.Id, cue.Ultimate, text, cue.Miss ? new Color("c1c6d2") : cue.Tint, _time + .88f);
+            var caption = (cue.Id, cue.Ultimate, cue.Miss, text, cue.Miss ? GameUi.Muted : cue.Tint, _time + .88f);
             int index = _captions.FindIndex(c => c.Id == cue.Id && c.Ultimate == cue.Ultimate);
             if (index >= 0) _captions[index] = caption;
             else _captions.Add(caption);
-            if (_captions.Count > 3) _captions.RemoveAt(0);
+            if (_captions.Count > 3)
+            {
+                int first = _captions.FindIndex(c => !c.Ultimate);
+                _captions.RemoveAt(first<0 ? 0 : first);
+            }
             // Wake geometry comes straight from the live drops and their floor samples.
             if (cue.Id == "caustic_wake") return;
             if (cue.Id == "judgment_mark" && cue.Target is EnemyBase marked) ShowHealth(marked);
@@ -388,7 +392,7 @@ public partial class CombatFeedback : Node2D
 
     private Vector2 Project(Vector2 p,float z = 6) => _camera.UnprojectPosition(MissionView3D.Point(p,z));
     private static Color Fade(Color c, float alpha) => new(c, Mathf.Clamp(alpha, 0, 1));
-    private const float FrontDepth = 16;
+    internal const float FrontDepth = 16;
     private float _strokeDepth = FrontDepth;
     private Vector3 Point(Vector2 p) => new(p.X,-p.Y,_strokeDepth);
     private void BeginSurface()
@@ -500,6 +504,8 @@ public partial class CombatFeedback : Node2D
         DrawTractors();
         DrawHostile();
         DrawImpacts();
+        // Leave a continuous path to the nose even through a simultaneous hit.
+        foreach (var round in _tracers) DrawFlightPath(round,_settings.ReducedFlash ? .49f : 1);
         if (_building) _effects.SurfaceEnd();
         DrawSmoke();
     }
@@ -516,7 +522,13 @@ public partial class CombatFeedback : Node2D
         GameUi.Wash(this,new(0,screen.Y-142,screen.X,82),clear,shade,true);
         DrawRect(new(0,screen.Y-60,screen.X,60),shade);
         if (_extracting) return;
-        DrawHealth();
+        _reserved.Clear();
+        var rider = Project(RiderPosition);
+        var body = new Rect2(rider.X-38,rider.Y-39,76,78);
+        var meter = _player.IsGrinding || _player.IsManual ? GrindMeter.Bounds(rider,screen).Grow(4) : default;
+        _reserved.Add(body);
+        if (meter.HasArea()) _reserved.Add(meter);
+        DrawHealth(body,meter);
         if (_player.GetParent() is World world)
         {
             var viewport = GetViewportRect().Size;
@@ -529,6 +541,7 @@ public partial class CombatFeedback : Node2D
                 var point = new Vector2(Mathf.Clamp(center.X-73,4,viewport.X-150),
                     Mathf.Clamp(center.Y < 120 ? center.Y+16 : center.Y-45,76,viewport.Y-126));
                 string label = $"{arrow}2 {pickup.Mineral}{bonus}";
+                _reserved.Add(new(point,new(146,20)));
                 DrawStringOutline(GameUi.Italic,point+new Vector2(0,15),label,HorizontalAlignment.Center,146,13,4,Ink);
                 DrawString(GameUi.Italic,point+new Vector2(0,15),label,HorizontalAlignment.Center,146,13,GameUi.Cyan);
             }
@@ -543,6 +556,7 @@ public partial class CombatFeedback : Node2D
                 Vector2 point = Project(mark.GlobalPosition);
                 if (point.X < -20 || point.X > viewport.X+20) continue;
                 point.Y = Mathf.Max(90,point.Y-(mark is EnemyBase ? 49 : 25));
+                _reserved.Add(new(point.X-35,point.Y-17,70,30));
                 DrawStringOutline(GameUi.Italic,new(point.X-35,point.Y-2),world.ActiveLevel.MarkName,
                     HorizontalAlignment.Center,70,13,4,Ink);
                 DrawString(GameUi.Italic,new(point.X-35,point.Y-2),world.ActiveLevel.MarkName,
@@ -550,68 +564,79 @@ public partial class CombatFeedback : Node2D
                 DrawColoredPolygon([point+new Vector2(-6,6),point+new Vector2(6,6),point+new Vector2(0,13)],GameUi.Amber);
             }
         }
-        var bounds = GetViewportRect().Size;
-        var rider = Project(RiderPosition);
-        var meter = _player.IsGrinding || _player.IsManual ? GrindMeter.Bounds(rider,bounds) : default;
-        if (_settings.Numbers)
-        foreach (var (kind, amount, born) in _hull)
+        var hud = GetParent<Hud>();
+        DrawCaptions(hud);
+        if (_settings.Numbers && (_hits.Count>0 || _hull.Count>0)) DrawNumbers(hud,screen,rider,meter);
+        GrindMeter.Draw(this,_camera,_player,RiderPosition,_settings);
+    }
+
+    private void DrawCaptions(Hud hud)
+    {
+        float y = hud.CastCaptionTop;
+        foreach (var caption in _captions)
         {
-            int line = kind == "block" ? 0 : kind == "hit" ? 1 : 2;
-            Color color = line == 0 ? Ion : line == 1 ? Colors.Salmon : Colors.LightGreen;
-            string prefix = line == 0 ? "BLOCK " : line == 1 ? "−" : "+";
-            string text = $"{prefix}{amount:0.#}";
-            float x = rider.X-58;
+            if (!caption.Miss && hud.ShowsChannel(caption.Id,caption.Ultimate)) continue;
+            float alpha = Mathf.Min(1, (caption.Until - _time) * 6);
+            _reserved.Add(new(14,y,20+GameUi.Italic.GetStringSize(caption.Text,fontSize:13).X,19));
+            GameUi.Slab(this,new(15,y+6,7,7),Fade(caption.Ultimate ? Gold : caption.Color,alpha),2);
+            Text(caption.Text,new(27,y+14),13,Fade(caption.Color.Lerp(Colors.White,.37f),alpha));
+            y += 19;
+        }
+    }
+
+    private void DrawNumbers(Hud hud,Vector2 screen,Vector2 rider,Rect2 meter)
+    {
+        hud.ReserveReadouts(_reserved);
+        foreach (var drop in _drops) _reserved.Add(drop.Label.GetGlobalRect());
+        foreach (var (kind,amount,born) in _hull)
+        {
+            float age = _time-born;
+            string text = kind switch { "block" => $"BLOCK {amount:0.#}", "hit" => $"−{amount:0.#}", _ => $"+{amount:0.#}" };
+            var color = kind switch { "block" => Ion, "hit" => Colors.Salmon, _ => Colors.LightGreen };
+            float x = rider.X-64;
             if (meter.HasArea())
             {
-                x = meter.Position.X-10-GameUi.Italic.GetStringSize(text,fontSize:14).X;
-                if (x<5) x = meter.End.X+10;
+                x = meter.Position.X-8-GameUi.Italic.GetStringSize(text,fontSize:14).X;
+                if (x<8) x = meter.End.X+8;
             }
-            float age = _time-born;
-            Text(text,new(x,rider.Y-55+16*line-(_settings.ReducedMotion ? 0 : 22*age)),14,Fade(color,(.8f-age)*5));
+            Place(text,new Vector2(x,rider.Y-48-(_settings.ReducedMotion ? 0 : 22*age)),14,Fade(color,(.8f-age)*5));
         }
-        // Newest hit gets the nearest line. Stagger slower periodic numbers
-        // above it and keep the strip across the top clear for objectives.
+        // Keep critical hits nearest the target. Spend the remaining space on
+        // direct hits before ticks. Never move a number across the whole screen.
         int used = 0;
-        for (int i=_hits.Count-1;_settings.Numbers && i>=0 && used<_numberPositions.Length;i--)
+        for (int priority=0;priority<3;priority++)
+        for (int i=_hits.Count-1;i>=0 && used<12;i--)
         {
             var hit = _hits[i];
-            float age = _time - hit.Born;
-            Vector2 point = Project(hit.Point);
-            if (point.X<0 || point.X>bounds.X || point.Y<0 || point.Y>bounds.Y) continue;
-            float alpha = Mathf.Min(1, (.64f - age) * 6);
-            var pos = point + new Vector2(5, -hit.Style.NumberHeight - (_settings.ReducedMotion ? 0 : 24*age));
-            pos.X = Mathf.Min(pos.X,bounds.X-51);
-            pos.Y = Mathf.Clamp(pos.Y,93,bounds.Y-100);
-            if (meter.HasArea() && meter.Intersects(new(pos.X,pos.Y-20,49,24)))
-            {
-                if (meter.Position.Y>=100) pos.Y = meter.Position.Y-7;
-                else pos.X = meter.End.X+56<bounds.X ? meter.End.X+7 : meter.Position.X-56;
-            }
-            for (int j=0;j<used;j++)
-            {
-                var gap = (pos-_numberPositions[j]).Abs();
-                if (gap.X>=49 || gap.Y>=18) continue;
-                pos.Y = _numberPositions[j].Y-19;
-                if (pos.Y<91) { pos.Y = 93; pos.X -= 50; }
-                j = -1;
-            }
-            if (pos.X<0) continue;
-            _numberPositions[used++] = pos;
-            Text($"−{hit.Amount}" + (hit.Critical ? "!" : ""), pos, hit.Critical ? 20 : hit.Periodic ? 11 : age < .1f ? 17 : 14,
-                Fade(hit.Critical ? Gold : hit.Periodic ? hit.Color : Colors.White, alpha));
+            if ((hit.Critical ? 0 : hit.Periodic ? 2 : 1)!=priority) continue;
+            var point = Project(hit.Point);
+            if (point.X<0 || point.X>screen.X || point.Y<0 || point.Y>screen.Y) continue;
+            float age = _time-hit.Born;
+            var pos = point+new Vector2(5,-hit.Style.NumberHeight-(_settings.ReducedMotion ? 0 : 24*age));
+            var color = hit.Critical ? Gold : hit.Periodic ? hit.Color : Colors.White;
+            if (Place($"−{hit.Amount}"+(hit.Critical ? "!" : ""),pos,hit.Critical ? 20 : hit.Periodic ? 12 : 15,
+                Fade(color,(.64f-age)*6))) used++;
         }
-        GrindMeter.Draw(this,_camera,_player,RiderPosition,_settings);
-        if (_captions.Count == 0) return;
-        // The live effect list above the casts can occupy zero to three lines.
-        float top = GetParent<Hud>().CastCaptionTop;
-        for (int i = 0; i < _captions.Count; i++)
+
+        bool Place(string text,Vector2 anchor,int size,Color color)
         {
-            var caption = _captions[i];
-            float alpha = Mathf.Min(1, (caption.Until - _time) * 6);
-            float y = top + i * 20;
-            DrawCircle(new(19,y+7),4,Fade(GameUi.Ink,alpha),true,-1,true);
-            DrawCircle(new(19,y+7),2.5f,Fade(caption.Color,alpha),true,-1,true);
-            Text(caption.Text, new Vector2(27, y + 12), 13, Fade(caption.Color.Lerp(Colors.White, .25f), alpha));
+            float w = GameUi.Italic.GetStringSize(text,fontSize:size).X+10;
+            var start = new Vector2(Mathf.Clamp(anchor.X-5,3,screen.X-w-3),Mathf.Clamp(anchor.Y-size,80,screen.Y-104-size));
+            for (int column=0;column<3;column++)
+            for (int row=0;row<4;row++)
+            {
+                var offset = new Vector2(column==0 ? 0 : column==1 ? -w : w,-row*(size+7));
+                var rect = new Rect2((start+offset).Round(),new(w,size+7));
+                if (rect.Position.X<2 || rect.End.X>screen.X-2 || rect.Position.Y<79) continue;
+                bool busy = false;
+                foreach (var box in _reserved)
+                    if (box.Intersects(rect)) { busy = true; break; }
+                if (busy) continue;
+                _reserved.Add(rect);
+                Text(text,rect.Position+new Vector2(5,size),size,color);
+                return true;
+            }
+            return false;
         }
     }
 
@@ -677,13 +702,13 @@ public partial class CombatFeedback : Node2D
                 float span = Mathf.Min(1,a.DistanceTo(b)/80);
                 for (int sign = -1; sign <= 1; sign += 2)
                 {
-                    var tint = Fade(sign == 1 ? Ion : new Color("ff7bd7"),alpha);
-                    var bend = side*(sign*span*size*(7+4*Mathf.Sin(phase)));
+                    var tint = Fade(sign == 1 ? new Color("27ceff") : new Color("ff439d"),alpha);
+                    var bend = side*(sign*span*size*(10+4*Mathf.Sin(phase)));
                     float crest = Mathf.PosMod(phase+sign*.27f,1);
-                    Stream(a,b,bend,2*size,tint,crest,1.8f*sign,glint:1.32f*size);
+                    Stream(a,b,bend,2.5f*size,tint,crest,1.8f*sign,glint:1.32f*size);
                 }
-                Sweep(a,a.Lerp(b,.5f)+side*(span*5),b,8*size,Fade(color,alpha*.73f),.7f,.4f);
-                Stream(a,b,side*(span*2),2.4f*size,core,Mathf.PosMod(phase,1),1.1f);
+                Sweep(a,a.Lerp(b,.5f)+side*(span*5),b,6*size,Fade(color,alpha*.43f),.7f,.4f);
+                Stream(a,b,side*(span*2),1.63f*size,core,Mathf.PosMod(phase,1),1.1f);
                 break;
             case "ice_lance":
                 IceLance(cast,size,t,color);
@@ -880,6 +905,9 @@ public partial class CombatFeedback : Node2D
         float scale = Mathf.Max(.62f,range/150);
         int steps = Mathf.Clamp(Mathf.CeilToInt(range/7),20,42);
         Puff(start,13*size,Fade(Gold,alpha*.62f));
+        if (RideWeather.Rain>.15f && alpha>.25f && _time>=_steamReady)
+            for (int j=1;j<=6;j++)
+                if (Steam(start.Lerp(end,j/6f),4+width*j/6f)) break;
         // Draw the cooler outer tongues first. Each tapers and curls upward as it cools.
         for (int i=6; i>=0; i--)
         {
@@ -890,7 +918,7 @@ public partial class CombatFeedback : Node2D
             var last = start + side*(spread*.55f*size);
             var half = side*(.87f*size);
             var tint = Fade(Hot,alpha);
-            var outer = new Color("e5350a").Lerp(Gold,heat*heat);
+            var outer = new Color("d72906").Lerp(new Color("ff991a"),heat*heat);
             // The outer jets separate into rising curls. Leave pockets of air
             // between them and soften the edge of the hot central ribbon.
             for (int j=1; j<=steps; j++)
@@ -904,10 +932,10 @@ public partial class CombatFeedback : Node2D
                 if (i == 0) p = p.Lerp(start.Lerp(end,u),Mathf.SmoothStep(.59f,1,u));
                 float r = (1.6f*size+width*(.11f+.05f*heat)*(1+.48f*wave))*Mathf.Sin((.08f+.92f*u)*Mathf.Pi);
                 var next = side*r;
-                var fire = outer.Lerp(Hot,heat*heat*(1-Mathf.SmoothStep(.14f,.74f,u)));
+                var fire = outer.Lerp(Hot,heat*heat*(1-Mathf.SmoothStep(.05f,.41f,u)));
                 fire.A = alpha*(.63f+.33f*heat)*(1-Mathf.SmoothStep(i == 0 ? .87f : .65f,1,u));
                 if (i<3)
-                    Glow(last,p,(half+next)*1.34f,Fade(fire,fire.A*.32f));
+                    Glow(last,p,(half+next)*1.34f,Fade(fire,fire.A*.18f));
                 Paint(last,p,half*1.85f,next*1.85f,tint,fire,Brush.Fire,(j-1f)/steps*scale,u*scale,i*.31f);
                 last = p;
                 half = next;
@@ -928,7 +956,7 @@ public partial class CombatFeedback : Node2D
         var normal = dir.Orthogonal();
         float phase = _settings.ReducedMotion || _settings.ReducedFlash ? 0 : Mathf.Floor(_time * 12);
         float distance = a.DistanceTo(b);
-        int steps = Mathf.Clamp((int)(distance / 10), 3, 24);
+        int steps = Mathf.Clamp((int)(distance / 7), 3, 32);
         float amplitude = Mathf.Min(10,distance*.14f);
         bool pulse = travel is >=0 and <1 && !_settings.ReducedMotion && !_settings.ReducedFlash;
         var width = normal*size;
@@ -936,12 +964,10 @@ public partial class CombatFeedback : Node2D
         for (int i = 1; i <= steps; i++)
         {
             float wave = Mathf.Sin(i*2.53f+phase*2.1f);
-            var p = i == steps ? b : a.Lerp(b,(i+.3f*Mathf.Cos(i*4.8f+phase))/steps)
-                + normal*(amplitude*(.64f*wave+.63f*Mathf.Sin(i*1.13f-phase)));
-            var next = normal*(size*(i==steps ? .28f : 1.7f+Mathf.Abs(wave)));
-            Glow(last,p,normal*8*size,Fade(color,color.A*.34f));
-            Paint(last,p,width*1.4f,next*1.4f,color,color,Brush.Ribbon,(i-1f)/steps,(float)i/steps);
-            Strip(last,p,width*.47f,next*.47f,core,core);
+            var p = i == steps ? b : a.Lerp(b,(i+.32f*Mathf.Cos(i*4.8f+phase))/steps)
+                + normal*(amplitude*(.37f*wave+.65f*Mathf.Sin(i*.84f-phase)));
+            var next = normal*(size*(i==steps ? 2 : 4.5f+2.4f*Mathf.Abs(wave)));
+            Paint(last,p,width,next,color,color,Brush.Discharge,(i-1f)/steps,(float)i/steps);
             if (pulse && i==1+(int)(travel*steps))
             {
                 var head = last.Lerp(p,travel*steps-(i-1));
@@ -952,8 +978,8 @@ public partial class CombatFeedback : Node2D
             {
                 var branch = normal*(i%2 == 0 ? 1 : -1);
                 var elbow = p + dir*11 + branch*(11+5*wave);
-                Strip(p,elbow,next*.64f,next*.31f,core,color);
-                Strip(elbow,elbow+dir*17+branch*4,next*.31f,Vector2.Zero,color,Fade(color,0));
+                Paint(p,elbow,next*.52f,next*.32f,color,color,Brush.Discharge,0,.5f);
+                Paint(elbow,elbow+dir*17+branch*4,next*.32f,Vector2.Zero,color,Fade(color,0),Brush.Discharge,.5f,1);
             }
             width = next;
             last = p;
@@ -968,7 +994,6 @@ public partial class CombatFeedback : Node2D
         float rim = Mathf.Lerp(Mathf.Min(29,radius*.8f),radius,progress);
         float band = Mathf.Min(18,rim*.33f)*(1-.55f*t);
         var glow = Fade(color,color.A*.74f);
-        var clear = Fade(color,0);
         var core = color.Lerp(ice ? Colors.White : Hot,.68f);
         core.A = color.A;
         int segments = radius > 115 ? 64 : 40;
@@ -1006,8 +1031,7 @@ public partial class CombatFeedback : Node2D
             if (ice) Paint(tail,tip,side,default,glow,core,Brush.Crystal);
             else
             {
-                Face(Point(tail-side),Point(tail+side),Point(tip),clear,core);
-                Mote(tip+dir*(4*t),width,color);
+                Filament(tail,tip+dir*(4*t),width*.74f,color);
             }
         }
         return rim;

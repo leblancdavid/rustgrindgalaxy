@@ -68,6 +68,18 @@ func run():
 	await frames(4)
 	var dust = root.get_camera_3d().get_parent().get_node("SmokeGeometry").mesh
 	assert(dust.get_surface_count()==1)
+	if DisplayServer.get_name()!="headless":
+		var data = dust.surface_get_arrays(0)
+		var vertices = data[Mesh.ARRAY_VERTEX]
+		var tangents = data[Mesh.ARRAY_TANGENT]
+		var rolling = 0
+		for i in range(0,vertices.size(),6):
+			var across = vertices[i+4]-vertices[i]
+			var down = vertices[i+1]-vertices[i]
+			var axis = Vector3(tangents[i*4],tangents[i*4+1],tangents[i*4+2])
+			assert(axis.dot(across.normalized())>.99)
+			if down.length()<.65*across.length() and absf(axis.x)>.96: rolling+=1
+		assert(rolling>0,"Landing dust should spread along the deck")
 	assert(shoulders.position.y>low+.8)
 	await capture("touchdown")
 	await frames(6)
@@ -94,8 +106,11 @@ func run():
 		assert(rider.is_on_floor() and rider.JumpCharge == 0)
 
 	# Separate the momentum multiplier from the flat perfect-trick bonus.
+	var tall = shoulders.position.y
 	Input.action_press("ride_jump")
 	await frames(32)
+	assert(shoulders.position.y<tall-3)
+	await capture("jump-anticipation")
 	var camera = root.get_camera_3d()
 	var initial = check_backdrop_height(camera)
 	var heights = initial

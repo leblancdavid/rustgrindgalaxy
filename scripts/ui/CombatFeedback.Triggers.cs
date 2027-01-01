@@ -115,10 +115,14 @@ public partial class CombatFeedback
             float arc = Mathf.Abs(Mathf.AngleDifference(bearing,angle));
             float wave = 1-Mathf.SmoothStep(.25f,1,Mathf.Abs(arc-1.56f*front));
             if (wave<=0) continue;
-            float lift = _settings.ReducedMotion ? 0 : wave*strength*3;
+            float lift = _settings.ReducedMotion ? 0 : hit.ShieldBroken ? front*(10+4*(i%3)) : wave*strength*3;
             ShieldPanel(RiderPosition,radius+lift,angle,Fade(hit.FlashColor,wave*strength),wave);
         }
         var glow = Fade(hit.FlashColor,strength);
+        // Relight the cells under the moving pressure front. Orient the field
+        // in rider space so the seams meet those on the resting shield.
+        var cells = hit.ShieldBroken ? Fade(glow,strength*(1-Mathf.SmoothStep(.08f,.43f,t))) : glow;
+        Stamp(Brush.Shield,RiderPosition,Vector2.One*radius,cells,offset:1+bearing+Mathf.Pi);
         Puff(point,15,glow);
         Crescent(RiderPosition,normal,radius+2+6*front,12+10*front,3*(1-t),glow);
         if (!_settings.ReducedFlash)

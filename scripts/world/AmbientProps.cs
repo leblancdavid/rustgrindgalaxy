@@ -13,13 +13,28 @@ public sealed partial class PlaceholderModels
     private ArrayMesh _windScrap;
     private Biome? _windZone;
 
-    internal void StirPlants(PlayerController player, Vector4 mobWake)
+    private Vector2 _wakeCenter;
+    private float _wakeSpeed;
+
+    internal void StirPlants(PlayerController player, Vector4 mobWake,float dt)
     {
         var p = player.GlobalPosition;
         _foliage.SetShaderParameter("wall_contact",new Vector3(p.X,-p.Y,
             player.IsWallRiding ? (_weather.SteadyLights ? .48f : 1) : 0));
-        if (_weather.ReducedMotion) return;
+        var center = new Vector2(p.X,-p.Y);
+        if (_weather.ReducedMotion || player.IsDead || _wakeCenter.DistanceSquaredTo(center)>240*240)
+        {
+            _wakeCenter = center;
+            _wakeSpeed = 0;
+            if (_weather.ReducedMotion) return;
+        }
         float push = player.IsDead || player.BoardCharge <= 0 ? 0 : Mathf.Clamp(player.Velocity.X/260,-1,1);
+        // Let displaced stems swing back after the board passes. A fast stop
+        // leaves the spring-back in place; a teleport starts a fresh wake.
+        _wakeCenter = _wakeCenter.Lerp(center,1-Mathf.Exp(-3.9f*dt));
+        _wakeSpeed = Mathf.Lerp(_wakeSpeed,push,1-Mathf.Exp(-7*dt));
+        float force = _wakeSpeed*Mathf.SmoothStep(.43f,.96f,Mathf.Abs(_wakeSpeed));
+        _foliage.SetShaderParameter("rebound",new Vector4(_wakeCenter.X,_wakeCenter.Y,-.51f*force,73));
         _foliage.SetShaderParameter("board_wake",new Vector4(p.X,-p.Y,push,94));
         _foliage.SetShaderParameter("mob_wake",mobWake);
     }

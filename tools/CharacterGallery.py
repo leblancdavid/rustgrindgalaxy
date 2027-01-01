@@ -270,6 +270,33 @@ def discovery_gallery():
     panel_gallery(("charted-landing", "second-coordinate", "second-discovery", "known-mission"), "OrbitalMap.jpg")
 
 
+def reveal_gallery():
+    """DiscoverySmoke and SectorSmoke, --campaign --reveals --survey-seed=731."""
+    playback("reveal", "Reveals", ("Probe scan", "First landing", "Glass Reach", "Glass Fang"),
+             realtime_counts=(39, 54, 78, 45))
+
+
+def ride_detail_gallery():
+    """Windowed 1080p campaign entrances and full-kit ride fixtures."""
+    sheet = Image.new("RGB", (1616, 2076), "#0a1121")
+    for i, (name, title, crop) in enumerate((
+            ("survey-sweep", "Probe scan   /   live landing pins", (552, 280, 1320, 712)),
+            ("sector-arrival", "Sector arrival   /   Glass Reach", (128, 48, 1792, 984)),
+            ("second-discovery", "First landing   /   Courier", None),
+            ("guardian-intro-1", "Guardian   /   Glass Fang", None),
+            ("jump-anticipation", "Full charge   /   ready to launch", (549, 376, 1061, 664)),
+            ("shield-break", "Hardlight Shield   /   last panels breaking", None),
+            ("snow-tracks", "Mountain   /   tracks after 1.4 seconds", (85, 317, 1045, 857)),
+            ("wet-steam", "Rain   /   steam after a blast", (615, 347, 1255, 707)))):
+        x, y = 8+804*(i%2), 515*(i//2)
+        label(sheet, x+398, y+29, title)
+        frame = shot(name)
+        if crop: frame = frame.crop(crop)
+        sheet.paste(frame.resize((796, 448), Image.Resampling.LANCZOS), (x, y+56))
+    sheet.save(output / "RideDetails.jpg", quality=95, subsampling=0)
+    shot("rail-readouts").save(output / "RailReadouts.jpg", quality=96, subsampling=0)
+
+
 def power_gallery():
     """FirstFlightSmoke seed 736 and KeeperSmoke seed 731 with --ranged-flips."""
     panel_gallery(("first-paid-clear", "first-power-gain", "guardian-flip-1", "last-ranged-trick"), "PowerGain.jpg")
@@ -598,6 +625,33 @@ def lighting_gallery():
     sheet.save(output / "BattleWear.jpg", quality=97, subsampling=0)
 
 
+def effect_review(before, motion=False):
+    """Same camera and tick on each build. Loose fragments can vary between runs."""
+    rows = [
+        (371, [("effect-volley", "Incoming fire at riding distance", (273, 233, 1513, 773))]),
+        (212, [("projectile-trails", "Standard, mortar, recall, seeker and helix", (0, 501, 1920, 979))]),
+        (246, [("elements-strike", "Contact   /   Cinder, Verdant, Azure, Solar, Lumen and Umbra", (0, 245, 1920, 799))]),
+        (329, [("prism", "Prism Beam", (540, 155, 1500, 526))]),
+        (335, [("flame-light-on", "Flamethrower", (75, 129, 1845, 825))]),
+        (408, [("breakup", "Carrier   /   ignition", (50, 98, 638, 669)),
+               ("debris", "Carrier   /   cooling", (50, 98, 638, 669))]),
+        (312, [("touchdown", "Touchdown", (556, 393, 1066, 772)),
+               ("rail-contact", "Grind", (377, 365, 887, 744))]),
+        (274, [("weather-rain", "Overlapping attack paths in rain", (488, 344, 1328, 614))]),
+        (245, [("wet-blast", "Wet deck", (628, 359, 1126, 649)),
+               ("salvage-pull", "Tractor beam", (629, 360, 1127, 650))]),
+    ]
+    paired_review(before, rows, "EffectReview.jpg")
+    if motion:
+        frames = []
+        for prefix, take, title in [("defense", 0, "Shield block"), ("lighting", 2, "Flamethrower"),
+                                    ("lighting", 3, "Grind"), ("impact", 3, "Carrier breakup")]:
+            pair = [(Path(before), prefix, f"Before   /   {title}"), (source, prefix, f"After   /   {title}")]
+            frames.extend(paired_frames(30, pair, take))
+        frames[0].save(output / "EffectReview.webp", save_all=True, append_images=frames[1:],
+                       duration=[67, 66, 67]*40, loop=0, quality=86, method=5)
+
+
 def combat_gallery():
     if (source / "smoke-effect-volley.png").exists():
         shot("effect-volley").save(output / "EffectVolley.jpg", quality=94, subsampling=0)
@@ -615,7 +669,15 @@ def combat_gallery():
         sheet.save(output / "ElementalHits.jpg", quality=95, subsampling=0)
 
     if (source / "smoke-gunner-ready.png").exists():
-        sheet = Image.new("RGB", (1152, 924), "#111b2b")
+        paths = []
+        if all((source / f"smoke-{name}.png").exists() for name in ("warnings", "flight-3-09")):
+            paths.append((320, [("warnings", "Bomb Bot   /   Blast radius", (592, 294, 1344, 716)),
+                                ("flight-3-09", "Pursuit Dart   /   Dive", None)]))
+        if all((source / f"smoke-{name}.png").exists() for name in ("ram-warning", "ram-contrast")):
+            ram = (378, 315, 1090, 715)
+            paths.append((320, [("ram-warning", "Ram   /   Standard", ram),
+                                ("ram-contrast", "Ram   /   Highlighted edges, reduced flashes", ram)]))
+        sheet = Image.new("RGB", (1152, 924+sum(h+52 for h, _ in paths)), "#111b2b")
         for i, (name, caption) in enumerate([
             ("fuse-start", "Fuse armed"), ("fuse-middle", "Closing in"),
             ("fuse-end", "Final warning"), ("gunner-idle", "Tracking"),
@@ -625,6 +687,7 @@ def combat_gallery():
             frame = shot(name).crop((493, 36, 1427, 1044))
             sheet.paste(frame.resize((378, 408), Image.Resampling.LANCZOS), (x+3, y))
             label(sheet, x+192, y+433, caption)
+        visual_rows(sheet, paths, source, 0, 924, sheet.width)
         sheet.save(output / "EnemyWarnings.jpg", quality=96, subsampling=0)
     if (source / "smoke-combat-lit.png").exists():
         pairs = [
@@ -671,7 +734,7 @@ def attack_gallery():
         ("lightning", (480, 136, 1536, 576), "Chain Lightning"),
         ("prism", closeup, "Prism Beam"),
         ("flamethrower", (642, 336, 1890, 856), "Flamethrower"),
-        ("perfect", (193, 350, 1153, 750), "Perfect landing with Impact Ollie"),
+        ("perfect", (0, 380, 960, 780), "Perfect landing with Impact Ollie"),
         ("ultimate", (0, 0, 1920, 1080), "Blast Furnace and Halo Blades"),
         ("ultimate-reduced", (0, 0, 1920, 1080), "Reduced motion and flashes"),
     ]
@@ -757,17 +820,20 @@ def arrival_playback(before=None):
                       (source, "arrival", "After   /   Orbital beam"))
 
 
-def paired_motion(name, count, left, right):
-    """Keep both windowed captures on the same 30 Hz clock."""
-    frames = []
+def paired_frames(count, pair, take=0):
     for i in range(count):
         frame = Image.new("RGB", (1288, 406), "#0a1121")
         pen = ImageDraw.Draw(frame)
-        for x, (folder, prefix, title), color in [(0, left, "#ffc572"), (648, right, "#74eff4")]:
-            with Image.open(folder / f"smoke-{prefix}-0-{i:02d}.png") as screen:
+        for x, (folder, prefix, title), color in [(0, pair[0], "#ffc572"), (648, pair[1], "#74eff4")]:
+            with Image.open(folder / f"smoke-{prefix}-{take}-{i:02d}.png") as screen:
                 frame.paste(screen, (x, 46))
             pen.text((x+320, 22), title, font=font, fill=color, anchor="mm")
-        frames.append(frame)
+        yield frame
+
+
+def paired_motion(name, count, left, right):
+    """Keep both windowed captures on the same 30 Hz clock."""
+    frames = list(paired_frames(count, (left, right)))
     frames[0].save(output / f"{name}.webp", save_all=True, append_images=frames[1:],
                    duration=([33, 34, 33]*((count+2)//3))[:count], loop=0, quality=86, method=5)
 
@@ -1265,13 +1331,13 @@ def regional_gallery(motion=False):
 def mineral_gallery():
     """MineralRailSmoke --campaign: compare strip markings and the live grind cues."""
     rows = [
-        (306, [("rail-verdant", "Verdant   /   Repair hull", (170, 267, 1250, 726)),
+        (306, [("rail-verdant", "Verdant   /   Repair hull", (268, 267, 1348, 726)),
                ("rail-umbra", "Umbra   /   Automatic balance and traction", (152, 269, 1232, 728))]),
         (306, [("rail-cinder", "Cinder   /   Strike nearby enemies", (276, 264, 1356, 723)),
                ("rail-azure", "Azure   /   Chill enemies ahead", (251, 266, 1331, 725))]),
-        (306, [("rail-solar", "Solar   /   Carry speed into a jump", (144, 267, 1224, 726)),
+        (306, [("rail-solar", "Solar   /   Carry speed into a jump", (268, 267, 1348, 726)),
                ("rail-lumen", "Lumen   /   Block one projectile", (352, 267, 1432, 726))]),
-        (306, [("rail-steel", "Steel   /   Balance with left and right", (178, 267, 1258, 726)),
+        (306, [("rail-steel", "Steel   /   Balance with left and right", (268, 267, 1348, 726)),
                ("rail-parkour", "Umbra Parkour   /   Catch between rings", (411, 145, 1851, 757))]),
     ]
     sheet = Image.new("RGB", (1452, sum(height+52 for height, _ in rows)), "#0a1121")

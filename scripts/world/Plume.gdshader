@@ -12,18 +12,23 @@ void fragment() {
     vec2 uv = p*.34+vec2(seed,age*.16);
     vec2 fold = texture(flow_map,uv).rg;
     vec2 curl = texture(flow_map,uv*1.83+vec2(age*.13,seed)+.18*fold).rg;
-    float billow = dot(fold,vec2(.66,.13))+dot(curl,vec2(.15,.06));
+    vec2 fray = texture(flow_map,uv*3.13+curl*.19-vec2(0.,age*.24)).rg;
+    float billow = dot(fold,vec2(.59,.13))+dot(curl,vec2(.14,.06))+.08*fray.r;
     float r = length(p);
-    float d = .65-r+(billow-.46)*1.56-.55*age*age;
+    float d = .68-r+(billow-.46)*1.56-(.32+.53*fray.g)*age*age;
     float density = smoothstep(-.14,.13,d)*(1.-smoothstep(.73,1.,r));
     float rim = smoothstep(-.09,.06,d)*(1.-smoothstep(.06,.2,d));
-    float bright = smoothstep(.37,.65,billow+.15*curl.g-.07);
+    float bright = smoothstep(.35,.67,billow+.19*curl.g+.15*fray.g-.16);
     vec3 base = COLOR.rgb*COLOR.rgb;
-    vec3 soot = base*(.3+.95*bright+.31*rim);
-    float heat = UV2.y<0. ? (1.-smoothstep(.06,.53,age)) : 0.;
-    vec3 ember = vec3(1.,.22,.034)*heat*(.13+.64*rim+.26*bright);
+    vec3 soot = base*(.25+.81*bright+.28*rim);
+    float heat = UV2.y<0. ? (1.-smoothstep(.04,.53,age)) : 0.;
+    float coal = smoothstep(.46,.73,.68*curl.g+.32*fray.r);
+    vec3 ember = vec3(1.,.19,.023)*heat*(.07+.28*rim+.74*coal*(.31+rim));
     ALBEDO = soot;
-    NORMAL = normalize(vec3(p.x,-p.y+.3,.84));
-    EMISSION = soot*(dim ? .18 : .36) + ember*(dim ? .11 : .87);
-    ALPHA = COLOR.a*density*(.66+.31*bright)*(1.-smoothstep(.36,1.,age));
+    // The cards rotate in the XY plane; transform the puff normal with
+    // them so a track lamp always lights its near side.
+    vec2 slope = .73*p+.71*(curl-.47)+.38*(fray-.48);
+    NORMAL = normalize(TANGENT*slope.x-BINORMAL*slope.y+NORMAL*.89);
+    EMISSION = soot*(dim ? .15 : .31) + ember*(dim ? .08 : .82);
+    ALPHA = COLOR.a*density*(.61+.34*bright)*(1.-smoothstep(.36,1.,age));
 }

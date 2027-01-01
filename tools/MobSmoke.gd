@@ -1,5 +1,27 @@
 extends "res://tools/MissionSmoke.gd"
 
+func check_warning(model,mob,dim=false,contrast=false):
+	var ring = model.get_node_or_null("WarningRing")
+	if not ring:
+		assert(model.find_child("BurstLens",true,false)) # Volley and strafe charge at the sensor.
+		return
+	var lens = root.get_camera_3d()
+	var center = mob.WarningCenter
+	var edge = Vector3(center.x+mob.WarningRadius,-center.y,0)
+	assert(ring.visible and is_equal_approx(ring.get_instance_shader_parameter("charge"),mob.Charge))
+	assert(ring.get_instance_shader_parameter("dim")==dim)
+	assert(ring.get_instance_shader_parameter("contrast")==contrast)
+	assert(lens.unproject_position(ring.to_global(Vector3(.5,0,0))).distance_to(lens.unproject_position(edge))<.1)
+	if mob.AttackPath==Vector2.ZERO: return
+	var beam = ring.get_node("AttackPath")
+	assert(beam.visible and is_equal_approx(beam.get_instance_shader_parameter("charge"),mob.Charge))
+	assert(beam.get_instance_shader_parameter("path") and beam.get_instance_shader_parameter("dim")==dim)
+	assert(beam.get_instance_shader_parameter("contrast")==contrast)
+	for end in 2:
+		var p = mob.global_position+end*mob.AttackPath
+		var cue = lens.unproject_position(beam.to_global(Vector3(end-.5,0,0)))
+		assert(cue.distance_to(lens.unproject_position(Vector3(p.x,-p.y,0)))<.1)
+
 func run():
 	change_scene_to_file("res://scenes/game/MissionTerminal.tscn")
 	await scene_changed
@@ -22,6 +44,7 @@ func run():
 	var helmet = view.get_node("Rider").find_child("Visor",true,false).get_parent()
 	var shells = {"Beetle":24,"Crab":24,"Moth":25,"Bloom":25,"Fungus":26,"Ray":27,"Bell":27}
 	fixtures.SetVisualOptions(false)
+	fixtures.SetContrast(false)
 	for i in count:
 		var start = view.get_child_count()
 		var mob = fixtures.SpawnPainted(i, player, actors, i%6)
@@ -42,6 +65,7 @@ func run():
 				return mat.get_shader_parameter("finish_layer") == layer))
 		await frames(10)
 		assert(fixtures.Warning(), mob.name)
+		if DisplayServer.get_name()!="headless": check_warning(shell.get_parent(),mob)
 		if i == 1: # First airborne target after a ground enemy.
 			assert(helmet.rotation.z > 0.1)
 		assert(sensor.transform.is_finite() and not sensor.transform.is_equal_approx(Transform3D.IDENTITY), mob.name)
@@ -68,13 +92,26 @@ func run():
 	var optic = chassis.get_node("Sensor/Optic")
 	await frames(10)
 	assert(fixtures.Warning())
-	var loaded = absf(chassis.position.x)
 	assert(interrupt.Charge>0 and optic.get_instance_shader_parameter("windup")==interrupt.Charge)
+	paused = true
+	await capture("ram-warning")
+	paused = false
+	fixtures.SetFeedback(false,true)
+	fixtures.SetContrast(true)
+	await physics_frame
+	if DisplayServer.get_name()!="headless": check_warning(chassis.get_parent(),interrupt,true,true)
+	paused = true
+	await capture("ram-contrast")
+	paused = false
+	fixtures.SetVisualOptions(false)
+	fixtures.SetContrast(false)
+	var loaded = absf(chassis.position.x)
 	interrupt.TakeDamage(1, player)
 	assert(not fixtures.Warning())
 	# The warning clears on the first frame while the chassis eases back.
 	await physics_frame
 	assert(optic.get_instance_shader_parameter("windup")==0.)
+	assert(not chassis.get_parent().get_node("WarningRing").visible)
 	assert(absf(chassis.position.x)>0 and absf(chassis.position.x)<loaded)
 	await frames(17)
 	assert(not fixtures.Resolved())

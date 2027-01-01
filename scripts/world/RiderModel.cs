@@ -986,6 +986,7 @@ internal sealed partial class RiderModel
         _board.Transform = deck;
         PoseRide(player,dt);
         PoseTechnique(player,motionTime,dt);
+        BraceForBlast(player,dt);
         if (!_settings.ReducedMotion && player.IsOnFloor() && !player.IsGrinding && !player.IsRecovering &&
             !player.IsDead && _landAge < .5f && player.LandingReadout > 0)
             PoseLanding(player);

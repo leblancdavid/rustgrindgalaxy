@@ -231,6 +231,11 @@ func run():
 	if DisplayServer.get_name() != "headless":
 		assert(state.get_node("Sounds/Overdrive").playing)
 	assert(player.ChannelPower > 1 and battery.CurrentHealth == hp - 6)
+	var effects = current_scene.get_node("Hud/ActiveEffects")
+	assert(effects.text.begins_with("Mirror Coil   ×") and effects.text.contains("\nULT  /  Halo Blades   ×3"),effects.text)
+	var shown = effects.text.get_slice("\n",0).get_slice("×",1).to_float()
+	assert(absf(shown-player.ChannelPower)<.0051,str([shown,player.ChannelPower]))
+	assert(effects.get_line_count()<=3 and not effects.text.contains("elapsed"))
 	var view = root.get_camera_3d().get_parent()
 	var lights = view.get_node("CombatLighting").get_children()
 	assert(lights.any(func(l): return l.visible and l.light_color.r > l.light_color.b))
@@ -256,6 +261,7 @@ func run():
 	options.SetVisualOptions(false)
 	await frames(10 if DisplayServer.get_name() != "headless" else 14)
 	assert(player.ChannelPower == 0 and player.UltimateChannelPower == 3)
+	assert(effects.text.begins_with("ULT  /  Halo Blades   ×3"),effects.text)
 	await frames(225)
 	assert(not player.OverclockActive and player.UltimateChannelPower == 0)
 	assert(battery.SlowRemaining > 0 and battery.CurrentHealth == hp - 12)
@@ -275,6 +281,7 @@ func run():
 	await frames(3)
 	Input.action_release("ultimate")
 	assert(not player.OverclockActive and player.UltimateCharge == 1)
+	assert(not effects.text.contains("recovery") and not effects.text.contains("ULT  /  "))
 	await capture("ultimate-recovery")
 	await frames(55)
 	assert(player.UltimateRecovery == 0 and player.UltimateCharge == 1)
@@ -348,7 +355,7 @@ func run():
 		# UV2.x selects the brush; each of these should exercise its own
 		# texture treatment even when all geometry shares a single draw.
 		var brushes = {"prism_beam":1,"flamethrower":2,"ice_lance":3,"blast_furnace":4,
-			"hardlight_shield":5,"acid_spit":6,"velocity_cannon":7,"thermal_scan":8}
+			"hardlight_shield":5,"acid_spit":6,"velocity_cannon":7,"thermal_scan":8,"chain_lightning":14}
 		var last = ""
 		for i in 72:
 			player.ResetTransientState()

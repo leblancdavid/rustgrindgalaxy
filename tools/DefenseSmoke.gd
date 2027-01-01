@@ -50,6 +50,15 @@ func round_hit(id,amount,loss,push,side,take,steady=false,dim=false):
 				pulse = true
 				assert((lamp.position.x-player.position.x)*side>18)
 		recoil = maxf(recoil,kit.Recoil(feedback,player))
+		if tick==28 and id=="hardlight_shield" and DisplayServer.get_name()!="headless":
+			# The six vertices of the lit honeycomb must point toward the shooter.
+			var strokes = view.get_node("ImpactGeometry").mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+			var cells = 0
+			for uv in strokes:
+				if uv.x!=5: continue
+				assert(cos(uv.y-1.-PI)*side>.8)
+				cells+=1
+			assert(cells==6)
 		if tick==28 and steady:
 			assert(view.get_node("ImpactGeometry").mesh.get_surface_count()==1)
 			assert(view.get_node("SmokeGeometry").mesh.get_surface_count()==0)
@@ -90,6 +99,9 @@ func near_miss():
 
 func layered_guard():
 	await reset("hardlight_shield","mirror_coil")
+	ride_button(JOY_BUTTON_DPAD_UP,true)
+	await frames(2)
+	ride_button(JOY_BUTTON_DPAD_UP,false)
 	var mark = dummy(player,Vector2(105,0),100)
 	Input.action_press("trick_grab")
 	await frames(33)
@@ -98,15 +110,78 @@ func layered_guard():
 	player.ReceiveHit(2,mark,true,false,false)
 	var left = player.Barrier
 	assert(left>2 and left<4 and player.Life==100 and player.IsGrabbing)
+	assert(Input.get_joy_vibration_strength(0).is_equal_approx(Vector2(.41,.055)))
 	await frames(3)
 	assert(player.velocity.x==0 and is_equal_approx(player.Barrier,left))
 	# The coil is cooling down. Only the last few barrier points apply.
 	player.ReceiveHit(1,mark,true,false,false)
 	assert(player.Barrier==0 and not player.IsGrabbing)
+	var snap = Input.get_joy_vibration_strength(0)
+	assert(is_equal_approx(snap.x,.73) and snap.y>.5,str(snap))
+	# A speed pad would replace the pending knockback impulse. A grind
+	# bonus off the rail requests the same vibration without moving Ren.
+	player.ApplyGrindBoost(1.0,.01,0.,1.0)
+	assert(Input.get_joy_vibration_strength(0)==snap)
 	assert(is_equal_approx(player.Life,90+left))
 	await frames(2)
 	assert(is_equal_approx(player.velocity.x,-70*(1-left/10)))
+	if DisplayServer.get_name()!="headless":
+		var sounds = root.get_node("GameState/Sounds")
+		assert(sounds.get_node("ShieldBreak").playing and sounds.get_node("Damage").playing)
+	await frames(4)
+	await capture("shield-break")
 	mark.queue_free()
+
+func rail_readouts():
+	# Keep a live rail catch and hits on both sides of the balance meter.
+	# Compare two renders of the same paused frame with numbers toggled.
+	camera.current = false
+	var hud = current_scene.get_node("Hud")
+	hud.show()
+	var layer = hud.get_node("CombatFeedback")
+	kit.TuneBoard(player)
+	seed(731)
+	var actors = current_scene.get_node("LevelRoot/TileLevelIndustrial/SpawnedActors")
+	for i in 8:
+		var mob
+		if i%2==0:
+			mob = dummy(player,Vector2((i-2.5)*53,origin.y+22-player.position.y),300)
+		else:
+			mob = preload("res://scenes/enemies/Drone.tscn").instantiate()
+			mob.process_mode = Node.PROCESS_MODE_DISABLED
+			mob.MaxHealth = 300
+			mob.position = player.position+Vector2((i-3.8)*50,-42 if i in [1,5] else 6)
+			actors.add_child(mob)
+		options.Strike(player,mob,i%6,1,3+i,i%3==0)
+	await frames(4)
+	assert(player.IsGrinding)
+	assert(not ("\n"+hud.get_node("ActiveEffects").text).contains("\nShield   "))
+	paused = true
+	await capture("rail-readouts")
+	var full = root.get_texture().get_image()
+	options.SetNumbers(false)
+	layer.queue_redraw()
+	await RenderingServer.frame_post_draw
+	var quiet = root.get_texture().get_image()
+	var spot = view.get_node("Rider").global_position
+	var center = root.get_camera_3d().unproject_position(spot)
+	var scale = full.get_width()/960.
+	var changed = 0
+	var critical = 0
+	for y in range(74,440):
+		for x in range(6,954):
+			var px = Vector2i(Vector2(x,y)*scale)
+			var diff = full.get_pixelv(px)-quiet.get_pixelv(px)
+			if maxf(absf(diff.r),maxf(absf(diff.g),absf(diff.b)))<.16: continue
+			changed+=1
+			var ink = full.get_pixelv(px)
+			if ink.r>.9 and ink.g>.65 and ink.b<.5: critical+=1
+			var at = Vector2(x,y)-center
+			assert(absf(at.x)>81 or absf(at.y+82)>37,str(at))
+			assert(absf(at.x)>34 or absf(at.y)>35,str(at))
+	assert(changed>150 and critical>20,str([changed,critical]))
+	options.SetNumbers(true)
+	paused = false
 
 func contact_guard():
 	# Phase Skin stops contact. A shot immediately afterward can still land.
@@ -137,6 +212,7 @@ func contact_guard():
 
 func rail_guard():
 	await reset("")
+	player.position.y -= 68
 	var rail = preload("res://scenes/world/GrindRail.tscn").instantiate()
 	rail.Width = 540
 	rail.position = player.get_node("BoardContact").global_position+Vector2(160,2)
@@ -163,6 +239,7 @@ func rail_guard():
 	assert(is_equal_approx(start-player.GrindBalance,.125))
 	player.ReceiveHit(2,mark,true,false,false)
 	assert(player.Life==90 and is_equal_approx(start-player.GrindBalance,.125))
+	if DisplayServer.get_name()!="headless": await rail_readouts()
 	Input.action_release("grind")
 
 func run():

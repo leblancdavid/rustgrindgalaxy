@@ -191,11 +191,23 @@ func run():
 	var options = load("res://tools/MobFixtures.cs").new()
 	current_scene.add_child(options)
 	options.SetVisualOptions(false)
+	# Let the landing follow-through finish before measuring the blast.
+	await frames(20)
 	var lights = current_scene.find_child("CombatLighting",true,false).get_children()
 	var blast = preload("res://scenes/effects/ExplosionEffect.tscn").instantiate()
+	var torso = current_scene.find_child("Rider",true,false).get_node("Torso")
+	var rest = torso.position.x
+	var anchor = rider.position
 	blast.position = rider.position+Vector2(58,-16)
 	current_scene.add_child(blast)
 	await frames(5)
+	assert(torso.position.x < rest-1 and rider.position.distance_to(anchor)<.1,str([rest,torso.position.x,anchor,rider.position]))
+	if DisplayServer.get_name()!="headless":
+		var vapor = current_scene.find_child("SmokeGeometry",true,false).mesh.surface_get_arrays(0)
+		var steam = 0
+		for c in vapor[Mesh.ARRAY_COLOR]:
+			if c.g>.9 and c.b>.9: steam+=1
+		assert(steam==18,str(steam))
 	var active = lights.filter(func(light): return light.visible)
 	var used = deck.get_shader_parameter("source_count")
 	assert(active.size()>0 and used>active.size() and used<=14)
@@ -216,6 +228,9 @@ func run():
 		deck.set_shader_parameter("source_count",used)
 		await capture("wet-blast")
 		paused = false
+		await frames(18)
+		assert(absf(torso.position.x-rest)<.3,str([rest,torso.position.x]))
+		await capture("wet-steam")
 	options.SetVisualOptions(true)
 	await frames(2)
 	assert(deck.get_shader_parameter("source_count")==used-active.size())

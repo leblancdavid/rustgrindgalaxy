@@ -132,6 +132,8 @@ public partial class MobFixtures : Node
 
     public void SetContrast(bool enabled) => GetNode<GameState>("/root/GameState").Settings.Contrast = enabled;
 
+    public void SetNumbers(bool enabled) => GetNode<GameState>("/root/GameState").Settings.Numbers = enabled;
+
     public void SetFeedback(bool motion, bool flash)
     {
         var settings = GetNode<GameState>("/root/GameState").Settings;
@@ -157,18 +159,42 @@ public partial class MobFixtures : Node
     public bool CheckTrail(Node3D visual, int kind, bool motion, bool flash)
     {
         var shot = (ProjectileModel)visual;
-        if (Mathf.Abs(shot.GetChild<MeshInstance3D>(1).Transparency-(flash ? .65f : 0))>.01f) return false;
+        var nose = shot.GetChild<MeshInstance3D>(1);
+        var camera = shot.GetViewport().GetCamera3D();
+        var center = camera.UnprojectPosition(shot.GlobalPosition);
+        if (Mathf.Abs(nose.Transparency-(flash ? .65f : 0))>.01f ||
+            camera.UnprojectPosition(nose.GlobalPosition).DistanceTo(center)>.05f) return false;
         if (motion) return shot.Samples==0;
         var points = shot.History;
-        var camera = shot.GetViewport().GetCamera3D();
-        var head = camera.UnprojectPosition(new(points[0].X,-points[0].Y,16));
-        if (shot.Samples!=points.Length || head.DistanceTo(camera.UnprojectPosition(shot.GlobalPosition))>.05f)
-            return false;
+        var head = camera.UnprojectPosition(new(points[0].X,-points[0].Y,CombatFeedback.FrontDepth));
+        if (shot.Samples!=points.Length || head.DistanceTo(center)>.05f) return false;
         // Every point must match the flight path. A tangent extruded backwards
         // from the most recent sample would also be straight on a turning shot.
         var chord = points[0]-points[^1];
         float bend = Mathf.Abs(chord.Normalized().Cross(points[4]-points[0]));
         return chord.Length()>24 && (kind is 0 or 2 ? bend<.01f : bend>.2f);
+    }
+
+    public bool CheckTrailRates()
+    {
+        foreach (int hz in new[] { 30,60,90,120,144 })
+        {
+            var shot = new ProjectileModel();
+            AddChild(shot);
+            for (int i=0;i<=hz/2;i++)
+            {
+                float x = 240f*i/hz;
+                shot.SamplePath(new(x,0),1f/hz);
+                if (i<hz/4) continue;
+                if (shot.Samples!=10) return false;
+                for (int j=0;j<shot.Samples;j++)
+                    if (Mathf.Abs(shot.TrailPoint(j).X-(x-4*j))>.01f) return false;
+            }
+            shot.SamplePath(new(300,0),.5f);
+            if (shot.Samples!=1) return false;
+            shot.Free();
+        }
+        return true;
     }
 
     public bool HitFrom(PlayerController player, EnemyBase enemy, int mineral, int side) =>

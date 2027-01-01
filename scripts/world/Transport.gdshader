@@ -20,8 +20,9 @@ void fragment() {
     float noise = fract((seed.x+seed.y)*seed.z);
     float h = offset.y + (noise - .5) * 6. - mix(scan_range.x, scan_range.y, sweep.w);
     if (h < 0.) discard;
-    float scan = 1. - smoothstep(0., 5., h);
-    float prism = .46 + .54 * max(0., NORMAL.z);
+    float scan = 1. - smoothstep(0., 3.8, h);
+    float prism = .32 + .61 * max(0., NORMAL.z);
+    float stripe = 1.-smoothstep(.06,.28,abs(fract(offset.y*.42)-.5));
     vec3 color = mix(tint, vec3(.16,.76,1.), .35 + .55 * sweep.w);
-    ALBEDO = color * (prism + noise * .54) + vec3(.67,1.32,1.7) * scan * (dim ? .24 : 1.);
+    ALBEDO = color*(prism+.24*noise+.18*stripe)+vec3(.64,1.16,1.56)*scan*(dim ? .22 : 1.);
 }

@@ -138,6 +138,7 @@ func run():
 		layer.visible = false
 	var carrier = fixtures.Prepare()-1
 	assert(fixtures.BodyName(carrier)=="Carrier")
+	assert(fixtures.CheckTrailRates())
 	# A unit can keep its own colors even on a uniformly painted mission.
 	var override_index = view.get_child_count()
 	var visitor = fixtures.SpawnPainted(carrier,player,actors,5)
@@ -172,6 +173,10 @@ func run():
 	for i in 5: assert(fixtures.CheckTrail(shots[i],i,false,false),str(i))
 	assert(smoke.get_surface_count()==1)
 	if DisplayServer.get_name() != "headless":
+		var trails = view.get_node("ImpactGeometry").mesh
+		var paint = trails.surface_get_material(0)
+		assert(shots.all(func(shot): return shot.get_child(1).material_override.render_priority>paint.render_priority))
+		assert(trails.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2].has(Vector2(11,0)))
 		# Show the flight paths once the ten samples have filled in.
 		paused = true
 		var origin = camera.position
@@ -307,6 +312,10 @@ func run():
 		await frames(3)
 		assert(impacts.get_surface_count()==1)
 		assert(smoke.get_surface_count()==(0 if mode==1 else 1))
+		if DisplayServer.get_name()!="headless":
+			var strokes = Array(impacts.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2])
+			for brush in [12,13,14]: # Umbra vortex, Lumen rays and Solar arcs.
+				assert(strokes.any(func(uv): return is_equal_approx(uv.x,brush))==(mode!=1))
 		if mode!=1 and DisplayServer.get_name()!="headless":
 			var material = smoke.surface_get_material(0)
 			assert(material.get_shader_parameter("dim")== (mode==2))

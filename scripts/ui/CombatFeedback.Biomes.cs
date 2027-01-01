@@ -108,7 +108,7 @@ public partial class CombatFeedback
             // A hard impact sends the cloud outward, keeping its crest below the visor.
             var kick = side*(landing ? Range(100,310) : Range(46,105))*power+up*Range(39,107)*Mathf.Min(power,1);
             Smoke(at,kick+wind*.33f,Fade(color,color.A*.84f),radius*Range(.82f,1.08f),
-                life*Range(.89f,1.06f),rise*Range(.75f,1.19f),hot);
+                life*Range(.89f,1.06f),rise*Range(.75f,1.19f),hot,up);
             _nextDust = _time+interval*Range(.8f,1.24f);
         }
         switch (zone)
@@ -246,7 +246,14 @@ public partial class CombatFeedback
                     Spike(grain,grain-tangent*size*2,size*.73f,ink);
                     break;
                 case Fleck.Metal:
-                    Spike(center,center-tangent*size*10,size*.96f,ink);
+                    // Small tumbling flakes catch the lamp on the bevel. The
+                    // brightest streaks stay aligned with their flight.
+                    var edge = axis.Orthogonal()*(.26f+.45f*Mathf.Abs(Mathf.Sin(phase)));
+                    var end = center+axis*2;
+                    Strip(center-axis,end,edge,edge*.7f,ink.Darkened(.67f),ink);
+                    Strip(center-axis+edge,end+edge*.7f,edge*.31f,edge*.16f,ink,Fade(Hot,alpha));
+                    if (p.Size>1.22f)
+                        Filament(center-tangent*size*9,center,.65f*size,Fade(ink,alpha*(1-t)));
                     break;
                 case Fleck.Spark:
                     Filament(center-tangent*size*14,center,size,ink);

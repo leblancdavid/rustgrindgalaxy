@@ -85,6 +85,11 @@ public partial class GameAudio
             _ => Cue.Land
         };
         Play(cue, -9 + 9*impact, 1.15f - .22f*impact);
+        if (impact>.58f && !_press)
+        {
+            float weight = Mathf.SmoothStep(.58f,1,impact);
+            Play(Cue.Suspension,-12*(1-weight)-(splash || cue is Cue.LandSnow or Cue.LandSand ? 4 : 0),1.13f-.19f*weight);
+        }
     }
 
     internal void RailJoint(Surface finish, float velocity)

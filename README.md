@@ -4,6 +4,10 @@
 
 ![Rider and ship in the 3D build](docs/art/RidePreview.jpg)
 
+[Watch the probe, landing, sector arrival and guardian entrance](docs/art/Reveals.webp) · [Inspect the rider and terrain](docs/art/RideDetails.jpg) · [See the HUD during a crowded grind](docs/art/RailReadouts.jpg) · [Hear the landing, strikes and shield break](docs/audio/Contacts.mp3)
+
+[Compare combat, weather and board effects](docs/art/EffectReview.jpg) · [Watch the before and after at half speed](docs/art/EffectReview.webp)
+
 [3D art before and after: Ren, enemies, props, wildlife, scenery and rails](docs/art/ArtReview.jpg)
 
 [Before and after: mission start, minerals, energy board and gantry](docs/art/LandingReview.jpg) · [Compare both landings in motion](docs/art/ArrivalComparison.webp) · [Compare the six mineral finishes](docs/art/MineralFinishes.jpg) · [Watch the crystals turn](docs/art/MineralCuts.webp)

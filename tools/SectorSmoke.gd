@@ -519,6 +519,12 @@ func run():
 	if DisplayServer.get_name() != "headless":
 		assert(log_dialog.get_node("Dialogue").stream.resource_path.ends_with("Ren.wav"))
 	assert(log_dialog.get_ok_button().has_focus())
+	var arrival = log_dialog.find_child("SectorArrival",true,false)
+	assert(arrival and arrival.is_visible_in_tree() and arrival.accessibility_name.contains("Glass Reach"))
+	var log_crop = Rect2i(root.size.x/15,root.size.y*2/45,root.size.x*13/15,root.size.y*13/15)
+	await reveal(2,0,42,log_crop)
+	await capture("sector-arrival")
+	await reveal(2,43,156,log_crop)
 	var transmissions = log_dialog.find_children("*","ScrollContainer",true,false)[0]
 	await pad(JOY_BUTTON_DPAD_DOWN,true)
 	await pad(JOY_BUTTON_DPAD_DOWN,false)
@@ -548,13 +554,17 @@ func run():
 		await frames(4)
 		assert(current_scene.get_node("Hud/Notice").text.contains(" / "))
 		player.position = guardian.position + Vector2(-110,85)
-		await frames(12)
+		if sector==1: await reveal(3,0,12)
+		else: await frames(12)
 		check_gantries()
 		assert(guardian.Engaged and guardian.Sector == sector and not current_scene.CanExtract())
 		var rig = root.get_camera_3d().get_parent().get_node("Warden")
 		var guard = rig.get_node("LeftCover")
 		assert(guard.visible and not guard.top_level)
+		var lamps = rig.get_parent().get_node("CombatLighting").get_children()
+		assert(lamps.any(func(lamp): return lamp.visible and is_equal_approx(lamp.omni_range,143)))
 		await capture("guardian-intro-"+str(sector))
+		if sector==1: await reveal(3,13,90)
 		if film:
 			await record_guardian(guardian,player)
 		else:

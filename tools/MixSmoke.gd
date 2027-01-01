@@ -108,7 +108,9 @@ func armor():
 	await frames(41)
 	kit.Strike(rider,heavy,0,1,3,false)
 	assert(heavy.CurrentHealth == 45 and sounds.get_node("Crack").bus == "Right")
-	await frames(46)
+	var hammer = sounds.get_node("Hammer")
+	assert(hammer.playing and hammer.bus=="Right")
+	await impact_gap(46,135)
 	tricks.TuneBoard(rider)
 	# Repeat the same real critical roll with the capped test passive.
 	var roll = 0
@@ -120,8 +122,11 @@ func armor():
 	seed(roll)
 	kit.Strike(rider,heavy,0,1,1,false)
 	assert(heavy.CurrentHealth == 30 and sounds.get_node("Critical").bus == "Right",str(heavy.CurrentHealth))
-	await frames(47)
+	assert(hammer.playing and hammer.bus=="Right")
+	await impact_gap(47,135)
+	hammer.stop()
 	kit.Strike(rider,heavy,0,1,100,true)
+	assert(not hammer.playing)
 	assert(not takes("BreakHeavy").is_empty() and takes("Debris").size() == 2)
 	await impact_gap(85,330)
 	plant.queue_free()
@@ -132,7 +137,7 @@ func armor():
 	seed(roll)
 	kit.Strike(rider,other,0,-1,4,false)
 	assert(other.CurrentHealth == 30 and sounds.get_node("Crack").bus == "Left")
-	assert(sounds.get_node("Critical").bus == "Left")
+	assert(sounds.get_node("Critical").bus == "Left" and hammer.bus=="Left")
 	# A periodic hit on the left takes the impact slot. A simultaneous
 	# critical on the right should still sound, without another shell hit.
 	await impact_gap(46,235)
@@ -366,9 +371,62 @@ func long_mix():
 	tricks.ListenWith(0)
 	return true
 
+# Listen to one layer at a time in the mission mixer. Include an exact
+# depletion: the last panel can fail without the hull taking any damage.
+func contacts():
+	for bus in ["Music","Ambience","UI"]: AudioServer.set_bus_mute(AudioServer.get_bus_index(bus),true)
+	await place(0,310)
+	tricks.EquipGuard(rider,"hardlight_shield","",false)
+	rider.GodMode = false
+	rider.GravityScale = 1
+	rider.position.y -= 84
+	rider.velocity = Vector2(0,310)
+	begin_take()
+	rider.set_physics_process(true)
+	await frames(25)
+	assert(rider.is_on_floor() and sounds.get_node("Suspension").playing)
+	await frames(43)
+	var target = dummy(rider,Vector2(110,0),500)
+	kit.Strike(rider,target,0,1,1,false)
+	assert(not sounds.get_node("Hammer").playing)
+	ride_button(JOY_BUTTON_DPAD_UP,true)
+	await frames(2)
+	ride_button(JOY_BUTTON_DPAD_UP,false)
+	await frames(42)
+	kit.Strike(rider,target,0,1,4,false)
+	assert(sounds.get_node("Hammer").playing and sounds.get_node("Hammer").bus=="Right")
+	assert(Input.get_joy_vibration_strength(0).is_equal_approx(Vector2(.24,.14)))
+	await frames(46)
+	rider.GravityScale = .001
+	rider.position.y -= 30
+	await frames(3)
+	Input.action_press("trick_grab")
+	await frames(35)
+	assert(rider.Barrier==20)
+	rider.ReceiveHit(1,target,true,false,false)
+	assert(rider.Barrier==10 and sounds.get_node("Block").playing and not sounds.get_node("ShieldBreak").playing)
+	await frames(29)
+	rider.ReceiveHit(1,target,true,false,false)
+	assert(rider.Barrier==0 and rider.Life==100)
+	assert(sounds.get_node("ShieldBreak").playing and not sounds.get_node("Damage").playing)
+	assert(Input.get_joy_vibration_strength(0).is_equal_approx(Vector2(.73,.24)))
+	await impact_gap(36,175)
+	rider.ReceiveHit(1,target,true,false,false)
+	assert(rider.Life==90 and sounds.get_node("Damage").playing)
+	assert(Input.get_joy_vibration_strength(0).is_equal_approx(Vector2(.28,.62)))
+	Input.action_release("trick_grab")
+	await frames(44)
+	end_take("contacts")
+	return true
+
 func run():
 	await gallery()
 	root.add_child(tricks)
+	if "--contacts" in OS.get_cmdline_user_args():
+		assert(await contacts())
+		tricks.queue_free()
+		await close_gallery("CONTACT MIX PASSED")
+		return
 	if "--long-grind" in OS.get_cmdline_user_args():
 		assert(await long_grind())
 		tricks.queue_free()

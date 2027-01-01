@@ -11,6 +11,7 @@ internal partial class PickupModel : Node3D
     private float _age, _pullTime;
     private float _reveal;
     private bool _fitScan;
+    private Vector2 _scanRange = new(-14,14);
     internal ModuleRarity Quality;
     private ShaderMaterial _transport;
 
@@ -89,12 +90,13 @@ internal partial class PickupModel : Node3D
                     part.MaterialOverride = _transport;
                 }
                 // Leave room for the three pixels of noise at either edge.
-                if (_fitScan) _transport.SetShaderParameter("scan_range",new Vector2(bounds.Position.Y-3,bounds.End.Y+3));
+                if (_fitScan) _scanRange = new(bounds.Position.Y-3,bounds.End.Y+3);
+                _transport.SetShaderParameter("scan_range",_scanRange);
             }
             _transport.SetShaderParameter("dim",settings.ReducedFlash);
             _transport.SetShaderParameter("sweep",new Vector4(Position.X,Position.Y,Position.Z,scan));
         }
-        feedback.Tractor(Position,Tint,scan);
+        feedback.Tractor(Position,Tint,scan,Mathf.Lerp(_scanRange.X,_scanRange.Y,scan));
         return true;
     }
 }

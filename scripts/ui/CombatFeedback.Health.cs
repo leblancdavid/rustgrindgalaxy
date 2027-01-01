@@ -5,7 +5,7 @@ public partial class CombatFeedback
     private float _reveal = -2;
     internal void IntroduceGuardian() => _reveal = _time;
 
-    private void DrawHealth()
+    private void DrawHealth(Rect2 rider,Rect2 meter)
     {
         if (_settings.Contrast && _player.GetParent() is World world)
         {
@@ -27,12 +27,20 @@ public partial class CombatFeedback
             float size = enemy is BiomeMob mob ? mob.Species.Size : 1;
             float width = Mathf.Round(36 * size);
             var at = Project(enemy.GlobalPosition) + new Vector2(-width / 2, enemy is RaiderEnemy ? -53 : -32 * size);
-            float alpha = Mathf.Min(1,(until-_time)*4);
-            DrawRect(new(at, new(width,6)),Fade(Ink,alpha));
-            DrawRect(new(at+Vector2.One,new((width-2)*enemy.CurrentHealth/enemy.MaxHealth,4)),Fade(Colors.Salmon,alpha));
             string status = enemy.Judgment > 0 ? "MARK" : enemy.Infected > 0 ? "SPORE" :
                 enemy.AcidTicks > 0 ? "ACID" : enemy.LockRemaining > 0 ? "LOCK" : enemy.WeaknessRemaining > 0 ? "WEAK" : "";
             bool chilled = enemy.SlowRemaining > 0;
+            float top = chilled || status.Length>0 ? 17 : 2;
+            float start = chilled ? Mathf.Min(at.X,at.X+width/2-32) : at.X;
+            float end = Mathf.Max(at.X+width,(chilled ? at.X+width/2+34 : at.X)+(status.Length>0 ? 45 : 0));
+            var bounds = new Rect2(start,at.Y-top,end-start,top+8);
+            // A patrol can pass directly behind Ren. Resume its bar in place
+            // once clear, so it never appears to belong to a different enemy.
+            if (bounds.Intersects(rider) || bounds.Intersects(meter)) continue;
+            _reserved.Add(bounds);
+            float alpha = Mathf.Min(1,(until-_time)*4);
+            DrawRect(new(at, new(width,6)),Fade(Ink,alpha));
+            DrawRect(new(at+Vector2.One,new((width-2)*enemy.CurrentHealth/enemy.MaxHealth,4)),Fade(Colors.Salmon,alpha));
             if (chilled) DrawChill(enemy,at+new Vector2(width/2-30,-3));
             if (status != "") Text(status,at+new Vector2(chilled ? width/2+34 : 0,-3),10,Fade(Hot,alpha));
         }

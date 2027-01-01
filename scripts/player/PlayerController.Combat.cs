@@ -22,7 +22,7 @@ public partial class PlayerController
     internal event System.Action<float, string> HullFeedback;
     // Capture the defense before a one-shot guard is spent or a hit ends a channel.
     internal readonly record struct HullStrike(Vector2 Direction, MineralType? Element,
-        Vector2? Round, float Through, MineralType? Guard = null, bool Braced = false);
+        Vector2? Round, float Through, MineralType? Guard = null, bool Braced = false, bool ShieldBroken = false);
     internal event System.Action<HullStrike> HullImpact;
     internal event System.Action<Vector2, Vector2> Intercepted;
 

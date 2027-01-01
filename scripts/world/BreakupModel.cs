@@ -7,7 +7,7 @@ internal partial class BreakupModel : Node3D
     private readonly record struct Fragment(MeshInstance3D Part, Basis Rest, Vector3 Offset, Vector3 Velocity);
     private readonly List<Fragment> _fragments = new();
     private MeshInstance3D _blast;
-    private readonly List<(MeshInstance3D Sprite,float Delay)> _secondary = new();
+    private readonly List<(MeshInstance3D Sprite,float Delay,Color Tint)> _secondary = new();
     private float _age, _travel;
     private bool _dim, _still;
     private enum Pattern { Ground, Air, Shatter, Bomb, Guardian }
@@ -49,8 +49,9 @@ internal partial class BreakupModel : Node3D
                     spark.Name = $"Detonation{i}";
                     spark.Position = new(i==2 ? 0 : i==0 ? -36 : 33,i==1 ? -9 : 18,4+i);
                     spark.Scale *= i==2 ? 1.47f : .82f;
-                    spark.SetInstanceShaderParameter("plasma",i==2 ? _heat : new Color("6dfaff"));
-                    _secondary.Add((spark,.12f+i*.12f));
+                    var tint = i==2 ? _heat : new Color("6dfaff");
+                    spark.SetInstanceShaderParameter("plasma",tint);
+                    _secondary.Add((spark,.12f+i*.12f,tint));
                 }
             }
         }
@@ -115,19 +116,22 @@ internal partial class BreakupModel : Node3D
         float lifetime = _secondary.Count==0 ? .55f : .93f;
         if (_age>=lifetime) { Visible = false; return; }
         float t = _age/lifetime;
-        void Detonate(MeshInstance3D blast,float age)
+        void Detonate(MeshInstance3D blast,float age,Color tint)
         {
             blast.Visible = age is >=0 and <.55f;
             if (!blast.Visible) return;
             blast.SetInstanceShaderParameter("age",age/.55f);
             if (_dim || lights==null || age>.4f) return;
-            float heat = 1-Mathf.SmoothStep(.03f,.4f,age);
-            lights.Offer(blast.GlobalPosition,_heat,92+65*heat,12*heat);
+            float heat = 1-Mathf.SmoothStep(.024f,.4f,age);
+            // The first flash takes the charge color of this detonation.
+            // Cool to the ember color as the panels emerge from the smoke.
+            var glow = tint.Lerp(new Color("ff6026"),Mathf.SmoothStep(.09f,.32f,age));
+            lights.Offer(blast.GlobalPosition,glow,92+65*heat,8.2f*heat);
         }
-        Detonate(_blast,_age);
-        foreach (var (blast,delay) in _secondary)
+        Detonate(_blast,_age,_heat);
+        foreach (var (blast,delay,tint) in _secondary)
         {
-            Detonate(blast,_age-delay);
+            Detonate(blast,_age-delay,tint);
             if (_age>=delay && _age-dt<delay) feedback?.BlastParticles(blast.GlobalPosition);
         }
         for (int i=0;i<_fragments.Count;i++)

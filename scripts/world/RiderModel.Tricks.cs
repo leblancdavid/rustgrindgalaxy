@@ -7,12 +7,47 @@ internal sealed partial class RiderModel
     private Vector2 _thrust;
     private Transform3D _railPose;
     private float _entryWeight, _lastBalance;
+    private float _railLoad, _anticipation, _shockAge = 1, _shockForce;
+    private Vector2 _shockDirection;
     private int _gripDirection;
     private bool _doingTrick;
     internal int GripHand { get; private set; } = -1;
     internal bool BothHands { get; private set; }
     internal Vector3 GrindContact { get; private set; }
     internal Vector3 Fingertips(int hand) => _fingers[hand].ToGlobal(new(0,-1.5f,0));
+
+    internal void BlastWave(Vector3 origin)
+    {
+        if (_settings.ReducedMotion || !_rider.Visible) return;
+        var offset = Position-origin;
+        float force = 1-Mathf.SmoothStep(35,179,offset.Length());
+        // One response to a volley. A closer blast can overtake the first.
+        if (force<=0 || _shockAge<.13f && force<=_shockForce) return;
+        _shockAge = 0;
+        _shockForce = force;
+        _shockDirection = new Vector2(offset.X,offset.Y).Normalized();
+    }
+
+    private void BraceForBlast(PlayerController player,float dt)
+    {
+        if (_shockAge>=.34f) return;
+        if (_settings.ReducedMotion || player.IsDead || player.IsRecovering || !_rider.Visible)
+        {
+            _shockAge = 1;
+            return;
+        }
+        if (player.CanProcess()) _shockAge += dt;
+        // Protect the visor, then let the shoulders settle. The board, grip
+        // solver and collision body retain their own transforms.
+        float duck = _shockForce*Mathf.SmoothStep(0,.055f,_shockAge)*(1-Mathf.SmoothStep(.06f,.34f,_shockAge));
+        if (player.IsGrabbing || player.IsFlipping) duck *= .42f;
+        float side = _shockDirection.X*_facing.Side;
+        _torso.Position += new Vector3(side*2.5f,-1.42f+.58f*_shockDirection.Y,0)*duck;
+        _torso.Rotation -= Vector3.Back*(side*.16f*duck);
+        _head.Rotation += new Vector3(0,side*.26f,-.25f)*duck;
+        int near = side>0 ? 0 : 1;
+        if (near!=GripHand && !BothHands) Bend(near,near==0 ? -1.8f : 1.8f,near==0 ? -1.35f : 1.35f,.18f,duck*.65f);
+    }
 
     private void MountPiston(PlaceholderModels model, Node3D elbow, int hand)
     {
@@ -73,7 +108,7 @@ internal sealed partial class RiderModel
     {
         if (_settings.ReducedMotion || player.IsRecovering || player.IsDead)
         {
-            _rush = _idle = _spring = 0;
+            _rush = _idle = _spring = _railLoad = _anticipation = 0;
             return;
         }
         bool riding = player.IsOnFloor() && !player.IsGrinding;
@@ -81,6 +116,23 @@ internal sealed partial class RiderModel
         float charge = riding ? _crouch*_crouch : 0;
         float drive = riding ? Mathf.SmoothStep(.82f,1.36f,speed/player.GroundSpeed)*(1-charge) : 0;
         _rush = Mathf.Lerp(_rush,drive,1-Mathf.Exp(-12*dt));
+        // Lead the crouch with the shoulders. At full charge the head comes
+        // back up to sight the jump. A rail ollie uses the same wind-up.
+        float windup = riding || player.IsGrinding ? Mathf.SmoothStep(0,.78f,_charge) : 0;
+        _anticipation = Mathf.Lerp(_anticipation,windup,1-Mathf.Exp(-24*dt));
+        if (_anticipation>.001f && (riding || player.IsGrinding))
+        {
+            float reach = _anticipation*(1-Mathf.SmoothStep(.65f,1,_charge));
+            _torso.Position += new Vector3(-1.6f*_anticipation,-1.32f*_anticipation,0);
+            _torso.Rotation += new Vector3(0,.22f*_anticipation,-.12f*reach);
+            _head.Rotation += new Vector3(0,-.19f*_anticipation,.24f*_anticipation-.37f*reach);
+            _arms[0].Rotation -= Vector3.Back*(.54f*_anticipation);
+            _arms[1].Rotation += Vector3.Back*(.47f*reach);
+        }
+        // Settle into climbs and change shoulders at rail joints. Smooth the
+        // load separately from balance, including the release into a jump.
+        float slope = player.IsGrinding ? Mathf.Clamp(player.RailSlope*player.RideFacing*2.8f,-1,1) : 0;
+        _railLoad = Mathf.Lerp(_railLoad,slope,1-Mathf.Exp(-10*dt));
         _idle = riding && speed < 2 && player.JumpCharge == 0 && player.GetParent() is ShipDeck
             ? _idle+dt : 0;
         if (player.IsGrinding || player.IsFlipping || player.IsGrabbing || player.IsManual || player.IsWallRiding) return;
@@ -207,16 +259,18 @@ internal sealed partial class RiderModel
             float danger = Mathf.SmoothStep(.54f,.97f,Mathf.Abs(offset))*motion;
             float counter = offset*(.72f+.35f*danger)+correction*.84f*motion;
             float lift = 9*Mathf.Abs(grind.Pitch);
-            _torso.Position += new Vector3(-offset*3,lift-Mathf.Abs(offset)*2,0)*weight;
+            float load = _railLoad+correction*.68f*(_settings.ReducedMotion ? 0 : 1);
+            _torso.Position += new Vector3(-offset*3-2.7f*load,lift-Mathf.Abs(offset)*2-1.42f*Mathf.Abs(load),0)*weight;
+            _torso.Rotation += new Vector3(.11f*load,.23f*load,.13f*load)*weight;
             _torso.Rotation += Vector3.Back*((grind.Lean+(.19f+.17f*danger)*offset)*weight);
             _torso.Rotation += Vector3.Up*((.18f*offset-.09f*grind.Yaw)*weight*motion);
-            _head.Rotation -= Vector3.Back*((grind.Lean+.38f*offset)*weight);
+            _head.Rotation -= Vector3.Back*((grind.Lean+.38f*offset+.17f*load)*weight);
             for (int i=0;i<2;i++)
             {
                 float s = i*2-1;
                 float wave = _settings.ReducedMotion ? 0 : Mathf.Sin(time*8+s)*(.07f+.24f*Mathf.Abs(offset))
                     +.45f*danger*Mathf.Sin(time*16+s);
-                Bend(i,s*(grind.Reach+.36f*danger)-counter+wave-grind.Lean,s*.21f+counter*.68f-wave*.55f,
+                Bend(i,s*(grind.Reach+.36f*danger)-counter+wave-grind.Lean-.35f*load-.38f*_anticipation,s*.21f+counter*.68f-wave*.55f,
                     .25f*s+.34f*counter+.09f*Mathf.Sin(time*6+s),weight);
             }
         }

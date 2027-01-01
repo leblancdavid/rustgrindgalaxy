@@ -319,8 +319,18 @@ public partial class MissionTerminal : Control
         scroll.AddChild(rows);
         void Line(string text, string color) => rows.AddChild(new Label {
             Text = text, Modulate = new Color(color), AutowrapMode = TextServer.AutowrapMode.WordSmart });
-        rows.AddChild(GameUi.Title(Campaign.Title(d),19));
-        Line(Campaign.Conditions[d.Sector],"79e4f8");
+        if (arrival)
+        {
+            var orbit = OrbitPreview.Create(new(Campaign.OrbitColors[d.Sector]),128);
+            orbit.Name = "SectorArrival";
+            rows.AddChild(orbit);
+            orbit.Arrive(d,_gameState.Settings);
+        }
+        else
+        {
+            rows.AddChild(GameUi.Title(Campaign.Title(d),19));
+            Line(Campaign.Conditions[d.Sector],"79e4f8");
+        }
         var archive = CampaignStory.Archive(d).ToArray();
         Line(archive[0].Text,"c0cfdf");
         var sectors = new GridContainer { Columns = 4 };
@@ -585,6 +595,7 @@ public partial class MissionTerminal : Control
         _sector.Select(_sector.GetItemIndex(discovery.Sector+1));
         RefreshCatalog(discovery.Id);
         ShowPage(false);
+        _preview.Survey(_gameState.Settings);
         FocusArea();
     }
 

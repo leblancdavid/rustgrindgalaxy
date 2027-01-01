@@ -57,7 +57,7 @@ Start with a length of steel rail. Drag a bolt along it for the grind, snap a cl
 
 Let the machinery sound old enough to need repairs. Give the board a smooth electric drive underneath the loose fittings. Save the clearest electronic sounds for things the player needs to understand: a shield catching a shot, a weapon about to fire, a familiar voice on the radio.
 
-**In the current build:** [GameAudio](../scripts/game/GameAudio.cs) uses 194 short WAVs and 45 Vorbis tracks for effects and story scenes. [Riding, weather and warnings](../scripts/game/GameAudio.Ride.cs) use 33 loops, [patrols](../scripts/game/GameAudio.Mobs.cs) use four and [ship equipment](../scripts/world/ShipDeck.Audio.cs) uses five. The other three tracks are stereo opening scenes. The [story player](../scripts/game/GameAudio.Story.cs) adds speech and knocks separately. The [adaptive score](../scripts/game/GameAudio.Score.cs) follows speed, tricks and danger. The optional [Grind Radio](MUSIC_PLAN.md#grind-radio) library adds 25 Side Roads songs and 80 Night Service songs.
+**In the current build:** [GameAudio](../scripts/game/GameAudio.cs) uses 197 short WAVs and 45 Vorbis tracks for effects and story scenes. [Riding, weather and warnings](../scripts/game/GameAudio.Ride.cs) use 33 loops, [patrols](../scripts/game/GameAudio.Mobs.cs) use four and [ship equipment](../scripts/world/ShipDeck.Audio.cs) uses five. The other three tracks are stereo opening scenes. The [story player](../scripts/game/GameAudio.Story.cs) adds speech and knocks separately. The [adaptive score](../scripts/game/GameAudio.Score.cs) follows speed, tricks and danger. The optional [Grind Radio](MUSIC_PLAN.md#grind-radio) library adds 25 Side Roads songs and 80 Night Service songs.
 
 ### Listening presets
 
@@ -129,6 +129,21 @@ Near the edge of balance, listen for an irregular electrical flutter. At 25% hul
 Ordinary metal, heavy plating, crystalline shells and softer bodies have separate impact sounds. Crossing half health on a surviving heavy or guardian adds an armor crunch. This is an audible indication of wear; damage rules stay the same. Direct criticals carry a short rising overtone. Periodic damage stays quieter. A heavy breakup, Bomb Bot explosion or mortar hit can scatter a second layer of falling parts. Shared cooldowns limit impacts and debris in crowds.
 
 The full-charge sustain drops 4 dB over half a second. Rail friction settles by 2 dB over the first second. A flurry of shots, hits, breaks, scrap, minerals or menu focus changes keeps its first attack. Subsequent sounds in the same group drop by up to 4 dB, returning to full level after 350 ms beyond the cooldown.
+
+### Contact feedback
+
+[Listen to the landing, two strikes, block, shield break and hull hit](audio/Contacts.mp3). This recording uses the mission mixer with music, ambient sound and UI muted. Listen for the landing at **0:00.19** and compare the light strike at **0:01.03** with the heavy strike at **0:01.58**. The shield blocks the first shot at **0:02.79**. The second uses exactly the remaining shield points at **0:03.25**. The third hits the hull at **0:03.72**.
+
+- **Hard landing:** The suspension bottoms out, followed by two lighter metal stops. This layer follows **Motor & grind**. Water, snow and sand soften it. The controller’s low motor and the camera kick follow the same touchdown speed.
+- **Direct hit:** Criticals and hits dealing at least 25 HP add a short hammer sound on the target’s side and a brief controller tap. Damage over time skips this accent. A marked guardian strike suppresses the hammer and suspension layers to keep the warning audible.
+- **Shield depleted:** A falling note and three metallic clicks mark the hit that spends the last shield point. If damage gets through, the hull crunch and low motor follow the fraction that penetrated. Letting a shield expire quietly costs no hull and plays no break sound.
+
+`BuildSounds.py --contacts` synthesizes just these three WAVs. `--check` validates the whole library. The older audio comparisons above predate these layers. To refresh the recording:
+
+```sh
+godot --path . --windowed --max-fps 60 --script res://tools/MixSmoke.gd -- --mission-smoke --540p --survey-seed=731 --record-effects --contacts
+python tools/BuildSounds.py --contact-preview "<Godot user data folder>"
+```
 
 ### Speed, surfaces and close calls
 

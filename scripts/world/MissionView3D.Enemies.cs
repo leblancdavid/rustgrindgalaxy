@@ -40,18 +40,37 @@ public partial class MissionView3D
             return;
         }
         warning.Visible = mob.Telegraphing;
-        if (warning.Visible) warning.Position = Point(mob.WarningCenter,10);
-        warning.Scale = Vector3.One * mob.WarningRadius;
-        warning.Transparency = .5f * (1 - mob.Charge);
+        if (warning.Visible) ShowWarning(warning,mob.WarningCenter,mob.WarningRadius,mob.Charge);
         if (warning.GetChildCount()==0) return;
         var path = mob.AttackPath;
         var beam = warning.GetChild<MeshInstance3D>(0);
         beam.Visible = warning.Visible && path != Vector2.Zero;
         if (!beam.Visible) return;
-        beam.Position = Point(mob.GlobalPosition + path * .5f,12);
+        var start = _feedback.Plane(Point(mob.GlobalPosition));
+        var end = _feedback.Plane(Point(mob.GlobalPosition+path));
+        beam.Position = Point((start+end)*.5f,CombatFeedback.FrontDepth);
         beam.Rotation = new(0,0,-path.Angle());
-        beam.Scale = new(path.Length(),1 + mob.Charge,1);
-        beam.Transparency = .7f - .45f * mob.Charge;
+        beam.Scale = new(start.DistanceTo(end),9,1);
+        ChargeWarning(beam,mob.Charge);
+    }
+
+    private void ShowWarning(MeshInstance3D ring,Vector2 center,float radius,float charge)
+    {
+        // Keep the outer edge on the attack radius through camera motion.
+        // Both endpoints lie on the simulation plane, even on a banked hull.
+        var p = _feedback.Plane(Point(center));
+        var edge = _feedback.Plane(Point(center+Vector2.Right*radius));
+        float diameter = 2*p.DistanceTo(edge);
+        ring.Position = Point(p,CombatFeedback.FrontDepth);
+        ring.Scale = new(diameter,diameter,1);
+        ChargeWarning(ring,charge);
+    }
+
+    private void ChargeWarning(MeshInstance3D cue,float charge)
+    {
+        cue.SetInstanceShaderParameter("charge",charge);
+        cue.SetInstanceShaderParameter("dim",_preferences.ReducedFlash);
+        cue.SetInstanceShaderParameter("contrast",_preferences.Contrast);
     }
 
     // A side fall accelerates down, settles on the armor, then pushes back

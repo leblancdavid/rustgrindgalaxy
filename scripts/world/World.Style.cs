@@ -6,7 +6,7 @@ public partial class World
     private float _grindPulse, _edgeCheck;
     private float _stop, _slow;
     private double _speed = 1;
-    private bool _slowing, _hitPending;
+    private bool _slowing, _hitPending, _rodeSurface;
     internal bool FirstRailBoost { get; private set; }
     private void WireStyle()
     {
@@ -40,8 +40,13 @@ public partial class World
         Player.TouchedDown += weight =>
         {
             EndCrossing();
-            if (style.Chain==0 && Player.Landing!=PlayerController.LandingQuality.None) HudLayer.Landing(Player);
-            settings.BoardPulse(.09f,.11f+.4f*weight,.055f+.045f*weight);
+            // The automatic drop into a mission has a physical touchdown,
+            // but no jump to grade. Trick receipts have their own event.
+            if (_rodeSurface && style.Chain==0 && Player.Landing!=PlayerController.LandingQuality.None)
+                HudLayer.Landing(Player);
+            float heavy = Mathf.SmoothStep(.58f,1,weight);
+            settings.BoardPulse(.09f+.14f*heavy,.11f+.37f*weight+.17f*heavy,.055f+.045f*weight+.045f*heavy,
+                weight>.58f ? GameSettings.Pulse.Landing : GameSettings.Pulse.Ride);
             if (weight>.58f) _view?.Kick(weight*2.5f);
         };
         Player.MissedLanding += text => HudLayer.Landing(Player,settings.Hints ? text : "");
@@ -110,7 +115,11 @@ public partial class World
         {
             if (periodic || _mission.Practice || Player.IsDead || _missionComplete || TimedOut) return;
             if (!Player.IsOnFloor() || Player.IsGrinding) style.Hit();
-            if (critical || amount>=25) _view?.Kick(1.6f);
+            if (critical || amount>=25)
+            {
+                _view?.Kick(1.6f);
+                settings.BoardPulse(critical ? .4f : .24f,critical ? .22f : .14f,.07f,GameSettings.Pulse.Strike);
+            }
             if (left<=0 && (critical || amount>=25 && amount*2>=max) && enemy!=ActiveLevel.Boss)
                 FinishBlow(false);
         };
@@ -121,12 +130,13 @@ public partial class World
         if (_inventoryOpen || _missionComplete || TimedOut || !Player.CanProcess()) return;
         _mission.Style.Tick(Player,dt);
         if (Player.IsDead) return;
+        if (!_rodeSurface) _rodeSurface = Player.IsOnFloor() || Player.IsGrinding || Player.IsWallRiding;
         var settings = _gameState.Settings;
         if (Player.IsGrinding && (_grindPulse-=dt)<=0)
         {
             _grindPulse = .14f;
-            if (Player.StickyGrind) settings.BoardPulse(.07f,.11f,.075f);
-            else settings.BoardPulse(.18f,.025f,.055f);
+            if (Player.StickyGrind) settings.BoardPulse(.07f,.11f,.075f,GameSettings.Pulse.Grind);
+            else settings.BoardPulse(.18f,.025f,.055f,GameSettings.Pulse.Grind);
         }
         if (!settings.Hints) { HudLayer.Edge(""); return; }
         if ((_edgeCheck-=dt)>0) return;

@@ -20,6 +20,7 @@ uniform vec3 wall_contact = vec3(0.);
 uniform vec2 breeze = vec2(0.);
 // World XY, signed strength, radius. Shared by all flexible trackside batches.
 uniform vec4 board_wake = vec4(0.);
+uniform vec4 rebound = vec4(0.);
 uniform vec4 mob_wake = vec4(0.);
 varying vec3 local;
 varying vec3 extent;
@@ -160,7 +161,10 @@ void vertex() {
 		if (abs(MODEL_MATRIX[3].z) < 38. && abs(plant.w) > .1) {
 			vec2 root = MODEL_MATRIX[3].xy-vec2(0.,plant.x);
 			float push = slipstream(root,board_wake)+slipstream(root,mob_wake);
-			shift += clamp(push,-1.3,1.3)*min(plant.y*.55,17.)*h;
+			vec2 offset = root-rebound.xy;
+			offset.y *= 1.6;
+			push += rebound.z*(1.-smoothstep(0.,max(1.,rebound.w),length(offset)))*h;
+			shift += clamp(push,-1.3,1.3)*min(plant.y*.62,20.)*h;
 		}
 		// Instance bases are orthogonal with nonuniform scale.
 		VERTEX += (vec3(shift,0.,0.)*model)/(extent*extent);

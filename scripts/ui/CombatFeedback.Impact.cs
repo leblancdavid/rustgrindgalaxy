@@ -33,7 +33,8 @@ public partial class CombatFeedback
     }
 
     private readonly record struct Blow(Node2D Victim, Vector2 Point, Vector2 Direction, float Born,
-        float Strength, Impact Material, MineralType? Element, bool Blocked, bool Repeat, bool Braced, MineralType? Previous)
+        float Strength, Impact Material, MineralType? Element, bool Blocked, bool Repeat, bool Braced, MineralType? Previous,
+        bool ShieldBroken)
     {
         internal bool Guard => Blocked && Victim!=null;
         internal Color FlashColor => Blocked ? Material.Tint : Element==null ? Gold : Tint(Element);
@@ -75,15 +76,15 @@ public partial class CombatFeedback
 
     private void OnHullImpact(PlayerController.HullStrike hit)
     {
+        _settings.HullPulse(hit);
         if (hit.Through<1 || hit.Braced)
         {
             var color = hit.Guard.HasValue ? Tint(hit.Guard) : hit.Braced ? Gold : Ion;
             var incoming = hit.Round is Vector2 at ? -ShieldEntry(Plane(new(at.X,-at.Y,0)),hit.Direction) : hit.Direction;
             AddImpact(_player,_player.RiderCenter,incoming,null,new(ImpactKind.Metal,color),
-                .94f-.53f*hit.Through,blocked:true);
+                .94f-.53f*hit.Through,blocked:true,shieldBroken:hit.ShieldBroken);
         }
         if (hit.Through<=0) return;
-        _settings.Rumble(hit.Through);
         AddImpact(_player,_player.RiderCenter,hit.Direction,hit.Element,new(ImpactKind.Metal,Ember),
             hit.Through*(_player.IsDead ? 1.32f : 1),lethal:_player.IsDead,braced:hit.Braced);
     }
@@ -96,6 +97,7 @@ public partial class CombatFeedback
     internal void BlastParticles(Vector3 center)
     {
         if (_settings.ReducedMotion) return;
+        _rider.BlastWave(center);
         var at = Plane(center);
         BlastSmoke(at);
         // Fast embers outrun the tumbling panels, then rain back through the soot.
@@ -111,7 +113,8 @@ public partial class CombatFeedback
     // Damage text coalesces rapid hits. Keep a separate, short impulse for each
     // physical strike, including a reflection and its incoming round.
     private void AddImpact(Node2D victim, Vector2 point, Vector2 direction, MineralType? element, Impact material,
-        float strength, bool lethal = false, bool periodic = false, bool blocked = false, bool braced = false)
+        float strength, bool lethal = false, bool periodic = false, bool blocked = false, bool braced = false,
+        bool shieldBroken = false)
     {
         direction = direction == Vector2.Zero ? Vector2.Up : direction.Normalized();
         // Start and During can land together. Keep one plume at this contact
@@ -129,7 +132,8 @@ public partial class CombatFeedback
                 repeat = !lethal && strength<=1;
                 break;
             }
-            _blows[i] = previous with { Strength = Mathf.Max(strength,previous.Strength) };
+            _blows[i] = previous with { Strength = Mathf.Max(strength,previous.Strength),
+                ShieldBroken = previous.ShieldBroken || shieldBroken };
             return;
         }
         // Resolve a visual reaction at the hit location, even if the second
@@ -144,7 +148,7 @@ public partial class CombatFeedback
                 break;
             }
         if (_blows.Count == 32) _blows.RemoveAt(0);
-        _blows.Add(new(victim,point,direction,_time,strength,material,element,blocked,repeat,braced,other));
+        _blows.Add(new(victim,point,direction,_time,strength,material,element,blocked,repeat,braced,other,shieldBroken));
         if (!blocked && !lethal && !repeat)
             ArmorStruck?.Invoke(victim,direction,element,strength);
         if (_settings.ReducedMotion) return;
@@ -296,21 +300,23 @@ public partial class CombatFeedback
                 Stamp(Brush.Flash,point,new(12,20),tint,hit.Direction.Angle());
                 continue;
             }
-            float burst = opacity*(hit.Repeat ? .44f : 1)*(1-Mathf.SmoothStep(.018f,.145f,age));
+            // A short, directional contact opens onto the mineral reaction.
+            // The carrier metal should still show through the secondary flare.
+            float burst = opacity*(hit.Repeat ? .36f : 1)*(1-Mathf.SmoothStep(.012f,.123f,age));
             if (burst>0)
             {
                 float scale = hit.Strength*(_settings.ReducedMotion ? .58f : 1);
-                Stamp(Brush.Flash,point,new Vector2(20,22)*scale,Fade(tint,burst),
+                Stamp(Brush.Flash,point,new Vector2(23,14)*scale,Fade(tint,burst),
                     hit.Direction.Angle()+.24f*Mathf.Sin(point.X),hit.Born);
                 if (!_settings.ReducedMotion)
                 {
-                    float front = 1-Mathf.Pow(1-age/.145f,3);
-                    Crescent(point,hit.Direction,(4+14*front)*scale,(8+18*front)*scale,
-                        (6-4*front)*scale,Fade(tint,.88f*burst));
-                    Crescent(point,-hit.Direction,9*front*scale,19*front*scale,2*scale,Fade(Hot,.81f*burst));
+                    float front = 1-Mathf.Pow(1-age/.123f,3);
+                    Crescent(point,hit.Direction,(3+11*front)*scale,(7+16*front)*scale,
+                        (5-3*front)*scale,Fade(tint,.81f*burst));
+                    Crescent(point,-hit.Direction,10*front*scale,17*front*scale,1.45f*scale,Fade(tint,.78f*burst));
                 }
             }
-            if (!hit.Repeat) DrawMaterial(point,hit.Material,age,hit.Strength,hit.Direction);
+            if (!hit.Repeat) DrawMaterial(point,hit,age);
             if (hit.Element == null || _settings.ReducedMotion) continue;
             Vector2 attached = point;
             if (IsInstanceValid(hit.Victim))
@@ -340,48 +346,66 @@ public partial class CombatFeedback
                 }
             }
             int count = hit.Element==MineralType.Cinder ? (hit.Repeat ? 1 : 3) : (hit.Repeat ? 2 : 4);
+            var entry = -hit.Direction;
+            if (hit.Element==MineralType.Umbra)
+                Stamp(Brush.Vortex,attached,new Vector2(19,15)*(1-.63f*t),tint,entry.Angle(),t);
+            if (hit.Element==MineralType.Lumen)
+                Stamp(Brush.Optical,attached,new Vector2(42,16)*(1-.48f*t),Fade(tint,fade*(1-t)*.68f),entry.Angle()-.27f);
             for (int i=0;i<count;i++)
             {
-                var axis = Vector2.FromAngle(i*2.4f+hit.Born);
-                var p = attached+axis*(10+hit.Strength*5+t*10);
+                var axis = entry.Rotated(i*1.57f+.27f*Mathf.Sin(hit.Born+i*7)+.48f);
+                var p = attached+axis*(9+hit.Strength*5+t*10);
                 switch (hit.Element)
                 {
                     case MineralType.Cinder:
                         // Narrow tongues peel off the struck side, leaving the
                         // silhouette clear as the armor gives way underneath.
-                        p = attached+axis*(6+hit.Strength*2)-hit.Direction*4+Vector2.Up*(t*(12+t*19));
+                        p = attached+entry.Rotated((i-1)*.88f)*(7+hit.Strength*3)+Vector2.Up*(t*(11+t*15));
                         float sway = Mathf.Sin(17*t+i*2.4f)*5;
-                        var wind = new Vector2(RideWeather.Wind*.06f+sway,-9*t);
-                        var tip = p+wind+Vector2.Up*(13-i*2);
-                        var bend = p+new Vector2(-sway,-5-7*t);
-                        Sweep(p+Vector2.Down*2,bend,tip,5*(1-t),Fade(tint,fade*.69f),0,0,9,Brush.Fire);
+                        var wind = new Vector2(RideWeather.Wind*.06f+sway,-6*t);
+                        var tip = p+wind+Vector2.Up*(15+i*3)+entry*(4+i*2)*(1-t);
+                        var bend = p+new Vector2(-sway,-4-7*t)+entry*10;
+                        Sweep(p+Vector2.Down*2,bend,tip,6*(1-t),Fade(tint,fade*.9f),.35f,0,9,Brush.Fire);
                         Sweep(p,p.Lerp(bend,.58f),p.Lerp(tip,.61f),1.45f*(1-t),Fade(Hot,fade*.57f),0,0,5);
                         var coal = tip+Vector2.Up*17*t+Vector2.Right*sway*.52f;
                         Spike(coal,coal+new Vector2(-sway*.34f,6),1.1f,Fade(Gold,fade));
                         Mote(coal,1,Fade(Hot,fade));
                         break;
                     case MineralType.Azure:
-                        Crystal(p,axis,13-8*t,3.7f*(1-t),tint);
-                        Glint(p+axis*(12-7*t),4*(1-t),Fade(Hot,fade),t);
+                        float length = (12+i%3*4)*(1-.74f*t);
+                        Crystal(p,axis,length,4.1f*(1-t),tint);
+                        Crystal(p+axis*4,axis.Rotated(.61f),length*.62f,2.3f*(1-t),tint);
                         break;
                     case MineralType.Verdant:
-                        var bubble = p+new Vector2(Mathf.Sin(t*6+i)*6,-29*t);
-                        Puff(bubble,13,Fade(tint,fade*.41f));
-                        Stamp(Brush.Bubble,bubble,Vector2.One*((6+i%3)*(1-t)),tint);
-                        Stamp(Brush.Bubble,bubble+axis*8,Vector2.One*(2+t),tint);
+                        var splash = entry.Rotated((i-1.5f)*.95f);
+                        var bubble = attached+splash*(10+(14+i*5)*Mathf.Sqrt(t))
+                            +new Vector2(Mathf.Sin(t*6+i)*4,-38*t*t);
+                        float pop = Mathf.SmoothStep(.27f+i*.095f,.49f+i*.095f,t);
+                        if (t<.32f)
+                            Sweep(attached+splash*5,p.Lerp(bubble,.52f),bubble,3.8f*(1-t/.32f),tint,.24f,.51f,6);
+                        float radius = (4+i%3*1.7f)*(1+.28f*pop);
+                        Stamp(Brush.Bubble,bubble,Vector2.One*radius,Fade(tint,fade*(1-pop)));
+                        Stamp(Brush.Bubble,bubble+splash*(radius+2+8*pop),Vector2.One*(2.4f-pop),tint);
                         break;
                     case MineralType.Solar:
-                        var kink = p+axis*8+axis.Orthogonal()*(i%2==0 ? 6 : -6);
-                        Lightning(p,kink,.43f,tint,Fade(Hot,fade));
-                        Lightning(kink,p+axis*20,.43f,tint,Fade(Hot,fade));
+                        var kink = p+axis*6+axis.Orthogonal()*(i%2==0 ? 6 : -6);
+                        var end = p+axis*(16+6*Mathf.Sin(3*i+hit.Born));
+                        Lightning(p-axis*5,kink,.44f,tint,Fade(Hot,fade));
+                        Lightning(kink,end,.36f,tint,Fade(Hot,fade));
+                        Lightning(kink,kink+axis.Rotated(1.1f)*12,.24f,tint,Fade(Hot,.67f*fade));
                         break;
                     case MineralType.Lumen:
-                        Glint(p+axis*t*27,11-8*t,tint,i+t);
+                        var ray = p+axis*t*27;
+                        Stamp(Brush.Optical,ray,new Vector2(15-i,6)*(1-t),tint,axis.Angle()+.17f*t);
+                        Filament(ray-axis*(11+7*t),ray,1.1f*(1-t),tint);
                         break;
                     case MineralType.Umbra:
-                        var edge = p+axis*(1-t)*28;
-                        Sweep(edge,p+axis.Orthogonal()*23,attached,3.5f,Fade(tint,.74f*fade));
-                        if (i==0) Puff(attached,12,Fade(Ink,fade*.56f));
+                        var inward = axis.Rotated(2*t);
+                        var edge = attached+inward*(42-32*t);
+                        var turn = attached+inward.Rotated(-.85f)*(39-26*t);
+                        var lip = attached+inward.Rotated(-1.75f)*(12-7*t);
+                        Sweep(edge,turn,lip,3.8f*(1-t),Fade(tint,.82f*fade),0,.28f);
+                        Sweep(edge,turn,lip,1.6f*(1-t),Fade(Ink,.86f*fade),0,.39f);
                         break;
                 }
             }
@@ -395,16 +419,18 @@ public partial class CombatFeedback
         Paint(p,p+axis*length,half,default,color,Fade(Colors.White,color.A),Brush.Crystal,.36f,1);
     }
 
-    private void DrawMaterial(Vector2 point, Impact impact, float age, float strength,Vector2 direction)
+    private void DrawMaterial(Vector2 point, Blow hit, float age)
     {
+        var impact = hit.Material;
         float t = age / (impact.Kind == ImpactKind.Spore ? .38f : .26f);
         if (t >= 1) return;
-        float size = strength*(_settings.ReducedMotion ? .58f : .67f);
+        float size = hit.Strength*(_settings.ReducedMotion ? .58f : .67f);
         float fade = (1 - t * t)*(_settings.ReducedFlash ? .46f : 1);
+        if (hit.Element!=null && !_settings.ReducedMotion) fade *= .52f;
         if (_settings.ReducedMotion) t = .36f;
         var tint = Fade(impact.Tint, fade);
         var core = Fade(Hot, fade);
-        if (!_settings.ReducedFlash && age < .09f) Mote(point, 6 * size * (1 - age / .09f), Hot);
+        if (!_settings.ReducedFlash && age < .07f) Mote(point, 4 * size * (1 - age / .07f), Hot);
         int count = impact.Kind == ImpactKind.Arc ? 5 : impact.Kind == ImpactKind.Rune ? 6 :
             impact.Kind == ImpactKind.Metal ? 7 : 10;
         for (int i = 0; i < count; i++)
@@ -447,7 +473,7 @@ public partial class CombatFeedback
                     break;
                 default:
                     // Steel spits a fan of hot filings back along the entry side.
-                    var axis = -direction.Rotated((i-3)*.46f+.14f*Mathf.Sin(i*13+point.X));
+                    var axis = -hit.Direction.Rotated((i-3)*.46f+.14f*Mathf.Sin(i*13+point.X));
                     var root = point+axis*(4+24*t)*size;
                     var end = root+axis*(i%2==0 ? 27 : 12)*width;
                     Filament(root,end+Vector2.Down*(16*t*t),1.9f*width,Fade(Gold,fade));
