@@ -81,7 +81,7 @@ Older campaigns keep destinations, site totals, gear and campaign milestones. Sa
 
 #### Multi-stage missions
 
-The Rust Belt and all guardian signals remain single rides. New charts in Glass Reach have **two stages** per ordinary area, Verdant Rift and Solar Foundry have **three**, and Hollow Crown and Last Orbit have **four**. Previously charted areas keep their original jobs. The Bridge shows the stage count before the first visit and the current job after landing.
+The Rust Belt and all guardian signals remain single rides. New charts in Glass Reach have **two stages** per ordinary area, Verdant Rift and Solar Foundry have **three**, and Hollow Crown and Last Orbit have **four**. Previously charted areas keep their original jobs. The Bridge shows the stage count before the first visit and the current job after landing. A mint arc on a landing pin marks each saved stage. The destination list shows the furthest unfinished area, so **2/4 saved** means stage 3 is next.
 
 An approach stage runs through two passes of 18–22 segments each. It links two routes under the same patrol and has no deadline. Each approach in an area draws from a different group: **Rail rush or Freestyle**, **Salvage or Recovery**, **Hunt, Vault or Siege**. The chart saves the order. The last stage has a different objective on a standard route, with the usual clock for timed jobs. For example, a four-stage area can run **Salvage → Hunt → Rail rush → Time trial**.
 
@@ -120,11 +120,15 @@ Mission Power sets a seeded gear budget. Story clears 7 and 14 in each sector gu
 
 The [extraction screen](art/RideFeedback.jpg) previews the highest-quality find in the header. For equipment of equal quality, it favors the larger Power gain. The list below keeps the original order.
 
-A mint **+Power** on a reward card shows the gain from equipping that module in its best slot. Each comparison starts with the current kit. Gains on different cards can compete for the same slot. Use [Changes](GAMEPLAY_REVIEW.md#trick-combat-and-loot) to compare again as you move between compatible slots. Check the location on each card: spares and loose parts go into the bag, while equipment worn at extraction stays on Ren. **Newest** and the mint underlines carry over when you reload the ship.
+A mint **+Power** on a reward card shows the gain from equipping that module in its best slot. Each comparison starts with the current kit. Gains on different cards can compete for the same slot. At the first extraction, **Learn Chain Lightning** identifies Nose grab even when another find gives more Power.
+
+Whenever the results show **↑ Compare gear**, press **Up** to browse spare equipment. Select a card to return to the ship with [Changes](GAMEPLAY_REVIEW.md#trick-combat-and-loot) open on the suggested slot. Move between compatible slots to compare, then confirm or cancel. **Manage → Filter spares → Status → Power upgrades** applies the same calculation across the bag. Loose parts go into the bag and equipment worn at extraction stays on Ren. **Newest** and the mint underlines carry over when you reload the ship.
 
 ### Materials and spending
 
 Open **Inventory → Materials** on the ship or during a ride. **Carried** is at risk until extraction. On the results screen, **Gained** adds surviving cargo, extraction rewards and automatic drill production. **Stored** already includes those gains. Hangar cargo enters storage when you unload it. Older saves convert each unit of plasma into one matching mineral on load.
+
+**Courier:** The case starts with five lights, worth one scrap each. A hit that reaches the hull extinguishes one light. Shield blocks preserve the tip. Delivery pays the listed base fee plus the remaining tip, together in the **Reward** column.
 
 | Resource | How to get it | What spends it |
 | --- | --- | --- |

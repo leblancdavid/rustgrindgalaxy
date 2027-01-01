@@ -297,6 +297,7 @@ public sealed class RideEvents(World world, MissionRunData mission)
     private void End(bool success)
     {
         int bonus = Reward;
+        bool relay = Active == RideEvent.Relay;
         string result = Locked ? "Dome down" : "Event cleared";
         if (success && Active==RideEvent.Signal)
         {
@@ -306,6 +307,7 @@ public sealed class RideEvents(World world, MissionRunData mission)
         if (success) world.Sounds.Play(Locked ? GameAudio.Cue.Reform : GameAudio.Cue.Beacon);
         Cancel();
         if (success) world.CollectScrap(bonus);
-        world.HudLayer.Notify(success ? $"{result}   •   +{bonus} scrap" : "Event missed   •   Keep riding");
+        if (relay && success) world.HudLayer.RelayPayout(bonus);
+        else world.HudLayer.Notify(success ? $"{result}   •   +{bonus} scrap" : "Event missed   •   Keep riding");
     }
 }

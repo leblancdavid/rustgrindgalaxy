@@ -10,6 +10,13 @@ internal static partial class EquipmentArt
     public const int FirstGearSlot = UltimateSlot + 1;
     public static int GearIndex(ModuleType slot) => FirstGearSlot + (int)slot - (int)ModuleType.Visor;
     public static string SlotLabel(int i) => i < FirstGearSlot ? Keys[i] : RiderGear.Slots[i-FirstGearSlot].ToString();
+    internal static int ModuleSlot(ModuleInstance item, int airSlot) => item?.ModuleType switch
+    {
+        ModuleType.Ollie => 0, ModuleType.Grind => 1, ModuleType.Ultimate => UltimateSlot,
+        ModuleType.Visor or ModuleType.Hull or ModuleType.Board => GearIndex(item.ModuleType),
+        ModuleType.Flip or ModuleType.Grab => airSlot,
+        _ => -1
+    };
     public static readonly string[] Keys = new string[UltimateSlot+1] { "Space", "Shift", "1", "2", "3", "4" };
     // Both the Bridge and the first ride teach the starter's Ice Lance.
     internal static string KickflipKey(PlayerLoadout kit)

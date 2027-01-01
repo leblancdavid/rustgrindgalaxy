@@ -93,7 +93,7 @@ public partial class InventoryScreen
         if (returning) { ShowCounts(); ShowPage(_returnPage); }
         else WireCells();
         _chosen.GrabFocus();
-        SetHint(GearHint);
+        SelectionHint();
     }
 
     private void PreviewPlacement(EquipmentCell slot)
@@ -246,7 +246,7 @@ public partial class InventoryScreen
     {
         if (_grid.GetChildCount() == 0) _sort.GrabFocus();
         else _grid.GetChild<Button>(0).GrabFocus();
-        SetHint(GearHint);
+        SelectionHint();
     }
 
     private void TurnPage(int step)
@@ -258,7 +258,7 @@ public partial class InventoryScreen
         ShowPage((_pageIndex+step+pages)%pages);
         int last = Math.Min(PageSize,PageItems.Length-_pageIndex*PageSize)-1;
         _grid.GetChild<Button>(Math.Min(position,last)).GrabFocus();
-        if (!_placing) SetHint(GearHint);
+        if (!_placing) SelectionHint();
     }
 
     private bool InInspector(Control focus) => focus == _comparison || focus == _info ||

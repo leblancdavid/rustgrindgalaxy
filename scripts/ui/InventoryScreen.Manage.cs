@@ -63,6 +63,22 @@ public partial class InventoryScreen
     }
 
     private (int Type, int Quality, int Mineral, int Status) _filter;
+    private const int PowerUpgrades = 6;
+    private bool ByPower => _filter.Status == PowerUpgrades;
+
+    // Only resolve the entire bag when this filter is selected. Rebuild the
+    // suggestions with the rest of the comparison data after a change of kit.
+    private readonly System.Collections.Generic.Dictionary<string,(int Slot,int Gain)> _upgrades = new();
+    private int _currentPower;
+    private bool Upgrade(Spare spare)
+    {
+        if (spare.Item is not { } item) return false;
+        var (key,power) = Campaign.BestSwap(_state.Data,_loadout,item);
+        if (power <= _currentPower) return false;
+        _upgrades[spare.Id] = (EquipmentArt.ModuleSlot(item,key+1),power-_currentPower);
+        return true;
+    }
+
     private bool Matches(Spare spare)
     {
         var (type,quality,mineral,status) = _filter;
@@ -82,6 +98,7 @@ public partial class InventoryScreen
             3 => _state.SalePrice(spare.Id)==0,
             4 => spare.Gear?.Synergy!=null,
             5 => _state.SalePrice(spare.Id)>0,
+            PowerUpgrades => Upgrade(spare),
             _ => true
         };
     }
@@ -106,13 +123,14 @@ public partial class InventoryScreen
         var type = Choice("Kind","All types",_filter.Type,["Loose chips",.. Enum.GetNames<ModuleType>()]);
         var quality = Choice("Quality","All qualities",_filter.Quality,Enum.GetNames<ModuleRarity>());
         var mineral = Choice("Mineral","All minerals",_filter.Mineral,MineralWheel.Order.Select(m=>m.ToString()).ToArray());
-        var status = Choice("Status","All spares",_filter.Status,["Recent","Favorites","Protected","Synergy","Scrappable"]);
+        var status = Choice("Status","All spares",_filter.Status,["Recent","Favorites","Protected","Synergy","Scrappable","Power upgrades"]);
         void Apply(bool clear)
         {
             _filter = clear ? default : (type.Selected,quality.Selected,mineral.Selected,status.Selected);
             dialog.Hide();
             Populate(null);
-            SetHint(_filter==default ? GearHint : $"{_items.Length} matching spares. Change or clear filters in Manage.");
+            if (!ByPower || _items.Length==0)
+                SetHint(_filter==default ? GearHint : $"{_items.Length} matching spares. Change or clear filters in Manage.");
         }
         var apply = new Button { Name = "Apply", Text = "Apply filters" };
         var reset = new Button { Name = "Reset", Text = "Clear filters" };

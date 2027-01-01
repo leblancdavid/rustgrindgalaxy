@@ -177,16 +177,22 @@ func run():
 			var bin_path = "SpawnedActors/UpperCache" if choice == 0 else "SpawnedActors/LowerCache"
 			var cache = level.get_node(bin_path)
 			var lower = level.get_node("SpawnedActors/LowerCache")
+			var choices = root.get_camera_3d().get_parent().find_child("CacheChoices",true,false)
+			assert(choices.is_visible_in_tree() and choices.get_child_count()==3 and choices.has_node("Scrap"))
 			assert(not cache.is_in_group("salvage") and lower.position.y > level.get_node("SpawnedActors/UpperCache").position.y)
+			var guide = world.get_node("Hud/RideGuide")
+			player.position = lower.position + Vector2(-125,-50)
+			await frames(2)
+			assert(guide.visible and guide.text.contains("Choose one cache") and guide.text.contains("3 scrap"))
 			if DisplayServer.get_name() != "headless":
-				player.position = lower.position + Vector2(-125,-50)
-				await frames(10)
+				await frames(8)
 				await capture("route-cache-"+str(choice))
 			player.position = cache.position
 			player.velocity = Vector2.ZERO
 			await frames(4)
 			assert(world.GetTotalCollectedMinerals() == 2 and world.ScrapCollected == (3 if choice == 0 else 0))
 			assert(not is_instance_valid(lower) and not level.has_node("SpawnedActors/UpperCache"))
+			assert(not choices.visible and not guide.text.contains("Choose one cache"))
 			if choice==0:
 				var secret = level.get_node("SpawnedActors/HiddenCache")
 				var overlook = generator.find_child("Overlook",true,false)
@@ -313,7 +319,10 @@ func run():
 				assert(world.ScrapCollected == ceili(scrap*.5) and world.GetTotalCollectedMinerals() == ceili(minerals*.5))
 				# The fight stays on the HUD through the respawn, even out of attack range.
 				assert(world.ProgressText().contains("Defeat the guardian") and world.Objective().ends_with(" HP"))
-				assert(root.get_camera_3d().size >= zoom-.1)
+				# The 24-frame sample still includes the introduction pan. By
+				# respawn, the view has settled at 400 + 48 (arena) + 26 (Warden).
+				var settled = root.get_camera_3d().size
+				assert(absf(settled-474)<.2 and zoom>settled,str(zoom," -> ",settled))
 				if DisplayServer.get_name() != "headless" and not radio_playing():
 					for stem in ["Orbit","Pulse","Rail"]:
 						assert(root.get_node("GameState/Sounds/"+stem).pitch_scale > 1.12)
@@ -373,9 +382,33 @@ func run():
 				assert(not is_instance_valid(key), "Missed key %s at %s: %s" % [pos,player.position,world.ProgressText()])
 				assert(world.CanExtract() == (i == 1),world.ProgressText())
 		if choice == 11:
-			assert(world.Objective().contains("+5 scrap"))
+			var case_model = root.get_camera_3d().get_parent().get_node("Rider/Torso/Pack/FreightCase")
+			var base = 7 + world.GetMissionDifficulty()*2
+			assert(world.Objective().contains("%d scrap + 5 tip"%base) and case_model.get_child_count()==5)
+			assert(case_model.get_children().all(func(l): return l.visible))
+			var tricks = load("res://tools/TrickFixtures.cs").new()
+			tricks.EquipGuard(player,"hardlight_shield","",false)
+			tricks.free()
+			await frames(30)
+			player.position.y -= 88
+			await frames(3)
+			Input.action_press("trick_grab")
+			await frames(4)
+			Input.action_release("trick_grab")
+			assert(player.Barrier==20)
+			var intact = player.CurrentHealth
+			player.TakeDamage(2) # EquipGuard uses the 100 Power campaign scale (10 HP per point).
+			assert(player.Barrier==0 and player.CurrentHealth==intact)
+			assert(case_model.get_node("Tip5").visible and world.Objective().contains("5 tip"))
+			await frames(66)
 			player.TakeDamage(1)
-			assert(world.Objective().contains("+4 scrap"))
+			assert(world.Objective().contains("%d scrap + 4 tip"%base) and not case_model.get_node("Tip5").visible)
+			player.TakeDamage(1) # Recovery protection blocks this one.
+			assert(case_model.get_node("Tip4").visible)
+			for hit in 4:
+				await frames(66)
+				player.TakeDamage(1)
+			assert(world.Objective().contains("%d scrap + 0 tip"%base) and case_model.get_children().all(func(l): return not l.visible))
 		if choice == 12:
 			assert(await freestyle(player))
 		if choice == 13:

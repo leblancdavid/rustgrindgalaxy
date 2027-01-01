@@ -5,6 +5,8 @@ public partial class MissionView3D
     private Node3D _hoist;
     private Vector3 _hookOrigin;
     private float _swing;
+    private Label3D _arenaCaption;
+    private MeshInstance3D _arenaLens;
     private void BuildSectorRig(MissionRunData run)
     {
         // A salvage gantry identifies the operator even when the planet changes biome.
@@ -51,7 +53,8 @@ public partial class MissionView3D
                 }
             }
             float sign = index == 0 ? -69 : 0; // Leave room for the hoist on the starting rig.
-            _models.GantryBoard(rig,fittings,sign,postOffset,index==0,index!=0 && run.HasBoss);
+            var board = _models.GantryBoard(rig,fittings,sign,postOffset,index==0,run.Goal);
+            if (index!=0 && run.HasBoss) (_arenaCaption,_arenaLens) = board;
             _models.Fit(rig,fittings.Bake());
             _models.Cowl(rig,new(0,201,0),new(width,14,18),ink,0,FinishMap.Grate,PlaceholderModels.Casting);
             _models.Cowl(rig,new(0,211,0),new(width,5,18),paint,profile:PlaceholderModels.Casting);
@@ -94,6 +97,19 @@ public partial class MissionView3D
 
     private void UpdateSectorRig(bool active)
     {
+        if (_arenaCaption != null)
+        {
+            if (_world.CanExtract())
+            {
+                PlaceholderModels.OpenGantry(_arenaCaption,_arenaLens);
+                _arenaCaption = null;
+            }
+            else
+            {
+                var boss = _world.ActiveLevel.Boss;
+                _arenaCaption.Modulate = IsInstanceValid(boss) && boss.Engaged ? new("627686") : GameUi.Paper;
+            }
+        }
         if (_hoist == null || !active || _preferences.ReducedMotion) return;
         _swing += (float)GetProcessDeltaTime();
         _hoist.Position = _hookOrigin + Vector3.Right * (53*Mathf.Sin(_swing*.75f));

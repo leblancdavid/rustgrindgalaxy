@@ -37,22 +37,26 @@ public sealed partial class PlaceholderModels
         parts.Part(new(0,height-22,9),new(16,5,6),Steel);
     }
 
-    private static void RouteLabel(Node3D parent,string text,Vector3 at,float height,float width,Color tint)
+    private static Label3D RouteLabel(Node3D parent,string text,Vector3 at,float height,float width,Color tint)
     {
         const int size = 64;
         text = text.ToUpperInvariant();
         float scale = Mathf.Min(height/size,width/GameUi.Display.GetStringSize(text,fontSize:size).X);
-        parent.AddChild(new Label3D { Name="Caption",Text=text,Font=GameUi.Display,FontSize=size,PixelSize=scale,
-            Position=at,Modulate=tint,OutlineModulate=Ink,OutlineSize=3 });
+        var label = new Label3D { Name="Caption",Text=text,Font=GameUi.Display,FontSize=size,PixelSize=scale,
+            Position=at,Modulate=tint,OutlineModulate=Ink,OutlineSize=3 };
+        parent.AddChild(label);
+        return label;
     }
 
-    internal void GantryBoard(Node3D rig,ArmorDetails fittings,float x,float postOffset,bool start,bool guardian)
+    internal (Label3D, MeshInstance3D) GantryBoard(Node3D rig,ArmorDetails fittings,float x,float postOffset,bool start, MissionGoal goal)
     {
+        bool guardian = !start && MissionRoute.Guardian(goal);
         var accent = start ? Cyan : guardian ? Gold : Ice;
         Cowl(rig,new(x,126,3),new(157,31,9),Ink,finish:FinishMap.Carbon,profile:Casting);
-        RouteLabel(rig,start ? "Start" : guardian ? "Guardian" : "Extraction",new(x-17,126,9),
-            start ? 18 : 15,106,Ice);
-        Sign(rig,new(x+51,126,8),new(37,16,3),accent,guardian ? SignalMark.Caution : SignalMark.Forward);
+        string text = start ? "Start" : !guardian ? "Extraction" : goal == MissionGoal.Boss ? "Guardian" : "Sentinel";
+        var caption = RouteLabel(rig,text,new(x-17,126,9),start ? 18 : 15,106,Ice);
+        var lens = Cowl(rig,new(x+51,126,8),new(37,16,3),Ink);
+        PaintSignal(lens,accent,guardian ? SignalMark.Caution : SignalMark.Forward);
         for (int s=-1;s<=1;s+=2)
         {
             float post = s*postOffset;
@@ -61,6 +65,15 @@ public sealed partial class PlaceholderModels
             for (int i=0;i<3;i++)
                 fittings.Bar(accent,14,new(post-4,106+i*9),new(post+4,108+i*9),5,2);
         }
+        return (caption,lens);
+    }
+
+    internal static void OpenGantry(Label3D caption,MeshInstance3D lens)
+    {
+        caption.Text = "EXTRACTION";
+        caption.PixelSize = 106/GameUi.Display.GetStringSize(caption.Text,fontSize:caption.FontSize).X;
+        caption.Modulate = Green;
+        PaintSignal(lens,Green,SignalMark.Forward);
     }
 
     private void Destination(Node3D view,LevelTile tile,string name,Color tint)
@@ -143,6 +156,42 @@ public sealed partial class PlaceholderModels
             for (int i=j%2;i<columns;i+=2)
                 parts.Part(p+new Vector3((i-(columns-1)*.5f)*size,(j-(rows-1)*.5f)*size,2),
                     new(size,size,2),tint,lit:true);
+    }
+
+    internal void ForkSign(Node3D view,LevelTile tile,MineralPickup upper,MineralPickup lower)
+    {
+        // The first suspended span starts at least 108 px into a grind line.
+        // Leave room to read the sign before either the jump or the descent.
+        const float y = 91;
+        var post = Marker(view,tile,"CacheFork",46,39);
+        var frame = new Scenery();
+        Mast(frame,y);
+        frame.Part(new(0,y,7),new(76,54,12),Steel);
+        frame.Part(new(0,y,13),new(72,50,3),Ink,finish:FinishMap.Carbon);
+        frame.Part(new(0,y,15),new(70,2,2),Steel);
+        frame.Attach(post,Casting,"Housing",castShadow:true);
+        var face = new Scenery();
+        for (int s=-1;s<=1;s+=2)
+        {
+            float row = y+s*12;
+            var tint = EquipmentArt.Mineral(s>0 ? upper.Mineral : lower.Mineral);
+            face.Part(new(-33,row,15),new(3,18,2),tint,lit:true);
+            face.Part(new(20,row,15),new(19,3,2),Ice,s*.65f,lit:true);
+            face.Part(new(22,row+s*5,15),new(12,3,2),Ice,lit:true);
+            face.Part(new(27,row,15),new(3,12,2),Ice,lit:true);
+        }
+        var lights = face.Attach(post,Casting,"CacheChoices");
+        void Icon(string name,float x,float height)
+        {
+            var texture = EquipmentArt.Icon(name);
+            lights.AddChild(new Sprite3D { Name = name, Texture = texture, PixelSize = 20f/texture.GetWidth(),
+                Position = new(x,height,16) });
+        }
+        Icon(upper.Mineral.ToString(),-21,y+12);
+        Icon("Scrap",-1,y+12);
+        Icon(lower.Mineral.ToString(),-21,y-12);
+        upper.Collected += lights.Hide;
+        lower.Collected += lights.Hide;
     }
 
     private void EventFinish(Node3D view,LevelTile tile)

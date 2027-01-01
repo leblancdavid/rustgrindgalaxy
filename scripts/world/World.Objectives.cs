@@ -6,7 +6,7 @@ public partial class World
     private float _progress;
     private bool _heardApproach;
 
-    internal string EnterRegion(Biome zone)
+    internal string EnterRegion()
     {
         if (!_heardApproach && _mission.CampaignObjective && _mission.Goal == MissionGoal.Boss &&
             !Campaign.Finished(_gameState.Data))
@@ -15,7 +15,9 @@ public partial class World
             Sounds.Transmission(this, CampaignStory.Approach[_mission.Sector], _mission.Sector, 20, approach:true);
             return CampaignStory.Approach[_mission.Sector];
         }
-        return $"Entering {MissionRoute.Regions[(int)zone].Name}";
+        // The permanent route readout names the region. Leave the notice
+        // available for the next crossing or a message from the crew.
+        return "";
     }
     private int Target => _mission.Target;
     internal float WaveX => _mission.Goal == MissionGoal.Escape

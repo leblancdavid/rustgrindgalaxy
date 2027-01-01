@@ -52,7 +52,7 @@ public sealed partial class PlaceholderModels
         => root.AddChild(new OmniLight3D { Name = "SignalLight", Position = at, LightColor = tint,
             OmniRange = reach, OmniAttenuation = .27f, LightEnergy = 3.8f, LightSpecular = .38f });
 
-    private MeshInstance3D Strip(Node3D parent, Vector3 p, Vector3 size, Color color, float angle = 0)
+    internal MeshInstance3D Strip(Node3D parent, Vector3 p, Vector3 size, Color color, float angle = 0)
     {
         var lamp = Box(parent,p,size,color,angle);
         lamp.MaterialOverride = _lighting.Lens(color);

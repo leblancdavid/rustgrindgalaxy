@@ -16,6 +16,7 @@ internal partial class OrbitPreview : Control
     private GameData _sector;
     private int _count;
     private Color _accent;
+    private MineralType? _mining;
     private Texture2D _arrival;
     private float _approach = 1, _scan = 1;
     private Tween _sweep;
@@ -115,17 +116,18 @@ internal partial class OrbitPreview : Control
         if (changed && _sweep!=null) { _sweep.Kill(); _sweep = null; _scan = 1; }
         _site = site;
         var fleet = Faction.Owner(site);
+        _mining = drill ? site.SecondaryMineral : _ship != null ? site.PrimaryMineral : null;
         _accent = drill ? EquipmentArt.Mineral(site.SecondaryMineral) :
             site.IsPlanet ? EquipmentArt.Mineral(site.PrimaryMineral) : fleet?.Paint.Accent ?? EquipmentArt.Mineral(site.PrimaryMineral);
         if (Rocky)
             _cratered ??= GameUi.PlanetView(this,Colors.White,(int)CustomMinimumSize.Y*4,true);
-        if (changed && Chart && site.IsPlanet)
+        if (changed && site.IsPlanet)
         {
             // Reuse one still per shape, redrawing only on destination changes.
             var view = Rocky ? _cratered : _ringed;
             var surface = (ShaderMaterial)view.GetNode<MeshInstance3D>("Orbit/Planet").MaterialOverride;
             surface.SetShaderParameter("terrain_offset",new Vector2(site.ChartSeed & 255,(site.ChartSeed>>8) & 255)*.13f);
-            surface.SetShaderParameter("sunlit",_accent);
+            surface.SetShaderParameter("sunlit",EquipmentArt.Mineral(site.PrimaryMineral));
             surface.SetShaderParameter("coast",site.DestinationType == DestinationType.BarrenPlanet
                 ? Colors.Black : EquipmentArt.Mineral(site.SecondaryMineral));
             surface.SetShaderParameter("summit",site.ThirdMineral is { } third ? EquipmentArt.Mineral(third) : Colors.Black);
@@ -207,7 +209,19 @@ internal partial class OrbitPreview : Control
         face.DrawString(GameUi.Body,new(x+11,36),button.Disabled ? "Locked" : button.Text,
             fontSize:15,modulate:focus ? ink : button.Disabled ? GameUi.Muted : GameUi.Paper);
         face.DrawCircle(pin,15,ink,true,-1,true);
-        if (selected) face.DrawCircle(pin,17,edge,false,2,true);
+        if (area.Approach.Length>0 && !cleared && area.Visits>0)
+        {
+            int stages = area.Approach.Length+1;
+            float step = Mathf.Tau/stages;
+            face.DrawCircle(pin,17,ink,false,5,true);
+            for (int i=0;i<stages;i++)
+            {
+                float a = i*step-Mathf.Pi*.5f;
+                face.DrawArc(pin,17,a+.09f,a+step-.09f,18,
+                    i<area.StagesCleared ? GameUi.Mint : new("4a6079"),3,true);
+            }
+        }
+        else if (selected) face.DrawCircle(pin,17,edge,false,2,true);
         face.DrawCircle(pin,12,cleared ? GameUi.Mint : edge,cleared,cleared ? -1 : 2,true);
         if (button.Disabled)
         {
@@ -267,7 +281,7 @@ internal partial class OrbitPreview : Control
         {
             var size = new Vector2(3.6f,2.7f)*radius;
             DrawTextureRect((Rocky ? _cratered : _ringed).GetTexture(),new Rect2(center-size*.5f,size),false,
-                kind==DestinationType.BarrenPlanet ? new Color("d28e73") : Chart ? Colors.White : tint);
+                kind==DestinationType.BarrenPlanet ? new Color("d28e73") : _site!=null ? Colors.White : tint);
             if (Rocky)
             {
                 // Place a small companion on the second orbital line, fixed for this site.
@@ -296,6 +310,13 @@ internal partial class OrbitPreview : Control
             DrawTextureRect(craft,new Rect2(center-size*.5f,size),false);
         }
 
+        if (_mining is { } ore)
+        {
+            var marker = center+Vector2.FromAngle(-.53f)*radius*1.38f;
+            DrawCircle(marker,15,GameUi.Ink,true,-1,true);
+            DrawCircle(marker,15,EquipmentArt.Mineral(ore),false,1.5f,true);
+            EquipmentArt.Symbol(this,ore.ToString(),marker,22);
+        }
         if (_arrival!=null)
         {
             float w = Mathf.Min(316,Size.X*.44f);

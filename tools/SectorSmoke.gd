@@ -161,9 +161,10 @@ func check_gantries():
 	var view = root.get_camera_3d().get_parent()
 	var rigs = view.find_children("SectorRig*","Node3D",false,false)
 	assert(rigs.size() == 2)
-	var boss = current_scene.has_node("LevelRoot/TileLevelIndustrial/SpawnedActors/Guardian")
+	var boss = current_scene.get_node_or_null("LevelRoot/TileLevelIndustrial/SpawnedActors/Guardian")
 	for rig in rigs:
-		var label = "START" if rig.name == "SectorRig0" else ("GUARDIAN" if boss else "EXTRACTION")
+		var label = "START" if rig.name == "SectorRig0" else "EXTRACTION"
+		if boss and rig.name != "SectorRig0": label = "GUARDIAN" if boss.IsWarden else "SENTINEL"
 		assert(rig.get_node("Caption").text == label)
 		if DisplayServer.get_name() == "headless": continue
 		var solids = []
@@ -453,6 +454,27 @@ func run():
 			await capture("impact-0")
 			await frames(8)
 			assert(not boss.PressWarning)
+			# Freeze the rider over the press. Its warning lenses keep their
+			# own materials, and photo mode must show the plain armor.
+			player.position = boss.position + Vector2(-5,15)
+			player.velocity = Vector2.ZERO
+			settings.SetFeedback(false,true)
+			await frames(3)
+			var edge = gauge.material_overlay
+			assert(edge and edge.shader.resource_path.ends_with("RiderEdge.gdshader") and not lens.material_overlay)
+			assert(edge.get_shader_parameter("dim") and edge.get_shader_parameter("joints").size()==15)
+			await tap(KEY_ESCAPE)
+			assert(paused)
+			current_scene.get_node("PauseMenu").find_child("Photo",true,false).pressed.emit()
+			await frames(2)
+			assert(not gauge.material_overlay and not current_scene.get_node("Hud").visible)
+			await tap(KEY_ESCAPE)
+			await tap(KEY_ESCAPE)
+			assert(not paused and gauge.material_overlay==edge)
+			settings.SetVisualOptions(false)
+			player.position.x -= 240
+			await frames(3)
+			assert(not gauge.material_overlay)
 		for enemy in actors.get_children():
 			if enemy.has_method("TakeDamage"): enemy.TakeDamage(100000,player)
 		for key in get_nodes_in_group("mission_targets"):
@@ -462,6 +484,7 @@ func run():
 		current_scene.CollectMineral(0,8)
 		await frames(3)
 		assert(current_scene.CanExtract())
+		check_gantries()
 		if i==0:
 			var gate = current_scene.get_node("LevelRoot/TileLevelIndustrial/ExtractionZone")
 			var arrows = root.get_camera_3d().get_parent().get_node("ExtractionGate/On/Arrows")

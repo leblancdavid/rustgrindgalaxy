@@ -147,6 +147,10 @@ public partial class Hud : CanvasLayer
     private readonly HBoxContainer _cargo = new() { Name = "Cargo", MouseFilter = Control.MouseFilterEnum.Ignore };
     private int _lastSegment = -1, _previewed = -1;
     private int _lastRaw = -1, _lastScrap = -1;
+    private int _relayBonus;
+    private float _relayTime;
+    private float? _wreckX;
+    private string _destroyed;
     private readonly Label _effects = new() { Name = "ActiveEffects", MouseFilter = Control.MouseFilterEnum.Ignore, Position = new(16,51) };
     internal float CastCaptionTop => _effects.Position.Y + (_effects.Text.Length == 0 ? 0 : _effects.GetMinimumSize().Y + 3);
     private (string Trick, string Ultimate, bool Shield) _effectSources;
@@ -170,7 +174,9 @@ public partial class Hud : CanvasLayer
     private Label _guide;
     private Label _practiceTricks;
     private GameSettings _controls;
-    private bool _landed;
+    private bool _landed, _opening;
+    private int _jumpStep = -1;
+    private RideWall _caught;
     private readonly Label _objective = new() { Name = "Objective", HorizontalAlignment = HorizontalAlignment.Right, MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Control _event = new() { Name = "RouteEvent", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
     private int _segments;
@@ -209,7 +215,8 @@ public partial class Hud : CanvasLayer
         _objective.DrawString(GameUi.Italic,new(16,17),_route,HorizontalAlignment.Left,-1,13,_regionTint.Lightened(.32f));
         float start = 25+GameUi.Italic.GetStringSize(_route,fontSize:13).X;
         float width = _objective.Size.X-start-10;
-        if (width < _segments*4 && width > 0)
+        if (width <= 0) return;
+        if (width < _segments*4)
         {
             // Keep the position legible when individual segments would be a pixel wide.
             float x = width*_lastSegment/_segments;
@@ -218,6 +225,24 @@ public partial class Hud : CanvasLayer
             _objective.DrawRect(new(start+x,9,Mathf.Max(3,width/_segments),6),GameUi.Amber);
         }
         else GameUi.Meter(_objective,new(start,9,width,6),_segments,_lastSegment,GameUi.Cyan,true);
+        if (_wreckX is float wreck)
+        {
+            float x = start+width*Mathf.Clamp(wreck/(_segments*MissionRoute.Width),0,1);
+            foreach (int side in new[]{-1,1})
+            {
+                Vector2 a = new(x-4,12-side*5), b = new(x+4,12+side*5);
+                _objective.DrawLine(a,b,GameUi.Ink,5,true);
+                _objective.DrawLine(a,b,GameUi.Warning,2,true);
+            }
+        }
+    }
+
+    internal void MarkWreck(float x,string cause)
+    {
+        _wreckX = x;
+        _objective.AccessibilityDescription = $"Last wreck: segment {GetParent<World>().SegmentIndex+1}";
+        _objective.QueueRedraw();
+        _destroyed = cause.Length == 0 ? "Destroyed" : $"Destroyed by {cause}";
     }
 
     private void DrawEvent()
@@ -234,6 +259,13 @@ public partial class Hud : CanvasLayer
         _event.DrawString(GameUi.Italic,new(18,39),ride.Count,HorizontalAlignment.Right,247,15,GameUi.Cream);
         int steps = ride.Target <= 4 ? ride.Target : 12;
         GameUi.Meter(_event,new(17,46,249,6),steps,steps*(float)ride.Progress/ride.Target,color);
+    }
+
+    internal void RelayPayout(int scrap)
+    {
+        _relayBonus = scrap;
+        _relayTime = 2;
+        _lastScrap = -1;
     }
 
     private void Cargo(World world)
@@ -253,8 +285,9 @@ public partial class Hud : CanvasLayer
             cell.Draw += () => EquipmentArt.Symbol(cell,icon,new(18,cell.Size.Y/2),23);
             _cargo.AddChild(cell);
         }
-        Count("Scrap",$"{_lastScrap} scrap",GameUi.Amber);
-        if (_inArena || _lastRaw == 0 || world.CollectedMinerals.Count(m => m.Value > 0) > 3)
+        string relay = _relayTime>0 ? $"   /   Relay +{_relayBonus}" : "";
+        Count("Scrap",$"{_lastScrap} scrap{relay}",GameUi.Amber);
+        if (_inArena || _relayTime>0 || _lastRaw == 0 || world.CollectedMinerals.Count(m => m.Value > 0) > 3)
             Count("Minerals",$"{_lastRaw} minerals",GameUi.Cyan);
         else foreach (var (type,amount) in world.CollectedMinerals)
             if (amount > 0) Count(type.ToString(),$"{amount} {type}",EquipmentArt.Mineral(type));
@@ -349,11 +382,12 @@ public partial class Hud : CanvasLayer
         _score.Draw += DrawScore;
     }
 
-    public void StartTutorial()
+    internal void StartGuide(bool opening)
     {
+        _opening = opening;
         _guide = new Label
         {
-            Name = "RideGuide", HorizontalAlignment = HorizontalAlignment.Center,
+            Name = "RideGuide", HorizontalAlignment = HorizontalAlignment.Center, Visible = false,
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
         AddChild(_guide);
@@ -372,18 +406,40 @@ public partial class Hud : CanvasLayer
         panel.ContentMarginTop = panel.ContentMarginBottom = 6;
         panel.ContentMarginLeft = panel.ContentMarginRight = 43;
         _guide.AddThemeStyleboxOverride("normal",panel);
-        _guide.Draw += () => GameUi.Stripes(_guide,new(_guide.Size.X-39,_guide.Size.Y/2+6),3,GameUi.Cyan);
+        _guide.Draw += DrawGuide;
         _guide.VisibilityChanged += PlaceNotice;
         _guide.Resized += PlaceNotice;
         PlaceNotice();
         var world = GetParent<World>();
         if (world.InMine) StartMineGuide(world.Player);
-        else world.Player.LandedTricks += _ => _landed = true;
+        else if (opening) world.Player.LandedTricks += _ => _landed = true;
+        else world.Player.WallCaught += () => _caught = world.ActiveLevel.TileGenerator.ActiveTiles[world.SegmentIndex].Wall;
+    }
+
+    private const string StepSeparator = "   →   ";
+    private void DrawGuide()
+    {
+        GameUi.Stripes(_guide,new(_guide.Size.X-39,_guide.Size.Y/2+6),3,GameUi.Cyan);
+        if (_jumpStep < 0 || _guide.GetLineCount()!=2) return;
+        var line = _guide.Text.Split('\n')[1];
+        float Width(string text) => GameUi.Body.GetStringSize(text,fontSize:15).X;
+        float x = (_guide.Size.X-Width(line))*.5f;
+        int i = 0;
+        foreach (var step in line.Split(StepSeparator))
+        {
+            float w = Width(step);
+            _guide.DrawRect(new(x,_guide.Size.Y-5,w,2),
+                i==_jumpStep ? GameUi.Amber : i<_jumpStep ? GameUi.Mint : new Color("52637c"));
+            x += w+Width(StepSeparator);
+            i++;
+        }
     }
 
     private void PlaceNotice()
     {
-        float bottom = _guide is { Visible: true } ? _guide.OffsetTop-5 : -101;
+        // GrowDirection.Begin moves the rendered top as lines wrap; the
+        // requested top offset is still the height of a single-line guide.
+        float bottom = _guide is { Visible:true } ? _guide.OffsetBottom-_guide.Size.Y-5 : -101;
         _notice.OffsetTop = bottom-40;
         _notice.OffsetBottom = bottom;
     }
@@ -392,7 +448,9 @@ public partial class Hud : CanvasLayer
     {
         string Key(int index) => $"[{_controls.NameOf(index)}]";
         int segment = world.SegmentIndex;
-        if (world.IsMissionComplete() || player.IsDead) return "";
+        if (world.IsMissionComplete() || world.TimedOut || player.IsDead) return "";
+        if (!world.InMine && !_opening) return RouteGuide(world,player);
+        if (!world.InMine && !world.RodeSurface) return "";
         if (player.IsRecovering) return "Finish your trick and level the board before landing.";
         if (world.InMine) return MineLesson(world,player);
         string flip = EquipmentArt.KickflipKey(player.Loadout);
@@ -413,17 +471,13 @@ public partial class Hud : CanvasLayer
             return $"Jump toward the glowing edge. Hold {Key(3)} as you descend to grind" +
                 (player.Loadout.Grind?.InstanceId == "starter-Grind" ? " and gain a shield." : ".");
         if (flip == "" && !player.Loadout.HasRangedAirTrick) return _controls.EquipKickflipHint;
-        if (player.JumpCharge > 0)
-            return player.JumpCharge < .98f ? $"Hold {Key(2)} to charge   {player.JumpCharge:0%}" :
-                flip == "" ? $"Release {Key(2)} to jump." : $"Release {Key(2)}, then tap [{flip}] in the air.";
-        if (player.IsFlipping) return "Release direction to coast. Steer to rotate. Level the board before touchdown.";
-        if (flip != "" && !player.IsOnFloor() && player.Velocity.Y < 0) return $"Tap [{flip}] now. Finishing the flip fires Ice Lance.";
-        if (player.RepeatSlot >= 0) return "Next shows repeat power (minimum 25%). Land or switch tricks for full power.";
-        if (!player.IsOnFloor()) return "Release direction to coast. Steer in the air to rotate.";
-        if (player.Position.X < 220) return $"Ride {Key(1)} for crystals. Charge {Key(2)}. Release direction at takeoff to coast.";
-        if (flip != "" && segment == 0 && world.Defeated == 0)
-            return $"Practice target ahead. Charge {Key(2)}, release, then tap [{flip}] to attack.";
-        if (flip != "" && !_landed && segment < 5) return $"Charge {Key(2)} fully. Release, tap [{flip}] and land level.";
+        if (segment < 2 || !_landed && segment < 5)
+        {
+            string ride = $"Ride {Key(1)} for crystals. Release direction at takeoff to coast.";
+            if (flip == "") return $"{ride}\nHold {Key(2)} to charge. Release to jump and land level.";
+            _jumpStep = player.RepeatSlot>=0 ? 3 : !player.IsOnFloor() ? 2 : player.JumpCharge>=.98f ? 1 : 0;
+            return $"{ride}\nHold {Key(2)} to charge{StepSeparator}Release{StepSeparator}Tap [{flip}] for Ice Lance{StepSeparator}Land level";
+        }
         if (segment == 3) return "Collect crystals as you ride. Extraction banks your cargo.";
         if (segment == 6) return "A fall returns you to a beacon. Destruction costs half your carried resources.";
         if (segment == 7) return $"{_controls.StylePrompt} to manual. Ollie to link. " +
@@ -450,6 +504,7 @@ public partial class Hud : CanvasLayer
     public override void _Process(double delta)
     {
         _effectsIn -= delta;
+        if (_relayTime>0 && (_relayTime-=(float)delta)<=0) _lastScrap = -1;
         if (_style.Visible)
         {
             _styleAge += (float)delta;
@@ -478,7 +533,9 @@ public partial class Hud : CanvasLayer
 
     private string CrossingCue(LevelTile tile)
     {
-        if (!tile.IsRailCourse) return tile.CrossingHint;
+        if (!tile.IsRailCourse)
+            return _opening && _controls.Hints && tile.CrossingHint==TraversalTile.Crossings[0].Hint
+                ? "" : tile.CrossingHint;
         if (!_controls.Hints) return tile.Course.Name;
         var grind = _controls.NameOf(3);
         var jump = _controls.NameOf(2);
@@ -488,6 +545,37 @@ public partial class Hud : CanvasLayer
             RailCourse.Breakaway => $"Rail collapsing   •   Hold [{grind}] and release [{jump}] on gold",
             _ => $"Hold [{grind}]   •   Charge [{jump}] and release on gold"
         };
+    }
+
+    // Keep choices and wall instructions independent of the timed radio.
+    // An event can end only a few frames before the next tile starts.
+    private string RouteGuide(World world,PlayerController player)
+    {
+        var level = world.ActiveLevel;
+        var tiles = level.TileGenerator.ActiveTiles;
+        if (!world.SoloTrial && world.Events.Active==RideEvent.None)
+        {
+            for (int i=world.SegmentIndex;i<tiles.Count && i<=world.SegmentIndex+1;i++)
+            {
+                var tile = tiles[i];
+                float x = player.Position.X-tile.Position.X;
+                if (x < -420) break;
+                if (tile == level.Fork && level.UpperCache is { } upper && level.LowerCache is { } lower &&
+                    player.Position.X <= upper.Position.X)
+                    return $"Choose one cache   /   ↑ Rail: {upper.Amount} {upper.Mineral} + {TileLevelIndustrial.HighLineScrap} scrap" +
+                        $"   ·   ↓ Deck: {lower.Amount} {lower.Mineral}";
+                if (tile.Wall is { } wall && x<=RideWall.Right)
+                {
+                    if (x<0) _caught = null;
+                    if (wall!=_caught && !player.IsWallRiding)
+                        return player.StyleEnabled ? "Wall ride ready   /   Jump toward the violet arrows" :
+                            $"Wall ride   /   Jump toward the violet arrows. {_controls.StylePrompt} in the air.";
+                }
+            }
+        }
+        if (_practiceTricks is { Visible:true } || _practiceTricks!=null && player.RepeatSlot>=0)
+            return "Next shows repeat power (minimum 25%). Land or switch tricks for full power.";
+        return "";
     }
 
     private void PreviewChallenge(World world)
@@ -505,17 +593,6 @@ public partial class Hud : CanvasLayer
         }
         if (world.SoloTrial || !world.Events.Pending(next)) return;
         _previewed = next;
-        if (tile.Wall != null)
-        {
-            Notify(world.Player.StyleEnabled ? "Wall ride ready   /   Jump toward the violet arrows" :
-                $"Wall ride ahead   /   {_controls.StylePrompt} in the air by the violet arrows");
-            return;
-        }
-        if (tile == world.ActiveLevel.Fork && world.ActiveLevel.UpperCache is { } upper)
-        {
-            Notify($"Choose one cache   /   Upper rail: {upper.Mineral} + scrap   ·   Lower deck: {world.ActiveLevel.LowerCache.Mineral}");
-            return;
-        }
         string hint = tile.Event switch
         {
             RideEvent.Signal => world.Events.SignalHint,
@@ -555,10 +632,19 @@ public partial class Hud : CanvasLayer
             }
             _event.Visible = eventActive;
             if (eventActive) _event.QueueRedraw();
+            if (_wreckX is float wreck && !player.IsDead && player.Position.X > wreck)
+            {
+                _wreckX = null;
+                _objective.AccessibilityDescription = "";
+                _objective.QueueRedraw();
+            }
             if (_guide != null)
             {
-                _guide.Text = Lesson(world, player);
+                int previous = _jumpStep;
+                _jumpStep = -1;
+                _guide.Text = Lesson(world,player);
                 _guide.Visible = _controls.Hints && _guide.Text.Length > 0;
+                if (previous!=_jumpStep) _guide.QueueRedraw();
             }
             var boss = world.ActiveLevel.Boss;
             bool arena = eventActive || IsInstanceValid(boss) && boss.ShowArena;
@@ -615,7 +701,7 @@ public partial class Hud : CanvasLayer
                 if (!world.SoloTrial && tile.Event == RideEvent.Lockdown && world.Events.Pending(_lastSegment))
                     hint = "Force field ahead   •   Prepare to fight";
                 if (world.InMine) MineTransmission(world);
-                else if (tile.Transition) hint = world.EnterRegion(tile.Zone);
+                else if (tile.Transition && world.EnterRegion() is { Length:>0 } story) hint = story;
                 if (hint.Length > 0) Notify(hint, hint.Length > 60 ? 4f : 2.6f);
             }
             if (!eventActive && !player.IsDead) PreviewChallenge(world);
@@ -623,9 +709,10 @@ public partial class Hud : CanvasLayer
         if (world?.TimedOut == true)
             Notify($"{world.Objective()}   •   {_controls.AcceptHint} for results");
         else if (world != null && world.IsMissionComplete())
-            Notify($"Extracted   •   {_controls.AcceptHint} for results");
+            Notify((player.CurrentHealth is 1 or 2 ? $"Extracted with {player.CurrentHealth} hull" : "Extracted") +
+                $"   •   {_controls.AcceptHint} for results");
         else if (player.IsDead)
-            Notify("Destroyed   •   Respawning…");
+            Notify($"{_destroyed}   •   Respawning…");
         else if (world != null && !_gateAnnounced && world.CanExtract())
         {
             _gateAnnounced = true;

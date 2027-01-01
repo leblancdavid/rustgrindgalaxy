@@ -87,6 +87,8 @@ func run():
 		var scroll = catalog.get_v_scroll_bar()
 		assert(not scroll.visible or scroll.value+scroll.page>=scroll.max_value-2, str(scroll.value," + ",scroll.page," / ",scroll.max_value))
 	assert(find("Area1").text=="Rail rush" and find("LaunchButton").text.contains("Stage 3/4"))
+	assert(catalog.get_item_text(5).contains("2/4 saved") and catalog.get_item_tooltip(5).contains("Stage 3/4"))
+	assert(find("Area1").accessibility_name.contains("2/4 stages saved"))
 	assert(find("DetailLabel").text.contains("Pinned") and root.get_visible_rect().encloses(find("LaunchButton").get_global_rect()))
 	assert(not current_scene.get_node("Panel/Margin/Scroll").get_v_scroll_bar().visible)
 	await capture("stages-resume")

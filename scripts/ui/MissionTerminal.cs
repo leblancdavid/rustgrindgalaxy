@@ -29,6 +29,7 @@ public partial class MissionTerminal : Control
     private bool _scanning;
     private readonly List<string> _discoveryIds = new();
     internal bool OpenInventoryOnArrival { get; set; }
+    internal string? CompareOnArrival { get; set; }
     internal bool UnloadCargo { get; set; }
 
     public override void _Ready()
@@ -578,7 +579,8 @@ public partial class MissionTerminal : Control
             if (fromDeck) { ReturnToDeck(); return; }
             if (origin != null && origin.IsVisibleInTree() && origin is not BaseButton { Disabled:true }) origin.GrabFocus();
             else GetNode<Button>($"{ContentRoot}/Navigation/{(stats ? "Stats" : "Gear")}").GrabFocus();
-        }, stats);
+        }, stats,compareReward:CompareOnArrival);
+        CompareOnArrival = null;
     }
 
     private void LaunchProbe(ProbeTier probeTier,DestinationType? alternate = null,MineralType? target = null)
@@ -611,9 +613,13 @@ public partial class MissionTerminal : Control
         {
             int size = _gameState.FullKit ? 0 : Campaign.VisibleAreas(_gameState.Data,discovery);
             string range = size > 0 ? $"{discovery.Areas.Take(size).Count(a => a.Clears > 0)}/{size}" : $"Tier {discovery.DifficultyTier}";
+            var saved = size == 0 ? null : discovery.Areas.Take(size)
+                .Where(a => a.Clears==0 && a.StagesCleared>0).MaxBy(a => a.StagesCleared);
+            if (saved != null) range = $"{saved.StagesCleared}/{saved.Approach.Length+1} saved";
             int row = _catalogList.AddItem($"{names[discovery]}   {range}",EquipmentArt.Icon(discovery.PrimaryMineral.ToString()));
             _catalogList.SetItemTooltip(row,$"{Campaign.Sectors[discovery.Sector]} · {discovery.DisplayName}\n" +
-                $"{Faction.Control(discovery)}\n{discovery.Deposits} · {discovery.Clears} clears");
+                $"{Faction.Control(discovery)}\n{discovery.Deposits} · {discovery.Clears} clears" +
+                (saved==null ? "" : $"\n{range} · Continue {saved.StageLabel}"));
             _discoveryIds.Add(discovery.Id);
         }
 

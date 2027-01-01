@@ -45,18 +45,7 @@ public partial class ShipDeck
         }
         // Freight crosses the window in three trips. The strap, latch and
         // courier badge all travel with the case, using one shared mesh.
-        using var crate = new ArmorDetails();
-        crate.Solid(PlaceholderModels.Casting,default,new(24,20,18),new("f28b42"),new("a74f31"));
-        for (int s=-1;s<=1;s+=2)
-        {
-            crate.Bar(ArmorDetails.Iron,9.6f,new(s*8.6f,-10),new(s*8.6f,10),3,19.2f);
-            crate.Bar(ArmorDetails.Brass,10,new(s*8.6f,-3),new(s*8.6f,3),3.4f,1);
-            crate.Disc(ArmorDetails.Alloy,10.2f,new(s*8.6f,0),1.3f,1,ArmorDetails.Mark.Bolt);
-        }
-        crate.Panel(ArmorDetails.Carbon,9.4f,2,ArmorDetails.Mark.Courier,default,new(6,3.6f),
-            new(-6.5f,5),new(6.5f,5),new(6.5f,-5),new(-6.5f,-5));
-        crate.Jewel(GameUi.Cyan,9.7f,new(0,-2.5f),new(0,2.5f),3.2f,1.2f);
-        var freight = crate.Bake();
+        var freight = PlaceholderModels.FreightCase();
         for (int i=0;i<_crates.Length;i++)
         {
             var box = _crates[i] = _models.Fit(_scene,freight);

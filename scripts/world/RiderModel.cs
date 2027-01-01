@@ -123,6 +123,36 @@ internal sealed partial class RiderModel
         };
     }
     internal Transform3D BoardPose => _board.GlobalTransform;
+    // Project the finished pose, including the independently rotating deck,
+    // onto the plane through the camera target. Preserve view Z for clipping.
+    internal void TracePose(Camera3D camera, ShaderMaterial edge, Vector3[] joints)
+    {
+        var view = camera.GlobalTransform.AffineInverse();
+        Vector3 Project(Vector3 point)
+        {
+            var p = view*point;
+            float scale = MissionView3D.RideDistance/-p.Z;
+            return new(p.X*scale,p.Y*scale,p.Z);
+        }
+        joints[0] = Project(_head.ToGlobal(new(-2,1,0)));
+        joints[1] = Project(_head.ToGlobal(new(4,1,0)));
+        joints[2] = Project(_torso.GlobalPosition);
+        joints[3] = Project(_torso.ToGlobal(new(-1,-8,0)));
+        joints[4] = Project(_pack.ToGlobal(new(-10,-1,0)));
+        joints[5] = Project(_pack.ToGlobal(new(-15,-2,0)));
+        for (int i=0;i<2;i++)
+        {
+            joints[6+3*i] = Project(_arms[i].GlobalPosition);
+            joints[7+3*i] = Project(_elbows[i].GlobalPosition);
+            joints[8+3*i] = Project(_hands[i].ToGlobal(new(0,-2,0)));
+        }
+        joints[12] = Project(GripPoint(-21,0));
+        joints[13] = Project(_board.GlobalPosition);
+        joints[14] = Project(GripPoint(21,0));
+        edge.SetShaderParameter("joints",joints);
+        edge.SetShaderParameter("board",_board.Visible);
+        edge.SetShaderParameter("dim",_settings.ReducedFlash);
+    }
     internal Vector4 BoardReflection { get; private set; }
     internal Vector3 Palm(int hand) => _hands[hand].ToGlobal(new(0,-3.6f,2));
     internal Vector3 Pack => _pack.ToGlobal(new(-17.1f,1.6f,7.3f*_facing.Side));

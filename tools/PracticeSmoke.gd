@@ -71,6 +71,7 @@ func run():
 	await trick("trick_flip")
 	await frames(68)
 	assert(recap.visible and recap.text.contains("Prism Beam") and recap.text.contains("Casts: 2") and target.CurrentHealth < hp,recap.text)
+	assert(current_scene.get_node("Hud/RideGuide").text.contains("repeat power (minimum 25%)"))
 	hp = target.CurrentHealth
 	await jump()
 	ride_button(JOY_BUTTON_A,true)

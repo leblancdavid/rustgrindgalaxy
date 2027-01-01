@@ -446,7 +446,11 @@ public partial class RouteFixtures : Node
         void Add(TraversalTile line) => segments.Add(new(flat.Zone,line.Name,line.Floor,false,line));
         Add(TraversalTile.Lockdown);
         Add(TraversalTile.Lockdown);
-        foreach (var line in TraversalTile.BonusEvents) Add(line);
+        foreach (var line in TraversalTile.BonusEvents)
+        {
+            Add(line);
+            if (line == TraversalTile.Relay) Add(TraversalTile.LedgeTransfer);
+        }
         Add(TraversalTile.Parkour);
         Add(TraversalTile.Damage);
         segments.Add(flat);

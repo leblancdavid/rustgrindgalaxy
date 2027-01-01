@@ -274,12 +274,28 @@ func run():
 		change_scene_to_file("res://scenes/ui/MissionResults.tscn")
 		await scene_changed
 		await frames(18)
-		assert(current_scene.find_child("Loot",true,false).get_child(0).tooltip_text.contains(drop.trim_suffix("Drop")))
+		var cards = current_scene.find_child("Loot",true,false)
+		var reward = cards.get_child(0)
+		var heading = current_scene.find_child("EquipmentHeading",true,false)
+		assert(heading.text.contains("↑ Compare gear") == cards.get_children().any(func(c): return c.focus_mode==Control.FOCUS_ALL))
+		assert(reward.tooltip_text.contains(drop.trim_suffix("Drop")))
+		if i == 0:
+			var before_preview = FileAccess.get_file_as_string(SAVE)
+			var title = reward.accessibility_name
+			click(reward)
+			await scene_changed
+			await frames()
+			bag = current_scene.get_node("Loadout")
+			assert(bag.find_child("Slot6",true,false).has_focus())
+			assert(bag.find_child("SwapPreview",true,false).accessibility_name.ends_with(title))
+			assert(FileAccess.get_file_as_string(SAVE)==before_preview)
+			await tap(KEY_ESCAPE)
+			await tap(KEY_ESCAPE)
 		if i == 2:
+			assert(reward.focus_mode==Control.FOCUS_NONE)
 			await frames(36) # Let all three counters reach the settled totals.
 			await capture("gear-results")
 		if i > 0:
-			var cards = current_scene.find_child("Loot",true,false)
 			assert(cards.get_child(0).get_child(-1).text.begins_with("Equipped" if equipped else "Bag"))
 			if i == 1: assert(cards.get_child(-1).get_child(-1).text.begins_with("Loose part"))
 			await tap(KEY_I)

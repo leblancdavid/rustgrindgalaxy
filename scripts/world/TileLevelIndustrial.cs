@@ -443,6 +443,7 @@ public partial class TileLevelIndustrial : MissionLevel
 
     // Each full ride has a grind line over a continuous lower route. Commit to
     // the first cache reached. Neither cache is part of the guaranteed quota.
+    internal const int HighLineScrap = 3;
     internal MineralPickup? UpperCache, LowerCache;
     internal LevelTile? Fork { get; private set; }
 
@@ -467,11 +468,13 @@ public partial class TileLevelIndustrial : MissionLevel
         LowerCache = Cache("LowerCache",run.PrimaryMineral,tile.GetGroundYAt(x));
         void Claim(bool upper)
         {
+            var cache = upper ? UpperCache : LowerCache;
             (upper ? LowerCache : UpperCache).QueueFree();
             UpperCache = LowerCache = null;
-            if (upper) world.CollectScrap(3);
-            world.HudLayer.Notify(upper ? $"High line   /   +2 {run.SecondaryMineral}   ·   +3 scrap"
-                : $"Lower deck   /   +2 {run.PrimaryMineral}");
+            if (upper) world.CollectScrap(HighLineScrap);
+            string reward = $"+{cache.Amount} {cache.Mineral}";
+            world.HudLayer.Notify(upper ? $"High line   /   {reward}   ·   +{HighLineScrap} scrap"
+                : $"Lower deck   /   {reward}");
         }
         UpperCache.Collected = () => Claim(true);
         LowerCache.Collected = () => Claim(false);

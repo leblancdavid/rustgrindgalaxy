@@ -32,8 +32,11 @@ func run():
 	player.ReceiveHit(1,null,false,false,true)
 	await frames(ceili(player.RecoveryProtection*60)+2)
 	assert(armor.any(marked))
-	player.TakeDamage(999)
+	player.ReceiveHit(999,null,true,false,false)
 	assert(player.IsDead)
+	await frames(3)
+	assert(world.get_node("Hud/Notice").text.contains("Projectile"))
+	assert(world.get_node("Hud/Objective").accessibility_description.contains("Last wreck"))
 	await accept()
 	assert(player.IsDead)
 	await frames(60)
@@ -226,6 +229,10 @@ func run():
 	assert(player.global_position.distance_to(beacon.global_position+Vector2.UP*30)<.01,str(player.global_position,beacon.global_position))
 	assert(world.GetTotalCollectedMinerals() == 2 and world.ScrapCollected == 3)
 	assert(world.CanExtract())
+	assert(world.get_node("Hud/Objective").accessibility_description.contains("Last wreck"))
+	player.position.x += 12
+	await frames(2)
+	assert(world.get_node("Hud/Objective").accessibility_description.is_empty())
 	player.TakeDamage(999)
 	assert(not player.IsDead)
 	player.position.y += 2000

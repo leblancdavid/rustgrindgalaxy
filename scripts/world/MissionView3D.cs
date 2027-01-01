@@ -1,5 +1,6 @@
 using Godot;
 using System.Collections.Generic;
+using System.Linq;
 
 // Mission coordinates stay in pixels. The camera looks down slightly onto the XY play plane.
 public partial class MissionView3D : Node3D
@@ -186,6 +187,7 @@ public partial class MissionView3D : Node3D
         }
         if (mission.Power > 0 && !mission.Practice) BuildSectorRig(mission);
         _rider = new RiderModel(this,world.Player,_models);
+        if (mission.Goal == MissionGoal.Courier) _rider.LoadCase(mission.CourierTip);
         _feedback.Initialize(_camera,world.Player,_rider);
         _feedback.ArmorStruck += MarkImpact;
         world.Events.RingPassed += RingPassed;
@@ -205,6 +207,8 @@ public partial class MissionView3D : Node3D
         _gate.Position = Point(world.ExtractionZone.Position);
         _models.ReserveSignal(_gate.Position.X,45);
         if (mission.Prologue) _models.BuildMineYard(this,tiles);
+        if (world.ActiveLevel is { Fork: { } fork, UpperCache: { } upper, LowerCache: { } lower })
+            _models.ForkSign(this,fork,upper,lower);
         _focus = Point(world.Player.Position);
 
         var actorXs = new List<float>();
@@ -267,6 +271,13 @@ public partial class MissionView3D : Node3D
         var model = _models.For(source);
         if (model == null) return;
         AddChild(model);
+        if (source == _world.ActiveLevel.Boss && model is OrdnanceRig boss)
+        {
+            _riderEdge = new() { Shader = GD.Load<Shader>("res://scripts/world/RiderEdge.gdshader") };
+            _riderEdge.SetShaderParameter("distance_to_plane",RideDistance);
+            _bossArmor = [.. boss.FindChildren("*","MeshInstance3D",true,false)
+                .OfType<MeshInstance3D>().Where(part => part != boss.Lenses[0] && part != boss.Lenses[1])];
+        }
         if (source is EnemyBase attacker)
         {
             attacker.AreaReleased += OnAreaReleased;
@@ -333,6 +344,7 @@ public partial class MissionView3D : Node3D
             _enemyPoses.Remove(enemy);
         }
         if (node is not Node2D source || !_moving.Remove(source,out var model) || !IsInstanceValid(model)) return;
+        if (source is CombatDroneEnemy { IsGuardian:true }) _bossArmor = null;
         if (tumble && model.IsInsideTree())
         {
             var hull = model.GetChild<MobShell>(0);
@@ -714,6 +726,8 @@ public partial class MissionView3D : Node3D
             }
         }
         _rider.LookAhead(threat,(float)delta);
+        TraceRider(arena && _camera.Current && !inTransit && !player.IsDead && _world.HudLayer.Visible &&
+            visibleCenter.DistanceSquaredTo(boss.GlobalPosition)<140*140);
         _models.StirPlants(player,mobWake,playing ? (float)delta : 0);
         // Use this frame's rider and board transforms for the shield, wake and cast lights.
         if (!_world.IsMissionComplete())

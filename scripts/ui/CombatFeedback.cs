@@ -532,7 +532,7 @@ public partial class CombatFeedback : Node2D
         if (_player.GetParent() is World world)
         {
             var viewport = GetViewportRect().Size;
-            void CacheLabel(MineralPickup pickup, string bonus)
+            void CacheLabel(MineralPickup pickup, bool upper)
             {
                 var center = Project(pickup.GlobalPosition);
                 if (center.X < 0 || center.X > viewport.X) return;
@@ -540,15 +540,16 @@ public partial class CombatFeedback : Node2D
                 string arrow = center.Y < 0 ? "↑ " : center.Y > viewport.Y ? "↓ " : "";
                 var point = new Vector2(Mathf.Clamp(center.X-73,4,viewport.X-150),
                     Mathf.Clamp(center.Y < 120 ? center.Y+16 : center.Y-45,76,viewport.Y-126));
-                string label = $"{arrow}2 {pickup.Mineral}{bonus}";
+                string label = $"{arrow}{pickup.Amount} {pickup.Mineral}";
+                if (upper) label += $" +{TileLevelIndustrial.HighLineScrap} scrap";
                 _reserved.Add(new(point,new(146,20)));
                 DrawStringOutline(GameUi.Italic,point+new Vector2(0,15),label,HorizontalAlignment.Center,146,13,4,Ink);
                 DrawString(GameUi.Italic,point+new Vector2(0,15),label,HorizontalAlignment.Center,146,13,GameUi.Cyan);
             }
             if (world.ActiveLevel.UpperCache is { } high && world.ActiveLevel.LowerCache is { } low)
             {
-                CacheLabel(high," +3 scrap");
-                CacheLabel(low,"");
+                CacheLabel(high,true);
+                CacheLabel(low,false);
             }
             foreach (var mark in world.ActiveLevel.Marks)
             {

@@ -17,6 +17,7 @@ public partial class TrickWorkshop : ScrollContainer
     private readonly RichTextLabel _price = TextBlock();
     private readonly RichTextLabel _stock = TextBlock(), _details = TextBlock(), _recipe = TextBlock();
     private readonly GridContainer _bonuses = new() { Name = "ChipBonuses" };
+    private readonly MovementPreview _path = new();
     private readonly Label _synergy = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = GameUi.Amber };
     private readonly Label _guidance = new() { Name = "Guidance", AutowrapMode = TextServer.AutowrapMode.WordSmart,
         CustomMinimumSize = new(0,40), VerticalAlignment = VerticalAlignment.Center };
@@ -158,6 +159,7 @@ public partial class TrickWorkshop : ScrollContainer
         _bonuses.AddThemeConstantOverride("h_separation",8);
         info.AddChild(_bonuses);
         GameUi.StripeRows(_bonuses);
+        info.AddChild(_path);
         var cost = new HBoxContainer();
         info.AddChild(cost);
         cost.AddChild(_wheel);
@@ -527,6 +529,7 @@ public partial class TrickWorkshop : ScrollContainer
         var type = Gear.Type;
         var trick = Gear.Trick;
         _bonuses.Visible = shown != null;
+        _path.Preview(fitting ? shown : null,type,_slot,_state.Settings.ReducedMotion);
         _synergy.Visible = Gear.Synergy != null;
         if (Gear.Synergy is { } line)
         {

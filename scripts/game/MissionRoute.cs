@@ -119,7 +119,7 @@ public sealed class MissionRoute
         MissionGoal.Bounty => $"Catch the marked elite and extract in {TimeLimit(goal,tier)/60}:{TimeLimit(goal,tier)%60:00}",
         MissionGoal.Vault => "Collect both marked keys and defeat the Sentinel",
         MissionGoal.Siege => "Destroy both marked turrets and defeat the Sentinel",
-        MissionGoal.Courier => $"Deliver the case in {TimeLimit(goal,tier)/60}:{TimeLimit(goal,tier)%60:00} · Avoid hits for up to +5 scrap",
+        MissionGoal.Courier => $"Deliver the case in {TimeLimit(goal,tier)/60}:{TimeLimit(goal,tier)%60:00} · Each hull hit costs 1 tip",
         MissionGoal.Freestyle => $"Score {Targets(goal,tier,approach)} · {RideStyle.FreestyleHint} · Perfect +1",
         MissionGoal.RailRush => $"Grind {RideUnits.Distance(Targets(goal,tier,approach))} in total",
         MissionGoal.Escape => "Outrun each region’s hazard to the extraction gate",

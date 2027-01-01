@@ -193,7 +193,7 @@ public partial class MissionResults : Control
 		if (result.Opening && _inventory.Visible)
 			_totalsLabel.Text += _gameState.Data.TrickKeys.Values.Contains(result.Gear.First().Id)
 				? "   ·   Nose grab equipped. Visit Augments for a free part."
-				: "   ·   Equip Nose grab in Inventory, then visit Augments for a free part.";
+				: "   ·   Learn Chain Lightning with Nose grab. Compare finds in Inventory. Free part at Augments.";
 		else if (result.ExplorationReward)
 			_totalsLabel.Text += $"   ·   Exploration: +{Campaign.ExplorationMinerals} {result.PrimaryMineral}, extractor & installer";
 		else if (result.NextStage.Length>0 && _inventory.Visible)
@@ -254,14 +254,16 @@ public partial class MissionResults : Control
 		_detailsLabel.Hide();
 		var rewards = _details.GetParent<VBoxContainer>();
 		rewards.Show();
+		var kit = _gameState.Loadout();
+		var equipped = kit.GetAllModules().Select(m => m.InstanceId).ToHashSet();
+		bool compare = result.Gear.Any(gear => !equipped.Contains(gear.Id));
 		var heading = GameUi.Heading($"EQUIPMENT   /   {result.Gear.Count+result.Parts.Count}" +
-			(_inventory.Visible ? "     ·     Mint line in Inventory" : "     ·     Save pending"),14);
+			(!_inventory.Visible ? "     ·     Save pending" : compare ? "     ·     ↑ Compare gear" : "     ·     Mint line in Inventory"),14);
+		heading.Name = "EquipmentHeading";
 		rewards.AddChild(heading);
 		rewards.MoveChild(heading,0);
 		var loot = new VBoxContainer { Name = "Loot", SizeFlagsHorizontal = SizeFlags.ExpandFill };
 		_details.AddChild(loot);
-		var kit = _gameState.Loadout();
-		var equipped = kit.GetAllModules().Select(m => m.InstanceId).ToHashSet();
 		var podium = new Control { Name = "Podium", CustomMinimumSize = new(0,91), ClipContents = true };
 		rewards.AddChild(podium);
 		rewards.MoveChild(podium,0);
@@ -306,7 +308,7 @@ public partial class MissionResults : Control
 		}
 		(ModuleRarity Quality,int Gain,string Title,GearItem Gear,SubmoduleItem Part)? best = null;
 		int power = Campaign.Rating(_gameState.Data,kit);
-		void Card(string title, string detail, EquipmentArt.LevelBadge badge, Color color, string tooltip, System.Action<Control> draw, int gain = 0)
+		Panel Card(string title, string detail, EquipmentArt.LevelBadge badge, Color color, string tooltip, System.Action<Control> draw, int gain = 0)
 		{
 			var rarity = badge.Quality;
 			var card = new Panel { CustomMinimumSize = new(0,60), TooltipText = tooltip, ClipContents = true,
@@ -355,7 +357,7 @@ public partial class MissionResults : Control
 				name.OffsetRight -= width+6;
 				card.TooltipText = $"Best swap: +{gain} Power.\n{tooltip}";
 			}
-			card.AddChild(new Label { ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+			card.AddChild(new Label { Name = "Detail", ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
 				Text = detail, AnchorRight = 1, OffsetLeft = 87, OffsetRight = -6, OffsetTop = 31, OffsetBottom = 53, Modulate = GameUi.Muted });
 			loot.AddChild(card);
 			if (!_gameState.Settings.ReducedMotion)
@@ -365,12 +367,19 @@ public partial class MissionResults : Control
 				card.Modulate = new Color(Colors.White,.4f);
 				card.CreateTween().TweenProperty(card,"modulate",Colors.White,.16).SetDelay(Mathf.Min(.18f,card.GetIndex()*.06f));
 			}
+			return card;
 		}
-		foreach (var gear in result.Gear)
+		var finds = result.Gear.Select(gear =>
 		{
 			var item = gear.Build();
 			bool worn = equipped.Contains(gear.Id);
-			int gain = worn ? 0 : Campaign.BestSwap(_gameState.Data,kit,item).Power - power;
+			var (key,rating) = worn ? (0,power) : Campaign.BestSwap(_gameState.Data,kit,item);
+			return (gear,item,worn,slot:EquipmentArt.ModuleSlot(item,key+1),gain:rating-power);
+		}).ToArray();
+		int highest = finds.Select(f => f.gain).DefaultIfEmpty().Max();
+		Panel first = null, previous = null;
+		foreach (var (gear,item,worn,slot,gain) in finds)
+		{
 			if (best is not { } current || gear.Rarity>current.Quality || gear.Rarity==current.Quality && gain>current.Gain)
 				best = (gear.Rarity,gain,EquipmentArt.Name(item),gear,null);
 			string detail = gear.Gear is { } piece
@@ -380,12 +389,51 @@ public partial class MissionResults : Control
 					(trick.Slots.Count > 1 ? $" +{trick.Slots.Count-1}" : "")
 				: $"{gear.Rarity}   /   {gear.Type}";
 			string where = worn ? "Equipped" : "Bag";
-			Card(EquipmentArt.Name(item),$"{where}  ·  " + (gear.Synergy == null ? detail : $"Synergy: {gear.Synergy.Name}"),new(item),EquipmentArt.Accent(item),
+			var card = Card(EquipmentArt.Name(item),$"{where}  ·  " + (gear.Synergy == null ? detail : $"Synergy: {gear.Synergy.Name}"),new(item),EquipmentArt.Accent(item),
 				GearItem.Describe(item),c =>
 				{
 					EquipmentArt.Glyph(c,new(27,30),item,40);
 					if (gear.Synergy != null) EquipmentArt.SynergyMark(c,new(43,13));
 				},gain);
+			if (worn || !_inventory.Visible) continue;
+			card.MouseDefaultCursorShape = CursorShape.PointingHand;
+			card.TooltipText += "\nSelect to compare in Inventory.";
+			card.AccessibilityDescription = card.TooltipText;
+			card.FocusMode = FocusModeEnum.All;
+			card.FocusEntered += () => { _details.EnsureControlVisible(card); card.QueueRedraw(); RefreshHint(); };
+			card.FocusExited += card.QueueRedraw;
+			card.Draw += () =>
+			{
+				if (card.HasFocus()) card.DrawRect(new(Vector2.One,card.Size-Vector2.One*2),GameUi.Amber,false,2);
+			};
+			if (previous != null) previous.FocusNeighborBottom = previous.GetPathTo(card);
+			first ??= card;
+			card.FocusNeighborTop = card.GetPathTo(previous ?? card);
+			card.FocusNeighborBottom = card.GetPathTo(_inventory);
+			previous = card;
+			card.GuiInput += e =>
+			{
+				if (!e.IsActionPressed("ui_accept") && e is not InputEventMouseButton { ButtonIndex:MouseButton.Left,Pressed:true }) return;
+				card.AcceptEvent();
+				ReturnToTerminal(true,gear.Id);
+			};
+			if (!result.Opening) continue;
+			string reason = gear == result.Gear[0] ? "Learn Chain Lightning" :
+				gain>0 && gain==highest ? "Best Power gain" : detail;
+			var line = card.GetNode<Label>("Detail");
+			line.AddThemeFontSizeOverride("font_size",14);
+			GameUi.FollowInput(card,_gameState.Settings,() =>
+			{
+				line.Text = $"[{EquipmentArt.SlotLabel(slot)}]   {reason}";
+				card.AccessibilityDescription = $"{line.Text}. {card.TooltipText}";
+			});
+		}
+		if (previous != null)
+		{
+			// Keep Return as the fast exit. Entering the first haul from
+			// there starts on the guaranteed lesson, even with extra drops.
+			foreach (var action in new[] { _back,_inventory,_launch })
+				if (action!=null) action.FocusNeighborTop = action.GetPathTo(result.Opening && action == _back ? first : previous);
 		}
 		foreach (var part in result.Parts)
 		{
@@ -431,11 +479,12 @@ public partial class MissionResults : Control
 			.TweenProperty(find,"scale",Vector2.One,.41);
 	}
 
-	private void ReturnToTerminal(bool inventory)
+	private void ReturnToTerminal(bool inventory,string compare = null)
 	{
 		if (_gameState.SaveError.Length > 0 && !_gameState.SaveCampaign()) return;
 		var terminal = TerminalScene.Instantiate<MissionTerminal>();
 		terminal.OpenInventoryOnArrival = inventory;
+		terminal.CompareOnArrival = compare;
 		terminal.UnloadCargo = _gameState.LastMissionResult?.Succeeded==true;
 		if (GetTree().ChangeSceneToNode(terminal) != Error.Ok)
 		{

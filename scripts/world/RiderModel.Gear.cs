@@ -23,6 +23,30 @@ internal sealed partial class RiderModel
     private static readonly Dictionary<(Mount,Fitting),ArrayMesh> Fittings = new();
     private readonly Dictionary<Node3D,MeshInstance3D> _worn = new();
     internal MineralType? DriveMineral => _outfit?.Board.Mineral;
+    private MeshInstance3D[] _caseLights;
+
+    internal void LoadCase(int tip)
+    {
+        var cargo = _parts.Fit(_pack,PlaceholderModels.FreightCase(worn:true));
+        cargo.Name = "FreightCase";
+        cargo.Position = new(-23,1,0);
+        cargo.Scale = new(.62f,.7f,.79f);
+        cargo.Rotation = Vector3.Back*-.18f;
+        _caseLights = new MeshInstance3D[MissionRunData.FullTip];
+        for (int i=0;i<_caseLights.Length;i++)
+        {
+            // Through lenses read on either face when Ren turns around.
+            var lamp = _parts.Strip(cargo,new(4*i-8,7,0),new(2.45f,2.7f,20.6f),GameUi.Cyan);
+            lamp.Name = $"Tip{i+1}";
+            _caseLights[i] = lamp;
+        }
+        SetCaseLights(tip);
+    }
+
+    internal void SetCaseLights(int tip)
+    {
+        for (int i=0;i<_caseLights.Length;i++) _caseLights[i].Visible = i<tip;
+    }
 
     private void Dress(Fitting visor,Fitting hull,Fitting board)
     {

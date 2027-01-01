@@ -202,7 +202,8 @@ public partial class MissionTerminal
             button.FocusNeighborBottom = button.GetPathTo(_launchButton);
             button.FocusNeighborTop = button.GetPathTo(_catalogList);
             string title = i == Campaign.Signal ? "Signal" : $"Area {i+1:00}";
-            button.AccessibilityName = $"{title} · {button.Text}" + (entry.Clears > 0 ? " · Cleared" : "");
+            button.AccessibilityName = $"{title} · {button.Text}" + (entry.Clears > 0 ? " · Cleared" :
+                entry.StagesCleared>0 ? $" · {entry.StagesCleared}/{entry.Approach.Length+1} stages saved" : "");
             button.AccessibilityDescription = button.TooltipText = $"{button.AccessibilityName}\n" +
                 (Faction.Owner(site,i) is { } owner ? $"{owner.Name} · {patrol} · {owner.Mineral} drops\n" : $"{patrol}\n") +
                 (button.Disabled ? "Finish your first landing to unlock." : $"{entry.Visits} visits · {entry.Clears} clears") +
@@ -259,6 +260,7 @@ public partial class MissionTerminal
         _objective.Text = !known ? "Mission revealed on landing." :
             goal == MissionGoal.Boss ? $"Defeat {Campaign.Guardians[site.Sector]} and extract" : MissionRoute.Brief(goal,tier,area.OnApproach);
         string reward = !known ? "" : area.OnApproach ? $"Final: {MissionRoute.Goals[(int)area.Goal]}   ·   +{MissionRoute.Reward(area.Goal,tier)} scrap\n" :
+            goal == MissionGoal.Courier ? $"{MissionRoute.Reward(goal,tier)} scrap + {MissionRunData.FullTip} tip   ·   {area.Clears} clears\n" :
             $"+{MissionRoute.Reward(goal,tier)} scrap   ·   {area.Clears} clears\n";
         _detailLabel.Text = $"{reward}Route   /   {MissionRoute.Preview(site,index,area.OnApproach)}";
         if (area.TrialSignal>0 || !area.OnApproach && objective && data.Objective is 6 or 13)

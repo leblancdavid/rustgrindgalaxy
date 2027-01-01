@@ -4,6 +4,22 @@ using System.Collections.Generic;
 public partial class MissionView3D
 {
     private readonly List<(Node3D Board,MobShell Rider,Transform3D Deck,Transform3D Hull,float Born,int Side)> _ejected = new();
+    private ShaderMaterial _riderEdge;
+    private MeshInstance3D[] _bossArmor;
+    private readonly Vector3[] _joints = new Vector3[15];
+    private bool _tracing;
+
+    internal void TraceRider(bool close)
+    {
+        if (_bossArmor == null) return;
+        if (close != _tracing)
+        {
+            _tracing = close;
+            foreach (var part in _bossArmor)
+                part.MaterialOverlay = close ? _riderEdge : null;
+        }
+        if (close) _rider.TracePose(_camera,_riderEdge,_joints);
+    }
 
     private void DropRivals()
     {

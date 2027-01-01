@@ -38,8 +38,10 @@ public sealed class MissionRunData
     internal readonly Dictionary<ModuleType,string?> EquipmentChanges = new();
     public int Tuners { get; set; }
     public MissionRoute Route { get; set; } = null!;
-    public int CourierTip { get; set; } = 5;
-    public int Reward => OnApproach ? 0 : MissionRoute.Reward(Goal, DifficultyTier) + (Goal == MissionGoal.Courier ? CourierTip : 0);
+    internal const int FullTip = 5;
+    public int CourierTip { get; set; } = FullTip;
+    internal int BasePay => OnApproach ? 0 : MissionRoute.Reward(Goal, DifficultyTier);
+    public int Reward => BasePay + (Goal == MissionGoal.Courier && !OnApproach ? CourierTip : 0);
     public bool HasBoss => MissionRoute.Guardian(Goal);
     public string DiscoveryId { get; set; } = string.Empty;
 

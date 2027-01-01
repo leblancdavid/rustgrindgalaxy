@@ -7,6 +7,7 @@ public partial class World
     private float _stop, _slow;
     private double _speed = 1;
     private bool _slowing, _hitPending, _rodeSurface;
+    internal bool RodeSurface => _rodeSurface;
     internal bool FirstRailBoost { get; private set; }
     private void WireStyle()
     {

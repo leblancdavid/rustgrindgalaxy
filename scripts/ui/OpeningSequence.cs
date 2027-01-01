@@ -229,26 +229,7 @@ internal partial class OpeningSequence : Control
                 DrawLine(new(x+s*2,58),new(x+s*2,x==157 ? 84 : 77),steel,2);
         }
         DrawLine(right,new(354+9*drop,77+32*drop),steel,5,true);
-        DrawLine(left,right,GameUi.Ink,38,true);
-        DrawLine(left,right,steel,24,true);
-        DrawLine(left+Vector2.Up*13,right+Vector2.Up*13,ArmorDetails.Alloy,2,true);
-        for (int i=0;i<10;i++)
-        {
-            var p = left.Lerp(right,(i+.5f)/10);
-            DrawLine(p+new Vector2(-5,9),p+new Vector2(5,-9),GameUi.Ink,7,true);
-        }
-        DrawLine(left+Vector2.Down*16,right+Vector2.Down*16,GameUi.Amber,3,true);
-        foreach (var pivot in new[]{left,right})
-        {
-            DrawCircle(pivot,18,GameUi.Ink,true,-1,true);
-            DrawCircle(pivot,14,steel,true,-1,true);
-            DrawCircle(pivot,11,GameUi.Ink,true,-1,true);
-            DrawCircle(pivot,8,ArmorDetails.Brass,false,2,true);
-            DrawCircle(pivot,5,steel,true,-1,true);
-            DrawLine(pivot+new Vector2(-3,2),pivot+new Vector2(3,-2),GameUi.Ink,2,true);
-            for (int i=0;i<6;i++)
-                DrawCircle(pivot+Vector2.FromAngle(i*Mathf.Tau/6)*12.5f,1.2f,ArmorDetails.Alloy,true,-1,true);
-        }
+        LiftBeam(left,right,steel);
         foreach (int x in new[] { 211,239 })
         {
             Sleeve(x,209,6,48,ArmorDetails.Alloy);
@@ -261,6 +242,58 @@ internal partial class OpeningSequence : Control
         }
         RockDrill(t);
         DrawTextureRect(_miner,new(146,110,158,158),false);
+    }
+
+    private void LiftBeam(Vector2 left, Vector2 right, Color steel)
+    {
+        var along = left.DirectionTo(right);
+        var up = along.Orthogonal();
+        DrawLine(left,right,GameUi.Ink,38,true);
+        DrawLine(left,right,steel,24,true);
+        DrawLine(left+up*13,right+up*13,ArmorDetails.Alloy,2,true);
+        DrawLine(left,right,new("b97a38"),18,true);
+        for (int i=0;i<10;i++)
+        {
+            var p = left.Lerp(right,(i+.5f)/10);
+            var slash = up*9+along*5;
+            DrawLine(p-slash,p+slash,GameUi.Ink,9,true);
+            DrawLine(p+up*(i%5-4),p+up*(i%5-6)+along*(i%3+3),steel,1.6f,true);
+        }
+        DrawLine(left-up*16,right-up*16,GameUi.Amber,3,true);
+        foreach (var pivot in new[]{left,right})
+        {
+            DrawCircle(pivot,18,GameUi.Ink,true,-1,true);
+            DrawCircle(pivot,14,steel,true,-1,true);
+            DrawCircle(pivot,11,GameUi.Ink,true,-1,true);
+            DrawCircle(pivot,8,ArmorDetails.Brass,false,2,true);
+            DrawCircle(pivot,5,steel,true,-1,true);
+            DrawLine(pivot+new Vector2(-3,2),pivot+new Vector2(3,-2),GameUi.Ink,2,true);
+            for (int i=0;i<6;i++)
+                DrawCircle(pivot+Vector2.FromAngle(i*Mathf.Tau/6)*12.5f,1.2f,ArmorDetails.Alloy,true,-1,true);
+        }
+    }
+
+    private void FallenLift(bool wake)
+    {
+        var steel = new Color("58677a");
+        Vector2 left = new(146,180), right = new(416,248);
+        Vector2[] piston = [right,new(471,189),new(454,105)];
+        DrawPolyline(piston,GameUi.Ink,18,true);
+        DrawPolyline(piston,steel,11,true);
+        DrawPolyline(piston,ArmorDetails.Alloy,3,true);
+        DrawLine(new(461,153),new(454,104),ArmorDetails.Iron,18,true);
+        DrawLine(new(460,146),new(458,137),ArmorDetails.Brass,19,true);
+        DrawLine(new(451,101),new(445,83),ArmorDetails.Alloy,4,true);
+        DrawLine(new(458,100),new(461,87),GameUi.Rust,3,true);
+        DrawLine(new(143,181),new(165,265),ArmorDetails.Carbon,22,true);
+        LiftBeam(left,right,steel);
+        if (!wake) return;
+        foreach (int x in new[] { 212,241 })
+        {
+            Sleeve(x,214,6,46,ArmorDetails.Alloy);
+            Coil(x,240,GameUi.Amber);
+            GameUi.Faceplate(this,new(x-15,252,26,11),3,steel);
+        }
     }
 
     private void FirstHover(Transform2D canvas, float t)
@@ -335,9 +368,10 @@ internal partial class OpeningSequence : Control
             case 0:
                 Shaft(t);
                 float wake = Mathf.SmoothStep(0,2.2f,t);
-                DrawSetTransformMatrix(canvas*new Transform2D(-.58f+.47f*wake,new(308,180)));
+                DrawSetTransformMatrix(canvas*new Transform2D(-.69f+.39f*wake,new(303,172)));
                 DrawTextureRect(_miner,new(-148,-148,296,296),false);
                 DrawSetTransformMatrix(canvas);
+                FallenLift(true);
                 DrawRect(new(0,0,960,265),new Color(night,.72f*(1-wake)));
                 GameUi.Faceplate(this,new(546,174,256,64),10,new("171e30"),GameUi.Rust);
                 DrawString(GameUi.Italic,new(574,199),"REN   /   MINING UNIT 09",fontSize:16,modulate:amber);
@@ -364,6 +398,7 @@ internal partial class OpeningSequence : Control
                 break;
             case 2:
                 Shaft(t);
+                FallenLift(false);
                 FirstHover(canvas,t);
                 break;
             case 3:

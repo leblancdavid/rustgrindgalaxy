@@ -67,7 +67,7 @@ try {
         'FirstFlight --survey-seed=736','FirstFlight --survey-seed=738','Keeper --starter','Keeper --all-guardians',
         'Keeper --compare-flips','Keeper --ranged-flips','Keeper --close-flips','Keeper --tap-grabs','Keeper --hold-grabs',
         'Practice --campaign','Momentum --campaign','RideWall','Offense --campaign','Channel --campaign',
-        'Campaign --campaign','Frontier --campaign','Gear --campaign','Event --campaign','Arcade --campaign','Mastery --campaign','Stages --campaign',
+        'Campaign --campaign','Campaign --campaign --compare-reward','Frontier --campaign','Gear --campaign','Event --campaign','Arcade --campaign','Mastery --campaign','Stages --campaign',
         'Replay --campaign','Sector --campaign','Ghost --campaign','Mission','Ui','Trick','Technique','Socket --all-effects','Synergy --campaign','Ship','Mob','CombatArt','Recovery','Respawn','Salvage','Salvage --campaign','Passage',
         'Riding','Lighting','Motion','Defense','Crossing','Downhill','Route','Route --ride','Escape','Environment','Wildlife','Weather',
         'Patrol --campaign','MineralRail --campaign','Biome','Biome --layout=1','Biome --layout=2','BiomeTrail',
@@ -100,7 +100,7 @@ try {
             $frames = 54000
             $options += '--survey-seed=731','--ride','--ride-daily','--sprint-date=2026-12-28'
         }
-        if ($test -in 'Mastery','Momentum','Patrol' -or $flag -contains '--polish') { $options += '--survey-seed=731' }
+        if ($test -in 'Mastery','Momentum','Patrol' -or $flag -contains '--polish' -or $flag -contains '--compare-reward') { $options += '--survey-seed=731' }
         if ($test -eq 'Stages') {
             $frames = 31000
             $options += '--survey-seed=731','--ride','--ride-log'
@@ -118,6 +118,7 @@ try {
         $marker = switch ($case) {
             'Recovery' { 'RECOVERY PASSED' }
             'Menu --verify-menu' { 'MENU RESTART PASSED' }
+            'Campaign --campaign --compare-reward' { 'CAMPAIGN COMPARISON PASSED' }
             default { "$test SMOKE PASSED" }
         }
         $log = & $Godot --headless --fixed-fps 60 --quit-after $frames --script "res://tools/${test}Smoke.gd" -- @options 2>&1

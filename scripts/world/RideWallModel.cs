@@ -232,8 +232,9 @@ public sealed partial class PlaceholderModels
                 }
             }
             if (zone==Biome.Underwater) Local(Form.SeaFan,W*.54f,5,-26,1.04f);
+            // Leave room for the aloe's broad, twisted leaves behind the board.
             if (zone is Biome.Desert or Biome.SunDunes or Biome.Hills or Biome.Jungle)
-                Local(RegionalProp(zone),W*.52f,0,-24,.76f);
+                Local(RegionalProp(zone),W*.52f,0,zone==Biome.SunDunes ? -29 : -24,.76f);
         }
 
         private void Trunk()

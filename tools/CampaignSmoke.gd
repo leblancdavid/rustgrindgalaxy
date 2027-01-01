@@ -266,6 +266,7 @@ func run():
 	# Opening drops are Common. A second trick can beat the guaranteed Nose grab.
 	var best = loot_cards.get_child(0)
 	assert(best.accessibility_name == "Nose grab")
+	assert(best.get_node("Detail").text.contains("[2]   Learn Chain Lightning"),best.get_node("Detail").text)
 	var gain = 2
 	for card in loot_cards.get_children():
 		if not card.has_node("PowerGain"): continue
@@ -274,12 +275,39 @@ func run():
 			best = card
 			gain = power
 	var find = current_scene.find_child("FeaturedFind",true,false)
+	if gain>2: assert(best.get_node("Detail").text.contains("Best Power gain"))
 	assert(find.is_visible_in_tree() and find.tooltip_text == best.accessibility_name)
 	assert(find.accessibility_name.contains("+%d POWER" % gain), find.accessibility_name)
 	assert(loot_cards.get_parent().get_global_rect().encloses(loot_cards.get_child(0).get_global_rect()))
 	assert(current_scene.find_child("Return",true,false).get_global_rect().end.y <= root.get_visible_rect().size.y)
 	await frames(45) # Let all three counters reach the receipt amounts.
 	await capture("campaign-results")
+	await tap(KEY_UP)
+	assert(loot_cards.get_child(0).has_focus())
+	if "--compare-reward" in OS.get_cmdline_user_args():
+		for index in best.get_index():
+			ride_button(JOY_BUTTON_DPAD_DOWN,true)
+			await frames(2)
+			ride_button(JOY_BUTTON_DPAD_DOWN,false)
+			await frames(2)
+		assert(best.has_focus())
+		var title = best.accessibility_name
+		var unchanged = FileAccess.get_file_as_string(SAVE)
+		ride_button(JOY_BUTTON_A,true)
+		await scene_changed
+		ride_button(JOY_BUTTON_A,false)
+		await frames()
+		var preview = current_scene.find_child("SwapPreview",true,false)
+		assert(preview.is_visible_in_tree() and preview.accessibility_name.ends_with(title),preview.accessibility_name)
+		assert(preview.accessibility_name.contains("[B]") and current_scene.find_child("Slot3",true,false).has_focus())
+		assert(FileAccess.get_file_as_string(SAVE)==unchanged)
+		await capture("compare-reward")
+		await finish("CAMPAIGN COMPARISON PASSED")
+		return
+	for card in loot_cards.get_children():
+		if card.focus_mode == Control.FOCUS_ALL: await tap(KEY_DOWN)
+	assert(current_scene.find_child("Inventory",true,false).has_focus())
+	await tap(KEY_LEFT)
 	for button in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]:
 		ride_button(button,true)
 		await frames(2)
@@ -287,6 +315,7 @@ func run():
 		await frames(2)
 		var active = "Inventory" if button == JOY_BUTTON_DPAD_LEFT else "Return"
 		assert(current_scene.find_child(active,true,false).has_focus() and root.gui_get_focus_owner().text.contains("[A]"))
+		assert(loot_cards.get_child(0).get_node("Detail").text.begins_with("[B]"))
 	# Simulate enough rewards to fill the pane without adding items to the campaign.
 	loot_cards.custom_minimum_size.y = loot_cards.get_parent().size.y + 100
 	await frames()
@@ -333,6 +362,37 @@ func run():
 	var first_id = spares.get_child(0).get_meta("id")
 	assert(spares.get_child_count() == 20)
 	var before_return = FileAccess.get_file_as_string(SAVE)
+	await tap(KEY_M)
+	inventory.find_child("Filter",true,false).pressed.emit()
+	await frames()
+	var status = inventory.find_child("Status",true,false)
+	assert(status.get_item_text(6) == "Power upgrades")
+	status.select(6)
+	inventory.find_child("Apply",true,false).pressed.emit()
+	await frames()
+	var hint = inventory.find_child("GearHint",true,false)
+	assert(hint.text.contains("Power in slot") and spares.get_child(0).has_focus(),hint.text)
+	assert(not counts.text.contains("Chips"))
+	var upgraded = hint.text
+	await capture("power-upgrades")
+	await tap(KEY_ENTER)
+	var pair = inventory.find_child("SwapPreview",true,false)
+	assert(pair.visible and pair.accessibility_name.contains("["+upgraded.get_slice("[",1).get_slice("]",0)+"]"))
+	var delta_label = inventory.find_child("Comparison",true,false).get_node("Totals/Power").get_child(3)
+	assert(int(delta_label.text)==int(upgraded.get_slice(" ",0)))
+	await tap(KEY_ESCAPE)
+	assert(hint.text==upgraded,hint.text)
+	if not inventory.find_child("NextPage",true,false).disabled:
+		await tap(KEY_E)
+		assert(hint.text.contains("Power in slot"))
+		await tap(KEY_Q)
+		assert(hint.text==upgraded)
+	await tap(KEY_M)
+	inventory.find_child("Filter",true,false).pressed.emit()
+	await frames()
+	inventory.find_child("Reset",true,false).pressed.emit()
+	await frames()
+	assert(counts.text.contains("Chips") and spares.get_child(0).get_meta("id")==first_id)
 	inventory.find_child("Slot2",true,false).grab_focus()
 	await tap(KEY_ENTER)
 	assert(inventory.find_child("Unequip",true,false).has_focus())
@@ -389,12 +449,21 @@ func run():
 		assert(inventory.find_child("Equip",true,false).text.begins_with("Pick up"))
 		await capture("parts")
 		var stock = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+		var options = load("res://tools/MobFixtures.cs").new()
+		root.add_child(options)
+		options.SetFeedback(true,false)
 		await drag_item(parts[0],inventory.find_child("Slot2",true,false))
 		var bench = inventory.get_node("TrickWorkshop")
 		var install = bench.find_child("Install",true,false)
 		assert(install.is_visible_in_tree() and not install.disabled)
 		assert(JSON.parse_string(FileAccess.get_file_as_string(SAVE)).Installers == stock.Installers)
+		var path = bench.find_child("MovementPreview",true,false)
+		assert(not path.is_processing())
+		if parts[0].accessibility_name == "Spring Tendon":
+			assert(path.is_visible_in_tree() and path.accessibility_name.contains("Spring Tendon"))
 		await capture("preview-install")
+		options.SetFeedback(false,false)
+		options.free()
 		var loose = bench.find_child("Loose",true,false)
 		assert(loose.get_item_icon(loose.selected) != null)
 		if stock.Loose.size() > 1:
@@ -485,6 +554,9 @@ func run():
 	assert(art.find_children("*","SubViewport",false,false).size() == 4)
 	var planets = art.find_children("Planet","MeshInstance3D",true,false)
 	assert(planets.size() == 2 and planets[0].has_node("Rings") and not planets[1].has_node("Rings"))
+	var surface = func(planet):
+		return ["terrain_offset","sunlit","coast","summit"].map(func(key): return planet.material_override.get_shader_parameter(key))
+	var halo = surface.call(planets[1])
 	await tap(KEY_ESCAPE)
 	current_scene.get_node("Deck/Player").position = station_stop("Hangar")
 	await frames()
@@ -505,8 +577,14 @@ func run():
 	assert(expedition.has_focus() and expedition.selected == 3)
 	await frames()
 	assert(expedition.get_parent().find_children("Planet","MeshInstance3D",true,false).size() == 2)
+	assert(surface.call(expedition.get_parent().find_children("Planet","MeshInstance3D",true,false)[1])==halo)
 	assert(seam.get_parent().find_children("Planet","MeshInstance3D",true,false).size() == 1)
 	await tap(KEY_E)
+	await tap(KEY_LEFT)
+	assert(seam.selected==2 and surface.call(seam.get_parent().find_children("Planet","MeshInstance3D",true,false)[1])==halo)
+	await frames(3)
+	await capture("hangar-halo")
+	await tap(KEY_RIGHT)
 	await tap(KEY_RIGHT)
 	assert(seam.has_focus() and seam.selected == 1)
 	await tap(KEY_ENTER)

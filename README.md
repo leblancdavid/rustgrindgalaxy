@@ -76,7 +76,7 @@ Your first landing teaches Extraction. Other landings can uncover a chase, a tri
 
 **[Escape](docs/art/EscapePlayback.webp):** Outrun a rolling sandstorm in the Desert, a riptide underwater or a lava surge in Cinder vents. The hazard changes as it crosses each region. Watch the distance behind you on the HUD. [See all 22 hazards](docs/art/Escape.jpg).
 
-Starting in Glass Reach, newly discovered areas have [two to four stages](docs/CAMPAIGN_LOOP.md#multi-stage-missions). Extract to save each stage and its cargo. Choose **Next stage** on the results screen or resume from the Bridge later. Only the final stage clears the area. Starting with the sixth destination in each sector, the first area you clear at each new site also pays **six main minerals, an extractor and an installer**.
+Starting in Glass Reach, newly discovered areas have [two to four stages](docs/CAMPAIGN_LOOP.md#multi-stage-missions). Extract to save each stage and its cargo. Choose **Next stage** on the results screen or resume from the Bridge later. Each mint arc on a landing marker is a saved stage. **2/4 saved** beside a destination means stage 3 is next. Only the final stage clears the area. Starting with the sixth destination in each sector, the first area you clear at each new site also pays **six main minerals, an extractor and an installer**.
 
 With Basic probes in the Rust Belt, discoveries **2–5** take you to Cinder vents and Solar storms, an asteroid field, a barren planet and a rival warship. Probes **6 and 8** reveal the other [mineral worlds](docs/GAMEPLAY_REVIEW.md#mineral-worlds-and-rival-ships). After your first extraction, Survey and Deep can divert to an abandoned ship or station. Deep also lets you pick the main mineral.
 
@@ -104,7 +104,9 @@ The [lighting](docs/ENVIRONMENT_INVENTORY.md#planet-lighting) cycles through daw
 
 Short on scrap? **Bridge → Discovery** points you to a free landing, even in an earlier sector. You can ride as soon as the orbital beam appears. Look for [crystals shaped like their HUD icons](docs/ENVIRONMENT_INVENTORY.md#salvage-and-pickups). Ride within about two rider lengths and the tractor beam pulls them in. Cross the green gate to keep them. The landing beam carries you back to orbit, and you can open results immediately.
 
-From extraction results, press **I** or **View** to open Inventory. **Newest** puts the latest gear and loose parts together at the front of the bag. Switch to **By type** to group them. Mint underlines mark recent finds, including anything you already equipped on the ride. Scrap, minerals and tools are in **Materials**.
+From extraction results, press **Up** to browse spare equipment. On your first clear, **Up** from **Return to ship** selects Nose grab if it’s in your bag. Choose a card to compare it in the suggested slot. Confirm to equip it or cancel to keep your current gear.
+
+Press **I / View** to open Inventory directly. **Newest** puts the latest gear and loose parts at the front of the bag. Mint underlines mark recent finds, including anything you already equipped on the ride. Use **By type** to group items or **Manage → Filter spares → Status → Power upgrades** to find stronger gear. Scrap, minerals and tools are in **Materials**.
 
 [Read the item icons](docs/GAMEPLAY_REVIEW.md#reading-item-icons): the bag names each trick below its disc. The diamond shows **level by number** and **quality by color**. A star inside a chip’s diamond means it reached Chromatic. Inspect it for the exact level. Chips carry a sword for Attack, a shield for Defense, a wrench for Utility or double chevrons for Movement.
 

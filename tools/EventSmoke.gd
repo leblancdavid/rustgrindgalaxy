@@ -237,6 +237,15 @@ func bonus(tile):
 			for i in 3: await flip("freestyle" if i == 1 else "",155.0 if i%2==0 else -155.0)
 	await frames(3)
 	assert(current_scene.EventStatus() == "" and current_scene.ScrapCollected >= before+2,current_scene.EventStatus())
+	if tile.Event == 2:
+		var hud = current_scene.get_node("Hud")
+		assert(hud.get_node("Cargo").get_child(0).text.contains("Relay +2"))
+		assert(not hud.get_node("Notice").visible)
+		var guide = hud.get_node("RideGuide")
+		assert(guide.visible and guide.text.contains("Choose one cache"))
+		await capture("relay-fork")
+		await frames(120)
+		assert(not hud.get_node("Cargo").get_child(0).text.contains("Relay"))
 	await enter(tile)
 	assert(current_scene.EventStatus() == "")
 
@@ -251,7 +260,8 @@ func run():
 	assert(fixtures.CheckDeck(current_scene))
 	await lockdown(tiles[1],true)
 	await lockdown(tiles[2],false)
-	for tile in tiles.slice(3,-3): await bonus(tile)
+	for tile in tiles.slice(3,-3):
+		if tile.Event: await bonus(tile)
 	await enter(tiles[-3])
 	var before = current_scene.ScrapCollected
 	rider.position = tiles[-3].position+Vector2(1180,160)

@@ -67,6 +67,13 @@ public partial class InventoryScreen : ColorRect
         RefreshHint();
     }
 
+    private void SelectionHint()
+    {
+        if (ByPower && _chosen?.SlotIndex<0 && _selected!=null && _upgrades.TryGetValue(_selected.InstanceId,out var swap))
+            SetHint($"+{swap.Gain} Power in slot",swap.Slot,". Pick up to compare.");
+        else SetHint(GearHint);
+    }
+
     private void RefreshHint()
     {
         var (text,slot,afterKey) = _hintContent;
@@ -81,7 +88,8 @@ public partial class InventoryScreen : ColorRect
         return node;
     }
 
-    public void Open(GameState state, PlayerController current, Action close, bool stats = false, bool augments = false)
+    public void Open(GameState state, PlayerController current, Action close, bool stats = false, bool augments = false,
+        string compareReward = null)
     {
         _state = state;
         _mission = current != null;
@@ -273,9 +281,20 @@ public partial class InventoryScreen : ColorRect
             Populate(RideOrder.Select(i => Slot(_loadout,i)).FirstOrDefault(m => m?.Trick != null)?.InstanceId ?? "starter-Flip");
             SetHint(GearHint);
         }
+        else if (compareReward != null)
+        {
+            Populate(compareReward);
+            if (_chosen?.SlotIndex == -1 && _selected?.InstanceId == compareReward)
+            {
+                var (key,_) = Campaign.BestSwap(state.Data,_loadout,_selected);
+                if (key>0) _airSlot = key+1;
+                BeginPlacement();
+            }
+            else SetHint(GearHint);
+        }
         else if (firstGrab != null && emptyKey > 0)
         {
-            SetHint("Equip Nose grab, then tap",emptyKey+1," in the air for Chain Lightning.");
+            SetHint("Learn Chain Lightning: equip Nose grab, then tap",emptyKey+1," in the air.");
             Populate(firstGrab.Id);
         }
         else
@@ -309,13 +328,8 @@ public partial class InventoryScreen : ColorRect
             ?? Slot(_loadout,2)?.InstanceId;
     }
 
-    private int TargetSlot(ModuleInstance item, int hovered = -1) => item?.ModuleType switch
-    {
-        ModuleType.Ollie => 0, ModuleType.Grind => 1, ModuleType.Ultimate => UltimateSlot,
-        ModuleType.Visor or ModuleType.Hull or ModuleType.Board => GearIndex(item.ModuleType),
-        ModuleType.Flip or ModuleType.Grab => hovered is >= 2 and < UltimateSlot ? hovered : _airSlot,
-        _ => -1
-    };
+    private int TargetSlot(ModuleInstance item, int hovered = -1) =>
+        ModuleSlot(item,hovered is >= 2 and < UltimateSlot ? hovered : _airSlot);
 
     private int SpareTarget()
     {
@@ -661,7 +675,7 @@ public partial class InventoryScreen : ColorRect
         }
         _loadout = _state.Loadout();
         Populate(edited?.Id ?? _loose?.InstanceId ?? _selected?.InstanceId,reveal:true);
-        SetHint(GearHint);
+        SelectionHint();
         if (edited is { } change && _selected?.InstanceId == change.Id && _selected.Trick != null)
         {
             if (_views.Visible) PinView(2);
@@ -718,8 +732,9 @@ public partial class InventoryScreen : ColorRect
         // Removing the old drop target can emit MouseExited while its siblings are being removed.
         _chosen = null;
         _target = -1;
-        int power = Campaign.Rating(_state.Data,_loadout);
-        _power.Text = $"Power   {power}";
+        _upgrades.Clear();
+        _currentPower = Campaign.Rating(_state.Data,_loadout);
+        _power.Text = $"Power   {_currentPower}";
         foreach (var parent in new Control[] { _grid, _slots })
             foreach (Node child in parent.GetChildren()) { parent.RemoveChild(child); child.QueueFree(); }
         var data = _state.Data;
@@ -812,7 +827,7 @@ public partial class InventoryScreen : ColorRect
             return;
         }
         _recentLabel.Visible = !_library && (_recent.Count > 0 || _filter!=default);
-        _recentLabel.Text = _filter==default ? "RECENT" : "FILTER";
+        _recentLabel.Text = _filter==default ? "RECENT" : ByPower ? "POWER ↑" : "FILTER";
         _recentLabel.TooltipText = _filter==default ? "Mint lines mark recent gear and parts, including equipped finds." :
             "Choose Manage → Edit filters to change or clear this selection.";
         _empty.Text = _filter==default ? "No spare items" : "No matches · Manage filters";
@@ -1043,7 +1058,12 @@ public partial class InventoryScreen : ColorRect
         cell.QueueRedraw();
         if (cell.SlotIndex < 0) _bagIndex = cell.GetIndex();
         else _gearIndex = cell.SlotIndex;
-        if (cell.SlotIndex is >= 2 and < UltimateSlot) _airSlot = cell.SlotIndex;
+        if (ByPower && cell.SlotIndex<0 && _selected != null && _upgrades.TryGetValue(_selected.InstanceId,out var swap))
+        {
+            if (swap.Slot is >= 2 and < UltimateSlot) _airSlot = swap.Slot;
+            updateHint = true;
+        }
+        else if (cell.SlotIndex is >= 2 and < UltimateSlot) _airSlot = cell.SlotIndex;
         else if (_selected?.ModuleType is ModuleType.Flip or ModuleType.Grab) _airSlot = SpareTarget();
         _work.Visible = !_mission && (_selected?.Trick != null || _loose != null && _state.Data.WorkshopUnlocked);
         _equip.Visible = _mission ? _selected != null && cell.SlotIndex < 0 :
@@ -1051,7 +1071,7 @@ public partial class InventoryScreen : ColorRect
         if (_equip.Visible) EquipLabel();
         UpdateScrap();
         Inspect(_selected,_loose);
-        if (updateHint) SetHint(GearHint);
+        if (updateHint) SelectionHint();
     }
 
     private static string Paint(string value, Color tint) => $"[color=#{tint.ToHtml(false)}]{value}[/color]";

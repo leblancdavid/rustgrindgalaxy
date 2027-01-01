@@ -64,7 +64,8 @@ public partial class World : Node2D
         if (TimedOut) return _mission.Goal == MissionGoal.Escape ? $"{WaveName} caught you" : "Time expired";
         var goal = _mission.Goal;
         string clock = MissionRoute.Timed(goal) ? $"  {TimeSpanText(Remaining)}" : "";
-        if (goal == MissionGoal.Courier) return $"Deliver case  ·  +{_mission.CourierTip} scrap" + clock;
+        if (goal == MissionGoal.Courier)
+            return $"Deliver case  ·  {_mission.BasePay} scrap + {_mission.CourierTip} tip" + clock;
         if (goal == MissionGoal.Escape) return $"{WaveName}  ·  {RideUnits.Meters(Mathf.Max(0,Player.Position.X-WaveX)):0.#} m behind" + clock;
         if (CanExtract()) return "Reach extraction" + clock;
         if (!TasksDone) return TaskHint() + clock;
@@ -124,9 +125,13 @@ public partial class World : Node2D
         WireStyle();
         Player.HullImpact += hit =>
         {
-            if (_mission.Goal == MissionGoal.Courier && hit.Through > 0)
-                _mission.CourierTip = Mathf.Max(0,_mission.CourierTip-1);
-            if (Player.IsDead) Events.Cancel();
+            if (_mission.Goal == MissionGoal.Courier && hit.Through > 0 && _mission.CourierTip > 0)
+                _view.Rider.SetCaseLights(--_mission.CourierTip);
+            if (Player.IsDead)
+            {
+                HudLayer.MarkWreck(Player.Position.X,hit.Cause);
+                Events.Cancel();
+            }
         };
         Player.LandedTricks += count =>
         {
@@ -161,7 +166,7 @@ public partial class World : Node2D
             }
         }
         else Player.DamageDealt += (enemy,_,amount,_,_,_,_,_,_) => Events.Damage(enemy,amount);
-        if (InMine || _mission.Opening) HudLayer.StartTutorial();
+        HudLayer.StartGuide(_mission.Opening);
         if (_mission.AreaIndex >= 0)
         {
             string name = _mission.Goal == MissionGoal.Boss ? Campaign.Guardians[_mission.Sector] :

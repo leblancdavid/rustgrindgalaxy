@@ -321,6 +321,23 @@ internal sealed class ArmorDetails : IDisposable
 
 public sealed partial class PlaceholderModels
 {
+    internal static ArrayMesh FreightCase(bool worn = false)
+    {
+        using var crate = new ArmorDetails(paired:worn);
+        crate.Solid(Casting,default,new(24,20,18),new("f28b42"),new("a74f31"));
+        for (int s=-1;s<=1;s+=2)
+        {
+            crate.Bar(ArmorDetails.Iron,9.6f,new(s*8.6f,-10),new(s*8.6f,10),3,19.2f);
+            crate.Bar(ArmorDetails.Brass,10,new(s*8.6f,-3),new(s*8.6f,3),3.4f,1);
+            crate.Disc(ArmorDetails.Alloy,10.2f,new(s*8.6f,0),1.3f,1,ArmorDetails.Mark.Bolt);
+        }
+        crate.Panel(ArmorDetails.Carbon,9.4f,2,ArmorDetails.Mark.Courier,default,new(6,3.6f),
+            new(-6.5f,5),new(6.5f,5),new(6.5f,-5),new(-6.5f,-5));
+        crate.Jewel(GameUi.Cyan,9.7f,new(0,-2.5f),new(0,2.5f),3.2f,1.2f);
+        if (worn) crate.Bar(ArmorDetails.Seal,10,new(-10,7),new(10,7),4.6f,2);
+        return crate.Bake();
+    }
+
     private readonly ShaderMaterial _hardware = SurfaceMaps.Armor(GD.Load<Shader>("res://scripts/world/Hardware.gdshader"));
 
     internal MeshInstance3D Fit(Node3D parent, ArrayMesh mesh, bool castShadow = true)

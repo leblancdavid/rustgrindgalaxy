@@ -28,6 +28,7 @@ func run():
 	await scene_changed
 	await frames(8)
 	var rider = current_scene.get_node("Player")
+	var guide = current_scene.get_node("Hud/RideGuide")
 	current_scene.get_node("Hud").hide()
 	var view = root.get_camera_3d().get_parent()
 	var tiles = current_scene.find_child("TileGenerator",true,false).get_children()
@@ -40,6 +41,12 @@ func run():
 			assert(model==null)
 			continue
 		assert(model and check_surface(model,tile))
+		if profiles.is_empty():
+			for x in [-400,0,156,470,480,-30]:
+				rider.position = tile.position+Vector2(x,tile.LeftGroundY-88)
+				rider.velocity = Vector2.ZERO
+				await frames(3)
+				assert((guide.visible and guide.text.contains("Wall ride")) == (x<=472),str(x,guide.text))
 		var sign = view.get_node("Destination%d"%roundi(tile.position.x/1280))
 		assert(sign.position.x == tile.position.x+640 and not sign.get_node("Caption").text.is_empty())
 		markings = model.material_override
@@ -61,6 +68,7 @@ func run():
 		Input.action_release("ride_style")
 		await frames(9)
 		assert(rider.IsWallRiding and not rider.IsGrinding)
+		assert(not guide.visible or not guide.text.contains("Wall ride"))
 		assert(rider.velocity.x*facing>=200 and rider.velocity.x*facing<210)
 		assert(rider.velocity.y>before.y and rider.velocity.y-before.y<80 and rider.Momentum>0)
 		var board = view.get_node("EnergyBoard")

@@ -16,6 +16,7 @@ public partial class GameMenu
         float originalSize = camera.Size;
         bool hud = world.HudLayer.Visible;
         world.HudLayer.Hide();
+        view.TraceRider(false);
         var pose = view.Rider.PhotoPose();
         var fill = new DirectionalLight3D { Name = "PhotoFill", RotationDegrees = new(-22,-40,0) };
         view.AddChild(fill);

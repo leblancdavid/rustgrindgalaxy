@@ -105,6 +105,27 @@ public sealed partial class PlaceholderModels
             lift.Hinge(wheel,4,5);
             Strip(shaft,new(x,78,2),new(16,4,3),Gold);
         }
+        // The hoist from the raid lies behind the riding plane. Leave the
+        // recovered coils off the wreck: they are now powering Ren's board.
+        Vector2 left = new(-72,51), right = new(65,13), bend = new(95,43);
+        lift.Bar(Steel,6,right,bend,9,6);
+        lift.Bar(Steel,6,bend,new(85,74),9,6);
+        lift.Bar(ArmorDetails.Brass,10,new(89,60),new(87,66),10,3);
+        lift.Bar(Ink,8,left,right,20,9);
+        lift.Bar(Steel,13,left,right,15,2);
+        lift.Bar(new("b97a38"),14,left,right,10,1);
+        for (int i=0;i<10;i++)
+        {
+            var p = left.Lerp(right,(i+.5f)/10);
+            lift.Bar(Ink,15,p+new Vector2(-4,-4),p+new Vector2(4,4),6);
+            lift.Bar(Steel,16,p,p+new Vector2(3,-1-i%3),1);
+        }
+        foreach (var pivot in new[]{left,right})
+        {
+            lift.Disc(Ink,12,pivot,11,9);
+            lift.Disc(ArmorDetails.Brass,17,pivot,8);
+            lift.Hinge(pivot,18,6);
+        }
         Fit(shaft,lift.Bake());
         Sign(shaft,new(0,101,-4),new(45,16,9),Gold,SignalMark.Forward);
     }

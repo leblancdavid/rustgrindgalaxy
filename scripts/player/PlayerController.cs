@@ -735,7 +735,18 @@ public partial class PlayerController : CharacterBody2D
 		bool braced = !IsDead && (source != null || bullet) && Buff("safety_net") > 0;
 		if (!braced) BreakLine();
 		// The impact listener needs the final hull state to identify a lethal hit.
-		HullImpact?.Invoke(new(incoming, element, round, through, guard, braced, broken));
+		string cause = !IsDead ? "" : source switch
+		{
+			CombatDroneEnemy { IsWarden:true } boss => Campaign.Guardians[boss.Sector],
+			CombatDroneEnemy { IsGuardian:true } => "Sentinel",
+			CombatDroneEnemy { IsTurret:true } => "Turret",
+			BiomeMob mob => mob.Species.Name,
+			BombBot => "Bomb bot",
+			RaiderEnemy => "Raider",
+			DroneEnemy or CombatDroneEnemy => "Drone",
+			_ => bullet ? "Projectile" : hazard ? "Hazard" : explosion ? "Explosion" : ""
+		};
+		HullImpact?.Invoke(new(incoming, element, round, through, guard, braced, broken, cause));
 		HullFeedback?.Invoke(before - _life, "hit");
 		Diagnostics?.Hurt(source?.GetType().Name ?? (hazard ? "hazard" : bullet ? "projectile" : "other"),
 			before - _life, IsDead);
